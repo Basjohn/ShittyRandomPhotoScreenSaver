@@ -2,6 +2,14 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (af548, 6): T on Display 1 (90 s, --load none, anything_mixed2, operator preset, live_check/20261128_t_*):
+  Python route (OpenGL) 82.1 fps, swap 11.66/14.97 ms, render 10.14/12.81, late 0.2 %, usage collect 28.45/36.81.
+  Native route (Vulkan) GROSS: 7.0 fps, swap 149.4/223.4, render 65.75/72.58, late 100 %, usage collect 230/235,
+  compute_geometry_holds 9 (native_live.json, new live_check atexit hook). Waveform native Vulkan control 49.3 fps,
+  render 2.83 ms: EB-specific, not attributed yet. Stream-speed trace (logical runtime, route-independent) p9 matches
+  the 22 Nov archive; p1 corr lower (+0.73/+0.85/+0.71 vs +0.91/+0.93/+0.81), archive predates 76babf089 (authored
+  speed range). Deadline test fixed: partner patched to a Python-only mode (EB became native); control = 549<549 seen.
+
 - 28 Nov (af548, 5): C round (native_stream_cost.py, l_human_heavy1_base, 240 frames each, n5_6/20261128_cost):
   whole surface record median/p90 ms - card 630x420 GL 3.50/4.25, VK 2.32/2.65; 1440p (2560x1408) GL 9.54/10.38, VK
   9.22/10.26; 4K (3840x2112) GL 17.23/20.28, VK 18.43/20.45. Per-pass units are truncated: GpuTimer::kMaxScopes 32
