@@ -164,7 +164,9 @@ Continue the native sequence below with the repaired timing receipts. The report
       uplift. P below only checks that the derivative fix lost no fidelity. If the speckle ever needs work, it gets one
       targeted box with its own narrow proof, never a full rerun.
     - [ ] Redraw the references and rerun P (human_heavy1 60 s, 8 s smoke) on the aae4c branch (Sonnet afdd4, resumed).
-    - [ ] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
+    - [x] L set DONE 28 Nov (Haiku `a100d59dfcbb52c00`, branch `worktree-agent-a100d59dfcbb52c00` merges aae4c): all 15
+      IDENTICAL, 0 mismatching frames (396-1074 s each); evidence `<worktree>/.artifacts/evidence/native_core/n5_6/20261128_l_*`.
+    - [x] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
       ragdoll_quiet_intro_loud_end1 x keys `""` (60 s), `:b`, `:extruded_bubble_light_type=0`,
       `:extruded_bubble_lighting_coverage=0`, `:extruded_bubble_emission_geometry=0` (30 s).
     - [ ] Tooling (before Neon Lake's L, cheap or Medium): cache L's Python reference per take, reaction mode and key, the
