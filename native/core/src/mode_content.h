@@ -439,6 +439,8 @@ struct ModePass
     bool sceneFrameWindow = false;                   // ABI 29: a composite's "scene_frame": "window"
     bool sceneFrameOriented = false;                 // ABI 35: a composite's "scene_frame": "oriented"
     bool sceneRowsUp = false;                        // ABI 40: a composite's "scene_rows": "up"
+    bool compositeShafts = false;                    // ABI 48: an overlay_glow composite's "shafts" (light shafts)
+    bool compositeGlow = false;                      // ABI 48: whether a composite reads a bloom step's glow
     // A pass on a transparency target: its sorted pack and its outputs on the owner (the fallback, D17 choice D).
     QShader sorted;
     QList<PassOutput> sortedOutputs;

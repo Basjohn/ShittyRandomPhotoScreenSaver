@@ -303,4 +303,11 @@
 // (pipelines made), so a replacement that only rebinds is seen keeping them. Backward compatible for every earlier
 // caller (eight arguments unchanged) and program on a device that filters 32-bit floats (every device of this
 // machine's); a program filtering a float32 item texture on one that does not is now refused, where it was undefined.
+// Also (N5.5, Neon Lake's light shafts): an overlay_glow composite step takes an optional "shafts":
+// "<target>.<attachment>", a shaft level whose red is the rays' light, sampled linear at the glow's uv (it covers the
+// allocation, like the glow), times the block member u_shaft_colour (vec3, a setting or record field by the one rule)
+// and the scene's coverage, added into the glow before the discard, the tone map and the dither test (Python's
+// _with_shafts); with "shafts" its "glow" is optional, and without one the shafts alone are composited (Python's
+// shafts bound in the glow's place at strength 0). The program's description names it ("shafts": "with_glow" or
+// "alone"). Backward compatible: a composite without "shafts" is unchanged.
 #define SRPSS_NATIVE_CORE_ABI 48

@@ -115,6 +115,7 @@ def test_a_vuv_fragment_is_drawn_by_a_triangle_that_outputs_vuv():
     assert vertex_names_match(up, cpp)
     # The post steps' fragments all read vUv (or no uv), so the up triangle is the one they need.
     for name in ("composite_opaque", "composite_overlay", "composite_opaque_glow", "composite_overlay_glow",
+                 "composite_overlay_shafts", "composite_overlay_shafts_alone",   # N5.5
                  "environment", "bloom_down_first", "bloom_down", "bloom_up"):
         declared = shape((CORE / "shaders" / f"{name}.frag").read_text(encoding="utf-8"))
         assert declared["inputs"] == [("0", "vUv")], name

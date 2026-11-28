@@ -2788,27 +2788,41 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             // ABI 40: "scene_rows": "up" (overlay_glow only): the scene holds OpenGL's rows.
             const bool withRows = o.contains(QStringLiteral("scene_rows"));
             const QJsonValue rows = o.value(QStringLiteral("scene_rows"));
+            // ABI 48 (N5.5): "shafts": "<target>.<attachment>" (overlay_glow only): a shaft level, its red the rays'
+            // light, read at the glow's uv, times the mode's u_shaft_colour and the scene's coverage, added into the
+            // glow; without a "glow" the shafts alone (Python's composite where Glow is 0).
+            const bool withShafts = o.contains(QStringLiteral("shafts"));
+            const QJsonValue shafts = o.value(QStringLiteral("shafts"));
+            const QByteArray shaftTexture = shafts.toString().toLatin1();
             const bool parsed = parseCompositeForm(o.value(QStringLiteral("composite")).toString(), &form);
             const bool glowForm = form == CompositeForm::OverlayGlow || form == CompositeForm::OpaqueGlow; // N5.2c
+            const bool glowNeeded = glowForm && !withShafts;
             if (!parsed
-                || o.size() != 3 + (withGlow ? 1 : 0) + (withFrame ? 1 : 0) + (withRows ? 1 : 0)
+                || o.size() != 3 + (withGlow ? 1 : 0) + (withFrame ? 1 : 0) + (withRows ? 1 : 0) + (withShafts ? 1 : 0)
                 || !passName(pass.name)
                 || (withRows && (rows != QJsonValue(QStringLiteral("up")) || form != CompositeForm::OverlayGlow))
                 || !fragmentPack.isEmpty() || !scene.isString() || !targetTextureName(scene.toString().toLatin1())
-                || withGlow != glowForm || (withGlow && !glowOf(glow.toString().toLatin1()))
+                || (withGlow && !glowForm) || (glowNeeded && !withGlow)
+                || (withGlow && !glowOf(glow.toString().toLatin1()))
+                || (withShafts && (form != CompositeForm::OverlayGlow || !shafts.isString()
+                                   || !targetTextureName(shaftTexture) || glowOf(shaftTexture)
+                                   || environmentOf(shaftTexture)))
                 || (withFrame && frame != QJsonValue(QStringLiteral("window"))
                     && frame != QJsonValue(QStringLiteral("oriented")))) {
                 *error = QStringLiteral("pass %1 is a composite step {\"name\", \"composite\": overlay, overlay_glow, "
                                         "opaque_glow or opaque, \"scene\": \"<target>.<attachment>\", \"glow\": \"<bloom "
-                                        "step>.glow\" (the glow forms only, a bloom step before it), \"scene_frame\"?: "
-                                        "\"window\" or \"oriented\", \"scene_rows\"?: \"up\" (overlay_glow "
-                                        "only)} with an empty pack").arg(i);
+                                        "step>.glow\" (the glow forms only, a bloom step before it), \"shafts\"?: "
+                                        "\"<target>.<attachment>\" (overlay_glow only; its glow then optional), "
+                                        "\"scene_frame\"?: \"window\" or \"oriented\", \"scene_rows\"?: \"up\" "
+                                        "(overlay_glow only)} with an empty pack").arg(i);
                 return false;
             }
             pass.sceneFrameWindow = withFrame && frame == QJsonValue(QStringLiteral("window"));
             pass.sceneFrameOriented = withFrame && frame == QJsonValue(QStringLiteral("oriented")); // ABI 35
             pass.sceneRowsUp = withRows;                                                            // ABI 40
-            coreFragment = compositeShader(form);
+            pass.compositeShafts = withShafts;                                                      // ABI 48
+            pass.compositeGlow = withGlow;
+            coreFragment = withShafts ? compositeShaftsShader(withGlow) : compositeShader(form);
             QJsonArray samplers;
             samplers.append(QJsonObject { { QStringLiteral("name"), QStringLiteral("uScene") },
                                           { QStringLiteral("texture"), scene.toString() },
@@ -2818,6 +2832,13 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             if (withGlow) {
                 samplers.append(QJsonObject { { QStringLiteral("name"), QStringLiteral("uBloom") },
                                               { QStringLiteral("texture"), glow.toString() },
+                                              { QStringLiteral("filter"), QStringLiteral("linear") },
+                                              { QStringLiteral("wrap"), QStringLiteral("clamp") },
+                                              { QStringLiteral("mips"), QStringLiteral("none") } });
+            }
+            if (withShafts) {                 // ABI 48: half the allocation, read linear at the glow's uv (Python's)
+                samplers.append(QJsonObject { { QStringLiteral("name"), QLatin1String(kShaftsSampler) },
+                                              { QStringLiteral("texture"), shafts.toString() },
                                               { QStringLiteral("filter"), QStringLiteral("linear") },
                                               { QStringLiteral("wrap"), QStringLiteral("clamp") },
                                               { QStringLiteral("mips"), QStringLiteral("none") } });
@@ -3332,8 +3353,12 @@ QJsonObject ModeProgram::toJson() const
         if (pass.stage == StageKind::Bloom)
             p.insert(QStringLiteral("stage_attachment"),
                      QString::fromLatin1(targets.at(pass.stageSource).colour.at(pass.stageAttachment).name));
-        if (pass.stage == StageKind::Composite)
+        if (pass.stage == StageKind::Composite) {
             p.insert(QStringLiteral("composite"), compositeFormName(pass.compositeForm));
+            if (pass.compositeShafts) // ABI 48: the shafts' composite (with the glow, or the shafts alone)
+                p.insert(QStringLiteral("shafts"), pass.compositeGlow ? QStringLiteral("with_glow")
+                                                                     : QStringLiteral("alone"));
+        }
         if (pass.stage == StageKind::Environment) { // N5.2c
             p.insert(QStringLiteral("environment"), QString::fromLatin1(pass.environmentSource));
             p.insert(QStringLiteral("size"), QJsonArray { pass.environmentSize.width(), pass.environmentSize.height() });

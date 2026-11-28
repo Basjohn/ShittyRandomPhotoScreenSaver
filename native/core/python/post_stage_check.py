@@ -49,6 +49,9 @@ Run alone:
   gl_errors (OpenGL) every case without a control, one and four samples, on a debug context: the driver's debug log
            holds no error and no undefined-behaviour message over each case's first frames (N5.2h: Qt 6.12.0 set
            sampler state on the multisampled textures the resolves read, GL_INVALID_ENUM; gl_sampler_state.h).
+  shafts   (each API, and the reference child) N5.5's composite with light shafts (shafts_composite_check.py): the
+           reference's Python frames and the core text's emulation with its controls; each API's frames and the
+           program's description; rule (a) native OpenGL against Python, rule (b) Vulkan against OpenGL.
   python_cost, python_defocus_cost (the reference child, OpenGL) the Python stages on the same loads; the Python
            defocus steps each timed by GL timestamps, and glGenerateTextureMipmap on immutable and mutable storage.
 
@@ -87,7 +90,10 @@ from tools import pixel_tolerance as pt  # noqa: E402
 APIS = ("opengl", "vulkan")
 ROUNDS = ("parity", "gate", "rest", "steady", "retire", "barriers", "cost")
 ALONE_ROUNDS = ("defocus_cost", "showcase", "big_frames", "defocus_draws", "defocus_boundaries", "accounting",
-                "gl_errors")
+                "gl_errors", "shafts")
+#: Rounds the reference child (offscreen OpenGL, Python's renderer) also runs: N5.5's shafts composite
+#: (shafts_composite_check: Python's frames and the core text's emulation, then rules (a) and (b)).
+REFERENCE_ROUNDS = ("parity", "shafts")
 GL_ERROR_FRAMES = 4                # a case's first frame (its textures' first binds), a record after a change, two more
 PYTHON_ROUNDS = ("python_cost", "python_defocus_cost")
 CHILD_TIMEOUT_S = 2400
@@ -2439,6 +2445,10 @@ def child(args) -> dict:
     engine = QQmlEngine()
     with tempfile.TemporaryDirectory(prefix="srpss_n34_") as scratch:
         packs = _ps().bake_all(Path(scratch))
+        if "shafts" in args.rounds:
+            import shafts_composite_check as sc
+
+            packs.update(sc.bake(Path(scratch)))
         try:
             if args.api == "reference":
                 if "parity" in args.rounds:
@@ -2446,13 +2456,18 @@ def child(args) -> dict:
                         record["reference"] = round_reference(core, packs, out)
                     except Exception:
                         record["reference"] = {"pass": False, "error": traceback.format_exc()}
+                if "shafts" in args.rounds:
+                    try:
+                        record["shafts_reference"] = sc.round_reference(out)
+                    except Exception:
+                        record["shafts_reference"] = {"pass": False, "error": traceback.format_exc()}
                 for name, run in (("python_cost", round_python_cost), ("python_defocus_cost", round_python_defocus_cost)):
                     if name in args.rounds:
                         try:
                             record[name] = run(core, packs)
                         except Exception:
                             record[name] = {"pass": False, "error": traceback.format_exc()}
-                record["rounds"] = [r for r in ("reference", *PYTHON_ROUNDS) if r in record]
+                record["rounds"] = [r for r in ("reference", "shafts_reference", *PYTHON_ROUNDS) if r in record]
             else:
                 rounds = {"parity": lambda: round_parity(core, engine, app, args.api, packs, out),
                           "gate": lambda: round_gate(core, engine, app, args.api, packs),
@@ -2467,7 +2482,8 @@ def child(args) -> dict:
                           "big_frames": lambda: round_big_frames(core, engine, app, args.api, packs, out),
                           "defocus_draws": lambda: round_defocus_draws(core, engine, app, args.api, packs),
                           "defocus_boundaries": lambda: round_defocus_boundaries(core, engine, app, args.api, packs),
-                          "gl_errors": lambda: round_gl_errors(core, engine, app, args.api, packs)}
+                          "gl_errors": lambda: round_gl_errors(core, engine, app, args.api, packs),
+                          "shafts": lambda: sc.round_native(core, engine, app, args.api, packs, out)}
                 for name in args.rounds:
                     if vulkan:
                         core.set_vulkan_phase(f"n34 {name}")
@@ -2495,7 +2511,7 @@ def api_verdict(api: str, record: dict, require_validation: bool, rounds) -> tup
     if api == "reference":
         if record.get("exit_code", 0) != 0:
             return False, [f"{api}: child process failed ({record['exit_code']}); no successful proof"]
-        names = [n for n in ("reference", *PYTHON_ROUNDS) if n in record]
+        names = [n for n in ("reference", "shafts_reference", *PYTHON_ROUNDS) if n in record]
         failed = [f"{n}: {json.dumps(record[n].get('errors') or record[n].get('error') or 'failed')[-1500:]}"
                   for n in names if not record[n].get("pass")]
         if not names:
@@ -2571,12 +2587,14 @@ def main(argv: list[str] | None = None) -> int:
     results: dict = {}
     native_rounds = [r for r in args.rounds if r not in PYTHON_ROUNDS]
     children = [a for a in APIS if a in args.apis and native_rounds]
-    if ("parity" in args.rounds and "opengl" in args.apis) or set(PYTHON_ROUNDS) & set(args.rounds):
+    if (("parity" in args.rounds and "opengl" in args.apis) or "shafts" in args.rounds
+            or set(PYTHON_ROUNDS) & set(args.rounds)):
         children.append("reference")
     for api in children:
         child_json = out / f"child_{api}.json"
         child_json.unlink(missing_ok=True)  # discard any earlier child record before launch
-        rounds = [r for r in args.rounds if r in ("parity", *PYTHON_ROUNDS)] if api == "reference" else native_rounds
+        rounds = ([r for r in args.rounds if r in (*REFERENCE_ROUNDS, *PYTHON_ROUNDS)] if api == "reference"
+                  else native_rounds)
         command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--repo", str(root),
                    "--module-dir", args.module_dir, "--out-dir", str(out), "--child-json", str(child_json),
                    "--rounds", *rounds]
@@ -2607,6 +2625,12 @@ def main(argv: list[str] | None = None) -> int:
             if needed and not cross[rule].get("pass"):
                 failing = {k: v for k, v in cross[rule].items() if isinstance(v, dict) and v.get("pass") is False}
                 failed.append(f"{rule}: " + json.dumps(failing, default=str)[:2500])
+    if "shafts" in args.rounds:
+        import shafts_composite_check as sc
+
+        cross = dict(cross or {}, shafts=sc.cross_compare(out, args.apis))
+        if not cross["shafts"]["pass"]:
+            failed.append("shafts: " + json.dumps(cross["shafts"]["failed"], default=str)[:2500])
     if not environment["clean"]:
         failed.append(f"environment: {', '.join(environment['contaminating_set'])} set")
     summary = {"apis": args.apis, "rounds": args.rounds, "environment": environment, "machine": machine,

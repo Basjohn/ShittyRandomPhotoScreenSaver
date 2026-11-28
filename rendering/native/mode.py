@@ -794,7 +794,11 @@ class CompositeStep:
     the window (the card's ``scene_oriented`` and ``scene_from_window``). Without either a turned card's bloom or
     composite is refused. ABI 40: ``scene_rows="up"`` (overlay_glow only) says the scene holds OpenGL's rows (its
     bottom row at the target's memory row 0, Python's SceneTarget memory: Waveform's own-camera scene); the composite
-    reads it there (the core's ``u_scene_rows_up``)."""
+    reads it there (the core's ``u_scene_rows_up``). ABI 48 (N5.5): ``shafts`` (overlay_glow only) is a shaft level
+    (``"<target>.<attachment>"``, its red the rays' light, covering the allocation like the glow), read at the glow's
+    uv, times the block's ``u_shaft_colour`` (vec3, a setting or record field by the one rule) and the scene's
+    coverage, added into the glow before the discard, tone map and dither test (``target.py`` ``_with_shafts``); with
+    it ``glow`` may be None: the shafts alone (Python's composite where Glow is 0)."""
 
     name: str
     form: str
@@ -802,12 +806,17 @@ class CompositeStep:
     glow: str | None = None
     scene_frame: str | None = None
     scene_rows: str | None = None
+    shafts: str | None = None
 
     def __post_init__(self) -> None:
         if self.form not in COMPOSITE_FORMS:
             raise ValueError(f"unknown composite {self.form!r} (the forms are {', '.join(COMPOSITE_FORMS)})")
-        if (self.glow is None) == (self.form in GLOW_FORMS):
-            raise ValueError("the glow forms read a bloom step's glow; the overlay and the opaque form read none")
+        if self.shafts is not None and (self.form != "overlay_glow" or self.shafts.count(".") != 1):
+            raise ValueError("shafts is an overlay_glow composite's \"<target>.<attachment>\" shaft level")
+        if self.glow is not None and self.form not in GLOW_FORMS:
+            raise ValueError("the overlay and the opaque form read no bloom step's glow")
+        if self.glow is None and self.form in GLOW_FORMS and self.shafts is None:
+            raise ValueError("the glow forms read a bloom step's glow (overlay_glow with shafts may read none)")
         if self.scene_frame not in SCENE_FRAMES:
             raise ValueError(f"unknown scene frame {self.scene_frame!r} (\"window\", \"oriented\", or none)")
         if self.scene_rows not in (None, "up") or (self.scene_rows is not None and self.form != "overlay_glow"):
@@ -821,6 +830,8 @@ class CompositeStep:
             entry["scene_frame"] = self.scene_frame
         if self.scene_rows is not None:
             entry["scene_rows"] = self.scene_rows
+        if self.shafts is not None:
+            entry["shafts"] = self.shafts
         return entry
 
 

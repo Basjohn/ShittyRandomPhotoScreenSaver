@@ -80,6 +80,8 @@ const BuiltIn kBuiltIns[] = {
     SRPSS_WARM_ON(mode_up_vert, composite_opaque_glow_frag),
     SRPSS_WARM_ON(mode_up_vert, composite_overlay_frag),
     SRPSS_WARM_ON(mode_up_vert, composite_overlay_glow_frag),
+    SRPSS_WARM_ON(mode_up_vert, composite_overlay_shafts_frag),       // ABI 48 (N5.5)
+    SRPSS_WARM_ON(mode_up_vert, composite_overlay_shafts_alone_frag), // ABI 48 (N5.5)
     SRPSS_WARM_ON(mode_up_vert, environment_frag),
     SRPSS_WARM_ON(mode_up_vert, bloom_down_first_frag),
     SRPSS_WARM_ON(mode_up_vert, bloom_down_frag),
