@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from rendering.native import loader
+from tools.visualizer_replay.native_record_identity import MODES
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_DIR = ROOT / "release" / "native_module"
@@ -48,7 +49,7 @@ def _pass_names(declaration) -> set:
 
 
 @needs_module
-@pytest.mark.parametrize("mode", ["spectrum", "devcurve", "bubble", "oscilloscope", "extruded_bubble"])
+@pytest.mark.parametrize("mode", sorted(MODES))
 def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode):
     report = _run(mode)
     halves = report["halves"]
