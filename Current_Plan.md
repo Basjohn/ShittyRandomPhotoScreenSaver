@@ -73,8 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f` (PERF HUD pass merged 29 Nov; now the 23:40 run's open sub-boxes: EB drift serial, orbit-save stall,
-    145 ms stall, cadence >1 s gaps; same worktree). Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -2201,21 +2200,11 @@ native goes to Opus Medium, under the same parity proof and audit as the modes t
       - Milestone isolated suite on main 29 Nov (`d3f55187b` line: N5.6, the switch, Neon Lake pre-port and the HUD
         pass merged): 1227 files, 1215 pass, 1 load-sensitive (`test_visualizer_engine_paced`, passes alone), **11 red**
         (down from 24). Box: "Milestone reds of 29 Nov" below.
-- [ ] Operator's 28 Nov 23:40 Vulkan run: what the native PERF HUD pass found (merged 29 Nov: HUD feed `be6d6b139`,
-  native-aware `tools/frame_trace_cadence.py` `fe356686f`, one-sync presentation `466f35ef2` = R-265). Evidence
+- [ ] Operator's 28 Nov 23:40 Vulkan run: what the native PERF HUD pass found (all merged 29 Nov: HUD feed, native-aware
+  cadence tool with labelled gaps over 1 s, one-sync presentation R-265, EB drift serial across a reset R-266, orbit
+  save and camera reset prepare their settings write on a COMPUTE worker (about 70 of 131-136 ms off the GUI, unmeasured
+  in the product), feed rows on their way out build nothing R-267). Evidence
   `.artifacts/evidence/performance/perf_hud_native/20261128_operator_2340/`. Open:
-  - [ ] Extruded Bubble's native route failed and faded out at 23:43:45.10 (Waveform Ribbon to EB switch):
-    NativeSchemaError "drift serial went backwards within an activation"
-    (`core/visualizer_engine/extruded_bubble_native_schema.py:166`, encoded at `native_route.py:1036`, 3 failures).
-    Root cause first (which owner resets or reuses the drift serial across a switch back into EB), fix there, a test
-    with a control on the old code, R-entry. Long-lived and silent until now.
-  - [ ] GUI stalls of 131-136 ms on `[VIS_ORBIT] Saved mode=...` and `Camera reset to preset home` (23:42:29.71,
-    23:43:19.96): the orbit save persists settings on the GUI thread. Attribute (persist, artwork decode or both),
-    move the cost off the frame path, test with a control.
-  - [ ] A 145 ms GUI stall at 23:41:21.53 with no GC, transition or handoff; a feeds `refresh_finished` and PIL PNG
-    decodes from media came just before it. Attribute it from the trace; fix if it is ours.
-  - [ ] `tools/frame_trace_cadence.py` `_gap_report` leaves out gaps over 1 s, so the 3.9 s stall below never showed in
-    its report. List them (labelled), with a test.
   - [ ] First Waveform Ribbon activation on Vulkan held the render thread 3.9 s building its program and pipelines
     (`mode_content.cpp` `ModeContent::build`), plus 166-261 ms of GUI work (the Python `waveform_resources` decoding three
     1254² floor PNGs and the slope map). Belongs to N3.6's pipeline cache and gradual warm-up (the qqpc_vulkan cache is
