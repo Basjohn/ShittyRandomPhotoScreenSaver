@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, evening):** Opus Medium audit `a8e72815e19cb4265` (fix 7, read-only); Opus Medium `abb1b3e88f06da86e` (EB per-frame settings, part 2). a753c, af5486 done (over 200k).
+  - **Now running (28 Nov, evening):** Opus Medium `a9c5899cd6a518b91` (fix 7 audit fixes); Opus Medium `abb1b3e88f06da86e` (EB per-frame settings, part 2). a753c, af5486 done (over 200k).
     af5486 done (open code; idle, holds N5.6 context). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
@@ -405,7 +405,12 @@ Continue the native sequence below with the repaired timing receipts. The report
         cache, paid once per machine or driver update. **Lead decision:** the warmer stands; the driver first-use cost
         is backlog (warmer draws once per pipeline with matching state would cover it; needs a cleared driver cache to
         prove). Vulkan hitch rows on `2c39bf62`: 5/5 pass (first 16.9-25.2 ms; baseline `n52h_switch_builtins_vulkan`).
-        Fix 7 audit (Opus Medium `a8e72815e19cb4265`, read-only, 28 Nov) running; then merge.
+        Fix 7 audit (Opus Medium `a8e72815e19cb4265`, 28 Nov): MUST the warmer's GL context likely joins the shared
+        group (`AA_ShareOpenGLContexts`), so a cold warmer link can stall the render thread (plausibly the 239 ms
+        volumetric gap); SHOULD no real-module warmer tests or vertex-pairing guard; the session's early name write
+        now lands in the measured first frame; the smoke's primary check fails open. Lows: unbounded stop wait,
+        no device-loss stop, exit without aboutToQuit, first-submit cost unmeasured, stop thread unchecked.
+        Fixing: Opus Medium `a9c5899cd6a518b91` (own worktree, merges a753c's), stops at ready for build; then merge.
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
