@@ -2,6 +2,18 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (af548, 2): defocus cap on a 4K-sized near layer (3840x2112, 24 inputs, 85f1baf9): Vulkan level 5 and 9
+  (cap) drawn, 10 refused; OpenGL 9 drawn, 10 refused; margin 5 levels at aperture 1 (level 4), 4 at ~0.5. Evidence
+  n5_6/20261128_defocus_cap_4k. Turned-card run found a PRODUCT defect: rendering/native/mode.py _card serialised
+  MODE_CARD_KEYS only, dropping scene_oriented/scene_from_window, so the core refused every turned frame of an
+  oriented program (EB, Waveform) and the mode faded out. Fixed in Python (no C++) + test with negative control.
+  Harness: owner_render_parity placements odd/turned1-3 (ODD_EXTENT 422x282, rotation map), refusal reasons printed;
+  native_record_identity --placement; devcurve_check Scene.place recomputes the oriented frame for the player.
+
+- 28 Nov (Opus Medium af548, "Open code" box, line 188): started. WIP cb5903959, merged aae4c e1370f4c5; module
+  85f1baf9 + rcc copied from a5f08. Order: turned-card run -> odd/padded targets -> defocus cap on real 4K card ->
+  C deliveries 1440p/4K + cost round LAST (lead on Display 1 ~30 min). Speckle accepted: not chased.
+
 - 28 Nov (aae4c, 2): registering EB made test_every_native_mode_is_bound require EB's packs in the R-210 derivative
   guard, which found 14 late derivatives (each glass/backdrop/blur/trails pack): basinWater's fwidth(hit) after its
   abyss return, implicit-LOD texture(uBackground/uSource) after the glass's discards and returns, fwidth(u) in the

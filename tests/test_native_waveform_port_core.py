@@ -334,6 +334,23 @@ def test_the_face_declares_the_oriented_frame_and_carries_the_cards_keys():
     assert "extra.update(oriented_scene_card(" in spectrum and "        if quarters:\n" in spectrum
 
 
+def test_the_card_handed_to_the_core_keeps_a_turned_cards_oriented_frame():
+    # N5.6 "Open code" (the turned-card run): NativeMode.card's JSON once kept MODE_CARD_KEYS only, so the route's
+    # turned card reached the core without scene_oriented and scene_from_window and every frame of an oriented
+    # program (Extruded Bubble, Waveform) was refused under Rotate Widget Content.
+    import json
+
+    from rendering.native.mode import MODE_CARD_KEYS, MODE_CARD_ORIENTED_KEYS, _card
+
+    base = {key: 0 for key in MODE_CARD_KEYS}
+    unturned = json.loads(_card(base))
+    assert set(unturned) == set(MODE_CARD_KEYS) and not set(MODE_CARD_ORIENTED_KEYS) & set(unturned)
+    turned = dict(base, quarters=1, scene_oriented=[0.0, 0.0, 420.0, 630.0],
+                  scene_from_window=[0.0, -1.0, 630.0, 1.0, 0.0, 0.0])
+    sent = json.loads(_card(turned | {"not_a_card_key": 1}))
+    assert all(sent[key] == turned[key] for key in MODE_CARD_ORIENTED_KEYS) and "not_a_card_key" not in sent
+
+
 def test_the_abi_is_35_or_later_with_34_retired():
     import re
 

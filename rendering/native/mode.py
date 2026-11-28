@@ -914,7 +914,9 @@ def _card(card: Mapping[str, Any]) -> str:
     missing = [key for key in MODE_CARD_KEYS if key not in card and key not in MODE_CARD_OPTIONAL_KEYS]
     if missing:
         raise ValueError(f"the mode's card misses {', '.join(missing)}")
-    return json.dumps({key: card[key] for key in MODE_CARD_KEYS if key in card})
+    # ABI 35: a turned card's oriented scene frame goes with it (without it the core refuses an oriented program's
+    # turned card: every frame, and the mode fades out).
+    return json.dumps({key: card[key] for key in MODE_CARD_KEYS + MODE_CARD_ORIENTED_KEYS if key in card})
 
 
 class NativeMode:
