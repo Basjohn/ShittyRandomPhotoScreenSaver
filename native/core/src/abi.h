@@ -293,4 +293,21 @@
 // And defocusReadLevelCap is the layer's chain (its last level less two), no longer the even-built levels: Python reads
 // every level, so Extruded Bubble's zoomed-in worlds drew in Python and were refused natively. Backward compatible (it
 // only admits more).
-#define SRPSS_NATIVE_CORE_ABI 47
+// 48 (N5.5, Neon Lake's float heightfield; awaiting the lead's reservation): composite_mode_texture takes a ninth
+// optional flag, red_float: the pixels are R32F floats (4 bytes a texel, rows top first, no mips; rendering/native/
+// mode.py texture(format="r32f")), uploaded by the job service or in the frame like RGBA32F. A linear sampler over an
+// item texture whose front holds 32-bit floats (RGBA32F or R32F, a field's output included) is refused with the reason
+// where the device does not filter the format linearly (storageImageLinearFilter, as a storage image's since ABI 33;
+// the harness control no_float32_linear), never drawn with an undefined filter; a replacement in that format rebinds
+// through the build, which refuses. The content state's texture_jobs.builds counts the content's successful builds
+// (pipelines made), so a replacement that only rebinds is seen keeping them. Backward compatible for every earlier
+// caller (eight arguments unchanged) and program on a device that filters 32-bit floats (every device of this
+// machine's); a program filtering a float32 item texture on one that does not is now refused, where it was undefined.
+// Also (N5.5, Neon Lake's light shafts): an overlay_glow composite step takes an optional "shafts":
+// "<target>.<attachment>", a shaft level whose red is the rays' light, sampled linear at the glow's uv (it covers the
+// allocation, like the glow), times the block member u_shaft_colour (vec3, a setting or record field by the one rule)
+// and the scene's coverage, added into the glow before the discard, the tone map and the dither test (Python's
+// _with_shafts); with "shafts" its "glow" is optional, and without one the shafts alone are composited (Python's
+// shafts bound in the glow's place at strength 0). The program's description names it ("shafts": "with_glow" or
+// "alone"). Backward compatible: a composite without "shafts" is unchanged.
+#define SRPSS_NATIVE_CORE_ABI 48

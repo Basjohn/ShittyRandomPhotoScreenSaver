@@ -79,6 +79,10 @@ QString compositeFormName(CompositeForm form);
 
 // The core's embedded stage shaders (shaders/*.frag, baked by CMake as every core shader).
 QShader compositeShader(CompositeForm form);
+// ABI 48 (N5.5): an overlay_glow composite with "shafts": light shafts added to its glow (composite_overlay_shafts),
+// or, without a "glow", the shafts alone (composite_overlay_shafts_alone: Python's composite where Glow is 0).
+QShader compositeShaftsShader(bool withGlow);
+constexpr char kShaftsSampler[] = "uShafts";
 QShader transparencyResolveShader(bool multisampled, bool firstSampleControl);
 enum class BloomShader { DownFirst = 0, Down = 1, Up = 2 };
 QShader bloomShader(BloomShader which);
