@@ -1,0 +1,283 @@
+"""Neon Lake's native program (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``): the Python
+renderer's frame (``rendering/quick/visualizer/implementations/shockwave_grid.py``,
+``QuickShockwaveGridRenderer.render`` and ``_draw_scene``) as one declared program of the generic mode, drawn from its
+packs (``shockwave_grid_shaders``).
+
+In the renderer's order, into one scene target (colour; the emission while Glow is above 0; the shafts' source while
+the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Python's early return):
+
+1. **Sky** (Sky on): the background, over the whole card, without depth.
+2. **Depth prepass** (Sky or Sun on): the basin's depth, its coverage taken out of the sky (ZERO, ONE_MINUS_SRC_ALPHA
+   on the colour and the emission: ``_terrain_sky_occlusion_blend``).
+3. **Mirrored lines** (Water Lines above 0) and **mirrored marks** (a marks style), while the record's
+   ``reflections``: under the later surface (ALWAYS after a prepass), never writing depth.
+4. **Surface**, writing depth, and the **marks** over it (a marks style; Python's points as instanced quads).
+5. **Skyline**, then the Sun or Moon's **body** (Sun on).
+6. **Shaft source** (rays admitted), while the record's ``shaft_on``: the shafts attachment alone, replaced.
+7. **Rays** (``LightShafts.apply``): the half-size downsample, the gather over the reach, the gather over a sixteenth
+   of it, back into the first level.
+8. The emission's **bloom** and the **composite** (the overlay, with the glow and the rays when either is drawn), in
+   the content's orientation.
+
+The scene target is allocated at the content's exact size, so the rays' light (``rays_u_light``, in the scene's uv,
+its rows top-down) and the shaft levels (half the content: ``target_sizes``) follow the card alone; Python's
+bucketed allocation only pads the content with cleared pixels.
+"""
+from __future__ import annotations
+
+from array import array
+from typing import Any
+
+#: The targets: the scene, and the shafts' two half-size levels.
+SCENE, SHAFTS_A, SHAFTS_B = "scene", "shafts_a", "shafts_b"
+#: The item's meshes: the basin's triangles, the marks' corners with their lattice, the sky's two triangles.
+BASIN_MESH, MARKS_MESH, SKY_MESH = "basin", "marks", "sky"
+#: The item's textures by sampler: the heightfield and, for a grown grid, its overlay.
+TEXTURES = {"uTerrain": "terrain", "uTerrainDelta": "terrain_delta"}
+#: The marks' quad corners, in triangle-strip order (``srpssSpriteClip``'s corner, ``gl_PointCoord``'s orientation).
+MARK_CORNERS = (0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0)
+#: The events' storage block in the packs and the record's stream that fills it.
+EVENTS = (("ShockwaveEvents", "events"),)
+_VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown")
+
+
+def variant_of_parameters(parameters) -> tuple:
+    """The program variant of the Settings: (samples, Glow above 0, Sky on, Sun on, the rays admitted, a marks style,
+    Water Lines above 0, Reflection above 0, a grown grid)."""
+    from rendering.quick.visualizer.implementation_values import parameter
+    from rendering.quick.visualizer.implementations import shockwave_grid as ng
+
+    samples, glow, _cells = ng.shockwave_quality(parameters)
+    return (int(samples), bool(glow > 0.0), bool(parameter(parameters, "shockwave_grid_sky_enabled")),
+            bool(parameter(parameters, "shockwave_grid_sun_enabled")), bool(ng._rays_admitted(parameters)),
+            bool(ng._wire_display(parameters) & 2), bool(ng.water_lines_amount(parameters) > 0.0),
+            bool(float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0),
+            parameter(parameters, "shockwave_grid_terrain").get("delta") is not None)
+
+
+def variant_of(snapshot: Any) -> tuple:
+    """The program variant of the drawn snapshot (``variant_of_parameters``)."""
+    return variant_of_parameters(snapshot.logical.mode_state.parameters)
+
+
+def _named(variant: tuple) -> dict[str, Any]:
+    return dict(zip(_VARIANT_FIELDS, variant))
+
+
+def _mirrored(v: dict) -> bool:
+    return v["reflection"] and (v["lines"] or v["marks"])
+
+
+def reads(variant: tuple) -> frozenset:
+    """Every record field and setting the variant's passes and steps read: the members of each program it draws, the
+    rays' and the composite's, and the record's skips and stream."""
+    from rendering.native.shockwave_grid_shaders import RAYS_PROGRAM
+    from rendering.native.shockwave_grid_values import block_members, member_name
+
+    v = _named(variant)
+    programs = ["basin", "skyline"] + (["sky"] if v["sky"] or v["sun"] else [])
+    names = {member_name(program, member) for program in programs for member in block_members(program)}
+    names |= {"events", "events_floats", "drawn"}
+    if _mirrored(v):
+        names.add("reflections")
+    if v["rays"]:
+        names |= {"shaft_on", member_name(RAYS_PROGRAM, "uLight"), member_name(RAYS_PROGRAM, "uReach"),
+                  "u_shaft_colour"}
+    if v["glow"]:
+        names.add("u_bloom_strength")
+    if v["glow"] or v["rays"]:
+        names.add("u_hdr_exposure")
+    return frozenset(names)
+
+
+def unread(variant: tuple) -> list[str]:
+    """The record's fields no pass of the variant reads (the core refuses a record field nothing reads otherwise)."""
+    from core.visualizer_engine.shockwave_grid_native_schema import FIELD_NAMES
+
+    read = reads(variant)
+    return [name for name in FIELD_NAMES if name not in read]
+
+
+def program(variant: tuple) -> dict:
+    """The program for ``variant`` (``variant_of``)."""
+    from rendering.native.mode import (
+        BlendState, BloomStep, CompositeStep, ModePass, ModeStream, ModeTarget, PassGeometry, PassOutput, PassSampler,
+        TargetAttachment,
+    )
+    from rendering.native.shockwave_grid_shaders import (
+        fragment_pack_name, pack, pass_name, rays_pack_name, vertex_pack_name)
+
+    v = _named(variant)
+    glow, rays, grown = v["glow"], v["rays"], v["grown"]
+    prepared = v["sky"] or v["sun"]          # Python's depth_prepared: the prepass ran
+    linear = dict(filter="linear", wrap="clamp")
+    # Replace declared as an enabled blend (ONE, ZERO): R-256 (blending off beside a blended attachment drew with the
+    # funcs another pipeline left, on OpenGL).
+    replace = BlendState(("add", "one", "zero"), ("add", "one", "zero"))
+    occlusion = BlendState(("add", "zero", "one_minus_src_alpha"), ("add", "zero", "one_minus_src_alpha"))
+    terrain = tuple(PassSampler(sampler, TEXTURES[sampler], **linear)
+                    for sampler in (("uTerrain", "uTerrainDelta") if grown else ("uTerrain",)))
+
+    def outputs(colour, emission, shafts=PassOutput(False)):
+        return (colour,) + ((emission,) if glow else ()) + ((shafts,) if rays else ())
+
+    drawn = outputs(PassOutput(True, "alpha"), PassOutput(True, "additive"))
+
+    def scene(program_key, variant_key, geometry, *, attachments=drawn, depth=None, write=False, when="drawn"):
+        return ModePass(pass_name(program_key, variant_key),
+                        pack(fragment_pack_name(program_key, variant_key, grown=grown, emission=glow)), "alpha",
+                        samplers=terrain, target=SCENE, outputs=attachments, depth_test=depth, depth_write=write,
+                        geometry=geometry, when=when)
+
+    def vertex(program_key, variant_key):
+        return pack(vertex_pack_name(program_key, variant_key, grown=grown))
+
+    def basin(variant_key):
+        return PassGeometry(vertex("basin", variant_key), mesh=BASIN_MESH, vertices="mesh", storage=EVENTS)
+
+    def marks(variant_key):
+        return PassGeometry(vertex("basin", variant_key), topology="triangle_strip", mesh=MARKS_MESH,
+                            vertices="mesh", instance_from=MARKS_MESH, storage=EVENTS)
+
+    sky = PassGeometry(vertex("sky", "background"), mesh=SKY_MESH, vertices="mesh", storage=EVENTS)
+    passes: list = []
+    if v["sky"]:
+        passes.append(scene("sky", "background", sky))
+    if prepared:
+        passes.append(scene("basin", "prepass", basin("prepass"),
+                            attachments=outputs(PassOutput(True, occlusion), PassOutput(True, occlusion)),
+                            depth="less", write=True))
+    if v["reflection"]:
+        if v["lines"]:
+            passes.append(scene("basin", "mirror_lines", basin("mirror_lines"),
+                                depth="always" if prepared else "less", when="reflections"))
+        if v["marks"]:
+            passes.append(scene("basin", "mirror_marks", marks("mirror_marks"),
+                                depth="always" if prepared else "less_equal", when="reflections"))
+    passes.append(scene("basin", "surface", basin("surface"), depth="less_equal" if prepared else "less", write=True))
+    if v["marks"]:
+        passes.append(scene("basin", "marks", marks("marks"), depth="less_equal"))
+    passes.append(scene("skyline", "skyline",
+                        PassGeometry(vertex("skyline", "skyline"), mesh=BASIN_MESH, vertices="mesh", storage=EVENTS),
+                        depth="less_equal"))
+    if v["sun"]:
+        passes.append(scene("sky", "body", sky, depth="less_equal"))
+    if rays:
+        passes.append(scene("sky", "shaft_source", sky, depth="less_equal", when="shaft_on",
+                            attachments=outputs(PassOutput(False), PassOutput(False), PassOutput(True, replace))))
+        full = PassGeometry(pack("neon_rays.vert"), vertices=3)
+        for name, target, source in (("rays_down", SHAFTS_A, f"{SCENE}.shafts"),
+                                     ("rays_wide", SHAFTS_B, f"{SHAFTS_A}.colour"),
+                                     ("rays_fine", SHAFTS_A, f"{SHAFTS_B}.colour")):
+            passes.append(ModePass(name, pack(rays_pack_name(name)), "replace", target=target, geometry=full,
+                                   samplers=(PassSampler("uSource", source, **linear),), when="shaft_on"))
+    if glow:
+        passes.append(BloomStep("bloom", f"{SCENE}.emission"))
+    if glow or rays:
+        passes.append(CompositeStep("composite", "overlay_glow", f"{SCENE}.colour",
+                                    glow="bloom.glow" if glow else None, scene_frame="oriented",
+                                    shafts=f"{SHAFTS_A}.colour" if rays else None))
+    else:
+        passes.append(CompositeStep("composite", "overlay", f"{SCENE}.colour", scene_frame="oriented"))
+
+    colour = (TargetAttachment("colour", "rgba8"),)
+    if glow:
+        colour += (TargetAttachment("emission", "rgba16f"),)
+    if rays:
+        colour += (TargetAttachment("shafts", "r16f"),)
+    targets = [ModeTarget(SCENE, colour, depth=True, samples=int(v["samples"]), allocation="exact")]
+    if rays:
+        targets += [ModeTarget(name, (TargetAttachment("colour", "r16f"),), size=(1, 1), allocation="exact")
+                    for name in (SHAFTS_A, SHAFTS_B)]
+    return {"passes": passes, "targets": targets,
+            "streams": [ModeStream("events", "events", "storage", used="events_floats")], "buffers": [],
+            "unread": unread(variant)}
+
+
+def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
+    """The explicit sizes: the shaft levels at half the content (``LightShafts.warm`` halves the allocation, which
+    here is the content's own), while the variant draws rays."""
+    from rendering.native.shockwave_grid_values import drawn_geometry
+
+    if not _named(variant_of(snapshot))["rays"]:
+        return {}
+    width, height = drawn_geometry(snapshot.presentation)["size"]
+    half = (max(1, int(width) // 2), max(1, int(height) // 2))
+    return {SHAFTS_A: half, SHAFTS_B: half}
+
+
+def meshes(parameters) -> dict[str, tuple]:
+    """The meshes the Settings' variant draws, by name: (key, maker); ``maker()`` -> (vertices, layout, instances,
+    instance layout). A mesh is made only when its key changes (the renderer's ``_mesh``, ``_points`` and the sky's
+    grid), so the keys cost nothing to compare."""
+    from rendering.gl_programs.neon_lake_basin_mesh import (
+        BASIN_MESH_FINE_ROWS, BASIN_MESH_SUBDIVISION, NO_EXTENT, basin_mesh_points, basin_mesh_vertices, upload_bytes)
+    from rendering.gl_programs.scene3d import scene3d_grid_vertices
+    from rendering.native.mode import MeshAttribute, RecordLayout
+    from rendering.quick.visualizer.implementation_values import parameter
+    from rendering.quick.visualizer.implementations import shockwave_grid as ng
+
+    _samples, _glow, cells = ng.shockwave_quality(parameters)
+    terrain = parameter(parameters, "shockwave_grid_terrain")
+    extent = tuple(float(v) for v in terrain.get("extent", NO_EXTENT))
+    painted = terrain.get("painted")
+    reach = None if not painted else tuple(tuple(float(v) for v in tile) for tile in painted)
+    uv = RecordLayout(8, (MeshAttribute("aUv", 2, 0),))
+    lattice = (tuple(cells), extent, reach)
+    v = _named(variant_of_parameters(parameters))
+    out = {BASIN_MESH: (ng._mesh_key(lattice), lambda: (
+        upload_bytes(basin_mesh_vertices(*lattice[:2], BASIN_MESH_SUBDIVISION, BASIN_MESH_FINE_ROWS, reach)),
+        uv, None, None))}
+    if v["sky"] or v["sun"]:
+        out[SKY_MESH] = ("sky 1x1", lambda: (upload_bytes(scene3d_grid_vertices(1, 1)), uv, None, None))
+    if v["marks"]:
+        points = (tuple(cells), extent)
+        out[MARKS_MESH] = (ng._point_key(points), lambda: (
+            array("f", MARK_CORNERS).tobytes(), RecordLayout(8, (MeshAttribute("aCorner", 2, 0),)),
+            upload_bytes(basin_mesh_points(*points)), uv))
+    return out
+
+
+def resources(snapshot: Any) -> tuple[Any, Any]:
+    """The route's meshes and textures of the drawn snapshot (``GENERIC_MODE_RESOURCES``): (key, sender), kept while
+    the Settings are the same (the route asks every frame). The key is the meshes' keys and the terrain's own bytes
+    (compared by identity first, as ``HeightfieldTexture.ensure`` does), so a tier change, a painted tile or a brush
+    stroke (the grown overlay) sends them again and nothing else does. A texture or mesh the variant stops reading
+    (the overlay of a grid no longer grown, the marks of a style without them) stays on the item unread until it is
+    sent again."""
+    return _resources(snapshot.logical.mode_state.parameters)
+
+
+def _resources_of(parameters) -> tuple[Any, Any]:
+    from rendering.native.shockwave_grid_values import terrain_textures
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    made = meshes(parameters)
+    terrain = parameter(parameters, "shockwave_grid_terrain")
+    key = (tuple(sorted((name, entry[0]) for name, entry in made.items())), int(terrain["size"]), terrain["data"],
+           terrain.get("delta"))
+
+    def send(item: Any) -> None:
+        for name, (_key, maker) in made.items():
+            vertices, layout, instances, instance_layout = maker()
+            item.mesh(name, vertices, layout, instances=instances, instance_layout=instance_layout)
+        for sampler, texture in terrain_textures(parameters).items():
+            if texture is not None:
+                pixels, size, fmt = texture
+                item.texture(TEXTURES[sampler], pixels, size, format=fmt)
+
+    return key, send
+
+
+
+def _memo():
+    from rendering.native.extruded_bubble_values import _ByIdentity
+
+    return _ByIdentity(_resources_of)
+
+
+_resources = _memo()
+
+__all__ = ["BASIN_MESH", "EVENTS", "MARKS_MESH", "MARK_CORNERS", "SCENE", "SHAFTS_A", "SHAFTS_B", "SKY_MESH",
+           "TEXTURES", "meshes", "program", "reads", "resources", "target_sizes", "unread", "variant_of",
+           "variant_of_parameters"]

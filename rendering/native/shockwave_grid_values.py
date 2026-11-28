@@ -115,19 +115,22 @@ def _array_numbers(program: str, member: str) -> int:
 
 def card_geometry(presentation: Any) -> dict:
     """What the card decides of the frame (the renderer's ``_view`` and its marks): the oriented content's logical
-    rect (the field), the framed aperture, its device pixels and the item's physical pixels per unit
-    (``basin_pixel_scale``), from the render node's frame for ``presentation`` (``drawn_card_frame``)."""
+    rect (the field), the framed aperture, its device pixels and their origin, the item's physical pixels per unit
+    (``basin_pixel_scale``), and the frame's matrix and viewport (the shaft light's place: ``_apply_shafts``), from
+    the render node's frame for ``presentation`` (``drawn_card_frame``)."""
     from rendering.gl_programs.neon_lake_basin_program import basin_pixel_scale
     from rendering.quick.scene3d.frame import item_pixel_rect, orient_visualizer_scene_frame
     from rendering.quick.visualizer.framed_view import drawn_card_frame
     from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
 
     frame = orient_visualizer_scene_frame(drawn_card_frame(presentation))
-    _x, _y, width, height = item_pixel_rect(frame)
+    x, y, width, height = item_pixel_rect(frame)
     return {"field": tuple(float(v) for v in frame.logical_content_rect),
             "aperture": float(framed_aperture_scale(frame.snapshot.presentation, content=True)),
-            "size": (max(1, int(width)), max(1, int(height))),
-            "pixel_scale": float(basin_pixel_scale(frame.matrix_values, frame.viewport))}
+            "size": (max(1, int(width)), max(1, int(height))), "origin": (int(x), int(y)),
+            "pixel_scale": float(basin_pixel_scale(frame.matrix_values, frame.viewport)),
+            "matrix": tuple(float(v) for v in frame.matrix_values),
+            "viewport": tuple(int(v) for v in frame.viewport)}
 
 
 def _view(parameters, geometry: dict):
@@ -318,22 +321,47 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
 EVENT_FLOATS = 4
 
 
-def _shaft(parameters, terms: dict) -> dict[str, Any]:
+def _shaft(parameters, terms: dict, geometry: dict) -> dict[str, Any]:
     """The shaft light (``_shaft_light``): on while the rays are admitted and the body in front of the camera; its
-    item point, reach and colour times strength (the composite's ``u_shaft_colour``)."""
+    place in the scene's uv (``rays_u_light``: the item point through the frame's matrix into the content's pixels,
+    as ``SceneTarget._apply_shafts``, over the content the native scene's exact allocation is, its rows top-down) and
+    its colour times strength (the composite's ``u_shaft_colour``; zero while off, so a level left from an earlier
+    frame adds nothing)."""
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
     light = ng._shaft_light(parameters, terms["view"], terms["body"][0]) if ng._rays_admitted(parameters) else None
     if light is None:
-        return {"shaft_on": 0, "shaft_item_point": (0.0, 0.0), "shaft_reach": 0.0, "u_shaft_colour": (0.0, 0.0, 0.0)}
-    return {"shaft_on": 1, "shaft_item_point": tuple(float(v) for v in light.item_point),
-            "shaft_reach": float(max(0.0, min(1.0, light.reach))), "u_shaft_colour": tuple(float(v) for v in light.colour)}
+        return {"shaft_on": 0, "rays_u_light": (0.0, 0.0), "u_shaft_colour": (0.0, 0.0, 0.0)}
+    m = geometry["matrix"]
+    ix, iy = light.item_point
+    clip = [m[row] * ix + m[4 + row] * iy + m[12 + row] for row in range(4)]
+    w = clip[3] if clip[3] else 1.0
+    vx, vy, vw, vh = geometry["viewport"]
+    x, y = geometry["origin"]
+    width, height = geometry["size"]
+    px = vx - x + (clip[0] / w + 1.0) * 0.5 * vw
+    py = vy - y + (clip[1] / w + 1.0) * 0.5 * vh
+    return {"shaft_on": 1, "rays_u_light": (float(px / width), float(1.0 - py / height)),
+            "u_shaft_colour": tuple(float(v) for v in light.colour)}
+
+
+def shaft_reach(parameters) -> float:
+    """The rays' reach (``_shaft_light``'s, clamped as ``LightShafts.apply`` takes it): Ray Length alone, so a
+    setting; read through the owner with a body in front of a camera that places it nowhere in particular."""
+    from types import SimpleNamespace
+
+    from rendering.quick.visualizer.implementations import shockwave_grid as ng
+
+    front = SimpleNamespace(depth=lambda _point: 1.0, item_point=lambda _point: (0.0, 0.0))
+    return float(max(0.0, min(1.0, ng._shaft_light(parameters, front, (0.0, 0.0, 0.0)).reach)))
 
 
 def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     """The frame's state members by program and the record's own fields: the events' std430 rows (at least one, as
     the renderer binds), the shaft light, and the skips (``drawn``: the content fades in and has an area;
-    ``reflections``: the mirrored passes while Reflection is above 0 and the eye above the water)."""
+    ``reflections``: the mirrored passes while drawn, Reflection is above 0 and the eye above the water;
+    ``shaft_on``: the shaft source and the rays while drawn and the light is in front of the camera). Each pass takes
+    one skip, so the narrower two hold ``drawn`` too."""
     from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_EVENTS
     from rendering.quick.visualizer.implementation_values import parameter
 
@@ -344,12 +372,14 @@ def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[
     parameters = logical.mode_state.parameters
     rows = SHOCKWAVE_EVENTS.pack(terms["events"] or [{"age": 0.0, "x": 0.0, "z": 0.0, "strength": 0.0}])
     field = geometry["field"]
+    drawn = int(float(presentation.content_fade) > 0.0 and field[2] > 0.0 and field[3] > 0.0)
+    shaft = _shaft(parameters, terms, geometry)
+    shaft["shaft_on"] = int(drawn and shaft["shaft_on"])
     fields: dict[str, Any] = {
-        "events": bytes(rows), "events_floats": len(rows) // 4,
-        "drawn": int(float(presentation.content_fade) > 0.0 and field[2] > 0.0 and field[3] > 0.0),
-        "reflections": int(float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0
+        "events": bytes(rows), "events_floats": len(rows) // 4, "drawn": drawn,
+        "reflections": int(drawn and float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0
                            and terms["view"].eye[1] > 0.001),
-        **_shaft(parameters, terms)}
+        **shaft}
     return members, fields
 
 
@@ -368,7 +398,10 @@ def quiet_frame(parameters) -> Any:
 
 def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     """The route's settings by name (``<program>_<member>``) and the post steps' own: every member no frame state
-    decides, as the renderer draws it, and the bloom's strength (``1.4 x Glow``, the renderer's scope)."""
+    decides, as the renderer draws it, the rays' reach (``rays_u_reach``), the bloom's strength (``1.4 x Glow``, the
+    renderer's scope) and the composite's exposure (0: Python's scene is not HDR, so nothing is tone mapped). Every
+    variant's names: ``settings`` keeps those the drawn variant reads."""
+    from rendering.native.shockwave_grid_shaders import RAYS_PROGRAM
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
     values = _all_values(quiet_frame(parameters), geometry)
@@ -377,13 +410,19 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
         for member, value in values[program].items():
             if member not in STATE_MEMBERS[program]:
                 out[member_name(program, member)] = _plain(value)
+    out[member_name(RAYS_PROGRAM, "uReach")] = shaft_reach(parameters)
     _samples, glow, _cells = ng.shockwave_quality(parameters)
     out["u_bloom_strength"] = float(1.4 * glow)
+    out["u_hdr_exposure"] = 0.0
     return out
 
 
 def _settings_of(parameters, geometry_key: tuple) -> dict:
-    return settings_values(parameters, dict(geometry_key))
+    from rendering.native.shockwave_grid_program import reads, variant_of_parameters
+
+    # The core refuses a setting no declared pass reads: the drawn variant's names only.
+    read = reads(variant_of_parameters(parameters))
+    return {name: value for name, value in settings_values(parameters, dict(geometry_key)).items() if name in read}
 
 
 def _memos():
@@ -440,4 +479,4 @@ def terrain_textures(parameters) -> dict[str, tuple[bytes, tuple[int, int], str]
 
 __all__ = ["PROGRAMS", "STATE_MEMBERS", "VARIANT_MEMBERS", "block_layout", "block_members", "card_geometry",
            "drawn_geometry", "frame_terms", "member_name", "member_numbers", "member_type", "quiet_frame", "settings",
-           "settings_values", "state_fields", "state_values", "terrain_textures"]
+           "settings_values", "shaft_reach", "state_fields", "state_values", "terrain_textures"]

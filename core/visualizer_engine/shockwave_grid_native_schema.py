@@ -5,8 +5,9 @@ the frame: each program's state members (``rendering.native.shockwave_grid_value
 program, ``shockwave_grid_values.member_name``: the events' count, the bars, the mid-band mean and beat pulse, the
 music drive, the camera's pose with its terrain-floor eye, the Sun or Moon on its orbit, the beat-star cells, the
 cloud and nebula time terms, the scroll, the idle swell, the reaction's drives and off flag), the events' std430 rows
-as the renderer binds them (f32, with their used length in floats), the shaft light (on, its item point, reach and
-colour times strength: the composite's ``u_shaft_colour``) and the skips (``drawn``, ``reflections``). The camera
+as the renderer binds them (f32, with their used length in floats), the shaft light (on, its place in the scene's uv:
+the rays' ``rays_u_light``, and its colour times strength: the composite's ``u_shaft_colour``) and the skips
+(``drawn``, ``reflections``; ``shaft_on`` is one too, each holding ``drawn``). The camera
 and the shaft light are seen through the drawn card, so the record is encoded from the drawn snapshot
 (``encode_drawn``). The Settings and the card decide everything else (``shockwave_grid_values.settings``).
 
@@ -61,7 +62,7 @@ EVENT_CAPACITY = _event_capacity()
 RECORD_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("events", "f32", EVENT_CAPACITY), ("events_floats", "u32", 1),
     ("drawn", "u32", 1), ("reflections", "u32", 1),
-    ("shaft_on", "u32", 1), ("shaft_item_point", "f64", 2), ("shaft_reach", "f64", 1), ("u_shaft_colour", "f64", 3),
+    ("shaft_on", "u32", 1), ("rays_u_light", "f64", 2), ("u_shaft_colour", "f64", 3),
 )
 _ENTRIES = MEMBER_ENTRIES + RECORD_ENTRIES
 LAYOUT = NativeLayout.build(_ENTRIES)

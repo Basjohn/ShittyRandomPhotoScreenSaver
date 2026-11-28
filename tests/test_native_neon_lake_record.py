@@ -22,6 +22,11 @@ from rendering.native import shockwave_grid_values as values
 from tests.test_neon_lake_renderer import _snapshot
 
 
+def _every_setting(snapshot) -> dict:
+    """Every variant's settings (``settings_values``; the route's ``settings`` keeps the drawn variant's)."""
+    return values.settings_values(snapshot.logical.mode_state.parameters, values.card_geometry(snapshot.presentation))
+
+
 def _filled(state_names: set[str], settings: dict) -> dict[str, list[str]]:
     """Each program member's filling sides (``record``, ``settings``)."""
     out = {}
@@ -43,12 +48,12 @@ def _check_filled(state_names, settings) -> None:
 def test_the_record_and_the_settings_fill_every_member_once():
     snapshot = _snapshot()
     _check_filled(schema.MEMBER_ENTRIES and {name for name, _k, _c in schema.MEMBER_ENTRIES},
-                  values.settings(snapshot, {}))
+                  _every_setting(snapshot))
 
 
 def test_control_a_member_no_side_fills_is_seen():
     snapshot = _snapshot()
-    settings = dict(values.settings(snapshot, {}))
+    settings = dict(_every_setting(snapshot))
     settings.pop(values.member_name("basin", "uWaterShine"))
     with pytest.raises(AssertionError, match="no side fills"):
         _check_filled({name for name, _k, _c in schema.MEMBER_ENTRIES}, settings)
@@ -144,7 +149,7 @@ def _python_form(program: str, filled: dict) -> dict:
 def _native_members(snapshot) -> dict[str, dict]:
     """Each program's members by unprefixed name, from the decoded record and the settings."""
     decoded = schema.decode(schema.encode_drawn(snapshot))
-    settings = values.settings(snapshot, {})
+    settings = _every_setting(snapshot)
     out = {}
     for program in values.PROGRAMS:
         filled = {}
