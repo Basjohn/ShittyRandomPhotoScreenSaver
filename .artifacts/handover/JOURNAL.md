@@ -27,3 +27,14 @@ Controls: a fragment-only enumerator; Vulkan and an earlier build queue nothing.
 Not verified: the warmer itself (no build), the after numbers on the built .pyd.
 Side defect: OpenGL is loaded at saver startup (an owner that is not a transition).
 Evidence: .artifacts/evidence/native_core/n5_2h/20261128_fix7_gl_first_frame/.
+
+Follow-up 3 (lead's cold OpenGL session on 2d8ac594: rows 1,2,4,5,8 fail): every warm set's cache key equals the render's (same GLSL, variant A).
+Two causes. 1) The core's own on-demand programs were in no program's packs: scene_clear1/2, composite_opaque(_glow), environment, bloom x3, mip_box_rgba8, storage_clear/copy.
+They were linked cold at glass_shatter's (5) and exploding_tiles' (4) first frames. The old guard skipped core steps.
+Fix, C++ and ready for build: bc1e6bfda. kBuiltIns (26 sets, exact core pairings) are queued at the warmer's first start; the state JSON gains built_ins and built_in_names.
+The guard checks every shader in the on-demand sources against kBuiltIns. Control: the HEAD warmer failed it, and a one-entry drop gives exactly that entry.
+2) Harness order: the session wrote the type at the seam, so the idle warm-up warmed the previous row. Rows 2-10 linked their own sets cold, and the units ran after.
+Fix 961355fe1: the next name is written (early) when a run of the current one starts. Test + control (old driver failed).
+Volumetric's 239 ms mid-run gap: no cache write mid-run. A warm rerun with logs had a max of 18.9 ms. Not reproduced, unattributed.
+Not verified: the built-ins on a built .pyd; a cold rerun with the harness fix.
+Evidence: .artifacts/evidence/native_core/n5_2h/20261128_fix7_gl_builtins/cache_attribution.txt; baselines n52h_switch_fix7_glwarm_cold_opengl (lead) and n52h_fix7_glwarm_volumetric_trace.
