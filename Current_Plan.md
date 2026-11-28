@@ -175,6 +175,8 @@ Continue the native sequence below with the repaired timing receipts. The report
       Python renderer's sources; a rerun drives only the native side and redraws Python only at a mismatching frame, to
       name the differing field. Controls: the four standing `--control`s still caught at their input from the cache, and
       a stale cache (changed Python sources) refused.
+      Same tool, second use: a native-only digest run (store native before, compare native after, no Python at all) for
+      post-port optimisation passes, per the proof guide's optimisation section (operator, 28 Nov).
     - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
       hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
     - [ ] Open code (fresh Opus Medium when fix 7 frees its slot): the turned-card run (harness and native player
