@@ -253,7 +253,7 @@ million sprites (Decisions D8 row 7). Notes: measured against per-vertex evaluat
 GPU at a fixed cost of about 0.1 ms CPU submit (about 20 calls); the two paths are close in total on the development
 GPU (`Scene3D_Resources.md` "Compacted GPU populations", 4 sizes); compact only when the pool is large (Lessons lines
 318-319); a population's state is one `vec4` (line 335).
-Native status: decided, not built (N4.c). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e11).
+Native status: built (N4.c, ABI 41: indirect draw on QRhi's `drawIndirect`, `compute_pass_check.py --rounds indirect`). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e11).
 
 <a id="e12"></a>
 ### E12. Ribbon, strip and event sparks
@@ -269,7 +269,7 @@ carried shape needs band-limiting and monotone-cubic knot interpolation (Lessons
 scale light by path length and widen sub-pixel stretches (lines 271-275); clamp interpolants before `exp` (lines
 261-263); hash per-object constants only through `flat` varyings (lines 276-278). Path reference:
 `Docs/Reference/Ribbon_Path.md`.
-Native status: not built (N4.b); the topology rule is decided. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e12).
+Native status: built as program data in Waveform Ribbon's port (N5.4), with no stage of its own. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e12).
 
 <a id="e13"></a>
 ### E13. Planar reflection and rough receivers
@@ -284,7 +284,7 @@ measured 0.162 to 0.222 ms median for the wet floor draw at 820 x 718 on an RTX 
 consumer inclusion, clipping, resize, failure-path and whole-scene cost remain open in the Waveform lab plan
 (`Scene3D_Resources.md:197-205`). Neon Lake's water reflection is analytic in its own basin shader and needs none of
 this (N4.d's box).
-Native status: decided, not built (N4.d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
+Native status: partly built: the planar reflection as program data for Waveform's floor (N5.4, ABI 33); wet-surface masks and the clipping, resize and failure-path boxes not built (N4.d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
 
 <a id="e14"></a>
 ### E14. Scene probe
@@ -294,7 +294,7 @@ Consumer: Extruded Bubble. Test: `test_scene3d_probe.py`. Native: **N4.d** ("the
 the six-face draw is one geometry-shader `gl_Layer` draw today, which QRhi marks experimental, so the core draws six
 draws per level (Decisions D5.6 row 18). Notes: probe cost was 0.18 ms GPU in the EB lab; nothing allocates after the
 first capture; `warm()` allocates on a hidden frame.
-Native status: decided, not built (N4.d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
+Native status: built (N5.6 box 1, ABI 42). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
 
 <a id="e15"></a>
 ### E15. Fog volume and fog march
@@ -309,7 +309,7 @@ volumes and mixed-resolution soft layers, "after N5.6, before Expanded Visualize
 mirrored, at 820 x 718 on an RTX 4090; `Scene3D_Resources.md:167-173`); it has open lifecycle defects in the plan
 (raw `glDeleteProgram` that never hands back a conventions hold, `scene3d/fog_volume.py:424`, `Current_Plan.md` item 8b, N1.4's remainder);
 the steady share must never be eroded; Lessons "Volume mist" (lines 290-301).
-Native status: decided, not built (N4.f1, N4.f2). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e15).
+Native status: partly built: the fog volume in Waveform (N4.f1, ABI 33 and 40) and Extruded Bubble's shafts (N5.6); the fog march and N4.f2 not built. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e15).
 
 <a id="e16"></a>
 ### E16. Edge field
@@ -383,7 +383,7 @@ Extruded cast shadows, and no mode turns it on without its own review"; N4.h's b
 shadow receiver is rejected and stays disabled (R-119 to R-128:
 `Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`; `Scene3D_Resources.md:12-14`); G2 "none" in the
 capability inventory, no fitted depth-map foundation exists (N4.h's box).
-Native status: decided, not built (N4.h, N4.l). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e21).
+Native status: partly built: Exploding Tiles' planar shadows as program data (N5.2e); N4.h's shadow map and the directional silhouette not built. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e21).
 
 <a id="e22"></a>
 ### E22. Bendable grid
@@ -416,7 +416,7 @@ resource; Neon Lake's tile-refined basin; the grid a dynamic surface field share
 simulation, clock or global texture cache; the volume is "not a shadow map or a fluid simulation" and may miss thin
 ridges between taps (`Scene3D_Resources.md:118-123`); Neon Lake's driver memory at its first draw (about +280 MB
 committed) is unattributed (`Current_Plan.md` item 8b, P2 remainders, a P2 remainder).
-Native status: decided, not built (N4.e). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e24).
+Native status: partly built: the R32F/RGBA32F float item texture (ABI 48, N5.5); vertex-stage sampling and the basin mesh come with Neon Lake's port. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e24).
 
 <a id="e25"></a>
 ### E25. Soft-light array
@@ -564,7 +564,7 @@ proof of reactivity. Operator signs off live music response and editable authore
 
 ### Unbuilt N4 items (ported with their consumer, or on the primitives track)
 
-Existing in Python (section 3) but not yet native: N4.b (E12), N4.c (E11), N4.d (E13, E14), N4.e (E24), N4.f1 and N4.f2 (E15),
+Existing in Python (section 3) but not yet fully native (E11 is built and E12 is built as program data; the partly built entries say what is done in their status lines): N4.d (E13, E14), N4.e (E24), N4.f2 (E15),
 N4.g's E18 (E16 and E17 built at ABI 43, N5.2g), N4.h/N4.l (E21, E22, E23), N4.i (E5, E6), N4.j (E7), N4.k (E20), N4.m (E25). Class as stated by
 the plan: high potential for N4.c, N4.d's wet-surface masks, N4.h, N4.k, N4.m (D8 row 6 lists N4.c, N4.h, N4.k, N4.m,
 N6.1 to N6.3, so it omits N4.d; see contradictions).
