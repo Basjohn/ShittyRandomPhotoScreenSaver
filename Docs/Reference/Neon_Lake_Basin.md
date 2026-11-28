@@ -295,6 +295,19 @@ under 0.02 after 10 s and 0.0006 after that. Contracts:
 `tests/test_neon_terrain_smooth.py` (GPU, with a control that takes the cross-fade away),
 `tests/test_neon_terrain_forms.py`, `tests/test_neon_terrain_reaction.py`.
 
+**An ungrown grid no longer pays for the overlay (2026-11-28, 1C.10 a).** The origin overlay's branches (`basinGrown()`
+in the height, curve and base functions) ran for every fragment of every grid, so the pre-1B.5 cost never came back.
+Now a grid that never grew (`terrain["delta"] is None`) draws builds of the same three sources with one
+`#define NEON_LAKE_UNGROWN` after `#version` (`neon_lake_basin_program.neon_program`, programs keyed
+`"<name> ungrown"`): the origin is the constant whole grid and `basinGrown()` is a constant false, so the compiler
+removes the overlay. Pixels are the grown build's within the MSAA repeat floor. Alternated in one PairedBench
+session (RTX 4090, 1300x750, 24 frames, 3/3 admitted; evidence `dormancy/20261128_ungrown/ungrown_ab.json`): Preset 1
+React to Music off 0.973 -> 0.867 ms, on 1.071 -> 0.942; Preset 3 off 1.833 -> 1.636, on 1.986 -> 1.759 (about
+11%, the gap 1B.5 opened). CPU unchanged. The five extra GL calls 1B.5 counted were its per-frame `uTerrainOrigin`
+x3 and `uTerrainDelta` x2 uploads; N1.6's change-only uploads had already removed them. Contract:
+`tests/test_neon_ungrown_programs.py` (the overlay uniform is not live in the ungrown build; same pixels as the grown
+build).
+
 ## Glass, celestial body and light
 
 Glass uses the shared Scene3D GGX/Fresnel material helpers. Vertex normals are central derivatives of the same
