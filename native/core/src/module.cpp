@@ -1715,9 +1715,14 @@ PyObject *gl_shader_warm_state(PyObject *, PyObject *args)
 
 PyObject *gl_shader_warm_stop(PyObject *, PyObject *)
 {
+    bool stopped = false;
     Py_BEGIN_ALLOW_THREADS // the set being linked finishes
-    srpss_core::glWarmStop();
+    stopped = srpss_core::glWarmStop();
     Py_END_ALLOW_THREADS
+    if (!stopped) {
+        PyErr_SetString(PyExc_RuntimeError, "gl_shader_warm_stop is called from the GUI thread");
+        return nullptr;
+    }
     Py_RETURN_NONE;
 }
 
@@ -3383,7 +3388,8 @@ PyMethodDef methods[] = {
       "(with_log=False) -> JSON str: the OpenGL warmer's facts (started, setup_error, queued, pending, linked, failed, "
       "skipped, total_ms, max_ms, log)." },
     { "gl_shader_warm_stop", gl_shader_warm_stop, METH_NOARGS,
-      "() -> None: GUI thread: the OpenGL warmer's thread stopped and joined (also at aboutToQuit)." },
+      "() -> None: GUI thread: the OpenGL warmer's thread stopped and joined, bounded (also at aboutToQuit, the "
+      "application's destructor and the module's free); RuntimeError off the GUI thread." },
     { "mode_core_members", mode_core_members, METH_NOARGS,
       "() -> JSON str: the core's conventions, the members it fills for every mode ([name, components, from_card])." },
     { "mode_core_values", mode_core_values, METH_VARARGS,
@@ -3554,10 +3560,17 @@ PyMethodDef methods[] = {
     { nullptr, nullptr, 0, nullptr }
 };
 
+// The module freed (the interpreter's finalization): the OpenGL warmer's thread joined while the application may still
+// be alive (it was stopped already at aboutToQuit or in the application's destructor otherwise: then a no-op).
+void moduleFree(void *)
+{
+    srpss_core::glWarmStop();
+}
+
 PyModuleDef moduleDef = {
     PyModuleDef_HEAD_INIT, "_srpss_native_core",
     "SRPSS native core: the product's native QRhi module (imported only by rendering.native).", -1, methods,
-    nullptr, nullptr, nullptr, nullptr
+    nullptr, nullptr, nullptr, moduleFree
 };
 
 } // namespace

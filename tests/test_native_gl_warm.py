@@ -333,6 +333,25 @@ def test_the_warmers_context_shares_with_no_context(warm_main):
     assert state["context_shared"] is False
 
 
+def test_an_exit_without_about_to_quit_or_stop_still_joins_the_warmer():
+    """The application destroyed with no exec() (no aboutToQuit) and no stop: the warmer is stopped and its thread has
+    returned (Qt's post routine, from the application's destructor). Control, seen: the switch fix 7 build (2c39bf62)
+    leaves it running (stopped False)."""
+    result = _child("exit")
+    state = result["after_exit"]
+    if "exited" not in state:
+        pytest.skip("the module was built before the exit's join (needs the next build)")
+    assert result["first"] == 1 and result["linked"] > 0
+    assert state["stopped"] and state["exited"] and not state["stop_timed_out"]
+
+
+def test_a_stop_off_the_gui_thread_is_refused_and_stops_nothing(warm_main):
+    off = warm_main["off_thread"]
+    if off is None:
+        pytest.skip("the module was built before the GUI-thread check (needs the next build)")
+    assert "GUI thread" in off["error"] and off["stopped_after"] is False
+
+
 def test_control_the_module_checks_fail_on_wrong_facts(warm_main, warm_setup_fail):
     """The controls: each check above fails on facts that break it (a duplicate queued, the built-ins queued twice, a
     submit accepted after stop, a failed setup that linked)."""

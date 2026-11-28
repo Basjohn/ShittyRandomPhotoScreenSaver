@@ -2,12 +2,12 @@
 its stop is final). Hidden only: the warmer's offscreen surface is the one native object made, no window is shown.
 Qt's standard paths run in test mode, so its program binary cache is the test cache, never the product's.
 
-Usage: python tests/native_gl_warm_child.py MODULE_DIR {main|setup_fail}
+Usage: python tests/native_gl_warm_child.py MODULE_DIR {main|setup_fail|exit}
 
 ``main``: duplicates, the built-ins, the lone fragments' triangle, a submit before and after stop, and the first
 submit's GUI-thread cost (after one context exists, as the display windows' do in the product: a process's first
 context alone costs ~250 ms here). ``setup_fail``: a default format no context can have, so the warmer's setup fails.
-Prints one JSON object.
+``exit``: the application destroyed without exec() or a stop. Prints one JSON object.
 """
 from __future__ import annotations
 
@@ -97,7 +97,24 @@ def main_scenario(core) -> dict:
     pairing = [{"uv": uv, "stages": entry["stages"], "ok": entry["ok"]}
                for uv, entry in zip(by_uv, entries)]
     before_stop = _submit(core, [others[2]])
-    _drain(core)
+    off_thread = None
+    if "exited" in _drain(core):                   # a module that refuses a stop off the GUI thread (older ones obey it)
+        import threading
+
+        caught = []
+
+        def stop_off_thread():
+            try:
+                core.module.gl_shader_warm_stop()
+                caught.append(None)
+            except RuntimeError as exc:
+                caught.append(str(exc))
+
+        worker = threading.Thread(target=stop_off_thread)
+        worker.start()
+        worker.join(30)
+        off_thread = {"error": caught[0] if caught else "no answer",
+                      "stopped_after": core.gl_shader_warm_state(False)["stopped"]}
     began = time.perf_counter()
     core.module.gl_shader_warm_stop()
     stop_ms = (time.perf_counter() - began) * 1000.0
@@ -105,7 +122,7 @@ def main_scenario(core) -> dict:
     after_stop = _submit(core, [others[3]])
     return {"first": first, "first_submit_ms": round(first_ms, 3), "again": again, "after_first": after_first,
             "changed_is_new": changed != first_set, "drained": {k: v for k, v in drained.items() if k != "log"},
-            "pairing_queued": pairing_queued, "pairing": pairing, "before_stop": before_stop,
+            "pairing_queued": pairing_queued, "pairing": pairing, "before_stop": before_stop, "off_thread": off_thread,
             "stop_ms": round(stop_ms, 3), "stopped": stopped, "after_stop": after_stop}
 
 
@@ -124,6 +141,14 @@ def setup_fail_scenario(core) -> dict:
             "after": core.gl_shader_warm_state(False)}
 
 
+def exit_scenario(core, app) -> dict:
+    """The application destroyed with no exec() (so no aboutToQuit) and no stop: the warmer is joined anyway."""
+    first = core.gl_shader_warm(_stage_sets()[:1])
+    drained = _drain(core)
+    app.shutdown()                                 # the QGuiApplication's destructor, here and now
+    return {"first": first, "linked": drained["linked"], "after_exit": core.gl_shader_warm_state(False)}
+
+
 def run(module_dir: Path, scenario: str) -> dict:
     from rendering.quick.bootstrap import configure_quick_graphics
 
@@ -138,9 +163,12 @@ def run(module_dir: Path, scenario: str) -> dict:
     core = native.load(module_dir)
     if core.gl_shader_warm_state() is None:
         return {"skip": "the module has no OpenGL warmer"}
-    result = main_scenario(core) if scenario == "main" else setup_fail_scenario(core)
+    if scenario == "exit":
+        result = exit_scenario(core, app)
+    else:
+        result = main_scenario(core) if scenario == "main" else setup_fail_scenario(core)
+        del app
     result["module_path"] = str(core.path)
-    del app
     return result
 
 

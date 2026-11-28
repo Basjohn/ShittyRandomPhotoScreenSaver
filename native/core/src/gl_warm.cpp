@@ -12,6 +12,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -31,6 +32,8 @@ namespace srpss_core {
 namespace {
 
 constexpr int kLogEntries = 64;
+constexpr int kStopWaitMs = 3000; // stop's join: a cold link is ~150 ms; past this the thread is left running, logged
+constexpr int kMaxRebuilds = 2;   // device losses the warmer makes a new device after; at the next it stops warming
 
 QShader shaderFrom(const unsigned char *data, unsigned int size)
 {
@@ -126,6 +129,9 @@ struct Warmer
     bool contextMade = false;     // the thread's own context was created (the two facts below are its)
     bool contextShared = true;    // it shares objects with any context (never: it is made with no share context)
     bool globalShare = false;     // the process has Qt's global share context (AA_ShareOpenGLContexts)
+    bool exited = false;          // the thread returned (its device released)
+    bool stopTimedOut = false;    // stop's join gave up (the thread and the surface it uses are left)
+    int deviceLosses = 0;
     int index = 0;
     QJsonArray log;
     QOffscreenSurface *surface = nullptr; // GUI thread's (made and destroyed there)
@@ -294,31 +300,32 @@ int link(Device &d, const GlWarmSet &set, QString *stages)
     return ok ? 1 : 0;
 }
 
-void threadMain()
+// The thread's device made (again, after a loss); false with the queue counted as skipped and setup_error set (later
+// submits are counted as skipped too).
+bool makeDevice(Warmer &w, std::unique_ptr<Device> &device, QOffscreenSurface *surface)
 {
-    Warmer &w = warmer();
-    Device device;
+    device = std::make_unique<Device>();
     QString error;
-    QOffscreenSurface *surface = nullptr;
-    {
-        QMutexLocker lock(&w.mutex);
-        surface = w.surface;
-    }
     ContextFacts facts;
-    const bool ready = setUp(device, surface, &error, &facts);
-    {
-        QMutexLocker lock(&w.mutex);
-        w.contextMade = device.context && device.context->isValid();
-        w.contextShared = facts.shared;
-        w.globalShare = facts.globalShare;
-    }
+    const bool ready = setUp(*device, surface, &error, &facts);
+    QMutexLocker lock(&w.mutex);
+    w.contextMade = device->context && device->context->isValid();
+    w.contextShared = facts.shared;
+    w.globalShare = facts.globalShare;
     if (!ready) {
-        QMutexLocker lock(&w.mutex);
         w.setupError = error;
         w.skipped += int(w.queue.size());
         w.queue.clear();
-        return;                                   // later submits are counted as skipped (setupError set)
     }
+    return ready;
+}
+
+void warmLoop(Warmer &w, QOffscreenSurface *surface)
+{
+    std::unique_ptr<Device> device;
+    if (!makeDevice(w, device, surface))
+        return;
+    int rebuilds = 0;
     for (;;) {
         GlWarmSet set;
         {
@@ -332,22 +339,57 @@ void threadMain()
         QString stages;
         QElapsedTimer timer;
         timer.start();
-        const int result = link(device, set, &stages);
+        int result = link(*device, set, &stages);
         // The dropped pipeline's GL objects go at the frame's deferred releases.
         QRhiCommandBuffer *cb = nullptr;
-        if (device.rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess)
-            device.rhi->endOffscreenFrame();
+        const QRhi::FrameOpResult frame = device->rhi->beginOffscreenFrame(&cb);
+        if (frame == QRhi::FrameOpSuccess)
+            device->rhi->endOffscreenFrame();
+        const bool lost = frame == QRhi::FrameOpDeviceLost || device->rhi->isDeviceLost();
+        if (lost)
+            result = 0;                           // not linked for the render thread's context: it links it itself
         const double ms = double(timer.nsecsElapsed()) / 1e6;
-        QMutexLocker lock(&w.mutex);
-        if (result < 0) {
-            ++w.skipped;
-        } else {
-            (result ? w.linked : w.failed) += 1;
-            w.totalMs += ms;
-            w.maxMs = qMax(w.maxMs, ms);
+        {
+            QMutexLocker lock(&w.mutex);
+            if (result < 0) {
+                ++w.skipped;
+            } else {
+                (result ? w.linked : w.failed) += 1;
+                w.totalMs += ms;
+                w.maxMs = qMax(w.maxMs, ms);
+            }
+            record(w, stages, ms, result > 0);
+            if (lost)
+                ++w.deviceLosses;
         }
-        record(w, stages, ms, result > 0);
+        if (lost) {
+            // The context is gone (a reset, a driver update): a new device, a bounded number of times; then the warmer
+            // stops warming (setup_error) and the render thread links what it needs, as without a warmer.
+            device.reset();
+            if (++rebuilds > kMaxRebuilds) {
+                QMutexLocker lock(&w.mutex);
+                w.setupError = QStringLiteral("the warmer's OpenGL device was lost %1 times").arg(rebuilds);
+                w.skipped += int(w.queue.size());
+                w.queue.clear();
+                return;
+            }
+            if (!makeDevice(w, device, surface))
+                return;
+        }
     }
+}
+
+void threadMain()
+{
+    Warmer &w = warmer();
+    QOffscreenSurface *surface = nullptr;
+    {
+        QMutexLocker lock(&w.mutex);
+        surface = w.surface;
+    }
+    warmLoop(w, surface);                         // its device released on this thread before the exit is noted
+    QMutexLocker lock(&w.mutex);
+    w.exited = true;
 }
 
 class WarmThread final : public QThread
@@ -355,6 +397,11 @@ class WarmThread final : public QThread
 protected:
     void run() override { threadMain(); }
 };
+
+void glWarmStopAtExit() // qAddPostRoutine's: the application's destructor
+{
+    glWarmStop();
+}
 
 } // namespace
 
@@ -408,6 +455,9 @@ bool glWarmSubmit(const QList<GlWarmSet> &sets, int *queued, QString *error)
         w.surface->setFormat(QSurfaceFormat::defaultFormat());
         w.surface->create();
         QObject::connect(app, &QCoreApplication::aboutToQuit, app, [] { glWarmStop(); });
+        // An application destroyed without exec()'s aboutToQuit (a harness, a Python exit) still joins the thread:
+        // Qt calls post routines from the application's destructor, on this thread, before the platform goes.
+        qAddPostRoutine(glWarmStopAtExit);
         w.thread = new WarmThread;
         w.thread->setObjectName(QStringLiteral("srpss gl warm"));
         w.thread->start(QThread::LowPriority); // a link never takes time from the GUI or render thread first
@@ -439,20 +489,30 @@ QByteArray glWarmStateJson(bool withLog)
     o.insert(QStringLiteral("context_made"), w.contextMade);
     o.insert(QStringLiteral("context_shared"), w.contextShared);
     o.insert(QStringLiteral("global_share_context"), w.globalShare);
+    o.insert(QStringLiteral("exited"), w.exited);
+    o.insert(QStringLiteral("stop_timed_out"), w.stopTimedOut);
+    o.insert(QStringLiteral("device_losses"), w.deviceLosses);
     if (withLog)
         o.insert(QStringLiteral("log"), w.log);
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
-void glWarmStop()
+bool glWarmStop()
 {
+    // The surface is the GUI thread's (Qt makes and destroys its window there): stop is the GUI thread's too. Checked at
+    // run time (a release build drops Q_ASSERT).
+    QCoreApplication *app = QCoreApplication::instance();
+    if (app && QThread::currentThread() != app->thread()) {
+        qWarning("srpss gl warm: stop refused off the GUI thread");
+        return false;
+    }
     Warmer &w = warmer();
     WarmThread *thread = nullptr;
     QOffscreenSurface *surface = nullptr;
     {
         QMutexLocker lock(&w.mutex);
         if (w.stopped)
-            return;
+            return true;
         w.stopped = true;
         w.stopping = true;
         w.queue.clear();
@@ -463,10 +523,18 @@ void glWarmStop()
         w.wake.wakeAll();
     }
     if (thread) {
-        thread->wait();                           // the set being linked finishes; the QRhi goes on its thread
+        // The set being linked finishes; the QRhi goes on its thread. Bounded: a link the driver never returns from
+        // must not hang the exit. Then the thread and the surface it may still use are left (never deleted under it).
+        if (!thread->wait(QDeadlineTimer(kStopWaitMs))) {
+            qWarning("srpss gl warm: the warmer thread did not stop within %d ms; it is left running", kStopWaitMs);
+            QMutexLocker lock(&w.mutex);
+            w.stopTimedOut = true;
+            return true;
+        }
         delete thread;
     }
     delete surface;                               // after the context that used it
+    return true;
 }
 
 } // namespace srpss_core

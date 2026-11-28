@@ -34,11 +34,15 @@ bool glWarmSubmit(const QList<GlWarmSet> &sets, int *queued, QString *error);
 
 // The warmer's facts as JSON: started, setup_error, queued, built_ins (of them the core's own), built_in_names (every
 // built-in's shader, queued or not), pending, linked, failed, skipped, total_ms, max_ms, context_made, context_shared
-// (the thread's context shares with another: never), global_share_context (the process has Qt's), and (with_log) its
-// last links (name-free: index, stages, ms, ok).
+// (the thread's context shares with another: never), global_share_context (the process has Qt's), exited (the thread
+// returned), stop_timed_out, device_losses (each lost device is made again, up to kMaxRebuilds; then setup_error), and
+// (with_log) its last links (name-free: index, stages, ms, ok).
 QByteArray glWarmStateJson(bool withLog);
 
-// GUI thread: stops the thread (the set being linked finishes), releases its QRhi there and the surface here.
-void glWarmStop();
+// GUI thread: stops the thread (the set being linked finishes), releases its QRhi there and the surface here. Called at
+// aboutToQuit, from the application's destructor (a post routine: an exit without exec()), and at the module's free.
+// The join is bounded (kStopWaitMs): past it the thread is left and logged (stop_timed_out). False (and nothing done)
+// off the GUI thread.
+bool glWarmStop();
 
 } // namespace srpss_core
