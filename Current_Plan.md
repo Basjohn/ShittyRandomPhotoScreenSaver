@@ -185,6 +185,9 @@ Continue the native sequence below with the repaired timing receipts. The report
       post-port optimisation passes, per the proof guide's optimisation section (operator, 28 Nov).
     - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
       hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
+    - Turned cards (operator, 28 Nov): rotation is a minor side feature. Turned cards get a visual look for gross
+      defects (placement, rotation, missing content, broken geometry), not parity scrutiny; the speckle-class residual
+      is accepted there too. af5486 found and fixed a real turned-card defect (turned1 106.9M px / max 201 -> 6.08M / 38).
     - [ ] Open code (fresh Opus Medium when fix 7 frees its slot): the turned-card run (harness and native player
       need card rotation), odd and padded targets beyond the lens-shift run, C's 1440p/4K deliveries and cost round,
       and the defocus cap margin on a real 4K expanded card (the `5396351bb` proof used 1920 x 1080).
