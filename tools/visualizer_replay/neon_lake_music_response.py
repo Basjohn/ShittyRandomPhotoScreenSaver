@@ -20,6 +20,12 @@ drives (fixed scale).
         --size 722x1086 --fps 15 --out p1.npy [--set shockwave_grid_key=json ...]
     python -m tools.visualizer_replay.neon_lake_music_response report --music music.npy --response main=p1.npy
         [--response branch=p1b.npy] --out <dir>
+    python -m tools.visualizer_replay.neon_lake_music_response heights --clips a.jsonl,b.jsonl --preset 1
+        [--start 0 --duration 30] --out <dir>
+
+``heights`` is the land's own motion near the camera (judder): every logical frame of the take, the production
+vertex surface (``basinSurface``) evaluated over a patch of ground in front of the eye, bound as the renderer binds
+it; per clip the reaction's peak and trough heights and the frame-to-frame height steps (``land_height_summary``).
 
 Offscreen pixels are real GPU output of the production renderer. By default the clips are replayed per song from a
 fresh activation (as the capture tool does); ``--continuous`` chains them into one replay instead (one activation,
@@ -248,6 +254,221 @@ def response(clips, preset, size, fps, out: Path, overrides, start=0.0, duration
     print("response rows", len(rows), "->", out)
 
 
+_HEIGHT_PROBE_MAIN = """
+uniform vec4 uProbeUvRect;
+uniform int uProbeSize;
+out vec4 FragColor;
+void main() {
+    vec2 uv = mix(uProbeUvRect.xy, uProbeUvRect.zw, (gl_FragCoord.xy - vec2(0.5)) / float(uProbeSize - 1));
+    float crest, energy, curved;
+    vec3 surface = basinSurface(uv, crest, energy, curved);
+    FragColor = vec4(surface.y, sceneHeightfieldWater(basinBase(uv)) ? 1.0 : 0.0, 0.0, 1.0);
+}
+"""
+_FULLSCREEN = """#version 460 core
+void main() {
+    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+"""
+
+
+class _LandHeights:
+    """The production vertex surface (``basinSurface``, verbatim) evaluated over a patch of ground in front of the
+    eye, bound as the renderer binds the basin (its own wave, reaction and loose-uniform code): world heights."""
+
+    def __init__(self, parameters, size: int, reach=(0.25, 2.0), across=0.8):
+        from OpenGL import GL as gl
+        from rendering.gl_programs.neon_lake_basin_program import NEON_VERTEX_SOURCE, basin_view
+        from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_DEPTH, SHOCKWAVE_HALF_WIDTH
+        from rendering.quick.render.gl_resources import compile_program
+        from rendering.quick.scene3d.heightfield import HeightfieldTexture
+        from rendering.quick.scene3d.stream import StreamRing
+        from tools.labs.render_target import OffscreenRenderTarget
+
+        self.gl, self.size, self.parameters = gl, int(size), parameters
+        self.capture = OffscreenRenderTarget(self.size, self.size)
+        terrain = parameters["shockwave_grid_terrain"]
+        self.terrain = terrain
+        self.texture = HeightfieldTexture("land height probe", components=2)
+        self.texture.ensure(terrain["size"], terrain["data"])
+        self.overlay = None
+        if terrain.get("delta") is not None:
+            self.overlay = HeightfieldTexture("land height probe overlay", components=1)
+            self.overlay.ensure(terrain["size"], terrain["delta"])
+        self.stream = StreamRing("land height probe events")
+        declarations = NEON_VERTEX_SOURCE.partition("out vec3 vWorld;")[0].replace(
+            "layout(location=0) in vec2 aUv;", "")
+        self.program = compile_program(_FULLSCREEN, declarations + _HEIGHT_PROBE_MAIN, label="land height probe")
+        self.vao = int(gl.glGenVertexArrays(1))
+        self.target = int(gl.glGenTextures(1))
+        self.fbo = int(gl.glGenFramebuffers(1))
+        gl.glBindTexture(gl.GL_TEXTURE_2D, self.target)
+        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA32F, self.size, self.size, 0, gl.GL_RGBA, gl.GL_FLOAT, None)
+        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self.fbo)
+        gl.glFramebufferTexture2D(gl.GL_FRAMEBUFFER, gl.GL_COLOR_ATTACHMENT0, gl.GL_TEXTURE_2D, self.target, 0)
+        if gl.glCheckFramebufferStatus(gl.GL_FRAMEBUFFER) != gl.GL_FRAMEBUFFER_COMPLETE:
+            raise RuntimeError("land height probe framebuffer incomplete")
+        self.view = basin_view(parameters, (0.0, 0.0, 722.0, 1086.0))
+        eye, back = self.view.eye, self.view.back
+        forward = (-back[0], -back[2])
+        norm = math.hypot(*forward) or 1.0
+        forward = (forward[0] / norm, forward[1] / norm)
+        # The ground ahead of the eye: a square patch (world units) along the view's own heading, as basin uv.
+        centre = (eye[0] + forward[0] * 0.5 * sum(reach), eye[2] + forward[1] * 0.5 * sum(reach))
+        half = max(0.5 * (reach[1] - reach[0]), across)
+        self.half_width = SHOCKWAVE_HALF_WIDTH
+
+        def uv(x, z):
+            return x / (2.0 * SHOCKWAVE_HALF_WIDTH) + 0.5, -z / SHOCKWAVE_DEPTH
+        (u0, v0), (u1, v1) = uv(centre[0] - half, centre[1] + half), uv(centre[0] + half, centre[1] - half)
+        self.uv_rect = (u0, v0, u1, v1)
+        self.locations = None
+
+    def _values(self, mode_state, reaction=True):
+        from rendering.gl_programs.neon_lake_basin_program import NEON_DEFAULTS
+        from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_EVENTS, shockwave_event_records
+        from rendering.quick.visualizer.implementations import shockwave_grid as renderer
+        from rendering.quick.visualizer.implementation_values import parameter
+
+        parameters = self.parameters
+        values = dict(NEON_DEFAULTS)
+        _samples, _glow, cells = renderer.shockwave_quality(parameters)
+        terrain = self.terrain
+        values["uTerrainGrid"] = tuple(float(v) for v in terrain.get("grid", (0.0, 0.0, 1.0)))
+        values["uTerrainOrigin"] = tuple(float(v) for v in terrain.get("origin_rect", (0.0, 0.0, 1.0, 1.0)))
+        values["uEye"] = tuple(self.view.eye)
+        values["uHalfWidth"] = self.half_width
+        events = shockwave_event_records(tuple(mode_state.events), self.half_width) if reaction else []
+        values["uEventCount"] = len(events)
+        renderer.QuickShockwaveGridRenderer._bind_wave(values, parameters, mode_state, self.half_width)
+        renderer.QuickShockwaveGridRenderer._bind_reaction(values, parameters, mode_state, terrain)
+        if not reaction:
+            values["uReaction"] = (0.0, *values["uReaction"][1:])
+        values["uHorizon"] = 0.0     # the far ridge's bars are lighting only, never the land's height
+        values["uTerrain"] = 0
+        values["uTerrainDelta"] = 1 if self.overlay is not None else 0
+        values["uTerrainSize"] = int(terrain["size"])
+        values["uLand"] = (float(parameter(parameters, "shockwave_grid_terrain_height")),
+                           float(parameter(parameters, "shockwave_grid_terrain_detail")))
+        values["uTime"] = float(mode_state.animation_time)
+        values["uWaterDetail"] = float(parameter(parameters, "shockwave_grid_water_detail"))
+        values["uWaterBankBand"] = renderer.basin_water_bank_band(cells)
+        records = SHOCKWAVE_EVENTS.pack(events or [{"age": 0.0, "x": 0.0, "z": 0.0, "strength": 0.0}])
+        return values, records
+
+    def heights(self, mode_state, reaction=True):
+        """(heights, water mask) over the patch, ``size`` x ``size``."""
+        import numpy as np
+        from contextlib import ExitStack
+        from rendering.quick.visualizer.implementations import shockwave_grid as renderer
+        gl = self.gl
+        values, records = self._values(mode_state, reaction)
+        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self.fbo)
+        gl.glViewport(0, 0, self.size, self.size)
+        gl.glDisable(gl.GL_DEPTH_TEST)
+        gl.glDisable(gl.GL_BLEND)
+        gl.glUseProgram(self.program)
+        if self.locations is None:
+            names = renderer._LOOSE["basin"] + ("uProbeUvRect", "uProbeSize")
+            self.locations = {name: int(gl.glGetUniformLocation(self.program, name)) for name in names}
+        shim = type("_Shim", (), {})()
+        shim._resources = type("_Res", (), {"uniforms": lambda _s, _key, _names, required=False: self.locations})()
+        renderer.QuickShockwaveGridRenderer._upload_loose(shim, "basin", values)
+        gl.glUniform4f(self.locations["uProbeUvRect"], *self.uv_rect)
+        gl.glUniform1i(self.locations["uProbeSize"], self.size)
+        gl.glBindVertexArray(self.vao)
+        with ExitStack() as stack:
+            stack.enter_context(self.texture.bound(0))
+            if self.overlay is not None:
+                stack.enter_context(self.overlay.bound(1))
+            stack.enter_context(self.stream.bound(gl.GL_SHADER_STORAGE_BUFFER, renderer._EVENT_BINDING, records))
+            gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
+        raw = gl.glReadPixels(0, 0, self.size, self.size, gl.GL_RGBA, gl.GL_FLOAT)
+        data = np.frombuffer(bytes(raw), dtype=np.float32).reshape(self.size, self.size, 4)
+        return data[..., 0].copy(), data[..., 1] > 0.5
+
+    def close(self):
+        from rendering.quick.render.gl_resources import delete_program
+        gl = self.gl
+        self.stream.release()
+        self.texture.release()
+        if self.overlay is not None:
+            self.overlay.release()
+        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, 0)
+        gl.glDeleteFramebuffers(1, [self.fbo])
+        gl.glDeleteTextures([self.target])
+        gl.glDeleteVertexArrays(1, [self.vao])
+        delete_program(self.program)
+        self.capture.close()
+
+
+def land_height_summary(heights, rest, times) -> dict:
+    """Near-camera land under the music: per point its reaction offset's peak and trough (mean over the points and
+    the extremes) and the frame-to-frame height steps (world units; every logical frame of the replay)."""
+    import numpy as np
+    offset = heights - rest[None, :]
+    steps = np.abs(np.diff(heights, axis=0))
+    dt = np.diff(np.asarray(times))[:, None]
+    speed = steps / np.maximum(dt, 1e-3)
+    return {
+        "frames": int(len(heights)), "points": int(heights.shape[1]),
+        "peak_mean": float(offset.max(0).mean()), "peak_max": float(offset.max()),
+        "trough_mean": float(offset.min(0).mean()), "trough_min": float(offset.min()),
+        "range_mean": float((offset.max(0) - offset.min(0)).mean()),
+        "step_p50": float(np.median(steps)), "step_p99": float(np.percentile(steps, 99)),
+        "step_p999": float(np.percentile(steps, 99.9)), "step_max": float(steps.max()),
+        # A jump: a step far above that point's own usual motion (8x its p99 step).
+        "jumps": int((steps > 8.0 * np.percentile(steps, 99, axis=0)[None, :]).sum()),
+        "speed_p999": float(np.percentile(speed, 99.9)), "speed_max": float(speed.max()),
+    }
+
+
+def heights(clips, preset, out: Path, overrides, start=0.0, duration=30.0, size=24) -> None:
+    """Every logical frame of ``duration`` seconds from ``start`` of each clip (replayed from its own start), the land
+    heights in front of the eye through the production surface; writes into the folder ``out`` each clip's heights
+    (``heights_<clip>.npy``, frames x land points) and ``land_heights.json`` (``land_height_summary`` per clip)."""
+    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    disable_per_call_gl_error_checking()
+    import numpy as np
+    from dataclasses import replace
+    from core.settings.visualizer_presets import resolve_visualizer_activation_payload
+    from tools.visualizer_replay.driver import replay_clip
+    from widgets.spotify_visualizer.feature_frame import FeatureClip, load_jsonl
+
+    activation = resolve_visualizer_activation_payload(
+        {"mode": "shockwave_grid", "preset_shockwave_grid": preset - 1}, mode="shockwave_grid")
+    settings = {**activation.resolved_config, **overrides}
+    summaries, probe = {}, None
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        for path in clips:
+            clip = load_jsonl(Path(path))
+            first = clip.frames[0].timestamp_us
+            clip = FeatureClip(clip.name, tuple(f for f in clip.frames
+                                                if (f.timestamp_us - first) / 1e6 <= start + duration))
+            result = replay_clip(clip, "shockwave_grid", settings=settings)
+            series = result["logical_series"]
+            times = [(f.timestamp_us - first) / 1e6 for f in clip.frames]
+            if probe is None:
+                probe = _LandHeights(series[-1].mode_state.parameters, size)
+            rest_state = replace(series[-1].mode_state, events=(), terrain_bands=(0.0,) * 5,
+                                 terrain_forms=(0.0, 0.0))
+            rest, water = probe.heights(rest_state, reaction=False)
+            land = ~water.reshape(-1)
+            kept = [i for i, t in enumerate(times) if t >= start]
+            table = np.asarray([probe.heights(series[i].mode_state)[0].reshape(-1)[land] for i in kept])
+            name = Path(path).stem
+            np.save(out / f"heights_{name}.npy", table)
+            summaries[name] = land_height_summary(table, rest.reshape(-1)[land], [times[i] for i in kept])
+            print(name, json.dumps({k: round(v, 5) if isinstance(v, float) else v
+                                    for k, v in summaries[name].items()}), flush=True)
+    finally:
+        if probe is not None:
+            probe.close()
+    (out / "land_heights.json").write_text(json.dumps(summaries, indent=2), encoding="utf-8")
+
+
 def _smooth(values, width):
     import numpy as np
     if width <= 1 or len(values) < width:
@@ -344,6 +565,14 @@ def main() -> None:
     p.add_argument("--continuous", action="store_true",
                    help="one replay with the songs back to back (continuous play), not a fresh activation per song")
     p.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
+    p = sub.add_parser("heights", help="near-camera land heights on every logical frame (judder, peaks, troughs)")
+    p.add_argument("--clips", required=True)
+    p.add_argument("--preset", type=int, default=1)
+    p.add_argument("--start", type=float, default=0.0)
+    p.add_argument("--duration", type=float, default=30.0)
+    p.add_argument("--size", type=int, default=24, help="probe points a side over the ground ahead of the eye")
+    p.add_argument("--set", action="append", default=[], metavar="KEY=JSON")
+    p.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     p = sub.add_parser("report")
     p.add_argument("--music", type=Path, required=True)
     p.add_argument("--response", action="append", required=True, help="name=path.npy")
@@ -353,11 +582,14 @@ def main() -> None:
     if args.command == "music":
         from tools.visualizer_replay.waveform_music_response import music
         music([Path(c) for c in args.clips.split(",")], args.out)
-    elif args.command == "response":
+    elif args.command in ("response", "heights"):
         overrides = {}
         for item in args.set:
             key, _, value = item.partition("=")
             overrides[key] = json.loads(value)
+        if args.command == "heights":
+            heights(args.clips.split(","), args.preset, args.out, overrides, args.start, args.duration, args.size)
+            return
         response(args.clips.split(","), args.preset, tuple(int(v) for v in args.size.split("x")), args.fps,
                  args.out, overrides, args.start, args.duration, args.continuous)
     else:

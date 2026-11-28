@@ -452,7 +452,9 @@ strata, rather than a shallow row near the card's top. Up to four recent beats k
 three stars (twelve cells); once three newer beats have theirs, an older beat's stars fade over 0.6 s instead of
 vanishing. Release uses the original curve at a third of its first fade rate (`1.75/0.3` seconds, halved again
 2026-10-17). The onset ring remembers events for `SHOCKWAVE_EVENT_MEMORY` (6 s, up to 48) so the stars' tail is
-never cut; the water still draws only its newest 16 events younger than `SHOCKWAVE_LIFETIME`. Up to three candidates per star prefer clear sky around the
+never cut; the water and the land draw only events younger than `SHOCKWAVE_LIFETIME` (3.8 s), each eased to zero
+strength from `SHOCKWAVE_FADE_OUT` (3.2 s), and every one the admission gap lets live (`SHOCKWAVE_CAPACITY`), so a
+wave fades out and is never dropped while it shows (N5.5: the land's slower ground roll was cut at 3.2 s). Up to three candidates per star prefer clear sky around the
 visible body and authored terrain; coarse terrain checks are bounded and cached by
 star/view/terrain, independent of event age. This admission preference creates no depth readback.
 Canonical camera/fit inputs are required; there is no alternate

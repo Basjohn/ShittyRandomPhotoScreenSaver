@@ -71,7 +71,11 @@ def test_water_reaction_lights_the_lake_with_the_music_and_does_nothing_at_zero(
     silent = capture.render(host, _lake(1.0, ())).astype(int)
     capture.render(host, _lake(1.0, loud))
     on = capture.render(host, _lake(1.0, loud)).astype(int)
+    capture.render(host, _lake(0.0, ()))
+    calm = capture.render(host, _lake(0.0, ())).astype(int)
     lit = np.abs(on - off)[..., :3].max(axis=-1) > 24
     assert lit.mean() > 0.01, "a loud passage lights the lake"
-    # No music, no net: the reaction is the drive, not the control alone (the ridge breath may still change).
-    assert (np.abs(on - off)[..., :3].max(axis=-1) > 24).sum() > 5 * (np.abs(silent - off)[..., :3].max(axis=-1) > 24).sum()
+    # No music, no net: the reaction is the drive, not the control alone (the ridge breath may still change). The
+    # control alone is measured on the same calm lake with and without it; against the loud frame it would also
+    # count the waves themselves, which the reaction does not draw.
+    assert lit.sum() > 5 * (np.abs(silent - calm)[..., :3].max(axis=-1) > 24).sum()
