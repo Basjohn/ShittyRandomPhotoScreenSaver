@@ -136,13 +136,82 @@ def test_every_accepted_run_has_a_distinct_key():
         assert runs and len(set(keys)) == len(keys), mode
 
 
+def _timed_store(folder: Path, mode: str, runs, wall_s: float) -> None:
+    """``runs`` stored in ``folder`` on L and on every judged P backend, each measured at ``wall_s``."""
+    columns = {"record": _column(4, "r")}
+    for take, run, seconds in runs:
+        key = rs.run_key(take, run)
+        rs.store_run(rs.path(mode, "L", store=folder), mode=mode, layer="L", api=None, key=key,
+                     entry={**_l_entry(columns), "seconds": seconds, "wall_s": wall_s})
+        for api in rs.P_APIS[mode]:
+            rs.store_run(rs.path(mode, "P", api, folder), mode=mode, layer="P", api=api, key=key,
+                         entry={"hashes": "".join(_column(4, "p")), "seconds": seconds, "wall_s": wall_s})
+
+
+def test_an_invocation_past_the_limit_is_refused_with_the_scoped_command_unless_full(tmp_path):
+    mode = "bubble"
+    runs = rs.ACCEPTED[mode]
+    each = rs.FULL_LIMIT_S / (len(runs) * (1 + len(rs.P_APIS[mode]))) * 1.5     # the whole set over the limit
+    _timed_store(tmp_path, mode, runs, each)
+    one = runs[:1]
+    plan = rs.guard(mode, "compare", one, ["L"], rs.P_APIS[mode], store=tmp_path)
+    assert plan["total_s"] == pytest.approx(each, abs=0.1) and plan["total_s"] <= rs.FULL_LIMIT_S
+    assert one[0][0] in rs.describe(plan)
+    # The whole set with P: refused, the message naming the plan and the one-take L command.
+    with pytest.raises(rs.TooCostly) as refused:
+        rs.guard(mode, "compare", runs, ["L", "P"], rs.P_APIS[mode], store=tmp_path)
+    message = str(refused.value)
+    assert "--full" in message and "--layers L" in message and f"--recording {runs[0][0]}" in message
+    assert rs.guard(mode, "compare", runs, ["L", "P"], rs.P_APIS[mode], store=tmp_path, full=True)["total_s"] > \
+        rs.FULL_LIMIT_S
+    # A capture draws OpenGL twice, and a run not stored is estimated at the mode's measured rate.
+    capture = rs.estimate(mode, "capture", one, ["L", "P"], ("opengl",), store=tmp_path)
+    assert capture["runs"][0]["parts_s"]["opengl"] == pytest.approx(2 * each, abs=0.1)
+    new = rs.estimate(mode, "capture", (("another_take", "", 30.0),), ["L"], (), store=tmp_path)
+    assert new["total_s"] == pytest.approx(each * 30.0 / one[0][2], abs=0.1)
+    # Nothing measured to go by: the cost is unknown, which needs --full too.
+    with pytest.raises(rs.TooCostly):
+        rs.guard(mode, "capture", one, ["L"], (), store=tmp_path / "empty")
+
+
+def test_a_run_that_cannot_judge_is_refused_before_anything_runs(tmp_path):
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    unjudged = next(api for api in ("opengl", "vulkan") if api not in rs.P_APIS["extruded_bubble"])
+    runs = rs.ACCEPTED["extruded_bubble"][:1]
+    for action in ("capture", "compare"):
+        with pytest.raises(rs.NoJudge):
+            rs.guard("extruded_bubble", action, runs, ["L", "P"], (unjudged,), store=tmp_path, full=True)
+    # The tool refuses before it starts a run (no module is even looked for) or makes its evidence folder.
+    out = tmp_path / "out"
+    with pytest.raises(rs.NoJudge):
+        layer_l.baseline_runs("extruded_bubble", "compare", runs, out=out, module_dir=tmp_path / "no_module",
+                              store=tmp_path, layers=("L", "P"), apis=(unjudged,), full=True)
+    assert not out.exists()
+    # A stored floor run whose margin covers every frame is refused on compare; one with a real floor is judged.
+    take, run, seconds = rs.ACCEPTED["bubble"][0]
+    key = rs.run_key(take, run)
+    file = rs.path("bubble", "P", "opengl", tmp_path)
+    hashes = _column(10, "p")
+    rs.store_run(file, mode="bubble", layer="P", api="opengl", key=key,
+                 entry={"hashes": "".join(hashes), "repeat": "".join(hashes[:5] + _column(5, "q")), "seconds": seconds})
+    assert rs.vacuous(rs.load(file)["runs"][key])
+    with pytest.raises(rs.NoJudge):
+        rs.refuse_unjudged("bubble", "compare", [key], ("opengl",), tmp_path)
+    rs.store_run(file, mode="bubble", layer="P", api="opengl", key=key,
+                 entry={"hashes": "".join(hashes), "repeat": "".join(hashes[:9] + _column(1, "q")), "seconds": seconds})
+    assert not rs.vacuous(rs.load(file)["runs"][key])
+    rs.refuse_unjudged("bubble", "compare", [key], ("opengl",), tmp_path)
+
+
 @needs_module
 @pytest.mark.parametrize("mode", ["bubble", "extruded_bubble"])
 def test_a_native_only_run_is_repeatable_and_a_dropped_frame_is_caught_at_its_input(qt_app, mode):
     from tools.visualizer_replay import native_record_identity as layer_l
 
-    def native(controls=()):
-        return layer_l.run(mode, seconds=5.5, module_dir=MODULE_DIR, native_only=True, controls=tuple(controls))
+    def native(controls=(), expect=None):
+        return layer_l.run(mode, seconds=5.5, module_dir=MODULE_DIR, native_only=True, controls=tuple(controls),
+                           expect=expect)
 
     first = native()
     assert first["identical"] is None and first["complete"]           # nothing compared in the run itself
@@ -160,3 +229,11 @@ def test_a_native_only_run_is_repeatable_and_a_dropped_frame_is_caught_at_its_in
     result = rs.compare_l(digests, {name: rs.split(value) for name, value in dropped["digests"]["columns"].items()})
     assert not result["identical"] and result["first_differing_input"] == applied >= AT
     assert result["columns"]["record"]["first"] == applied
+    # Compared as it goes: a pass still runs every input; a fail stops at its first differing input.
+    expect = {name: rs.split(value) for name, value in digests["columns"].items()}
+    matched = native(expect=expect)
+    assert matched["stopped_at"] is None and matched["complete"] and matched["digests"]["inputs"] == digests["inputs"]
+    stopped = native([("drop", AT)], expect=expect)
+    at = stopped["controls_applied"]["drop"]
+    assert stopped["stopped_at"]["input"] == at and stopped["digests"]["inputs"] == at + 1 < digests["inputs"]
+    assert not stopped["complete"]

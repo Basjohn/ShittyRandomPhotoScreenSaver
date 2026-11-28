@@ -291,6 +291,74 @@ the gate after:
 An unexplained hash change after an upgrade is investigated, never re-baselined silently. A re-baseline is a lead
 decision, recorded with its reason.
 
+**The stored reactivity baselines** (operator, 28 Nov) are Bubble's and Extruded Bubble's long-term control for an
+optimisation that risks reactivity (section 3's "An optimisation of a landed port"). They live in the repository under
+`tools/baselines/reactivity/`, compressed, and never in a build (`test_qtquick_build_packaging.py`: no worker, layout
+helper or installer names `tools`, and no product source imports it). Each file holds one mode and layer, and one
+backend for P (`tools/visualizer_replay/reactivity_store.py`). Each run is keyed take, variant and placement, with the
+module's ABI, commit and sha256 and its measured time. The runs are the modes' accepted ones
+(`reactivity_store.ACCEPTED`):
+- Bubble: its four 60 s takes on variant a.
+- Extruded Bubble: its three takes 60 s on variant a, and on `human_heavy1` and `nightsolong_acousticsoft1` 30 s each
+  of variant b and the three Choice offers (11 runs).
+
+Both layers are native only. No Python renderer runs in a capture or a compare:
+- L is each input's digests of the record, settings, card, packed blocks and geometry writes that reached the core.
+- P is each frame's readback hash, drawn from that run's delivery stream on the mode's judged backends
+  (`reactivity_store.P_APIS`): OpenGL and Vulkan for Bubble, Vulkan only for Extruded Bubble.
+
+**Use, cheapest first.** The minutes were measured on c2fb55f6 while the machine also ran a full test suite and other
+agents, so they are upper figures.
+1. During an optimisation, L only, on one take the change can touch:
+   ```
+   PY tools/visualizer_replay/native_record_identity.py --mode MODE --recording TAKE [--run KEY] --seconds S --store compare --layers L --out DIR
+   ```
+   `--run` is the accepted run's key suffix (`:b`, or an offer such as `:extruded_bubble_light_type=0`; none for
+   variant a) and `--seconds` its stored length. Bubble: about 1 min per 60 s take. Extruded Bubble: 6.5-8.5 min per
+   60 s take, 2.5-4 min per 30 s run.
+2. Only when the change touches GPU work, P as well, on only the runs it can touch: the same line with `--layers L P`.
+   P adds 1.5-2 min per backend per 60 s Bubble take; Extruded Bubble's Vulkan adds 2-2.7 min per 60 s take and about
+   1 min per 30 s run. A 60 s Extruded Bubble take with P is past the 10 min limit below, so use its 30 s runs.
+3. Once, at the end of a full optimisation pass, the whole accepted set:
+   ```
+   PY tools/visualizer_replay/native_record_identity.py --mode bubble --stored --store compare --layers L P --full --out DIR
+   PY tools/visualizer_replay/native_record_identity.py --mode extruded_bubble --stored --store compare --layers L P --full --out DIR
+   ```
+   Bubble's took 16 min. Extruded Bubble's is estimated at 65 min.
+
+**The tools refuse waste.** Before anything runs, `--store capture|compare` prints its runs and their estimated
+minutes, from each run's measured time in the store (a run not stored goes by the mode's measured rate per take
+second; a capture draws OpenGL twice). An invocation estimated past 10 minutes, or with nothing measured to go by,
+needs `--full`. Without it the tool exits 2 and prints the scoped one-take L command. A run that cannot judge is
+refused before it runs too: a P backend outside the mode's `P_APIS`, or a stored OpenGL run whose floor margin covers
+every frame.
+
+**A fail stops early.** A compare checks each input against the stored run as it goes. It stops at the first input
+that differs, and that run's P is not played. A byte-identity P run stops at its first differing frame. A pass still
+runs every input and frame, and an OpenGL floor run is always judged whole.
+
+**The rule.** A compare reports each run's first differing input or frame and their count. L and Vulkan P need byte
+identity. OpenGL's multisampled frames differ by a level between identical runs on this driver, so a capture draws
+OpenGL twice and stores both. An after frame passes when it equals either stored frame. The frames matching neither
+may number at most twice the floor, which is the count of frames where the two stored runs differ. The store keeps no
+pixels, so a run past that margin is a change to investigate with section 3's pixel rule, never a pass.
+
+On c2fb55f6, Bubble's OpenGL floors are 0 frames, so both its backends are byte identity. Extruded Bubble's OpenGL
+floors cover 24-95 % of a run's frames. Twice that admits at least half of every run's frames, and all of them on most
+runs, so Extruded Bubble's OpenGL P is neither stored nor judged and Vulkan's byte identity is its P judge. An OpenGL
+question on Extruded Bubble needs section 3's pixel rule, for example `native_stream_player.py --against`.
+
+**Stored sizes** (xz): `bubble_L` 355 KB, `bubble_P_opengl` 177 KB, `bubble_P_vulkan` 177 KB, `extruded_bubble_L`
+609 KB, `extruded_bubble_P_vulkan` 305 KB; 1.6 MB in all.
+
+The negative controls fail the compare:
+- `--control drop@100` drops one frame. L stops at its input; with `--layers P` alone, P stops at that frame.
+- `--shader-control ulp_ring` (Bubble) or `ulp_water` (Extruded Bubble) changes a shader by one float ulp. P catches
+  it and L is unchanged.
+
+A re-baseline is `--store capture --reason TEXT` on the module the lead names. It replaces the runs and records the
+reason and the measured time in each.
+
 ## 7. What exists and what is still to build
 
 - **Exists:**

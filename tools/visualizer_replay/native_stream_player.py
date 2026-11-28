@@ -156,6 +156,12 @@ def child(args) -> dict:
     # ``--tag``: a second run of the same API (the stored baselines' OpenGL noise floor) keeps its own index.
     tag = f"{api}{args.tag or ''}"
     hash_only = bool(args.hash_only)
+    # ``--expect`` (a stored byte-identity run's short hashes): the take stops at its first frame that differs.
+    expect = json.loads(Path(args.expect).read_text(encoding="utf-8")) if getattr(args, "expect", None) else None
+    short = None
+    if expect is not None:
+        from tools.visualizer_replay.reactivity_store import short
+    record["stopped_at"] = None
     progress = out / f"progress_{tag}.jsonl"
     progress.write_text("", encoding="utf-8")
     allowed = None
@@ -234,6 +240,11 @@ def child(args) -> dict:
             index_rows.append(row)
             with progress.open("a", encoding="utf-8") as stream_out:
                 stream_out.write(json.dumps({k: row.get(k) for k in ("input", "drawn", "hash")}) + "\n")
+            if expect is not None:
+                at = len(index_rows) - 1
+                if at >= len(expect) or short(row.get("hash")) != expect[at]:
+                    record["stopped_at"] = at             # a fail needs no more frames (a pass still draws every one)
+                    break
         records.close()
     finally:
         if frames_file is not None:
@@ -402,6 +413,7 @@ def main(argv=None) -> int:
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--hash-only", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--tag", default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--expect", type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--api", choices=APIS, help=argparse.SUPPRESS)
     parser.add_argument("--out-dir", help=argparse.SUPPRESS)
     parser.add_argument("--frames-dir", help=argparse.SUPPRESS)
@@ -424,7 +436,13 @@ def main(argv=None) -> int:
     if args.store is not None:
         if not args.key:
             parser.error("--store needs --key (reactivity_store.run_key)")
-        return store_play(args, out, mode, inputs)
+        from tools.visualizer_replay import reactivity_store
+
+        try:
+            return store_play(args, out, mode, inputs)
+        except reactivity_store.Refused as refused:
+            print(f"[PLAYER] refused: {refused}", flush=True)
+            return 2
     # The drawn frames and the failing frames' images are made in a scratch folder (deleted when the run ends); the
     # evidence keeps the hashes per frame and only the failing frames' images, never a full-take frame store.
     with artifact_paths.scratch("native_stream_player") as scratch:
@@ -432,7 +450,7 @@ def main(argv=None) -> int:
 
 
 def _run_child(args, out: Path, api: str, frames_dir: Path | None, *, tag: str = "",
-               hash_only: bool = False) -> dict:
+               hash_only: bool = False, expect: Path | None = None) -> dict:
     """One API's child process (Qt Quick's API is process-wide); its record."""
     child_json = out / f"child_{api}{tag}.json"
     child_json.unlink(missing_ok=True)
@@ -445,6 +463,8 @@ def _run_child(args, out: Path, api: str, frames_dir: Path | None, *, tag: str =
         command += ["--tag", tag]
     if hash_only:
         command += ["--hash-only"]
+    if expect is not None:
+        command += ["--expect", str(expect)]
     if args.control:
         command += ["--control", args.control]
     if args.windows:
@@ -484,24 +504,37 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
     runs differ is kept the same way and reported), ``compare`` judges them (``reactivity_store.compare_p``)."""
     from tools.visualizer_replay import reactivity_store as rs
 
+    # A backend the mode is not judged on, or a stored floor run that cannot fail, is refused before it draws.
+    rs.refuse_unjudged(mode, args.store, [args.key], args.apis, args.store_dir)
     sampled = multisampled(mode, inputs)
     meta = json.loads(Path(args.meta).read_text(encoding="utf-8")) if args.meta else {}
     report: dict = {"mode": mode, "deliveries": str(args.deliveries), "store": args.store, "key": args.key,
                     "multisampled": sampled, "children": {}, "results": {}}
     failed = False
     for api in args.apis:
-        record = _run_child(args, out, api, None, hash_only=True)
+        file = rs.path(mode, "P", api, args.store_dir)
+        stored = None
+        expect = None
+        if args.store == "compare" and file.is_file():
+            stored = rs.check(rs.load(file))["runs"].get(args.key)
+            if stored is not None and not stored.get("repeat"):
+                # A byte-identity run stops at its first differing frame (an OpenGL floor run is judged whole).
+                expect = out / f"expect_{api}.json"
+                expect.write_text(json.dumps(rs.split(stored["hashes"])), encoding="utf-8")
+        record = _run_child(args, out, api, None, hash_only=True, expect=expect)
+        if expect is not None:
+            expect.unlink(missing_ok=True)
         report["children"][api] = record
         if record.get("error"):
             failed = True
             print(f"[PLAYER] {api}: ERROR {record['error']}", flush=True)
             continue
         hashes = [rs.short(h) for h in _hashes(out, api)]
-        file = rs.path(mode, "P", api, args.store_dir)
         result: dict = {"frames": len(hashes), "drawn": record.get("drawn"), "seconds": record.get("seconds"),
                         "wall_s": record.get("wall_s"), "file": str(file)}
         if args.store == "capture":
             entry = {**meta, "inputs": len(hashes), "hashes": "".join(hashes), "multisampled": sampled,
+                     "wall_s": record.get("wall_s"),                   # one draw, the measured time plans go by
                      "module": rs.module_identity(record.get("runtime") or {}, ROOT / args.module_dir),
                      "variants": record.get("variants")}
             if api == "opengl":
@@ -525,12 +558,17 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
                   + (f" (OpenGL floor {result['floor_frames']} frames)" if "floor_frames" in result else "")
                   + f", {file.name} {result['stored_bytes']} bytes", flush=True)
         else:
-            stored = rs.check(rs.load(file))["runs"].get(args.key) if file.is_file() else None
+            stopped = record.get("stopped_at")
             if stored is None:
                 result.update({"pass": False, "error": f"{file.name} holds no run {args.key!r}"})
                 failed = True
             else:
-                result.update(rs.compare_p(stored, hashes), stored_module=stored.get("module"))
+                against = stored
+                if stopped is not None:
+                    # Judged over the frames it drew: the first differing one and the count up to it.
+                    against = {"hashes": stored["hashes"][:2 * rs.DIGEST_BYTES * len(hashes)]}
+                result.update(rs.compare_p(against, hashes), stored_module=stored.get("module"), stopped_at=stopped)
+                result["pass"] = result["pass"] and stopped is None
                 failed = failed or not result["pass"]
             print(f"[PLAYER] {api} against the store: {json.dumps(result)[:400]}", flush=True)
         report["results"][api] = result

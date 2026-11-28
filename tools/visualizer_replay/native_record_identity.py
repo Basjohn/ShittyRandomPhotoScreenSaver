@@ -1200,6 +1200,15 @@ def _record_writes(writer: Any, *sinks: Any) -> None:
     writer._write = recording
 
 
+class FirstDifference(Exception):
+    """A native-only run compared as it goes (``run(expect=...)``) reached an input whose digest is not the stored
+    run's: the run stops there."""
+
+    def __init__(self, index: int, column: str) -> None:
+        super().__init__(f"input {index} differs from the stored run ({column})")
+        self.index, self.column = index, column
+
+
 class NativeDigests:
     """A native-only layer L run's columns (``reactivity_store``): per input, the digests of the record the core holds,
     the settings JSON it is given, the card with the target sizes and the program variant, every pass's packed block
@@ -1462,6 +1471,12 @@ class IdentityMirror:
         if self.deliveries is not None:
             self.deliveries.add(index, native)
         self.digests.add(native)
+        expect = getattr(self, "expect", None)
+        if expect is not None:
+            # A compare against a stored run stops at its first differing input (a fail needs no more frames).
+            for name, stored in expect.items():
+                if index >= len(stored) or self.digests.columns[name][index] != stored[index]:
+                    raise FirstDifference(index, name)
         part = ("first" if index < self.switch_input // 2 else "second") if index < self.switch_input else "switch"
         counts = self.counts[part]
         counts["expected"] += 1
@@ -1602,7 +1617,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         out: Path | None = None, module_dir: Path | None = None,
         controls: tuple[tuple[str, int], ...] = (), deliveries: Path | None = None,
         window: tuple[int, int] | None = None, restart: bool = False, run_key: str | None = None,
-        placement: str = "display", native_only: bool = False) -> dict:
+        placement: str = "display", native_only: bool = False, expect: dict | None = None) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only). ``module_dir``: the native module (its GPU-free block packer); None: the block level is not run.
     ``placement``: the owner's card (``owner_render_parity.card_placement``; "display" the rig's own).
@@ -1613,7 +1628,9 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     ``run_key``: one run of the mode's widened set (``conventions_identity.mode_runs(mode, offers=True)``'s key suffix,
     e.g. ``:osc_display=0``, a Choice offer) instead of ``variant``. ``native_only``: no Python renderer; the report's
     ``digests`` hold each input's native digests (``NativeDigests``, the stored baselines' layer L) and its
-    ``identical`` is None (nothing compared here: ``reactivity_store.compare_l`` judges them)."""
+    ``identical`` is None (nothing compared here: ``reactivity_store.compare_l`` judges them). ``expect`` (native only):
+    a stored run's columns (name -> per-input digests); the run stops at the first input that differs, and the report's
+    ``stopped_at`` names it (None: every input matched)."""
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import owner_render_parity as parity
     from tools.visualizer_replay import owner_worker_gate as gate
@@ -1647,6 +1664,11 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         raise ValueError("a native-only run digests the module's packed blocks: it needs the native module")
     mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls,
                             native_only=native_only)
+    if expect is not None:
+        if not native_only:
+            raise ValueError("expect compares a native-only run's digests as it goes")
+        mirror.expect = expect
+    stopped = None
     mirror.meta = {"mode": mode, "variant": variant, "clip": clip.name, "seconds": seconds, "native_only": native_only,
                    "clip_frames": len(clip.frames), "switch_input": switch_input,
                    "half_inputs": {"first": [0, switch_input // 2], "second": [switch_input // 2, switch_input]},
@@ -1695,8 +1717,12 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                 # at its own margin (so "odd"'s half-pixel origin and overscan window are owner_render_parity's only).
                 stack.enter_context(parity.card_placement(placement))
                 mirror.meta["placement"] = placement
-            run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
-                                           settings=settings, scene_mirror=mirror)
+            try:
+                run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
+                                               settings=settings, scene_mirror=mirror)
+            except FirstDifference as difference:
+                stopped = {"input": difference.index, "column": difference.column}
+                run_report = {"inputs": difference.index + 1, "final_mode": None}
     finally:
         if mirror.deliveries is not None:
             mirror.deliveries.close()
@@ -1710,7 +1736,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
               "mismatches": mirror.mismatches}
     if native_only:
         # Nothing was compared here (the Python side was not drawn): the digests are judged against a stored run.
-        report.update(identical=None, complete=bool(complete and compared > 0), digests=mirror.digests.entry())
+        report.update(identical=None, complete=bool(complete and compared > 0 and stopped is None),
+                      digests=mirror.digests.entry(), stopped_at=stopped)
         report.pop("coverage", None)
     if out is not None:
         mirror.write_report({"partial": False, "identical": report["identical"], "inputs": report["inputs"],
@@ -1723,22 +1750,32 @@ SCRATCH = Path("D:/Temp/Scratch/SRPSS/reactivity_baselines")
 
 
 def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
-                  layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] = ("opengl", "vulkan"),
+                  layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
-                  reason: str | None = None, scratch: Path | None = None) -> dict:
+                  reason: str | None = None, scratch: Path | None = None, full: bool = False) -> dict:
     """The stored reactivity baselines (``reactivity_store``) of ``runs`` (``(take, run key, seconds)``), each native
     only: layer L's digests from ``run(native_only=True)`` and, with ``"P" in layers``, its delivery stream played by
     ``native_stream_player.py --store`` per API. ``action``: ``capture`` stores them, ``compare`` judges them against
-    the store (byte identity on L; P by ``reactivity_store.compare_p``). The report, rewritten after every run."""
+    the store (byte identity on L; P by ``reactivity_store.compare_p``). The report, rewritten after every run.
+
+    Before anything runs, ``reactivity_store.guard`` prints the runs and their estimated minutes (the measured times
+    stored with the baselines) and refuses (``Refused``) a run that cannot judge, or an invocation past ten minutes
+    (or of unknown cost) without ``full``, naming the scoped command."""
     import shutil
     import subprocess
 
     from tools.visualizer_replay import reactivity_store as rs
 
+    # Each mode's judged backends (``reactivity_store.P_APIS``): Extruded Bubble's OpenGL floor covers its frames.
+    apis = tuple(apis) if apis else rs.P_APIS[mode]
+    runs = tuple(runs)
+    plan = rs.guard(mode, action, runs, layers, apis, store=store, full=full)
+    print(rs.describe(plan), flush=True)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     scratch = Path(scratch) if scratch is not None else SCRATCH
     report: dict = {"mode": mode, "action": action, "layers": list(layers), "apis": list(apis),
+                    "estimated_s": plan["total_s"],
                     "controls": [list(c) for c in controls], "shader_control": shader_control, "runs": {}}
     started = time.perf_counter()
     l_file = rs.path(mode, "L", store=store)
@@ -1751,12 +1788,17 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
         if folder.exists():
             shutil.rmtree(folder)
         wants_p = "P" in layers
+        old = stored_l.get(key)
+        # A compare stops at the run's first input that differs from the stored run (a pass still runs every input).
+        expect = None if old is None else {name: rs.split(value) for name, value in old["columns"].items()}
         t0 = time.perf_counter()
         result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
-                     deliveries=folder if wants_p else None, run_key=run_key, native_only=True)
+                     deliveries=folder if wants_p else None, run_key=run_key, native_only=True, expect=expect)
         digests = result["digests"]
+        stopped = result.get("stopped_at")
         entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
                       "complete": result["complete"], "switch_input": result["switch_input"],
+                      "stopped_at": stopped,
                       "halves": {name: {k: h[k] for k in ("expected", "compared", "both_undrawn")}
                                  for name, h in result["halves"].items()}}
         if "L" in layers:
@@ -1764,24 +1806,37 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                 entry["L"]["error"] = "the run did not judge every input of its shown span: not stored"
             elif action == "capture":
                 stored = {**digests, "seconds": seconds, "switch_input": result["switch_input"],
+                          "wall_s": entry["L"]["wall_s"],                # the measured time later plans estimate by
                           "clip_frames": result["clip_frames"],
                           "module": rs.module_identity(result["module"] or {}, module_dir)}
                 entry["L"]["stored_bytes"] = rs.store_run(l_file, mode=mode, layer="L", api=None, key=key,
                                                           entry=stored, reason=reason)
             else:
-                old = stored_l.get(key)
                 if old is None:
                     entry["L"].update({"pass": False, "error": f"{l_file.name} holds no run {key!r}"})
                 else:
                     columns = {name: rs.split(value) for name, value in digests["columns"].items()}
-                    entry["L"].update(rs.compare_l(old, columns), stored_module=old.get("module"))
-                    entry["L"]["pass"] = entry["L"]["identical"]
+                    against = old
+                    if stopped is not None:
+                        # Judged over the inputs it ran: the first differing one and the count up to it.
+                        width = 2 * rs.DIGEST_BYTES * digests["inputs"]
+                        against = {"inputs": digests["inputs"],
+                                   "columns": {name: value[:width] for name, value in old["columns"].items()}}
+                    entry["L"].update(rs.compare_l(against, columns), stored_module=old.get("module"))
+                    entry["L"]["pass"] = entry["L"]["identical"] and stopped is None
             print(f"[BASELINE L] {mode} {key}: {digests['inputs']} inputs in {entry['L']['wall_s']} s; "
                   + (f"stored ({entry['L'].get('stored_bytes')} bytes in {l_file.name})" if action == "capture" else
                      f"first differing input {entry['L'].get('first_differing_input')}, "
-                     f"{entry['L'].get('differing_inputs')} differing: "
-                     f"{'IDENTICAL' if entry['L'].get('pass') else 'CHANGED'}"), flush=True)
-        if wants_p:
+                     f"{entry['L'].get('differing_inputs')} differing"
+                     + (f" (stopped there, {stopped['column']})" if stopped else "")
+                     + f": {'IDENTICAL' if entry['L'].get('pass') else 'CHANGED'}"), flush=True)
+        if wants_p and stopped is not None:
+            # The delivery stream ends at L's first difference: P has nothing whole to play, and the run already failed.
+            entry["P"] = {"pass": False, "skipped": f"layer L stopped at input {stopped['input']}", "results": None,
+                          "errors": {}, "exit_code": None}
+            print(f"[BASELINE P] {mode} {key}: not played ({entry['P']['skipped']})", flush=True)
+            shutil.rmtree(folder, ignore_errors=True)
+        elif wants_p:
             p_out = out / f"p_{key.replace('|', '_').replace('=', '-')}"
             meta = p_out / "meta.json"
             p_out.mkdir(parents=True, exist_ok=True)
@@ -1877,7 +1932,8 @@ def main(argv=None) -> int:
     parser.add_argument("--layers", nargs="+", default=["L"], choices=("L", "P"),
                         help="with --store: L (the digests) and/or P (each run's delivery stream played by "
                              "native_stream_player.py --store on --apis)")
-    parser.add_argument("--apis", nargs="+", default=["opengl", "vulkan"], choices=("opengl", "vulkan"))
+    parser.add_argument("--apis", nargs="+", default=None, choices=("opengl", "vulkan"),
+                        help="with --store and P: the backends (default the mode's judged ones, reactivity_store.P_APIS)")
     parser.add_argument("--store-dir", type=Path, default=None,
                         help="with --store: the store's folder (default tools/baselines/reactivity)")
     parser.add_argument("--shader-control", default=None,
@@ -1885,11 +1941,14 @@ def main(argv=None) -> int:
                              "every API (ulp_ring for Bubble, ulp_water for Extruded Bubble)")
     parser.add_argument("--reason", default=None,
                         help="with --store capture: why the runs are (re-)baselined (a lead decision)")
+    parser.add_argument("--full", action="store_true",
+                        help="with --store: allow an invocation estimated past ten minutes (the full set, once, at the "
+                             "end of an optimisation pass); without it the tool refuses and prints the scoped command")
     parser.add_argument("--scratch", type=Path, default=None,
                         help=f"with --store and P: where the delivery streams are written (default {SCRATCH})")
     args = parser.parse_args(argv)
-    if args.store is None and (args.stored or args.shader_control or args.reason):
-        parser.error("--stored, --shader-control and --reason need --store")
+    if args.store is None and (args.stored or args.shader_control or args.reason or args.full):
+        parser.error("--stored, --shader-control, --reason and --full need --store")
     try:
         import psutil
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
@@ -1907,10 +1966,16 @@ def main(argv=None) -> int:
             if args.recording is None:
                 parser.error("--store needs --recording (a take) or --stored")
             runs = ((args.recording, args.run or ("" if args.variant == "a" else ":b"), args.seconds),)
-        report = baseline_runs(args.mode, args.store, runs, out=args.out, module_dir=args.module_dir.resolve(),
-                               store=args.store_dir, layers=tuple(args.layers), apis=tuple(args.apis),
-                               controls=tuple(args.control), shader_control=args.shader_control, reason=args.reason,
-                               scratch=args.scratch)
+        try:
+            report = baseline_runs(args.mode, args.store, runs, out=args.out, module_dir=args.module_dir.resolve(),
+                                   store=args.store_dir, layers=tuple(args.layers),
+                                   apis=tuple(args.apis) if args.apis else None, controls=tuple(args.control),
+                                   shader_control=args.shader_control, reason=args.reason, scratch=args.scratch,
+                                   full=args.full)
+        except reactivity_store.Refused as refused:
+            print(refused, flush=True)
+            del app
+            return 2
         print(f"[BASELINE] {args.mode} {args.store}: {len(report['runs'])} runs in {report['elapsed_s']} s; "
               + (("stored " if report["pass"] else "INCOMPLETE (a run did not judge every input or a player "
                   "failed) ") + json.dumps(report["sizes"]) if args.store == "capture" else
