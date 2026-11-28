@@ -2,6 +2,13 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (af548, 5): C round (native_stream_cost.py, l_human_heavy1_base, 240 frames each, n5_6/20261128_cost):
+  whole surface record median/p90 ms - card 630x420 GL 3.50/4.25, VK 2.32/2.65; 1440p (2560x1408) GL 9.54/10.38, VK
+  9.22/10.26; 4K (3840x2112) GL 17.23/20.28, VK 18.43/20.45. Per-pass units are truncated: GpuTimer::kMaxScopes 32
+  timed only drift, probe faces and shafts (over_capacity). C++: kMaxScopes -> 256 (gpu_timer.h), READY FOR BUILD;
+  the tool now checks every_unit_timed (seen failing on 85f1baf9). turned3 eye check clean. Lens-shift odd run: bubble
+  quads cut on vertical lines in Python and native alike (harness-only shift, product zero), not a port defect.
+
 - 28 Nov (af548, 4): turned1 drew zoomed 1.5x: extruded_bubble_values.card_geometry took framed_aperture_scale of the
   physical viewport extent; the Python renderer uses the oriented frame's (logical extent). Fixed (Python, no C++),
   test over quarters 0-3 with a mutated-module control. turned1 106.9M px max 201 -> 6.08M px max 38 (speckle class),

@@ -168,6 +168,9 @@ def run(args) -> dict:
                 break
         host.frames(4)
         blocks["whole"].extend(host.gpu_samples())
+        # Units past the timer's per-frame scopes go untimed and are only counted (gpu_timer.h kMaxScopes).
+        report["gpu_timer"] = {k: v for k, v in ((host.state().get("driver") or {}).get("gpu_timer") or {}).items()
+                               if k != "config"}
         host.set_gpu_timer(False)
         core.module.stage_control("time_scene_passes", False)
         state = scene.mode.state() if scene is not None else {}
@@ -208,6 +211,7 @@ def run(args) -> dict:
         "whole_timed": report["whole_record"]["n"] >= COST_SAMPLES - 4,
         "units_replace_the_record": not any(s.kind == 2 for s in blocks["units"]),
         "whole_has_no_unit": not any(s.kind == 5 for s in blocks["whole"]),
+        "every_unit_timed": int((report.get("gpu_timer") or {}).get("over_capacity", -1)) == 0,
         "no_error": not report.get("error") and not report.get("last_refusal")}
     report["pass"] = all(report["checks"].values())
     report["gpu_after"] = bubble_check._gpu_state()
