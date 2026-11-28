@@ -1,4 +1,4 @@
-# R-260: Native Extruded Bubble's Auto Rotate re-ran the mode's settings every frame under the GIL
+# R-261: Native Extruded Bubble's Auto Rotate re-ran the mode's settings every frame under the GIL
 
 **28 November 2026. Never shipped: found by N5.6's native Vulkan live check, which drew Extruded Bubble with Auto
 Rotate at about 7 fps against the Python route's full rate. Fixed in Python (commit `e0b3bae56`); the settings call's
