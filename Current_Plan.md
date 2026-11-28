@@ -148,6 +148,23 @@ Continue the native sequence below with the repaired timing receipts. The report
        on the merging module confirms the reactivity hashes. The OpenGL run-to-run speck residual is recorded with it.
        **Opus Medium `aae4c37c4b8d07f5d`** (close-out, own worktree, merges a3617's): reconcile this box, do the open code
        sub-boxes, hand the L set, stream-speed trace and T to the lead's runs.
+       aae4c result (28 Nov, retired at 233k, branch `worktree-agent-aae4c37c4b8d07f5d` at `e1370f4c5`, pushed, no C++):
+       reconciliation: record-and-route sub-boxes 1-3, arena, buffers, coverage windows and every P/T/C fix listed above
+       have landed (commits in its journal). Approximations ruled: four accepted by reading; **held key was a real
+       defect**, fixed `8ac331cc0` (a kept family carried the new descriptor's capacity; control fails). **Late
+       derivatives** (R-210 class, R-NEW at merge): 14 EB shader texts took derivatives after a discard, a return or in
+       a loop; fixed in the shared texts `193422c00` (packs rebaked, 38/38 current), not yet pixel-verified; may explain
+       part of defect 3 and the rule (b) residual, so references are redrawn before P. Registration `e1370f4c5` held
+       out until T passes (playbook 18).
+    - [ ] Redraw the references and rerun P (human_heavy1 60 s, 8 s smoke) on the aae4c branch (Sonnet afdd4, resumed).
+    - [ ] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
+      ragdoll_quiet_intro_loud_end1 x keys `""` (60 s), `:b`, `:extruded_bubble_light_type=0`,
+      `:extruded_bubble_lighting_coverage=0`, `:extruded_bubble_emission_geometry=0` (30 s).
+    - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
+      hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
+    - [ ] Open code (fresh Opus Medium when fix 7 frees its slot): the turned-card run (harness and native player
+      need card rotation), odd and padded targets beyond the lens-shift run, C's 1440p/4K deliveries and cost round,
+      and the defocus cap margin on a real 4K expanded card (the `5396351bb` proof used 1920 x 1080).
        Before the fix: On a 30 s delivery, 2,576 of 2,586 frames differ across two
        runs (median 68 px, up to 149 levels, isolated pixels on specks/snow). The OpenGL floor is median 0, max 3 px.
        Ruled out by reading: unzeroed compute storage and atomic append order. Untested: per-frame-slot Dynamic buffers
