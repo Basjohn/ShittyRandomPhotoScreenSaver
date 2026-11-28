@@ -265,7 +265,8 @@ def test_the_stale_reference_path_replaces_the_reference_end_to_end(qt_app, monk
     monkeypatch.setattr(parity, "native_shader_control", lambda *a: contextlib.nullcontext())
     monkeypatch.setattr(parity, "LiveJudge", Judge)
     monkeypatch.setattr(parity, "native_drawn_run", lambda *a, **k: {
-        "digests": ["native"] * 3, "pixels": [], "frames": [], "native_frames": 0, "native_published": 0, "mapping": {}})
+        "digests": ["native"] * 3, "pixels": [], "frames": [], "native_frames": 0, "native_published": 0, "mapping": {},
+        "left_gl_errors": {}})
     # The key is made under the stubs (their sources are the drawing code's here), then stored as the first run did.
     key, made_of = refs.reference_key("bubble", "", {}, "take", frames, "display", dpr)
     refs.store(tmp_path / key, made_of, _python(5), {}, [], backdrop_frames=5, drawing=_drawing())
