@@ -554,7 +554,6 @@
  "test_qtquick_h9_uniform_resize.py": 3.02,
  "test_qtquick_h_cutover.py": 6.99,
  "test_qtquick_image_boundary.py": 1.89,
- "test_qtquick_image_textures.py": 1.99,
  "test_qtquick_input_controller.py": 2.68,
  "test_qtquick_instanced_transition_effects.py": 1.99,
  "test_qtquick_jigsaw.py": 4.63,

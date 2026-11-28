@@ -2,7 +2,7 @@ import QtQuick
 import "SurfaceContrast.js" as SurfaceContrast
 
 // One card's surface material (Docs/Architecture/Card_Surface_Materials.md). It samples
-// the display's one shared SurfaceBackdropSource through this card's rounded shape and
+// the display's one shared NativeSurfaceBackdropSource through this card's rounded shape and
 // draws nothing else: no capture, blur pass, layer or timer of its own. Loaded only
 // while the card's material is not Normal; until the backdrop's first refresh (texture
 // alpha 0) it paints exactly the Normal fill.

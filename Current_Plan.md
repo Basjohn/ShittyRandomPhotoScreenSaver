@@ -73,8 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** Opus Medium `abbf419e5f1bcc35e` (N5.2h open boxes: backdrop vs blit, reference
-    cache, deletion); Opus High `a995f4038ee28021d` (N5.5's two pre-port boxes: terrain judder, then the small repairs).
+  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus High `a995f4038ee28021d` (N5.5's two pre-port boxes: terrain judder, then the small repairs).
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -2088,13 +2087,12 @@ native goes to Opus Medium, under the same parity proof and audit as the modes t
       lead verified 28 Nov: gl_errors PASS (no errors), 52 tests pass in the module, scene-target and post-stage files.
       Verify: `post_stage_check.py --apis opengl --rounds gl_errors` and
       `tests/test_native_core_module.py::test_a_validation_on_opengl_frame_logs_no_gl_errors`.
-    - [ ] The native backdrop against the blit on the same frames (the D7 pyramid's input): pixels or a named bound.
-    - [ ] Cache the Python references (point 1) and retarget the four checks to the cache; native capture for the two
-      media tools (point 2: scratch capture only, no asset rerender); the `TransitionCapture` → `OffscreenRenderTarget` move
-      (point 4).
-    - [ ] Delete: the Python presenter, Python transitions' GL draw code and `render_host.py`, the blit backdrop and the
-      bridge. Tests that only pinned them go; tests of behaviour retarget to the native route. A test that nothing in
-      the product or tools imports the deleted modules.
+    - Landed (28 Nov, re-checked by `abbf419e5f1bcc35e`): the backdrop against the blit, OpenGL `9ef7ec49d`/`76c67a072`
+      and Vulkan `cd2923700` (bound `LEVEL_RULE_AB` = rules (a)+(b) worst figures; controls: rule (a) alone fails,
+      the other progress's frame 127 levels against 2); the reference cache `a7c321e82`; media tools' native capture
+      `e1dcbc83a`; `TransitionCapture` → `OffscreenRenderTarget` `90aea5034`; the deletion `3b9938b5b`/`e7cafe96b`,
+      guard `tests/test_python_route_deleted.py`. The checks' record-mode-only imports stay (tools for recording new
+      cache cases on a pre-deletion checkout).
     - [ ] Proof: the route check and `--cost` on both APIs, a Display 1 run on native OpenGL (wallpaper folder +
       recorded clip), the hitch rows for the five-transition load set on both APIs, and the isolated suite at the
       milestone. Audit: Opus Medium, High if the deletion touches core lifetime.
