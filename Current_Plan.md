@@ -136,6 +136,16 @@ Continue the native sequence below with the repaired timing receipts. The report
        sounds close to acceptance or acceptable. If we can get that closer but still fall a tiny bit short with correct
        reactivity hashes then it should be accepted." So: one bounded attempt; if layer L (the reactivity hashes) is
        correct and P is closer but still a little short, N5.6's P is accepted with the residual recorded in D12.
+       a3617 result (28 Nov, branch `worktree-agent-a361796892595810b` at `587dfde6d`, pushed, no C++): no fix inside
+       the bound. Controls on both renderers (8 s, OpenGL; pixels > 3 levels): baseline 4,849; background view constant
+       713; no specks 440; no drift 449; displacement zeroed 534; probe/mip constant 2,887 (ruled out). Drift output
+       buffers bit-identical at steps 61 and 137; no one-frame lag (frame i draws step i+1 on both). Left: the same
+       per-mote displacements land as different speck positions in the draw (Python's GLSL text vs the GLSL 460 baked
+       pack; a uniform offset does not differ), i.e. compiler float evaluation, not logic. If reopened: compare
+       `driftWallFade` and the scene-inlet fade paths. Side defects fixed: `5b211c81e` junction race (test seen
+       failing), `587dfde6d` optional `reasons`. Evidence `<a3617>/.artifacts/evidence/native_core/n5_6/20261128_glass_speckle_controls/`.
+       Lead: per the operator's rule this is the D12 residual (record it there at merge), accepted once the 15-run L set
+       on the merging module confirms the reactivity hashes. The OpenGL run-to-run speck residual is recorded with it.
        Before the fix: On a 30 s delivery, 2,576 of 2,586 frames differ across two
        runs (median 68 px, up to 149 levels, isolated pixels on specks/snow). The OpenGL floor is median 0, max 3 px.
        Ruled out by reading: unzeroed compute storage and atomic append order. Untested: per-frame-slot Dynamic buffers
