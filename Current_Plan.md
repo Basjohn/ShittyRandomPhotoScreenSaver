@@ -387,6 +387,11 @@ Continue the native sequence below with the repaired timing receipts. The report
         and `961355fe1` (session order). Volumetric's 239 ms gap did not reproduce warm (max 18.9) and stays
         unattributed (no trace; ~140 % CPU). Next: cold GL session rerun on the built module. Side: 16 startup cache
         entries match no core program (likely Qt Quick's own).
+        Rerun on `2c39bf62` (a753c, enshrouded ~380 % CPU): 7/10 rows still over (glass 81.6, exploding 70.5, volumetric
+        63.7, edge_bloom 50.9, jigsaw 39.5, disintegrate 46.1, crumble 48.8). Every program was warmed in time; the time
+        is now in the native first record with no cache write, and is slower than an earlier render-written cache under
+        the same load (glass 14.3). Suspect: warmer-context binaries finish on first use. A/B (warmer cache vs render
+        cache) running.
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
