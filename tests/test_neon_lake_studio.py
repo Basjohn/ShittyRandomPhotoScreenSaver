@@ -411,6 +411,36 @@ def test_studio_frames_equal_the_production_replay_tick_for_tick(qt_app, source,
     evaluator.release()
 
 
+def test_a_paused_seek_shows_the_reaction_the_fixture_has_at_that_time(qt_app):
+    """1B.6's side defect (11 Nov: a paused Studio preview showed no Terrain Reaction). A seek with the transport
+    paused asks the exact replay for that instant, whose served ticks keep the recording's own playing state, so the
+    still carries the lanes, Growth and Indents production has there, seeking forward or back.
+
+    Control: the same ticks served as paused (``playing=False``, where the runtime zeroes every drive, the cause the
+    defect named) hold no reaction at all, so the oracle sees that fault."""
+    control = spec().control
+    values = variant_section("reactive")
+    for part in ("growth", "indents"):
+        values[PREFIX + "terrain_" + part] = control(PREFIX + "terrain_" + part).high
+    clip = shipped_clip()
+    data = recorded(clip.description, values)
+    evaluator = _clip_evaluator(clip, values=values, data=data)
+    evaluator.set_playing(False)                                     # the transport is paused
+    steps = [s for s in data["steps"] if s["frame_sha256"] is not None and s["now_ts"] >= data["origin"]]
+    for fraction in (0.8, 0.3, 0.6, 0.1):                            # seeks forward and back
+        step = steps[int(len(steps) * fraction)]
+        frame = evaluator.evaluate(step["now_ts"] - data["origin"], values)
+        assert frame_digest(frame) == step["frame_sha256"]
+        assert any(frame.mode_state.terrain_bands) and all(v > 0.0 for v in frame.mode_state.terrain_forms)
+    evaluator.release()
+    paused = {**data, "steps": [{**s, "playing": False} for s in data["steps"]]}
+    held = _clip_evaluator(clip, values=values, data=paused)
+    held.set_playing(False)
+    frame = held.evaluate(steps[int(len(steps) * 0.6)]["now_ts"] - data["origin"], values)
+    assert not any(frame.mode_state.terrain_bands) and not any(frame.mode_state.terrain_forms)
+    held.release()
+
+
 def test_parity_check_detects_a_perturbed_engine_answer_negative_control(qt_app):
     from ui.studio.replay_engine import encode_answer
     clip = shipped_clip()
