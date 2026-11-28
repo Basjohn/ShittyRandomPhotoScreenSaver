@@ -139,6 +139,9 @@ def junction_target(link: str | Path) -> str | None:
 
 def make_junction(link: Path, target: Path) -> None:
     result = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True)
+    made = junction_target(link)
+    if result.returncode != 0 and made is not None and _norm(made) == _norm(target):
+        return          # another process made the same junction first (two first runs racing): that one stands
     if result.returncode != 0 or not os.path.lexists(link):
         raise ArtifactPathError(f"could not make junction {link} -> {target}: {result.stdout} {result.stderr}")
 
