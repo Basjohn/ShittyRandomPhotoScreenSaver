@@ -51,6 +51,44 @@ def test_the_smoke_never_opens_a_window_on_the_primary_display():
     assert plan == [[1, 2], [2], [1, 2]]
 
 
+def test_the_smokes_primary_check_fails_closed_and_is_checked_again_each_generation(monkeypatch):
+    """With no primary, or none of the screens the primary, the smoke refuses every screen (it used to exclude none
+    and open on all of them, Display 0 included). Each generation checks again against the screens and primary of
+    that moment, so a topology change that moves the primary onto a chosen index stops the run before any window.
+    Control, seen: the switch fix 7 check selected [0, 1, 2] for an unmatched primary and opened generation 1 on the
+    new primary."""
+    from argparse import Namespace
+
+    import tools.qtquick_render_node_smoke as smoke
+
+    a, b, c = object(), object(), object()
+    assert smoke.selectable_screen_indices([a, b, c], object())[0] == []          # a stale or rewrapped primary
+    assert smoke.selectable_screen_indices([a, b, c], object())[1]
+    assert smoke.selectable_screen_indices([a, b, c], None)[1]
+    assert smoke.selectable_screen_indices([a, b, c], object(), [1])[1]
+    assert smoke.selectable_screen_indices([a, b, c], a) == ([1, 2], None)       # the matched case still selects
+
+    now = {"screens": [b, a, c], "primary": a}                                  # generation 1: the primary is index 1
+
+    class Gui:
+        @staticmethod
+        def screens():
+            return now["screens"]
+
+        @staticmethod
+        def primaryScreen():
+            return now["primary"]
+
+    monkeypatch.setattr(smoke, "QGuiApplication", Gui)
+    finished, created = [], []
+    runner = Namespace(_generation=1, _runtime_root_destruction_barriers=[], _cycle_token=0, _errors=[],
+                       _selected_screen_indices=lambda: [1, 2], _finish_report=lambda: finished.append(True),
+                       _create_window=lambda *args, **kwargs: created.append(args))
+    smoke._SmokeRunner._start_generation(runner)
+    assert finished and not created
+    assert runner._errors and "generation1" in runner._errors[0]
+
+
 def test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement():
     assert issubclass(QuickDisplayRuntime, QObject)
     source = (ROOT / "rendering" / "quick" / "runtime.py").read_text(

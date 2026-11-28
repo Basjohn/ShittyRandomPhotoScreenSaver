@@ -181,11 +181,26 @@ def _parse_screens(value: str) -> list[int]:
     return indices
 
 
+def _same_screen(screen: Any, primary: Any) -> bool:
+    if screen is primary:
+        return True
+    try:
+        import shiboken6
+
+        return shiboken6.getCppPointer(screen)[0] == shiboken6.getCppPointer(primary)[0]
+    except Exception:                                   # not Qt wrappers (or a dead one): only identity matches
+        return False
+
+
 def selectable_screen_indices(screens: list[QScreen], primary: QScreen | None,
                               requested: list[int] | None = None) -> tuple[list[int], str | None]:
     """The Qt screen indices the smoke may open windows on, and the refusal if any: ``requested`` (or every
-    non-primary screen in Qt's order), never the primary display (Display 0, the operator's)."""
-    primary_indices = {index for index, screen in enumerate(screens) if screen is primary}
+    non-primary screen in Qt's order), never the primary display (Display 0, the operator's). Fails closed: with no
+    primary, or none of ``screens`` the primary (a stale or rewrapped QScreen), nothing is selectable, since every
+    screen might be the primary."""
+    primary_indices = {index for index, screen in enumerate(screens) if _same_screen(screen, primary)}
+    if screens and (primary is None or not primary_indices):
+        return [], "no screen matched the primary display, so any screen might be it: the smoke refuses"
     if requested is None:
         return [index for index in range(len(screens)) if index not in primary_indices], None
     missing = [index for index in requested if index >= len(screens)]
@@ -447,6 +462,13 @@ class _SmokeRunner(QObject):
                 f"generation{self._generation} cannot bind physical screens "
                 f"{missing_indices}; available={len(current_screens)}"
             )
+            self._finish_report()
+            return
+        # Checked again each generation: a topology change between generations can move the primary onto an index
+        # chosen at start.
+        _, refusal = selectable_screen_indices(current_screens, QGuiApplication.primaryScreen(), selected_indices)
+        if refusal is not None:
+            self._errors.append(f"generation{self._generation}: {refusal}")
             self._finish_report()
             return
         self._current_screen_by_index = {
