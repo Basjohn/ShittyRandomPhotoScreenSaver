@@ -684,18 +684,20 @@ bool CompositeItem::stillMode(bool still, QString *error)
 }
 
 bool CompositeItem::textureMode(const QByteArray &name, const QByteArray &pixels, const QSize &size, bool mips,
-                                QString *error, bool inFrame, bool halfFloat, bool fullFloat)
+                                QString *error, bool inFrame, bool halfFloat, bool fullFloat, bool redFloat)
 {
     if (modeRefused(error))
         return false;
-    if (halfFloat && fullFloat) {
-        *error = QStringLiteral("texture '%1': half floats or full floats, not both").arg(QString::fromLatin1(name));
+    if (int(halfFloat) + int(fullFloat) + int(redFloat) > 1) {
+        *error = QStringLiteral("texture '%1': one format of half floats, full floats or red floats")
+                     .arg(QString::fromLatin1(name));
         return false;
     }
     std::shared_ptr<ModeSource> source = currentOrNewMode();
-    const ModeTextureFormat format = fullFloat ? ModeTextureFormat::RGBA32F // ABI 37
-        : halfFloat                            ? ModeTextureFormat::RGBA16F
-                                               : ModeTextureFormat::RGBA8;
+    const ModeTextureFormat format = redFloat ? ModeTextureFormat::R32F    // ABI 48 (N5.5)
+        : fullFloat                           ? ModeTextureFormat::RGBA32F // ABI 37
+        : halfFloat                           ? ModeTextureFormat::RGBA16F
+                                              : ModeTextureFormat::RGBA8;
     if (!source->setTexture(name, pixels, size, mips, error, inFrame, format))
         return false;
     m_mode = source;

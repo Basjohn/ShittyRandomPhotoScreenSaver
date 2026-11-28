@@ -197,6 +197,12 @@ QShader compositeShader(CompositeForm form)
     return QShader();
 }
 
+QShader compositeShaftsShader(bool withGlow)
+{
+    return withGlow ? shaderFrom(composite_overlay_shafts_frag_qsb, composite_overlay_shafts_frag_qsb_size)
+                    : shaderFrom(composite_overlay_shafts_alone_frag_qsb, composite_overlay_shafts_alone_frag_qsb_size);
+}
+
 QShader environmentShader()
 {
     return shaderFrom(environment_frag_qsb, environment_frag_qsb_size);

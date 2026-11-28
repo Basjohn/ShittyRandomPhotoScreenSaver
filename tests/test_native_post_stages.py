@@ -470,7 +470,8 @@ def test_the_core_reads_every_stage_shader_it_bakes() -> None:
                  "bloom_down_first.frag", "bloom_down.frag", "bloom_up.frag", "composite_overlay.frag",
                  "composite_overlay_glow.frag", "composite_opaque_glow.frag", "defocus_clip.frag", "defocus_gather.frag",
                  "defocus_sprites.vert", "defocus_sprites.frag",
-                 "composite_opaque.frag", "environment.frag"):   # N5.2c
+                 "composite_opaque.frag", "environment.frag",    # N5.2c
+                 "composite_overlay_shafts.frag", "composite_overlay_shafts_alone.frag"):   # N5.5, ABI 48
         assert (SHADERS / name).is_file(), name
         symbol = re.sub(r"[^A-Za-z0-9]", "_", name) + "_qsb"
         assert f"shaderFrom({symbol}, {symbol}_size)" in stages, symbol

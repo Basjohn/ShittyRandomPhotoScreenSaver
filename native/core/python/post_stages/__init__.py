@@ -273,7 +273,8 @@ SETTINGS = {
 
 #: The members each stage step's core shader reads (filled by the one rule from the settings).
 STAGE_MEMBERS = {"overlay_glow": ("u_bloom_strength", "u_hdr_exposure"), "opaque_glow": ("u_bloom_strength",),
-                 "overlay": (), "defocus": ("u_defocus_radius", "u_defocus_highlight", "u_defocus_level")}
+                 "overlay": (), "defocus": ("u_defocus_radius", "u_defocus_highlight", "u_defocus_level"),
+                 "shafts": ("u_shaft_colour",)}   # ABI 48: an overlay_glow composite's shafts (alone: no bloom strength)
 
 
 def pack_of(pass_name: str) -> str:
@@ -294,7 +295,12 @@ def values_for(passes, values: dict | None = None, **changes) -> dict:
         if isinstance(p, ModePass):
             names.update(re.findall(r"\bu_\w+", texts()[pack_of(p.name)]))
         elif isinstance(p, CompositeStep):
-            names.update(STAGE_MEMBERS[p.form])
+            step = set(STAGE_MEMBERS[p.form])
+            if p.shafts is not None:
+                step |= set(STAGE_MEMBERS["shafts"])
+                if p.glow is None:
+                    step.discard("u_bloom_strength")
+            names.update(step)
         elif isinstance(p, DefocusStep):
             names.update(STAGE_MEMBERS["defocus"])
     return {k: v for k, v in source.items() if k in names}
