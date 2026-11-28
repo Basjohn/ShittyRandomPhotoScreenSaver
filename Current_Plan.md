@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); successor Opus High `af9231b51ffc33573` (own worktree, merges a9150's) runs the build checks and the port, briefed on the lower strictness. Sonnet Medium `a76e19dde776f258c` (cheap slot): "Milestone reds of 29 Nov". Opus Medium `ab056c93f0db6b64f` (PERF HUD pass merged 29 Nov; now the 23:40 run's open sub-boxes: EB drift serial, orbit-save stall,
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: see N5.5 "The port". Sonnet Medium `a76e19dde776f258c` (cheap slot): "Milestone reds of 29 Nov". Opus Medium `ab056c93f0db6b64f` (PERF HUD pass merged 29 Nov; now the 23:40 run's open sub-boxes: EB drift serial, orbit-save stall,
     145 ms stall, cadence >1 s gaps; same worktree). Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
@@ -1506,7 +1506,7 @@ the feature (D3D11 is not stated).
         Waveform's first box answers; the allocation's slack carries Python's own content under ABI 28's anchoring (`scene_targets.h:12-17`).
       - Already in the plan: N4.k's merged shafts owner (Extruded Bubble's port, then Neon Lake) decides whether the shafts keep
         the source attachment, the two gathers and a composite term, or become ordinary additive passes.
-  - [ ] C++: a 32-bit float mode texture for the heightfield (N4.e's primitive). Mode textures are RGBA8 pixels from the GUI
+  - [x] C++: a 32-bit float mode texture for the heightfield (N4.e's primitive). Mode textures are RGBA8 pixels from the GUI
     thread (`mc.h:35-37,488-500`, `setTexture` `:578`; Waveform's half-float box adds RGBA16F with mips, this is RGBA32F and R32F,
     no mips, one `format` member serving both). Needed: a declared format on a texture (RGBA32F, R32F), float bytes uploaded once
     per data and replaced in place at the same size (another size recreates), both stages reading it by name (`PassSampler.stages`,
@@ -1522,9 +1522,9 @@ the feature (D3D11 is not stated).
     Written 29 Nov (Opus High `a9150dbf1c0f65b35`, `df0945ab3`, **ABI 48**): R32F item-texture flag (exclusive), linear
     read refused with its reason where the device cannot filter 32-bit floats, builds counter; 14 GPU-free tests with
     controls; shaders bake for every target. Built on GitHub from `69baa2d5` (module in that worktree's
-    `release/native_module/`). Open: `mesh_buffer_check.py --require-validation --rounds float_textures` on both APIs and
-    the reference child; the filter bound (4 ulp) is provisional until measured.
-  - [ ] C++: the composite with light shafts, unless N4.k's merged owner draws its rays as ordinary additive passes. Core
+    `release/native_module/`). Build checks passed 29 Nov (successor `af9231b51ffc33573`, `3899a7678`, merged): OpenGL, Vulkan and the
+    reference child, validation clean; filtered reads 0 ulp everywhere, so the bound is exact.
+  - [x] C++: the composite with light shafts, unless N4.k's merged owner draws its rays as ordinary additive passes. Core
     composites are overlay, overlay_glow and opaque_glow (`mc.h:147-155`, `native/core/shaders/composite_overlay_glow.frag:57-85`) and
     nothing under `native/core` mentions shafts. Python adds the half-size shaft texture, times the rays' colour and times the
     scene's coverage ("never the empty card around it"), into the glow before the dither test, bound in the glow's place when
@@ -1540,8 +1540,9 @@ the feature (D3D11 is not stated).
     `composite_overlay_shafts(_alone).frag` pinned line for line to `composite_overlay_glow.frag`, `u_shaft_colour`,
     `CompositeStep.shafts`, harness `native/core/python/shafts_composite_check.py` (round `shafts` of `post_stage_check.py`).
     Before the build: the core's shader text in Python's GL context on Python's inputs, 12 cases 0 differing pixels, all
-    three controls caught. Open: `post_stage_check.py --require-validation --rounds shafts` on both APIs and the reference
-    child (frame rule provisional). Recorded: Python averages a multisampled shaft source in-shader, the core reads QRhi's
+    three controls caught. Build checks passed 29 Nov (`719f5c6c1`, merged): both APIs and the reference child; colour judged with Python's
+    alpha as the translucent mask (the host surface is opaque); measured rule one level on translucent pixels, rule (b)
+    admits 2 scatter pixels. Recorded: Python averages a multisampled shaft source in-shader, the core reads QRhi's
     resolve (matters only if the ray passes read a multisampled source).
   - Shared with Waveform's and Extruded Bubble's boxes (not repeated): the turned-card anchoring box (fourth consumer); the exact-size
     explicit target (Waveform's first box: the two shaft levels, no mips); the record u32 that skips an entry (Extruded Bubble's
@@ -1552,6 +1553,27 @@ the feature (D3D11 is not stated).
     filtered terrain read stays. Not needed here: the pass, target and storage limits (all within the ABI 29 values), anisotropy,
     the half-float texture, the scene probe, the drift and geometry arena, the readback check, defocus, bloom off per record
     (Glow is a setting: a program change), the backdrop clear (every clear is a constant).
+  - [ ] **The port** (lead, 29 Nov; one Opus High agent, fresh; **ABI 49 reserved** if the C++ grows). Agents never
+    build: when C++ is written, stop at "ready for build"; the lead builds and resumes (or a successor past ~200k).
+    Lower strictness applies (line above). Audit at merge: Opus Medium, High if core lifetime or concurrency changes.
+    - [ ] Worker record and settings: the per-frame terms the reading lists (events, mid-band mean, beat pulse, music
+      drive, terrain-floor eye, body placement and orbit, beat-star cells, shaft and halo light, cloud and nebula time,
+      scroll, swell and wave terms, reaction-off flag) published by the worker, Python's renderer as the producer to
+      match; the per-Settings blocks, shaper tables and terrain adoption as settings. Convert the basin's loose uniforms
+      to its block here (ruled 29 Nov: Glass's 2-6 px one level apart is an accepted likeness under the lower strictness).
+    - [ ] The mode program and `native_record_identity.MODES["shockwave_grid"]`: the nine draws (sky, depth prepass,
+      mirrored basin and marks, surface, marks as instanced quads, skyline, body, shaft source), the rays as ordinary
+      passes on the two R16F levels, bloom, the shafts composite; fragment variants by attachment set; grown and ungrown
+      program builds (R-264) keyed per build; the record u32 skip for fade 0, the mirrored passes under the water and
+      the shaft chain while the body is behind; the mesh swap on a tier or painted-tile change.
+    - [ ] L, minimal set: needs the L Python-reference cache box (section 1, "Tooling (before Neon Lake's L...)") merged
+      first. Every graphics key on one recorded take, 30 s each, plus one long take on the default key.
+    - [ ] Coverage of the switches: fade in and out, eye below and above the water, body in front and behind, grown and
+      ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
+    - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
+      (wallpaper folder plus a recorded clip), C against Python's cost. Liberties named with a before/after look each.
+    - [ ] Route: the mode on the native route by default, as Extruded Bubble's; the Python renderer stays until the
+      modes' flip deletes it.
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
   shadows; neither uses bloom; no compute).
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
