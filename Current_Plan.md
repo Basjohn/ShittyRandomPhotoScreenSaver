@@ -200,7 +200,13 @@ Continue the native sequence below with the repaired timing receipts. The report
       (8x). Python route OpenGL: 82 fps, gap 11.7/15.0, 0.2 % late. Waveform native Vulkan control is normal (49 fps),
       offline C is ~18 ms at 4K, so the stall is in EB's live route. Counters: ~1.36 ms CPU per mesh-buffer record,
       48 scene cube level copies per frame, 198 backdrop builds; compute_geometry_holds 9 of 5,508. Attribution: af5486.
-      Native OpenGL T not yet run.
+      Attributed (af5486, `--profile-cpu`): Auto Rotate makes the camera settings change every frame; the route sends
+      settings on 1,144/1,145 syncs and `composite_mode_settings` takes ~47 ms each under the GIL (40.5 s of 65.7 s),
+      because check/pack scan 1,776 block members linearly per setting. The render thread's 66 ms is GIL waiting.
+      Fix `586d2f50f` (hashed member index, record names read once, unchanged settings skip the check; cached
+      `member_name`) building with `b3412ebe1`. Native OpenGL T does not apply (native route is Vulkan-only). Next:
+      re-time offline (`.artifacts/scratch/af548/blocks_cost.py`) and the 90 s native Vulkan T. If still costly: camera
+      values move from settings to the per-frame record.
     - Stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn corr 0.91 -> 0.73,
       older 0.81 -> 0.71), likely `76babf089` (authored stream speed range, after the archive). Not chased unless
       the operator sees it.
