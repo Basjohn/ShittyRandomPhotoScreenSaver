@@ -391,7 +391,11 @@ Continue the native sequence below with the repaired timing receipts. The report
         63.7, edge_bloom 50.9, jigsaw 39.5, disintegrate 46.1, crumble 48.8). Every program was warmed in time; the time
         is now in the native first record with no cache write, and is slower than an earlier render-written cache under
         the same load (glass 14.3). Suspect: warmer-context binaries finish on first use. A/B (warmer cache vs render
-        cache) running.
+        cache) done (`ac1ad3ee0`): with either cache every row is 15-35 ms (crumble 34.5 at ~140 % CPU), no mid-run gaps.
+        The cold-only stall has no Qt cache write and does not repeat: most likely the driver's own first-use shader
+        cache, paid once per machine or driver update. **Lead decision:** the warmer stands; the driver first-use cost
+        is backlog (warmer draws once per pipeline with matching state would cover it; needs a cleared driver cache to
+        prove). Next: the 5 Vulkan hitch rows once on `2c39bf62` (lead, after af5486's D1 runs), then the merge.
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
