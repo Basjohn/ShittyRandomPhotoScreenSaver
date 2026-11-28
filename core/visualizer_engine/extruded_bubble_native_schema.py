@@ -131,7 +131,8 @@ class DriftRecordProjector:
         self._identity = (namespace, engine_generation, activation)
         self._epochs: dict[str, _FamilyEpoch] = {}
         self._last_epoch: dict[str, int] = {}
-        self._named: dict[str, tuple[tuple[int, ...], _FamilyEpoch, int]] = {}   # family -> its last named lineage
+        # family -> its last named lineage: (key, epoch, first step, capacity, carry)
+        self._named: dict[str, tuple[tuple[int, ...], _FamilyEpoch, int, int, float]] = {}
         self._last_serial = 0
 
     def _key(self, family_id: int, descriptor: DriftFamily) -> tuple[int, ...]:
@@ -151,7 +152,9 @@ class DriftRecordProjector:
         ``held(key)``: whether the stream's arena holds a key whole (D3: the worker writes a bank before the slot naming
         it, and defers a key while both of its family's banks are live). A key not held is never named: the family
         keeps the key, epoch and first step it was last projected with (its lineage at the last published revision),
-        or is absent if it has none yet. None names every key (the metadata fixture's form).
+        or is absent if it has none yet. A kept family also carries that lineage's capacity, carry and groups (they
+        override the counts ``state_values`` derives from the new descriptor). None names every key (the metadata
+        fixture's form).
         """
         descriptors = {family.family: family for family in frame.drift_families}
         if len(descriptors) != len(frame.drift_families) or not descriptors.keys() <= _FAMILY_NAMES:
@@ -192,9 +195,15 @@ class DriftRecordProjector:
                     fields[f"{name}_geometry_key"] = _NULL_GEOMETRY_KEY
                     fields[f"{name}_epoch"] = fields[f"{name}_rebase_from_epoch"] = fields[f"{name}_first_step"] = 0
                     continue
-                fields[f"{name}_geometry_key"], kept_epoch, fields[f"{name}_first_step"] = kept
+                fields[f"{name}_geometry_key"], kept_epoch, fields[f"{name}_first_step"], kept_capacity, carry = kept
                 fields[f"{name}_epoch"] = kept_epoch.epoch
                 fields[f"{name}_rebase_from_epoch"] = kept_epoch.rebase_from_epoch
+                # The compute reads the kept key's rows, so its capacity and carry are the kept lineage's (the
+                # descriptor's own would read past that key's geometry), bounded by the new descriptor's: the output
+                # region the draws read is laid out at the new capacity (``DriftSolver.layout``).
+                capacity = min(kept_capacity, descriptor.capacity)
+                fields[f"{name}_capacity"], fields[f"{name}_carry"] = capacity, carry
+                fields[f"{name}_groups"] = capacity if name == "chains" else -(-capacity // 256)
                 epochs[name], named[name] = kept_epoch, kept
                 continue
             previous = self._epochs.get(name)
@@ -211,7 +220,7 @@ class DriftRecordProjector:
             fields[f"{name}_epoch"] = epoch.epoch
             fields[f"{name}_rebase_from_epoch"] = epoch.rebase_from_epoch
             fields[f"{name}_first_step"] = birth
-            epochs[name], named[name] = epoch, (key, epoch, birth)
+            epochs[name], named[name] = epoch, (key, epoch, birth, descriptor.capacity, float(descriptor.carry))
 
         self._epochs, self._last_epoch, self._named = epochs, last_epoch, named
         self._last_serial = max(self._last_serial, window.last_serial)

@@ -2,6 +2,16 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (Opus Medium aae4c, close-out): merged a3617 (587dfde6d). Order: reconcile the box vs this journal ->
+  side-defect rulings -> held-key fix -> registration (own tip commit, held out until T) -> report. Rulings by
+  reading: rebase at min capacity ACCEPTED (differs only in rows Python's _allocate zeroes / past the drawn count);
+  drift_out relayout edge ACCEPTED (every layout change carries a new step, so every family redispatches its drawn
+  rows); probe cube without depth ACCEPTED (glints pass LESS vs the backdrop's 0.9999 within ~166.7 units at n .05 /
+  f 200; the world's diagonal is ~53); near layer with no shells ACCEPTED (same gate both sides); held key a REAL
+  DEFECT: a kept family named the old key but carried the new descriptor's capacity/carry/groups, so its compute read
+  past the kept key's rows. Fixed in Python (no C++): the kept path carries the kept lineage's capacity (bounded by
+  the new descriptor's, whose output region the draws read), carry and groups; test with control seen failing.
+
 - 28 Nov (Opus Medium a3617, defect 3 bounded attempt): NO product fix. Both-renderer controls (hh1 8 s, OpenGL,
   live Python, module 85f1baf9; n5_6/20261128_glass_speckle_controls/controls_8s.txt): the glass speckle lives in the
   refracted background (nobehind: L>3 4,849 -> 713), fed by the specks (nospecks 440) and only by the drift

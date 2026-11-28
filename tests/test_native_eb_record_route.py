@@ -260,8 +260,11 @@ def _check_deferred_lineage(arena, projector_held):
     a = frame(_family(31, first=1), 0, 1)
     b = frame(_family(32, rebase_from=31, first=2), 0, 2)
     deferred = frame(_family(33, rebase_from=32, first=3), 1, 3)
-    # Both banks live: the projection keeps the family at its last published revision (key, epoch, rebase, birth).
-    assert writer.deferred == 1 and deferred == b and b["chains_rebase_from_epoch"] == a["chains_epoch"]
+    # Both banks live: the projection keeps the family at its last published revision (key, epoch, rebase, birth), and
+    # its compute at that key's capacity (``_check_kept_capacity``).
+    lineage = {k: v for k, v in deferred.items() if k not in ("chains_capacity", "chains_carry", "chains_groups")}
+    assert writer.deferred == 1 and lineage == b and b["chains_rebase_from_epoch"] == a["chains_epoch"]
+    assert deferred["chains_capacity"] == b["chains_geometry_key"][-1]
     landed = frame(_family(33, rebase_from=32, first=3), 2, 4)
     assert owner.holds(arena_module.key_of_words(landed["chains_geometry_key"]))
     assert landed["chains_epoch"] == b["chains_epoch"] + 1 and landed["chains_rebase_from_epoch"] == b["chains_epoch"]
@@ -336,6 +339,59 @@ def test_control_a_key_without_its_capacity_is_seen(arena):
                                     "int(descriptor.revision), 2)"))
     with pytest.raises(AssertionError):
         _check_resize(arena, blind)
+
+
+def _check_kept_capacity(module):
+    """A family kept at its last named key carries that key's capacity and carry (bounded by the new descriptor's,
+    whose output region the draws read), so its compute never reads past the kept key's geometry."""
+    from rendering.native.extruded_bubble_values import state_values
+    from tests.test_extruded_bubble_renderer import _snapshot as preview
+
+    base = preview().logical.mode_state
+    projector = module.DriftRecordProjector(9, 2, 3)
+    refused = set()
+
+    def record(serial, *families):
+        drift = _frame(tuple(range(1, serial + 1)), *families)
+        frame = replace(base, drift_families=drift.drift_families, drift_steps=drift.drift_steps,
+                        drift_knots=drift.drift_knots)
+        fields, _ = projector.project(frame, held=lambda key: key not in refused)
+        _values, counts, _streams = state_values(frame)
+        return {**counts, **fields}                      # ``project(frame)``: the projector's fields over the counts
+
+    def checked(values, name, descriptor):
+        key_capacity = values[f"{name}_geometry_key"][-1]
+        assert values[f"{name}_capacity"] <= min(key_capacity, descriptor.capacity)
+        groups = values[f"{name}_capacity"] if name == "chains" else -(-values[f"{name}_capacity"] // 256)
+        assert values[f"{name}_groups"] == groups
+
+    chains = replace(_family(71, capacity=2), carry=0.25)
+    snow = DriftFamily("snow", 81, 0, 1, 300, bytes(16 * 300), carry=0.5)
+    first = record(1, chains, snow)
+    checked(first, "chains", chains), checked(first, "snow", snow)
+    grown = replace(chains, capacity=3, geometry=bytes(CHAIN_GEOMETRY_BYTES * 3), carry=0.75)
+    shrunk = replace(snow, capacity=200, geometry=bytes(16 * 200), carry=0.125)
+    refused.update(arena_module.key_of_words(projector._key(i, d)) for i, d in ((0, grown), (1, shrunk)))
+    kept = record(2, grown, shrunk)
+    assert kept["chains_geometry_key"] == first["chains_geometry_key"]
+    assert kept["snow_geometry_key"] == first["snow_geometry_key"]
+    checked(kept, "chains", grown), checked(kept, "snow", shrunk)
+    assert (kept["chains_capacity"], kept["chains_carry"]) == (2, 0.25)          # the kept key's own rows and carry
+    assert (kept["snow_capacity"], kept["snow_groups"], kept["snow_carry"]) == (200, 1, 0.5)
+    refused.clear()
+    landed = record(3, grown, shrunk)
+    assert (landed["chains_capacity"], landed["chains_carry"], landed["snow_capacity"]) == (3, 0.75, 200)
+
+
+def test_a_kept_family_carries_its_kept_keys_capacity_and_carry():
+    _check_kept_capacity(schema_module)
+
+
+def test_control_a_kept_family_with_the_new_descriptors_capacity_is_seen():
+    with pytest.raises(AssertionError):
+        _check_kept_capacity(_mutated(schema_module, (
+            '                fields[f"{name}_capacity"], fields[f"{name}_carry"] = capacity, carry\n'
+            '                fields[f"{name}_groups"] = capacity if name == "chains" else -(-capacity // 256)\n', "")))
 
 
 def _check_replacement(arena, module):
