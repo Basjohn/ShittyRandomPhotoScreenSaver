@@ -6,7 +6,13 @@ the runs drawn and their ticks, its composite's live node, rect and draws (the n
 invalidation and comes back at the next show), its close with the generation, and the core's live counts and window
 hosts after each generation's runtime roots are destroyed. The deleted Python node's telemetry (GL counts, pixel
 samples, midpoint colours) is gone with it; the transitions' pixels are judged on the core's own hidden host
-(``tools/native_transition_capture.py``). Opens real windows: operator-run (Transitions.md), never an agent probe."""
+(``tools/native_transition_capture.py``). Opens real windows: operator-run (Transitions.md), never an agent probe.
+
+Screens: never the primary display (Display 0, the operator's). The windows go on ``--screens`` (Qt screen indices,
+the primary refused), by default every non-primary screen in Qt's order; each window is invisible and click-through
+(``keep_off_screen``). With fewer such screens than ``--windows`` the smoke runs the ones there are (reported as
+``concurrent_windows``) and none at all is an error; ``--topology-recreate`` needs two of them (its plan, the first
+and second selected screens: both, the second alone, both again)."""
 
 from __future__ import annotations
 
@@ -165,6 +171,32 @@ def _parse_size(value: str) -> QSize:
     return QSize(width, height)
 
 
+def _parse_screens(value: str) -> list[int]:
+    try:
+        indices = [int(part) for part in value.split(",") if part.strip()]
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("screens are comma-separated Qt screen indices") from exc
+    if not indices or len(set(indices)) != len(indices) or min(indices) < 0:
+        raise argparse.ArgumentTypeError("screens are distinct non-negative Qt screen indices")
+    return indices
+
+
+def selectable_screen_indices(screens: list[QScreen], primary: QScreen | None,
+                              requested: list[int] | None = None) -> tuple[list[int], str | None]:
+    """The Qt screen indices the smoke may open windows on, and the refusal if any: ``requested`` (or every
+    non-primary screen in Qt's order), never the primary display (Display 0, the operator's)."""
+    primary_indices = {index for index, screen in enumerate(screens) if screen is primary}
+    if requested is None:
+        return [index for index in range(len(screens)) if index not in primary_indices], None
+    missing = [index for index in requested if index >= len(screens)]
+    if missing:
+        return [], f"--screens {missing} are not screens (available={len(screens)})"
+    refused = [index for index in requested if index in primary_indices]
+    if refused:
+        return [], f"--screens {refused} is the primary display, which the smoke never uses"
+    return list(requested), None
+
+
 def _arguments(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--windows", type=int, default=2)
@@ -172,6 +204,9 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--hide-show-cycles", type=int, default=0)
     parser.add_argument("--exit-via-input", action="store_true")
     parser.add_argument("--topology-recreate", action="store_true")
+    parser.add_argument("--screens", type=_parse_screens, default=None,
+                        help="comma-separated Qt screen indices, never the primary (default: every non-primary "
+                             "screen)")
     parser.add_argument("--size", type=_parse_size, default=QSize(480, 270))
     parser.add_argument("--phase-delay-ms", type=int, default=350)
     parser.add_argument(
@@ -349,25 +384,38 @@ class _SmokeRunner(QObject):
         self._topology_replacements: list[dict[str, Any]] = []
         self._active_topology_generation: dict[str, Any] | None = None
         self._topology_displacement: dict[str, Any] | None = None
+        self._screens: list[int] = []      # the Qt screen indices the windows open on: never the primary
 
     def start(self) -> None:
         screens = QGuiApplication.screens()
         if not screens:
             self._finish_with_error("Qt reported no physical screens")
             return
-        if self._args.topology_recreate and len(screens) < 2:
+        selectable, refusal = selectable_screen_indices(
+            list(screens), QGuiApplication.primaryScreen(), self._args.screens
+        )
+        if refusal is not None:
+            self._finish_with_error(refusal)
+            return
+        if not selectable:
             self._finish_with_error(
-                "topology recreate requires two physical QScreens"
+                "no screen but the primary display, which the smoke never uses"
             )
             return
-        window_count = min(self._args.windows, len(screens))
+        if self._args.topology_recreate and len(selectable) < 2:
+            self._finish_with_error(
+                "topology recreate requires two non-primary physical QScreens"
+            )
+            return
+        window_count = min(self._args.windows, len(selectable))
         if window_count < self._args.windows:
             print(
-                f"[QUICK-A2] requested={self._args.windows} available={len(screens)} "
-                f"using={window_count}",
+                f"[QUICK-A2] requested={self._args.windows} available={len(selectable)} "
+                f"non-primary using={window_count}",
                 flush=True,
             )
         self._window_count = window_count
+        self._screens = selectable[:window_count]
         self._start_generation()
 
     def _start_generation(self) -> None:
@@ -538,9 +586,13 @@ class _SmokeRunner(QObject):
 
     def _selected_screen_indices(self) -> list[int]:
         if not self._args.topology_recreate:
-            return list(range(self._window_count))
-        topology_plan = ([0, 1], [1], [0, 1])
-        return list(topology_plan[self._generation])
+            return list(self._screens)
+        return list(self._topology_plan()[self._generation])
+
+    def _topology_plan(self) -> tuple[list[int], list[int], list[int]]:
+        """Both selected screens, the second alone, both again (the first is the one displaced)."""
+        first, second = self._screens[:2]
+        return [first, second], [second], [first, second]
 
     def _record_topology_generation(self, selected_indices: list[int]) -> None:
         if not self._args.topology_recreate:
@@ -1042,9 +1094,10 @@ class _SmokeRunner(QObject):
         if token != self._cycle_token:
             return
         try:
-            displaced = next(probe for probe in self._probes if probe.index == 0)
-            fallback = next(probe for probe in self._probes if probe.index == 1)
-            fallback_screen = self._current_screen_by_index[1]
+            first, second = self._screens[:2]
+            displaced = next(probe for probe in self._probes if probe.index == first)
+            fallback = next(probe for probe in self._probes if probe.index == second)
+            fallback_screen = self._current_screen_by_index[second]
             # Keep a real continuous Quick demand active during displacement;
             # visualizer presentation itself is publication-driven.
             displaced.runtime.frame_pacer.set_transition_active(True)
@@ -1080,9 +1133,10 @@ class _SmokeRunner(QObject):
     def _poll_topology_displacement(self, token: int) -> None:
         if token != self._cycle_token:
             return
-        displaced = next(probe for probe in self._probes if probe.index == 0)
-        fallback = next(probe for probe in self._probes if probe.index == 1)
-        fallback_screen = self._current_screen_by_index[1]
+        first, second = self._screens[:2]
+        displaced = next(probe for probe in self._probes if probe.index == first)
+        fallback = next(probe for probe in self._probes if probe.index == second)
+        fallback_screen = self._current_screen_by_index[second]
         runtime_state = displaced.runtime.describe_runtime_state()
         pacer_state = runtime_state.get("frame_pacer", {})
         scene_state = runtime_state.get("scene_readiness", {})
@@ -1437,6 +1491,7 @@ class _SmokeRunner(QObject):
             "native_core_loaded": quick_bootstrap.native_core() is not None,
             "completed_generations": self._completed_generations,
             "physical_screens": len(QGuiApplication.screens()),
+            "selected_screen_indices": list(self._screens),
             "created_windows": len(self._reports),
             "concurrent_windows": self._window_count,
             "render_loop": os.environ.get("QSG_RENDER_LOOP"),
@@ -1464,7 +1519,7 @@ class _SmokeRunner(QObject):
             return []
 
         errors: list[str] = []
-        expected_indices = ([0, 1], [1], [0, 1])
+        expected_indices = self._topology_plan()
         if len(self._topology_generations) != len(expected_indices):
             return ["topology recreate did not complete all three generations"]
 
@@ -1553,7 +1608,7 @@ class _SmokeRunner(QObject):
             if before_identity != after_identity:
                 errors.append("displaced runtime mutated its physical identity")
             if (
-                loss.get("screen_index") != 0
+                loss.get("screen_index") != self._screens[0]
                 or loss.get("runtime_generation") != 0
                 or loss.get("expected_screen_key")
                 != before_identity.get("screen_key")
