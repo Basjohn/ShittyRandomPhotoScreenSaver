@@ -1370,13 +1370,15 @@ def _without_initialisers(source: str) -> str:
     return _INITIALISED.sub(lambda match: match.group(1) + ";", source)
 
 
-# The basin (terrain and water) keeps its loose uniforms: on its pass block the Glass surfaces drew a few pixels one
-# 8-bit level apart in OpenGL on 19-215 of 549 recorded frames per run (the 2026-11-14 identity record; every other
-# program bit-identical), so N1.6 does not convert it here; it converts at its port. ``NEON_BLOCK`` is the layout it
-# will pack then: the renderer keeps the basin's values by the same names and uploads them as its uniforms.
-NEON_BLOCK = portable_program(
+# The basin (terrain and water) draws its pass block since its port (N5.5, 29 Nov): on the block the Glass surfaces
+# draw a few pixels one 8-bit level apart from the loose form in OpenGL (19-215 of 549 recorded frames, the
+# 2026-11-14 identity record), ruled an accepted likeness under the port's lower strictness. ``NEON_VERTEX_SOURCE``
+# and ``NEON_FRAGMENT_SOURCE`` stay the loose texts the GPU probes compile around ``basinSurface``
+# (``tests/test_neon_lake_reaction.py``, ``tools/visualizer_replay/neon_lake_music_response.py``); the product and the
+# native core draw the converted ``NEON_BASIN_*`` texts.
+NEON_BASIN_VERTEX_SOURCE, (NEON_BASIN_FRAGMENT_SOURCE,), NEON_BLOCK = portable_program(
     _without_initialisers(NEON_VERTEX_SOURCE), (_without_initialisers(NEON_FRAGMENT_SOURCE),), block="NeonBasin",
-    samplers=NEON_SAMPLERS)[2]
+    samplers=NEON_SAMPLERS)
 NEON_SKYLINE_VERTEX_SOURCE, (NEON_SKYLINE_FRAGMENT_SOURCE,), NEON_SKYLINE_BLOCK = portable_program(
     _without_initialisers(NEON_SKYLINE_VERTEX_SOURCE), (_without_initialisers(NEON_SKYLINE_FRAGMENT_SOURCE),),
     block="NeonSkyline", samplers=NEON_SAMPLERS)
@@ -1384,7 +1386,7 @@ NEON_SKY_VERTEX_SOURCE, (NEON_SKY_FRAGMENT_SOURCE,), NEON_SKY_BLOCK = portable_p
     _without_initialisers(NEON_SKY_VERTEX_SOURCE), (_without_initialisers(NEON_SKY_FRAGMENT_SOURCE),),
     block="NeonSky", samplers=NEON_SAMPLERS)
 
-_PROGRAM_SOURCES = {"basin": (NEON_VERTEX_SOURCE, NEON_FRAGMENT_SOURCE),
+_PROGRAM_SOURCES = {"basin": (NEON_BASIN_VERTEX_SOURCE, NEON_BASIN_FRAGMENT_SOURCE),
                     "skyline": (NEON_SKYLINE_VERTEX_SOURCE, NEON_SKYLINE_FRAGMENT_SOURCE),
                     "sky": (NEON_SKY_VERTEX_SOURCE, NEON_SKY_FRAGMENT_SOURCE)}
 _UNGROWN_SUFFIX = " ungrown"
@@ -1413,6 +1415,7 @@ def neon_program(name: str, grown: bool) -> tuple[str, str, str]:
 
 
 __all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_FRAGMENT_SOURCE",
+           "NEON_BASIN_VERTEX_SOURCE", "NEON_BASIN_FRAGMENT_SOURCE",
            "NEON_SKY_VERTEX_SOURCE", "NEON_SKY_FRAGMENT_SOURCE", "NEON_SKYLINE_VERTEX_SOURCE", "NEON_SKYLINE_FRAGMENT_SOURCE",
            "NEON_BLOCK", "NEON_SKYLINE_BLOCK", "NEON_SKY_BLOCK", "NEON_DEFAULTS", "NEON_HEIGHT_UNIT", "NEON_OVERLAY_UNIT",
            "NEON_SAMPLERS", "neon_program"]
