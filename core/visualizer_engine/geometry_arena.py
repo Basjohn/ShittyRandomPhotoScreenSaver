@@ -30,6 +30,7 @@ from __future__ import annotations
 import logging
 import secrets
 import struct
+import threading
 import uuid
 from collections.abc import Sequence
 from multiprocessing.shared_memory import SharedMemory
@@ -105,7 +106,11 @@ def _layout(view: memoryview) -> tuple[int, int]:
 
 
 class GeometryArenaOwner:
-    """The main process's arena: created whole (every bank empty, sequence 0), kept until ``close`` unlinks it."""
+    """The main process's arena: created whole (every bank empty, sequence 0), kept until ``close`` unlinks it.
+
+    Its reads (``writer_namespace``, ``holds``: the GUI thread's projection) and ``close`` (the producer thread when an
+    in-process stream leaves Extruded Bubble, a session's close) take one lock: a close in the middle of a read
+    released the mapping's buffer under it, and the read raised ValueError."""
 
     def __init__(self, *, families: int, bank_bytes: int) -> None:
         bank_bytes = (int(bank_bytes) + 15) // 16 * 16
@@ -119,6 +124,7 @@ class GeometryArenaOwner:
         self.name = self._memory.name
         self.families = int(families)
         self.bank_bytes = bank_bytes
+        self._lock = threading.Lock()
 
     def transfer(self) -> dict:
         """What the worker's configure carries (plain data)."""
@@ -130,28 +136,31 @@ class GeometryArenaOwner:
 
     def writer_namespace(self) -> int:
         """The attached writer's key namespace (0: none yet, or the stream retired)."""
-        memory = self._memory
-        return 0 if memory is None else _WRITER_NAMESPACE.unpack_from(memory.buf, _WRITER_NAMESPACE_AT)[0]
+        with self._lock:
+            memory = self._memory
+            return 0 if memory is None else _WRITER_NAMESPACE.unpack_from(memory.buf, _WRITER_NAMESPACE_AT)[0]
 
     def holds(self, key: Key) -> bool:
         """Whether a bank of ``key``'s family holds ``key`` whole (its sequence even and unchanged across the read)."""
-        memory = self._memory
         family = int(key[3])
-        if memory is None or not 0 <= family < self.families:
+        with self._lock:
+            memory = self._memory
+            if memory is None or not 0 <= family < self.families:
+                return False
+            view = memory.buf
+            for bank in range(BANKS):
+                at = bank_offset(family, bank, self.bank_bytes)
+                before, held = _bank_key(view, at)
+                if before & 1 or before == 0 or held != tuple(key):
+                    continue
+                if _SEQUENCE.unpack_from(view, at)[0] == before:
+                    return True
             return False
-        view = memory.buf
-        for bank in range(BANKS):
-            at = bank_offset(family, bank, self.bank_bytes)
-            before, held = _bank_key(view, at)
-            if before & 1 or before == 0 or held != tuple(key):
-                continue
-            if _SEQUENCE.unpack_from(view, at)[0] == before:
-                return True
-        return False
 
     def close(self) -> None:
         """The stream retired: the mapping is closed and unlinked (a writer or core still attached keeps its view)."""
-        memory, self._memory = self._memory, None
+        with self._lock:
+            memory, self._memory = self._memory, None
         if memory is None:
             return
         try:

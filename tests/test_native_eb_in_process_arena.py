@@ -81,6 +81,58 @@ def test_an_arena_another_in_process_stream_owns_is_left_alone():
         schema.close_stream_arena(held)
 
 
+def _close_during_holds(owner, monkeypatch) -> bool:
+    """``owner.holds`` while another thread closes ``owner`` in the middle of its read (the producer thread closing an
+    in-process stream's arena as it leaves Extruded Bubble, the GUI thread projecting the last frame). The close is
+    given a moment to run before the read goes on; it waits for the read under the owner's lock."""
+    import threading
+
+    import core.visualizer_engine.geometry_arena as arena_module
+
+    original = arena_module._bank_key
+    closer = threading.Thread(target=owner.close)
+
+    def mid_read(view, at):
+        if not closer.is_alive() and closer.ident is None:
+            closer.start()
+            closer.join(0.2)                 # finishes here unless the close waits for this read
+        return original(view, at)
+
+    monkeypatch.setattr(arena_module, "_bank_key", mid_read)
+    try:
+        return owner.holds((1, 2, 3, 0, 1, 4))
+    finally:
+        closer.join(10.0)
+        assert not closer.is_alive() and owner.closed
+
+
+def test_closing_the_arena_waits_for_a_read_in_progress(monkeypatch):
+    from core.visualizer_engine.geometry_arena import GeometryArenaOwner
+
+    assert _close_during_holds(GeometryArenaOwner(families=3, bank_bytes=64), monkeypatch) is False
+
+
+class _Unguarded:
+    """A lock that guards nothing (the owner before its lock)."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_control_an_unguarded_close_releases_the_buffer_under_the_read(monkeypatch):
+    import pytest
+
+    from core.visualizer_engine.geometry_arena import GeometryArenaOwner
+
+    owner = GeometryArenaOwner(families=3, bank_bytes=64)
+    owner._lock = _Unguarded()
+    with pytest.raises(ValueError, match="released"):
+        _close_during_holds(owner, monkeypatch)
+
+
 class _BeforeN56(LatestStateMailbox):
     """The mailbox before N5.6: no in-process arena."""
 
