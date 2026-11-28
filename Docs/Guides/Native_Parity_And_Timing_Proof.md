@@ -195,6 +195,8 @@ candidate.
 An offline replay steps at a fixed dt, so it never shows a stall, a sync point, a late upload or a cadence change. T
 measures the real process:
 
+- **Run length (operator, 28 Nov):** performance shows quickly. A check of a fix (frame rate, late frames, a stall)
+  uses `--seconds 30` or less; 90 s is only for a mode's acceptance T, where rare long-take events count.
 - **The live run:** `tools/visualizer_live_check.py --mode <id> --preset <n> --seconds 90 --load none` drives the
   invisible Dashboard saver on recorded music, on Display 1. It gives frame-time median and p90, late frames, and Tick dt
   gaps. It is compared against the pre-flip baseline with `tools/preflip_pack.py --compare`
