@@ -96,7 +96,7 @@ def check_owners():
     assert 'return physical_camera(' in scene
     assert 'camera_look_pan(' not in renderer
     assert 'uEye' in shaders and 'aSphere.xyz - uEye' in shaders
-    assert 'shift = (0.0, 0.0)' in renderer
+    assert 'LENS_SHIFT: tuple[float, float] = (0.0, 0.0)' in renderer and 'shift = LENS_SHIFT' in renderer
     assert "float sceneNearCircle(float frontDepth, float focus, float aperture, float pixelScale)" in spheres
     assert "sceneNearCircle(depth - sphere.w, focus, aperture, circleScale)" in shaders
     assert "ebLens(vec4(centre, aLensRadius), uProjection, uFrameSize," in shaders
