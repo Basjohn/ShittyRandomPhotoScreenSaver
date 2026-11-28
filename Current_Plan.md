@@ -339,6 +339,11 @@ Continue the native sequence below with the repaired timing receipts. The report
       `<worktree>/.artifacts/evidence/native_core/n5_2h/20261128_fix7_warm_units/`.
       - [x] Native capture tests with the module: 362 + 79 pass on c9b9f0a6 (lead; the 18 failed + 8 errors were all
         `NativeCoreUnavailable`).
+      - [ ] D1 on fix 7's branch (lead, 28 Nov evening, c9b9f0a6 module): reveal PASS on both APIs (wallpaper, widgets,
+        mid-transition frames, no faults). Hitch rows (`tools/baselines/preflip/n52h_switch_fix7_{opengl,vulkan}.json`
+        in a753c's worktree): **Vulkan 5/5 pass** (max 15-28 ms, first 8-15 ms). **OpenGL first frame still over**:
+        Exploding Tiles 204 -> 118 (+34), Volumetric 62 -> 67 (+38), Disintegrate 40 -> 39; Jigsaw 63 -> 30 passes.
+        Imports are gone; what is left is on the GL path. Attribution and fix: a753c resumed. Then retake the GL row only.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
         kept out of the strict warm-unit test); run starts ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
     - [ ] The audit's lows below (**Sonnet Medium `a528d802aa63fd169`**, own worktree, merges aeba3's), minus the PhotoEnvironment box (Backlog), plus the two side defects:
