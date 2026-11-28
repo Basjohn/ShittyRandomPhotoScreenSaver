@@ -16,6 +16,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonParseError>
+#include <QtCore/QSet>
 #include <QtGui/QColor>
 #include <QtGui/QVector3D>
 
@@ -3649,13 +3650,68 @@ QList<QByteArray> ModeProgram::drawnMeshes() const
     return names;
 }
 
+namespace {
+
+// N5.6 (28 Nov): the program's names once, for a settings call. `declares` and `drawNames` scan every pass for one
+// name, and the check, the pack and the draw numbers asked them for each of Extruded Bubble's 937 settings over its 38
+// passes (9 ms a call under the GIL). Each set holds exactly the names its scan finds.
+struct ProgramNames
+{
+    QSet<QByteArray> declared;                 // `declares`: a member of some pass's block
+    QSet<QByteArray> drawn;                    // `drawNames`: a draw's, a compute entry's or a buffer size's name
+    QSet<QByteArray> triggers;                 // a compute entry's field trigger
+    QHash<QByteArray, QList<int>> owners;      // a member's passes (a valid block declaring it), in pass order
+};
+
+ProgramNames programNames(const ModeProgram &program)
+{
+    ProgramNames names;
+    const auto add = [&names](const DrawCount &c) {
+        if (c.kind == DrawCount::Kind::Named)
+            names.drawn.insert(c.name);
+    };
+    for (int i = 0; i < program.passes.size(); ++i) {
+        const ModePass &pass = program.passes.at(i);
+        if (pass.block.valid()) {
+            for (const BlockMember &member : pass.block.members()) {
+                names.declared.insert(member.name);
+                QList<int> &owners = names.owners[member.name];
+                if (owners.isEmpty() || owners.last() != i)
+                    owners.append(i);
+            }
+        }
+        add(pass.vertices);
+        add(pass.instances);
+        add(pass.drawCount);
+        add(pass.batchCount);
+        add(pass.frontSelector);
+        if (pass.batched())
+            names.drawn.insert(pass.batches);
+        if (pass.compute) {
+            add(pass.groups[0]);
+            add(pass.groups[1]);
+            add(pass.groups[2]);
+            if (pass.trigger.kind == ComputeTrigger::Kind::Field) {
+                names.drawn.insert(pass.trigger.field);
+                names.triggers.insert(pass.trigger.field);
+            }
+        }
+    }
+    for (const StorageBufferDeclaration &b : program.buffers)
+        add(b.bytes);
+    return names;
+}
+
+} // namespace
+
 QHash<QByteArray, double> ModeProgram::drawSettingNumbers(const QJsonObject &settings) const
 {
+    const QSet<QByteArray> drawn = programNames(*this).drawn;
     QHash<QByteArray, double> numbers;
     for (auto it = settings.begin(); it != settings.end(); ++it) {
         const QByteArray name = it.key().toLatin1();
         double number = 0.0;
-        if (drawNames(name) && settingNumber(it.value(), &number))
+        if (drawn.contains(name) && settingNumber(it.value(), &number))
             numbers.insert(name, number);
     }
     return numbers;
@@ -3783,6 +3839,14 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             }
         }
     }
+    const ProgramNames names = programNames(*this);
+    const auto declaresName = [&names](const QByteArray &name) { return names.declared.contains(name); };
+    const auto drawsName = [&names](const QByteArray &name) { return names.drawn.contains(name); };
+    // N5.6: the record's field names once, not a scan of them for every setting and member (937 settings and 1776
+    // members under Extruded Bubble, over its 137 fields).
+    QHash<QByteArray, const fa::Field *> fieldNames;
+    for (quint32 i = 0; schema && i < schema->fieldCount; ++i)
+        fieldNames.insert(QByteArray(schema->fields[i].name), &schema->fields[i]);
     if (schema) {
         // ABI 26: each unread name is a field of the record that the program reads nowhere (never a way to leave a read
         // field unchecked, never a name the record lacks).
@@ -3795,7 +3859,7 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                              .arg(QString::fromLatin1(name));
                 return false;
             }
-            if (declares(name) || drawNames(name) || streamReads(name) || coreReads(name)) {
+            if (declaresName(name) || drawsName(name) || streamReads(name) || coreReads(name)) {
                 *error = QStringLiteral("the program leaves the record's field '%1' unread, yet a pass, draw or stream "
                                         "reads it").arg(QString::fromLatin1(name));
                 return false;
@@ -3811,7 +3875,7 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             }
             if (unread.contains(name))
                 continue;                     // read by no pass of this program, by its declaration (checked above)
-            if (!declares(name) && !drawNames(name) && !streamReads(name) && !coreReads(name)) {
+            if (!declaresName(name) && !drawsName(name) && !streamReads(name) && !coreReads(name)) {
                 *error = QStringLiteral("unknown: the record's field '%1' is no pass's member, draw count or stream "
                                         "(an unknown name is refused)").arg(QString::fromLatin1(name));
                 return false;
@@ -3821,14 +3885,14 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             bool batchTable = false;
             for (const ModePass &pass : passes)
                 batchTable = batchTable || (pass.batched() && pass.batches == name);
-            if (int(declares(name)) + int(drawNames(name) && !batchTable) + int(streamReads(name))
+            if (int(declaresName(name)) + int(drawsName(name) && !batchTable) + int(streamReads(name))
                     + int(coreReads(name)) > 1
-                || (batchTable && declares(name))) {
+                || (batchTable && declaresName(name))) {
                 *error = QStringLiteral("the record's field '%1' fills two of a block member, a draw count and a stream: "
                                         "one owner a name").arg(QString::fromLatin1(name));
                 return false;
             }
-            if (drawNames(name)) {
+            if (drawsName(name)) {
                 bool batches = false;
                 for (const ModePass &pass : passes)
                     batches = batches || (pass.batched() && pass.batches == name);
@@ -3881,9 +3945,10 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                     return false;
                 }
             }
-            for (const ModePass &pass : passes) {
-                const BlockMember *member = pass.block.valid() ? pass.block.member(name) : nullptr;
-                const QString fits = member ? recordFieldFits(*member, field) : QString();
+            const QList<int> owners = names.owners.value(name);
+            for (int p : owners) {
+                const ModePass &pass = passes.at(p);
+                const QString fits = recordFieldFits(*pass.block.member(name), field);
                 if (!fits.isEmpty()) {
                     *error = QStringLiteral("pass '%1' %2").arg(QString::fromLatin1(pass.name), fits);
                     return false;
@@ -3891,13 +3956,13 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             }
         }
     }
+    // The settings' names (each as given, scoped ones whole), for the unfilled part's lookups.
+    QSet<QByteArray> settingNames;
     if (settings) {
-        // N5.6: the record's field names once, not a scan of them for every setting (937 under Extruded Bubble).
-        QHash<QByteArray, bool> fieldNames;
-        for (quint32 i = 0; schema && i < schema->fieldCount; ++i)
-            fieldNames.insert(QByteArray(schema->fields[i].name), true);
+        settingNames.reserve(settings->size());
         for (auto it = settings->begin(); it != settings->end(); ++it) {
             QByteArray name = it.key().toLatin1();
+            settingNames.insert(name);
             // ABI 37 (N4.i): "<member>@<pass>" fills that member of that one pass's block over the unscoped setting
             // (the motion trails' ghosts: one pass per ghost, each at its own moment and fade, from one pack).
             const qsizetype at = name.indexOf('@');
@@ -3928,16 +3993,18 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                 *error = QStringLiteral("'%1' is the record's field: a setting may not name it").arg(it.key());
                 return false;
             }
-            if (!declares(name) && !drawNames(name)) {
+            if (!declaresName(name) && !drawsName(name)) {
                 *error = QStringLiteral("'%1' is no pass's member or draw count (an unknown name is refused)")
                              .arg(it.key());
                 return false;
             }
-            if (declares(name) && drawNames(name)) {
+            if (declaresName(name) && drawsName(name)) {
                 *error = QStringLiteral("'%1' is both a block member and a draw count: one owner a name").arg(it.key());
                 return false;
             }
             for (const ModePass &pass : passes) { // N3.3: new work comes with the record, never with a setting
+                if (!names.triggers.contains(name))
+                    break;
                 if (pass.compute && pass.trigger.kind == ComputeTrigger::Kind::Field && pass.trigger.field == name) {
                     *error = QStringLiteral("'%1' is compute entry '%2''s trigger: a record field, never a setting")
                                  .arg(it.key(), QString::fromLatin1(pass.name));
@@ -3966,10 +4033,8 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                                         &pass.frontSelector }) {
             if (count->kind != DrawCount::Kind::Named)
                 continue;
-            bool field = false;
-            for (quint32 i = 0; i < schema->fieldCount && !field; ++i)
-                field = count->name == schema->fields[i].name;
-            if (!field && !(settings && settings->contains(QString::fromLatin1(count->name))))
+            const bool field = fieldNames.contains(count->name);
+            if (!field && !settingNames.contains(count->name))
                 waiting.append(QStringLiteral("%1.%2").arg(QString::fromLatin1(pass.name), QString::fromLatin1(count->name)));
         }
         if (pass.batched()) {
@@ -3997,10 +4062,8 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             for (const DrawCount &count : pass.groups) {
                 if (count.kind != DrawCount::Kind::Named)
                     continue;
-                bool field = false;
-                for (quint32 i = 0; i < schema->fieldCount && !field; ++i)
-                    field = count.name == schema->fields[i].name;
-                if (!field && !(settings && settings->contains(QString::fromLatin1(count.name))))
+                const bool field = fieldNames.contains(count.name);
+                if (!field && !settingNames.contains(count.name))
                     waiting.append(QStringLiteral("%1.%2").arg(QString::fromLatin1(pass.name),
                                                                QString::fromLatin1(count.name)));
             }
@@ -4019,7 +4082,7 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
         }
     }
     for (const StorageBufferDeclaration &b : buffers) { // N3.3: a buffer sized by a setting waits for it
-        if (b.bytes.kind == DrawCount::Kind::Named && !(settings && settings->contains(QString::fromLatin1(b.bytes.name))))
+        if (b.bytes.kind == DrawCount::Kind::Named && !settingNames.contains(b.bytes.name))
             waiting.append(QStringLiteral("buffers.%1").arg(QString::fromLatin1(b.bytes.name)));
         if (!b.geometry)
             continue;
@@ -4041,13 +4104,10 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
         for (const BlockMember &member : pass.block.members()) {
             if (isModeCoreMember(member.name))
                 continue;
-            bool field = false;
-            for (quint32 i = 0; i < schema->fieldCount && !field; ++i)
-                field = member.name == schema->fields[i].name;
-            if (field || (settings && settings->contains(QString::fromLatin1(member.name))))
+            if (fieldNames.contains(member.name) || settingNames.contains(member.name))
                 continue;
             // ABI 37: or by its pass's scoped setting ("<member>@<pass>").
-            if (settings && settings->contains(QString::fromLatin1(member.name + '@' + pass.name)))
+            if (settingNames.contains(member.name + '@' + pass.name))
                 continue;
             waiting.append(QStringLiteral("%1.%2").arg(QString::fromLatin1(pass.name),
                                                        QString::fromLatin1(member.name)));
@@ -4070,6 +4130,7 @@ bool ModeProgram::packSettings(const QJsonObject &settings, QList<BlockValues> *
     QList<BlockValues> blocks;
     for (const ModePass &pass : passes)
         blocks.append(pass.block.valid() ? BlockValues(pass.block) : BlockValues());
+    const ProgramNames names = programNames(*this);
     QList<double> numbers;
     // ABI 37 (N4.i): the unscoped settings first, then each "<member>@<pass>" over its one pass's member (a scoped value
     // wins in its pass whatever the keys' order).
@@ -4083,9 +4144,9 @@ bool ModeProgram::packSettings(const QJsonObject &settings, QList<BlockValues> *
                 return false;
             const QByteArray name = at >= 0 ? key.left(at) : key;
             const QByteArray scope = at >= 0 ? key.mid(at + 1) : QByteArray();
-            for (int i = 0; i < passes.size(); ++i) {
-                if ((at < 0 || passes.at(i).name == scope) && passes.at(i).block.valid()
-                    && passes.at(i).block.member(name)
+            const QList<int> owners = names.owners.value(name);
+            for (int i : owners) {
+                if ((at < 0 || passes.at(i).name == scope)
                     && !blocks[i].set(name, numbers.constData(), int(numbers.size()), error))
                     return false;
             }
