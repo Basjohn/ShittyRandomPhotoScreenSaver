@@ -1551,6 +1551,17 @@ the feature (D3D11 is not stated).
     Lower strictness applies (line above). Audit at merge: Opus Medium, High if core lifetime or concurrency changes.
     - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port" (one build, no design bent by it,
       sets once on the merging module, cached references, the lead approves the L set).
+    - **Gate (handbook 3a, lead, 29 Nov):**
+      - Runs: GPU-free tests and harness rounds while writing; one 30 s smoke per program change; then one L, P, T and
+        C set on the merging module, sized by the agent and approved by the lead before it starts.
+      - Later use: the L cache and the P references are reused by every rerun. A rerun costs native time only (about
+        70 s per 60 s take for L).
+      - Cannot judge: OpenGL P where its two-run floor covers the frames, as with EB. Measure the floor on one take
+        first; if it is vacuous, P is Vulkan only.
+      - Cheapest everyday check: the 30 s smoke plus the per-frame diff.
+      - Debt: none allowed (the proof guide's rule 2).
+      - Likeliest waste: running L before the C++ settles, and liberties landing before L. Guard: L only on the
+        merging module, and before any liberty.
     - [ ] Worker record and settings: the per-frame terms the reading lists (events, mid-band mean, beat pulse, music
       drive, terrain-floor eye, body placement and orbit, beat-star cells, shaft and halo light, cloud and nebula time,
       scroll, swell and wave terms, reaction-off flag) published by the worker, Python's renderer as the producer to
