@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. Live now: `a0af04038c3732724` on the L cache box (gate answers in the box); Opus High `a54565d8eadfb08d4` (N5.5 port). The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Live now: Opus High `a54565d8eadfb08d4` (N5.5 port). The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -175,33 +175,6 @@ Continue the native sequence below with the repaired timing receipts. The report
     - [x] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
       ragdoll_quiet_intro_loud_end1 x keys `""` (60 s), `:b`, `:extruded_bubble_light_type=0`,
       `:extruded_bubble_lighting_coverage=0`, `:extruded_bubble_emission_geometry=0` (30 s).
-    - [ ] Tooling (before Neon Lake's L, cheap or Medium): cache L's Python reference per take, reaction mode and key, the
-      way P caches its reference hashes. Today `tools/visualizer_replay/native_record_identity.py` reruns the real Python
-      renderer every frame of every run (EB about 170-185 ms per frame, 16 times real time: 907 s and 982 s for 60 s),
-      though the Python reference is frozen. Store per-frame digests of the record, settings and blocks, keyed on the
-      Python renderer's sources; a rerun drives only the native side and redraws Python only at a mismatching frame, to
-      name the differing field. Controls: the four standing `--control`s still caught at their input from the cache, and
-      a stale cache (changed Python sources) refused.
-      Same tool, second use: a native-only digest run (store native before, compare native after, no Python at all) for
-      post-port optimisation passes, per the proof guide's optimisation section (operator, 28 Nov).
-      Lean design (lead audit, 29 Nov; the proof guide's "Proof economy" applies):
-      - No separate fill pass. The first L run of a take and key stores Python's digests as it computes them, so the
-        cache costs nothing beyond the one run that was needed anyway.
-      - Before writing code, report the per-run minutes. Size Neon Lake's cold L set by them (Python at 16x real time
-        on the first run, native only after that) and trim it with the lead.
-      - L judges Neon Lake before any liberty lands. A run after a liberty compares native before and after, not
-        against Python.
-      Gate answers (handbook 3a, 29 Nov; dispatched to `a0af04038c3732724`, which wrote the shared digest record
-      `b78793270`):
-      - Runs x minutes: the proof is Bubble, one 60 s take (nightsolong), about 2 min cold with Python, then about
-        70 s warm from the cache. The four `--control`s on the warm cache add about 5 min, and one stale-source refusal
-        adds seconds. No Extruded Bubble or Neon Lake run here: Neon Lake's first L fills its own cache (N5.5).
-      - Later use: every L rerun of every port after this box (Neon Lake, Extruded Spectrum, Sphere).
-      - Runs that can't judge: none. L is byte identity.
-      - Cheapest check: the unit tests on the store plus the one cold/warm Bubble pair.
-      - Debt: the cache is the store's `side: python` record. It is not a second format, the cold path is the existing
-        rerun writing as it goes, and nothing is left dual.
-      - Pre-mortem: the likeliest waste is a fill pass over all takes, or an EB rerun "to be sure". Neither is allowed.
     - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
       hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
     - Turned cards (operator, 28 Nov): rotation is a minor side feature. Turned cards get a visual look for gross
@@ -558,9 +531,6 @@ an uncertain uplift or degradation.
   - [ ] The accepted `native_render_parity.json` used by `--accepted` predates the card quad (ABI 31/32), so no frame
     keeps its verdict and every guard judges all frames; take a fresh accepted Bubble baseline on main (ABI 39), with
     input 22's tracked exception, and point the guide's Bubble guard command at it.
-  - [ ] The native record identity check fails on `u_fade` at inputs 0-27 (native 0.86 rising to 1.0, Python 1.0):
-    since d67d6aac3 the native route folds the scene fade into the content fade and the check's Python side does
-    not; fold it there too, with a control.
 - [ ] Defect (operator): in the Dashboard profile, clicking a link kills the cursor halo completely. Root-cause and fix at
   the halo's owner, with a test.
 - [ ] Material density, composed-stack readability and Studio surfaces: section 1A, item 1.7 (with 1.7a, 1.7b).
@@ -1584,8 +1554,10 @@ the feature (D3D11 is not stated).
     - **Gate (handbook 3a, lead, 29 Nov):**
       - Runs: GPU-free tests and harness rounds while writing; one 30 s smoke per program change; then one L, P, T and
         C set on the merging module, sized by the agent and approved by the lead before it starts.
-      - Later use: the L cache and the P references are reused by every rerun. A rerun costs native time only (about
-        70 s per 60 s take for L).
+      - Later use: the L cache (merged 29 Nov, `ebeb3563e`; `--cache auto`, stored on D:) and the P references are
+        reused by every rerun. A warm rerun costs native time only (Bubble 44 s per 60 s take). The warm redraw at
+        one input is unproven on a mode whose Python side is stateful frame to frame: it can name the wrong field,
+        never pass falsely.
       - Cannot judge: OpenGL P where its two-run floor covers the frames, as with EB. Measure the floor on one take
         first; if it is vacuous, P is Vulkan only.
       - Cheapest everyday check: the 30 s smoke plus the per-frame diff.
