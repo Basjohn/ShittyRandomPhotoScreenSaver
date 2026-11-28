@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus High `a995f4038ee28021d` (N5.5's two pre-port boxes: terrain judder, then the small repairs).
+  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); Opus High `a995f4038ee28021d` (N5.5's two pre-port boxes: terrain judder, then the small repairs).
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
