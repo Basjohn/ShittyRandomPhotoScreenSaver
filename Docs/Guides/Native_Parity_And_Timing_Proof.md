@@ -298,7 +298,12 @@ re-drew the frozen Python renderer at 16x real time, and subset reruns after eac
 3. No L, P, T or C set runs until the module that merges is built. Before that, only GPU-free tests, the harness
    rounds of the touched C++, and a 30 s smoke of the mode (first differing frame and field).
 4. L reads the cached Python reference; P reads `fast_proof/references`. Python is re-rendered only at a mismatching
-   frame, to name the field.
+   frame, to name the field. For L this is `native_record_identity.py --cache` (default `auto`): the first L run of
+   a take, run key, placement and length draws Python every input and stores its digests as it compares, so the
+   cache costs no separate pass; every later run of it is warm, native side only, Python drawn at the first input
+   whose digests differ and the run stopped there. The cache is keyed on the files the Python draws used, the
+   composed shaders and the harness's drawing code (never the judge's): editing one makes it stale (`--cache warm` refuses, `auto` redraws once), a native-only edit
+   keeps it.
 5. Each set runs once. A fix reruns only the runs it can change, plus one other as a control.
 6. Debug with the 30 s smoke and the per-frame diff, never a long take.
 7. Before L, the agent reports the set it will run (runs and minutes), and the lead approves it in one message.

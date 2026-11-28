@@ -151,3 +151,77 @@ def test_extruded_bubble_catches_a_one_ulp_record_change_and_a_dropped_frame_at_
     assert first["level"] == "record" and first["native"] != first["python"]
     if kind == "ulp":
         assert first["field"] == MODES["extruded_bubble"].ulp_field
+
+
+# ------------------------------------------------------------------- the cached Python reference (run(cache=...))
+
+@pytest.fixture(scope="module")
+def bubble_cache(qt_app, tmp_path_factory):
+    """Bubble's cold cached run of the shipped slice: (its report, the cache folder)."""
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    folder = tmp_path_factory.mktemp("l_cache")
+    report = layer_l.run("bubble", seconds=SECONDS, module_dir=MODULE_DIR, cache="cold", cache_dir=folder)
+    return report, folder
+
+
+@needs_module
+def test_a_warm_run_judges_from_the_cache_what_the_cold_run_judged_without_drawing_python(bubble_cache):
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    cold, folder = bubble_cache
+    assert cold["identical"] and cold["cache"]["state"] == "cold" and cold["cache"]["stored_bytes"]
+    assert cold["cache"]["python_draws"] == cold["inputs"]
+    warm = layer_l.run("bubble", seconds=SECONDS, module_dir=MODULE_DIR, cache="auto", cache_dir=folder)
+    assert warm["cache"]["state"] == "warm" and warm["identical"]
+    assert warm["cache"]["python_draws"] == 0 and warm["cache"]["redrawn"] == 0
+    assert warm["halves"] == cold["halves"]
+    assert warm["coverage"] == cold["coverage"]          # every level counted as the live compare counts it
+
+
+@needs_module
+@pytest.mark.parametrize("kind,level", [("ulp", "record"), ("drop", "record"), ("setting", "settings"),
+                                        ("block", "block")])
+def test_the_standing_controls_are_caught_at_their_input_from_the_cache(bubble_cache, kind, level):
+    # A warm run draws Python only at the control's input, where the compare names the field, and stops there.
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    _cold, folder = bubble_cache
+    report = layer_l.run("bubble", seconds=SECONDS, module_dir=MODULE_DIR, controls=((kind, AT),), cache="warm",
+                         cache_dir=folder)
+    applied = report["controls_applied"][kind]
+    assert applied >= AT and not report["identical"]
+    assert report["cache"]["redrawn_inputs"] == [applied] and report["cache"]["python_draws"] == 1
+    assert report["cache"]["stopped_at"]["input"] == applied
+    assert [entry["input"] for entry in report["mismatches"]] == [applied]
+    first = report["mismatches"][0]["first"]
+    assert first["level"] == level and first["native"] != first["python"]
+
+
+@needs_module
+def test_a_cache_whose_recorded_python_sources_changed_is_refused(bubble_cache, tmp_path, monkeypatch):
+    # The recorded drawing files copied to a tree of their own: unchanged they key the cache, one byte changed in one
+    # of them refuses it (a native-only edit never enters the set, so it keeps the cache).
+    import shutil
+
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import python_references
+    from tools.visualizer_replay import reactivity_store as rs
+
+    _cold, folder = bubble_cache
+    document = rs.load(rs.path("bubble", "L", store=folder))
+    files = document["drawing"]["files"]
+    assert any(name.endswith("implementations/bubble.py") for name in files)
+    assert not any(name.startswith("tools/") or "native_route" in name for name in files)
+    tree = tmp_path / "tree"
+    for name in files:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(python_references.ROOT / name, tree / name)
+    monkeypatch.setattr(python_references, "ROOT", tree)
+    common = dict(mode="bubble", seconds=SECONDS, module_dir=MODULE_DIR, cache_dir=folder)
+    # Unchanged: the key holds (the run is not started; the open alone is checked).
+    assert rs.check(document, side="python", source_key=layer_l.l_source_key(files)) is document
+    changed = tree / next(name for name in files if name.endswith("implementations/bubble.py"))
+    changed.write_bytes(changed.read_bytes() + b"\n# changed\n")
+    with pytest.raises(rs.StaleStore):
+        layer_l.run(cache="warm", **common)
