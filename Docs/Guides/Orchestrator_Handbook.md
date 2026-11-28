@@ -82,9 +82,9 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
    that list, every bullet"), so the agent reads the documented list, not the lead's summary of it.
    The plan box (or the brief, where the box cannot) must also carry these, because the agent never sees the lead's
    memory (22 Nov: all four were missing from the N5.2f hitch brief and the Extruded Bubble defect briefs):
-   - **The operator's defect in their own words, quoted,** with how they see it: preset, camera, music, what they
-     do ("orbit Preset 9 with music": the "flickering starfish of emission"). Never paraphrase it into a search the
-     agent can satisfy without seeing it.
+   - **The operator's defect, restated plainly** (no need to quote exactly; operator, 28 Nov), keeping its key nouns,
+     how they see it (preset, camera, music, what they do: "orbit Preset 9 with music", the flickering starfish of
+     emission) and how much it matters. Never reduce it to a search the agent can satisfy without seeing it.
    - **Keep every run:** each run's trace and session folder are copied out before the next run.
    - **Load:** the operator's own running load is no load run; measure under it, never wait for a quiet machine.
    - **Scope by cause, not by file:** fix the cause at its owner wherever it lives; never "if it is X's". Stop only
