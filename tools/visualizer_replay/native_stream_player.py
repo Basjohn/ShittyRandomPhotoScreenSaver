@@ -56,6 +56,10 @@ SHADER_CONTROLS = {
     "bubble": {"ulp_ring": ("bubble.frag",
                             "        ring_alpha *= balpha;\n",
                             "        ring_alpha *= balpha * 1.00000012;\n")},
+    # ``ulp_water``: the backdrop's water colour one float ulp up (x 1.00000012), under every pixel of the scene.
+    "extruded_bubble": {"ulp_water": ("eb_backdrop.frag",
+                                      "    vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);\n",
+                                      "    vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts) * 1.00000012;\n")},
 }
 REPORT_NAME = "native_stream_player.json"
 #: The player's scene: the harness's item at its margin over a transparent root (the frame's alpha is the item's).
@@ -140,12 +144,19 @@ def child(args) -> dict:
         if text.count(line) != 1:
             raise RuntimeError(f"{filename}: the shader control's line is not found exactly once")
         pack = probe_rings.bake(text.replace(line, replacement), filename, out / "work" / "control_packs")
-        original = program_values.mode_fragment_pack
-        program_values.mode_fragment_pack = lambda mode_id, _o=original: pack if mode_id == mode else _o(mode_id)
+        use = getattr(module, "use_control_pack", None)
+        if use is not None:
+            use(filename, pack)                           # a mode whose packs are not its one fragment pack
+        else:
+            original = program_values.mode_fragment_pack
+            program_values.mode_fragment_pack = lambda mode_id, _o=original: pack if mode_id == mode else _o(mode_id)
         record["shader_control"] = args.shader_control
     engine = QQmlEngine()
     host = core.hidden_host(*base.HOST_PIXELS)
-    progress = out / f"progress_{api}.jsonl"
+    # ``--tag``: a second run of the same API (the stored baselines' OpenGL noise floor) keeps its own index.
+    tag = f"{api}{args.tag or ''}"
+    hash_only = bool(args.hash_only)
+    progress = out / f"progress_{tag}.jsonl"
     progress.write_text("", encoding="utf-8")
     allowed = None
     if args.windows:
@@ -159,7 +170,8 @@ def child(args) -> dict:
     # evidence keeps each frame's hash (``index_<api>.json``) and the failing frames' images (``rule_b``).
     frames_dir = Path(args.frames_dir) if args.frames_dir else work
     frames_dir.mkdir(parents=True, exist_ok=True)
-    frames_file = (frames_dir / f"frames_{api}.bin").open("wb")
+    # ``--hash-only`` (the stored baselines): each frame's hash and nothing else, no frame kept for a judge.
+    frames_file = None if hash_only else (frames_dir / f"frames_{tag}.bin").open("wb")
     index_rows: list = []
     scene = stream = arena = None
     drawn_count = 0
@@ -212,18 +224,20 @@ def child(args) -> dict:
                 scene.mode.update()
                 pixels = scene.read(placed)
                 raw = pixels.tobytes()
-                row.update(drawn=True, hash=hashlib.sha256(raw).hexdigest(), offset=frames_file.tell(),
-                           shape=list(pixels.shape))
-                data = zlib.compress(raw, 1)
-                row["size"] = len(data)
-                frames_file.write(data)
+                row.update(drawn=True, hash=hashlib.sha256(raw).hexdigest(), shape=list(pixels.shape))
+                if frames_file is not None:
+                    row["offset"] = frames_file.tell()
+                    data = zlib.compress(raw, 1)
+                    row["size"] = len(data)
+                    frames_file.write(data)
                 drawn_count += 1
             index_rows.append(row)
             with progress.open("a", encoding="utf-8") as stream_out:
                 stream_out.write(json.dumps({k: row.get(k) for k in ("input", "drawn", "hash")}) + "\n")
         records.close()
     finally:
-        frames_file.close()
+        if frames_file is not None:
+            frames_file.close()
         if scene is not None:
             scene.close(app)
         if stream is not None:
@@ -233,7 +247,9 @@ def child(args) -> dict:
             arena.close()
         host.frames(2)
         host.close()
-    (work / f"index_{api}.json").write_text(json.dumps(index_rows), encoding="utf-8")
+    (work / f"index_{tag}.json").write_text(json.dumps(index_rows), encoding="utf-8")
+    record["tag"] = tag
+    record["variants"] = sorted({json.dumps(line["variant"]) for line in inputs if "variant" in line})
     record.update(drawn=drawn_count, seconds=round(time.perf_counter() - started, 1))
     if api == "vulkan":
         record["teardown"] = core.destroy_vulkan_instance()
@@ -371,7 +387,21 @@ def main(argv=None) -> int:
     parser.add_argument("--shader-control", default=None,
                         help="a shader control (SHADER_CONTROLS, e.g. ulp_ring) drawn on every API's child: with "
                              "--against a native-before run, the changed frames show it")
+    parser.add_argument("--store", choices=("capture", "compare"), default=None,
+                        help="the stored reactivity baselines (tools/visualizer_replay/reactivity_store.py): hashes "
+                             "only, no rule (b); capture writes this run's frame hashes per API into "
+                             "<mode>_P_<api>.json.xz (OpenGL twice: a multisampled run keeps its noise floor), "
+                             "compare judges them against the stored run (needs --key)")
+    parser.add_argument("--store-dir", type=Path, default=None,
+                        help="with --store: the store's folder (default tools/baselines/reactivity)")
+    parser.add_argument("--key", default=None,
+                        help="with --store: the run's key, <take>|<variant>|<placement> (reactivity_store.run_key)")
+    parser.add_argument("--meta", type=Path, default=None,
+                        help="with --store capture: a JSON file of the run's facts stored beside its hashes")
+    parser.add_argument("--reason", default=None, help="with --store capture: why this run is (re-)baselined")
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--hash-only", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--tag", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--api", choices=APIS, help=argparse.SUPPRESS)
     parser.add_argument("--out-dir", help=argparse.SUPPRESS)
     parser.add_argument("--frames-dir", help=argparse.SUPPRESS)
@@ -391,38 +421,131 @@ def main(argv=None) -> int:
     mode = header["mode"]
     if mode not in MODES:
         parser.error(f"the player draws the generic modes {sorted(MODES)}, not {mode!r}")
+    if args.store is not None:
+        if not args.key:
+            parser.error("--store needs --key (reactivity_store.run_key)")
+        return store_play(args, out, mode, inputs)
     # The drawn frames and the failing frames' images are made in a scratch folder (deleted when the run ends); the
     # evidence keeps the hashes per frame and only the failing frames' images, never a full-take frame store.
     with artifact_paths.scratch("native_stream_player") as scratch:
         return _play(args, out, mode, inputs, scratch / "frames", scratch / "failing")
 
 
+def _run_child(args, out: Path, api: str, frames_dir: Path | None, *, tag: str = "",
+               hash_only: bool = False) -> dict:
+    """One API's child process (Qt Quick's API is process-wide); its record."""
+    child_json = out / f"child_{api}{tag}.json"
+    child_json.unlink(missing_ok=True)
+    command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--deliveries",
+               str(Path(args.deliveries).resolve()), "--module-dir", args.module_dir, "--out-dir", str(out),
+               "--child-json", str(child_json), "--out", str(out)]
+    if frames_dir is not None:
+        command += ["--frames-dir", str(frames_dir)]
+    if tag:
+        command += ["--tag", tag]
+    if hash_only:
+        command += ["--hash-only"]
+    if args.control:
+        command += ["--control", args.control]
+    if args.windows:
+        command += ["--windows", str(Path(args.windows).resolve())]
+    if args.shader_control:
+        command += ["--shader-control", args.shader_control]
+    started = time.monotonic()
+    try:
+        proc = subprocess.run(command, capture_output=True, text=True, timeout=CHILD_TIMEOUT_S, cwd=str(ROOT))
+        code, stderr = proc.returncode, proc.stderr
+    except subprocess.TimeoutExpired as exc:
+        code, stderr = "timeout", str(exc.stderr or "")
+    record = json.loads(child_json.read_text(encoding="utf-8")) if child_json.exists() else {
+        "api": api, "error": f"the child ended without a record ({code})"}
+    child_json.unlink(missing_ok=True)
+    record.update(exit_code=code, wall_s=round(time.monotonic() - started, 1))
+    if code != 0 or record.get("error"):
+        record["stderr_tail"] = (stderr or "")[-4000:]
+    return record
+
+
+def _hashes(out: Path, tag: str) -> list:
+    rows = json.loads((out / "work" / f"index_{tag}.json").read_text(encoding="utf-8"))
+    return [row.get("hash") for row in rows]
+
+
+def multisampled(mode: str, inputs: list) -> bool:
+    """Whether the take's program draws a multisampled target (the mode harness's ``multisampled(variant)``)."""
+    module, _base = _harness(mode)
+    judge = getattr(module, "multisampled", None)
+    return judge is not None and any(judge(line["variant"]) for line in inputs if "variant" in line)
+
+
+def store_play(args, out: Path, mode: str, inputs: list) -> int:
+    """``--store``: the take drawn per API, hashes only (no frame kept, no rule (b)); ``capture`` puts them into the
+    store (OpenGL drawn twice: a multisampled run keeps the second as its noise floor; a single-sampled run whose two
+    runs differ is kept the same way and reported), ``compare`` judges them (``reactivity_store.compare_p``)."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    sampled = multisampled(mode, inputs)
+    meta = json.loads(Path(args.meta).read_text(encoding="utf-8")) if args.meta else {}
+    report: dict = {"mode": mode, "deliveries": str(args.deliveries), "store": args.store, "key": args.key,
+                    "multisampled": sampled, "children": {}, "results": {}}
+    failed = False
+    for api in args.apis:
+        record = _run_child(args, out, api, None, hash_only=True)
+        report["children"][api] = record
+        if record.get("error"):
+            failed = True
+            print(f"[PLAYER] {api}: ERROR {record['error']}", flush=True)
+            continue
+        hashes = [rs.short(h) for h in _hashes(out, api)]
+        file = rs.path(mode, "P", api, args.store_dir)
+        result: dict = {"frames": len(hashes), "drawn": record.get("drawn"), "seconds": record.get("seconds"),
+                        "wall_s": record.get("wall_s"), "file": str(file)}
+        if args.store == "capture":
+            entry = {**meta, "inputs": len(hashes), "hashes": "".join(hashes), "multisampled": sampled,
+                     "module": rs.module_identity(record.get("runtime") or {}, ROOT / args.module_dir),
+                     "variants": record.get("variants")}
+            if api == "opengl":
+                again = _run_child(args, out, api, None, tag="_repeat", hash_only=True)
+                report["children"]["opengl_repeat"] = again
+                if again.get("error"):
+                    failed = True
+                    print(f"[PLAYER] opengl repeat: ERROR {again['error']}", flush=True)
+                    continue
+                repeat = [rs.short(h) for h in _hashes(out, "opengl_repeat")]
+                floor = sum(1 for a, b in zip(hashes, repeat) if a != b) + abs(len(hashes) - len(repeat))
+                result.update(floor_frames=floor, repeat_wall_s=again.get("wall_s"))
+                if sampled or floor:
+                    entry["repeat"] = "".join(repeat)
+                    entry["floor_frames"] = floor
+                if floor and not sampled:
+                    result["single_sampled_not_deterministic"] = True       # a finding: reported, kept as a floor
+            result["stored_bytes"] = rs.store_run(file, mode=mode, layer="P", api=api, key=args.key, entry=entry,
+                                                  reason=args.reason)
+            print(f"[PLAYER] {api}: stored {len(hashes)} frames as {args.key}"
+                  + (f" (OpenGL floor {result['floor_frames']} frames)" if "floor_frames" in result else "")
+                  + f", {file.name} {result['stored_bytes']} bytes", flush=True)
+        else:
+            stored = rs.load(file)["runs"].get(args.key) if file.is_file() else None
+            if stored is None:
+                result.update({"pass": False, "error": f"{file.name} holds no run {args.key!r}"})
+                failed = True
+            else:
+                result.update(rs.compare_p(stored, hashes), stored_module=stored.get("module"))
+                failed = failed or not result["pass"]
+            print(f"[PLAYER] {api} against the store: {json.dumps(result)[:400]}", flush=True)
+        report["results"][api] = result
+    (out / REPORT_NAME).write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
+    # The hashes are in the store or the report now: the per-frame index and progress files go.
+    for tag in [*args.apis, "opengl_repeat"]:
+        (out / "work" / f"index_{tag}.json").unlink(missing_ok=True)
+        (out / f"progress_{tag}.jsonl").unlink(missing_ok=True)
+    return 1 if failed else 0
+
+
 def _play(args, out: Path, mode: str, inputs: list, frames_dir: Path, images_dir: Path) -> int:
     report: dict = {"mode": mode, "deliveries": str(args.deliveries), "children": {}, "hashes": {}}
     for api in args.apis:
-        child_json = out / f"child_{api}.json"
-        child_json.unlink(missing_ok=True)
-        command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--deliveries",
-                   str(Path(args.deliveries).resolve()), "--module-dir", args.module_dir, "--out-dir", str(out),
-                   "--child-json", str(child_json), "--out", str(out), "--frames-dir", str(frames_dir)]
-        if args.control:
-            command += ["--control", args.control]
-        if args.windows:
-            command += ["--windows", str(Path(args.windows).resolve())]
-        if args.shader_control:
-            command += ["--shader-control", args.shader_control]
-        started = time.monotonic()
-        try:
-            proc = subprocess.run(command, capture_output=True, text=True, timeout=CHILD_TIMEOUT_S, cwd=str(ROOT))
-            code, stderr = proc.returncode, proc.stderr
-        except subprocess.TimeoutExpired as exc:
-            code, stderr = "timeout", str(exc.stderr or "")
-        record = json.loads(child_json.read_text(encoding="utf-8")) if child_json.exists() else {
-            "api": api, "error": f"the child ended without a record ({code})"}
-        child_json.unlink(missing_ok=True)
-        record.update(exit_code=code, wall_s=round(time.monotonic() - started, 1))
-        if code != 0 or record.get("error"):
-            record["stderr_tail"] = (stderr or "")[-4000:]
+        record = _run_child(args, out, api, frames_dir)
         report["children"][api] = record
         print(f"[PLAYER] {api}: {record.get('drawn')} frames drawn in {record.get('seconds')} s"
               + (f"; ERROR {record['error']}" if record.get("error") else ""), flush=True)
