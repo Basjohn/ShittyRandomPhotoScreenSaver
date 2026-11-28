@@ -2,6 +2,25 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (abb1, 2): the settings call's own cost (any real change: Settings edit, preset, mode start). Measured on
+  the real core, hidden Vulkan host, EB placed from af548's deliveries (scratch/abb1/core_settings_cost.py):
+  composite_mode_settings 9.03 ms changed, 0.44 ms unchanged, 0.32 ms parse; the brief's 32.7 ms is mode_blocks',
+  which also parses the program and packs. Python: settings_json 1.6 ms, settings_values 1.6-2 ms. Cause: check(),
+  packSettings and drawSettingNumbers asked declares()/drawNames() (a scan of all 38 passes) per name, the unfilled
+  part scanned the 137 record fields and converted names to QString per member (1776), packSettings looked every
+  name up in every pass. C++ (mode_content.cpp): one ProgramNames index per call (declared, drawn, triggers, each
+  member's passes), record fields hashed once, settings' names as a set. READY FOR BUILD; re-time with
+  core_settings_cost.py (target a few ms).
+
+- 28 Nov (abb1, 1): Auto Rotate no longer touches the settings. The camera's pose (uViewToWorld, uEye, uSunBelow on
+  every scene program; uWorldToView, uSunScreen on glass/trails; uWorldToView on specks: 42 members) moved from the
+  settings to the record (schema version 2, mat3 fields), encoded from the drawn snapshot (NativeSchema.encode_drawn:
+  the card's geometry for uSunScreen; the route and the identity reference use it). The settings compute the lens
+  alone and are memoised on the parameters they actually read (43 names): floor_snapshot, turn, tilt no longer miss
+  the cache. L IDENTICAL (studio_growing_pains 8 s, 586 frames, settings 895 names); settings computed once in 587
+  syncs, sent to the core once; per frame settings fn 0.08 ms, pose 0.07 ms, scene memo 0.01 ms (was a scene_knobs
+  miss every frame). Python-only, but ships with the C++ box: live T after the build.
+
 - 28 Nov (af548, 7): native EB 7 fps attributed. --profile-cpu live run (live_check/20261128_t_native_vulkan_profile):
   40.5 of 65.7 s of the GUI thread in _srpss_native_core.composite_mode_settings, 863 calls, 47 ms each, GIL held.
   The operator's preset has Auto Rotate, so the camera settings change every frame (trace: sent_bits 2 on 1144 of
