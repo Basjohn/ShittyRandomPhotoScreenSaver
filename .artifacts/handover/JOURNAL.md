@@ -2,6 +2,16 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (aae4c, 2): registering EB made test_every_native_mode_is_bound require EB's packs in the R-210 derivative
+  guard, which found 14 late derivatives (each glass/backdrop/blur/trails pack): basinWater's fwidth(hit) after its
+  abyss return, implicit-LOD texture(uBackground/uSource) after the glass's discards and returns, fwidth(u) in the
+  wake's strand loop. Fixed in the shared Python texts + rebaked packs (no C++): footprint before the return (a lane
+  below the horizon lends the horizon's hit), textureLod(..., 0.0) on the single-level linear samplers (same texel),
+  the strands' coordinates and widths before the loop. Guard over EB's packs: 14 failing before, 0 after. Not
+  pixel-verified: changes only where the derivative was undefined (horizon quads; Vulkan's discarded lanes, R-210's
+  mechanism, a candidate for part of rule (b)'s and defect 3's draw-side residual). Refs made before this differ
+  there: regenerate before P. Then the registration as its own tip commit (held out until T, playbook 18).
+
 - 28 Nov (Opus Medium aae4c, close-out): merged a3617 (587dfde6d). Order: reconcile the box vs this journal ->
   side-defect rulings -> held-key fix -> registration (own tip commit, held out until T) -> report. Rulings by
   reading: rebase at min capacity ACCEPTED (differs only in rows Python's _allocate zeroes / past the drawn count);
