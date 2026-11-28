@@ -128,8 +128,11 @@ def test_all_normal_creates_nothing_and_the_first_material_creates_one_owner(qt_
 
     # N5.2h: the backdrop is the core's on every backend; a stand-in core makes it (its pixels: test_native_backdrop
     # and backdrop_pyramid_check).
+    from rendering.quick import bootstrap
+
     core = _FakeCore()
     monkeypatch.setattr(nsb, "native_backdrop_core", lambda: core)
+    monkeypatch.setattr(bootstrap, "window_hosted", lambda window: True)       # a window the core hosts (c87b25e22)
     window, factory, controller = _controller(qt_app)
     try:
         root = controller.scene_root
