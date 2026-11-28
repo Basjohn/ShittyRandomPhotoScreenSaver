@@ -377,7 +377,7 @@ Operator-authored presets, theme files, current Settings, editable defaults, vis
 sliders, geometric choices, and catalog membership are mutable **by definition**. A test
 must NEVER assert their currently authored contents, filenames, exact values, colours,
 hashes, count, ordering or preferred mode as a fixed truth. This prohibition also covers
-"known" curated presets 1–7 and themes chosen by their current names. An exact-value
+"known" curated presets (never their slots or contents) and themes chosen by their current names. An exact-value
 annotation cannot turn mutable authoring into an immutable contract.
 
 **Permitted:** test-owned temporary configuration; the exact round-trip of a value the
@@ -387,15 +387,12 @@ with the canonical default authority *without copying its present value*; genuin
 fixed wire/protocol/safety invariants. Authored theme accessibility/readability may be
 explored as optional visual review, never as a test that blocks legitimate art changes.
 
-**Forbidden repair strategy:** overwrite a preset/theme/default, restore old authored
-values, weaken a functional assertion, or freeze an editable file to placate a test.
-Delete or rewrite the *invalid assertion* while retaining real functional coverage.
+When a test fails on authored data, delete or rewrite the *invalid assertion* while retaining real functional coverage.
 The compiler's built-in fallback and protocol schemas are separate technical contracts;
 they do not authorize pinning optional authored theme files or selected styles.
 
-**Mandatory preflight RED guard:** execute `python tools/test_durability_audit.py` and
-`python -m pytest --noconftest tests/test_test_suite_durability.py -q` before submitting
-new tests, then examine the advisory `python tools/default_pin_scan.py` results. The
+**Mandatory preflight RED guard:** run the blocking audit command in section 5 ("Two audit layers")
+before submitting new tests, then examine the advisory `python tools/default_pin_scan.py` results. The
 blocking audit emits the test file, line, and violation. If a new authored-data pin
 is missed by the blocking rules, add a narrow adversarial example and detection rule;
 do not blindly promote all advisory hints into blockers. See
@@ -409,4 +406,4 @@ artistic-preview, or visual-golden tests for subjective/disposable side tools
 when it changes critical project state or data; those tests must protect schema,
 SSOT ownership, correctness of its transformations, and data/rollback integrity
 using test-owned inputs. Do not pin authored themes, their current names or
-appearance. Do not add tooling side work to the active implementation queue.
+appearance.
