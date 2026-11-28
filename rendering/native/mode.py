@@ -88,8 +88,9 @@ TARGET_ALLOCATIONS = ("bucket", "exact")
 #: with its cube faces, prefilter and check: 48).
 MAX_PASSES = 48
 #: ABI 33 (N5.4): an item texture's formats (``ModeTextureFormat``: RGBA8, or RGBA16F half floats).
-TEXTURE_FORMATS = ("rgba8", "rgba16f", "rgba32f")
+TEXTURE_FORMATS = ("rgba8", "rgba16f", "rgba32f", "r32f")
 #: ABI 37 (N5.2d): "rgba32f" (floats, 16 bytes a texel, never with mips: Crumble's motion table).
+#: ABI 48 (N5.5): "r32f" (one float, 4 bytes a texel, never with mips: Neon Lake's one-channel heightfield).
 #: The core's conventions (``kModeCoreMembers`` in ``mode_content.cpp``; a test holds the two equal): name ->
 #: (components, read from the card). Every other member of a pass's block is a setting or a record field.
 MODE_CORE_MEMBERS = {
@@ -1012,19 +1013,24 @@ class NativeMode:
         published, then every changed texture of the item at once. ``in_frame`` is the harness control of D9's in-frame
         form (the measurement both ways). ABI 33 (N5.4): ``format`` ``"rgba16f"`` takes half floats (8 bytes a texel,
         e.g. ``numpy.float16`` rows), uploaded as given and its chain generated on the GPU alike (Waveform's slope map).
+        ABI 37: ``"rgba32f"`` and ABI 48 (N5.5) ``"r32f"`` take 32-bit floats (16 and 4 bytes a texel, e.g.
+        ``numpy.float32`` rows, top first), never with mips; a sampler filtering either linearly is refused where the
+        device does not filter 32-bit floats (the program's reason, never an undefined filter).
         Refused (ValueError) for a bad name, size or byte count, too many textures, or mips a sampler reads that it
         lacks."""
         if format not in TEXTURE_FORMATS:
             raise ValueError(f"unknown texture format {format!r} (the formats are {', '.join(TEXTURE_FORMATS)})")
-        if format == "rgba32f" and mips:
-            raise ValueError("an rgba32f texture has no mips (ABI 37: the box kernel is RGBA8 and RGBA16F)")
+        if format in ("rgba32f", "r32f") and mips:
+            raise ValueError(f"an {format} texture has no mips (the box kernel is RGBA8 and RGBA16F)")
         arguments = [self._handle(), str(name), (int(size[0]), int(size[1])), bytes(pixels), bool(mips)]
         if in_frame or format != "rgba8":
             arguments.append(bool(in_frame))
         if format != "rgba8":
             arguments.append(format == "rgba16f")         # half_float (ABI 33)
-        if format == "rgba32f":
-            arguments.append(True)                        # full_float (ABI 37)
+        if format in ("rgba32f", "r32f"):
+            arguments.append(format == "rgba32f")         # full_float (ABI 37)
+        if format == "r32f":
+            arguments.append(True)                        # red_float (ABI 48)
         self._module.composite_mode_texture(*arguments)
 
     def on_textures_lost(self, callback: Callable[[list[str]], None] | None) -> None:

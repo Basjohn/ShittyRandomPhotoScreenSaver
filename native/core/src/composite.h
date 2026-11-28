@@ -130,9 +130,10 @@ public:
     // N4.a: the item's textures (mode_content.h): an image by name (RGBA8, rows top first), or its removal. `inFrame`
     // (N3.8, a harness control): uploaded in the frame where the device has a job service.
     // ABI 33: `halfFloat`, the pixels are RGBA16F half floats (8 bytes a texel; mode_content.h ModeTextureFormat).
-    // ABI 37: `fullFloat`, RGBA32F floats (16 bytes a texel, no mips); never both.
+    // ABI 37: `fullFloat`, RGBA32F floats (16 bytes a texel, no mips). ABI 48 (N5.5): `redFloat`, R32F floats (4 bytes
+    // a texel, no mips). At most one of the three.
     bool textureMode(const QByteArray &name, const QByteArray &pixels, const QSize &size, bool mips, QString *error,
-                     bool inFrame = false, bool halfFloat = false, bool fullFloat = false);
+                     bool inFrame = false, bool halfFloat = false, bool fullFloat = false, bool redFloat = false);
     bool removeTextureMode(const QByteArray &name, QString *error);
     // ABI 43 (N5.2g): a field's outputs (mode_content.h ModeSource::setField), made from its recipe; they are removed
     // like any texture (removeTextureMode, by output name).

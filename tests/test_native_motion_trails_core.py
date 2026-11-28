@@ -183,7 +183,7 @@ def test_an_rgba32f_item_texture_is_sixteen_bytes_a_texel_without_mips():
     assert "case ModeTextureFormat::RGBA32F:\n        return 16;" in texel
     assert "case ModeTextureFormat::RGBA32F:\n        return QRhiTexture::RGBA32F;" in mode_cpp
     assert "if (mips && format == ModeTextureFormat::RGBA32F) {" in mode_cpp
-    assert '"Ls(ii)O|pppp"' in _source("module.cpp")
+    assert '"Ls(ii)O|ppppp"' in _source("module.cpp")            # ABI 48 (N5.5): red_float after full_float
     # The face hands the core half_float False and full_float True; mips are refused before the core.
     calls = []
     module = SimpleNamespace(composite_mode_texture=lambda *args: calls.append(args))

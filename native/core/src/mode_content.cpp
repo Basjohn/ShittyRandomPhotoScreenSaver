@@ -5018,6 +5018,7 @@ void ModeSource::stateInto(QJsonObject &o) const
     jobs.insert(QStringLiteral("pending"), r.jobsPending);
     jobs.insert(QStringLiteral("retired"), double(r.retired));
     jobs.insert(QStringLiteral("rebinds"), double(r.rebinds));
+    jobs.insert(QStringLiteral("builds"), double(r.builds)); // ABI 48 (N5.5)
     o.insert(QStringLiteral("texture_jobs"), jobs);
     o.insert(QStringLiteral("still_kept"), double(r.stillKept));
     o.insert(QStringLiteral("waiting_kept"), double(r.waitingKept)); // black flicker: the held frame while waiting
@@ -6065,6 +6066,7 @@ bool ModeContent::ensure(QRhi *rhi, ColorTarget &target, bool withPasses, QStrin
     }
     if (build(rhi, target, withPasses, error)) {
         m_latch.succeeded();
+        ++m_report.builds;                    // ABI 48 (N5.5): published with the next texture report
         return true;
     }
     releasePipelines();                       // the frame in the target stays (M4): the route fades the card over it
@@ -6093,6 +6095,24 @@ QRhiTexture *ModeContent::samplerTexture(const QByteArray &name) const
         return image->texture.get();           // N3.3: a storage image (the core's own)
     const GpuTexture *texture = front(name);
     return texture ? texture->texture.get() : nullptr;
+}
+
+QString ModeContent::itemTextureFilterRefusal(QRhi *rhi, const ModePass &pass, const PassSampler &sampler) const
+{
+    if (sampler.filter != SamplerFilter::Linear || targetTextureName(sampler.texture) || m_storage.image(sampler.texture))
+        return QString();
+    const GpuTexture *texture = front(sampler.texture);
+    if (!texture || !texture->texture)
+        return QString();                     // nothing to bind yet: passBindings refuses it as missing
+    const QRhiTexture::Format format = texture->texture->format();
+    if (format != QRhiTexture::RGBA32F && format != QRhiTexture::R32F)
+        return QString();
+    QString why;
+    if (storageImageLinearFilter(rhi, format, &why))
+        return QString();
+    return QStringLiteral("pass '%1': the sampler '%2' filters the item texture '%3' linearly, and %4")
+        .arg(QString::fromLatin1(pass.name), QString::fromLatin1(sampler.name), QString::fromLatin1(sampler.texture),
+             why);
 }
 
 bool ModeContent::passBindings(const Resources &r, int index, QList<QRhiShaderResourceBinding> *out) const
@@ -6171,6 +6191,8 @@ bool ModeContent::passBindings(const Resources &r, int index, QList<QRhiShaderRe
         QRhiTexture *texture = samplerTexture(declared.texture);
         if (!texture || s >= p.samplerCount || !p.samplers[s])
             return false;
+        if (!itemTextureFilterRefusal(r.rhi, pass, declared).isEmpty())
+            return false;                     // ABI 48: a replacement of 32-bit floats; build() refuses with the reason
         out->append(QRhiShaderResourceBinding::sampledTexture(declared.binding, stages(declared.stages), texture,
                                                               p.samplers[s].get()));
     }
@@ -6848,6 +6870,8 @@ bool ModeContent::computeBindings(const Resources &r, int index, QList<QRhiShade
         QRhiTexture *texture = samplerTexture(declared.texture);
         if (!texture || s >= p.samplerCount || !p.samplers[s])
             return false;
+        if (!itemTextureFilterRefusal(r.rhi, pass, declared).isEmpty())
+            return false;                     // ABI 48, as passBindings
         out->append(QRhiShaderResourceBinding::sampledTexture(declared.binding, cs, texture, p.samplers[s].get()));
     }
     return true;
@@ -7260,6 +7284,13 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
                 *error = QStringLiteral("pass '%1': the sampler '%2' filters the storage image '%3' linearly, and %4")
                              .arg(QString::fromLatin1(pass.name), QString::fromLatin1(s.name),
                                   QString::fromLatin1(s.texture), why);
+                return false;
+            }
+            // ABI 48 (N5.5): likewise an item texture's front of 32-bit floats (Neon Lake's RGBA32F and R32F
+            // heightfield, a field's R32F output).
+            const QString refusal = itemTextureFilterRefusal(rhi, pass, s);
+            if (!refusal.isEmpty()) {
+                *error = refusal;
                 return false;
             }
         }

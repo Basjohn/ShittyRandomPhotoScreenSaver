@@ -566,6 +566,9 @@ int modeContentObjects();
 // GL_RGBA32F keyframes read with texelFetch, never filtered), never with mips (the box kernel is RGBA8 and RGBA16F).
 // ABI 43 (N5.2g): R32F (4 bytes a texel, never with mips): a field's output (Capillary Bloom's arrival and extent), made
 // by a field recipe (field_recipe.h), sampled linear where the device filters it (storageImageLinearFilter).
+// ABI 48 (N5.5): R32F from pixels too (Neon Lake's one-channel heightfield; RGBA32F its two-channel one, b 0 and a 1
+// as Python's GL_RG upload leaves them). A linear sampler over either float32 front is refused with the reason where
+// the device does not filter it (ModeContent::itemTextureFilterRefusal), as a storage image's is.
 enum class ModeTextureFormat { RGBA8 = 0, RGBA16F = 1, RGBA32F = 2, R32F = 3 };
 bool parseModeTextureFormat(const QString &text, ModeTextureFormat *out);
 QString modeTextureFormatName(ModeTextureFormat format);
@@ -629,6 +632,7 @@ struct TextureReport
     int jobsPending = 0;         // jobs in flight now
     qint64 retired = 0;          // job outputs handed to the window's retire list
     qint64 rebinds = 0;          // the passes' bindings made again over new texture objects (pipelines kept)
+    qint64 builds = 0;           // ABI 48 (N5.5): the content's successful builds (pipelines made); a rebind is not one
     qint64 stillKept = 0;        // N5.7a: a still's records that kept the target (what it draws had not changed)
     qint64 waitingKept = 0;      // records that kept the target's frame while the content waited for textures or meshes
     // ABI 43 (N5.2g): field recipes handed to jobs, their outputs committed from a job, recipes recorded in the frame
@@ -912,6 +916,10 @@ private:
     bool geometryLayoutsHold() const;
     // N4.a, N3.1: the texture a sampler reads: an item texture's front, or a scene target's ("<target>.<attachment>").
     QRhiTexture *samplerTexture(const QByteArray &name) const;
+    // ABI 48 (N5.5): why a declared linear sampler may not filter the item texture it names on this device (its front
+    // of 32-bit floats, RGBA32F or R32F, where storageImageLinearFilter says no); empty when it may. build() refuses the
+    // program with it and passBindings() binds nothing over such a front (a replacement rebinds through build()).
+    QString itemTextureFilterRefusal(QRhi *rhi, const ModePass &pass, const PassSampler &sampler) const;
     // N3.1: a pass's bindings (its block, the conventions, its samplers; a capture's block and sources), in build()'s order.
     bool passBindings(const Resources &r, int index, QList<QRhiShaderResourceBinding> *out) const;
     // D14 point 10: a nearest resolve's bindings (its block, the conventions, the multisampled source).
