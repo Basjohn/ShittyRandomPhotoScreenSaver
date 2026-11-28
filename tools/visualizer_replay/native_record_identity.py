@@ -1358,6 +1358,9 @@ class IdentityMirror:
         scene = runtime.scene_controller
         self.item = scene._ensure_visualizer_items()
         dpr = float(runtime.window.devicePixelRatio())
+        from tools.visualizer_replay import owner_render_parity
+
+        owner_render_parity._PLACED["dpr"] = dpr          # a half-pixel placement's grid (card_placement)
         Route = _route_class()
         self.route = Route(_Core(), self.item.parentItem())
         self.route.metrics = ((float(DISPLAY[0]), float(DISPLAY[1])), (round(DISPLAY[0] * dpr), round(DISPLAY[1] * dpr)))
@@ -1520,9 +1523,11 @@ class IdentityMirror:
 def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, variant: str = "a",
         out: Path | None = None, module_dir: Path | None = None,
         controls: tuple[tuple[str, int], ...] = (), deliveries: Path | None = None,
-        window: tuple[int, int] | None = None, restart: bool = False, run_key: str | None = None) -> dict:
+        window: tuple[int, int] | None = None, restart: bool = False, run_key: str | None = None,
+        placement: str = "display") -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only). ``module_dir``: the native module (its GPU-free block packer); None: the block level is not run.
+    ``placement``: the owner's card (``owner_render_parity.card_placement``; "display" the rig's own).
     ``deliveries``: a folder the run's ``DeliveryStream`` is written to (for ``native_stream_player.py``).
     ``window``: only the inputs ``[start, end)`` are written to it; the simulation still ticks every input from the
     take's first (a window is cut from one continuous run, guide section 3). ``restart``: the coverage proof's control,
@@ -1596,6 +1601,12 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                     _record_writes(arena, mirror.deliveries)
             if register is not None:
                 stack.enter_context(register())
+            if placement != "display":
+                # The owner's card at an extra placement (``owner_render_parity.EXTRA_PLACEMENTS``: an odd-sided card,
+                # turned for "turnedN"): the deliveries carry that card for the stream player, which places the item
+                # at its own margin (so "odd"'s half-pixel origin and overscan window are owner_render_parity's only).
+                stack.enter_context(parity.card_placement(placement))
+                mirror.meta["placement"] = placement
             run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
                                            settings=settings, scene_mirror=mirror)
     finally:
@@ -1642,6 +1653,10 @@ def main(argv=None) -> int:
     parser.add_argument("--deliveries", type=Path, default=None,
                         help="a folder to write the run's delivery stream to (what reached the native core per input), "
                              "for tools/visualizer_replay/native_stream_player.py")
+    parser.add_argument("--placement", default="display",
+                        choices=("display", "odd", "turned1", "turned2", "turned3"),
+                        help="the owner's card (owner_render_parity.EXTRA_PLACEMENTS): odd, an odd-sided card; "
+                             "turned1-3, that card's content turned by that many quarters")
     args = parser.parse_args(argv)
     try:
         import psutil
@@ -1653,7 +1668,7 @@ def main(argv=None) -> int:
     app = QApplication.instance() or QApplication(["native-record-identity"])
     report = run(args.mode, recording=args.recording, seconds=args.seconds, variant=args.variant, out=args.out,
                  module_dir=None if args.no_blocks else args.module_dir.resolve(), controls=tuple(args.control),
-                 deliveries=args.deliveries, run_key=args.run)
+                 deliveries=args.deliveries, run_key=args.run, placement=args.placement)
     halves = report["halves"]
     for name in ("first", "second", "switch"):
         h = halves[name]

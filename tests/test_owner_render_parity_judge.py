@@ -217,6 +217,38 @@ def test_overscan_offer_requires_an_explicit_placement_key():
         _placed_runs("bubble", runs, ("display",), requested)
 
 
+@pytest.mark.parametrize("placement", ["odd", "turned1", "turned2", "turned3"])
+def test_an_extra_placement_commits_its_extent_and_turn_and_restores_the_controller(placement):
+    # N5.6 "Open code": the extra placements start every runtime controller built inside with ODD_EXTENT (odd device
+    # sides at 150 %) and every rotation-capable mode turned by the placement's quarters; outside, the controller is
+    # the product's own again.
+    from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
+    from tools.visualizer_replay.owner_render_parity import (
+        EXTRA_PLACEMENTS, ODD_EXTENT, PLACEMENTS, _placed_runs, card_placement, placement_quarters)
+    from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+
+    def built():
+        controller = VisualizerRuntimeController(runtime_generation=0, engine_factory=lambda _n: None)
+        return controller._committed_viewport_extent, dict(controller._committed_content_rotations)
+
+    own = built()
+    capable = {d.mode_id for d in iter_visualizer_mode_descriptors() if d.presentation_policy.content_rotation_capable}
+    assert "extruded_bubble" in capable
+    assert all(round(v * 1.5) % 2 == 1 for v in ODD_EXTENT) and ODD_EXTENT != own[0]
+    with card_placement(placement):
+        extent, rotations = built()
+    assert extent == ODD_EXTENT
+    quarters = placement_quarters(placement)
+    assert rotations == ({mode: quarters for mode in capable} if quarters else {})
+    assert built() == own
+    # Never in the default set, drawn only when named.
+    assert placement in EXTRA_PLACEMENTS and placement not in PLACEMENTS
+    assert [k for k, *_ in _placed_runs("extruded_bubble", [("", {})], PLACEMENTS, ())] == [
+        "extruded_bubble", "extruded_bubble@overscan"]
+    assert [k for k, *_ in _placed_runs("extruded_bubble", [("", {})], (placement,), ())] == [
+        f"extruded_bubble@{placement}"]
+
+
 def test_a_windowed_run_judges_its_windows_exactly_and_skips_the_rest():
     # Coverage windows: inputs outside every window are drawn by nobody and judged by nobody; those inside are judged
     # exactly as in the full run.

@@ -305,7 +305,7 @@ class SceneMirror:
         scene = runtime.scene_controller
         dpr = float(runtime.window.devicePixelRatio())
         _PLACED["dpr"] = dpr                      # the owner built next places its card on this grid (card_placement)
-        overscan = OVERSCAN_ROWS if _PLACED["name"] == "overscan" else 0
+        overscan = OVERSCAN_ROWS if _PLACED["name"] in ("overscan", "odd") else 0
         self.host = evidence.HiddenDisplayHost(DISPLAY[0], DISPLAY[1], dpr=dpr, overscan_rows=overscan)
         hidden = self.host.scene
         self._scene = scene
@@ -455,17 +455,32 @@ class SceneMirror:
 #: every renderer must place its content with the drawn card (the native item once sat half a pixel off it, and the
 #: composite's quad broke the bars along its diagonal on Vulkan).
 PLACEMENTS = ("display", "overscan")
+#: The placements drawn only when named (``--placements``; N5.6 "Open code"), never in the default set. Each gives the
+#: owner's card ``ODD_EXTENT``: a committed viewport extent whose content item has odd device sides at 150 % (the
+#: target bucketed past the item: an odd, padded target). "odd": that card at the overscan's window and half-pixel
+#: origin. "turned1" to "turned3": that card at the display's own origin with the drawn mode's content turned by that
+#: many quarters (the CUSTOM per-mode orientation map, as Rotate Widget Content commits it), so the oriented scene,
+#: its composite and bloom and every placed pass (shafts, backdrop) are drawn through a turned card on both routes.
+EXTRA_PLACEMENTS = ("odd", "turned1", "turned2", "turned3")
+#: The committed physical viewport extent of the extra placements (logical): the content item 422 x 282, 633 x 423
+#: device pixels at 150 % (both odd).
+ODD_EXTENT = (422.0, 282.0)
 OVERSCAN_ROWS = 2                       # logical rows above the display: Display 1's 3 device rows at 150 %
 #: The runs of the widened set drawn at the "overscan" placement too (each a whole rule (a) run): variants a and b.
 OVERSCAN_RUNS = ("", ":b")
 _PLACED: dict = {"name": "display", "dpr": 1.0}
 
 
+def placement_quarters(name: str) -> int:
+    """The content quarter turn a placement draws at (``EXTRA_PLACEMENTS``' "turnedN"), else 0."""
+    return int(name[len("turned"):]) if name.startswith("turned") else 0
+
+
 def _placed_runs(mode, runs, placements, only):
     """Resolve explicit run keys while keeping the default overscan set bounded."""
     requested = set(only)
     planned = []
-    for placement in PLACEMENTS:
+    for placement in PLACEMENTS + EXTRA_PLACEMENTS:
         if placement not in placements:
             continue
         for suffix, settings in runs:
@@ -487,24 +502,43 @@ def card_placement(name: str):
     """The runs inside are drawn at placement ``name`` (``PLACEMENTS``): the hidden window's overscan
     (``SceneMirror.attach``) and, for "overscan", every authored origin the host binding gives an owner
     (``set_authored_outer_origin``) moved half a device pixel past its own whole pixel on both axes, on the grid of
-    the dpr the mirror attached at."""
-    if name not in PLACEMENTS:
-        raise ValueError(f"unknown placement {name!r} (the placements are {', '.join(PLACEMENTS)})")
+    the dpr the mirror attached at. The extra placements (``EXTRA_PLACEMENTS``) start every runtime controller built
+    inside with ``ODD_EXTENT`` committed and, for "turnedN", every rotation-capable mode turned N quarters (its sparse
+    per-mode map); "odd" also takes the overscan's window and origin. The worker's controller receives both through
+    the layout-metrics forward, as it receives a CUSTOM Save's."""
+    if name not in PLACEMENTS + EXTRA_PLACEMENTS:
+        raise ValueError(f"unknown placement {name!r} (the placements are "
+                         f"{', '.join(PLACEMENTS + EXTRA_PLACEMENTS)})")
+    from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+    from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
 
     authored = QuickDisplayVisualizerOwner.set_authored_outer_origin
+    built = VisualizerRuntimeController.__init__
+    quarters = placement_quarters(name)
+    rotations = {descriptor.mode_id: quarters for descriptor in iter_visualizer_mode_descriptors()
+                 if descriptor.presentation_policy.content_rotation_capable} if quarters else {}
 
     def placed(self, x: float, y: float) -> bool:
         dpr = float(_PLACED["dpr"])
         return authored(self, (math.floor(float(x) * dpr) + 0.5) / dpr, (math.floor(float(y) * dpr) + 0.5) / dpr)
 
+    def committed(self, *args, **kwargs) -> None:
+        built(self, *args, **kwargs)
+        with self._lock:
+            self._committed_viewport_extent = ODD_EXTENT
+            self._committed_content_rotations = dict(rotations)
+
     _PLACED["name"] = name
-    if name == "overscan":
+    if name in ("overscan", "odd"):
         QuickDisplayVisualizerOwner.set_authored_outer_origin = placed
+    if name in EXTRA_PLACEMENTS:
+        VisualizerRuntimeController.__init__ = committed
     try:
         yield
     finally:
         QuickDisplayVisualizerOwner.set_authored_outer_origin = authored
+        VisualizerRuntimeController.__init__ = built
         _PLACED["name"] = "display"
 
 
@@ -793,6 +827,7 @@ class NativeSceneMirror(SceneMirror):
         self.mapping_identical = 0
         #: Called with (input, its record, its compressed frame) as each frame is drawn (``LiveJudge.frame``).
         self.on_frame = None
+        self.refusals: dict[str, int] = {}
 
     @property
     def native_published(self) -> int:
@@ -828,9 +863,21 @@ class NativeSceneMirror(SceneMirror):
             record = dict(record, hash=hashlib.sha256(raw).hexdigest())
         if self.on_frame is not None:
             self.on_frame(index, record, self.frames[len(self.frames) - 1])
+        item = None if self.route is None else self.route.native_item
+        if _PLACED["name"] in EXTRA_PLACEMENTS and item is not None:
+            # The extra placements name each refusal the native item gave (a turned or odd card the core refuses
+            # draws nothing, and the judge would only see the faded card).
+            state = item.state()
+            reason = state.get("last_refusal")
+            if reason and reason not in self.refusals:
+                print(f"[PARITY] native refusal at {_PLACED['name']}, input {index}: {reason}", flush=True)
+            if reason:
+                self.refusals[reason] = self.refusals.get(reason, 0) + 1
         return record
 
     def close(self) -> None:
+        for reason, frames in self.refusals.items():
+            print(f"[PARITY] native refusal at {_PLACED['name']}, read after {frames} frame(s): {reason}", flush=True)
         if self.host is not None and self.route is not None:
             self.route.close()
             self.host.render()                           # Qt deletes the node: the reader goes on its thread
@@ -2009,9 +2056,11 @@ def main(argv=None) -> int:
     parser.add_argument("--unprimed", action="store_true",
                         help="with --native: no render before the owner exists and no route prepare at attach (the "
                              "product's unprimed path, N29 round 2 M3; reported, not a gate)")
-    parser.add_argument("--placements", nargs="+", default=list(PLACEMENTS), choices=PLACEMENTS,
+    parser.add_argument("--placements", nargs="+", default=list(PLACEMENTS), choices=PLACEMENTS + EXTRA_PLACEMENTS,
                         help="with --native: the card's placements (display: the rig's own; overscan: Display 1's R-63 "
-                             "window with the card's origin half a device pixel off the grid, variants a and b)")
+                             "window with the card's origin half a device pixel off the grid, variants a and b; named "
+                             "only: odd, an odd-sided card at overscan, and turned1-3, that card turned; "
+                             "EXTRA_PLACEMENTS)")
     parser.add_argument("--against", type=Path, default=None,
                         help="with --native: an accepted native_render_parity.json; the run passes when every run's "
                              "differences equal it (bit-identical native frames)")
