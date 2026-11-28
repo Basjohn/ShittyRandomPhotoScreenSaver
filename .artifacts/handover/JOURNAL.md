@@ -2,6 +2,10 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (af548, 3): the turned rerun was still refused: a second drop, _ModeContent.shown_card in
+  rendering/quick/visualizer/native_route.py also kept MODE_CARD_KEYS only. Fixed the same way (Python, no C++), route
+  test in test_native_devcurve.py over quarters 0-3, negative control seen failing (1-3).
+
 - 28 Nov (af548, 2): defocus cap on a 4K-sized near layer (3840x2112, 24 inputs, 85f1baf9): Vulkan level 5 and 9
   (cap) drawn, 10 refused; OpenGL 9 drawn, 10 refused; margin 5 levels at aperture 1 (level 4), 4 at ~0.5. Evidence
   n5_6/20261128_defocus_cap_4k. Turned-card run found a PRODUCT defect: rendering/native/mode.py _card serialised

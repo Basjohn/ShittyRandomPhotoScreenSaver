@@ -485,6 +485,33 @@ def test_the_route_draws_spline_curve_on_the_generic_item(monkeypatch):
         route.close()
 
 
+@pytest.mark.parametrize("quarters", [0, 1, 2, 3])
+def test_the_route_hands_a_turned_card_its_oriented_scene_frame(monkeypatch, quarters):
+    # N5.6 "Open code" (the turned-card run): the route's shown card kept MODE_CARD_KEYS only, so a turned card reached
+    # the core without scene_oriented and scene_from_window and the core refused every frame of an oriented program
+    # (Extruded Bubble, Waveform: ``scene_frame="oriented"``, ABI 35) under Rotate Widget Content.
+    from rendering.native import program_values
+    from rendering.native.mode import MODE_CARD_KEYS, MODE_CARD_ORIENTED_KEYS
+    from rendering.quick.visualizer.native_route import NativeVisualizerRoute
+
+    monkeypatch.setattr(program_values, "mode_fragment_pack", lambda _mode: b"pack")
+    window = SimpleNamespace(width=lambda: 1707, height=lambda: 960,
+                             afterSynchronizing=SimpleNamespace(connect=lambda *a: None, disconnect=lambda *a: None),
+                             afterRendering=SimpleNamespace(connect=lambda *a: None, disconnect=lambda *a: None))
+    core = _Core()
+    route = NativeVisualizerRoute(core, SimpleNamespace(window=lambda: window))
+    presentation = _presentation(content_rotation_quarters=quarters)
+    bridge = _Bridge([SimpleNamespace(logical=_logical(0), presentation=presentation)])
+    try:
+        identity = SimpleNamespace(mode_id="devcurve", runtime_generation=1, engine_generation=2, activation_id=3)
+        assert route.sync(bridge=bridge, identity=identity, presentation=presentation, authority=True) is True
+        cards = [entry[1] for entry in core.log if entry[0] == "card"]
+        expected = MODE_CARD_KEYS + (MODE_CARD_ORIENTED_KEYS if quarters else ())
+        assert cards == [tuple(sorted(expected))]
+    finally:
+        route.close()
+
+
 def test_a_refused_program_latches_until_an_input_changes(monkeypatch):
     # Checkpoint audit 3 L2: a program the core refuses (settings that do not fit, D12 point 4) is a setup failure,
     # latched as Spectrum's program at its bind is: not tried again at every update (the program JSON, the pack

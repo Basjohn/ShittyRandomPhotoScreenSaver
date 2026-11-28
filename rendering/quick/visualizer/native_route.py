@@ -1244,11 +1244,11 @@ class _ModeContent:
             self.item.unbind()
 
     def shown_card(self, card: dict, snapshot: Any) -> dict:
-        """The core members' card (``MODE_CARD_KEYS``): the route's card with the drawn border width (the Python
-        renderer's ``presentation.border_width``)."""
-        from rendering.native.mode import MODE_CARD_KEYS
+        """The core members' card (``MODE_CARD_KEYS``, and under a turned card ``MODE_CARD_ORIENTED_KEYS``, ABI 35):
+        the route's card with the drawn border width (the Python renderer's ``presentation.border_width``)."""
+        from rendering.native.mode import MODE_CARD_KEYS, MODE_CARD_ORIENTED_KEYS
 
-        shown = {key: card[key] for key in MODE_CARD_KEYS if key in card}
+        shown = {key: card[key] for key in MODE_CARD_KEYS + MODE_CARD_ORIENTED_KEYS if key in card}
         shown["border_width"] = float(getattr(snapshot.presentation, "border_width", 0.0) or 0.0)
         return shown
 
