@@ -7,7 +7,7 @@ core change, and any drift shows up as a hash or timing change instead of an ope
 Sources: the port rules and standard proof are in `Native_Port_Playbook.md` sections 1 and 2. The tolerance is D12
 "The pixel tolerance" in `Docs/Future_Work/Native_Core_P3_Decisions.md`, through `tools/pixel_tolerance.py`. Bubble's
 worked example is `Native_Bubble_Diagnostics.md`, "Optimisation gate". Bubble's temporal layers are in
-`Docs/Guardrails/Bubble_Temporal_Fidelity.md`. The open build work is `Current_Plan.md`, "Fast long-clip proof".
+`Docs/Guardrails/Bubble_Temporal_Fidelity.md`. How much of this to run for a port or an optimisation is section 3.
 Decided with the operator on 17 Nov 2026, after Bubble's parity had been resting on a 5.5 s clip.
 
 ## 1. Four layers, each answering one question
@@ -209,7 +209,7 @@ measures the real process:
 
 - **Run length (operator, 28 Nov):** performance shows quickly. A check of a fix (frame rate, late frames, a stall)
   uses `--seconds 30` or less; 90 s is only for a mode's acceptance T, where rare long-take events count.
-- **The live run:** `tools/visualizer_live_check.py --mode <id> --preset <n> --seconds 90 --load none` drives the
+- **The live run:** `tools/visualizer_live_check.py --mode <id> --preset <n> --seconds 30 --load none` drives the
   invisible Dashboard saver on recorded music, on Display 1. It gives frame-time median and p90, late frames, and Tick dt
   gaps. It is compared against the pre-flip baseline with `tools/preflip_pack.py --compare`
   (`tools/baselines/preflip/`). The `--usage` sampler's cost is part of the live shape (compare its collect_ms against
@@ -393,7 +393,7 @@ The negative controls fail the compare:
 A re-baseline is `--store capture --reason TEXT` on the module the lead names. It replaces the runs and records the
 reason and the measured time in each.
 
-## 7. What exists and what is still to build
+## 7. What exists
 
 - **Exists:**
   - `owner_render_parity.py --references-only`: a mode's cached Python references drawn before it has a native route
@@ -413,23 +413,15 @@ reason and the measured time in each.
     within-window gaps, and reserves logical publication-to-swap age for evidence that carries logical revisions.
     A requested Visualizer measurement over a nonempty steady window fails if no correlated swaps occurred.
     The failed report still writes its summary and keeps its trace.
-- **To build** (`Current_Plan.md`, "Fast long-clip proof" and "Bubble optimisation proof gap"):
-  - a profile of the replay's time;
-  - layer L for the native record;
-  - cached Python references;
-  - a native-only, hash-only compare with `--api opengl|vulkan`;
-  - coverage selection with its report;
-  - all failing frames recorded, not the first eight;
-  - layer T's native per-pass GPU time from `--gpu-pass-timing`;
-  - progress output during a run, so a killed run keeps what it had.
 - **Method proof** (Bubble, 21 Nov): the coverage windows caught input 22, the offer fade frame 337 and the one-level
   shift, every window frame hash-identical to the continuous run's, but missed the one-ulp shader change
   (`ulp_ring` flips 3 frames per full take, none in a window). A one-ulp change flips only pixels on a rounding
   boundary, and no record predicts those frames. Evidence: `.artifacts/evidence/native_core/fast_proof/20261121_method_*`.
 - **The split this sets (lead, 21 Nov):** what changed decides the material.
-  - A mode's own shader or optimisation change, and every port's acceptance: a native-only run over each full take
-    of that mode. A shared core change on accepted modes is a regression guard (section 3): one full take per mode it
-    is likely to touch, with `--accepted`, never every take of every mode. Either way every frame is judged against
+  - How much to run for a port, an optimisation or a shared core change is section 3, which wins over anything
+    here: a single optimisation pass gets the least proof that shows it works, and a shared core change on accepted
+    modes is a regression guard (one full take per mode it is likely to touch, with `--accepted`). Where a full take
+    is judged against the references, every frame is judged against
     the cached Python references (a frame hash-identical to the accepted native baseline needs
     no rejudge). Coverage windows never stand in for this. The run: `owner_render_parity.py --native --recording TAKE
     --seconds 60 --references --accepted ACCEPTED.json`. Confirmed 21 Nov on Bubble, nightsolong, variant a: the
@@ -445,7 +437,8 @@ reason and the measured time in each.
   - Take length (operator, 22 Nov, after N5.4's runs): the per-reaction-mode, per-placement and control runs of a
     mode use 30 s of each recorded take (`--seconds 30`), not 60; the late-song window stays required and is taken
     from the take's end, so adaptive drift is still covered. Full 60 s takes remain only where this guide names an
-    acceptance or regression-guard take.
+    acceptance or regression-guard take: a port's acceptance L and P set uses section 3's 60 s takes, acceptance T
+    runs 90 s, and every fix check runs 30 s.
 - **Once proven, it is the default** (operator, 20 Nov). After the fast tools pass their identical-verdict check and
   the method proof above, every port and every optimisation uses them: the cheaper judge, cached Python references,
   native-only hash runs and coverage windows, each for what the split above gives it. The slow full-path replay

@@ -176,7 +176,7 @@ or retain effect-specific runtime resources.
 
 **Additions must not tax what does not use them.** Extending a shared primitive (material lobe, attachment, pass) is opt-in:
 a separate function, shader variant or demand-created resource only its consumer pays for. Before and after any
-shared-primitive or render-host change, record `tools/overhead_baseline.py` and `--compare` the two; per-frame GL/Python call
+shared-primitive or render-host change, record `tools/overhead_baseline.py` and `--compare` the two, scoped to the touched families with `--only transitions|visualizers` and `--match <text>` (never a full run by default); per-frame GL/Python call
 counts are deterministic, so any rise on an unrelated transition or mode is real added work; attribute it with the focused owner/harness before changing behavior.
 Judge timing deltas by the relative-to-control figures and only between runs whose recorded conditions agree; a
 baseline taken while the machine was busy says so in its own `load` block. Procedure, output and expected results:
@@ -357,18 +357,9 @@ These requirements belong to this subsystem. They are not a second global guardr
 ### Admission priority
 
 
-1. visualizer fidelity/reactivity;
-2. lifecycle/resource safety;
-3. frame pacing/perceived smoothness;
-4. multi-display correctness;
-5. bounded resources;
-6. CPU/task efficiency;
-7. average FPS;
-8. elegance.
+Admission follows the priority order in section 1 ("Definition of good performance"), which is the one list.
 
 Never improve counters by silently reducing authored work/fidelity.
-
-Performance-specific admission, telemetry semantics, load-class evidence and reference envelopes live in `Docs/Guardrails/Performance_Optimization_Contract.md`. Use that checklist before changing cadence, GC policy, scheduling, caching, resource lifetime or presentation for performance.
 
 
 ### Qt Quick pacing and hot paths
