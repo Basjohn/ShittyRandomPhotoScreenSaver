@@ -1033,7 +1033,7 @@ class NativeVisualizerRoute:
             published_now = snapshot is not None and (gate is None or gate(snapshot))
             if published_now:
                 logical = snapshot.logical
-                payload, payload_schema = content.encode(logical)
+                payload, payload_schema = content.encode(snapshot)
                 self._writer.publish(payload, payload_schema=payload_schema,
                                      logical_timestamp=float(logical.logical_timestamp or 0.0),
                                      flags=_admission_flags(logical), mode_code=self._code,
@@ -1193,10 +1193,10 @@ class _SpectrumContent:
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         return False
 
-    def encode(self, logical: Any) -> tuple[bytes, int]:
+    def encode(self, snapshot: Any) -> tuple[bytes, int]:
         from core.visualizer_engine import spectrum_native_schema
 
-        return spectrum_native_schema.encode(logical), spectrum_native_schema.SCHEMA_ID
+        return spectrum_native_schema.encode(snapshot.logical), spectrum_native_schema.SCHEMA_ID
 
     def drop(self) -> None:
         self.item.drop_retained_frame()
@@ -1360,11 +1360,11 @@ class _ModeContent:
         self._send_sizes(sizes)
         return True
 
-    def encode(self, logical: Any) -> tuple[bytes, int]:
+    def encode(self, snapshot: Any) -> tuple[bytes, int]:
         from core.visualizer_engine.native_schema import schema_for_mode
 
-        schema = schema_for_mode(getattr(logical, "mode_id", None))
-        return schema.encode(logical), schema.schema_id
+        schema = schema_for_mode(getattr(snapshot.logical, "mode_id", None))
+        return schema.encode_drawn(snapshot), schema.schema_id
 
     def drop(self) -> None:
         self.item.drop_retained_frame()

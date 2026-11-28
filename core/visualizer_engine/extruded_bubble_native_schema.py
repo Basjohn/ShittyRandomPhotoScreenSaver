@@ -390,20 +390,21 @@ class DriftStream:
 #
 # A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows
 # the frame: each program's state members (``rendering.native.extruded_bubble_values.STATE_MEMBERS``, named for their
-# program, ``extruded_bubble_shaders.member_name``), the draws' instance streams (the shells, clusters, glint proxies
+# program, ``extruded_bubble_shaders.member_name``; the camera's pose among them, seen through the drawn card, so the
+# record is encoded from the drawn snapshot: ``encode_drawn``), the draws' instance streams (the shells, clusters, glint proxies
 # and wakes as the renderer uploads them, f32 each with its used length in floats), the draws' counts and the near
 # layer's gate, each drift family's capacity, output offset, carry and groups, and the drift portion above
 # (``DriftStream``: the steps, their stream and each family's geometry key and lineage). The Settings and the card
 # decide everything else (the route's settings: ``extruded_bubble_values.settings``).
 #
-# Version 1. A change to the fields or the layout is a new version.
+# Version 2 (the camera's pose moved here from the settings). A change to the fields or the layout is a new version.
 
 from core.visualizer_engine.native_schema import (  # noqa: E402
     NativeLayout, NativeSchema, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 1
+VERSION = 2
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -435,7 +436,7 @@ def field_kind(glsl_type: str, numbers: int) -> tuple[str, int]:
 def _member_entries() -> tuple[tuple[str, str, int], ...]:
     from rendering.native.extruded_bubble_values import block_members, state_fields
 
-    numbers = {"float": 1, "int": 1, "uint": 1, "bool": 1, "vec2": 2, "vec3": 3, "vec4": 4}
+    numbers = {"float": 1, "int": 1, "uint": 1, "bool": 1, "vec2": 2, "vec3": 3, "vec4": 4, "mat3": 9, "mat4": 16}
     entries = []
     for name, program, member in state_fields():
         glsl_type = block_members(program)[member]
@@ -588,15 +589,16 @@ class InProcessStreamArena:
             close_stream_arena(owner)
 
 
-def project(frame: Any) -> dict[str, object]:
-    """The record's field values (header words excluded) of an Extruded Bubble ``VisualizerLogicalFrame``."""
+def project(frame: Any, geometry: dict) -> dict[str, object]:
+    """The record's field values (header words excluded) of an Extruded Bubble ``VisualizerLogicalFrame`` drawn on a
+    card of ``geometry`` (``extruded_bubble_values.card_geometry``)."""
     if getattr(frame, "mode_id", None) != MODE_ID:
         raise NativeSchemaError(f"Extruded Bubble's native schema cannot carry a {getattr(frame, 'mode_id', None)!r} "
                                 "frame")
     from rendering.native.extruded_bubble_shaders import member_name
     from rendering.native.extruded_bubble_values import state_values
 
-    members, counts, streams = state_values(frame.mode_state)
+    members, counts, streams = state_values(frame.mode_state, geometry)
     filled = {member_name(program, member): value
               for program, values in members.items() for member, value in values.items()}
     values: dict[str, object] = {}
@@ -615,9 +617,20 @@ def project(frame: Any) -> dict[str, object]:
     return values
 
 
-def encode(frame: Any) -> bytes:
-    """The writer: one Extruded Bubble logical frame as the version-1 record."""
-    return LAYOUT.pack(SCHEMA_ID, project(frame))
+def encode(frame: Any, geometry: dict | None = None) -> bytes:
+    """The writer: one Extruded Bubble logical frame drawn on a card of ``geometry`` as the version-2 record. The
+    camera's pose is seen through the card: a frame without one raises (``encode_drawn`` takes a drawn snapshot)."""
+    if geometry is None:
+        raise NativeSchemaError("Extruded Bubble's record is encoded from the drawn snapshot (encode_drawn): its "
+                                "camera's pose is seen through the card")
+    return LAYOUT.pack(SCHEMA_ID, project(frame, geometry))
+
+
+def encode_drawn(snapshot: Any) -> bytes:
+    """The record of a drawn snapshot: its logical frame on its presentation's card (the settings' own geometry)."""
+    from rendering.native.extruded_bubble_values import drawn_geometry
+
+    return encode(snapshot.logical, drawn_geometry(snapshot.presentation))
 
 
 def decode(payload: bytes) -> dict[str, object]:
@@ -638,6 +651,9 @@ class _ArenaSchema(NativeSchema):
 
     def bound(self, item: Any, expect: dict) -> None:
         DRIFT.bound(item, expect)
+
+    def encode_drawn(self, snapshot: Any) -> bytes:
+        return encode_drawn(snapshot)
 
 
 SCHEMA = _ArenaSchema(mode_id=MODE_ID, version=VERSION, layout=LAYOUT, encode=encode, decode=decode,

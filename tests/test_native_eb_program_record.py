@@ -148,18 +148,20 @@ def test_control_a_member_no_side_fills_is_seen(qt_app):
 
     snapshot = _snapshot()
     values = dict(settings(snapshot, _card(snapshot.presentation)))
-    values.pop("shells_u_eye")
+    values.pop("shells_u_projection")
     with pytest.raises(AssertionError):
         _check_filled(values, {name for name, _kind, _count in schema.MEMBER_ENTRIES})
 
 
 def _check_moves(state_values):
     """The frame's phase moves the record's members and nothing of the settings; the card's size moves the settings
-    and nothing of the record."""
+    and, of the record, only the light's pixel on screen."""
     from rendering.native.extruded_bubble_values import settings_values, card_geometry
 
     a, b = _snapshot(motion_phase=1.25), _snapshot(motion_phase=2.5)
-    members_a, members_b = state_values(a.logical.mode_state)[0], state_values(b.logical.mode_state)[0]
+    geometry = card_geometry(a.presentation)
+    members_a, members_b = state_values(a.logical.mode_state, geometry)[0], state_values(b.logical.mode_state,
+                                                                                         geometry)[0]
     assert members_a["backdrop"]["uTime"] != members_b["backdrop"]["uTime"]
     assert members_a["trails"]["uTrailTime"] != members_b["trails"]["uTrailTime"]
     parameters = a.logical.mode_state.parameters
@@ -169,7 +171,99 @@ def _check_moves(state_values):
     moved = settings_values(parameters, card_geometry(wide.presentation))
     assert moved["backdrop_u_frame_size"] != settings_values(parameters, card_geometry(a.presentation))[
         "backdrop_u_frame_size"]
-    assert state_values(wide.logical.mode_state)[0] == members_a
+
+    def off_screen(members):
+        return {program: {m: v for m, v in held.items() if m != "uSunScreen"} for program, held in members.items()}
+
+    assert off_screen(state_values(wide.logical.mode_state, card_geometry(wide.presentation))[0]) == off_screen(
+        members_a)
+
+
+def _turned(snapshot, by=0.25):
+    """``snapshot`` with its camera turned and tilted (what an orbit, a flight or Auto Rotate does every frame)."""
+    state = snapshot.logical.mode_state
+    parameters = dict(state.parameters)
+    parameters["extruded_bubble_turn"] = float(parameters["extruded_bubble_turn"]) + by
+    parameters["extruded_bubble_tilt"] = float(parameters["extruded_bubble_tilt"]) + by / 4.0
+    logical = dataclasses.replace(snapshot.logical, mode_state=dataclasses.replace(state, parameters=parameters))
+    return dataclasses.replace(snapshot, logical=logical)
+
+
+def _check_pose(values):
+    """N5.6 (28 Nov): the camera's pose moves the record's members and nothing of the settings (Auto Rotate re-packed
+    every setting every frame, 9 ms in the core under the GIL)."""
+    snapshot = _snapshot()
+    turned = _turned(snapshot)
+    geometry = values.card_geometry(snapshot.presentation)
+    assert values.settings_values(snapshot.logical.mode_state.parameters, geometry) == values.settings_values(
+        turned.logical.mode_state.parameters, geometry)
+    still, moved = (values.state_values(s.logical.mode_state, geometry)[0] for s in (snapshot, turned))
+    for program, member in (("shells", "uViewToWorld"), ("shells", "uWorldToView"), ("backdrop", "uEye"),
+                            ("specks", "uWorldToView"), ("trails", "uEye")):
+        assert still[program][member] != moved[program][member], (program, member)
+
+
+@pytest.mark.qt
+def test_the_cameras_pose_moves_the_record_and_never_the_settings(qt_app):
+    from rendering.native import extruded_bubble_values as values
+
+    _check_pose(values)
+
+
+@pytest.mark.qt
+def test_control_settings_carrying_the_pose_are_seen(qt_app):
+    from rendering.native import extruded_bubble_values as values
+
+    carried = _mutated(values, ('_POSE = frozenset({"uViewToWorld", "uEye", "uSunBelow"})', '_POSE = frozenset()'),
+                       ('_VIEW_POSE = _POSE | {"uWorldToView", "uSunScreen"}', '_VIEW_POSE = _POSE'),
+                       ('        0.0, 0.0, width / height,',
+                        '        float(parameter(parameters, "extruded_bubble_turn")), 0.0, width / height,'))
+    with pytest.raises(AssertionError):
+        _check_pose(carried)
+
+
+def _check_memo(values):
+    """The route's settings are computed again only when a parameter they read changes: a turned camera (read by
+    none) keeps the very same settings, a changed light strength (read) gives new ones."""
+    snapshot = _snapshot(motion_phase=0.5)
+    card = _card(snapshot.presentation)
+    first = values.settings(snapshot, card)
+    assert values.settings(_turned(snapshot, 0.125), card) is first
+    state = snapshot.logical.mode_state
+    parameters = dict(state.parameters)
+    parameters["extruded_bubble_light_strength"] = float(parameters["extruded_bubble_light_strength"]) * 0.5 + 0.1
+    brighter = dataclasses.replace(snapshot, logical=dataclasses.replace(
+        snapshot.logical, mode_state=dataclasses.replace(state, parameters=parameters)))
+    assert values.settings(brighter, card) != first
+    assert values.settings(brighter, card) == values.settings_values(parameters,
+                                                                     values.card_geometry(snapshot.presentation))
+
+
+@pytest.mark.qt
+def test_the_settings_are_kept_until_a_parameter_they_read_changes(qt_app):
+    from rendering.native import extruded_bubble_values as values
+
+    _check_memo(values)
+
+
+@pytest.mark.qt
+def test_control_a_memo_keyed_by_every_parameter_misses_a_turned_camera(qt_app):
+    from rendering.native import extruded_bubble_values as values
+
+    whole = _mutated(values, ("        self._key, self._value = (tuple(reads.read.items()), rest), value",
+                              "        self._key, self._value = (tuple((n, parameters[n]) for n in parameters), rest),"
+                              " value"))
+    with pytest.raises(AssertionError):
+        _check_memo(whole)
+
+
+@pytest.mark.qt
+def test_control_a_memo_blind_to_the_parameters_keeps_stale_settings(qt_app):
+    from rendering.native import extruded_bubble_values as values
+
+    blind = _mutated(values, ("                if lookup.get(name, _ABSENT) != value:", "                if False:"))
+    with pytest.raises(AssertionError):
+        _check_memo(blind)
 
 
 def lens_shift_reaches(settings, snapshot, card_geometry, owner, monkeypatch) -> set:
@@ -251,7 +345,7 @@ def _admit(core, mutate=None):
                                    unread=program["unread"])
     shown = card_json(_ModeContent.shown_card(None, card, snapshot))
     blocks, facts = core.module.mode_blocks(json.dumps(dict(schema_table_entry(schema.SCHEMA))), declared, packs,
-                                            settings_json(values), schema.encode(snapshot.logical), shown,
+                                            settings_json(values), schema.SCHEMA.encode_drawn(snapshot), shown,
                                             tuple(int(v) for v in card["target_size"]))
     return blocks, json.loads(facts)
 
@@ -269,7 +363,7 @@ def test_the_built_core_admits_the_program_with_its_record_and_settings(qt_app):
 @pytest.mark.qt
 def test_control_a_setting_left_out_is_refused_unfilled(qt_app):
     def drop(program, values):
-        values.pop("shells_u_eye")
+        values.pop("shells_u_projection")
         return program, values
     with pytest.raises(ValueError, match="unfilled"):
         _admit(_core(), drop)

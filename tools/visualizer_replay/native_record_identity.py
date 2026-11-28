@@ -1470,21 +1470,21 @@ class IdentityMirror:
         if not drawn["blocks"]:
             return {"drawn": False}
         del dataclasses
-        return {"drawn": True, "record": self._reference_record(snapshot.logical), "logical": snapshot.logical,
+        return {"drawn": True, "record": self._reference_record(snapshot), "logical": snapshot.logical,
                 "revision": snapshot.logical_revision, **drawn}
 
-    def _reference_record(self, logical: Any) -> bytes:
+    def _reference_record(self, snapshot: Any) -> bytes:
         """The Python side's record. With a geometry arena (``reference_drift``, Extruded Bubble's), its drift fields
         are projected by a drift side of its own over the same arena: the route's projector has already taken newer
         frames than the drawn snapshot's, and a projector's serial never goes back."""
         drift = getattr(self, "reference_drift", None)
         if drift is None:
-            return self.comparator.schema.encode(logical)
+            return self.comparator.schema.encode_drawn(snapshot)
         from core.visualizer_engine import extruded_bubble_native_schema as ebs
 
         saved, ebs.DRIFT = ebs.DRIFT, drift
         try:
-            return self.comparator.schema.encode(logical)
+            return self.comparator.schema.encode_drawn(snapshot)
         finally:
             ebs.DRIFT = saved
 

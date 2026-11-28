@@ -254,6 +254,11 @@ class NativeSchema:
     def schema_id(self) -> int:
         return native_schema_id(self.mode_code, self.version)
 
+    def encode_drawn(self, snapshot: Any) -> bytes:
+        """The record of a drawn snapshot (``logical`` and ``presentation``): its logical frame's, unless the mode's
+        record is seen through the card (Extruded Bubble's camera pose)."""
+        return self.encode(snapshot.logical)
+
 
 _schemas: dict[int, NativeSchema] | None = None
 _runtime_ids: frozenset[int] = frozenset()

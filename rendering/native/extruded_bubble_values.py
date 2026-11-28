@@ -3,11 +3,13 @@ twelve programs draws with, as the Python renderer sets it (``QuickExtrudedBubbl
 ``_capture_probe`` and ``_draw_shafts``), split by what decides it:
 
 - ``state_values``: what follows the frame (the simulation's state: its populations, phases, followers, stream and
-  drift), the worker's record (``extruded_bubble_native_schema``), each member named for its program
+  drift, and the camera's pose: its axes, eye and the light it sees, which an orbit, a flight or Auto Rotate move every
+  frame), the route's record (``extruded_bubble_native_schema``), each member named for its program
   (``extruded_bubble_shaders.member_name``);
-- ``settings_values``: what the Settings and the card decide (the camera, the lens, the targets' sizes, the scene's
-  knobs and every member the renderer never sets, at its block's initial value), the route's settings, a member one
-  pass alone draws with scoped to it (``<member>@<pass>``: each cube face's view, each blur direction's step).
+- ``settings_values``: what the Settings and the card decide (the lens, the targets' sizes, the scene's knobs and
+  every member the renderer never sets, at its block's initial value), the route's settings, a member one pass alone
+  draws with scoped to it (``<member>@<pass>``: each cube face's view, each blur direction's step). They read no pose,
+  so a moving camera never changes them (N5.6: Auto Rotate re-packed every setting every frame).
 
 The Python renderer packs the last value each member was set to in its frame (``_Uniforms``), so each function here
 follows the renderer's order of sets, restricted to its side's members (``STATE_MEMBERS``). The arithmetic is the
@@ -16,6 +18,7 @@ renderer's own (its module's helpers are called, never copied).
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 from rendering.native.extruded_bubble_shaders import PROGRAMS, block_layout, member_name
@@ -23,24 +26,30 @@ from rendering.native.extruded_bubble_shaders import PROGRAMS, block_layout, mem
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
 _COMMON_STATE = frozenset({"uTime", "uSurfaceTravel", "uRays", "uFanReach", "uStreak", "uDustAlong", "uDustAcross"})
 _DRIFT = frozenset({"uChainDriftEnabled", "uSnowDriftOffset", "uSpeckDriftOffset"})
+#: The camera's pose as each program reads it (``_pose_values``): every scene program's axes, eye and light direction;
+#: the traced glass and the trails' view and the light on screen; the specks' view. The cube faces' views and the
+#: proxies' are their passes' own (scoped settings), never the pose.
+_POSE = frozenset({"uViewToWorld", "uEye", "uSunBelow"})
+_VIEW_POSE = _POSE | {"uWorldToView", "uSunScreen"}
 STATE_MEMBERS: dict[str, frozenset] = {
-    "backdrop": _COMMON_STATE,
-    "probe_backdrop": _COMMON_STATE,
-    "shafts": _COMMON_STATE | {"uFlicker", "uShimmer", "uParticleAtten", "uBlock0", "uBlock1", "uBlock2", "uBlock3"},
+    "backdrop": _COMMON_STATE | _POSE,
+    "probe_backdrop": _COMMON_STATE | (_POSE - {"uViewToWorld"}),
+    "shafts": _COMMON_STATE | _POSE | {"uFlicker", "uShimmer", "uParticleAtten", "uBlock0", "uBlock1", "uBlock2",
+                                       "uBlock3"},
     "blur": frozenset(),
-    "shells": _COMMON_STATE,
-    "clusters": _COMMON_STATE,
-    "beads": _COMMON_STATE | _DRIFT | {
+    "shells": _COMMON_STATE | _VIEW_POSE,
+    "clusters": _COMMON_STATE | _VIEW_POSE,
+    "beads": _COMMON_STATE | _VIEW_POSE | _DRIFT | {
         "uStreamAcross", "uStreamDepth", "uStreamWorld", "uSceneFaces", "uBeadCount", "uBeadSize", "uChainFill",
         "uChainActivity", "uSnowFill", "uFizzFill", "uBeadTravel", "uSnowDrift", "uSnowCount", "uFizzPer",
         "uWakeCount", "uTrailTime"},
-    "near": _COMMON_STATE,
-    "near_clusters": _COMMON_STATE,
-    "proxies": _COMMON_STATE,
-    "specks": _COMMON_STATE | _DRIFT | {
-        "uSpecks", "uSpeckBloom", "uParticleActivity", "uParticleRadiusShare", "uStreamWorld", "uStreamAcross",
-        "uSpeckTravel", "uSceneFaces"},
-    "trails": _COMMON_STATE | {"uTrailTime"},
+    "near": _COMMON_STATE | _VIEW_POSE,
+    "near_clusters": _COMMON_STATE | _VIEW_POSE,
+    "proxies": _COMMON_STATE | _POSE,
+    "specks": _COMMON_STATE | _POSE | _DRIFT | {
+        "uWorldToView", "uSpecks", "uSpeckBloom", "uParticleActivity", "uParticleRadiusShare", "uStreamWorld",
+        "uStreamAcross", "uSpeckTravel", "uSceneFaces"},
+    "trails": _COMMON_STATE | _VIEW_POSE | {"uTrailTime"},
 }
 #: The programs whose block takes a pass of its own per draw (the native passes' names).
 FACE_PASSES = tuple(f"probe_backdrop_f{face}" for face in range(6))
@@ -82,16 +91,88 @@ def _defaults(program: str) -> dict[str, Any]:
     return out
 
 
+# ------------------------------------------------------------------------------------------- the read-keyed memo
+
+_ABSENT = object()
+_LOOKUP: list = [None, None]
+
+
+def _by_name(parameters: Mapping) -> Mapping:
+    """``parameters`` for lookups by name in constant time (a ``FrozenFields`` scans its entries for each name), kept
+    for the frame's parameters (both memos and the record read them)."""
+    if isinstance(parameters, (dict, _Reads)):
+        return parameters
+    if _LOOKUP[0] is not parameters:
+        entries = getattr(parameters, "entries", None)
+        _LOOKUP[:] = [parameters, dict(entries) if isinstance(entries, tuple) else dict(parameters.items())]
+    return _LOOKUP[1]
+
+
+class _Reads(Mapping):
+    """A frame's parameters as a function reads them: each name it looks up is kept with what it found (iterating
+    keeps every name)."""
+
+    __slots__ = ("_parameters", "_lookup", "read")
+
+    def __init__(self, parameters: Mapping) -> None:
+        self._parameters = parameters
+        self._lookup = _by_name(parameters)
+        self.read: dict[str, Any] = {}
+
+    def __getitem__(self, name: str) -> Any:
+        value = self._lookup.get(name, _ABSENT)
+        self.read[name] = value
+        if value is _ABSENT:
+            raise KeyError(name)
+        return value
+
+    def __contains__(self, name: object) -> bool:
+        value = self._lookup.get(name, _ABSENT)
+        self.read[name] = value
+        return value is not _ABSENT
+
+    def __iter__(self):
+        for name in self._parameters:
+            self.read[name] = self._lookup.get(name, _ABSENT)
+        return iter(self._parameters)
+
+    def __len__(self) -> int:
+        return len(self._parameters)
+
+
+class _ReadMemo:
+    """``function(parameters, *rest)`` kept until a parameter it read, or ``rest``, changes: a frame's parameters
+    carry what moves every frame (the camera's pose, the floor follower), which a settings function never reads, so a
+    whole-mapping key missed every frame. Inside another memo's call the names this one read are read again through
+    the outer one's ``_Reads`` (its check does that), so the outer key holds them too."""
+
+    __slots__ = ("_function", "_key", "_value")
+
+    def __init__(self, function) -> None:
+        self._function = function
+        self._key: tuple | None = None
+        self._value: Any = None
+
+    def __call__(self, parameters: Mapping, *rest: Any) -> Any:
+        key = self._key
+        if key is not None and key[1] == rest:
+            lookup = _by_name(parameters)
+            for name, value in key[0]:
+                if lookup.get(name, _ABSENT) != value:
+                    break
+            else:
+                return self._value
+        reads = _Reads(parameters)
+        value = self._function(reads, *rest)
+        self._key, self._value = (tuple(reads.read.items()), rest), value
+        return value
+
+
 # ------------------------------------------------------------------------------------------------- the scene
 
-_SCENE_CACHE: list = [None, None]
-
-
-def _scene(parameters) -> dict:
+def _scene_of(parameters) -> dict:
     """The Settings-decided pieces both sides read (the renderer's ``scene_knobs`` and its stream path), once per
-    Settings change."""
-    if _SCENE_CACHE[0] is not None and _SCENE_CACHE[0] == parameters:
-        return _SCENE_CACHE[1]
+    Settings change (``_scene``)."""
     from core.settings.visualizer_paths import admit_path, world_point
     from rendering.gl_programs.extruded_bubble_scene import scene_knobs
     from rendering.gl_programs.scene3d import scene3d_detail
@@ -107,8 +188,10 @@ def _scene(parameters) -> dict:
         "detail": detail, "trails": trails, "trail_fizz": _FIZZ_PER_BUBBLE * detail.particles * trails,
         "scene_emission": 1 if parameter(parameters, "extruded_bubble_emission_geometry") == "SCENE" else 0,
     }
-    _SCENE_CACHE[:] = [parameters, scene]
     return scene
+
+
+_scene = _ReadMemo(_scene_of)
 
 
 def _deep(knobs: dict, eye) -> dict:
@@ -122,10 +205,28 @@ def _deep(knobs: dict, eye) -> dict:
 
 # ------------------------------------------------------------------------------------------------- the record
 
-def state_values(state: Any) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
+def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, dict]:
+    """The camera's pose members (the renderer's ``render``: ``parameter_camera`` at the card's aspect and aperture,
+    its deep light toward the emitter from the eye, the light on screen): what every scene program, the glass and
+    trails, and the specks read."""
+    from rendering.gl_programs.extruded_bubble_scene import light_on_screen, parameter_camera
+    from rendering.quick.visualizer.implementations.extruded_bubble import _floats
+
+    width, height = geometry["size"]
+    view_to_world, world_to_view, eye, _tan, projection = parameter_camera(parameters, width / height,
+                                                                           geometry["aperture"])
+    knobs = _deep(scene["knobs"], eye)
+    common = {"uViewToWorld": _floats(view_to_world), "uEye": _floats(eye), "uSunBelow": _floats(knobs["sun_below"])}
+    view = {**common, "uWorldToView": _floats(world_to_view),
+            "uSunScreen": light_on_screen(knobs["sun_below"], world_to_view, projection, (width, height))}
+    return common, view, {**common, "uWorldToView": _floats(world_to_view)}
+
+
+def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
     """The frame's state members by program, its counts (the draws' instances, the near layer's gate, each drift
     family's capacity, output offset, carry and groups) and its instance streams' float32 rows (each truncated to its
-    buffer's capacity, as ``_Instances.upload``)."""
+    buffer's capacity, as ``_Instances.upload``). ``geometry``: the drawn card's (``card_geometry``), which the
+    camera's pose is seen through (its aspect and aperture, the light's pixel on screen)."""
     import numpy as np
 
     from rendering.gl_programs.extruded_bubble_scene import (
@@ -197,11 +298,14 @@ def state_values(state: Any) -> tuple[dict[str, dict[str, Any]], dict[str, Any],
         "uParticleActivity": idle, "uParticleRadiusShare": 0.25 + 0.75 * idle, "uStreamWorld": stream,
         "uStreamAcross": across, "uSpeckTravel": eb._SPECK_CARRY * float(state.travel), "uSceneFaces": faces}
 
+    pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
     values: dict[str, dict[str, Any]] = {}
     for program in PROGRAMS:
         members = block_members(program)
-        mine = {} if program == "blur" else dict(common)
-        mine.update({"shafts": shafts, "beads": bead_values, "specks": speck_values,
+        mine = {} if program == "blur" else {**common, **pose}
+        if program in (*_GLASS, "trails"):
+            mine.update(view_pose)
+        mine.update({"shafts": shafts, "beads": bead_values, "specks": {**speck_pose, **speck_values},
                      "trails": {"uTrailTime": float(state.motion_phase)}}.get(program, {}))
         values[program] = {m: v for m, v in mine.items() if m in members and m in STATE_MEMBERS[program]}
 
@@ -248,7 +352,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     """The route's settings by name (``<program>_<member>``, ``<program>_<member>@<pass>``, the post steps' own)."""
     from rendering.quick.scene3d.defocus import DEFOCUS_TAPS
     from rendering.quick.scene3d.probe import scene3d_probe_face_rotation, scene3d_probe_projection
-    from rendering.gl_programs.extruded_bubble_scene import light_on_screen, parameter_camera
+    from rendering.gl_programs.extruded_bubble_scene import camera
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from widgets.spotify_visualizer.extruded_bubble_geometry import WORLD_CENTER, WORLD_HALF, WORLD_UNIT
@@ -258,8 +362,13 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     width, height = geometry["size"]
     aperture = geometry["aperture"]
     optical = eb._optical_height(parameters, aperture, width, height)
-    view_to_world, world_to_view, eye, tan, projection = parameter_camera(parameters, width / height, aperture)
-    knobs = _deep(scene["knobs"], eye)
+    # The lens alone (``parameter_camera``'s tangents and projection read no pose): the pose members below are the
+    # record's (``_pose_values``) and are left out of the settings, so the axes and eye here are placeholders.
+    view_to_world, world_to_view, tan, projection = camera(
+        0.0, 0.0, width / height, fov_y_degrees=float(parameter(parameters, "extruded_bubble_camera_fov")),
+        aperture_scale=aperture)
+    eye = (0.0, 0.0, 0.0)
+    knobs = scene["knobs"]
     probe_size = eb._PROBE_SIZE[scene["detail"].name]
     probe_levels = int(math.log2(probe_size)) + 1
     pixel = 2.0 * tan[1] / height
@@ -287,10 +396,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                    "uLightTravel": floats(knobs["scene_light"]["travel"]),
                    "uLightAxis": floats(knobs["scene_light"]["axis"]),
                    "uLightReach": floats(knobs["scene_light"]["reach"])})
-    sun_screen = light_on_screen(knobs["sun_below"], world_to_view, projection, (width, height))
-    view = {"uWorldToView": floats(world_to_view), "uEye": floats(eye), "uProjection": floats(projection),
-            "uPixel": pixel, "uPixelSize": pixel, "uFrameSize": (float(width), float(height)),
-            "uSunScreen": sun_screen, "uProbeLevels": float(probe_levels), "uLensShift": shift}
+    view = {"uProjection": floats(projection), "uPixel": pixel, "uPixelSize": pixel,
+            "uFrameSize": (float(width), float(height)), "uProbeLevels": float(probe_levels), "uLensShift": shift}
     near_coc, near_max = 22.0 * optical / 941.0, eb._near_spread(optical)
     for program in _GLASS:
         put(program, {**view, **eb._glass(knobs, program in ("near", "near_clusters")), "uNearCoc": near_coc,
@@ -305,7 +412,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                   "uStreamLanes": float(knobs.get("stream_lanes", 0.0)), "uTrailFizz": scene["trail_fizz"]})
     for program in ("trails", "beads"):
         put(program, {"uTrails": scene["trails"]})
-    put("specks", {"uWorldToView": floats(world_to_view), "uRowMajor": 0, "uProjection": floats(projection),
+    put("specks", {"uRowMajor": 0, "uProjection": floats(projection),
                    "uPixel": pixel, "uParticleLighting": 1.0, "uSpeckWarm": floats(knobs["speck_warm"]),
                    "uWorldCenter": WORLD_CENTER, "uWorldHalf": WORLD_HALF, "uWorldUnit": WORLD_UNIT,
                    "uParticleSpread": spread, "uSceneEmission": scene["scene_emission"],
@@ -362,23 +469,30 @@ def _plain(value: Any) -> Any:
     return tuple(_plain(v) for v in value)
 
 
-_SETTINGS_CACHE: list = [None, None]
+def _settings_of(parameters, geometry_key: tuple, _lens_shift: tuple) -> dict:
+    return settings_values(parameters, dict(geometry_key))
+
+
+_settings = _ReadMemo(_settings_of)
+_GEOMETRY: list = [None, None]
+
+
+def drawn_geometry(presentation: Any) -> dict:
+    """``card_geometry`` of the drawn card, kept while the presentation is the same (the route asks every frame:
+    its settings and its record)."""
+    if _GEOMETRY[0] is not presentation:
+        _GEOMETRY[:] = [presentation, card_geometry(presentation)]
+    return _GEOMETRY[1]
 
 
 def settings(snapshot: Any, card: dict) -> dict:
-    """The route's settings function (``GENERIC_MODE_SETTINGS``): computed once per Settings or card change."""
-    parameters = snapshot.logical.mode_state.parameters
-    geometry = card_geometry(snapshot.presentation)
+    """The route's settings function (``GENERIC_MODE_SETTINGS``): computed once per change of a parameter it reads,
+    the card or the lens shift (never per frame: a moving camera, the floor follower read none)."""
+    geometry = drawn_geometry(snapshot.presentation)
     from rendering.quick.visualizer.implementations.extruded_bubble import LENS_SHIFT
 
-    key = (parameters, tuple(sorted((k, v if not isinstance(v, tuple) else tuple(v)) for k, v in geometry.items())),
-           tuple(LENS_SHIFT))
-    if _SETTINGS_CACHE[0] is not None and _SETTINGS_CACHE[0] == key:
-        return _SETTINGS_CACHE[1]
-    values = settings_values(parameters, geometry)
-    _SETTINGS_CACHE[:] = [key, values]
-    return values
+    return _settings(snapshot.logical.mode_state.parameters, tuple(sorted(geometry.items())), tuple(LENS_SHIFT))
 
 
 __all__ = ["BLUR_PASSES", "FACE_PASSES", "PROXY_PASSES", "STATE_MEMBERS", "block_members", "card_geometry",
-           "settings", "settings_values", "state_fields", "state_values"]
+           "drawn_geometry", "settings", "settings_values", "state_fields", "state_values"]

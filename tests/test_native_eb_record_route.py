@@ -344,10 +344,11 @@ def test_control_a_key_without_its_capacity_is_seen(arena):
 def _check_kept_capacity(module):
     """A family kept at its last named key carries that key's capacity and carry (bounded by the new descriptor's,
     whose output region the draws read), so its compute never reads past the kept key's geometry."""
-    from rendering.native.extruded_bubble_values import state_values
+    from rendering.native.extruded_bubble_values import card_geometry, state_values
     from tests.test_extruded_bubble_renderer import _snapshot as preview
 
-    base = preview().logical.mode_state
+    shown = preview()
+    base, geometry = shown.logical.mode_state, card_geometry(shown.presentation)
     projector = module.DriftRecordProjector(9, 2, 3)
     refused = set()
 
@@ -356,7 +357,7 @@ def _check_kept_capacity(module):
         frame = replace(base, drift_families=drift.drift_families, drift_steps=drift.drift_steps,
                         drift_knots=drift.drift_knots)
         fields, _ = projector.project(frame, held=lambda key: key not in refused)
-        _values, counts, _streams = state_values(frame)
+        _values, counts, _streams = state_values(frame, geometry)
         return {**counts, **fields}                      # ``project(frame)``: the projector's fields over the counts
 
     def checked(values, name, descriptor):
