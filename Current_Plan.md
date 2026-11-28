@@ -1559,7 +1559,11 @@ the feature (D3D11 is not stated).
     - **Proof economy (lessons from Extruded Bubble, whose port took five agents and spent about 4 h on L runs that
       re-drew the frozen Python renderer at 16x real time, plus subset reruns after each C++ change):**
       1. All C++ the port needs is written before the first build, so there is one build plus at most one fix build.
-         Anything found later is listed and batched, never built one change at a time.
+         Anything found later is listed and batched, never built one change at a time. The build count never bends
+         the design: write only the C++ the port uses (no speculative primitives or "while we're here" additions),
+         fix a defect at its owner in the next build rather than working around it in Python, and leave no shim,
+         fallback or dual path. Code a change replaces is deleted in the same change. If the right fix needs another
+         build, it gets one.
       2. No L, P, T or C set runs until the module that merges is built. Before that, only GPU-free tests, the
          harness rounds of the touched C++, and a 30 s smoke of the mode (first differing frame and field).
       3. L reads the cached Python reference (the cache box must merge first); P reads `fast_proof/references`.
