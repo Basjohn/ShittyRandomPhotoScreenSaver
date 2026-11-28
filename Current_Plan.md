@@ -73,9 +73,9 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, afternoon):** Sonnet `afdd41cbae2c31521` resumed (N5.6 references redrawn and P on the
-    aae4c branch); Haiku High `a100d59dfcbb52c00` cheap slot (N5.6 15-run L set on the aae4c branch); lead runs fix 7's
-    native capture tests in `a753c`'s worktree with the c9b9f0a6 module. Entries below are history until the merges.
+  - **Now running (28 Nov, evening):** Opus Medium `af5486cc7ad7d5f0d` (own worktree, merges aae4c): N5.6 open code
+    (turned card, odd/padded targets, C, defocus 4K). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
+    Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
     `.claude/worktrees/agent-a7a8666a093ef7d48`, branch `worktree-agent-a7a8666a093ef7d48`, journal
     `<worktree>/.artifacts/handover/JOURNAL.md`, evidence `<worktree>/.artifacts/evidence/native_core/n5_6/`. Stops at
