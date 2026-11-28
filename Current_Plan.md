@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); Opus High `a995f4038ee28021d` (N5.5's two pre-port boxes: terrain judder, then the small repairs).
+  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB). Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -1358,18 +1358,14 @@ the feature (D3D11 is not stated).
   (4K acceptance, plan 01) may run.
 - [ ] N5.5 Neon Lake (N4.e, N4.k, instanced quads for its marks, its own analytic water reflection; its reaction
   and growth are uniform arrays).
-  - [ ] First, before any port reference is recorded (operator, 21 Nov): the terrain's sharp, block-like judder. On
-    Preset 1, terrain near the camera jumps up or down suddenly instead of moving smoothly. Likely visual, not design.
-    Root-cause on the Python side (where the height steps: the published field, its interpolation between frames, the
-    grid sampling), then smooth the motion there without smoothing the audio or deadening reactivity: the same peaks
-    and troughs, reached less sharply. Prove it with `neon_lake_music_response.py` before and after on a recorded take
-    (peak and trough heights kept, frame-to-frame height steps reduced) and a focused test with a control on the old
-    code; then the port's references are taken.
-  - [ ] Also before the references (lead, 28 Nov, operator: "Neon Lake's relatively small defects will be handled
-    before its port though I imagine?"): 1C.10 a's two repairs (the ungrown-grid dormancy fault, the paused Studio
-    preview's reaction), 1C.8's lost Water Lines 0 WebP (one render, review), and 1B.5's one far-land smallest-brush
-    render. They change what the port is measured against. 1C.10's features (Spire Glow, Vertex Trace, Islands) are
-    not defects: they are built on the native mode after the port, not in Python first and ported twice.
+  - Landed before the references (28 Nov, `a995f4038ee28021d`, merged `bc11fe55d`): the terrain judder (R-263: waves
+    were cut at 3.2 s with the ground roll still at 13 % under the camera; now they fade 3.2-3.8 s, cap 43; heavy1
+    Preset 1 largest step 0.0418 -> 0.0074, jumps 66 -> 0, peaks unchanged); the ungrown-grid dormancy (R-264: ungrown
+    grids draw programs built without the overlay, about 11 % less GPU); the paused Studio seek pinned by a test (not
+    reproduced at HEAD); Water Lines 0 WebP and the far-land smallest brush rendered and reviewed (evidence only).
+    Side notes, not gates: the ungrown programs' Vulkan conversion is unchecked (they convert with the basin sources at
+    the port); NVIDIA reports `uTerrainDelta` active in programs that never read it (probe `uTerrainOrigin`); the cost
+    probe miscounts aliases; far land at 6x shows a faint checker before any paint.
   - Reading (reference; Sonnet agent ac4e1a1c9d1ad93c4, 21 Nov, merged), as Waveform's and Extruded Bubble's readings: the
     record per frame and per Settings or card change, stream size rules, every pass with its targets and formats, how
     it turns, its clear; then what the port needs that the ABI 29 core lacks beyond the Waveform and Extruded Bubble
