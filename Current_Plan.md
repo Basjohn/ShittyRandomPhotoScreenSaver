@@ -163,7 +163,12 @@ Continue the native sequence below with the repaired timing receipts. The report
       lower fidelity: no more redraws or reruns for them. Vulkan is the target and its visual differences may be an
       uplift. P below only checks that the derivative fix lost no fidelity. If the speckle ever needs work, it gets one
       targeted box with its own narrow proof, never a full rerun.
-    - [ ] Redraw the references and rerun P (human_heavy1 60 s, 8 s smoke) on the aae4c branch (Sonnet afdd4, resumed).
+    - [x] P DONE 28 Nov (afdd4, branch at `e1370f4c5`, 6 of 12 references redrawn, then stopped by the acceptance):
+      human_heavy1 60 s fails rule (a) as before (5,294 of 5,313 frames, the accepted speckle class); the derivative fix
+      moved nothing measurable; 8 s smoke display and b runs pixel-identical to before, overscan runs noise. **No fidelity
+      loss** (agent and lead, frame 549 full card side by side): same light, geometry and detail; the 254-level pixel is
+      a dark purple speck on the Python frame (top-right bubble rim) that native does not draw. Evidence
+      `<worktree>/.artifacts/evidence/native_core/n5_6/20261128_aae4c_p_hh1_60s/` and `_smoke_hh1_8s/`.
     - [x] L set DONE 28 Nov (Haiku `a100d59dfcbb52c00`, branch `worktree-agent-a100d59dfcbb52c00` merges aae4c): all 15
       IDENTICAL, 0 mismatching frames (396-1074 s each); evidence `<worktree>/.artifacts/evidence/native_core/n5_6/20261128_l_*`.
     - [x] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
