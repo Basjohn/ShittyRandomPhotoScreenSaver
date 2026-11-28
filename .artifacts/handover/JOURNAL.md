@@ -13,4 +13,12 @@ After build: `timeout 600 <venv python> tests/native_gl_warm_child.py release/na
 Gap dig (D1 sessions on f15eb25c): both OpenGL gaps are GUI-thread silences (native run ticks stop 75 ms / 321 ms,
 render thread idle waiting); no GC, prefetch, usage sample, slow UI callback or settings write in them. Vulkan
 Disintegrate alone under the same load: 4 runs clean. e396092d3 lets a session capture GUI stall stacks.
+Feed commit hunt: the 251 ms OpenGL gap was the GUI building feed delegates in `replace_rows`, called from
+`commitPendingContent` at the body fade's opacity zero. It was not OpenGL-specific; the Vulkan session simply had
+no commit in a run. Every story built full content in both the List and Grid Repeaters.
+- Fix: content Loaders admit only rows inside the active view's capacity, with a negative-control test
+  (R-261). The sampler is no longer signalled per wake while watching, and the session rests it at a run's end,
+  which removed the 12 false run-end ~45 ms stalls.
+- After-session: `tools/baselines/preflip/n52h_feedcommit_after_opengl.md`, untracked. Max run gap 37.4 ms,
+  164 fps with the hook on, 1 stall of 49.8 ms. A game (enshrouded) and another agent's pytest were running.
 (The previous agent's journal is in git history of this file.)
