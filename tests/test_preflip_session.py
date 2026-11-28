@@ -271,6 +271,50 @@ def test_the_next_name_is_written_at_the_runs_end_never_inside_its_first_frame(t
     assert engine.settings_manager.writes == writes + 1
 
 
+def test_an_admitted_stall_sampler_is_woken_by_each_native_run_tick_and_nothing_is_patched_without_it():
+    """A transition session has no Visualizer wakes, so ``--gui-stall-stacks`` saw nothing of a GUI stall inside a run
+    (28 Nov 305 ms Volumetric Dissolve gap); the native layer's per-frame GUI tick wakes it instead."""
+    wakes, ticks = [], []
+
+    class Layer:
+        def tick(self):
+            ticks.append(len(wakes))
+
+    sampler = SimpleNamespace(note_wake=lambda: wakes.append(True))
+    session.TransitionSessionDriver._install_stall_wakes(Layer, setattr, sampler)
+    Layer().tick()
+    Layer().tick()
+    assert wakes == [True, True] and ticks == [1, 2]                     # woken before each tick runs
+
+    class Untouched:
+        def tick(self):
+            return None
+
+    original = Untouched.tick
+    session.TransitionSessionDriver._install_stall_wakes(Untouched, setattr, argv=["main.py", "/s"])
+    assert Untouched.tick is original                                   # not admitted: nothing patched
+
+    # Admitted in argv, the sampler is made later (main starts the frame trace after the install): found at a tick.
+    import core.performance.frame_trace as frame_trace
+
+    class Later:
+        def tick(self):
+            return None
+
+    session.TransitionSessionDriver._install_stall_wakes(Later, setattr, argv=["main.py", "--gui-stall-stacks"])
+    late = []
+    original_current = frame_trace.current_gui_stall_sampler
+    frame_trace.current_gui_stall_sampler = lambda: None
+    try:
+        Later().tick()                                                  # before the sampler exists: no wake, no error
+        frame_trace.current_gui_stall_sampler = lambda: SimpleNamespace(note_wake=lambda: late.append(True))
+        Later().tick()
+        Later().tick()
+    finally:
+        frame_trace.current_gui_stall_sampler = original_current
+    assert late == [True, True]
+
+
 def test_the_next_name_is_the_type_before_the_idle_warm_up_so_it_warms_the_next_row(tmp_path):
     """The display manager's idle warm-up after a run resolves the next run from ``transitions.type``; written only at
     the next image change's seam, it warmed the previous row's transition (28 Nov cold OpenGL session). Control: the

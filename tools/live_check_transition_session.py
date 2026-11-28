@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import statistics
+import sys
 import time
 from pathlib import Path
 
@@ -90,7 +91,7 @@ class TransitionSessionDriver:
         self._engine = None                        # the seam's engine: the next name is written as a run ends
         self._write_at_end = False                 # a named run started: its end writes the next name
 
-    def install(self, *, engine_class=None, scene_class=None, patch=setattr) -> None:
+    def install(self, *, engine_class=None, scene_class=None, layer_class=None, patch=setattr) -> None:
         if engine_class is None:
             from engine.screensaver_engine import ScreensaverEngine as engine_class
         if scene_class is None:
@@ -113,6 +114,31 @@ class TransitionSessionDriver:
 
         patch(engine_class, "_prepare_random_transition_if_needed", prepared)
         patch(scene_class, "set_transition_run", recorded_run)
+        self._install_stall_wakes(layer_class, patch)
+
+    @staticmethod
+    def _install_stall_wakes(layer_class, patch, sampler=None, argv=None) -> None:
+        """With ``--gui-stall-stacks`` in the saver's argv (its GuiStallSampler, made when main starts the frame trace,
+        after this install): each native run's GUI tick (the window's afterAnimating, once per frame) is a wake, so a
+        GUI silence inside a run writes every thread's Python stack. The sampler's own wakes are the Visualizer's,
+        which a transition session never has. Nothing is patched without the admission."""
+        from core.performance import frame_trace
+
+        if sampler is None and not frame_trace.gui_stall_stacks_requested(sys.argv if argv is None else argv):
+            return
+        if layer_class is None:
+            from rendering.quick.render.native_background import NativeBackgroundLayer as layer_class
+        tick = layer_class.tick
+        found = [sampler]
+
+        def woken_tick(layer, *args, **kwargs):
+            if found[0] is None:
+                found[0] = frame_trace.current_gui_stall_sampler()
+            if found[0] is not None:
+                found[0].note_wake()
+            return tick(layer, *args, **kwargs)
+
+        patch(layer_class, "tick", woken_tick)
 
     def advance(self, engine) -> str:
         """Write the next name into ``transitions.type`` (the seam reads it right after) and record the call."""
