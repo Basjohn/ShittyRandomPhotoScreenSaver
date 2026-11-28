@@ -51,10 +51,15 @@ VALUES = {"u_ss_colour": [0.85, 0.55, 0.3, 1.0], "u_ss_edge": 0.82, "u_ss_emissi
 #: The composite's judgement (all four channels): exact outside the reference's translucent pixels (alpha strictly
 #: between 0 and 255: the band and the hole's soft edge, where the premultiplied colour and the added light round
 #: once in each renderer), one level on them. The emulation (the core's text in Python's GL context, 2026-11-29)
-#: measured 0 differing pixels on every case. Provisional for the native rules until the build's measured worst is
-#: recorded (then the measured worst x 1.5, with its reason).
+#: measured 0 differing pixels on every case. Measured on the built module (ABI 48 from 69baa2d5, 29 Nov 2026, this
+#: machine's NVIDIA driver, Vulkan validation on; evidence native_core/n3_4/20261129_n55_shafts): rule (a) one pixel
+#: one level off, on Python's translucent band (inside the mask), nothing outside it; rule (b) one opaque pixel one
+#: level off in the bloom spot (green 195 against 194: the two drivers' compilers rounding a value within float error
+#: of a half level, the bloom cases only), so rule (b) admits that scatter at the measured worst x 1.5 (2 pixels,
+#: no tie) and rule (a) none.
 FRAME_RULE_LEVEL = 1
 FRAME_RULE_TIES = 0
+FRAME_RULE_SCATTER = {"a": 0, "b": 2}
 
 # ------------------------------------------------------------------------------------------------------- the shaders
 
@@ -500,16 +505,27 @@ def reference_case(case: Case, *, controls=CONTROLS) -> dict:
 # ------------------------------------------------------------------------------------------------------- judgement
 
 
-def judge(candidate: dict, reference: dict) -> dict:
-    """``FRAME_RULE``: exact outside the reference's translucent pixels, one level on them."""
+def judge(candidate: dict, reference: dict, *, python: dict | None = None, scatter: int = 0) -> dict:
+    """``FRAME_RULE``: exact outside Python's translucent pixels, one level on them.
+
+    ``python`` (the native rules): Python's frame, whose alpha (a target cleared to zero) names the translucent
+    pixels, and only the colour channels are compared: a native frame is the hidden host's opaque surface read back
+    (its alpha 255 everywhere, as every post-stage parity case judges ``_rgb``). Without it (the emulation, both
+    frames read from targets cleared to zero) all four channels are compared and the reference's alpha is the mask."""
     from tools import pixel_tolerance as pt
 
-    rule = pt.Tolerance("n55 shafts composite", masked_level=FRAME_RULE_LEVEL, tie_pixels=FRAME_RULE_TIES)
-    mask = pt.translucent_by_alpha(reference["array"])
-    result = pt.judge(candidate["array"], reference["array"], rule, mask=mask)
+    rule = pt.Tolerance("n55 shafts composite", masked_level=FRAME_RULE_LEVEL, tie_pixels=FRAME_RULE_TIES,
+                        scatter_pixels=scatter)
+    a, b = candidate["array"], reference["array"]
+    if python is not None:
+        mask = pt.translucent_by_alpha(python["array"])
+        a, b = a[..., :3], b[..., :3]
+    else:
+        mask = pt.translucent_by_alpha(b)
+    result = pt.judge(a, b, rule, mask=mask)
     import numpy as np
 
-    delta = np.abs(candidate["array"].astype(np.int32) - reference["array"].astype(np.int32)).max(axis=2)
+    delta = np.abs(a.astype(np.int32) - b.astype(np.int32)).max(axis=2)
     result["differing_pixels"] = int((delta > 0).sum())
     result["max_level"] = int(delta.max()) if delta.size else 0
     return result
@@ -644,15 +660,17 @@ def cross_compare(out: Path, apis) -> dict:
             if case.name not in opengl or case.name not in reference:
                 result["failed"].append(f"rule a: {case.name} missing")
             else:
-                verdict = judge(opengl[case.name]["native"], reference[case.name]["python"])
+                verdict = judge(opengl[case.name]["native"], reference[case.name]["python"],
+                                python=reference[case.name]["python"], scatter=FRAME_RULE_SCATTER["a"])
                 result["rule_a"][case.name] = {k: verdict.get(k) for k in ("pass", "differing_pixels", "max_level")}
                 if not verdict["pass"]:
                     result["failed"].append(f"rule a: {case.name} ({verdict['reasons']})")
         if "vulkan" in apis and "opengl" in apis:
-            if case.name not in vulkan or case.name not in opengl:
+            if case.name not in vulkan or case.name not in opengl or case.name not in reference:
                 result["failed"].append(f"rule b: {case.name} missing")
             else:
-                verdict = judge(vulkan[case.name]["native"], opengl[case.name]["native"])
+                verdict = judge(vulkan[case.name]["native"], opengl[case.name]["native"],
+                                python=reference[case.name]["python"], scatter=FRAME_RULE_SCATTER["b"])
                 result["rule_b"][case.name] = {k: verdict.get(k) for k in ("pass", "differing_pixels", "max_level")}
                 if not verdict["pass"]:
                     result["failed"].append(f"rule b: {case.name} ({verdict['reasons']})")

@@ -195,8 +195,11 @@ def test_the_classification_and_the_ulp_bound():
     assert got["curved"].tolist() == [True, False, False, False]
     a = np.array([0.5, 1e-30, 0.25], np.float32)
     near = np.nextafter(a, np.float32(1.0)).astype(np.float32)
-    assert ft.within_bound(a, near)
-    assert ft.within_bound(np.float32([1e-30]), np.float32([3e-30]))            # tiny: the absolute floor
+    assert ft.within_bound(a, near, bound=1)
+    assert ft.within_bound(np.float32([1e-30]), np.float32([3e-30]), bound=1)   # tiny: the absolute floor
+    # The measured bound (exact on this machine): one ulp already leaves it, the same bits stay inside.
+    assert ft.within_bound(a, a.copy())
+    assert ft.within_bound(a, near) == (ft.FILTER_ULP_BOUND >= 1)
     # Negative controls: a NaN, a value 1/256 away (an 8-bit weight's step) and a shape change never pass.
     assert not ft.within_bound(np.float32([0.5]), np.float32([np.nan]))
     assert not ft.within_bound(np.float32([0.5]), np.float32([0.5 + 1.0 / 256]))
@@ -480,6 +483,29 @@ def test_the_harness_std140_packing_matches_the_block_layout():
         assert struct.unpack_from("<f", sc.pack_block(text, "SceneComposite", {"u_scene_rows_up": 1.0}), 76) != (1.0,)
     finally:
         sc._STD140.update(loose)
+
+
+def test_the_native_judgement_reads_python_s_alpha_and_the_colour_channels():
+    import numpy as np
+
+    import shafts_composite_check as sc
+
+    python = np.zeros((8, 8, 4), np.uint8)
+    python[:, :4] = (60, 40, 20, 255)                     # opaque content
+    python[:, 4:6] = (30, 20, 10, 127)                    # translucent band
+    native = python.copy()
+    native[..., 3] = 255                                  # the hidden host's opaque surface
+    entry = lambda a: {"array": a}                        # noqa: E731
+    assert sc.judge(entry(native), entry(python), python=entry(python))["pass"]
+    # Control: the four channels against Python's alpha (the first built run's false failure) never pass.
+    assert not sc.judge(entry(native), entry(python))["pass"]
+    # One level inside the band is the explained class; one opaque pixel one level off is scatter only.
+    band, opaque = native.copy(), native.copy()
+    band[0, 4, 1] += 1
+    opaque[0, 0, 1] += 1
+    assert sc.judge(entry(band), entry(python), python=entry(python))["pass"]
+    assert not sc.judge(entry(opaque), entry(python), python=entry(python), scatter=sc.FRAME_RULE_SCATTER["a"])["pass"]
+    assert sc.judge(entry(opaque), entry(native), python=entry(python), scatter=sc.FRAME_RULE_SCATTER["b"])["pass"]
 
 
 def test_the_harness_programs_declare_every_case(tmp_path):
