@@ -195,7 +195,16 @@ Continue the native sequence below with the repaired timing receipts. The report
       1440p 9.54/10.38 GL, 9.22/10.26 VK; 4K 17.23/20.28 GL, 18.43/20.45 VK. Defocus cap at 4K: margin 5 levels at
       aperture 1, 4 at ~0.5. C++ `b3412ebe1` (GPU timer 32 -> 256 units, tooling only, nothing at rest) rides the
       next build batch; per-pass split is not on the critical path.
-    - [ ] Side defect (af5486, 28 Nov): `test_visualizer_owner_render_parity.py::test_judging_never_holds_the_owners_
+    - [ ] **BLOCKER (af5486 T, 28 Nov): native EB is 7 fps live** on Vulkan (D1, preset 1, anything_mixed2, --load
+      none, card not expanded): frame gap median/p90 149/223 ms, render 66/73 ms, 100 % late, usage collect_ms 230
+      (8x). Python route OpenGL: 82 fps, gap 11.7/15.0, 0.2 % late. Waveform native Vulkan control is normal (49 fps),
+      offline C is ~18 ms at 4K, so the stall is in EB's live route. Counters: ~1.36 ms CPU per mesh-buffer record,
+      48 scene cube level copies per frame, 198 backdrop builds; compute_geometry_holds 9 of 5,508. Attribution: af5486.
+      Native OpenGL T not yet run.
+    - Stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn corr 0.91 -> 0.73,
+      older 0.81 -> 0.71), likely `76babf089` (authored stream speed range, after the archive). Not chased unless
+      the operator sees it.
+    - [x] Side defect fixed in `19d0adce0` (af5486, 28 Nov): `test_visualizer_owner_render_parity.py::test_judging_never_holds_the_owners_
       frame_loop_past_its_wall_clock_deadline` fails `549 < 549`; its partner mode is now native EB, so the route never
       unbinds at the switch (likely from aae4c's registration). Fix or re-pick the partner before the N5.6 merge.
     - [ ] Open code (fresh Opus Medium when fix 7 frees its slot): the turned-card run (harness and native player
