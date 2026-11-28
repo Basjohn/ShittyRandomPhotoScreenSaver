@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, evening):** Opus Medium `a753cf2202b0e8cde`: cold-cache GL warmer attribution.
+  - **Now running (28 Nov, evening):** Opus Medium audit `a8e72815e19cb4265` (fix 7, read-only). a753c done (over 200k).
     af5486 done (open code; idle, holds N5.6 context). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
@@ -401,7 +401,8 @@ Continue the native sequence below with the repaired timing receipts. The report
         The cold-only stall has no Qt cache write and does not repeat: most likely the driver's own first-use shader
         cache, paid once per machine or driver update. **Lead decision:** the warmer stands; the driver first-use cost
         is backlog (warmer draws once per pipeline with matching state would cover it; needs a cleared driver cache to
-        prove). Next: the 5 Vulkan hitch rows once on `2c39bf62` (lead, after af5486's D1 runs), then the merge.
+        prove). Vulkan hitch rows on `2c39bf62`: 5/5 pass (first 16.9-25.2 ms; baseline `n52h_switch_builtins_vulkan`).
+        Fix 7 audit (Opus Medium `a8e72815e19cb4265`, read-only, 28 Nov) running; then merge.
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
