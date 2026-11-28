@@ -73,8 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus Medium `aeb9f5486b818ab31` (N5.6 open
-    code: defocus cap margin, odd targets, turned card; C waits for the lead's go); Opus High `a995f4038ee28021d` (N5.5's two pre-port boxes: terrain judder, then the small repairs).
+  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus High `a995f4038ee28021d` (N5.5's two pre-port boxes: terrain judder, then the small repairs).
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -237,7 +236,9 @@ Continue the native sequence below with the repaired timing receipts. The report
     - [x] Side defect fixed in `19d0adce0` (af5486, 28 Nov): `test_visualizer_owner_render_parity.py::test_judging_never_holds_the_owners_
       frame_loop_past_its_wall_clock_deadline` fails `549 < 549`; its partner mode is now native EB, so the route never
       unbinds at the switch (likely from aae4c's registration). Fix or re-pick the partner before the N5.6 merge.
-    - [ ] Open code (fresh Opus Medium when fix 7 frees its slot): the turned-card run (harness and native player
+    - Open code: done by af5486 (see above; defocus cap `5396351bb`, turned card `6832605a2`/`d5822db14`/`9e5253b2d`,
+      odd targets `76caa0757`, C round recorded); re-checked 28 Nov by `aeb9f5486b818ab31`. History below:
+      the turned-card run (harness and native player
       need card rotation), odd and padded targets beyond the lens-shift run, C's 1440p/4K deliveries and cost round,
       and the defocus cap margin on a real 4K expanded card (the `5396351bb` proof used 1920 x 1080).
        Before the fix: On a 30 s delivery, 2,576 of 2,586 frames differ across two
