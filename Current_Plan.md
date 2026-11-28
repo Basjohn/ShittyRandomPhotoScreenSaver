@@ -1556,23 +1556,8 @@ the feature (D3D11 is not stated).
   - [ ] **The port** (lead, 29 Nov; one Opus High agent, fresh; **ABI 49 reserved** if the C++ grows). Agents never
     build: when C++ is written, stop at "ready for build"; the lead builds and resumes (or a successor past ~200k).
     Lower strictness applies (line above). Audit at merge: Opus Medium, High if core lifetime or concurrency changes.
-    - **Proof economy (lessons from Extruded Bubble, whose port took five agents and spent about 4 h on L runs that
-      re-drew the frozen Python renderer at 16x real time, plus subset reruns after each C++ change):**
-      1. All C++ the port needs is written before the first build, so there is one build plus at most one fix build.
-         Anything found later is listed and batched, never built one change at a time. The build count never bends
-         the design: write only the C++ the port uses (no speculative primitives or "while we're here" additions),
-         fix a defect at its owner in the next build rather than working around it in Python, and leave no shim,
-         fallback or dual path. Code a change replaces is deleted in the same change. If the right fix needs another
-         build, it gets one.
-      2. No L, P, T or C set runs until the module that merges is built. Before that, only GPU-free tests, the
-         harness rounds of the touched C++, and a 30 s smoke of the mode (first differing frame and field).
-      3. L reads the cached Python reference (the cache box must merge first); P reads `fast_proof/references`.
-         Nothing re-renders Python unless a frame mismatches, to name the field.
-      4. Each set runs once. A fix reruns only the runs it can change, plus one other run as a control.
-      5. Debug with the 30 s smoke and the per-frame diff, never a long take.
-      6. Before L, the agent reports the set it will run (runs and minutes); the lead approves it in one message.
-      7. One agent carries the port as far as its context allows. At about 200k it writes the journal so a successor
-         can resume without re-reading.
+    - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port" (one build, no design bent by it,
+      sets once on the merging module, cached references, the lead approves the L set).
     - [ ] Worker record and settings: the per-frame terms the reading lists (events, mid-band mean, beat pulse, music
       drive, terrain-floor eye, body placement and orbit, beat-star cells, shaft and halo light, cloud and nebula time,
       scroll, swell and wave terms, reaction-off flag) published by the worker, Python's renderer as the producer to
@@ -1594,6 +1579,7 @@ the feature (D3D11 is not stated).
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
   shadows; neither uses bloom; no compute).
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
+  - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port".
   - Reading (reference; Sonnet agent a32125875bef33af0, 21 Nov, merged), one reading per mode as the Waveform,
     Extruded Bubble and Neon Lake readings: the record, meshes and streams, every pass with its targets and formats, how
     each turns, the clear; then what each port needs that the ABI 29 core lacks beyond the earlier boxes (one C++ box

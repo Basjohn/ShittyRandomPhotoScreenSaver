@@ -286,6 +286,25 @@ mostly to prove primitives and features, and all three have room to improve, so 
 - Lower strictness never excuses incomplete, broken or half-built work: every feature, setting, turn, teardown and
   timing requirement still holds in full.
 
+**Proof economy for a mode port** (lead, 29 Nov, from Extruded Bubble's port: five agents, about 4 h of L runs that
+re-drew the frozen Python renderer at 16x real time, and subset reruns after each C++ change). Every port follows it:
+
+1. All the C++ the port needs is written before the first build, so there is one build plus at most one fix build.
+   Anything found later is listed and batched, never built one change at a time.
+2. **The build count never bends the design.** Write only the C++ the port uses: no speculative primitives and no
+   "while we're here" additions. Fix a defect at its owner in the next build, never by a Python workaround. Leave no
+   shim, fallback or dual path; code a change replaces is deleted in the same change. If the right fix needs another
+   build, it gets one, and the report says so.
+3. No L, P, T or C set runs until the module that merges is built. Before that, only GPU-free tests, the harness
+   rounds of the touched C++, and a 30 s smoke of the mode (first differing frame and field).
+4. L reads the cached Python reference; P reads `fast_proof/references`. Python is re-rendered only at a mismatching
+   frame, to name the field.
+5. Each set runs once. A fix reruns only the runs it can change, plus one other as a control.
+6. Debug with the 30 s smoke and the per-frame diff, never a long take.
+7. Before L, the agent reports the set it will run (runs and minutes), and the lead approves it in one message.
+8. One agent carries the port as far as its context allows. At about 200k it writes the journal so a successor
+   can resume without re-reading.
+
 A mode port's brief names this guide plus the playbook. Its plan box lists its four layers' commands and states its
 warm-up length before dispatch.
 
