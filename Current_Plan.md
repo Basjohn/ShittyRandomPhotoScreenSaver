@@ -73,7 +73,9 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** none. N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
+  - **Now running (28 Nov, night):** Opus Medium `abbf419e5f1bcc35e` (N5.2h open boxes: backdrop vs blit, reference
+    cache, deletion); Opus High `a995f4038ee28021d` (N5.5's two pre-port boxes: terrain judder, then the small repairs).
+    Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
