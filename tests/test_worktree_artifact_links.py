@@ -101,6 +101,25 @@ def test_a_junction_target_outside_the_scratch_drive_is_refused(tmp_path):
     owner.link_worktree_artifacts(worktree, drive)
 
 
+def test_a_junction_another_process_made_first_stands(tmp_path):
+    """Two first runs race (both saw the folder missing): the loser's mklink fails on the winner's junction to the
+    same target, which is accepted; a link to another target is still an error."""
+    main, worktree, drive = _fake_worktree(tmp_path)
+    owner = _load_owner_from(worktree)
+    target = drive / "worktrees" / "agent" / "webp"
+    target.mkdir(parents=True)
+    (worktree / ".artifacts").mkdir()
+    link = worktree / ".artifacts" / "webp"
+    assert _junction(link, target)                       # the other process won
+    owner.make_junction(link, target)                    # the loser: no error
+    assert owner._norm(owner.junction_target(link)) == owner._norm(target)
+    # control: an existing junction to a different target is still refused
+    other = drive / "other"
+    other.mkdir()
+    with pytest.raises(owner.ArtifactPathError):
+        owner.make_junction(link, other)
+
+
 def test_retire_copies_the_keep_group_through_junctions_then_the_drive_targets_can_go(tmp_path):
     main, worktree, drive = _fake_worktree(tmp_path)
     owner = _load_owner_from(worktree)
