@@ -73,8 +73,9 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, evening):** Opus Medium `a9c5899cd6a518b91` (fix 7 audit fixes); Opus Medium `abb1b3e88f06da86e` (N5.6 audit fixes). a753c, af5486 done (over 200k).
-    af5486 done (open code; idle, holds N5.6 context). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
+  - **Now running (28 Nov, late):** Opus Medium `a9c5899cd6a518b91` merges main (N5.6) into the switch branch
+    (feeds fix `3fa9bb0d1`, sampler `5ee249a91`; its feed bug entry becomes R-262). Lead builds the merged tip.
+    N5.6 merged to main `464a55485` (module ddc78d2a); abb1b, af5486 and the earlier N5.6 worktrees await retirement.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
     `.claude/worktrees/agent-a7a8666a093ef7d48`, branch `worktree-agent-a7a8666a093ef7d48`, journal
@@ -222,7 +223,10 @@ Continue the native sequence below with the repaired timing receipts. The report
       Fixing on abb1b: R-261 renumber, untrack JOURNAL.md, per-geometry settings memo (two displays thrash it),
       in-process arena close vs GUI reader race, the flake's missing commit wait and loose control; cheap lows (bank
       sizing ~41 MB per arena, `m_hasSettings` reset paths, drift fade on a failed key, listener thread vs ThreadManager).
-      **Merge order:** switch branch first; then N5.6 on top: resolve `abi.h` at 47 keeping both notes, hand-merge
+      **Merged** to main `464a55485` (lead, 28 Nov; 150 focused tests pass, module ddc78d2a). The order flipped:
+      N5.6 went first while the switch waited on the GL gap fix; the switch merges main with the conflicts below.
+      Deferred lows: Backlog "N5.6 audit lows".
+      Former merge order: switch branch first; then N5.6 on top: resolve `abi.h` at 47 keeping both notes, hand-merge
       `tests/test_native_scene_targets.py:331`, both rows in `Docs/Historical_Bugs.md`, append both in
       `tests/test_native_post_stages.py:428`, `rendering/quick/bootstrap.py` ~484; one GitHub build of the merged
       tip; rerun the switch's multisample-sampler source scan on it.
@@ -4273,6 +4277,11 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
   in the Studio.
 
 ## Backlog (parked text moved out of section 1 on 21 Nov; agents are not briefed on this section; the lead promotes an item back by plan box)
+
+- [ ] N5.6 audit lows (28 Nov, deferred at the merge): per-family bank sizes (about 41 MB per arena today; needs a new
+  `native/core/src/geometry_arena.h` layout); release the arena on the worker path while EB isn't the active mode;
+  fade the drift out on a failed compute key instead of holding it; name `core/threading/listener_threads.py` as a
+  sanctioned ThreadManager exception in the threading guardrail, or fold it into ThreadManager.
 
 ### Bubble conditional optimisation gate (moved verbatim from N5.1 Bubble; the plan box keeps a pointer)
 
