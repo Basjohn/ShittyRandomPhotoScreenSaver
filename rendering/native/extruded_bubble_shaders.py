@@ -25,6 +25,7 @@ folder's own files, which these never are). Variants the core needs and OpenGL d
 """
 from __future__ import annotations
 
+import functools
 import re
 
 _VERSION = "#version 460 core\n"
@@ -59,6 +60,7 @@ TRANSPARENT = ("shells", "clusters", "beads", "trails")
 CUBE = ("probe_backdrop", "proxies")
 
 
+@functools.cache          # N5.6: the route's settings name ~900 members a frame under Auto Rotate
 def member_name(program: str, member: str) -> str:
     """A block member's name in a program's native text, the record or settings field that fills it: its program's
     prefix in the core's field-name form, lower case words joined by ``_`` (``member_name("shells", "uTime")`` ->

@@ -2,6 +2,17 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (af548, 7): native EB 7 fps attributed. --profile-cpu live run (live_check/20261128_t_native_vulkan_profile):
+  40.5 of 65.7 s of the GUI thread in _srpss_native_core.composite_mode_settings, 863 calls, 47 ms each, GIL held.
+  The operator's preset has Auto Rotate, so the camera settings change every frame (trace: sent_bits 2 on 1144 of
+  1145 syncs) and every frame re-admits 937 settings. ModeProgram::check/packSettings look each name up in every pass
+  by a linear member scan (38 passes, 1776 members): GPU-free mode_blocks (check + pack) times 80 ms a call offline
+  (scratch/af548/blocks_cost.py over a native_record_identity run). The render thread's 66 ms is the GIL wait
+  (its trace and afterRendering slots). Frame trace: GUI commit->present 73 ms; render before_rendering->render_pass
+  67 ms. C++: BlockLayout name->index hash (member(), BlockValues::set), the check's field names hashed once,
+  setSettings skips admit for unchanged settings. READY FOR BUILD. Python: member_name memoised (3.7 s of the 65 s).
+  Native OpenGL T is not possible: the native route is Vulkan only (bootstrap.native_visualizer_route_wanted).
+
 - 28 Nov (af548, 6): T on Display 1 (90 s, --load none, anything_mixed2, operator preset, live_check/20261128_t_*):
   Python route (OpenGL) 82.1 fps, swap 11.66/14.97 ms, render 10.14/12.81, late 0.2 %, usage collect 28.45/36.81.
   Native route (Vulkan) GROSS: 7.0 fps, swap 149.4/223.4, render 65.75/72.58, late 100 %, usage collect 230/235,

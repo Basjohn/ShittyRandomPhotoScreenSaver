@@ -3892,6 +3892,10 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
         }
     }
     if (settings) {
+        // N5.6: the record's field names once, not a scan of them for every setting (937 under Extruded Bubble).
+        QHash<QByteArray, bool> fieldNames;
+        for (quint32 i = 0; schema && i < schema->fieldCount; ++i)
+            fieldNames.insert(QByteArray(schema->fields[i].name), true);
         for (auto it = settings->begin(); it != settings->end(); ++it) {
             QByteArray name = it.key().toLatin1();
             // ABI 37 (N4.i): "<member>@<pass>" fills that member of that one pass's block over the unscoped setting
@@ -3920,13 +3924,9 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                              .arg(it.key());
                 return false;
             }
-            if (schema) {
-                for (quint32 i = 0; i < schema->fieldCount; ++i) {
-                    if (name == schema->fields[i].name) {
-                        *error = QStringLiteral("'%1' is the record's field: a setting may not name it").arg(it.key());
-                        return false;
-                    }
-                }
+            if (fieldNames.contains(name)) {
+                *error = QStringLiteral("'%1' is the record's field: a setting may not name it").arg(it.key());
+                return false;
             }
             if (!declares(name) && !drawNames(name)) {
                 *error = QStringLiteral("'%1' is no pass's member or draw count (an unknown name is refused)")
@@ -4376,12 +4376,12 @@ bool ModeSource::setSettings(const QJsonObject &settings, QString *error)
         *error = QStringLiteral("a mode's settings come after its program");
         return false;
     }
+    if (m_hasSettings && settings == m_settings)
+        return true;                          // unchanged: nothing is checked or recorded (admitted when they came)
     QList<BlockValues> packed;
     bool ready = false;
     if (!admit(m_program, m_schema, &settings, &packed, &ready, error))
         return false;
-    if (m_hasSettings && settings == m_settings)
-        return true;                          // unchanged: nothing is recorded
     m_settings = settings;
     m_hasSettings = true;
     m_program.drawSettings = m_program.drawSettingNumbers(settings); // N3.2

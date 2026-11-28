@@ -141,6 +141,8 @@ BlockLayout BlockLayout::reflect(const QShader &shader, const QByteArray &blockN
                 }
                 member.strideInferred = member.stride > 0;
             }
+            if (!layout.m_index.contains(member.name))
+                layout.m_index.insert(member.name, int(layout.m_members.size()));
             layout.m_members.append(member);
         }
         break;
@@ -150,11 +152,8 @@ BlockLayout BlockLayout::reflect(const QShader &shader, const QByteArray &blockN
 
 const BlockMember *BlockLayout::member(const QByteArray &name) const
 {
-    for (const BlockMember &member : m_members) {
-        if (member.name == name)
-            return &member;
-    }
-    return nullptr;
+    const int index = memberIndex(name);
+    return index >= 0 ? &m_members.at(index) : nullptr;
 }
 
 QJsonObject BlockLayout::toJson() const
@@ -181,10 +180,9 @@ BlockValues::BlockValues(const BlockLayout &layout)
 bool BlockValues::set(const QByteArray &name, const double *values, int count, QString *error)
 {
     const QList<BlockMember> &members = m_layout.members();
-    for (int index = 0; index < members.size(); ++index) {
+    const int index = m_layout.memberIndex(name);
+    if (index >= 0) {
         const BlockMember &member = members.at(index);
-        if (member.name != name)
-            continue;
         const int components = member.components();
         if (components == 0) {
             *error = QStringLiteral("'%1' is not a packable member of %2")

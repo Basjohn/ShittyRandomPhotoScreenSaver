@@ -26,6 +26,7 @@
 #include "frame_abi_generated.h"
 
 #include <QtCore/QByteArray>
+#include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
 #include <QtCore/QList>
@@ -63,6 +64,8 @@ public:
     int binding() const { return m_binding; }
     const QList<BlockMember> &members() const { return m_members; }
     const BlockMember *member(const QByteArray &name) const;
+    // The member's index in members(), -1 when the block has none of that name (the first of a repeated name).
+    int memberIndex(const QByteArray &name) const { return m_index.value(name, -1); }
     QJsonObject toJson() const;
 
 private:
@@ -71,6 +74,10 @@ private:
     int m_size = 0;
     int m_binding = -1;
     QList<BlockMember> m_members;
+    // N5.6: name -> index in m_members, made with them. A lookup by name was a scan of the members, and the settings
+    // check and pack look a name up in every pass: Extruded Bubble's 937 settings over 38 passes of 1776 members held
+    // each settings call (every frame under Auto Rotate) for about 47 ms with the GIL.
+    QHash<QByteArray, int> m_index;
 };
 
 class BlockValues
