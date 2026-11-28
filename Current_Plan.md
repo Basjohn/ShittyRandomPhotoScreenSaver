@@ -660,6 +660,24 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   fail; each passes with the default retention, so something process-scoped keeps a path into an earlier test's
   `tmp_path` (a cached preset tree or storage root). The setting was reverted. Find the cache and give each test its
   own root; this may also hide state leaking between tests.
+- [ ] Milestone reds of 29 Nov (isolated suite, logs `logs/pytest_isolated/<file>.log`). Root cause each first; fix the
+  owner, not the test, unless the test pins deleted or moved code (then retarget it to the current owner). A real
+  product defect gets an R-entry. Rerun each file alone, then `run_chunked.py --isolated --changed`.
+  - [ ] Hygiene left by N5.6 and Neon Lake tools: `test_artifact_paths_contract` (`tools/visualizer_replay/python_references.py:59`
+    literal `.artifacts`; `native_stream_cost.py --out` not routed through `tools/artifact_paths.py`);
+    `test_quick_backend_owner` (`native_stream_cost.py` makes its own hidden host; this supersedes the box below, whose
+    two files are already routed); `test_tooling_inventory` (rows for `tools/eb_native_shaders.py`,
+    `tools/visualizer_replay/native_stream_cost.py`, `native/core/python/eb_stream_check.py`);
+    `test_test_suite_durability` (catalog literals at `tests/test_native_record_identity.py:51`,
+    `tests/test_transition_warm_units.py:24`); `test_tool_preset_identity::test_projection_gate_probe_names_no_preset_in_code`.
+  - [ ] Tests reading moved code: `test_extruded_bubble_physical_camera_contract` (a GLSL line the EB native port moved),
+    `test_native_eb_port_core::test_a_when_field_and_a_geometry_key_are_fields_the_program_reads`
+    (`core_reads_own_their_fields` on `mode_content.cpp`), `test_python_references::
+    test_the_stale_reference_path_replaces_the_reference_end_to_end` (`KeyError: 'left_gl_errors'`).
+  - [ ] Possible product defects: `test_fullscreen_visualizer_edges` (2 tests: Hide Borders still draws 14300 / 30324
+    border pixels on the display edge); `test_studio_exit_every_mode::test_a_failing_teardown_still_reveals_settings[waveform_ribbon]`
+    (Qt fatal "Cannot make QOpenGLContext current in a different thread", process abort);
+    `test_surface_materials::test_all_normal_creates_nothing_and_the_first_material_creates_one_owner` (no owner made).
 - [ ] Hidden-host owner guard red (N5.2h agent, 28 Nov): `tests/test_quick_backend_owner.py::
   test_every_hidden_host_user_goes_through_the_owner` fails because `native/core/python/eb_core_check.py` and
   `native/core/python/waveform_check.py` create hidden hosts outside the owner. Route them through the owner.
@@ -2155,6 +2173,9 @@ native goes to Opus Medium, under the same parity proof and audit as the modes t
         lifecycle half should be kept on the native layer's own evidence. (3) `test_vulkan_shader_readiness` (3 tests):
         the population and propagation composers' only resolved call sites were the deleted transitions' GL code, so
         discovery no longer evaluates them; it needs to read their native-pack call sites (`native_scene.py`).
+      - Milestone isolated suite on main 29 Nov (`d3f55187b` line: N5.6, the switch, Neon Lake pre-port and the HUD
+        pass merged): 1227 files, 1215 pass, 1 load-sensitive (`test_visualizer_engine_paced`, passes alone), **11 red**
+        (down from 24). Box: "Milestone reds of 29 Nov" below.
 - [ ] Operator's 28 Nov 23:40 Vulkan run: what the native PERF HUD pass found (merged 29 Nov: HUD feed `be6d6b139`,
   native-aware `tools/frame_trace_cadence.py` `fe356686f`, one-sync presentation `466f35ef2` = R-265). Evidence
   `.artifacts/evidence/performance/perf_hud_native/20261128_operator_2340/`. Open:
