@@ -136,10 +136,8 @@ L, response tools, timing parity) applies to it.
 - Registration (offering it on Vulkan) waits for both.
 
 **An optimisation of a landed port.**
-- **Hashes only, the minimum that is accurate** (operator, 28 Nov: "when we do optimization later on for all the modes
-  make sure we do the hashed check and the absolute minimum that provides accuracy, the runs now are useful for ports
-  but we cannot do this ridiculous of a nothing every optimization pass later"). The long Python-drawn runs belong to
-  ports only. An optimisation never redraws Python references, never runs the full-path replay, and reruns only the
+- **Hashes only, the least that stays accurate** (operator, 28 Nov). The long Python-drawn runs are for ports only;
+  repeating them on every optimisation pass is waste. An optimisation never redraws Python references, never runs the full-path replay, and reruns only the
   layers its change touches (below). Each layer compares native before against native after by stored digests.
 - **No coverage sampling:** P hashes every frame of all three takes.
 - **Native before against native after, per backend.** There is no Python render and no tolerance: any hash change

@@ -159,11 +159,10 @@ Continue the native sequence below with the repaired timing receipts. The report
        a loop; fixed in the shared texts `193422c00` (packs rebaked, 38/38 current), not yet pixel-verified; may explain
        part of defect 3 and the rule (b) residual, so references are redrawn before P. Registration `e1370f4c5` held
        out until T passes (playbook 18).
-    - **Defect 3 speckle ACCEPTED (operator, 28 Nov):** "We're accepting the speckle regardless as long as it does not
-      have reduced fidelity and even then we can target it specifically not redo all this shit when the time comes.
-      Remember we're moving to Vulkan and accepting any visual uplift that comes with that, which this could eventually
-      be." So the speckle and rule (b) residual gate nothing; no more redraws or reruns for them. P below is only the
-      check that the derivative fix lost no fidelity; a later speckle fix is its own targeted box, never a full rerun.
+    - **Defect 3 speckle ACCEPTED (operator, 28 Nov).** The speckle and the rule (b) residual gate nothing unless they
+      lower fidelity: no more redraws or reruns for them. Vulkan is the target and its visual differences may be an
+      uplift. P below only checks that the derivative fix lost no fidelity. If the speckle ever needs work, it gets one
+      targeted box with its own narrow proof, never a full rerun.
     - [ ] Redraw the references and rerun P (human_heavy1 60 s, 8 s smoke) on the aae4c branch (Sonnet afdd4, resumed).
     - [ ] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
       ragdoll_quiet_intro_loud_end1 x keys `""` (60 s), `:b`, `:extruded_bubble_light_type=0`,
