@@ -640,6 +640,14 @@ simpler look (no shoreline line or wet fringe, detail and glow fading with dista
 still turns the whole grid into ordinary authored land (and so moves the generated landscape's start). Past the
 largest grid's reach the brush refuses out loud (`Visualizer_Studio.md`, Brush).
 
+**The smallest brush on far land, seen up close (2026-11-28, rendered once):** Preset 3 in the offscreen Studio
+(1600x900), dollied back, two Raise strokes and a Lower stroke at the smallest radius (0.03 of the basin, strength
+0.5) on land 22 cells past the stored grid (the grid grew 65 -> 97), then dollied in to the limit (4x) with the
+field of view at its narrowest (20°). The paint draws a smooth mound with whole contour lines; at 6x its outline
+shows a few straight facets (the tier's cell under painted tiles) but no stair steps, spikes or crawl beyond the
+MSAA edge. Nothing is owed; distance-based density stays unbuilt. Evidence
+`.artifacts/evidence/visualizers/shockwave_grid/brush/20261128_far_smallest/` (`05_paint_crop6x_{before,after}`).
+
 ## Layered water (2026-10-24)
 
 Water is a layer of its own, whatever the land's surface style. **Water Shine** (Waves bucket, 0..1) mixes a tinted
@@ -891,6 +899,12 @@ cf; +1 GL call, the uniform; +10 Python calls). At 0, driven, one session: Prese
 257.1 -> 225.6, Preset 3 522.6 -> 497.9, two GL calls fewer (the skipped mirrored-line draw); measured before the
 net joined, whose skip only removes work at 0. Evidence
 `.artifacts/evidence/visualizers/shockwave_grid/water_lines/20261112_{inventory,sheet,sheet_net,cost}/`.
+
+Showcase (2026-11-28, re-rendered after the first was lost with its worktree): `tools/release_media.py`'s capture
+and encode, Preset 3 at Water Lines 0, heavy1 from 5 s, 4 s at 30 fps, 960x552; reviewed against the authored
+Preset 3 over the same passage (the ripple network, wave curves and shoreline glow are gone; land lines, ridge glow
+and the mirrored land stay; no edge defects at 3x). The tool has no per-setting variant, so a scratch wrapper added
+the case. Evidence `.artifacts/evidence/visualizers/shockwave_grid/water_lines/20261128_webp/`.
 
 ## Operator-authorized future water improvements (2026-10-18; deferred, baseline accepted)
 
