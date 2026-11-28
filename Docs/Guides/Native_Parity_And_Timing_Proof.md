@@ -271,6 +271,21 @@ The acceptance figures:
 | Extruded Spectrum, Sphere (N5.3) | their variants | none beyond the frame | the live run | Meshes, lighting, silhouette shadows. |
 | Transitions (N5.2) | not a mode: fidelity and performance only (section 3) | none | none (one Vulkan hitch run) | Full canonical duration over several image pairs; no music, no layers. |
 
+**Lower strictness for the last three ports** (operator, 28 Nov). Neon Lake, Extruded Spectrum and Sphere exist
+mostly to prove primitives and features, and all three have room to improve, so parity matters much less for them:
+- Aim to match, but do not spend hours chasing 1:1 parity. Once a reasonable likeness is reached, the native mode
+  may take liberties that improve fidelity (especially) and reactivity, or stay at a good baseline. The lead decides
+  case by case when parity gives trouble.
+- Extruded Spectrum's reactivity is the one worth preserving, because it follows Spectrum's. Its L and response
+  checks keep their full weight. Its pixels get the lower bar.
+- Neon Lake's and Sphere's reactivity is hit or miss today, and Sphere's material finishes barely change the picture.
+  Their L and P are a likeness check, not a gate. Their response tools judge whether the native mode reacts at least
+  as well, not identically.
+- A change taken as a liberty is named in the mode's plan box with a before/after look. It is never an unexplained
+  difference.
+- Lower strictness never excuses incomplete, broken or half-built work: every feature, setting, turn, teardown and
+  timing requirement still holds in full.
+
 A mode port's brief names this guide plus the playbook. Its plan box lists its four layers' commands and states its
 warm-up length before dispatch.
 

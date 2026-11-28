@@ -1358,6 +1358,7 @@ the feature (D3D11 is not stated).
   (4K acceptance, plan 01) may run.
 - [ ] N5.5 Neon Lake (N4.e, N4.k, instanced quads for its marks, its own analytic water reflection; its reaction
   and growth are uniform arrays).
+  - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken.
   - Landed before the references (28 Nov, `a995f4038ee28021d`, merged `bc11fe55d`): the terrain judder (R-263: waves
     were cut at 3.2 s with the ground roll still at 13 % under the camera; now they fade 3.2-3.8 s, cap 43; heavy1
     Preset 1 largest step 0.0418 -> 0.0074, jumps 66 -> 0, peaks unchanged); the ungrown-grid dormancy (R-264: ungrown
@@ -1510,6 +1511,7 @@ the feature (D3D11 is not stated).
     (Glow is a setting: a program change), the backdrop clear (every clear is a constant).
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
   shadows; neither uses bloom; no compute).
+  - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
   - Reading (reference; Sonnet agent a32125875bef33af0, 21 Nov, merged), one reading per mode as the Waveform,
     Extruded Bubble and Neon Lake readings: the record, meshes and streams, every pass with its targets and formats, how
     each turns, the clear; then what each port needs that the ABI 29 core lacks beyond the earlier boxes (one C++ box
