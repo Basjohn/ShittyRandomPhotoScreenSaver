@@ -10,8 +10,10 @@
 //
 // The GUI thread submits sets (one warm unit each: the packs' bytes, no GL); the thread is started at the first submit
 // (the offscreen surface is made on the GUI thread, as Qt requires), parked on a QWaitCondition between sets (no
-// polling, no timer), and stopped at aboutToQuit or by stop(). A set already linked by this process is skipped. On any
-// other backend nothing is created: the caller submits only on OpenGL.
+// polling, no timer), and stopped at aboutToQuit or by stop(). A set already linked by this process is skipped. At its
+// first start it also queues, after the submitted sets, the core's own programs a mode program links only when it first
+// uses them (scene clears and resolves, composite, environment, bloom and defocus stages, mips, storage copies: gl_warm.cpp
+// kBuiltIns). On any other backend nothing is created: the caller submits only on OpenGL.
 #pragma once
 
 #include <QtCore/QByteArray>
@@ -28,8 +30,9 @@ using GlWarmSet = QList<QByteArray>;
 // worker cannot be started (no application, not the GUI thread).
 bool glWarmSubmit(const QList<GlWarmSet> &sets, int *queued, QString *error);
 
-// The warmer's facts as JSON: started, setup_error, queued, pending, linked, failed, skipped, total_ms, max_ms, and
-// (with_log) its last links (name-free: index, stages, ms, ok).
+// The warmer's facts as JSON: started, setup_error, queued, built_ins (of them the core's own), built_in_names (every
+// built-in's shader, queued or not), pending, linked, failed, skipped, total_ms, max_ms, and (with_log) its last links
+// (name-free: index, stages, ms, ok).
 QByteArray glWarmStateJson(bool withLog);
 
 // GUI thread: stops the thread (the set being linked finishes), releases its QRhi there and the surface here.

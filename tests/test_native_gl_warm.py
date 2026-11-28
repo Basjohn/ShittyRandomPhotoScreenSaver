@@ -10,9 +10,15 @@ QRhi), one GUI-thread unit a transition that only reads the packs, so the run's 
   gives miss the scene programs.
 - The warm-up's last unit for a transition, on OpenGL with a core that has the warmer, queues those sets before any
   run. Controls: on Vulkan, and with a core built before the warmer, no such unit.
+- The core's own programs a mode program links only at first use (scene clears and resolves, composite, environment,
+  bloom and defocus stages, mips, storage copies; the 2160p cold session's Glass Shatter and Exploding Tiles first
+  frames linked them) are not in any program's packs: the warmer queues them itself (``gl_warm.cpp`` kBuiltIns). Every
+  shader the core's on-demand sources embed is one of kBuiltIns. Control: the scan of the warmer before them (no
+  kBuiltIns) misses them all.
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -179,3 +185,48 @@ def test_control_no_warmer_unit_on_vulkan_or_an_earlier_build(backend, warmer, m
     core = _Core(warmer)
     assert _warm_all(core, "crumble", backend, monkeypatch) == 1                                   # the resolve alone
     assert core.queued == []
+
+
+# The core's sources whose programs a mode program links only when it first uses them; the startup's own (backdrop,
+# composite, load, probe, surfaces' pattern, spectrum) link before any run. mode.vert and mode_up.vert are the triangle.
+_ON_DEMAND_SOURCES = ("mode_content.cpp", "post_stages.cpp", "mip_chain.cpp", "compute_passes.cpp", "cube_prefilter.cpp")
+_TRIANGLE = {"mode_vert", "mode_up_vert"}
+_CORE_SRC = ROOT / "native" / "core" / "src"
+
+
+def _embedded(text: str) -> set[str]:
+    return set(re.findall(r"\b([a-z0-9_]+_(?:vert|frag|comp))_qsb\b", text))
+
+
+def _on_demand_shaders() -> set[str]:
+    found: set[str] = set()
+    for name in _ON_DEMAND_SOURCES:
+        found |= _embedded((_CORE_SRC / name).read_text(encoding="utf-8"))
+    return found - _TRIANGLE
+
+
+def _warmed_built_ins(warm_source: str) -> set[str]:
+    table = re.search(r"const BuiltIn kBuiltIns\[\] = \{(.*?)\n\};", warm_source, re.S)
+    if table is None:
+        return set()
+    names: set[str] = set()
+    for args in re.findall(r"SRPSS_WARM_(?:ON|COMPUTE)\(([^)]*)\)", table.group(1)):
+        names |= {a.strip() for a in args.split(",")}
+    return names - _TRIANGLE
+
+
+def test_every_on_demand_core_shader_is_a_warmer_built_in():
+    on_demand = _on_demand_shaders()
+    assert {"scene_clear2_frag", "composite_opaque_frag", "bloom_up_frag", "mip_box_rgba8_comp",
+            "storage_copy_comp"} <= on_demand  # the scan sees the session's cold links
+    warmed = _warmed_built_ins((_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8"))
+    assert on_demand - warmed == set()
+
+
+def test_control_the_warmer_without_built_ins_misses_them():
+    source = (_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8")
+    without = re.sub(r"const BuiltIn kBuiltIns\[\] = \{.*?\n\};", "", source, flags=re.S)
+    assert _on_demand_shaders() - _warmed_built_ins(without) == _on_demand_shaders()
+    one_short = source.replace("    SRPSS_WARM_ON(mode_vert, scene_clear2_frag),\n", "", 1)
+    assert one_short != source
+    assert _on_demand_shaders() - _warmed_built_ins(one_short) == {"scene_clear2_frag"}
