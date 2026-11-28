@@ -2707,11 +2707,11 @@ class QuickSceneController(QObject):
         held = card_is_the_display(presentation)
         if scene_root is not None and bool(scene_root.property("visualizerCardIsTheDisplay")) != held:
             scene_root.setProperty("visualizerCardIsTheDisplay", held)
-        # The scene fade before the record reaches the item: the item's sync (the native route's, at once) draws the
-        # record under the scene opacity it comes with.
+        # The scene fade reaches the item with the record, in one sync: the item's sync (the native route's, at once)
+        # draws the record under the scene opacity it comes with, never the new opacity against the old record.
         root.setProperty("authoredSceneOpacity", presentation.scene_fade)
-        self._project_visualizer_scene_opacity()
-        item.set_presentation(presentation)
+        scene_opacity = root.property("sceneOpacity")
+        item.set_presentation(presentation, scene_opacity=1.0 if scene_opacity is None else float(scene_opacity))
         self._resolve_visualizer_framed_view(presentation)
 
         style = presentation.shell_style
