@@ -163,6 +163,13 @@ Continue the native sequence below with the repaired timing receipts. The report
     - [ ] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
       ragdoll_quiet_intro_loud_end1 x keys `""` (60 s), `:b`, `:extruded_bubble_light_type=0`,
       `:extruded_bubble_lighting_coverage=0`, `:extruded_bubble_emission_geometry=0` (30 s).
+    - [ ] Tooling (before Neon Lake's L, cheap or Medium): cache L's Python reference per take, reaction mode and key, the
+      way P caches its reference hashes. Today `tools/visualizer_replay/native_record_identity.py` reruns the real Python
+      renderer every frame of every run (EB about 170-185 ms per frame, 16 times real time: 907 s and 982 s for 60 s),
+      though the Python reference is frozen. Store per-frame digests of the record, settings and blocks, keyed on the
+      Python renderer's sources; a rerun drives only the native side and redraws Python only at a mismatching frame, to
+      name the differing field. Controls: the four standing `--control`s still caught at their input from the cache, and
+      a stale cache (changed Python sources) refused.
     - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
       hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
     - [ ] Open code (fresh Opus Medium when fix 7 frees its slot): the turned-card run (harness and native player
