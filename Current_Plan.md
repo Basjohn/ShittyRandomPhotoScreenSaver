@@ -215,6 +215,9 @@ Continue the native sequence below with the repaired timing receipts. The report
       name index for check/pack (9.03 ms per real change before) building. Bug entry `d8395428c` took R-260, which
       the switch branch's exit-crash entry already holds: renumber to the next free number at merge. Flaky:
       `test_the_real_link_owns_the_arena_and_the_worker_writes_it[mode_change]` failed once in a full file run.
+      **Blocker cleared** (lead, 28 Nov, built `ddc78d2a`, quiet machine): native Vulkan live 88.8 fps, swap gap
+      11.1/14.6 ms, 0.2 % late, 2.1 hitches/min, usage collect 20 ms (Python route 82 fps, 0.2 %). Next for N5.6:
+      the Opus High branch audit, then the merge (registration `e1370f4c5` with it).
     - Stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn corr 0.91 -> 0.73,
       older 0.81 -> 0.71), likely `76babf089` (authored stream speed range, after the archive). Not chased unless
       the operator sees it.
@@ -420,6 +423,9 @@ Continue the native sequence below with the repaired timing receipts. The report
         73 ms, stop 14 ms. D1 (enshrouded ~389 % CPU / 38 % GPU + a pytest): first frames all 6-22 ms, but single
         mid-run gaps fail GL glass_shatter 70.8, GL volumetric 305.8, VK disintegrate 255.7 (+37.4). Vulkan has no
         warmer. a9c5 attributing from the kept GL trace.
+        Quiet rerun with GUI stall stacks (lead): Vulkan 5/5 pass; GL volumetric 260 ms again (3rd time). Worst stack:
+        GUI thread in `feeds.py` `commitPendingContent` -> `replace_rows` (sampler late 32.7 ms). The hook itself cut GL
+        to 64 fps. a9c5 (operator: extra context room) fixing the feeds commit cost.
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
