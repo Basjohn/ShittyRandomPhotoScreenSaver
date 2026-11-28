@@ -210,6 +210,11 @@ Continue the native sequence below with the repaired timing receipts. The report
       Built `586d2f50` (lead, 28 Nov): L IDENTICAL; settings call 80 -> 32.7 ms median offline; live native Vulkan
       ~28 fps (swap gap 35/50 ms, 76 % late, 189 hitches/min). Part 2: fresh Opus Medium `abb1b3e88f06da86e` (own
       worktree, merges af5486's) makes the per-frame camera change cheap; af5486 retired from use (over 200k).
+      Done (abb1b, 28 Nov): Python `e0b3bae56` pose rides the per-frame record (schema v2), settings cached on the 43
+      parameters they read: settings sent once in 587 syncs, L IDENTICAL (studio_growing_pains). C++ `f8f05d4f3`
+      name index for check/pack (9.03 ms per real change before) building. Bug entry `d8395428c` took R-260, which
+      the switch branch's exit-crash entry already holds: renumber to the next free number at merge. Flaky:
+      `test_the_real_link_owns_the_arena_and_the_worker_writes_it[mode_change]` failed once in a full file run.
     - Stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn corr 0.91 -> 0.73,
       older 0.81 -> 0.71), likely `76babf089` (authored stream speed range, after the archive). Not chased unless
       the operator sees it.
