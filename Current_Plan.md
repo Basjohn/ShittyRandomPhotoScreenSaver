@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); Opus High `a9150dbf1c0f65b35` (N5.5's two C++ boxes: float mode texture, shafts composite; ABI 48 if it bumps). Opus Medium `ab056c93f0db6b64f` (PERF HUD pass merged 29 Nov; now the 23:40 run's open sub-boxes: EB drift serial, orbit-save stall,
+  - **Now running (28 Nov, night):** lead: N5.2h's milestone isolated suite; Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); successor (see N5.5) runs the build checks and the port. Opus Medium `ab056c93f0db6b64f` (PERF HUD pass merged 29 Nov; now the 23:40 run's open sub-boxes: EB drift serial, orbit-save stall,
     145 ms stall, cadence >1 s gaps; same worktree). Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
@@ -1519,6 +1519,11 @@ the feature (D3D11 is not stated).
     read stays, Python's bilinear against the core's on the water classification and the bank-distance threshold, inside rule (a)
     of D12 (else the four-tap form in both renderers, same bound). Negative controls: R16F storage (heights and the water
     classification leave the bound), a flipped row order, the overlay left bound after the grid shrinks.
+    Written 29 Nov (Opus High `a9150dbf1c0f65b35`, `df0945ab3`, **ABI 48**): R32F item-texture flag (exclusive), linear
+    read refused with its reason where the device cannot filter 32-bit floats, builds counter; 14 GPU-free tests with
+    controls; shaders bake for every target. Built on GitHub from `69baa2d5` (module in that worktree's
+    `release/native_module/`). Open: `mesh_buffer_check.py --require-validation --rounds float_textures` on both APIs and
+    the reference child; the filter bound (4 ulp) is provisional until measured.
   - [ ] C++: the composite with light shafts, unless N4.k's merged owner draws its rays as ordinary additive passes. Core
     composites are overlay, overlay_glow and opaque_glow (`mc.h:147-155`, `native/core/shaders/composite_overlay_glow.frag:57-85`) and
     nothing under `native/core` mentions shafts. Python adds the half-size shaft texture, times the rays' colour and times the
@@ -1530,6 +1535,14 @@ the feature (D3D11 is not stated).
     dither where shafts alone clear its floor; a quarter turn (the fourth consumer of the anchoring box). Negative controls: the
     coverage factor left out (rays over the empty card), the dither keyed on bloom only, the glow read at the content size
     instead of the allocation's.
+    Sized down 29 Nov: Extruded Bubble's merged port draws the rays as ordinary passes, so only the composite's shafts
+    term is C++ (`69baa2d5d`, ABI 48): `overlay_glow` takes an optional `"shafts"` (glow optional with it),
+    `composite_overlay_shafts(_alone).frag` pinned line for line to `composite_overlay_glow.frag`, `u_shaft_colour`,
+    `CompositeStep.shafts`, harness `native/core/python/shafts_composite_check.py` (round `shafts` of `post_stage_check.py`).
+    Before the build: the core's shader text in Python's GL context on Python's inputs, 12 cases 0 differing pixels, all
+    three controls caught. Open: `post_stage_check.py --require-validation --rounds shafts` on both APIs and the reference
+    child (frame rule provisional). Recorded: Python averages a multisampled shaft source in-shader, the core reads QRhi's
+    resolve (matters only if the ray passes read a multisampled source).
   - Shared with Waveform's and Extruded Bubble's boxes (not repeated): the turned-card anchoring box (fourth consumer); the exact-size
     explicit target (Waveform's first box: the two shaft levels, no mips); the record u32 that skips an entry (Extruded Bubble's
     box: fade 0, the mirrored passes while the eye is under the water, the shaft chain, with a proof frame at each; if the lead
