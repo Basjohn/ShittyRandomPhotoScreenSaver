@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, evening):** Opus Medium `a9c5899cd6a518b91` (fix 7 audit fixes); Opus Medium `abb1b3e88f06da86e` (EB per-frame settings: Python pose-in-record `e0b3bae56`, C++ `f8f05d4f3` building). a753c, af5486 done (over 200k).
+  - **Now running (28 Nov, evening):** Opus Medium `a9c5899cd6a518b91` (fix 7 audit fixes); Opus Medium `abb1b3e88f06da86e` (N5.6 audit fixes). a753c, af5486 done (over 200k).
     af5486 done (open code; idle, holds N5.6 context). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
@@ -218,6 +218,14 @@ Continue the native sequence below with the repaired timing receipts. The report
       **Blocker cleared** (lead, 28 Nov, built `ddc78d2a`, quiet machine): native Vulkan live 88.8 fps, swap gap
       11.1/14.6 ms, 0.2 % late, 2.1 hitches/min, usage collect 20 ms (Python route 82 fps, 0.2 %). Next for N5.6:
       the Opus High branch audit, then the merge (registration `e1370f4c5` with it).
+      Audit done (Opus High `ae7afd68ac8c208d4`, 28 Nov): core sound (seqlock, teardown, ABI gating, guardrails).
+      Fixing on abb1b: R-261 renumber, untrack JOURNAL.md, per-geometry settings memo (two displays thrash it),
+      in-process arena close vs GUI reader race, the flake's missing commit wait and loose control; cheap lows (bank
+      sizing ~41 MB per arena, `m_hasSettings` reset paths, drift fade on a failed key, listener thread vs ThreadManager).
+      **Merge order:** switch branch first; then N5.6 on top: resolve `abi.h` at 47 keeping both notes, hand-merge
+      `tests/test_native_scene_targets.py:331`, both rows in `Docs/Historical_Bugs.md`, append both in
+      `tests/test_native_post_stages.py:428`, `rendering/quick/bootstrap.py` ~484; one GitHub build of the merged
+      tip; rerun the switch's multisample-sampler source scan on it.
     - Stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn corr 0.91 -> 0.73,
       older 0.81 -> 0.71), likely `76babf089` (authored stream speed range, after the archive). Not chased unless
       the operator sees it.
