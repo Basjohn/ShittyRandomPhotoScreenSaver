@@ -2,6 +2,12 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (L set, a100d59dfcbb52c00): merged aae4c (e1370f4c5) at dea0dd93f, module 85f1baf9 copied into release/native_module.
+  All 15 L runs IDENTICAL (0 mismatching frames): hh1 base 60 s 981.8 s, nightsolong base 60 s 1073.8 s, ragdoll base 60 s
+  996.9 s; :b, light_type0, lighting_coverage0, emission_geometry0 30 s each for the three takes. Logs in
+  .artifacts/scratch/n56_l/logs/; per-run evidence .artifacts/evidence/native_core/n5_6/20261128_l_<take>_<label>/.
+  .artifacts is git-ignored, so the evidence is on disk only.
+
 - 28 Nov (aae4c, 2): registering EB made test_every_native_mode_is_bound require EB's packs in the R-210 derivative
   guard, which found 14 late derivatives (each glass/backdrop/blur/trails pack): basinWater's fwidth(hit) after its
   abyss return, implicit-LOD texture(uBackground/uSource) after the glass's discards and returns, fwidth(u) in the
