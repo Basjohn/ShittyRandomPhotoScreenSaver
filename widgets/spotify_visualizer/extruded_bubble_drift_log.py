@@ -126,10 +126,16 @@ class _Live:
 
 
 class DriftLog:
-    """The simulation's free-drift log: descriptors and the step history (one owner per simulation)."""
+    """The simulation's free-drift log: descriptors and the step history (one owner per simulation).
 
-    def __init__(self) -> None:
-        self.serial = 0
+    ``serial``: the step serial to continue after. A simulation reset starts a new log from the old one's serial, so
+    the steps stay increasing for every consumer of the stream: a reset inside a render activation (the capture's
+    source identity catching up, a clock step back) once restarted them at 1, and the native route's projector refused
+    each record as "drift serial went backwards" until the new steps passed the old ones (R-266).
+    """
+
+    def __init__(self, serial: int = 0) -> None:
+        self.serial = int(serial)
         self._live: dict[str, _Live] = {}
         self._steps: deque[bytes] = deque(maxlen=STEP_HISTORY)
         self._knots: deque[bytes] = deque(maxlen=STEP_HISTORY)   # beside each step: its chains' knot decisions

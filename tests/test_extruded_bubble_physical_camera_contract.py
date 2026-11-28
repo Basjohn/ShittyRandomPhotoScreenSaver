@@ -102,7 +102,8 @@ def test_all_render_pass_world_positions_use_same_physical_eye():
     assert shader.count(eye_origin) >= 2  # water and shaft mains
     assert 'vec3 p = rayOrigin + ray * s;' in shader
     assert 'vec3 p = rayOrigin + ray*s;' in shader
-    assert 'float distance_ = (SURFACE_Y - rayOrigin.y) / ray.y;' in shader
+    # The surface hit is measured from the physical eye (the divisor is floored against a grazing ray).
+    assert 'float distance_ = (SURFACE_Y - rayOrigin.y) / max(ray.y, 0.015);' in shader
     assert 'vec2 hit = rayOrigin.xz + (ray * distance_).xz;' in shader
     assert '"uNearCoc": 22.0 * optical_height / 941.0' in owner
     assert '"uNearMax": _near_spread(optical_height)' in owner

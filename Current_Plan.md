@@ -73,8 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Sonnet Medium `a76e19dde776f258c` (cheap slot): "Milestone reds of 29 Nov". Opus Medium `ab056c93f0db6b64f` (PERF HUD pass merged 29 Nov; now the 23:40 run's open sub-boxes: EB drift serial, orbit-save stall,
-    145 ms stall, cadence >1 s gaps; same worktree). Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Live now: Opus High `a54565d8eadfb08d4` (N5.5 port). The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -176,15 +175,6 @@ Continue the native sequence below with the repaired timing receipts. The report
     - [x] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
       ragdoll_quiet_intro_loud_end1 x keys `""` (60 s), `:b`, `:extruded_bubble_light_type=0`,
       `:extruded_bubble_lighting_coverage=0`, `:extruded_bubble_emission_geometry=0` (30 s).
-    - [ ] Tooling (before Neon Lake's L, cheap or Medium): cache L's Python reference per take, reaction mode and key, the
-      way P caches its reference hashes. Today `tools/visualizer_replay/native_record_identity.py` reruns the real Python
-      renderer every frame of every run (EB about 170-185 ms per frame, 16 times real time: 907 s and 982 s for 60 s),
-      though the Python reference is frozen. Store per-frame digests of the record, settings and blocks, keyed on the
-      Python renderer's sources; a rerun drives only the native side and redraws Python only at a mismatching frame, to
-      name the differing field. Controls: the four standing `--control`s still caught at their input from the cache, and
-      a stale cache (changed Python sources) refused.
-      Same tool, second use: a native-only digest run (store native before, compare native after, no Python at all) for
-      post-port optimisation passes, per the proof guide's optimisation section (operator, 28 Nov).
     - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
       hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
     - Turned cards (operator, 28 Nov): rotation is a minor side feature. Turned cards get a visual look for gross
@@ -541,9 +531,6 @@ an uncertain uplift or degradation.
   - [ ] The accepted `native_render_parity.json` used by `--accepted` predates the card quad (ABI 31/32), so no frame
     keeps its verdict and every guard judges all frames; take a fresh accepted Bubble baseline on main (ABI 39), with
     input 22's tracked exception, and point the guide's Bubble guard command at it.
-  - [ ] The native record identity check fails on `u_fade` at inputs 0-27 (native 0.86 rising to 1.0, Python 1.0):
-    since d67d6aac3 the native route folds the scene fade into the content fade and the check's Python side does
-    not; fold it there too, with a control.
 - [ ] Defect (operator): in the Dashboard profile, clicking a link kills the cursor halo completely. Root-cause and fix at
   the halo's owner, with a test.
 - [ ] Material density, composed-stack readability and Studio surfaces: section 1A, item 1.7 (with 1.7a, 1.7b).
@@ -660,27 +647,33 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   fail; each passes with the default retention, so something process-scoped keeps a path into an earlier test's
   `tmp_path` (a cached preset tree or storage root). The setting was reverted. Find the cache and give each test its
   own root; this may also hide state leaking between tests.
-- [ ] Milestone reds of 29 Nov (isolated suite, logs `logs/pytest_isolated/<file>.log`). Root cause each first; fix the
-  owner, not the test, unless the test pins deleted or moved code (then retarget it to the current owner). A real
-  product defect gets an R-entry. Rerun each file alone, then `run_chunked.py --isolated --changed`.
-  - [ ] Hygiene left by N5.6 and Neon Lake tools: `test_artifact_paths_contract` (`tools/visualizer_replay/python_references.py:59`
-    literal `.artifacts`; `native_stream_cost.py --out` not routed through `tools/artifact_paths.py`);
-    `test_quick_backend_owner` (`native_stream_cost.py` makes its own hidden host; this supersedes the box below, whose
-    two files are already routed); `test_tooling_inventory` (rows for `tools/eb_native_shaders.py`,
-    `tools/visualizer_replay/native_stream_cost.py`, `native/core/python/eb_stream_check.py`);
-    `test_test_suite_durability` (catalog literals at `tests/test_native_record_identity.py:51`,
-    `tests/test_transition_warm_units.py:24`); `test_tool_preset_identity::test_projection_gate_probe_names_no_preset_in_code`.
-  - [ ] Tests reading moved code: `test_extruded_bubble_physical_camera_contract` (a GLSL line the EB native port moved),
-    `test_native_eb_port_core::test_a_when_field_and_a_geometry_key_are_fields_the_program_reads`
-    (`core_reads_own_their_fields` on `mode_content.cpp`), `test_python_references::
-    test_the_stale_reference_path_replaces_the_reference_end_to_end` (`KeyError: 'left_gl_errors'`).
-  - [ ] Possible product defects: `test_fullscreen_visualizer_edges` (2 tests: Hide Borders still draws 14300 / 30324
-    border pixels on the display edge); `test_studio_exit_every_mode::test_a_failing_teardown_still_reveals_settings[waveform_ribbon]`
-    (Qt fatal "Cannot make QOpenGLContext current in a different thread", process abort);
-    `test_surface_materials::test_all_normal_creates_nothing_and_the_first_material_creates_one_owner` (no owner made).
-- [ ] Hidden-host owner guard red (N5.2h agent, 28 Nov): `tests/test_quick_backend_owner.py::
-  test_every_hidden_host_user_goes_through_the_owner` fails because `native/core/python/eb_core_check.py` and
-  `native/core/python/waveform_check.py` create hidden hosts outside the owner. Route them through the owner.
+- [ ] Process-doc sweep (operator suggestion, 29 Nov; Sonnet Medium, cheap slot, no runs). Find staleness, conflicts,
+  contradictions and traps an agent or the lead could fall back into: a rule superseded but still stated, two docs
+  owning one rule, a stated default that invites waste (a full set where a scoped check answers), a reference to
+  deleted code, tools or flags, or a rule the lead's memory contradicts.
+  - Scope, in this order (about 3.5k lines plus plan slices): `Index.md`; `Docs/Guardrails.md`;
+    `Docs/Guardrails/Agent_Worktree_Rules.md`; `Docs/Guides/Orchestrator_Handbook.md`;
+    `Docs/Guides/Native_Parity_And_Timing_Proof.md`; `Docs/Guides/Native_Port_Playbook.md`;
+    `Docs/Guides/Test_Durability.md`; `Docs/Guides/Documentation_Maintenance.md`; `Docs/Reference/Tooling.md`;
+    `Docs/Guardrails/Performance_Optimization_Contract.md`; `Current_Plan.md` sections 0 and 1 and the open boxes of
+    item 8b. Read-only cross-check: the lead's memory files
+    (`C:/Users/Basjohn/.claude/projects/F--Programming-Apps-ShittyRandomPhotoScreenSaver/memory/*.md`); never edit them.
+    Out of scope: Historical_Bugs, Future_Work, Audits, Research, product reference docs, and `TestSuite.md` beyond its
+    first 100 lines.
+  - Fix in place only unambiguous staleness (dead paths, flags or tools; superseded numbers), each at its owning doc,
+    one commit per doc. List everything else (conflicts, contradictions, traps) in the report: file:line for each side,
+    which rule wins and why, and a proposed edit. The lead rules on them. No new doc files and no style rewrites.
+  - Gate (handbook 3a): no runs. Later use: one pass, with findings becoming edits or boxes. Cheapest: the scoped list
+    above. Debt: none. Likeliest waste: reading out of scope or rewording rules. Guard: the scope list, and at about
+    150k context stop and report what is done.
+- [ ] Layer L declaration for Waveform Ribbon (29 Nov, found by the milestone reds' agent): parametrized over every
+  declared mode, `tests/test_native_record_identity.py` fails on `waveform_ribbon`: at least 31 delivered settings
+  unclassified (e.g. `*_u_viewport`, `floor_prepass_draws`) and 63 of a half's 168 frames undrawn. It is excluded by
+  `UNPROVEN_HERE` until fixed. Classify every delivered setting in its `MODES` declaration, find why frames go undrawn
+  (warm-up or a real gap), then delete `UNPROVEN_HERE`. Cheap or Medium; no long takes.
+- [ ] Studio failing-teardown abort (29 Nov): `test_studio_exit_every_mode[waveform_ribbon]` aborted once under load
+  ("Cannot make QOpenGLContext current in a different thread"). The test now releases the surface and evaluator on the
+  GUI thread (`b154c485c`). Cause unproved: the next full isolated suite confirms or reopens it.
 - [ ] Order-dependent failure (lead, 28 Nov; Borderless merge run): `test_qtquick_child_lock_scene.py::
   test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometry` passes alone but fails after the 80
   files that name `themes_tab`/`widgets_tab_defaults`/`widget_descriptors` (twice): `customLayoutClose-clock` is
@@ -1556,23 +1549,21 @@ the feature (D3D11 is not stated).
   - [ ] **The port** (lead, 29 Nov; one Opus High agent, fresh; **ABI 49 reserved** if the C++ grows). Agents never
     build: when C++ is written, stop at "ready for build"; the lead builds and resumes (or a successor past ~200k).
     Lower strictness applies (line above). Audit at merge: Opus Medium, High if core lifetime or concurrency changes.
-    - **Proof economy (lessons from Extruded Bubble, whose port took five agents and spent about 4 h on L runs that
-      re-drew the frozen Python renderer at 16x real time, plus subset reruns after each C++ change):**
-      1. All C++ the port needs is written before the first build, so there is one build plus at most one fix build.
-         Anything found later is listed and batched, never built one change at a time. The build count never bends
-         the design: write only the C++ the port uses (no speculative primitives or "while we're here" additions),
-         fix a defect at its owner in the next build rather than working around it in Python, and leave no shim,
-         fallback or dual path. Code a change replaces is deleted in the same change. If the right fix needs another
-         build, it gets one.
-      2. No L, P, T or C set runs until the module that merges is built. Before that, only GPU-free tests, the
-         harness rounds of the touched C++, and a 30 s smoke of the mode (first differing frame and field).
-      3. L reads the cached Python reference (the cache box must merge first); P reads `fast_proof/references`.
-         Nothing re-renders Python unless a frame mismatches, to name the field.
-      4. Each set runs once. A fix reruns only the runs it can change, plus one other run as a control.
-      5. Debug with the 30 s smoke and the per-frame diff, never a long take.
-      6. Before L, the agent reports the set it will run (runs and minutes); the lead approves it in one message.
-      7. One agent carries the port as far as its context allows. At about 200k it writes the journal so a successor
-         can resume without re-reading.
+    - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port" (one build, no design bent by it,
+      sets once on the merging module, cached references, the lead approves the L set).
+    - **Gate (handbook 3a, lead, 29 Nov):**
+      - Runs: GPU-free tests and harness rounds while writing; one 30 s smoke per program change; then one L, P, T and
+        C set on the merging module, sized by the agent and approved by the lead before it starts.
+      - Later use: the L cache (merged 29 Nov, `ebeb3563e`; `--cache auto`, stored on D:) and the P references are
+        reused by every rerun. A warm rerun costs native time only (Bubble 44 s per 60 s take). The warm redraw at
+        one input is unproven on a mode whose Python side is stateful frame to frame: it can name the wrong field,
+        never pass falsely.
+      - Cannot judge: OpenGL P where its two-run floor covers the frames, as with EB. Measure the floor on one take
+        first; if it is vacuous, P is Vulkan only.
+      - Cheapest everyday check: the 30 s smoke plus the per-frame diff.
+      - Debt: none allowed (the proof guide's rule 2).
+      - Likeliest waste: running L before the C++ settles, and liberties landing before L. Guard: L only on the
+        merging module, and before any liberty.
     - [ ] Worker record and settings: the per-frame terms the reading lists (events, mid-band mean, beat pulse, music
       drive, terrain-floor eye, body placement and orbit, beat-star cells, shaft and halo light, cloud and nebula time,
       scroll, swell and wave terms, reaction-off flag) published by the worker, Python's renderer as the producer to
@@ -1594,6 +1585,7 @@ the feature (D3D11 is not stated).
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
   shadows; neither uses bloom; no compute).
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
+  - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port".
   - Reading (reference; Sonnet agent a32125875bef33af0, 21 Nov, merged), one reading per mode as the Waveform,
     Extruded Bubble and Neon Lake readings: the record, meshes and streams, every pass with its targets and formats, how
     each turns, the clear; then what each port needs that the ABI 29 core lacks beyond the earlier boxes (one C++ box
@@ -2228,21 +2220,11 @@ native goes to Opus Medium, under the same parity proof and audit as the modes t
       - Milestone isolated suite on main 29 Nov (`d3f55187b` line: N5.6, the switch, Neon Lake pre-port and the HUD
         pass merged): 1227 files, 1215 pass, 1 load-sensitive (`test_visualizer_engine_paced`, passes alone), **11 red**
         (down from 24). Box: "Milestone reds of 29 Nov" below.
-- [ ] Operator's 28 Nov 23:40 Vulkan run: what the native PERF HUD pass found (merged 29 Nov: HUD feed `be6d6b139`,
-  native-aware `tools/frame_trace_cadence.py` `fe356686f`, one-sync presentation `466f35ef2` = R-265). Evidence
+- [ ] Operator's 28 Nov 23:40 Vulkan run: what the native PERF HUD pass found (all merged 29 Nov: HUD feed, native-aware
+  cadence tool with labelled gaps over 1 s, one-sync presentation R-265, EB drift serial across a reset R-266, orbit
+  save and camera reset prepare their settings write on a COMPUTE worker (about 70 of 131-136 ms off the GUI, unmeasured
+  in the product), feed rows on their way out build nothing R-267). Evidence
   `.artifacts/evidence/performance/perf_hud_native/20261128_operator_2340/`. Open:
-  - [ ] Extruded Bubble's native route failed and faded out at 23:43:45.10 (Waveform Ribbon to EB switch):
-    NativeSchemaError "drift serial went backwards within an activation"
-    (`core/visualizer_engine/extruded_bubble_native_schema.py:166`, encoded at `native_route.py:1036`, 3 failures).
-    Root cause first (which owner resets or reuses the drift serial across a switch back into EB), fix there, a test
-    with a control on the old code, R-entry. Long-lived and silent until now.
-  - [ ] GUI stalls of 131-136 ms on `[VIS_ORBIT] Saved mode=...` and `Camera reset to preset home` (23:42:29.71,
-    23:43:19.96): the orbit save persists settings on the GUI thread. Attribute (persist, artwork decode or both),
-    move the cost off the frame path, test with a control.
-  - [ ] A 145 ms GUI stall at 23:41:21.53 with no GC, transition or handoff; a feeds `refresh_finished` and PIL PNG
-    decodes from media came just before it. Attribute it from the trace; fix if it is ours.
-  - [ ] `tools/frame_trace_cadence.py` `_gap_report` leaves out gaps over 1 s, so the 3.9 s stall below never showed in
-    its report. List them (labelled), with a test.
   - [ ] First Waveform Ribbon activation on Vulkan held the render thread 3.9 s building its program and pipelines
     (`mode_content.cpp` `ModeContent::build`), plus 166-261 ms of GUI work (the Python `waveform_resources` decoding three
     1254² floor PNGs and the slope map). Belongs to N3.6's pipeline cache and gradual warm-up (the qqpc_vulkan cache is

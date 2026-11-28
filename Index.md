@@ -11,7 +11,7 @@
 
 - **Tools and harnesses:** [Tooling](Docs/Reference/Tooling.md) lists scripts under `tools/`, `scripts/` and `native/core/python/`, plus historical P1 evidence, with their flags, owners and outputs; [Harness Index](Docs/Reference/Harness_Index.md) routes recurring acceptance commands and the core's bounded translucent proof.
 
-- **Test suite:** [Test Suite Guide](Docs/TestSuite.md) owns commands and gates (`tests/run_chunked.py --isolated [--changed]` at milestones, focused files per slice).
+- **Test suite:** [Test Suite Guide](Docs/TestSuite.md) owns commands and gates (`tests/run_chunked.py --isolated [--changed]` at milestones (lead only), focused files per slice).
 
 ```text
 exact current source
@@ -45,7 +45,7 @@ Local-repo transition concept mock references currently used by the plan live un
 
 Keep the small routing authorities at `Docs/` root: project overview, current owner map, guardrail router, Historical Bugs router and TestSuite.
 
-For archive handoffs, `.godzip/workflow.md` defines extraction/packaging policy and `.godzip/manifest.json` inventories **only shipped files**. These are metadata, not architecture or source authority. Older optional `.godzip/CHECKPOINT_HANDOFF.md` / `.godzip/CHECKPOINT_LIVE_CHECKLIST.md` exist only if actually included; do not invent or expect them. The extracted GODZIP is the current working tree until superseded, and its source and `Current_Plan.md` outrank stale checkpoint notes. A v2 manifest is a closed inventory of the ordinary repository payload actually shipped: every shipped ordinary file has exactly one manifest record, while `.godzip/` contains metadata. Root `assets/`, `ui/assets/`, `themes/` and `references/` are intentionally hard-excluded from normal GODZIP transfer. Other Lab/Evidence material may also be intentionally omitted by scope. Absence never authorizes deletion, contract removal, recreation or fetching a different repository state; only an explicit manifest `debris` action authorizes the delete-like move into `.deleteme`.
+GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip/manifest.json` own them). They never dictate how the lead or agents work here: the guardrails, `Docs/Guardrails/Agent_Worktree_Rules.md` and the orchestrator handbook do.
 
 ## Current authority routing
 
@@ -156,8 +156,6 @@ For archive handoffs, `.godzip/workflow.md` defines extraction/packaging policy 
 | shared 3D resource ownership, DSA, immutable storage and state restoration | `Docs/Reference/Scene3D_Resources.md` |
 | rendering primitives and shared services catalogue (existing, native-core services, planned N6; consumers, harnesses, potential class, portability, native status per entry) | `Docs/Reference/Primitives.md`; `Current_Plan.md` item 8b |
 | native port playbook (the port checklist, the standard proof, and per primitive its native contract, audit-found traps and proof; port briefs cite its sections) | `Docs/Guides/Native_Port_Playbook.md`; catalogue `Docs/Reference/Primitives.md` |
-- [Native parity and timing proof](Docs/Guides/Native_Parity_And_Timing_Proof.md): the four layers (logic, pixels,
-  timing, cost) every native port and optimisation passes, how much to run, the remaining ports and the long-term control.
 | runtime audit 2026-09-22 outcomes and rejected ideas (closed) | `Docs/Guardrails/Performance_Optimization_Contract.md` |
 | FEEDS architecture, terminal failure/queued settlement, bundle admission and open physical acceptance | `Docs/Reference/Feeds.md`; `Docs/TestSuite.md` → FEEDS |
 | defaults | `Docs/Guides/Defaults_Guide.md` |
@@ -188,6 +186,9 @@ For archive handoffs, `.godzip/workflow.md` defines extraction/packaging policy 
 | Usu Blender work: previewing Usu, rig/clip fixes, missing clips, bake/export preparation | `Docs/Future_Work/Usu_Blender_Work.md` |
 | Games You Follow product/source/CUSTOM | `Docs/Reference/Steam_Games_You_Follow.md` |
 | system master-volume OSD | `Docs/Reference/System_Volume_OSD.md` |
+
+- [Native parity and timing proof](Docs/Guides/Native_Parity_And_Timing_Proof.md): the four layers (logic, pixels,
+  timing, cost) every native port and optimisation passes, how much to run, the remaining ports and the long-term control.
 
 ## Performance/freshness baseline
 

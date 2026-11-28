@@ -32,6 +32,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from tools.artifact_paths import ARTIFACTS_ROOT
+
 #: The references' default folder (the drive layout's scratch, never the repository or X:).
 DEFAULT_ROOT = Path(r"D:\Temp\Scratch\SRPSS\fast_proof\references")
 #: The layout of a stored reference (a change makes old ones unreadable, never misread). 2: keyed on the run's inputs,
@@ -56,7 +58,7 @@ def _source_files() -> list[Path]:
 
 #: Repository folders whose modules are never a reference's drawing source: the harness (its drawing, mask and capture
 #: code is hashed piece by piece, ``_harness_sources``, so a judge change keeps the cache), the tests and evidence.
-_NOT_DRAWING = ("tools", "tests", ".artifacts", ".claude")
+_NOT_DRAWING = ("tools", "tests", ARTIFACTS_ROOT.name, ".claude")
 #: The ``sys.monitoring`` tool ids ``recording`` may take (3 and 4 are unassigned by CPython).
 _TOOL_IDS = (3, 4)
 
@@ -160,8 +162,22 @@ class recording:
                     imported.update(f"{base}.{item}" for item in (fromlist or ()) if isinstance(item, str))
             return module
 
-        builtins.__import__ = recorded_import
+        builtins.__import__ = self._recorded = recorded_import
         return self
+
+    def pause(self) -> None:
+        """Stops recording until ``resume`` (inside the ``with``): what runs meanwhile does not enter. Layer L's cache
+        records only its Python draws this way, the native side running between them in the same process."""
+        import builtins
+
+        builtins.__import__ = self._import
+        sys.monitoring.set_events(self._tool, 0)
+
+    def resume(self) -> None:
+        import builtins
+
+        sys.monitoring.set_events(self._tool, sys.monitoring.events.PY_START)
+        builtins.__import__ = self._recorded
 
     def __exit__(self, *exc) -> None:
         import builtins

@@ -559,3 +559,47 @@ def test_feed_builds_content_only_for_rows_the_active_view_shows(qt_app, view_mo
         root.deleteLater()
         qt_app.processEvents()
         del root, engine
+
+
+@pytest.mark.parametrize("view_mode", ["grid", "list"])
+def test_feed_rows_on_their_way_out_never_build_content(qt_app, view_mode):
+    """A row the model removes gets index -1 before Qt releases its delegate.
+
+    ``index < capacity`` held for -1, so every removed story turned visible and
+    built its artwork and text just to be destroyed: replacing a 40-story feed
+    cost 40 content builds, the larger part of the 156 ms article commit of 28
+    Nov 23:41:21 (R-267). An article commit may build only the new rows' content.
+    """
+    from dataclasses import replace
+
+    from PySide6.QtCore import SIGNAL, QObject
+
+    from core.feeds.models import FeedDocument, FeedItem
+
+    stories = 12
+    document = FeedDocument("Publisher Title", "https://example.test", "rss20", tuple(
+        FeedItem(str(i), f"Story {i}", f"https://example.test/{i}", summary="Summary " * 6)
+        for i in range(stories)))
+    engine, model, root, _publish = _headless_feed(
+        {"view_mode": view_mode, "item_limit": stories}, document)
+    try:
+        qt_app.processEvents()
+        capacity = int(root.property("visibleCapacity" if view_mode == "grid" else "listCapacity"))
+        assert 0 < capacity < stories
+        prefix = "feedGridContent" if view_mode == "grid" else "feedListContent"
+        loaders = [_item(root, f"{prefix}{i}") for i in range(stories)]
+        assert all(loader is not None for loader in loaders)
+        loads: list[int] = []
+        for i, loader in enumerate(loaders):
+            QObject.connect(loader, SIGNAL("loaded()"), lambda i=i: loads.append(i))
+
+        replacement = tuple(replace(row, item_id=f"new-{row.item_id}") for row in model.rowModel.rows)
+        assert model.rowModel.replace_rows(replacement) is True
+        qt_app.processEvents()
+
+        assert loads == []
+        assert _built_content_rows(root)[view_mode] == set(range(capacity))
+    finally:
+        root.deleteLater()
+        qt_app.processEvents()
+        del root, engine

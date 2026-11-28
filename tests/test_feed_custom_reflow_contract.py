@@ -117,7 +117,7 @@ def test_feed_grid_never_republishes_rows_or_calls_python_from_geometry_only_res
     assert 'setVisibleCapacity' not in qml
     assert 'setVisibleCapacity' not in model
     assert 'visible_item_capacity' not in projection
-    assert 'visible: index < feedRoot.visibleCapacity' in qml
+    assert 'visible: index >= 0 && index < feedRoot.visibleCapacity' in qml
     assert 'readonly property int gridColumns' in qml
     assert 'readonly property int gridRowCapacity' in qml
 

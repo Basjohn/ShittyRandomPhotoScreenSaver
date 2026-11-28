@@ -186,11 +186,20 @@ def test_a_failing_teardown_still_reveals_settings(qt_app, mode_dialog, no_gl_ch
 
     def boom(*_a, **_k):
         raise RuntimeError("forced retire failure")
+    real_retire, real_release = surface.retire, controller.evaluator.release
     monkeypatch.setattr(surface, "retire", boom)
     monkeypatch.setattr(controller.evaluator, "release", boom)
-    _click_close(surface)
-    assert _restored(controller, dialog), mode
-    assert {"surface", "evaluator"} <= set(controller.close_failures)
+    try:
+        _click_close(surface)
+        assert _restored(controller, dialog), mode
+        assert {"surface", "evaluator"} <= set(controller.close_failures)
+    finally:
+        # The forced failure left the surface's GL unreleased; release it here on the GUI thread, so the interpreter's
+        # collector never drops the render control from another thread (Qt's fatal "Cannot make QOpenGLContext
+        # current in a different thread", seen once under load on the waveform_ribbon case).
+        monkeypatch.undo()
+        real_retire()
+        real_release()
 
 
 def test_a_reveal_that_never_ran_is_caught_by_the_teardown_probe_negative_control(

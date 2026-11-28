@@ -7,7 +7,7 @@ core change, and any drift shows up as a hash or timing change instead of an ope
 Sources: the port rules and standard proof are in `Native_Port_Playbook.md` sections 1 and 2. The tolerance is D12
 "The pixel tolerance" in `Docs/Future_Work/Native_Core_P3_Decisions.md`, through `tools/pixel_tolerance.py`. Bubble's
 worked example is `Native_Bubble_Diagnostics.md`, "Optimisation gate". Bubble's temporal layers are in
-`Docs/Guardrails/Bubble_Temporal_Fidelity.md`. The open build work is `Current_Plan.md`, "Fast long-clip proof".
+`Docs/Guardrails/Bubble_Temporal_Fidelity.md`. How much of this to run for a port or an optimisation is section 3.
 Decided with the operator on 17 Nov 2026, after Bubble's parity had been resting on a 5.5 s clip.
 
 ## 1. Four layers, each answering one question
@@ -209,7 +209,7 @@ measures the real process:
 
 - **Run length (operator, 28 Nov):** performance shows quickly. A check of a fix (frame rate, late frames, a stall)
   uses `--seconds 30` or less; 90 s is only for a mode's acceptance T, where rare long-take events count.
-- **The live run:** `tools/visualizer_live_check.py --mode <id> --preset <n> --seconds 90 --load none` drives the
+- **The live run:** `tools/visualizer_live_check.py --mode <id> --preset <n> --seconds 30 --load none` drives the
   invisible Dashboard saver on recorded music, on Display 1. It gives frame-time median and p90, late frames, and Tick dt
   gaps. It is compared against the pre-flip baseline with `tools/preflip_pack.py --compare`
   (`tools/baselines/preflip/`). The `--usage` sampler's cost is part of the live shape (compare its collect_ms against
@@ -286,6 +286,30 @@ mostly to prove primitives and features, and all three have room to improve, so 
 - Lower strictness never excuses incomplete, broken or half-built work: every feature, setting, turn, teardown and
   timing requirement still holds in full.
 
+**Proof economy for a mode port** (lead, 29 Nov, from Extruded Bubble's port: five agents, about 4 h of L runs that
+re-drew the frozen Python renderer at 16x real time, and subset reruns after each C++ change). Every port follows it:
+
+1. All the C++ the port needs is written before the first build, so there is one build plus at most one fix build.
+   Anything found later is listed and batched, never built one change at a time.
+2. **The build count never bends the design.** Write only the C++ the port uses: no speculative primitives and no
+   "while we're here" additions. Fix a defect at its owner in the next build, never by a Python workaround. Leave no
+   shim, fallback or dual path; code a change replaces is deleted in the same change. If the right fix needs another
+   build, it gets one, and the report says so.
+3. No L, P, T or C set runs until the module that merges is built. Before that, only GPU-free tests, the harness
+   rounds of the touched C++, and a 30 s smoke of the mode (first differing frame and field).
+4. L reads the cached Python reference; P reads `fast_proof/references`. Python is re-rendered only at a mismatching
+   frame, to name the field. For L this is `native_record_identity.py --cache` (default `auto`): the first L run of
+   a take, run key, placement and length draws Python every input and stores its digests as it compares, so the
+   cache costs no separate pass; every later run of it is warm, native side only, Python drawn at the first input
+   whose digests differ and the run stopped there. The cache is keyed on the files the Python draws used, the
+   composed shaders and the harness's drawing code (never the judge's): editing one makes it stale (`--cache warm` refuses, `auto` redraws once), a native-only edit
+   keeps it.
+5. Each set runs once. A fix reruns only the runs it can change, plus one other as a control.
+6. Debug with the 30 s smoke and the per-frame diff, never a long take.
+7. Before L, the agent reports the set it will run (runs and minutes), and the lead approves it in one message.
+8. One agent carries the port as far as its context allows. At about 200k it writes the journal so a successor
+   can resume without re-reading.
+
 A mode port's brief names this guide plus the playbook. Its plan box lists its four layers' commands and states its
 warm-up length before dispatch.
 
@@ -306,7 +330,75 @@ the gate after:
 An unexplained hash change after an upgrade is investigated, never re-baselined silently. A re-baseline is a lead
 decision, recorded with its reason.
 
-## 7. What exists and what is still to build
+**The stored reactivity baselines** (operator, 28 Nov) are Bubble's and Extruded Bubble's long-term control for an
+optimisation that risks reactivity (section 3's "An optimisation of a landed port"). They live in the repository under
+`tools/baselines/reactivity/`, compressed, and never in a build (`test_qtquick_build_packaging.py`: no worker, layout
+helper or installer names `tools`, and no product source imports it). Each file holds one mode and layer, and one
+backend for P (`tools/visualizer_replay/reactivity_store.py`). Each run is keyed take, variant and placement, with the
+module's ABI, commit and sha256 and its measured time. The runs are the modes' accepted ones
+(`reactivity_store.ACCEPTED`):
+- Bubble: its four 60 s takes on variant a.
+- Extruded Bubble: its three takes 60 s on variant a, and on `human_heavy1` and `nightsolong_acousticsoft1` 30 s each
+  of variant b and the three Choice offers (11 runs).
+
+Both layers are native only. No Python renderer runs in a capture or a compare:
+- L is each input's digests of the record, settings, card, packed blocks and geometry writes that reached the core.
+- P is each frame's readback hash, drawn from that run's delivery stream on the mode's judged backends
+  (`reactivity_store.P_APIS`): OpenGL and Vulkan for Bubble, Vulkan only for Extruded Bubble.
+
+**Use, cheapest first.** The minutes were measured on c2fb55f6 while the machine also ran a full test suite and other
+agents, so they are upper figures.
+1. During an optimisation, L only, on one take the change can touch:
+   ```
+   PY tools/visualizer_replay/native_record_identity.py --mode MODE --recording TAKE [--run KEY] --seconds S --store compare --layers L --out DIR
+   ```
+   `--run` is the accepted run's key suffix (`:b`, or an offer such as `:extruded_bubble_light_type=0`; none for
+   variant a) and `--seconds` its stored length. Bubble: about 1 min per 60 s take. Extruded Bubble: 6.5-8.5 min per
+   60 s take, 2.5-4 min per 30 s run.
+2. Only when the change touches GPU work, P as well, on only the runs it can touch: the same line with `--layers L P`.
+   P adds 1.5-2 min per backend per 60 s Bubble take; Extruded Bubble's Vulkan adds 2-2.7 min per 60 s take and about
+   1 min per 30 s run. A 60 s Extruded Bubble take with P is past the 10 min limit below, so use its 30 s runs.
+3. Once, at the end of a full optimisation pass, the whole accepted set:
+   ```
+   PY tools/visualizer_replay/native_record_identity.py --mode bubble --stored --store compare --layers L P --full --out DIR
+   PY tools/visualizer_replay/native_record_identity.py --mode extruded_bubble --stored --store compare --layers L P --full --out DIR
+   ```
+   Bubble's took 16 min. Extruded Bubble's is estimated at 65 min.
+
+**The tools refuse waste.** Before anything runs, `--store capture|compare` prints its runs and their estimated
+minutes, from each run's measured time in the store (a run not stored goes by the mode's measured rate per take
+second; a capture draws OpenGL twice). An invocation estimated past 10 minutes, or with nothing measured to go by,
+needs `--full`. Without it the tool exits 2 and prints the scoped one-take L command. A run that cannot judge is
+refused before it runs too: a P backend outside the mode's `P_APIS`, or a stored OpenGL run whose floor margin covers
+every frame.
+
+**A fail stops early.** A compare checks each input against the stored run as it goes. It stops at the first input
+that differs, and that run's P is not played. A byte-identity P run stops at its first differing frame. A pass still
+runs every input and frame, and an OpenGL floor run is always judged whole.
+
+**The rule.** A compare reports each run's first differing input or frame and their count. L and Vulkan P need byte
+identity. OpenGL's multisampled frames differ by a level between identical runs on this driver, so a capture draws
+OpenGL twice and stores both. An after frame passes when it equals either stored frame. The frames matching neither
+may number at most twice the floor, which is the count of frames where the two stored runs differ. The store keeps no
+pixels, so a run past that margin is a change to investigate with section 3's pixel rule, never a pass.
+
+On c2fb55f6, Bubble's OpenGL floors are 0 frames, so both its backends are byte identity. Extruded Bubble's OpenGL
+floors cover 24-95 % of a run's frames. Twice that admits at least half of every run's frames, and all of them on most
+runs, so Extruded Bubble's OpenGL P is neither stored nor judged and Vulkan's byte identity is its P judge. An OpenGL
+question on Extruded Bubble needs section 3's pixel rule, for example `native_stream_player.py --against`.
+
+**Stored sizes** (xz): `bubble_L` 355 KB, `bubble_P_opengl` 177 KB, `bubble_P_vulkan` 177 KB, `extruded_bubble_L`
+609 KB, `extruded_bubble_P_vulkan` 305 KB; 1.6 MB in all.
+
+The negative controls fail the compare:
+- `--control drop@100` drops one frame. L stops at its input; with `--layers P` alone, P stops at that frame.
+- `--shader-control ulp_ring` (Bubble) or `ulp_water` (Extruded Bubble) changes a shader by one float ulp. P catches
+  it and L is unchanged.
+
+A re-baseline is `--store capture --reason TEXT` on the module the lead names. It replaces the runs and records the
+reason and the measured time in each.
+
+## 7. What exists
 
 - **Exists:**
   - `owner_render_parity.py --references-only`: a mode's cached Python references drawn before it has a native route
@@ -326,23 +418,15 @@ decision, recorded with its reason.
     within-window gaps, and reserves logical publication-to-swap age for evidence that carries logical revisions.
     A requested Visualizer measurement over a nonempty steady window fails if no correlated swaps occurred.
     The failed report still writes its summary and keeps its trace.
-- **To build** (`Current_Plan.md`, "Fast long-clip proof" and "Bubble optimisation proof gap"):
-  - a profile of the replay's time;
-  - layer L for the native record;
-  - cached Python references;
-  - a native-only, hash-only compare with `--api opengl|vulkan`;
-  - coverage selection with its report;
-  - all failing frames recorded, not the first eight;
-  - layer T's native per-pass GPU time from `--gpu-pass-timing`;
-  - progress output during a run, so a killed run keeps what it had.
 - **Method proof** (Bubble, 21 Nov): the coverage windows caught input 22, the offer fade frame 337 and the one-level
   shift, every window frame hash-identical to the continuous run's, but missed the one-ulp shader change
   (`ulp_ring` flips 3 frames per full take, none in a window). A one-ulp change flips only pixels on a rounding
   boundary, and no record predicts those frames. Evidence: `.artifacts/evidence/native_core/fast_proof/20261121_method_*`.
 - **The split this sets (lead, 21 Nov):** what changed decides the material.
-  - A mode's own shader or optimisation change, and every port's acceptance: a native-only run over each full take
-    of that mode. A shared core change on accepted modes is a regression guard (section 3): one full take per mode it
-    is likely to touch, with `--accepted`, never every take of every mode. Either way every frame is judged against
+  - How much to run for a port, an optimisation or a shared core change is section 3, which wins over anything
+    here: a single optimisation pass gets the least proof that shows it works, and a shared core change on accepted
+    modes is a regression guard (one full take per mode it is likely to touch, with `--accepted`). Where a full take
+    is judged against the references, every frame is judged against
     the cached Python references (a frame hash-identical to the accepted native baseline needs
     no rejudge). Coverage windows never stand in for this. The run: `owner_render_parity.py --native --recording TAKE
     --seconds 60 --references --accepted ACCEPTED.json`. Confirmed 21 Nov on Bubble, nightsolong, variant a: the
@@ -358,7 +442,8 @@ decision, recorded with its reason.
   - Take length (operator, 22 Nov, after N5.4's runs): the per-reaction-mode, per-placement and control runs of a
     mode use 30 s of each recorded take (`--seconds 30`), not 60; the late-song window stays required and is taken
     from the take's end, so adaptive drift is still covered. Full 60 s takes remain only where this guide names an
-    acceptance or regression-guard take.
+    acceptance or regression-guard take: a port's acceptance L and P set uses section 3's 60 s takes, acceptance T
+    runs 90 s, and every fix check runs 30 s.
 - **Once proven, it is the default** (operator, 20 Nov). After the fast tools pass their identical-verdict check and
   the method proof above, every port and every optimisation uses them: the cheaper judge, cached Python references,
   native-only hash runs and coverage windows, each for what the split above gives it. The slow full-path replay

@@ -19,11 +19,42 @@ from pathlib import Path
 import pytest
 
 CHILD = Path(__file__).with_name("transition_warm_first_run_child.py")
-#: The two N5.2f scenes and the Fix 7 (N5.2h) ones (their texts split into pieces), Jigsaw (its own warm modules)
-#: and a fragment transition: both routes of the layer.
-SPLIT = ("disintegrate", "volumetric_dissolve", "crumble", "exploding_tiles", "glass_shatter", "block_spins",
-         "pixel_accretion", "blinds")
+
+def _declares_warm_pieces(source: str) -> bool:
+    """Whether a module's source assigns ``WARM_PIECES`` at its top level (its shader texts as separate pieces)."""
+    import ast
+
+    for node in ast.parse(source).body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        if any(isinstance(target, ast.Name) and target.id == "WARM_PIECES" for target in targets):
+            return True
+    return False
+
+
+def _split_transitions() -> tuple[str, ...]:
+    """The transitions whose renderer module splits its texts into warm pieces, read from the implementation registry's
+    modules (never copied from the catalog)."""
+    import importlib.util
+
+    from rendering.quick.transitions.implementation_registry import iter_quick_transition_implementations
+
+    found = []
+    for descriptor in iter_quick_transition_implementations():
+        spec = importlib.util.find_spec(descriptor.module_name)
+        if spec is not None and spec.origin and _declares_warm_pieces(Path(spec.origin).read_text(encoding="utf-8")):
+            found.append(descriptor.transition_id)
+    return tuple(found)
+
+
+#: The scenes whose texts are split into pieces (N5.2f's two and Fix 7's), Jigsaw (its own warm modules) and a
+#: fragment transition: both routes of the layer.
+SPLIT = _split_transitions()
 TRANSITIONS = (*SPLIT, "jigsaw", "burn")
+
+
+def test_the_split_set_is_read_from_the_modules_and_a_module_without_pieces_is_not_in_it():
+    assert SPLIT and _declares_warm_pieces("WARM_PIECES = (a, b)\n")
+    assert not _declares_warm_pieces("# WARM_PIECES = ()\nVALUE = 1\n")    # the control: a mention is not a declaration
 
 
 def _first_run(transition_id: str, warm: str) -> dict:

@@ -58,14 +58,6 @@ def _placement(monitor, dpr):
     return (int(width), int(height)), display
 
 
-def _sentinel_wallpaper(display, dpr):
-    from rendering.quick.image_state import PresentationImage
-
-    pixels = (round(display[2] * dpr), round(display[3] * dpr))
-    return PresentationImage("fullscreen-edges:sentinel", "sentinel", (display[2], display[3]), dpr, pixels,
-                             pixels[0] * 4, bytes((*WALLPAPER, 255)) * (pixels[0] * pixels[1]))
-
-
 def _edge_reading(rgba, display, dpr) -> dict[str, dict[str, int]]:
     """Sentinel pixels (wallpaper, border) in each edge band of the display and on the whole display."""
     import numpy as np
@@ -155,7 +147,7 @@ def test_fullscreen_hide_borders_draws_no_frame_pixel_on_any_edge(placement):
 
     host, display, dpr = placement
     scene = host.scene
-    scene.set_presentation_image(_sentinel_wallpaper(display, dpr))
+    host.set_wallpaper((*WALLPAPER, 255), "fullscreen-edges:sentinel")   # the native layer's upload and fade-in done
     size = scene.visible_display_size()
     assert size == (display[2], display[3])                       # the display-wide record's input (1D.2)
     ordinary = resolve_visualizer_presentation(
