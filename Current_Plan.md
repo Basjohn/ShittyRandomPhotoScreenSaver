@@ -1220,6 +1220,23 @@ the feature (D3D11 is not stated).
   `core/settings/visualizer_mode_settings.py`); reaction check with `waveform_music_response.py`.
 <a id="n5-6-extruded-bubble"></a>
 
+- [ ] **Stored reactivity baselines for Bubble and Extruded Bubble** (operator, 28 Nov: saved fast reactivity hashes,
+  compressed, in the repo, never in builds; for any optimisation that risks reactivity). Today none exist: L replays
+  Python against native live (about 16 min per take) and keeps only a summary; per-frame hashes sit in gitignored
+  scratch evidence from older modules.
+  - [ ] Native-only capture: per input, the record, settings and block digests (L), and per frame the native pixel
+    hash per backend (P), over the mode's accepted takes, with no Python render. Store one compressed file per mode
+    (and backend for P) under `tools/baselines/reactivity/`, keyed by mode, take, variant, placement and module ABI.
+  - [ ] Compare mode: a run against the stored file reports the first differing input or frame per take, plus a
+    count. Byte identity is required on L and on Vulkan P. OpenGL multisampled P is judged against its two-run noise
+    floor (the proof guide's rule).
+  - [ ] Negative controls: a one-ulp shader control and a dropped-input control both fail the compare.
+  - [ ] Never shipped: show that the build's packaging excludes `tools/baselines/` (a test over the build spec or
+    the frozen manifest), and add the compressed files' sizes to the proof guide's section 6, which names this store
+    as the accepted modes' long-term control.
+  - [ ] Store Bubble's and EB's baselines on main's module (c2fb55f6). Re-baselining is a lead decision recorded with
+    its reason.
+
 - [ ] **N5.6 Extruded Bubble native port**
   - Port D4 drift compute, transparency and HDR, background capture and depth, probe and defocus, N4.k light
     shafts, and N4.g impostors and optics.
