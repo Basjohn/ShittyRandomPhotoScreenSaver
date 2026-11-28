@@ -161,6 +161,39 @@ def native_transition_renderer(transition_id: str) -> Any:
     return renderer if shipped else None
 
 
+def gl_warm_sets(renderer: Any) -> list[tuple[bytes, ...]]:
+    """N5.2h Fix 7: every program a run of ``renderer`` (``native_transition_renderer``'s) may link on OpenGL, as the
+    core's warmer takes them (``NativeCore.gl_shader_warm``): a fragment pass drawn by the core's triangle as its
+    fragment pack alone, a pass with its own vertex stage as (vertex, fragment), a compute entry as its pack alone. From
+    the renderer's run-free pass lists (every scene variant's passes, populations and the shared post passes; a fragment
+    renderer's own pack, its instanced passes and its fields' compute packs), so no run is needed; the core's own
+    built-ins (clear, capture, resolves, bloom, composite, environment) are shared by every program and linked once."""
+    from rendering.quick.transitions.native_scene import NativeScenePasses
+
+    sets: list[tuple[bytes, ...]] = []
+    if isinstance(renderer, NativeScenePasses):
+        transition_id = renderer.transition_id
+        for p in renderer.native_scene_passes():
+            if getattr(p, "core_triangle", False):
+                sets.append((shared_pack_path(p.name, ".frag").read_bytes(),))
+            else:
+                sets.append(tuple(path.read_bytes() for path in scene_pack_paths(transition_id, p.name)))
+        for population in renderer.native_scene_populations():
+            sets.extend((path.read_bytes(),) for path in population_pack_paths(transition_id, population))
+        for name in _motion_post_names():
+            stem, suffix = name.rsplit(".", 1)
+            sets.append((shared_pack_path(stem, "." + suffix).read_bytes(),))
+        return sets
+    transition_id = renderer.transition_id
+    sets.append((transition_pack_path(transition_id).read_bytes(),))
+    sets.extend(tuple(path.read_bytes() for path in instanced_pack_paths(p.name)) for p in renderer.instanced_passes)
+    field_sources = getattr(renderer, "native_field_sources", None)
+    if field_sources is not None:
+        folder = transition_pack_path(transition_id).parent
+        sets.extend(((folder / f"{name}.qsb").read_bytes(),) for name in field_sources())
+    return sets
+
+
 def scene_program(renderer: Any, scene: Any, old: str, new: str, destination_size: tuple[int, int],
                   pixels: tuple[int, int] | None = None, source_size: tuple[int, int] | None = None) -> tuple:
     """N5.2c: the program of a run's scene (``NativeScene``): N4.j's photo environment of the new picture (when a pass
@@ -443,6 +476,17 @@ _RUN_MODULES = ("rendering.gl_programs.scene3d", "rendering.native.mode", "rende
                 "rendering.quick.scene3d.trails")
 
 
+def _gl_warm_wanted(core: Any) -> bool:
+    """N5.2h Fix 7: whether the layer's warm-up queues a run's programs to the core's OpenGL warmer: on OpenGL (Vulkan
+    has its job QRhi and pipeline cache file), with a core built with the warmer (an earlier ABI 45 build has none)."""
+    module = getattr(core, "module", None)
+    if module is None or getattr(module, "gl_shader_warm", None) is None:
+        return False
+    from rendering.quick.bootstrap import quick_backend_api
+
+    return quick_backend_api() == "opengl"
+
+
 def background_layer_settings(pixel_size: tuple[int, int], logical_size: tuple[float, float]) -> dict:
     """The pass's settings for a photo of ``pixel_size`` over an item of ``logical_size``: the presenter's placement."""
     from rendering.quick.background_placement import background_placement
@@ -502,6 +546,7 @@ class NativeBackgroundLayer:
         self._clock_offset_ns = 0
         self._field_program: Any = None
         self._resolved: set[str] = set()     # the hitch rows (22 Nov): transition ids the warm-up resolved
+        self._gl_warmed: set[str] = set()    # N5.2h Fix 7: transition ids whose programs went to the OpenGL warmer
         self.runs = 0                    # runs the core drew
         self._waiting_kept_seen = 0      # the core's waiting_kept at the last traced run's end (--frame-trace only)
         self.ticks = 0                   # frames of a run given their progress
@@ -588,14 +633,24 @@ class NativeBackgroundLayer:
 
             return lambda: import_module(name)
         key = str(transition_id)
-        if key in self._resolved:
+        if key not in self._resolved:
+            def unit() -> None:
+                self._resolved.add(key)
+                native_transition_renderer(key)
+
+            return unit
+        if key in self._gl_warmed or not _gl_warm_wanted(self._core):
             return None
 
-        def unit() -> None:
-            self._resolved.add(key)
-            native_transition_renderer(key)
+        def gl_unit() -> None:
+            # N5.2h Fix 7: on OpenGL the run's programs, linked on the core's warmer thread (the first frame's stall
+            # was their link on the render thread); this unit only reads the packs and queues them.
+            self._gl_warmed.add(key)
+            renderer = native_transition_renderer(key)
+            if renderer is not None:
+                self._core.gl_shader_warm(gl_warm_sets(renderer))
 
-        return unit
+        return gl_unit
 
     def transition(self, run: Any) -> None:
         """The item's transition run changed (N5.2a; ``None``: it ended). A run is drawn by the core from its own

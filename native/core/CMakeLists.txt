@@ -114,6 +114,7 @@ set(_sources
     src/packet_reader.cpp
     src/targets.cpp
     src/gl_sampler_state.cpp
+    src/gl_warm.cpp
     src/conventions.cpp
     src/vulkan_context.cpp
     src/thread_probe.cpp

@@ -23,6 +23,7 @@
 #include "abi.h"
 #include "backdrop.h"
 #include "composite.h"
+#include "gl_warm.h"
 #include "gpu_timer.h"
 #include "host_adapter.h"
 #include "item_notifier.h"
@@ -1662,6 +1663,62 @@ PyObject *pipeline_cache_directory(PyObject *, PyObject *args)
     if (directory)
         srpss_core::setPipelineCacheDirectory(QString::fromUtf8(directory));
     return pyStr(srpss_core::pipelineCacheDirectory());
+}
+
+// ---------------------------------------------------------------- N5.2h Fix 7: the OpenGL program warmer
+
+PyObject *gl_shader_warm(PyObject *, PyObject *args)
+{
+    PyObject *sequence = nullptr;
+    if (!PyArg_ParseTuple(args, "O", &sequence))
+        return nullptr;
+    // The stable ABI (abi3): PySequence_Size and PySequence_GetItem (a new reference each), never the Fast macros.
+    if (!PySequence_Check(sequence) || PyBytes_Check(sequence)) {
+        PyErr_SetString(PyExc_TypeError, "gl_shader_warm takes a sequence of stage sets");
+        return nullptr;
+    }
+    const Py_ssize_t count = PySequence_Size(sequence);
+    if (count < 0)
+        return nullptr;
+    QList<srpss_core::GlWarmSet> sets;
+    for (Py_ssize_t i = 0; i < count; ++i) {
+        PyObject *item = PySequence_GetItem(sequence, i);
+        if (!item)
+            return nullptr;
+        srpss_core::GlWarmSet set;
+        const bool ok = packsArgument(item, &set);
+        Py_DECREF(item);
+        if (!ok)
+            return nullptr;
+        if (set.isEmpty() || set.size() > 2) {
+            PyErr_SetString(PyExc_ValueError, "a stage set is one pack or a vertex and a fragment pack");
+            return nullptr;
+        }
+        sets.append(set);
+    }
+    int queued = 0;
+    QString error;
+    if (!srpss_core::glWarmSubmit(sets, &queued, &error)) {
+        PyErr_SetString(PyExc_RuntimeError, error.toUtf8().constData());
+        return nullptr;
+    }
+    return PyLong_FromLong(queued);
+}
+
+PyObject *gl_shader_warm_state(PyObject *, PyObject *args)
+{
+    int withLog = 0;
+    if (!PyArg_ParseTuple(args, "|p", &withLog))
+        return nullptr;
+    return pyJson(srpss_core::glWarmStateJson(withLog != 0));
+}
+
+PyObject *gl_shader_warm_stop(PyObject *, PyObject *)
+{
+    Py_BEGIN_ALLOW_THREADS // the set being linked finishes
+    srpss_core::glWarmStop();
+    Py_END_ALLOW_THREADS
+    Py_RETURN_NONE;
 }
 
 PyObject *composite_mode_texture_remove(PyObject *, PyObject *args)
@@ -3318,6 +3375,15 @@ PyMethodDef methods[] = {
     { "pipeline_cache_directory", pipeline_cache_directory, METH_VARARGS,
       "(directory=None) -> str: the core's pipeline cache directory for devices made afterwards; a directory (harness "
       "only) replaces it, an empty string restores Qt Quick's own (<CacheLocation>/qtpipelinecache-<abi>)." },
+    { "gl_shader_warm", gl_shader_warm, METH_VARARGS,
+      "(sets) -> int: GUI thread, OpenGL only: each stage set (a compute pack, a fragment pack drawn by the core's "
+      "triangle, or a vertex and a fragment pack) linked on the warmer's own thread and QRhi so Qt's program binary "
+      "disk cache holds it before a record creates it; returns the sets queued (each set once a process)." },
+    { "gl_shader_warm_state", gl_shader_warm_state, METH_VARARGS,
+      "(with_log=False) -> JSON str: the OpenGL warmer's facts (started, setup_error, queued, pending, linked, failed, "
+      "skipped, total_ms, max_ms, log)." },
+    { "gl_shader_warm_stop", gl_shader_warm_stop, METH_NOARGS,
+      "() -> None: GUI thread: the OpenGL warmer's thread stopped and joined (also at aboutToQuit)." },
     { "mode_core_members", mode_core_members, METH_NOARGS,
       "() -> JSON str: the core's conventions, the members it fills for every mode ([name, components, from_card])." },
     { "mode_core_values", mode_core_values, METH_VARARGS,
