@@ -562,6 +562,7 @@ class QuickSceneController(QObject):
         self._perf_last_pacer_skipped = 0
         self._perf_last_visualizer_draw_count = 0
         self._perf_last_visualizer_revision = 0
+        self._perf_last_native_visualizer = None     # --perf HUD only: the native route's last reading
         self._perf_last_transition_duration_ms = 0.0
         # Bounded whole-surface diagnostics for black/test-frame/focus flashes.
         # These are event-driven only: no recurring timer and no per-frame log
@@ -3559,18 +3560,10 @@ class QuickSceneController(QObject):
             f"{transition_text}"
         )
 
-        visualizer = self._visualizer_telemetry.snapshot()
-        draw_delta = max(0, visualizer.draw_count - self._perf_last_visualizer_draw_count)
-        revision_delta = max(
-            0, visualizer.last_logical_revision - self._perf_last_visualizer_revision
-        )
-        draw_fps = draw_delta / elapsed_s
-        revision_rate = revision_delta / elapsed_s
-        self._perf_last_visualizer_draw_count = visualizer.draw_count
-        self._perf_last_visualizer_revision = visualizer.last_logical_revision
+        drawn_mode_id, draw_fps, revision_rate, logical_timestamp = self._perf_visualizer_window(elapsed_s)
         age_ms = -1.0
-        if visualizer.last_logical_timestamp > 0.0:
-            age_ms = max(0.0, (authored_now() - visualizer.last_logical_timestamp) * 1000.0)
+        if logical_timestamp > 0.0:
+            age_ms = max(0.0, (authored_now() - logical_timestamp) * 1000.0)
         mismatch_count = (
             0
             if self._visualizer_bridge is None
@@ -3579,7 +3572,7 @@ class QuickSceneController(QObject):
         age_text = "n/a" if age_ms < 0.0 else f"{age_ms:.0f}ms"
         self._perf_hud_pending = (
             scene_text,
-            f"{visualizer.drawn_mode_id or '-'} draw {draw_fps:5.1f} fps\n"
+            f"{drawn_mode_id or '-'} draw {draw_fps:5.1f} fps\n"
             f"rev {revision_rate:5.1f}/s age {age_text} geom! {mismatch_count}",
         )
         if not presenting:
@@ -3599,7 +3592,7 @@ class QuickSceneController(QObject):
             native_tick_hz,
             native_update_request_hz,
             transition_text.replace(" ", "_"),
-            visualizer.drawn_mode_id or "none",
+            drawn_mode_id or "none",
             draw_fps,
             revision_rate,
             age_ms,
@@ -3609,6 +3602,37 @@ class QuickSceneController(QObject):
         self._perf_window_started_ns = now_ns
         self._perf_window_swaps = 0
         self._perf_window_dt_max_ms = 0.0
+
+    def _perf_visualizer_window(self, elapsed_s: float) -> tuple[str | None, float, float, float]:
+        """The HUD second's Visualizer reading: the drawn mode, draws/s, revisions/s and the drawn frame's logical
+        timestamp. Read once a HUD second (``--perf`` only), never per frame. A bound native route (Vulkan, and
+        OpenGL's native modes) draws no Python node, so its own counters are read: the core's draw count of the bound
+        composite and the route's last published revision; otherwise the Python node's telemetry. Both baselines move
+        every second, so a switch between the two never reads a stale delta."""
+        python = self._visualizer_telemetry.snapshot()
+        python_draws = python.draw_count - self._perf_last_visualizer_draw_count
+        python_revisions = python.last_logical_revision - self._perf_last_visualizer_revision
+        self._perf_last_visualizer_draw_count = python.draw_count
+        self._perf_last_visualizer_revision = python.last_logical_revision
+
+        native = None
+        item = self._visualizer_item
+        route = None if item is None else item.native_route
+        if route is not None:
+            try:
+                native = route.hud_reading()
+            except Exception:
+                logger.debug("[PERF_HUD] native route reading unavailable", exc_info=True)
+        baseline, self._perf_last_native_visualizer = self._perf_last_native_visualizer, native
+        if native is None:
+            return (python.drawn_mode_id, max(0, python_draws) / elapsed_s,
+                    max(0, python_revisions) / elapsed_s, python.last_logical_timestamp)
+        draws = revisions = 0
+        if baseline is not None and baseline.composite is native.composite:
+            draws = native.draws - baseline.draws
+            revisions = native.revision - baseline.revision
+        return (native.mode_id, max(0, draws) / elapsed_s, max(0, revisions) / elapsed_s,
+                native.logical_timestamp)
 
     def _trace_render_cycle_boundary(
         self,

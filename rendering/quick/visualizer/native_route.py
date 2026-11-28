@@ -35,13 +35,23 @@ import struct
 import uuid
 import weakref
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 from core.logging.logger import get_logger
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
 
 logger = get_logger(__name__)
+
+
+class NativeHudReading(NamedTuple):
+    """What the ``--perf`` HUD reads of the native route once a HUD second (``NativeVisualizerRoute.hud_reading``)."""
+
+    mode_id: str
+    composite: Any           # the bound composite: its draw count is its own (a new composite starts a new count)
+    draws: int               # the core's records of it that drew a frame
+    revision: int            # the last published frame's logical revision (0: none published yet)
+    logical_timestamp: float
 
 def _devcurve_settings(snapshot: Any, card: dict) -> dict:
     """Spline Curve's Settings- and card-derived members of the drawn frame (N5.1): the Python renderer's own
@@ -683,6 +693,22 @@ class NativeVisualizerRoute:
     def trace_composite(self) -> Any:
         """The bound composite's actual native draw counter, read only by the window trace."""
         return None if self._content is None else self._content.composite
+
+    def hud_reading(self) -> NativeHudReading | None:
+        """``--perf`` HUD only, read once a HUD second on the GUI thread (never per frame): the bound mode, its
+        composite and the core's own draw count of it (``content_status``: a counter the native item keeps), and the
+        last published frame's logical revision and timestamp. None while nothing is bound or the item draws no mode."""
+        identity, content = self._identity, self._content
+        if identity is None or content is None:
+            return None
+        status = content.composite.content_status()
+        if status is None:
+            return None
+        logical = getattr(self._snapshot, "logical", None)
+        return NativeHudReading(
+            mode_id=str(identity.mode_id), composite=content.composite, draws=int(status.draws),
+            revision=int(getattr(self._snapshot, "logical_revision", 0) or 0),
+            logical_timestamp=float(getattr(logical, "logical_timestamp", 0.0) or 0.0))
 
     def prepare(self) -> None:
         """At attach (long before an activation): each kind's native item made and its synchronisation asked for, so it
