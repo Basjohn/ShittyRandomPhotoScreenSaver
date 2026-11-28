@@ -859,7 +859,6 @@ bool checkPass(ModePass &pass, const QList<TargetDeclaration> &targets, QString 
         }
     }
     const QList<QShaderDescription::InOutVariable> inputs = d.inputVariables();
-    pass.uv = PassUv::None;
     for (const QShaderDescription::InOutVariable &input : inputs) {
         const bool down = input.name == kUvDownName;
         const bool up = input.name == kUvUpName;
@@ -869,8 +868,8 @@ bool checkPass(ModePass &pass, const QList<TargetDeclaration> &targets, QString 
                          .arg(name, QString::fromLatin1(input.name));
             return false;
         }
-        pass.uv = up ? PassUv::Up : PassUv::Down;
     }
+    pass.uv = fragmentUv(d);
     if (!checkPassOutputs(pass, targets, d, error))
         return false;
     if (!own.isEmpty())
@@ -2411,6 +2410,18 @@ QString passBlendName(PassBlend blend)
 QString passUvName(PassUv uv)
 {
     return uv == PassUv::Down ? QLatin1String(kUvDownName) : uv == PassUv::Up ? QLatin1String(kUvUpName) : QString();
+}
+
+PassUv fragmentUv(const QShaderDescription &fragment)
+{
+    PassUv uv = PassUv::None;
+    for (const QShaderDescription::InOutVariable &input : fragment.inputVariables()) {
+        if (input.name == kUvUpName)
+            uv = PassUv::Up;
+        else if (input.name == kUvDownName)
+            uv = PassUv::Down;
+    }
+    return uv;
 }
 
 QJsonObject PassSampler::toJson() const

@@ -223,6 +223,23 @@ def test_every_on_demand_core_shader_is_a_warmer_built_in():
     assert on_demand - warmed == set()
 
 
+def _pairs_by_the_cores_answer(warm_source: str) -> bool:
+    """Whether the warmer picks a lone fragment's triangle by the core's own function (mode_content.h ``fragmentUv``,
+    which the core's pass check sets ``pass.uv`` from and ``vertexFor`` reads), with no uv name of its own to drift."""
+    return ("fragmentUv(" in warm_source and '"vUv"' not in warm_source and '"v_uv"' not in warm_source)
+
+
+def test_the_warmers_vertex_pairing_is_the_cores_own_answer():
+    """A lone fragment's set is linked with the triangle the core's build pairs it with (mode.vert or mode_up.vert), so
+    the program the warmer links is the one a record later loads (Qt's cache key is the stages' text). Control: the
+    warmer of switch fix 7 (its own ``readsUp`` over a copied name) fails it."""
+    warm = (_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8")
+    content = (_CORE_SRC / "mode_content.cpp").read_text(encoding="utf-8")
+    assert _pairs_by_the_cores_answer(warm)
+    assert "pass.uv = fragmentUv(" in content                           # the core's pass check sets the uv from it
+    assert re.search(r"vertexFor = .*PassUv::Up \? vsUp : vs", content)  # and its build reads it
+
+
 def test_control_the_warmer_without_built_ins_misses_them():
     source = (_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8")
     without = re.sub(r"const BuiltIn kBuiltIns\[\] = \{.*?\n\};", "", source, flags=re.S)
