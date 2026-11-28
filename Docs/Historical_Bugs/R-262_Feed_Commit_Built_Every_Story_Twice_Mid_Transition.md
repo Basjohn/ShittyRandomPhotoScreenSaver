@@ -1,4 +1,4 @@
-# R-261: A feed article commit built every story twice on the GUI thread mid-transition (fixed 28 Nov 2026)
+# R-262: A feed article commit built every story twice on the GUI thread mid-transition (fixed 28 Nov 2026)
 
 ## Failure
 

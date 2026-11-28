@@ -26,7 +26,9 @@
 #include "frame_abi_generated.h"
 
 #include <QtCore/QByteArray>
+#include <QtCore/QHash>
 #include <QtCore/QJsonObject>
+#include <QtCore/QJsonValue>
 #include <QtCore/QList>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -62,6 +64,8 @@ public:
     int binding() const { return m_binding; }
     const QList<BlockMember> &members() const { return m_members; }
     const BlockMember *member(const QByteArray &name) const;
+    // The member's index in members(), -1 when the block has none of that name (the first of a repeated name).
+    int memberIndex(const QByteArray &name) const { return m_index.value(name, -1); }
     QJsonObject toJson() const;
 
 private:
@@ -70,6 +74,10 @@ private:
     int m_size = 0;
     int m_binding = -1;
     QList<BlockMember> m_members;
+    // N5.6: name -> index in m_members, made with them. A lookup by name was a scan of the members, and the settings
+    // check and pack look a name up in every pass: Extruded Bubble's 937 settings over 38 passes of 1776 members held
+    // each settings call (every frame under Auto Rotate) for about 47 ms with the GIL.
+    QHash<QByteArray, int> m_index;
 };
 
 class BlockValues
@@ -94,6 +102,11 @@ private:
     QByteArray m_bytes;
     QList<bool> m_filled;  // Qt containers only: the core imports nothing from the STL DLL (P1 risk 4)
 };
+
+// One number of a settings JSON: a number, a boolean as 0 or 1, or the string "-0", which is negative zero (N5.6: Qt's
+// JSON parser stores -0.0 as the integer 0, so ``rendering/native/program_values.settings_json`` writes a negative
+// zero as "-0" and its sign reaches the block as the Python renderer packs it). False for anything else.
+bool settingNumber(const QJsonValue &value, double *out);
 
 // N2.9: why the record's `field` cannot fill the block's `member` (empty: it fits exactly).
 QString recordFieldFits(const BlockMember &member, const frame_abi::Field &field);

@@ -114,11 +114,13 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
                                   + pow(glow, 60.0) * 0.6) * uLightStrength;
     if (shafts > 0.0)
         medium += mix(uShaftColour, vec3(0.9), uShaftWhite) * shafts * (0.4 + 1.9 * pow(glow, 2.5));
-    // Below: the abyss, darkening with depth (operator: no ocean floor).
-    if (ray.y <= 0.015) return medium;
-    float distance_ = (SURFACE_Y - rayOrigin.y) / ray.y;
+    // The surface hit and its footprint in every lane, before any lane leaves (a derivative after a non-uniform
+    // return is undefined; a lane below the horizon lends its neighbours the horizon's hit).
+    float distance_ = (SURFACE_Y - rayOrigin.y) / max(ray.y, 0.015);
     vec2 hit = rayOrigin.xz + (ray * distance_).xz;
     float footprint = length(fwidth(hit)) * detail + (1.0 - detail) * 1.5;
+    // Below: the abyss, darkening with depth (operator: no ocean floor).
+    if (ray.y <= 0.015) return medium;
     vec3 n = rippleNormal(hit, uSurfaceTravel, footprint);
     // Light from above leaves through the surface where the slope lets it; the sun's broad lobe through tilted
     // wavelets makes the bright patches, the sky between them the dimmer light, total reflection the deep.
@@ -616,10 +618,10 @@ void main() {
     vec2 allocation = vec2(textureSize(uSource, 0));
     vec2 here = fragPixel(allocation) - shaftContentOrigin(allocation, u_target_px);
     const float w[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
-    float sum = texture(uSource, shaftSampleUv(here / u_target_px, allocation, u_target_px)).r * w[0];
+    float sum = textureLod(uSource, shaftSampleUv(here / u_target_px, allocation, u_target_px), 0.0).r * w[0];
     for (int i = 1; i < 5; ++i) {
-        sum += texture(uSource, shaftSampleUv((here + uStep * float(i) * 1.5) / u_target_px, allocation, u_target_px)).r * w[i];
-        sum += texture(uSource, shaftSampleUv((here - uStep * float(i) * 1.5) / u_target_px, allocation, u_target_px)).r * w[i];
+        sum += textureLod(uSource, shaftSampleUv((here + uStep * float(i) * 1.5) / u_target_px, allocation, u_target_px), 0.0).r * w[i];
+        sum += textureLod(uSource, shaftSampleUv((here - uStep * float(i) * 1.5) / u_target_px, allocation, u_target_px), 0.0).r * w[i];
     }
     FragColor = vec4(sum);
 }
@@ -761,7 +763,7 @@ vec4 behindAt(vec3 viewPoint, float blurPx) {
     float trust = smoothstep(0.0, 60.0, min(inside.x, inside.y));
     if (trust <= 0.0) return vec4(0.0);
     px = clamp(px, vec2(0.5), uFrameSize - 0.5);
-    if (blurPx < 0.75) return vec4(texture(uBackground, px / uTargetSize).rgb, trust);
+    if (blurPx < 0.75) return vec4(textureLod(uBackground, px / uTargetSize, 0.0).rgb, trust);
     // A filled disc (golden spiral), each tap itself a small box (2x2 bilinear quad offset), so sparse bright specks
     // spread to a smooth haze; the same pattern at every pixel (a per-pixel spin read as speckle).
     vec3 sum = vec3(0.0);
@@ -770,8 +772,8 @@ vec4 behindAt(vec3 viewPoint, float blurPx) {
         float r = sqrt((float(i) + 0.5) / 16.0) * blurPx;
         float a = float(i) * 2.39996323;
         vec2 at = px + vec2(cos(a), sin(a)) * r;
-        sum += texture(uBackground, (at + vec2(-0.5, -0.5) * tap) / uTargetSize).rgb
-             + texture(uBackground, (at + vec2(0.5, 0.5) * tap) / uTargetSize).rgb;
+        sum += textureLod(uBackground, (at + vec2(-0.5, -0.5) * tap) / uTargetSize, 0.0).rgb
+             + textureLod(uBackground, (at + vec2(0.5, 0.5) * tap) / uTargetSize, 0.0).rgb;
     }
     return vec4(sum / 32.0, trust);
 }
@@ -935,7 +937,7 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
             vec4 behind = behindAt(frontView + lensDir * uBehind, max(soft * pixels * 0.35, pixels * uInnerBlur));
             // Off the frame's edge the bent view falls back to the scene behind this pixel, never to the probe (its
             // scattered fill lit every bubble at the frame's edge).
-            vec3 here = texture(uBackground, fragUv(uTargetSize)).rgb;
+            vec3 here = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
             // Light that went through the glass wall leaves in directions that swing from pixel to pixel: its frame
             // lookups scatter over the screen (speckle). Only the core's gently bent view reads the frame; the rest
             // reads the scene's blurred light round this pixel.
@@ -1037,6 +1039,9 @@ void main() {
         float a = coverage * 0.45 * vExtra.z * (1.0 - soft * 0.7) * vOpacity;
         float glitter = 1.0 + uSparkle * 7.0 * step(0.86, fract(vExtra.x * 31.7)) * uLightStrength;
 #ifndef NEAR_LAYER
+        // Every path writes its depth: this shader writes gl_FragDepth, so a path that leaves it unwritten tests an
+        // undefined depth (GLSL), and the snow it drew differed from run to run (N5.6, 28 Nov).
+        gl_FragDepth = sceneSphereDepth(front, uProjection);
         sceneTransparent(mix(uShaftColour, vec3(0.9, 0.95, 1.0), 0.4) * 1.2 * glitter * a, a, -front.z);
         Emission = vec4(0.0);
 #endif
@@ -1049,7 +1054,7 @@ void main() {
         vec3 normalV = hit ? normalize(front - vSphere.xyz) : -ray;
         float fresnel = pow(1.0 - clamp(dot(normalV, -ray), 0.0, 1.0), 3.0);
         vec3 probe = textureLod(uProbe, uViewToWorld * reflect(ray, normalV), min(uProbeLevels - 1.0, 3.0)).rgb;
-        vec3 waterBehind = texture(uBackground, fragUv(uTargetSize)).rgb;
+        vec3 waterBehind = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
         float glint = 0.65 + 0.35 * fract(vExtra.x * 17.31); // seeded identity, never the changing radius
         vec3 light = mix(waterBehind, probe, 0.22 + 0.45 * fresnel);
         light += uShaftColour * uSpeckGlow * (0.12 + 0.30 * fresnel) * glint;
@@ -1099,7 +1104,7 @@ void main() {
     vec4 shaded = speck < 1.0 ? shadeBubble(rayOrigin, ray, vSphere, pixels, soft, front) : vec4(0.0);
     if (uDiag == 5) shaded = vec4(vec3(coverage), 1.0);
     float centreness = clamp(dot(-ray, normalize(front - vSphere.xyz)), 0.0, 1.0);
-    vec3 behind = texture(uBackground, fragUv(uTargetSize)).rgb;
+    vec3 behind = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
     // A bead under a few pixels: a slightly dark core (it bends the darker water below into view) and, on some, a
     // sparkle. Every one adding the same glow turned dense streams into a uniform haze (mocks: glitter, not fog).
     // Material membership follows stable identity, never the breathing radius.
@@ -1978,10 +1983,15 @@ void main() {
     float web = waterCaustics(vec2(q.x * 2.2, q.y), uTrailTime * 0.12 + vShapeSeed * 5.0);
     float strands = pow(web, 5.0) * body * sharp;
     float fine = 0.0;
+    vec2 strand, strandWidth;
+    strand.x = (x * (1.0 + 0.8 * s) + (skyNoise2(vec2(vAlong * 0.18, vShapeSeed * 17.0), 191u) - 0.5)) * 2.5
+               + vShapeSeed * 5.0;
+    strand.y = (x * (1.0 + 0.8 * s) + (skyNoise2(vec2(vAlong * 0.18 + 7.1, vShapeSeed * 17.0 + 3.0), 191u) - 0.5))
+               * 4.5 + vShapeSeed * 5.0 + 0.37;
+    strandWidth = fwidth(strand);
     for (int k = 0; k < 2; ++k) {
-        float warp = (skyNoise2(vec2(vAlong * 0.18 + float(k) * 7.1, vShapeSeed * 17.0 + float(k) * 3.0), 191u) - 0.5);
-        float u = (x * (1.0 + 0.8 * s) + warp) * (2.5 + 2.0 * float(k)) + vShapeSeed * 5.0 + float(k) * 0.37;
-        float line = 1.0 - smoothstep(0.0, 1.3, abs(fract(u) - 0.5) / max(fwidth(u), 1e-4));
+        float u = strand[k];
+        float line = 1.0 - smoothstep(0.0, 1.3, abs(fract(u) - 0.5) / max(strandWidth[k], 1e-4));
         float presence = smoothstep(0.4, 0.8, skyNoise2(vec2(vAlong * 0.12,
                                                              floor(u) * 3.7 + vShapeSeed * 11.0 + float(k) * 19.0), 197u));
         // Every strand runs unbroken out of the bubble's underside, coming and going only farther down.
@@ -2010,7 +2020,7 @@ void main() {
     float junction = exp(-pow((vUnder - 0.9) / 0.45, 2.0)) * body * (1.0 - 0.5 * abs(x));
     vec2 shift = acrossScreen * x * sqrt(max(1.0 - x * x, 0.0)) * min(vWidthPx * 0.18, 7.0) * strength * body * below;
     if (!(abs(shift.x) + abs(shift.y) < 1e4)) shift = vec2(0.0);
-    vec3 bent = texture(uBackground, (fragPixel(uTargetSize) + shift) / uTargetSize).rgb;
+    vec3 bent = textureLod(uBackground, (fragPixel(uTargetSize) + shift) / uTargetSize, 0.0).rgb;
     vec3 light = (mix(uSkyTint, uShaftColour, 0.5) * 1.4 + uLightColour * 0.2) * max(uLightStrength, 0.3);
     // Thin water's colour: cyan in the body, a violet cast toward its walls (the goals' iridescent edges).
     vec3 tint = mix(vec3(0.4, 0.82, 1.0), vec3(0.72, 0.55, 1.0), smoothstep(0.55, 1.0, abs(x)));

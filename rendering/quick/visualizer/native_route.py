@@ -559,6 +559,38 @@ GENERIC_MODE_PROGRAM_VARIANTS["waveform_ribbon"] = (waveform_variant, waveform_p
 GENERIC_MODE_TARGET_SIZES["waveform_ribbon"] = _waveform_target_sizes
 GENERIC_MODE_RESOURCES["waveform_ribbon"] = waveform_resources
 GENERIC_MODE_FRAME_GATES["waveform_ribbon"] = waveform_frame_ready
+
+
+def _extruded_bubble_settings(snapshot: Any, card: dict) -> dict:
+    from rendering.native.extruded_bubble_values import settings
+
+    return settings(snapshot, card)
+
+
+def _extruded_bubble_variant(snapshot: Any) -> tuple:
+    from rendering.native.extruded_bubble_program import variant_of
+
+    return variant_of(snapshot)
+
+
+def _extruded_bubble_program(variant: tuple) -> dict:
+    from rendering.native.extruded_bubble_program import program
+
+    return program(variant)
+
+
+def _extruded_bubble_target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
+    from rendering.native.extruded_bubble_program import target_sizes
+
+    return target_sizes(snapshot, settings)
+
+
+#: Extruded Bubble's route entries (N5.6; registered at the port's acceptance, playbook checklist 18): its settings,
+#: its program by the scene's samples (``extruded_bubble_program.variant_of``) and its explicit target sizes. Its
+#: drift geometry reaches the core through the stream's D3 arena (``extruded_bubble_native_schema.DRIFT``).
+GENERIC_MODE_SETTINGS["extruded_bubble"] = _extruded_bubble_settings
+GENERIC_MODE_PROGRAM_VARIANTS["extruded_bubble"] = (_extruded_bubble_variant, _extruded_bubble_program)
+GENERIC_MODE_TARGET_SIZES["extruded_bubble"] = _extruded_bubble_target_sizes
 #: The modes the native core draws (D10: a mode offers ``vulkan`` once its port passes; see
 #: ``visualizer_mode_registry`` ``renderer_backends``): Spectrum's hand-written item (N2.5) and the generic modes.
 NATIVE_MODE_IDS = frozenset({"spectrum", *GENERIC_MODE_SETTINGS})
@@ -584,12 +616,12 @@ REFUSED_RUN_FADE = 30
 
 
 def native_route_wanted(backend: str | None = None) -> bool:
-    """Whether the Visualizer draws through the native route on ``backend`` (the process's when None): Vulkan."""
-    if backend is None:
-        from rendering.quick.bootstrap import quick_backend_api
+    """Whether the Visualizer draws through the native route on ``backend`` (the process's when None): Vulkan. The
+    owner is ``rendering.quick.bootstrap.native_visualizer_route_wanted``, which the scene asks before importing this
+    module."""
+    from rendering.quick.bootstrap import native_visualizer_route_wanted
 
-        backend = quick_backend_api()
-    return str(backend) == "vulkan"
+    return native_visualizer_route_wanted(backend)
 
 
 class NativeVisualizerRoute:
@@ -1001,7 +1033,7 @@ class NativeVisualizerRoute:
             published_now = snapshot is not None and (gate is None or gate(snapshot))
             if published_now:
                 logical = snapshot.logical
-                payload, payload_schema = content.encode(logical)
+                payload, payload_schema = content.encode(snapshot)
                 self._writer.publish(payload, payload_schema=payload_schema,
                                      logical_timestamp=float(logical.logical_timestamp or 0.0),
                                      flags=_admission_flags(logical), mode_code=self._code,
@@ -1161,10 +1193,10 @@ class _SpectrumContent:
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         return False
 
-    def encode(self, logical: Any) -> tuple[bytes, int]:
+    def encode(self, snapshot: Any) -> tuple[bytes, int]:
         from core.visualizer_engine import spectrum_native_schema
 
-        return spectrum_native_schema.encode(logical), spectrum_native_schema.SCHEMA_ID
+        return spectrum_native_schema.encode(snapshot.logical), spectrum_native_schema.SCHEMA_ID
 
     def drop(self) -> None:
         self.item.drop_retained_frame()
@@ -1212,11 +1244,11 @@ class _ModeContent:
             self.item.unbind()
 
     def shown_card(self, card: dict, snapshot: Any) -> dict:
-        """The core members' card (``MODE_CARD_KEYS``): the route's card with the drawn border width (the Python
-        renderer's ``presentation.border_width``)."""
-        from rendering.native.mode import MODE_CARD_KEYS
+        """The core members' card (``MODE_CARD_KEYS``, and under a turned card ``MODE_CARD_ORIENTED_KEYS``, ABI 35):
+        the route's card with the drawn border width (the Python renderer's ``presentation.border_width``)."""
+        from rendering.native.mode import MODE_CARD_KEYS, MODE_CARD_ORIENTED_KEYS
 
-        shown = {key: card[key] for key in MODE_CARD_KEYS if key in card}
+        shown = {key: card[key] for key in MODE_CARD_KEYS + MODE_CARD_ORIENTED_KEYS if key in card}
         shown["border_width"] = float(getattr(snapshot.presentation, "border_width", 0.0) or 0.0)
         return shown
 
@@ -1247,6 +1279,9 @@ class _ModeContent:
                 images = program.get("images", ())
                 if images:
                     unread["images"] = images
+                if program.get("buffers"):
+                    # The storage and geometry buffers its compute entries write (N5.6, Extruded Bubble's drift).
+                    unread["buffers"] = program["buffers"]
                 self._resources_for(mode_id, snapshot)
                 self.item.program(program["passes"], values, targets=program["targets"],
                                   streams=program["streams"], **unread)
@@ -1325,11 +1360,11 @@ class _ModeContent:
         self._send_sizes(sizes)
         return True
 
-    def encode(self, logical: Any) -> tuple[bytes, int]:
+    def encode(self, snapshot: Any) -> tuple[bytes, int]:
         from core.visualizer_engine.native_schema import schema_for_mode
 
-        schema = schema_for_mode(getattr(logical, "mode_id", None))
-        return schema.encode(logical), schema.schema_id
+        schema = schema_for_mode(getattr(snapshot.logical, "mode_id", None))
+        return schema.encode_drawn(snapshot), schema.schema_id
 
     def drop(self) -> None:
         self.item.drop_retained_frame()

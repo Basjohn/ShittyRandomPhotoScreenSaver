@@ -465,6 +465,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         layout_profile="planar",
         # The first mode admitted to the Expanded Visualizer (plan 01).
         supports_expanded_display=True,
+        # N5.6: the native core draws it on Vulkan as generic mode content with its drift compute and D3 geometry
+        # arena (rendering.quick.visualizer.native_route), at parity with the Python renderer (Current_Plan.md N5.6).
+        renderer_backends=("opengl", "vulkan"),
     ),
     VisualizerModeDescriptor(
         'waveform_ribbon','Waveform Ribbon','_waveform_ribbon_preset_slider',('waveform_ribbon_',),

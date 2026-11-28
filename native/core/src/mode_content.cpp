@@ -17,6 +17,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonParseError>
+#include <QtCore/QSet>
 #include <QtGui/QColor>
 #include <QtGui/QVector3D>
 
@@ -179,6 +180,9 @@ bool sceneAnchor(const ModeProgram &program, const ModeCard &card, const QSize &
                  QSize *sceneSize)
 {
     *sceneCard = card;
+    // N5.6: a pass into the scene (the defocus step's gather) reads u_scene_rows_up as the composite does: the program's
+    // scene rows, which its scene and near layer hold alike.
+    sceneCard->sceneRowsUp = program.sceneRowsUp();
     *sceneSize = surface;
     if (!card.valid || !card.hasSceneItem || bloomAtTargetOrigin())
         return false;
@@ -566,17 +570,18 @@ QRhiGraphicsPipeline::CompareOp rhiCompare(DepthTest test)
 bool settingNumbers(const QString &key, const QJsonValue &value, QList<double> *out, QString *error)
 {
     out->clear();
-    if (value.isDouble() || value.isBool()) {
-        out->append(value.isBool() ? (value.toBool() ? 1.0 : 0.0) : value.toDouble());
+    double number = 0.0;
+    if (settingNumber(value, &number)) { // a negative zero arrives as "-0" (settingNumber)
+        out->append(number);
         return true;
     }
     if (value.isArray()) {
         for (const QJsonValue &item : value.toArray()) {
-            if (!item.isDouble() && !item.isBool()) {
+            if (!settingNumber(item, &number)) {
                 *error = QStringLiteral("'%1' holds a value that is not a number").arg(key);
                 return false;
             }
-            out->append(item.isBool() ? (item.toBool() ? 1.0 : 0.0) : item.toDouble());
+            out->append(number);
         }
         return true;
     }
@@ -997,6 +1002,28 @@ bool sameOutput(const PassOutput &a, const PassOutput &b)
     if (a.custom || b.custom)
         return a.custom == b.custom && sameBlendState(a.customBlend, b.customBlend); // N3.2
     return a.blend == b.blend;
+}
+
+// N5.6 (ABI 47; R-256): a pass writing one attachment with blending off beside one with it on is refused on every
+// backend, so a program means the same everywhere: Qt's OpenGL backend leaves the unblended attachment's blend factors
+// stale (the last pipeline's), and Extruded Bubble's backdrop kept its scene's alpha 0 so. A replace beside a blend is
+// declared as an enabled ONE, ZERO blend. A masked attachment writes nothing and counts as neither.
+QString mixedBlendRefusal(const QList<PassOutput> &outputs, const QByteArray &pass, const char *which)
+{
+    int on = -1;
+    int off = -1;
+    for (int a = 0; a < int(outputs.size()); ++a) {
+        if (!outputs.at(a).write)
+            continue;
+        int &first = outputBlend(outputs.at(a)).enable ? on : off;
+        if (first < 0)
+            first = a;
+    }
+    if (on < 0 || off < 0)
+        return QString();
+    return QStringLiteral("mixed blend: pass '%1'%2 writes attachment %3 with blending off beside attachment %4 with "
+                          "it on (OpenGL draws the first with stale blend factors); declare its replace as an enabled "
+                          "one, zero blend").arg(QString::fromLatin1(pass), QLatin1String(which)).arg(off).arg(on);
 }
 
 // N3.2 (D15 point 1): a blend value, a preset's name or a full declaration.
@@ -2047,6 +2074,11 @@ bool checkSortedPack(ModePass &pass, const QByteArray &pack, const QList<TargetD
         }
         pass.sortedOutputs.append(output);
     }
+    const QString mixed = mixedBlendRefusal(pass.sortedOutputs, pass.name, "'s sorted pack"); // ABI 47 (R-256)
+    if (!mixed.isEmpty()) {
+        *error = mixed;
+        return false;
+    }
     return true;
 }
 
@@ -2185,8 +2217,8 @@ bool parseStageStep(const QJsonObject &o, int index, const QByteArray &pack, Mod
 }
 
 // D17 point 2: each transparency target's passes all precede its one resolve step; between its first pass and the
-// resolve nothing samples or captures the owner or blooms from it (the owner's borrowed attachments are resolved by the
-// owner's run that the resolve step is).
+// resolve nothing samples or captures the owner or blooms from it, sampling its capture excepted (ABI 47; the owner's
+// borrowed attachments are resolved by the owner's run that the resolve step is).
 bool checkTransparencyOrder(const ModeProgram &program, QString *error)
 {
     for (int t = 0; t < int(program.targets.size()); ++t) {
@@ -2221,8 +2253,13 @@ bool checkTransparencyOrder(const ModeProgram &program, QString *error)
             bool reads = (pass.capture && pass.target == target.owner)
                 || (pass.stage == StageKind::Bloom && pass.stageSource == target.owner)
                 || (pass.stage == StageKind::Defocus && pass.target == target.owner);
-            for (const PassSampler &s : pass.samplers)
-                reads = reads || s.texture.startsWith(owner + '.');
+            // ABI 47: the owner's capture (``<owner>.capture_colour`` / ``capture_depth``) is its own texture, copied
+            // before the first pass (no capture of the owner follows it here), so every pass may sample it, as the
+            // first pass does: Extruded Bubble's glass passes each read the background behind them.
+            for (const PassSampler &s : pass.samplers) {
+                const bool captured = s.texture == owner + ".capture_colour" || s.texture == owner + ".capture_depth";
+                reads = reads || (s.texture.startsWith(owner + '.') && !captured);
+            }
             if (reads) {
                 *error = QStringLiteral("pass '%1' reads '%2' between its transparency target's first pass and the "
                                         "resolve step").arg(QString::fromLatin1(pass.name), QString::fromLatin1(owner));
@@ -2939,6 +2976,11 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 || !parsePassTargetState(o, pass, program.targets, error)
                 || !transparentPassState(o, pass, program.targets, !sortedPack.isEmpty(), error)) // N3.4
                 return false;
+            const QString mixed = mixedBlendRefusal(pass.outputs, pass.name, ""); // ABI 47 (R-256)
+            if (!mixed.isEmpty()) {
+                *error = mixed;
+                return false;
+            }
             if (o.contains(QStringLiteral("viewport"))) {
                 // ABI 37 (N4.i): "allocation" draws the core's triangle over the scene target's whole allocation (its
                 // viewport and scissor), as Python draws a post pass over its SceneTarget's allocation (the trails'
@@ -3620,13 +3662,69 @@ QList<QByteArray> ModeProgram::drawnMeshes() const
     return names;
 }
 
+namespace {
+
+// N5.6 (28 Nov): the program's names once, for a settings call. `declares` and `drawNames` scan every pass for one
+// name, and the check, the pack and the draw numbers asked them for each of Extruded Bubble's 937 settings over its 38
+// passes (9 ms a call under the GIL). Each set holds exactly the names its scan finds.
+struct ProgramNames
+{
+    QSet<QByteArray> declared;                 // `declares`: a member of some pass's block
+    QSet<QByteArray> drawn;                    // `drawNames`: a draw's, a compute entry's or a buffer size's name
+    QSet<QByteArray> triggers;                 // a compute entry's field trigger
+    QHash<QByteArray, QList<int>> owners;      // a member's passes (a valid block declaring it), in pass order
+};
+
+ProgramNames programNames(const ModeProgram &program)
+{
+    ProgramNames names;
+    const auto add = [&names](const DrawCount &c) {
+        if (c.kind == DrawCount::Kind::Named)
+            names.drawn.insert(c.name);
+    };
+    for (int i = 0; i < program.passes.size(); ++i) {
+        const ModePass &pass = program.passes.at(i);
+        if (pass.block.valid()) {
+            for (const BlockMember &member : pass.block.members()) {
+                names.declared.insert(member.name);
+                QList<int> &owners = names.owners[member.name];
+                if (owners.isEmpty() || owners.last() != i)
+                    owners.append(i);
+            }
+        }
+        add(pass.vertices);
+        add(pass.instances);
+        add(pass.drawCount);
+        add(pass.batchCount);
+        add(pass.frontSelector);
+        if (pass.batched())
+            names.drawn.insert(pass.batches);
+        if (pass.compute) {
+            add(pass.groups[0]);
+            add(pass.groups[1]);
+            add(pass.groups[2]);
+            if (pass.trigger.kind == ComputeTrigger::Kind::Field) {
+                names.drawn.insert(pass.trigger.field);
+                names.triggers.insert(pass.trigger.field);
+            }
+        }
+    }
+    for (const StorageBufferDeclaration &b : program.buffers)
+        add(b.bytes);
+    return names;
+}
+
+} // namespace
+
 QHash<QByteArray, double> ModeProgram::drawSettingNumbers(const QJsonObject &settings) const
 {
+    const QSet<QByteArray> drawn = programNames(*this).drawn;
     QHash<QByteArray, double> numbers;
     for (auto it = settings.begin(); it != settings.end(); ++it) {
         const QByteArray name = it.key().toLatin1();
-        if (drawNames(name) && (it.value().isDouble() || it.value().isBool()))
-            numbers.insert(name, it.value().isBool() ? (it.value().toBool() ? 1.0 : 0.0) : it.value().toDouble());
+        double number = 0.0;
+        if (drawn.contains(name) && settingNumber(it.value(), &number))
+            numbers.insert(name, number);
     }
     return numbers;
 }
@@ -3753,6 +3851,14 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             }
         }
     }
+    const ProgramNames names = programNames(*this);
+    const auto declaresName = [&names](const QByteArray &name) { return names.declared.contains(name); };
+    const auto drawsName = [&names](const QByteArray &name) { return names.drawn.contains(name); };
+    // N5.6: the record's field names once, not a scan of them for every setting and member (937 settings and 1776
+    // members under Extruded Bubble, over its 137 fields).
+    QHash<QByteArray, const fa::Field *> fieldNames;
+    for (quint32 i = 0; schema && i < schema->fieldCount; ++i)
+        fieldNames.insert(QByteArray(schema->fields[i].name), &schema->fields[i]);
     if (schema) {
         // ABI 26: each unread name is a field of the record that the program reads nowhere (never a way to leave a read
         // field unchecked, never a name the record lacks).
@@ -3765,7 +3871,7 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                              .arg(QString::fromLatin1(name));
                 return false;
             }
-            if (declares(name) || drawNames(name) || streamReads(name) || coreReads(name)) {
+            if (declaresName(name) || drawsName(name) || streamReads(name) || coreReads(name)) {
                 *error = QStringLiteral("the program leaves the record's field '%1' unread, yet a pass, draw or stream "
                                         "reads it").arg(QString::fromLatin1(name));
                 return false;
@@ -3781,7 +3887,7 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             }
             if (unread.contains(name))
                 continue;                     // read by no pass of this program, by its declaration (checked above)
-            if (!declares(name) && !drawNames(name) && !streamReads(name) && !coreReads(name)) {
+            if (!declaresName(name) && !drawsName(name) && !streamReads(name) && !coreReads(name)) {
                 *error = QStringLiteral("unknown: the record's field '%1' is no pass's member, draw count or stream "
                                         "(an unknown name is refused)").arg(QString::fromLatin1(name));
                 return false;
@@ -3791,14 +3897,14 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             bool batchTable = false;
             for (const ModePass &pass : passes)
                 batchTable = batchTable || (pass.batched() && pass.batches == name);
-            if (int(declares(name)) + int(drawNames(name) && !batchTable) + int(streamReads(name))
+            if (int(declaresName(name)) + int(drawsName(name) && !batchTable) + int(streamReads(name))
                     + int(coreReads(name)) > 1
-                || (batchTable && declares(name))) {
+                || (batchTable && declaresName(name))) {
                 *error = QStringLiteral("the record's field '%1' fills two of a block member, a draw count and a stream: "
                                         "one owner a name").arg(QString::fromLatin1(name));
                 return false;
             }
-            if (drawNames(name)) {
+            if (drawsName(name)) {
                 bool batches = false;
                 for (const ModePass &pass : passes)
                     batches = batches || (pass.batched() && pass.batches == name);
@@ -3851,9 +3957,10 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                     return false;
                 }
             }
-            for (const ModePass &pass : passes) {
-                const BlockMember *member = pass.block.valid() ? pass.block.member(name) : nullptr;
-                const QString fits = member ? recordFieldFits(*member, field) : QString();
+            const QList<int> owners = names.owners.value(name);
+            for (int p : owners) {
+                const ModePass &pass = passes.at(p);
+                const QString fits = recordFieldFits(*pass.block.member(name), field);
                 if (!fits.isEmpty()) {
                     *error = QStringLiteral("pass '%1' %2").arg(QString::fromLatin1(pass.name), fits);
                     return false;
@@ -3861,9 +3968,13 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             }
         }
     }
+    // The settings' names (each as given, scoped ones whole), for the unfilled part's lookups.
+    QSet<QByteArray> settingNames;
     if (settings) {
+        settingNames.reserve(settings->size());
         for (auto it = settings->begin(); it != settings->end(); ++it) {
             QByteArray name = it.key().toLatin1();
+            settingNames.insert(name);
             // ABI 37 (N4.i): "<member>@<pass>" fills that member of that one pass's block over the unscoped setting
             // (the motion trails' ghosts: one pass per ghost, each at its own moment and fade, from one pack).
             const qsizetype at = name.indexOf('@');
@@ -3890,24 +4001,22 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                              .arg(it.key());
                 return false;
             }
-            if (schema) {
-                for (quint32 i = 0; i < schema->fieldCount; ++i) {
-                    if (name == schema->fields[i].name) {
-                        *error = QStringLiteral("'%1' is the record's field: a setting may not name it").arg(it.key());
-                        return false;
-                    }
-                }
+            if (fieldNames.contains(name)) {
+                *error = QStringLiteral("'%1' is the record's field: a setting may not name it").arg(it.key());
+                return false;
             }
-            if (!declares(name) && !drawNames(name)) {
+            if (!declaresName(name) && !drawsName(name)) {
                 *error = QStringLiteral("'%1' is no pass's member or draw count (an unknown name is refused)")
                              .arg(it.key());
                 return false;
             }
-            if (declares(name) && drawNames(name)) {
+            if (declaresName(name) && drawsName(name)) {
                 *error = QStringLiteral("'%1' is both a block member and a draw count: one owner a name").arg(it.key());
                 return false;
             }
             for (const ModePass &pass : passes) { // N3.3: new work comes with the record, never with a setting
+                if (!names.triggers.contains(name))
+                    break;
                 if (pass.compute && pass.trigger.kind == ComputeTrigger::Kind::Field && pass.trigger.field == name) {
                     *error = QStringLiteral("'%1' is compute entry '%2''s trigger: a record field, never a setting")
                                  .arg(it.key(), QString::fromLatin1(pass.name));
@@ -3936,10 +4045,8 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                                         &pass.frontSelector }) {
             if (count->kind != DrawCount::Kind::Named)
                 continue;
-            bool field = false;
-            for (quint32 i = 0; i < schema->fieldCount && !field; ++i)
-                field = count->name == schema->fields[i].name;
-            if (!field && !(settings && settings->contains(QString::fromLatin1(count->name))))
+            const bool field = fieldNames.contains(count->name);
+            if (!field && !settingNames.contains(count->name))
                 waiting.append(QStringLiteral("%1.%2").arg(QString::fromLatin1(pass.name), QString::fromLatin1(count->name)));
         }
         if (pass.batched()) {
@@ -3967,10 +4074,8 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             for (const DrawCount &count : pass.groups) {
                 if (count.kind != DrawCount::Kind::Named)
                     continue;
-                bool field = false;
-                for (quint32 i = 0; i < schema->fieldCount && !field; ++i)
-                    field = count.name == schema->fields[i].name;
-                if (!field && !(settings && settings->contains(QString::fromLatin1(count.name))))
+                const bool field = fieldNames.contains(count.name);
+                if (!field && !settingNames.contains(count.name))
                     waiting.append(QStringLiteral("%1.%2").arg(QString::fromLatin1(pass.name),
                                                                QString::fromLatin1(count.name)));
             }
@@ -3989,7 +4094,7 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
         }
     }
     for (const StorageBufferDeclaration &b : buffers) { // N3.3: a buffer sized by a setting waits for it
-        if (b.bytes.kind == DrawCount::Kind::Named && !(settings && settings->contains(QString::fromLatin1(b.bytes.name))))
+        if (b.bytes.kind == DrawCount::Kind::Named && !settingNames.contains(b.bytes.name))
             waiting.append(QStringLiteral("buffers.%1").arg(QString::fromLatin1(b.bytes.name)));
         if (!b.geometry)
             continue;
@@ -4011,13 +4116,10 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
         for (const BlockMember &member : pass.block.members()) {
             if (isModeCoreMember(member.name))
                 continue;
-            bool field = false;
-            for (quint32 i = 0; i < schema->fieldCount && !field; ++i)
-                field = member.name == schema->fields[i].name;
-            if (field || (settings && settings->contains(QString::fromLatin1(member.name))))
+            if (fieldNames.contains(member.name) || settingNames.contains(member.name))
                 continue;
             // ABI 37: or by its pass's scoped setting ("<member>@<pass>").
-            if (settings && settings->contains(QString::fromLatin1(member.name + '@' + pass.name)))
+            if (settingNames.contains(member.name + '@' + pass.name))
                 continue;
             waiting.append(QStringLiteral("%1.%2").arg(QString::fromLatin1(pass.name),
                                                        QString::fromLatin1(member.name)));
@@ -4040,6 +4142,7 @@ bool ModeProgram::packSettings(const QJsonObject &settings, QList<BlockValues> *
     QList<BlockValues> blocks;
     for (const ModePass &pass : passes)
         blocks.append(pass.block.valid() ? BlockValues(pass.block) : BlockValues());
+    const ProgramNames names = programNames(*this);
     QList<double> numbers;
     // ABI 37 (N4.i): the unscoped settings first, then each "<member>@<pass>" over its one pass's member (a scoped value
     // wins in its pass whatever the keys' order).
@@ -4053,9 +4156,9 @@ bool ModeProgram::packSettings(const QJsonObject &settings, QList<BlockValues> *
                 return false;
             const QByteArray name = at >= 0 ? key.left(at) : key;
             const QByteArray scope = at >= 0 ? key.mid(at + 1) : QByteArray();
-            for (int i = 0; i < passes.size(); ++i) {
-                if ((at < 0 || passes.at(i).name == scope) && passes.at(i).block.valid()
-                    && passes.at(i).block.member(name)
+            const QList<int> owners = names.owners.value(name);
+            for (int i : owners) {
+                if ((at < 0 || passes.at(i).name == scope)
                     && !blocks[i].set(name, numbers.constData(), int(numbers.size()), error))
                     return false;
             }
@@ -4346,12 +4449,12 @@ bool ModeSource::setSettings(const QJsonObject &settings, QString *error)
         *error = QStringLiteral("a mode's settings come after its program");
         return false;
     }
+    if (m_hasSettings && settings == m_settings)
+        return true;                          // unchanged: nothing is checked or recorded (admitted when they came)
     QList<BlockValues> packed;
     bool ready = false;
     if (!admit(m_program, m_schema, &settings, &packed, &ready, error))
         return false;
-    if (m_hasSettings && settings == m_settings)
-        return true;                          // unchanged: nothing is recorded
     m_settings = settings;
     m_hasSettings = true;
     m_program.drawSettings = m_program.drawSettingNumbers(settings); // N3.2
@@ -6958,6 +7061,14 @@ void ModeContent::decideDispatches()
             countSkipped();                   // no new work: nothing dispatched (a re-record of the same frame)
             continue;
         }
+        if (!geometryKeysResident(pass)) {
+            // ABI 46 (N5.6, D3): an entry binding a geometry buffer whose record key is not resident yet (the arena
+            // has not given it: its bank unwritten or torn at this record) is held, its trigger kept, so the next
+            // record holding the key dispatches from where the entry last did (the drift window's suffix), never this
+            // record's work over the previous key's geometry.
+            countGeometryHold();
+            continue;
+        }
         m_dispatch[i] = true;
         // u_srpss_compute: (the trigger, its value at the last dispatch, fresh, the dispatches since the storage was
         // made), into the arena's copy (written whole after this).
@@ -6975,6 +7086,20 @@ void ModeContent::decideDispatches()
         t.lastTrigger = value;
         t.freshSeen = freshKey;
     }
+}
+
+bool ModeContent::geometryKeysResident(const ModePass &pass) const
+{
+    for (const ComputeBinding &b : pass.computeBindings) {
+        if (b.kind != ComputeResource::Buffer)
+            continue;
+        // "<name>@previous" reads the key its current one replaces: the entry waits on the current key alone.
+        const QByteArray base = b.resource.endsWith("@previous") ? b.resource.chopped(9) : b.resource;
+        const auto key = m_geometryKeys.constFind(base);
+        if (key != m_geometryKeys.cend() && !m_storage.geometryResident(base, key.value()))
+            return false;
+    }
+    return true;
 }
 
 quint64 ModeContent::entryFreshKey(const ModePass &pass) const
