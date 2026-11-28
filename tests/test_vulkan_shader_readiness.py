@@ -249,10 +249,6 @@ _RATCHET = {
         # apart in OpenGL (N1.6, 14 Nov 2026); it converts at its port.
         "rendering.gl_programs.neon_lake_basin_program.NEON_FRAGMENT_SOURCE",
         "rendering.gl_programs.neon_lake_basin_program.NEON_VERTEX_SOURCE",
-        # Not new shader code: the same two sources with one '#define NEON_LAKE_UNGROWN' after '#version' (the build
-        # a grid the brush never grew draws with, 1C.10 a, 28 Nov 2026); they convert with the two above.
-        "rendering.gl_programs.neon_lake_basin_program._UNGROWN_SOURCES[basin][0]",
-        "rendering.gl_programs.neon_lake_basin_program._UNGROWN_SOURCES[basin][1]",
     ),
     "Quick hosts and materials": (
         "rendering.quick.visualizer.clip_host._FRAGMENT_SOURCE",

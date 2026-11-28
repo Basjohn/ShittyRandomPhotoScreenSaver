@@ -1,4 +1,4 @@
-# R-NEW | Neon Lake: every grid paid for the terrain overlay it never used
+# R-264 | Neon Lake: every grid paid for the terrain overlay it never used
 
 **Status:** fixed 28 Nov 2026 (Current_Plan 1C.10 a, N5.5). Present since 1B.5 made all visible land paintable
 (11 Nov 2026: the grid grows under a stroke, and cells past the authored origin are an overlay on the generated

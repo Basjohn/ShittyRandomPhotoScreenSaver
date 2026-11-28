@@ -1395,7 +1395,12 @@ def _ungrown(source: str) -> str:
     return version + newline + "#define NEON_LAKE_UNGROWN\n" + rest
 
 
-_UNGROWN_SOURCES = {name: tuple(_ungrown(source) for source in sources) for name, sources in _PROGRAM_SOURCES.items()}
+@lru_cache(maxsize=None)
+def _ungrown_sources(name: str) -> tuple[str, str]:
+    # Derived on demand from the listed sources, never held as module-level shader text: the Vulkan readiness scan
+    # sees only the two basin sources it already lists, which these convert with at the port.
+    vertex, fragment = _PROGRAM_SOURCES[name]
+    return _ungrown(vertex), _ungrown(fragment)
 
 
 def neon_program(name: str, grown: bool) -> tuple[str, str, str]:
@@ -1404,7 +1409,7 @@ def neon_program(name: str, grown: bool) -> tuple[str, str, str]:
     them since 1B.5); a grown grid's build reads its origin and overlay. Same block layout, same pixels."""
     if grown:
         return (name, *_PROGRAM_SOURCES[name])
-    return (name + _UNGROWN_SUFFIX, *_UNGROWN_SOURCES[name])
+    return (name + _UNGROWN_SUFFIX, *_ungrown_sources(name))
 
 
 __all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_FRAGMENT_SOURCE",
