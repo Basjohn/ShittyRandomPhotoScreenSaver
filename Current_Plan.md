@@ -358,6 +358,10 @@ Continue the native sequence below with the repaired timing receipts. The report
         Lead: building; then `gl_shader_warm_state()` links/no failures, a cleared-cache GL session, the GL row retaken.
         Smoke screens fixed `6325396de` (`--screens`, never the primary). Lead 28 Nov: smoke valid on D1 (screen 1); inverted
         control (`_layer_draws` negated) exits 1, valid false; smoke tests 6 pass, 2 skip (topology needs 2 non-primary).
+        Built `2d8ac594` (lead, 28 Nov; 144 module/warm tests pass). Cold-cache GL session (cache moved aside, 10 rows):
+        pass liquid_lens 162 -> 22, crumble 22, pixel_accretion 21, jigsaw 21, crossfade 23; **still over** glass_shatter
+        56 (row 1), exploding_tiles 138, volumetric 42 + 239 mid-run, edge_bloom 39, disintegrate 47 (load ~140 % CPU).
+        Partial: a753c attributing why those rows were not covered.
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
