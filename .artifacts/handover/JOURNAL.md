@@ -46,3 +46,11 @@ At the same load, the earlier warm-cache run (render-made binaries) gave 14.3 / 
 Two rows still linked cold: exploding_tiles (after glass_shatter) and crumble (after crossfade); their warm unit did not run in the gap.
 The Vulkan rows were not run (OpenGL did not pass). The cache was restored; the run's cache is kept as evidence (run_qtshadercache/, not committed).
 Evidence: 20261128_fix7_gl_builtins/cold_rerun_2c39bf62.txt, phases.py, timeline.py; baseline n52h_fix7_builtins_cold_opengl.
+Follow-up 5 (A/B on 2c39bf62, OpenGL 2160p, Display 1, logs kept).
+A: the warmer-made cache (84). Load: enshrouded 126 %. First frames: glass 24.3, tiles 29.0, accretion 20.3, volumetric 22.1, edge 19.9, lens 17.0, jigsaw 20.2, disintegrate 18.4, crossfade 15.4, crumble 23.3. All pass.
+B: the render-made cache (80). Load: enshrouded 140 %. First frames: 23.0, 28.2, 21.0, 22.2, 20.9, 18.7, 21.8, 21.0, 15.8, 34.5 (crumble, the only fail, 1.5 ms over).
+Neither stalls, so the warmer's binaries are not the cause, and neither is resource creation (it would stall in both).
+The cold-run stall (follow-up 4: 23-66 ms in the first record with no Qt cache write) happens only the first time a program is used on this machine. That is consistent with the driver's own shader cache (NVIDIA's on-disk GL cache), which Qt's cache does not cover and which a link-only warm does not fill. This is unproven: the driver cache was not cleared or inspected.
+Fix (not written): draw once with each warmed pipeline on the warmer. That needs matching target formats and state, and its effect on the driver's cache can only be shown with a built module and a cleared driver cache.
+The original cache was restored (80).
+Baselines: n52h_fix7_ab_a_warmer_cache, n52h_fix7_ab_b_render_cache.
