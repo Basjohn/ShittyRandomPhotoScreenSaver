@@ -11,10 +11,11 @@ one process.
   the transition it resolved to, so the parent never infers which run was which from the order alone. The cursor moves on
   only when a run of the written name starts: the product's own startup reveal is a Crossfade run that follows the first
   call (a real 15 Nov check lost the first name to it), and it must not consume a name of the list. When it moves on, the
-  driver writes the next name at once (a call marked ``early``): the display manager's idle warm-up
-  (``prepare_next_transition``, after the run) resolves the next run from ``transitions.type``, and with the name written
-  only at the seam it warmed the previous row's transition (the 28 Nov cold OpenGL session: rows 2-10 started before
-  their warm unit ran). The product's own next run (a fixed type, or random's reserved seed) is known at idle the same
+  driver writes the next name when that run ends (the scene handed ``None``; a call marked ``early``): the display
+  manager's idle warm-up (``prepare_next_transition``, after the run) resolves the next run from ``transitions.type``,
+  and with the name written only at the seam it warmed the previous row's transition (the 28 Nov cold OpenGL session:
+  rows 2-10 started before their warm unit ran). Written at the run's start, the settings write landed inside the
+  run's measured first frame. The product's own next run (a fixed type, or random's reserved seed) is known at idle the same
   way.
 * **Frames:** a saver without a Visualizer records no ``FRAME_SWAP`` (the scene records it as Visualizer evidence only), so
   a window's frame pacing is the spacing of Quick's ``quick_after_rendering`` records (one per rendered frame, the
@@ -86,7 +87,8 @@ class TransitionSessionDriver:
         self.runs: list[dict] = []
         self.cursor = 0
         self._pending: str | None = None
-        self._engine = None                        # the seam's engine: the next name is written as a run starts
+        self._engine = None                        # the seam's engine: the next name is written as a run ends
+        self._write_at_end = False                 # a named run started: its end writes the next name
 
     def install(self, *, engine_class=None, scene_class=None, patch=setattr) -> None:
         if engine_class is None:
@@ -105,6 +107,8 @@ class TransitionSessionDriver:
             result = set_run(scene, run, *args, **kwargs)
             if run is not None and result:
                 driver.record_run(run)
+            elif run is None and result:
+                driver.run_ended()
             return result
 
         patch(engine_class, "_prepare_random_transition_if_needed", prepared)
@@ -145,12 +149,21 @@ class TransitionSessionDriver:
                           "duration_ms": int(request.duration_ms), "at": self._now()})
         if self._pending is not None and self._pending in (setting_name, str(request.transition_id)):
             self.cursor += 1                       # the written transition started: the next call writes the next name
-            if self._engine is not None:           # ... and so does this one, before the idle warm-up after the run
-                try:
-                    self._write(self._engine, self.names[self.cursor % len(self.names)], early=True)
-                except Exception:                  # a settings failure must not stop the saver; the seam writes it
-                    pass
+            self._write_at_end = self._engine is not None   # ... and so does the run's end, before the idle warm-up
         self._pending = None
+        self._flush()
+
+    def run_ended(self) -> None:
+        """A run ended (the scene handed ``None``): the next name is written now, after the run's frames and before
+        the idle warm-up the run's completion starts (the controller clears the scene's run before its completion
+        callback). Written at the run's start, the settings write landed inside the measured first frame."""
+        if not self._write_at_end:
+            return
+        self._write_at_end = False
+        try:
+            self._write(self._engine, self.names[self.cursor % len(self.names)], early=True)
+        except Exception:                          # a settings failure must not stop the saver; the seam writes it
+            pass
         self._flush()
 
     def _now(self) -> float:
