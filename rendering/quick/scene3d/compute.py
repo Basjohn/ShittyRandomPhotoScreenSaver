@@ -21,12 +21,14 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Callable, Iterator
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.scene3d import SCENE3D_COMPUTE_BLOCK_BINDING
 from rendering.quick import gl_query
 
 from .stream import StreamRing
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 # The uniform-buffer binding a compute pass reads its dispatch block from. Clear of every binding the compute programs
 # use for samplers, images and storage (Extruded Bubble's drift solver holds 8-14), and of the draws' scene block

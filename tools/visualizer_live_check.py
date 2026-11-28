@@ -1043,7 +1043,9 @@ def parse_app_arg(text: str) -> str:
     from core.diagnostics.experiment_flags import ONLY_DISPLAY_FLAG, experiment_flag_tokens
 
     token = str(text)
-    needs_value = ("--abc-drive", "--abc-layout-slot", "--abc-exclude-seconds")      # only their "=" form is one token
+    if token == "--gui-stall-stacks":            # the frame trace's separate stack admission (a diagnostic, log-dir only)
+        return token
+    needs_value =("--abc-drive", "--abc-layout-slot", "--abc-exclude-seconds")      # only their "=" form is one token
     if (experiment_flag_tokens([token]) != (token,) or token.startswith(("--log-dir=", ONLY_DISPLAY_FLAG))
             or token in needs_value):
         raise ValueError(f"--app-arg takes one experiment-flag token (e.g. --viz-in-process), got {token!r}")

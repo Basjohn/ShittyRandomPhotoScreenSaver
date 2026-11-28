@@ -7,9 +7,11 @@ resources itself.
 
 from __future__ import annotations
 
+import functools
+
 from rendering.gl_programs.blockspin_options import BLOCK_SPIN_EDGE_GLASS_CHOICES
-from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_ghost_fragment, scene3d_motion_fragment, scene3d_motion_vertex
+from rendering.gl_programs.portable import cached_call, portable_program, program_names
+from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_motion_sources
 
 
 BLOCK_SPIN_VERTEX_STRIDE_FLOATS = 8
@@ -127,7 +129,7 @@ BLOCK_SPIN_BOX_VERTEX_COUNT = (
 )
 
 
-BLOCK_SPIN_QUICK_VERTEX_SOURCE = """#version 460 core
+_QUICK_VERTEX_SOURCE = """#version 460 core
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUv;
@@ -215,7 +217,7 @@ void main() {
 """.replace("__THICKNESS__", f"{BLOCK_SPIN_THICKNESS:.6f}")
 
 
-BLOCK_SPIN_FRAGMENT_SOURCE = """#version 460 core
+_FRAGMENT_SOURCE = """#version 460 core
 in vec2 vUv;
 in vec3 vNormal;
 in vec3 vViewDirection;
@@ -345,20 +347,30 @@ void main() {
 }
 """
 
-# With motion blur: the same shaders, also writing each point's screen motion (the
-# slab's only moving input is its angle).
-BLOCK_SPIN_MOTION_VERTEX_SOURCE = scene3d_motion_vertex(BLOCK_SPIN_QUICK_VERTEX_SOURCE, "uAngle")
-BLOCK_SPIN_MOTION_FRAGMENT_SOURCE = scene3d_motion_fragment(BLOCK_SPIN_FRAGMENT_SOURCE)
-# With motion trails: the same slab as a flat ghost silhouette.
-BLOCK_SPIN_GHOST_FRAGMENT_SOURCE = scene3d_ghost_fragment(BLOCK_SPIN_MOTION_FRAGMENT_SOURCE)
-
 # N1.6: each program's values in one std140 pass block (``portable_program``; the motion-writing slab and its ghost
-# share one), the photographs and the environment at their units.
+# share one), the photographs and the environment at their units. Fix 7 (N5.2h): each program converts on first use
+# (cached), so the module's import builds no text and the warm-up builds one program per unit.
 BLOCK_SPIN_SAMPLERS = {"uOldTexture": 0, "uNewTexture": 1, "uEnvironment": 2}
-BLOCK_SPIN_QUICK_VERTEX_SOURCE, (BLOCK_SPIN_FRAGMENT_SOURCE,), BLOCK_SPIN_BLOCK = portable_program(
-    BLOCK_SPIN_QUICK_VERTEX_SOURCE, (BLOCK_SPIN_FRAGMENT_SOURCE,), block="BlockSpinsSlab",
-    samplers=BLOCK_SPIN_SAMPLERS)
-(BLOCK_SPIN_MOTION_VERTEX_SOURCE, (BLOCK_SPIN_MOTION_FRAGMENT_SOURCE, BLOCK_SPIN_GHOST_FRAGMENT_SOURCE),
- BLOCK_SPIN_MOTION_BLOCK) = portable_program(
-    BLOCK_SPIN_MOTION_VERTEX_SOURCE, (BLOCK_SPIN_MOTION_FRAGMENT_SOURCE, BLOCK_SPIN_GHOST_FRAGMENT_SOURCE),
-    block="BlockSpinsSlabMotion", samplers=BLOCK_SPIN_SAMPLERS)
+
+
+@functools.cache
+def block_spin_program():
+    return portable_program(_QUICK_VERTEX_SOURCE, (_FRAGMENT_SOURCE,), block="BlockSpinsSlab",
+                            samplers=BLOCK_SPIN_SAMPLERS)
+
+
+#: The motion-writing texts and their ghost (``scene3d_motion_sources``): composed one warm-up unit ahead of
+#: their conversion, so neither passes a unit's bound.
+block_spin_motion_sources = cached_call(scene3d_motion_sources, _QUICK_VERTEX_SOURCE, _FRAGMENT_SOURCE, "uAngle")
+
+
+@functools.cache
+def block_spin_motion_program():
+    return portable_program(*block_spin_motion_sources(), block="BlockSpinsSlabMotion", samplers=BLOCK_SPIN_SAMPLERS)
+
+
+__getattr__ = program_names(__name__, {
+    block_spin_program: ("BLOCK_SPIN_QUICK_VERTEX_SOURCE", ("BLOCK_SPIN_FRAGMENT_SOURCE",), "BLOCK_SPIN_BLOCK"),
+    block_spin_motion_program: ("BLOCK_SPIN_MOTION_VERTEX_SOURCE", ("BLOCK_SPIN_MOTION_FRAGMENT_SOURCE",
+                                "BLOCK_SPIN_GHOST_FRAGMENT_SOURCE"), "BLOCK_SPIN_MOTION_BLOCK"),
+})

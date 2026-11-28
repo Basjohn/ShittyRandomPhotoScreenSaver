@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from array import array
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from core.logging.logger import get_logger
 from rendering.gl_programs.scene3d import SCENE3D_GLSL, Scene3DBlockLayout
@@ -16,6 +16,8 @@ from rendering.quick import gl_query as _query
 from rendering.quick.render.gl_resources import compile_compute_program, compile_program, delete_program
 from .frame import SceneFrame, item_quad_vertex_source
 from .uniforms import PASS_BLOCK_BINDING, PassBlocks
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 logger = get_logger(__name__)
 

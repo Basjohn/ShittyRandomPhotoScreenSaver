@@ -31,12 +31,14 @@ import ctypes
 import math
 from collections.abc import Mapping
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.portable import pack_block, portable_program
 from rendering.gl_programs.scene3d import Scene3DBlockLayout
 
 from .compute import COMPUTE_BLOCK_BINDING, DispatchBlocks, bound_image, dispatch
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 PROPAGATION_SIZE = 256
 PROPAGATION_PASSES = 192
@@ -160,8 +162,9 @@ class PropagationField:
 
     # "arrival" always names the newest field; "relaxed" is the other half of relax's ping-pong (the two names swap
     # after each pass, so either texture may end as the arrival a consumer samples: both filter linearly).
-    _ROLES = (("cost", gl.GL_R32F, False), ("arrival", gl.GL_R32F, True), ("relaxed", gl.GL_R32F, True),
-              ("extent", gl.GL_R32F, False))
+    # Formats by GL name, read at allocation (the import loads no PyOpenGL: ``rendering.lazy_gl``).
+    _ROLES = (("cost", "GL_R32F", False), ("arrival", "GL_R32F", True), ("relaxed", "GL_R32F", True),
+              ("extent", "GL_R32F", False))
 
     def __init__(self, label: str, name: str, cost_glsl: str) -> None:
         self.label = label
@@ -191,7 +194,7 @@ class PropagationField:
         self.release()
         try:
             for role, internal, linear in self._ROLES:
-                self._allocate(size if role != "extent" else (1, 1), internal, linear, role)
+                self._allocate(size if role != "extent" else (1, 1), getattr(gl, internal), linear, role)
             self._blocks.warm()   # part of the same allocation
         except Exception:
             self.release()

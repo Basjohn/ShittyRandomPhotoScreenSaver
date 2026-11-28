@@ -10,19 +10,20 @@ the frame by ``EXPLODING_TILES_SETTLE`` by construction.
 
 from __future__ import annotations
 
+import functools
 import math
 import random
 from collections.abc import Mapping
 
 from rendering.gl_programs.item_quad import item_quad_program
-from rendering.gl_programs.portable import portable_program
+from rendering.gl_programs.portable import cached_call, portable_program, program_names
 from rendering.gl_programs.scene3d import (
     SCENE3D_DETAIL_NAMES,
     SCENE3D_FRAME_BLOCK_BINDING,
     SCENE3D_GLSL,
     Scene3DBlockLayout,
     scene3d_impulse,
-    scene3d_ghost_fragment,
+    scene3d_cached_ghost_fragment,
 )
 
 
@@ -467,7 +468,7 @@ vec4 sceneOutput(vec3 colour, vec3 emitted) {
 }
 """
 
-EXPLODING_TILES_VERTEX_SOURCE = (
+_VERTEX_SOURCE = (
     "#version 460 core\n"
     "layout(location=0) in vec3 aPosition;\n"
     "layout(location=1) in vec3 aNormal;\n"
@@ -508,7 +509,7 @@ void main() {
 """
 )
 
-EXPLODING_TILES_FRAGMENT_SOURCE = (
+_FRAGMENT_SOURCE = (
     "#version 460 core\n"
     + """
 in vec2 vUv; in vec2 vFace; in vec3 vNormal; in vec3 vWorld;
@@ -570,7 +571,7 @@ void main() {
 """
 )
 
-EXPLODING_TILES_BACKDROP_FRAGMENT_SOURCE = (
+_BACKDROP_FRAGMENT_SOURCE = (
     "#version 460 core\n"
     "in vec2 vUv;\nout vec4 FragColor;\n"
     "uniform sampler2D uNewTex; uniform vec2 uItemSize;\n"
@@ -581,7 +582,7 @@ EXPLODING_TILES_BACKDROP_FRAGMENT_SOURCE = (
     " FragColor = sceneOutput(photo + blastLight(uv, photo), blastGlow(photo)); }\n"
 )
 
-EXPLODING_TILES_SHADOW_VERTEX_SOURCE = (
+_SHADOW_VERTEX_SOURCE = (
     "#version 460 core\n"
     "layout(location=0) in vec2 aPosition;\n"
     + _MOTION_UNIFORMS_GLSL
@@ -603,7 +604,7 @@ void main() {
 """
 )
 
-EXPLODING_TILES_SHADOW_FRAGMENT_SOURCE = (
+_SHADOW_FRAGMENT_SOURCE = (
     "#version 460 core\n"
     "in vec2 vScreen; in vec2 vLocal; flat in float vFeather; flat in float vStrength;\nout vec4 FragColor;\n"
     "uniform sampler2D uNewTex; uniform vec2 uItemSize;\n"
@@ -618,7 +619,7 @@ void main() {
 """
 )
 
-EXPLODING_TILES_SPARK_VERTEX_SOURCE = (
+_SPARK_VERTEX_SOURCE = (
     "#version 460 core\n"
     "layout(location=0) in vec2 aPosition;\n"
     + _MOTION_UNIFORMS_GLSL
@@ -659,7 +660,7 @@ void main() {{
 """
 )
 
-EXPLODING_TILES_SPARK_FRAGMENT_SOURCE = (
+_SPARK_FRAGMENT_SOURCE = (
     "#version 460 core\n"
     "in vec2 vQuad; in float vHeat; in float vGlow;\nout vec4 FragColor;\n"
     + _FRAME_GLSL
@@ -675,22 +676,48 @@ void main() {
 }
 """
 )
-# With motion trails: the same slabs as flat ghost silhouettes.
-EXPLODING_TILES_GHOST_FRAGMENT_SOURCE = scene3d_ghost_fragment(EXPLODING_TILES_FRAGMENT_SOURCE)
-
 # N1.6: each program's loose values (the matrix and item size, a ghost's fade) in one std140 pass block beside the
 # frame block (``portable_program``; the slabs and their ghosts share one), samplers at their units (the photographs 0
-# and 1, the environment 2).
-EXPLODING_TILES_BACKDROP_VERTEX_SOURCE, EXPLODING_TILES_BACKDROP_FRAGMENT_SOURCE, EXPLODING_TILES_BACKDROP_BLOCK = (
-    item_quad_program(EXPLODING_TILES_BACKDROP_FRAGMENT_SOURCE, block="ExplodingTilesBackdrop",
-                      samplers={"uNewTex": 1}))
-(EXPLODING_TILES_VERTEX_SOURCE, (EXPLODING_TILES_FRAGMENT_SOURCE, EXPLODING_TILES_GHOST_FRAGMENT_SOURCE),
- EXPLODING_TILES_BLOCK) = portable_program(
-    EXPLODING_TILES_VERTEX_SOURCE, (EXPLODING_TILES_FRAGMENT_SOURCE, EXPLODING_TILES_GHOST_FRAGMENT_SOURCE),
-    block="ExplodingTiles", samplers={"uOldTex": 0, "uEnvironment": 2})
-EXPLODING_TILES_SHADOW_VERTEX_SOURCE, (EXPLODING_TILES_SHADOW_FRAGMENT_SOURCE,), EXPLODING_TILES_SHADOW_BLOCK = (
-    portable_program(EXPLODING_TILES_SHADOW_VERTEX_SOURCE, (EXPLODING_TILES_SHADOW_FRAGMENT_SOURCE,),
-                     block="ExplodingTilesShadows", samplers={"uNewTex": 1}))
-EXPLODING_TILES_SPARK_VERTEX_SOURCE, (EXPLODING_TILES_SPARK_FRAGMENT_SOURCE,), EXPLODING_TILES_SPARK_BLOCK = (
-    portable_program(EXPLODING_TILES_SPARK_VERTEX_SOURCE, (EXPLODING_TILES_SPARK_FRAGMENT_SOURCE,),
-                     block="ExplodingTilesSparks", samplers={}))
+# and 1, the environment 2). Fix 7 (N5.2h): each program converts on first use (cached), so the module's import builds
+# no text and the warm-up builds one program per unit.
+
+
+@functools.cache
+def exploding_tiles_backdrop_program():
+    return item_quad_program(_BACKDROP_FRAGMENT_SOURCE, block="ExplodingTilesBackdrop", samplers={"uNewTex": 1})
+
+
+#: With motion trails: the same slabs as flat ghost silhouettes, composed one warm-up unit ahead of
+#: the slabs' conversion (``exploding_tiles_slab_program``), so neither passes a unit's bound.
+exploding_tiles_ghost_source = cached_call(scene3d_cached_ghost_fragment, _FRAGMENT_SOURCE)
+
+
+@functools.cache
+def exploding_tiles_slab_program():
+    """The slabs and their ghost (``exploding_tiles_ghost_source``)."""
+    return portable_program(_VERTEX_SOURCE, (_FRAGMENT_SOURCE, exploding_tiles_ghost_source()),
+                            block="ExplodingTiles", samplers={"uOldTex": 0, "uEnvironment": 2})
+
+
+@functools.cache
+def exploding_tiles_shadow_program():
+    return portable_program(_SHADOW_VERTEX_SOURCE, (_SHADOW_FRAGMENT_SOURCE,), block="ExplodingTilesShadows",
+                            samplers={"uNewTex": 1})
+
+
+@functools.cache
+def exploding_tiles_spark_program():
+    return portable_program(_SPARK_VERTEX_SOURCE, (_SPARK_FRAGMENT_SOURCE,), block="ExplodingTilesSparks",
+                            samplers={})
+
+
+__getattr__ = program_names(__name__, {
+    exploding_tiles_backdrop_program: ("EXPLODING_TILES_BACKDROP_VERTEX_SOURCE",
+                                       "EXPLODING_TILES_BACKDROP_FRAGMENT_SOURCE", "EXPLODING_TILES_BACKDROP_BLOCK"),
+    exploding_tiles_slab_program: ("EXPLODING_TILES_VERTEX_SOURCE", ("EXPLODING_TILES_FRAGMENT_SOURCE",
+                                   "EXPLODING_TILES_GHOST_FRAGMENT_SOURCE"), "EXPLODING_TILES_BLOCK"),
+    exploding_tiles_shadow_program: ("EXPLODING_TILES_SHADOW_VERTEX_SOURCE", ("EXPLODING_TILES_SHADOW_FRAGMENT_SOURCE",),
+                                     "EXPLODING_TILES_SHADOW_BLOCK"),
+    exploding_tiles_spark_program: ("EXPLODING_TILES_SPARK_VERTEX_SOURCE", ("EXPLODING_TILES_SPARK_FRAGMENT_SOURCE",),
+                                    "EXPLODING_TILES_SPARK_BLOCK"),
+})

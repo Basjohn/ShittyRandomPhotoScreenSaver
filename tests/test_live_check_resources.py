@@ -33,6 +33,7 @@ def test_app_args_admit_only_experiment_flags_and_are_forwarded_with_the_mode_sw
         with pytest.raises(ValueError):
             live_check.parse_app_arg(bad)
     assert live_check.parse_app_arg("--abc-drive=B") == "--abc-drive=B"
+    assert live_check.parse_app_arg("--gui-stall-stacks") == "--gui-stall-stacks"     # the trace's stack admission
     for bad in ("0", "-1", "5,5"):
         with pytest.raises(ValueError):
             mode_switch.parse_mode_switch(bad)

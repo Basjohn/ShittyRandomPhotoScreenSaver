@@ -99,7 +99,7 @@ def test_feed_qml_never_loads_remote_images_or_owns_network_cadence():
     assert "Timer {" not in qml
     assert "XMLHttpRequest" not in qml
     assert "NetworkAccess" not in qml
-    assert 'source: parent.visible ? feedImageSource : ""' in qml  # F3: local URI only.
+    assert 'source: parent.visible ? gridCard.feedImageSource : ""' in qml  # F3: local URI only.
 
 
 def test_feed_external_actions_are_http_pages_and_validated_magnets_only():
@@ -119,7 +119,7 @@ def test_f3_exposes_image_control_with_persisted_settings_and_local_only_renderi
     assert '"show_subtitle": bool(_control(tab, widget_id, "show_subtitle").isChecked())' in settings
     assert '_control(tab, widget_id, "show_subtitle").setChecked(tab._config_bool(' in settings
     qml = _text("rendering/quick/qml/FeedPresentation.qml")
-    assert 'source: parent.visible ? feedImageSource : ""' in qml
+    assert 'source: parent.visible ? gridCard.feedImageSource : ""' in qml
 
 
 def test_legacy_rss_background_log_redacts_feed_query_tokens():

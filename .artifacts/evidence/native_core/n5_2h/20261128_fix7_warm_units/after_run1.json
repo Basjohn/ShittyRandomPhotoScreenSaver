@@ -1,0 +1,4470 @@
+[
+ {
+  "id": "beam",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.34,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.48,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.6,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.27,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.96,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.36,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.99,
+    "first": "rendering.gl_programs.beam_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.97,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.68,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.81,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.93,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 1.11,
+  "ticks": [
+   0.04,
+   0.03,
+   0.03,
+   0.02,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "blinds",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.33,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.48,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.37,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.23,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.26,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.45,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.29,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.21,
+    "first": "rendering.gl_programs.blinds_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.gl_programs.blinds_slats_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.22,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.2,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.33,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.98,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.66,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.97,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.59,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 2.12,
+  "ticks": [
+   0.05,
+   0.03,
+   0.03,
+   0.03,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "block_spins",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.48,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.22,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.89,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.47,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.29,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.82,
+    "first": "rendering.gl_programs.blockspin_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.12,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 1.23,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 3.48,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 2.08,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.33,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.98,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.73,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.96,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.87,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 2.73,
+  "ticks": [
+   0.04,
+   0.03,
+   0.03,
+   0.02,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "burn",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.48,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.24,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.44,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.3,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.63,
+    "first": "rendering.gl_programs.burn_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.33,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.96,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.71,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.94,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.71,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.58,
+  "ticks": [
+   0.05,
+   0.03,
+   0.03,
+   0.03,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "capillary_bloom",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.45,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.78,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.35,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.21,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.96,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.52,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.29,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.capillary_field",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.gl_programs.meniscus_field",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.gl_programs.refraction",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.06,
+    "first": "rendering.gl_programs.capillary_bloom_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.64,
+    "first": "rendering.quick.scene3d.edge_field",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.4,
+    "first": "rendering.quick.scene3d.propagation_field",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.35,
+    "first": "rendering.quick.scene3d.native_fields",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.68,
+    "first": "rendering.quick.transitions.implementations",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.71,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.96,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 2.01,
+  "ticks": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "drawn": true
+ },
+ {
+  "id": "chromatic_shear",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.47,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.38,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.19,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.46,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.31,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.07,
+    "first": "rendering.gl_programs.chromatic_shear_program",
+    "n": 4,
+    "gl": false
+   },
+   {
+    "ms": 0.3,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.94,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.69,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.76,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.66,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.55,
+  "ticks": [
+   0.03,
+   0.02,
+   0.02,
+   0.02,
+   0.01
+  ],
+  "drawn": true
+ },
+ {
+  "id": "crossfade",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.48,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.25,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.41,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.33,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.6,
+    "first": "rendering.gl_programs.crossfade_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.99,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.7,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.67,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.56,
+  "ticks": [
+   0.03,
+   0.02,
+   0.01,
+   0.02,
+   0.01
+  ],
+  "drawn": true
+ },
+ {
+  "id": "crumble",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.39,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.68,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.68,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.05,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.72,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.44,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.68,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.89,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.53,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.51,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.28,
+    "first": "rendering.gl_programs.crumble_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 1.28,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 3.64,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 2.09,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.2,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 2.95,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 1.68,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.17,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.01,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.43,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.1,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.75,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.21,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 3.79,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 8.98,
+  "ticks": [
+   1.5,
+   0.05,
+   0.03,
+   0.03,
+   0.03
+  ],
+  "drawn": true
+ },
+ {
+  "id": "cube_turn",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.46,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.38,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.2,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.41,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.32,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 3.46,
+    "first": "rendering.gl_programs.cube_turn_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.34,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.95,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.71,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.34,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 1.29,
+  "ticks": [
+   1.14,
+   0.04,
+   0.03,
+   0.03,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "depth_cascade",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.46,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.63,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.35,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.2,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.44,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.3,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 4.47,
+    "first": "rendering.gl_programs.depth_cards",
+    "n": 4,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.01,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.67,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.81,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.7,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 1.59,
+  "ticks": [
+   1.32,
+   0.05,
+   0.03,
+   0.02,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "disintegrate",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.46,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.35,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.18,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.26,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.43,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.33,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.61,
+    "first": "rendering.gl_programs.disintegrate_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.92,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 1.19,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.01,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.51,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.96,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 1.45,
+  "ticks": [
+   1.62,
+   0.06,
+   0.04,
+   0.04,
+   0.03
+  ],
+  "drawn": true
+ },
+ {
+  "id": "edge_bloom",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.45,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.26,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.47,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.28,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 5.7,
+    "first": "rendering.gl_programs.analog_signal",
+    "n": 7,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.83,
+    "first": "rendering.quick.scene3d.native_fields",
+    "n": 2,
+    "gl": false
+   }
+  ],
+  "start_ms": 1.78,
+  "ticks": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "drawn": true
+ },
+ {
+  "id": "exploding_tiles",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.46,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.21,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.45,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.29,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 5.42,
+    "first": "rendering.gl_programs.exploding_tiles_program",
+    "n": 6,
+    "gl": false
+   },
+   {
+    "ms": 0.25,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 2.63,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.98,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 1.26,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 3.43,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 1.19,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 1.97,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.65,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.0,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.65,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.08,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.72,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 3.29,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 2.52,
+  "ticks": [
+   2.18,
+   0.09,
+   0.06,
+   0.05,
+   0.05
+  ],
+  "drawn": true
+ },
+ {
+  "id": "glass_shatter",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.34,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.46,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.6,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.37,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.28,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.46,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.33,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.99,
+    "first": "rendering.gl_programs.glass_shatter_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 1.76,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 4.27,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 2.53,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.34,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.0,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.7,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.78,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 3.01,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 31.65,
+  "ticks": [
+   1.18,
+   0.05,
+   0.03,
+   0.03,
+   0.03
+  ],
+  "drawn": true
+ },
+ {
+  "id": "jigsaw",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.46,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.25,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.9,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.54,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.35,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.7,
+    "first": "rendering.quick.transitions.piece_layout",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 5.02,
+    "first": "rendering.gl_programs.jigsaw_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.76,
+    "first": "rendering.quick.transitions.implementations",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.14,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.69,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.6,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 87.05,
+  "ticks": [
+   1.76,
+   0.12,
+   0.11,
+   0.1,
+   0.09
+  ],
+  "drawn": true
+ },
+ {
+  "id": "liquid_lens",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.33,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.3,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.61,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.37,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.27,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.33,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.93,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.48,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.35,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 3.65,
+    "first": "rendering.gl_programs.liquid_lens_program",
+    "n": 4,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.99,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.81,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.73,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.72,
+  "ticks": [
+   0.05,
+   0.04,
+   0.03,
+   0.03,
+   0.03
+  ],
+  "drawn": true
+ },
+ {
+  "id": "melt_drip",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.49,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.21,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.54,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.33,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.37,
+    "first": "rendering.gl_programs.melt_drip_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.96,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.7,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.68,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.54,
+  "ticks": [
+   0.04,
+   0.02,
+   0.02,
+   0.02,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "membrane",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.47,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.3,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.27,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.89,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.48,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.38,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 4.62,
+    "first": "rendering.gl_programs.membrane_program",
+    "n": 5,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.96,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.7,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.56,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 11.1,
+  "ticks": [
+   1.1,
+   0.06,
+   0.03,
+   0.03,
+   0.04
+  ],
+  "drawn": true
+ },
+ {
+  "id": "page_curl",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.33,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.46,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.37,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.2,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.45,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.31,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 5.05,
+    "first": "rendering.gl_programs.page_curl_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.0,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.67,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.54,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 10.5,
+  "ticks": [
+   1.19,
+   0.08,
+   0.06,
+   0.05,
+   0.05
+  ],
+  "drawn": true
+ },
+ {
+  "id": "particle",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.47,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.3,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.35,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.2,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.87,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.46,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.31,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.7,
+    "first": "rendering.gl_programs.particle_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.98,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.7,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.94,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.69,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.56,
+  "ticks": [
+   0.04,
+   0.03,
+   0.02,
+   0.02,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "pixel_accretion",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.47,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.35,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.28,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.83,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.99,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.46,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.28,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.84,
+    "first": "rendering.gl_programs.pixel_accretion_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 1.4,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 1.52,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 1.48,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.26,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.33,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.98,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.67,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.94,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   }
+  ],
+  "start_ms": 1.7,
+  "ticks": [
+   1.0,
+   0.05,
+   0.03,
+   0.03,
+   0.03
+  ],
+  "drawn": true
+ },
+ {
+  "id": "ripple",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.47,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.26,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.26,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.87,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.46,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.27,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.7,
+    "first": "rendering.gl_programs.raindrops_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.94,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.7,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.68,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.53,
+  "ticks": [
+   0.03,
+   0.03,
+   0.02,
+   0.01,
+   0.01
+  ],
+  "drawn": true
+ },
+ {
+  "id": "slide",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.48,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.81,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.37,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.23,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.87,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.45,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.33,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.08,
+    "first": "rendering.quick.transitions.implementations",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.96,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.73,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.69,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.53,
+  "ticks": [
+   0.03,
+   0.02,
+   0.02,
+   0.02,
+   0.01
+  ],
+  "drawn": true
+ },
+ {
+  "id": "surface_tension",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.32,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.46,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.36,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.23,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.81,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.44,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.28,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.66,
+    "first": "rendering.gl_programs.meniscus_field",
+    "n": 5,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.96,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.68,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.81,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.71,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.62,
+  "ticks": [
+   0.09,
+   0.08,
+   0.07,
+   0.07,
+   0.07
+  ],
+  "drawn": true
+ },
+ {
+  "id": "vhs",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.31,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.47,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.54,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.38,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.25,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.53,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.87,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.44,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.31,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.38,
+    "first": "rendering.gl_programs.analog_signal",
+    "n": 4,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.97,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.69,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.79,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.69,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.55,
+  "ticks": [
+   0.04,
+   0.03,
+   0.02,
+   0.02,
+   0.02
+  ],
+  "drawn": true
+ },
+ {
+  "id": "volumetric_dissolve",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.35,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.48,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.3,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.81,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.6,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.39,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.28,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.58,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.86,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.89,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.54,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.36,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.74,
+    "first": "rendering.gl_programs.volumetric_dissolve_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 1.16,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.62,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 2.59,
+    "first": "rendering.quick.scene3d.population",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.39,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.0,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": [],
+    "n": 0,
+    "gl": false
+   },
+   {
+    "ms": 0.39,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.99,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.72,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.0,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 1.52,
+  "ticks": [
+   1.66,
+   0.06,
+   0.04,
+   0.04,
+   0.04
+  ],
+  "drawn": true
+ },
+ {
+  "id": "warp_dissolve",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.33,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.49,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.56,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.29,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.81,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.37,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.27,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.28,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.32,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.84,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.49,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.32,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.66,
+    "first": "rendering.gl_programs.warp_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.3,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.95,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.72,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.78,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.68,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.52,
+  "ticks": [
+   0.03,
+   0.02,
+   0.01,
+   0.01,
+   0.01
+  ],
+  "drawn": true
+ },
+ {
+  "id": "wipe",
+  "gl_at_start": false,
+  "gl_end": false,
+  "units": [
+   {
+    "ms": 0.33,
+    "first": "rendering.lazy_gl",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.49,
+    "first": "rendering.quick.gl_query",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.57,
+    "first": "rendering.quick.scene3d.stream",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.55,
+    "first": "rendering.quick.scene3d.compute",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.3,
+    "first": "rendering.quick.scene3d.passes",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.82,
+    "first": "rendering.quick.render.gl_program_cache",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.59,
+    "first": "rendering.quick.render.gl_resources",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.37,
+    "first": "rendering.quick.scene3d.uniforms",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.26,
+    "first": "rendering.quick.scene3d.resources",
+    "n": 2,
+    "gl": false
+   },
+   {
+    "ms": 0.52,
+    "first": "rendering.quick.scene3d.post",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.27,
+    "first": "rendering.quick.transitions.directions",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.base_program",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.85,
+    "first": "rendering.quick.transitions.crumble_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.88,
+    "first": "rendering.quick.transitions.fracture_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.46,
+    "first": "rendering.quick.transitions.glass_dynamics",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 2.28,
+    "first": "rendering.quick.transitions.run_geometry",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 1.74,
+    "first": "rendering.gl_programs.wipe_program",
+    "n": 3,
+    "gl": false
+   },
+   {
+    "ms": 0.31,
+    "first": "rendering.gl_programs.mip_chain",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.95,
+    "first": "rendering.quick.scene3d.environment",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.75,
+    "first": "rendering.quick.scene3d.motion",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.8,
+    "first": "rendering.quick.scene3d.trails",
+    "n": 1,
+    "gl": false
+   },
+   {
+    "ms": 0.68,
+    "first": [],
+    "n": 0,
+    "gl": false
+   }
+  ],
+  "start_ms": 0.54,
+  "ticks": [
+   0.03,
+   0.02,
+   0.01,
+   0.01,
+   0.01
+  ],
+  "drawn": true
+ }
+]

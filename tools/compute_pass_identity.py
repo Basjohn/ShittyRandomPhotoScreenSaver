@@ -62,13 +62,14 @@ def counting(counter: dict[str, int]):
     """Count every GL call the render modules make inside the scope."""
     from OpenGL import GL
     from OpenGL.raw.GL.VERSION import GL_4_4
+    from rendering.lazy_gl import resolve
     from rendering.quick import gl_query
     swapped, helpers = [], []
     for name, module in list(sys.modules.items()):
         if module is None or not name.startswith("rendering."):
             continue
         for attribute, original in (("gl", GL), ("_gl44", GL_4_4)):
-            if getattr(module, attribute, None) is original:
+            if resolve(getattr(module, attribute, None)) is original:   # a module binding GL at first use too
                 swapped.append((module, attribute, original))
                 setattr(module, attribute, _Counting(original, counter))
     for helper in _QUERY_HELPERS:

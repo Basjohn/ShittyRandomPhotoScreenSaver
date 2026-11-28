@@ -207,14 +207,144 @@ def test_the_driver_cycles_the_names_in_a_fixed_order_and_writes_the_type_before
     driver = session.TransitionSessionDriver(NAMES, state_path=tmp_path / "s.json")
     driver.advance(engine)
     driver.record_run(_run(1, "startup_crossfade"))                     # the product's own reveal: no name consumed
+    driver.run_ended()
     for run_id, expected in enumerate(["Name A", "Name B", "Name C", "Name A", "Name B"], start=2):
         assert driver.advance(engine) == expected
         driver.record_run(_run(run_id, expected))
-    assert written == ["Name A", "Name A", "Name B", "Name C", "Name A", "Name B"]
+        driver.run_ended()
+    # Each named run's end writes the next name (early), the seam writes it again.
+    assert written == ["Name A", "Name A", "Name B", "Name B", "Name C", "Name C", "Name A", "Name A", "Name B",
+                       "Name B", "Name C"]
     assert engine.settings_manager.value["random_always"] is False
     assert [c["name"] for c in json.loads((tmp_path / "s.json").read_text())["calls"]] == written
     driver.advance(engine)                                              # a written name whose run never started stays
     assert driver.advance(engine) == "Name C" == written[-1]
+
+
+class _Settings:
+    def __init__(self):
+        self.value = {"type": "x"}
+        self.writes = 0
+
+    def get(self, key):
+        return self.value
+
+    def set(self, key, value):
+        self.writes += 1
+        self.value = value
+
+
+def test_the_next_name_is_written_at_the_runs_end_never_inside_its_first_frame(tmp_path):
+    """The display manager's idle warm-up after a run resolves the next run from ``transitions.type``, so the next name
+    must be there by then; written at the run's start (switch fix 7's driver), the settings write landed inside the
+    run's measured first frame. Through the installed seams: the scene's ``set_transition_run(run)`` writes nothing,
+    its ``set_transition_run(None)`` (the controller clears the run before the completion that starts the warm-up)
+    writes the next name. Control, seen: the switch fix 7 driver wrote at the start (Name B during Name A's run)."""
+    engine = SimpleNamespace(settings_manager=_Settings())
+
+    class Engine:
+        def _prepare_random_transition_if_needed(self, *args, **kwargs):
+            return None
+
+    class Scene:
+        def set_transition_run(self, run):
+            return True
+
+    driver = session.TransitionSessionDriver(NAMES, state_path=tmp_path / "s.json")
+    driver.install(engine_class=Engine, scene_class=Scene)
+    seam, scene = Engine(), Scene()
+    seam.settings_manager = engine.settings_manager
+    seam._prepare_random_transition_if_needed()
+    scene.set_transition_run(_run(1, "startup_crossfade"))
+    scene.set_transition_run(None)
+    assert engine.settings_manager.value["type"] == "Name A"            # the reveal consumed nothing, wrote nothing
+    seam._prepare_random_transition_if_needed()
+    writes = engine.settings_manager.writes
+    scene.set_transition_run(_run(2, "Name A"))
+    assert engine.settings_manager.writes == writes                     # nothing written as the run starts
+    assert engine.settings_manager.value["type"] == "Name A"
+    scene.set_transition_run(None)
+    assert engine.settings_manager.value["type"] == "Name B"            # at its end, before the idle warm-up
+    calls = json.loads((tmp_path / "s.json").read_text())["calls"]
+    assert calls[-1]["name"] == "Name B" and calls[-1]["early"] is True
+    scene.set_transition_run(None)                                      # a second end (another display) writes once
+    assert engine.settings_manager.writes == writes + 1
+
+
+def test_an_admitted_stall_sampler_is_woken_by_each_native_run_tick_and_nothing_is_patched_without_it():
+    """A transition session has no Visualizer wakes, so ``--gui-stall-stacks`` saw nothing of a GUI stall inside a run
+    (28 Nov 305 ms Volumetric Dissolve gap); the native layer's per-frame GUI tick wakes it instead."""
+    wakes, ticks = [], []
+
+    class Layer:
+        def tick(self):
+            ticks.append(len(wakes))
+
+    rests = []
+    sampler = SimpleNamespace(note_wake=lambda: wakes.append(True), note_rest=lambda: rests.append(True))
+    rest = session.TransitionSessionDriver._install_stall_wakes(Layer, setattr, sampler)
+    Layer().tick()
+    Layer().tick()
+    assert wakes == [True, True] and ticks == [1, 2]                     # woken before each tick runs
+    rest()                                                              # a run's end rests it: the idle GUI after
+    assert rests == [True]                                              # a run is not a stall
+
+    class Untouched:
+        def tick(self):
+            return None
+
+    original = Untouched.tick
+    session.TransitionSessionDriver._install_stall_wakes(Untouched, setattr, argv=["main.py", "/s"])
+    assert Untouched.tick is original                                   # not admitted: nothing patched
+
+    # Admitted in argv, the sampler is made later (main starts the frame trace after the install): found at a tick.
+    import core.performance.frame_trace as frame_trace
+
+    class Later:
+        def tick(self):
+            return None
+
+    session.TransitionSessionDriver._install_stall_wakes(Later, setattr, argv=["main.py", "--gui-stall-stacks"])
+    late = []
+    original_current = frame_trace.current_gui_stall_sampler
+    frame_trace.current_gui_stall_sampler = lambda: None
+    try:
+        Later().tick()                                                  # before the sampler exists: no wake, no error
+        frame_trace.current_gui_stall_sampler = lambda: SimpleNamespace(note_wake=lambda: late.append(True))
+        Later().tick()
+        Later().tick()
+    finally:
+        frame_trace.current_gui_stall_sampler = original_current
+    assert late == [True, True]
+
+
+def test_the_next_name_is_the_type_before_the_idle_warm_up_so_it_warms_the_next_row(tmp_path):
+    """The display manager's idle warm-up after a run resolves the next run from ``transitions.type``; written only at
+    the next image change's seam, it warmed the previous row's transition (28 Nov cold OpenGL session). Control: the
+    startup reveal's run (no name consumed) leaves the type alone."""
+
+    class Settings:
+        def __init__(self):
+            self.value = {"type": "x"}
+
+        def get(self, key):
+            return self.value
+
+        def set(self, key, value):
+            self.value = value
+
+    engine = SimpleNamespace(settings_manager=Settings())
+    driver = session.TransitionSessionDriver(NAMES, state_path=tmp_path / "s.json")
+    driver.advance(engine)
+    driver.record_run(_run(1, "startup_crossfade"))
+    driver.run_ended()
+    assert engine.settings_manager.value["type"] == "Name A"            # control: nothing consumed, nothing written
+    driver.advance(engine)
+    driver.record_run(_run(2, "Name A"))
+    driver.run_ended()
+    assert engine.settings_manager.value["type"] == "Name B"            # at Name A's end, before the idle warm-up
+    calls = json.loads((tmp_path / "s.json").read_text())["calls"]
+    assert calls[-1]["name"] == "Name B" and calls[-1]["early"] is True
 
 
 def test_the_interval_lets_the_longest_transition_complete_and_settle():

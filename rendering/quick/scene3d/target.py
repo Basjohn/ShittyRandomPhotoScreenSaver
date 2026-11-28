@@ -71,7 +71,7 @@ from contextlib import contextmanager
 import ctypes
 from typing import Iterator
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.scene3d import SCENE_OUTPUT_DITHER_GLSL, Scene3DBlockLayout
@@ -82,6 +82,8 @@ from .motion import MOTION_BLUR_PROGRAMS, MotionBlur
 from .post import BLOOM_PROGRAMS, FULLSCREEN_VERTEX_SOURCE, BloomChain
 from .shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, LightShafts, ShaftLight
 from .uniforms import PASS_BLOCK_BINDING, PassBlocks
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 SCENE_TARGET_BUCKET = 64
 

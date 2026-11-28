@@ -18,6 +18,12 @@ wakes resume. ``late_ms`` is how late the sampler itself woke: a large value
 means some thread held the GIL (a long C call), not that the GUI thread ran
 Python. It still does nothing before the first wake and returns to indefinite
 wait after ``idle_s`` without wakes.
+
+A wake only signals the observer when it is not already watching (or a stall
+is open): while watching it times its own wait from the last wake, so a wake
+per frame never hands the GIL to the observer each frame. ``note_rest()`` is
+for a caller whose wakes stop on purpose (a transition run's end): the
+observer disarms instead of reading the quiet that follows as a stall.
 """
 from __future__ import annotations
 
@@ -54,6 +60,13 @@ class GuiStallSampler:
         self._lock = threading.Lock()
         self._closed = False
         self._last_wake = 0.0
+        # Written only by the observer: a wake signals it only when it is not
+        # watching yet or a reported stall is open. Racing a change costs at
+        # most one late signal, never a missed stall end (the open-stall wait
+        # is bounded by threshold_s).
+        self._watching = False
+        self._stall_open = False
+        self._resting = False
         self._stalls = 0
         self._path.parent.mkdir(parents=True, exist_ok=True)
         # The sampler needs its own independent observer thread so it can notice
@@ -89,6 +102,13 @@ class GuiStallSampler:
             self._wake.set()
             return
         self._last_wake = time.perf_counter()
+        self._resting = False
+        if not self._watching or self._stall_open:
+            self._wake.set()
+
+    def note_rest(self) -> None:
+        """The caller's wakes stop on purpose now (its work ended): disarm until the next wake."""
+        self._resting = True
         self._wake.set()
 
     def _suppressed(self) -> bool:
@@ -117,8 +137,18 @@ class GuiStallSampler:
         active = False
         reported_at = None
         while True:
+            self._watching = active
+            self._stall_open = reported_at is not None
             waited_from = time.perf_counter()
-            woke = self._wake.wait(self._threshold_s if active else None)
+            if not active:
+                timeout = None
+            elif reported_at is not None:
+                timeout = self._threshold_s
+            else:
+                # Watching without per-wake signals: wake when the last wake
+                # would become a stall, never sooner than 1 ms.
+                timeout = max(0.001, self._last_wake + self._threshold_s - waited_from)
+            woke = self._wake.wait(timeout)
             with self._lock:
                 if self._closed:
                     return
@@ -134,12 +164,21 @@ class GuiStallSampler:
                 continue
             if woke:
                 self._wake.clear()
+            if self._resting:
+                # Wakes ended on purpose; the quiet after them is not a stall.
+                active = False
+                reported_at = None
+                continue
+            silence = now - self._last_wake
+            # Any wake after the stall began ends it, signalled or not (the GUI
+            # may resume while this thread is still formatting the stacks).
+            resumed = reported_at is not None and self._last_wake > reported_at[0]
+            if woke or resumed or (active and silence < self._threshold_s):
                 if reported_at is not None:
                     self._write(f"stall_end total_ms={(self._last_wake - reported_at[0]) * 1000.0:.1f}\n\n")
                     reported_at = None
                 active = True
                 continue
-            silence = now - self._last_wake
             if silence >= self._idle_s:
                 if reported_at is not None:
                     self._write(f"stall_end total_ms>={silence * 1000.0:.1f} (wakes stopped)\n\n")
@@ -149,6 +188,7 @@ class GuiStallSampler:
             if silence >= self._threshold_s and reported_at is None:
                 late_ms = max(0.0, (now - waited_from - self._threshold_s) * 1000.0)
                 reported_at = (self._last_wake,)
+                self._stall_open = True
                 self._stalls += 1
                 self._write(self._describe(silence, late_ms))
 

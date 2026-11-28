@@ -17,7 +17,7 @@ from __future__ import annotations
 import ctypes
 from typing import Callable, Iterable, Mapping
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import pack_block, portable_program
@@ -27,6 +27,8 @@ from .motion import NATIVE_FRAME_GLSL
 from .passes import blend_scope
 from .post import FULLSCREEN_VERTEX_SOURCE
 from .uniforms import PassBlocks
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 # Edges between a ghost and what lies around it, as a soft line (``scene3d_trail_line``
 # either side): bright white, as strong as the step in ghost value (the newest ghost's

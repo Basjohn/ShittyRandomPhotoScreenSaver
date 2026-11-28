@@ -92,7 +92,7 @@ def test_feed_grid_artwork_geometry_reflows_text_instead_of_landscape_only_slot(
     assert "readonly property real textHeight:" in qml
     assert "fontSizeMode: Text.Fit" in qml
     assert "minimumPointSize:" in qml
-    assert 'visible: feedSummary.length > 0 && height >= 18.0' in qml
+    assert 'visible: gridCard.feedSummary.length > 0 && height >= 18.0' in qml
     assert "maximumLineCount: gridCard.textHeight" in qml
 
 

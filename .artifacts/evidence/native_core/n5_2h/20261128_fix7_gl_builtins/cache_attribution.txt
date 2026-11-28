@@ -1,0 +1,51 @@
+Lead's cold-cache OpenGL session (2d8ac594, 2160p idle, qtshadercache moved aside, 0 -> 76 entries)
+Evidence: .artifacts/evidence/performance/preflip_pack/20261128_n52h_switch_fix7_glwarm_cold_opengl_session_2160p_idle/
+Times are session seconds (cache file mtime minus the session's start, epoch 1795885274.418611).
+Key: SHA1 over each stage's GLSL (first of 460..330 the pack has), the vertex stage with "\n // " + sorted inputs
+name+location + "\n" (qrhigles2.cpp). Every warm set's key matched an entry (variant A); none was rewritten at its run.
+
+Core built-ins matched against the cache (builtins.py: every embedded compute alone, every fragment with every vertex):
+  7.103 backdrop.vert + backdrop_seed        startup
+  7.107 backdrop.vert + backdrop_down        startup
+  7.112 backdrop.vert + backdrop_up          startup
+  7.116 backdrop.vert + clear                startup
+  7.124 mode.vert + clear                    startup
+  7.271 composite.vert + composite           startup
+ 24.004 mip_box_rgba8.comp                   RUN 2 glass_shatter first frame (environment mips)
+ 24.011 mode.vert + scene_clear2             RUN 2 (MRT scene target clear)
+ 24.015 mode.vert + scene_clear1             RUN 2
+ 24.042 mode_up.vert + composite_opaque      RUN 2 (composite step)
+ 24.048 mode_up.vert + environment           RUN 2 (environment step)
+ 40.452 mode_up.vert + composite_opaque_glow RUN 3 exploding_tiles first frame
+ 40.457 mode_up.vert + bloom_down_first      RUN 3 (bloom step)
+ 40.461 mode_up.vert + bloom_down            RUN 3
+ 40.468 mode_up.vert + bloom_up              RUN 3
+ 70.594 storage_clear.comp                   RUN 5 volumetric first frame (population storage)
+ 70.599 storage_copy.comp                    RUN 5
+
+Warmer vs run order (cache writes of each row's own warm sets):
+ 10.99-11.07 the warmer linked all 9 Glass Shatter sets (row 1) before its run at 23.995: its stall is the 5 built-ins.
+ Rows 2-10: the harness wrote transitions.type ~30 ms before each image change, so DisplayManager's idle warm-up
+ (prepare_next_transition, after the previous run) resolved the PREVIOUS row's transition. Each row's own sets were
+ linked cold at its first frame (40.36 exploding_tiles 4, 54.60 pixel_accretion 1, 70.6 volumetric 2+2 populations,
+ 86.6 edge_bloom 5 fields+1, 102.59 liquid_lens 1, 118.7 jigsaw 3, 134.6 disintegrate 4, 166.65 crumble 2); the
+ warmer's units for them ran after their runs (50.0, 63.9, 179.9).
+
+Per-row cause (first frame / max ms):
+ 1 glass_shatter        56   fail  own sets warmed; 5 core built-ins linked cold (mip_box_rgba8, scene_clear1/2, composite_opaque, environment)
+ 2 exploding_tiles     138   fail  harness order (own 4 cold) + 4 built-ins (composite_opaque_glow, bloom x3)
+ 3 pixel_accretion      21   pass  harness order; 1 cheap cold link
+ 4 volumetric        42/239  fail  harness order (2 own + 2 population comps) + storage_clear/copy; 239 mid-run: no cache write, not a link
+ 5 edge_bloom           39   fail  harness order (5 field comps + fragment)
+ 6 liquid_lens          22   pass  harness order; 1 cheap link
+ 7 jigsaw               21   pass  harness order; 3 cheap links
+ 8 disintegrate         47   fail  harness order (4 own)
+ 9 crossfade            23   pass  startup's program
+10 crumble              22   pass  harness order; 2 links
+
+Volumetric mid-run 239 ms: the lead's run kept no frame trace. Rerun with logs (warm cache, invisible, Display 1,
+n52h_fix7_glwarm_volumetric_trace): volumetric max gap 18.9 ms, disintegrate 15.4 ms, 0 over 33 ms. Not reproduced;
+no cache write inside the run, so not a link. Unattributed (the lead's session had ~140 % CPU from another agent).
+
+Unidentified: 13 entries at 9.05-9.19 s and 3 at 7.14-7.25 s match no core built-in pairing nor row 1 (crossfade);
+likely Qt Quick's own scene graph programs (startup, not a run).

@@ -5,6 +5,8 @@ import gc
 import time
 import weakref
 
+import pytest
+
 from core.performance import frame_trace
 from core.performance.gui_stall_sampler import GuiStallSampler
 
@@ -66,6 +68,53 @@ def test_a_sampled_stall_never_pins_the_gui_threads_locals(tmp_path):
         assert released() is None
     finally:
         gc.enable()
+        sampler.close()
+
+
+def test_a_watching_sampler_is_not_signalled_by_every_wake(tmp_path):
+    """A wake per frame that signalled the observer each time handed it the GIL every frame (the admitted hook
+    showed 64 against 164 fps). While watching, the observer times its own wait from the last wake; stalls are
+    still caught and ended."""
+    sampler = GuiStallSampler(tmp_path / "stalls.log", threshold_s=0.04, suppress_predicate=lambda: False)
+    signals = []
+    original_set = sampler._wake.set
+    sampler._wake.set = lambda: (signals.append(True), original_set())
+    try:
+        sampler.note_wake()
+        time.sleep(0.01)                                                # the observer is watching now
+        for _ in range(60):
+            sampler.note_wake()
+            time.sleep(0.003)
+        assert len(signals) <= 3
+        assert sampler.stalls == 0
+        _stalling_gui_work(0.15)
+        sampler.note_wake()
+        time.sleep(0.02)                                                # under the threshold: no second stall
+    finally:
+        sampler.close()
+    assert sampler.stalls == 1
+    assert "stall_end total_ms=" in (tmp_path / "stalls.log").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("rested", [True, False])
+def test_wakes_that_end_on_purpose_are_not_a_stall(tmp_path, rested):
+    """A transition run's ticks stop when the run ends and the GUI idles: every run end read as a ~45 ms stall.
+    Control: without the rest, the same quiet is reported."""
+    sampler = GuiStallSampler(tmp_path / "stalls.log", threshold_s=0.03, idle_s=1.0, suppress_predicate=lambda: False)
+    try:
+        for _ in range(5):
+            sampler.note_wake()
+            time.sleep(0.005)
+        if rested:
+            sampler.note_rest()
+        time.sleep(0.15)
+        assert sampler.stalls == (0 if rested else 1)
+        sampler.note_wake()                                             # the next run re-arms it
+        time.sleep(0.01)
+        _stalling_gui_work(0.1)
+        time.sleep(0.02)
+        assert sampler.stalls == (1 if rested else 2)
+    finally:
         sampler.close()
 
 

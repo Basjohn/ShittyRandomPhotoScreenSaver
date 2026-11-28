@@ -13,12 +13,6 @@ from abc import ABC, abstractmethod
 
 logger = logging.getLogger(__name__)
 
-# PyOpenGL import with graceful fallback
-try:
-    from OpenGL import GL as gl
-except ImportError:
-    gl = None  # type: ignore
-
 
 class BaseGLProgram(ABC):
     """Abstract base for per-transition shader programs."""

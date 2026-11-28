@@ -311,6 +311,10 @@ QString passBlendName(PassBlend blend);
 // quad's (vUv, y up).
 enum class PassUv { None = 0, Down = 1, Up = 2 };
 QString passUvName(PassUv uv);
+// The uv a fragment on the core's full-target triangle reads, by its inputs' names (the last named one, as a checked
+// pass's uv): Up selects mode_up.vert's triangle, anything else mode.vert's. The one answer of the core's build and of
+// the OpenGL warmer's pairing (gl_warm.cpp), so a warmed program is the program a record links.
+PassUv fragmentUv(const QShaderDescription &fragment);
 
 constexpr int kMaxPassSamplers = 8;
 constexpr int kMaxModeTextures = 8;

@@ -730,6 +730,22 @@ void main() {
 """
 
 
+@lru_cache(maxsize=None)
+def scene3d_motion_sources(vertex: str, fragment: str,
+                           time_uniform: str = "uProgress") -> tuple[str, tuple[str, str]]:
+    """A piece's motion-writing vertex and fragment shaders and the fragment's ghost, composed once per text
+    (``scene3d_motion_vertex``, ``scene3d_motion_fragment``, ``scene3d_ghost_fragment``): the Quick transitions' warm-up
+    composes them one unit ahead of their conversion (N5.2h Fix 7)."""
+    motion = scene3d_motion_fragment(fragment)
+    return scene3d_motion_vertex(vertex, time_uniform), (motion, scene3d_ghost_fragment(motion))
+
+
+@lru_cache(maxsize=None)
+def scene3d_cached_ghost_fragment(source: str) -> str:
+    """``scene3d_ghost_fragment`` composed once per text, as ``scene3d_motion_sources``."""
+    return scene3d_ghost_fragment(source)
+
+
 # Motion trails: ghosts a fixed real time apart (like the shutter, whatever the run's length),
 # oldest first and faintest; a fade per ghost, the newest brightest.
 SCENE3D_TRAIL_GHOSTS = 3

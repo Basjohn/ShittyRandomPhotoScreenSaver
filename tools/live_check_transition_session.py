@@ -10,7 +10,13 @@ one process.
   transition run the Quick scene is handed (``QuickSceneController.set_transition_run``) is recorded with its run id and
   the transition it resolved to, so the parent never infers which run was which from the order alone. The cursor moves on
   only when a run of the written name starts: the product's own startup reveal is a Crossfade run that follows the first
-  call (a real 15 Nov check lost the first name to it), and it must not consume a name of the list.
+  call (a real 15 Nov check lost the first name to it), and it must not consume a name of the list. When it moves on, the
+  driver writes the next name when that run ends (the scene handed ``None``; a call marked ``early``): the display
+  manager's idle warm-up (``prepare_next_transition``, after the run) resolves the next run from ``transitions.type``,
+  and with the name written only at the seam it warmed the previous row's transition (the 28 Nov cold OpenGL session:
+  rows 2-10 started before their warm unit ran). Written at the run's start, the settings write landed inside the
+  run's measured first frame. The product's own next run (a fixed type, or random's reserved seed) is known at idle the same
+  way.
 * **Frames:** a saver without a Visualizer records no ``FRAME_SWAP`` (the scene records it as Visualizer evidence only), so
   a window's frame pacing is the spacing of Quick's ``quick_after_rendering`` records (one per rendered frame, the
   render thread's completion of each); ``frame_source`` says so.
@@ -33,6 +39,7 @@ from __future__ import annotations
 
 import json
 import statistics
+import sys
 import time
 from pathlib import Path
 
@@ -81,8 +88,10 @@ class TransitionSessionDriver:
         self.runs: list[dict] = []
         self.cursor = 0
         self._pending: str | None = None
+        self._engine = None                        # the seam's engine: the next name is written as a run ends
+        self._write_at_end = False                 # a named run started: its end writes the next name
 
-    def install(self, *, engine_class=None, scene_class=None, patch=setattr) -> None:
+    def install(self, *, engine_class=None, scene_class=None, layer_class=None, patch=setattr) -> None:
         if engine_class is None:
             from engine.screensaver_engine import ScreensaverEngine as engine_class
         if scene_class is None:
@@ -95,28 +104,77 @@ class TransitionSessionDriver:
             driver.advance(engine)
             return prepare(engine, *args, **kwargs)
 
+        rest_stall_sampler = None
+
         def recorded_run(scene, run, *args, **kwargs):
             result = set_run(scene, run, *args, **kwargs)
             if run is not None and result:
                 driver.record_run(run)
+            elif run is None and result:
+                driver.run_ended()
+                if rest_stall_sampler is not None:
+                    rest_stall_sampler()
             return result
 
         patch(engine_class, "_prepare_random_transition_if_needed", prepared)
         patch(scene_class, "set_transition_run", recorded_run)
+        rest_stall_sampler = self._install_stall_wakes(layer_class, patch)
+
+    @staticmethod
+    def _install_stall_wakes(layer_class, patch, sampler=None, argv=None):
+        """With ``--gui-stall-stacks`` in the saver's argv (its GuiStallSampler, made when main starts the frame trace,
+        after this install): each native run's GUI tick (the window's afterAnimating, once per frame) is a wake, so a
+        GUI silence inside a run writes every thread's Python stack. The sampler's own wakes are the Visualizer's,
+        which a transition session never has. Nothing is patched without the admission (returns None); admitted, it
+        returns the call that rests the sampler when a run ends, so the idle GUI after a run is not a stall."""
+        from core.performance import frame_trace
+
+        if sampler is None and not frame_trace.gui_stall_stacks_requested(sys.argv if argv is None else argv):
+            return None
+        if layer_class is None:
+            from rendering.quick.render.native_background import NativeBackgroundLayer as layer_class
+        tick = layer_class.tick
+        found = [sampler]
+
+        def current():
+            if found[0] is None:
+                found[0] = frame_trace.current_gui_stall_sampler()
+            return found[0]
+
+        def woken_tick(layer, *args, **kwargs):
+            admitted = current()
+            if admitted is not None:
+                admitted.note_wake()
+            return tick(layer, *args, **kwargs)
+
+        def rest():
+            admitted = current()
+            if admitted is not None:
+                admitted.note_rest()
+
+        patch(layer_class, "tick", woken_tick)
+        return rest
 
     def advance(self, engine) -> str:
         """Write the next name into ``transitions.type`` (the seam reads it right after) and record the call."""
         name = self.names[self.cursor % len(self.names)]
         self._pending = name
+        self._engine = engine
+        self._write(engine, name, early=False)
+        self._flush()
+        return name
+
+    def _write(self, engine, name: str, *, early: bool) -> None:
         settings = engine.settings_manager
         transitions = settings.get("transitions")
         transitions = dict(transitions) if isinstance(transitions, dict) else {}
         transitions["type"] = name
         transitions["random_always"] = False
         settings.set("transitions", transitions)
-        self.calls.append({"call": len(self.calls), "name": name, "at": self._now()})
-        self._flush()
-        return name
+        call = {"call": len(self.calls), "name": name, "at": self._now()}
+        if early:
+            call["early"] = True
+        self.calls.append(call)
 
     def record_run(self, run) -> None:
         request = run.request
@@ -132,7 +190,21 @@ class TransitionSessionDriver:
                           "duration_ms": int(request.duration_ms), "at": self._now()})
         if self._pending is not None and self._pending in (setting_name, str(request.transition_id)):
             self.cursor += 1                       # the written transition started: the next call writes the next name
+            self._write_at_end = self._engine is not None   # ... and so does the run's end, before the idle warm-up
         self._pending = None
+        self._flush()
+
+    def run_ended(self) -> None:
+        """A run ended (the scene handed ``None``): the next name is written now, after the run's frames and before
+        the idle warm-up the run's completion starts (the controller clears the scene's run before its completion
+        callback). Written at the run's start, the settings write landed inside the measured first frame."""
+        if not self._write_at_end:
+            return
+        self._write_at_end = False
+        try:
+            self._write(self._engine, self.names[self.cursor % len(self.names)], early=True)
+        except Exception:                          # a settings failure must not stop the saver; the seam writes it
+            pass
         self._flush()
 
     def _now(self) -> float:

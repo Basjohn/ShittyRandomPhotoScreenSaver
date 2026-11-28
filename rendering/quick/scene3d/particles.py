@@ -9,9 +9,11 @@ bloom), so particles never occlude and bloom exactly where they glow.
 """
 from __future__ import annotations
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from .passes import blend_scope
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 
 def particle_budget(count: int, detail) -> int:

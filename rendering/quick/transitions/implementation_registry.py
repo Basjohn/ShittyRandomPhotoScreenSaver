@@ -19,6 +19,9 @@ class QuickTransitionImplementationDescriptor:
     transition_id: str
     module_name: str
     factory_name: str = "create_transition_renderer"
+    #: Fix 7 (N5.2h): modules of this renderer's own import closure (leaves first) the warm-up imports one per unit
+    #: before the module itself, where the module's import alone would pass a unit's bound.
+    warm_modules: tuple[str, ...] = ()
 
 
 _IMPLEMENTATIONS = (
@@ -97,6 +100,7 @@ _IMPLEMENTATIONS = (
     QuickTransitionImplementationDescriptor(
         transition_id="jigsaw",
         module_name="rendering.quick.transitions.implementations.jigsaw",
+        warm_modules=("rendering.quick.transitions.piece_layout", "rendering.gl_programs.jigsaw_program"),
     ),
     QuickTransitionImplementationDescriptor(
         transition_id="volumetric_dissolve",
@@ -133,6 +137,15 @@ _IMPLEMENTATIONS = (
     QuickTransitionImplementationDescriptor(
         transition_id="capillary_bloom",
         module_name="rendering.quick.transitions.implementations.capillary_bloom",
+        warm_modules=(
+            "rendering.gl_programs.capillary_field",
+            "rendering.gl_programs.meniscus_field",
+            "rendering.gl_programs.refraction",
+            "rendering.gl_programs.capillary_bloom_program",
+            "rendering.quick.scene3d.edge_field",
+            "rendering.quick.scene3d.propagation_field",
+            "rendering.quick.scene3d.native_fields",
+        ),
     ),
 )
 _BY_ID = {descriptor.transition_id: descriptor for descriptor in _IMPLEMENTATIONS}
@@ -155,30 +168,42 @@ def canonical_enabled_transition_ids(values: Iterable[object]) -> frozenset[str]
     return frozenset(enabled)
 
 
-#: The modules the scene renderers' modules import (shared by them, leaves first), so the idle warm-up imports each at
-#: its own unit before a renderer module itself (the hitch rows, 22 Nov: one import pulled them all in one go). A
-#: module missing here is still imported, with the renderer's module: a larger unit, never a wrong one.
+#: The modules the renderer classes' modules still import (shared by them, leaves first), so the idle warm-up imports
+#: each at its own unit before a renderer module itself (the hitch rows, 22 Nov: one import pulled them all in one go).
+#: N5.2h: the classes are value owners, so only the modules their values and scene descriptions read remain here. A
+#: module missing here is still imported, with the renderer's module: a larger unit, never a wrong one. Fix 7 (28 Nov):
+#: each entry is one a renderer module still imports (measured per module in a fresh process); the photo environment
+#: and its box kernel are the native layer's run modules (``native_background._RUN_MODULES``), not a renderer's. The GL
+#: modules bind PyOpenGL at first use (``rendering.lazy_gl``, the leaf every one of them imports), so none loads it.
 SHARED_RENDERER_MODULES = (
-    "rendering.gl_programs.mip_chain",
+    "rendering.lazy_gl",
+    "rendering.quick.gl_query",
+    "rendering.quick.scene3d.stream",
     "rendering.quick.scene3d.compute",
     "rendering.quick.scene3d.passes",
-    "rendering.quick.scene3d.population",
+    "rendering.quick.render.gl_program_cache",
+    "rendering.quick.render.gl_resources",
+    "rendering.quick.scene3d.uniforms",
     "rendering.quick.scene3d.resources",
     "rendering.quick.scene3d.post",
-    "rendering.quick.scene3d.shafts",
-    "rendering.quick.scene3d.motion",
-    "rendering.quick.scene3d.trails",
-    "rendering.quick.scene3d.target",
-    "rendering.quick.scene3d.environment",
     "rendering.quick.transitions.directions",
+    # Fix 7 (N5.2h): the modules many renderer modules share, each its own unit (leaves first), so no transition's
+    # module unit imports them along with its own (a resolve unit used to take native_scene and fullscreen_pass with it).
+    "rendering.gl_programs.base_program",
+    "rendering.quick.transitions.fullscreen_pass",
+    "rendering.quick.transitions.native_scene",
+    "rendering.quick.transitions.crumble_dynamics",
+    "rendering.quick.transitions.fracture_geometry",
+    "rendering.quick.transitions.glass_dynamics",
+    "rendering.quick.transitions.run_geometry",
 )
 
 
 def next_quick_transition_warm_unit(transition_id: object) -> Callable[[], object] | None:
     """The next GUI-thread warm-up unit of one transition's renderer module (None: none left; an unknown or
-    unavailable transition has none): one shared module (``SHARED_RENDERER_MODULES``) not yet imported, else the
-    module's own import, else the first of its ``WARM_PIECES`` (its shader texts, each built on first use and cached)
-    not yet built. Constructs nothing and touches no GL; a run builds whatever is left itself."""
+    unavailable transition has none): one shared module (``SHARED_RENDERER_MODULES``) not yet imported, else one of
+    its own ``warm_modules`` not yet imported, else the module's own import, else the first of its ``WARM_PIECES``
+    (its shader texts, each built on first use and cached) not yet built. Constructs nothing and touches no GL; a run builds whatever is left itself."""
     canonical = get_transition_descriptor_for_runtime_identity(transition_id)
     if canonical is None or not is_transition_available(canonical.setting_name):
         return None
@@ -187,7 +212,8 @@ def next_quick_transition_warm_unit(transition_id: object) -> Callable[[], objec
         return None
     module = sys.modules.get(descriptor.module_name)
     if module is None:
-        name = next((name for name in SHARED_RENDERER_MODULES if name not in sys.modules), descriptor.module_name)
+        name = next((name for name in (*SHARED_RENDERER_MODULES, *descriptor.warm_modules) if name not in sys.modules),
+                    descriptor.module_name)
         return lambda: import_module(name)
     for piece in getattr(module, "WARM_PIECES", ()):
         if piece.cache_info().currsize == 0:
@@ -238,10 +264,10 @@ def resolve_quick_transition_renderer(
         raise RuntimeError(
             f"Quick transition implementation identity mismatch: {stable_id}"
         )
-    if not callable(getattr(implementation, "render", None)) or not callable(
-        getattr(implementation, "release_resources", None)
+    if not callable(getattr(implementation, "block_values", None)) and not callable(
+        getattr(implementation, "scene_values", None)
     ):
         raise TypeError(
-            f"Quick transition implementation violates render contract: {stable_id}"
+            f"Quick transition implementation violates value contract: {stable_id}"
         )
     return implementation
