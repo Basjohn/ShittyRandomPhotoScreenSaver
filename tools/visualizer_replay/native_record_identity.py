@@ -44,6 +44,12 @@ its first differing field and both values), rewritten every ``PROGRESS_EVERY`` i
 per mismatching frame as it happens, and a count line every ``PROGRESS_EVERY`` inputs), so a killed run keeps what it
 had. Exit 0 when every expected frame was judged identical, else 1.
 
+The cached Python reference (``--cache``, default ``auto``; ``PythonReference``): the Python renderers are frozen, so
+the first run of a take, run, placement and length stores the Python side's per-input digests as it compares (no
+separate pass), keyed on the files its Python draws used, the composed shaders and the harness's drawing code (``l_source_key``); every later run
+drives the native side only and draws Python at the first input whose digests differ, where the compare names the
+field, and stops there. A stale cache is refused warm (exit 2) and replaced by ``auto``.
+
 A new port adds its mode to ``MODES`` (``LMode``): its renderer modules, its passes' Python labels and layouts, its
 positional members, its read spans and its instance streams.
 """
@@ -1215,11 +1221,10 @@ class NativeDigests:
     (program order, the module's GPU-free packer) and the geometry arena writes made for the input's frame. An input
     the native path does not draw holds zeros (its arena writes are still digested: the banks follow the take).
 
-    The native producer of ``reactivity_store``'s one digest record (side ``native``). The Python reference cache
-    (side ``python``, keyed on the Python renderer's sources) is its sibling: it digests ``Comparator.compare``'s view
-    of each side (the record bytes, the settings the Python renderer holds, each block over its read spans) into
-    columns of their own names, and a rerun digests the native side the same way and judges both with
-    ``compare_l``; only a differing input redraws Python, to name the field."""
+    The native producer of ``reactivity_store``'s one digest record (side ``native``). The cached Python reference
+    (``PythonReference``, side ``python``, keyed on the Python renderer's sources) is its sibling: it digests
+    ``Comparator.compare``'s view of each side into columns of their own names, and only a differing input redraws
+    Python, to name the field."""
 
     def __init__(self) -> None:
         from tools.visualizer_replay import reactivity_store
@@ -1261,6 +1266,243 @@ class NativeDigests:
         names = [n for n in self._store.L_COLUMNS if n != "geometry" or self.arena]
         return {"inputs": len(self.columns["record"]),
                 "columns": {name: "".join(self.columns[name]) for name in names}}
+
+
+# ------------------------------------------------------------------------------- the cached Python reference
+
+#: Where layer L's cached Python references are kept (the drive layout's scratch, beside rule (a)'s), one
+#: ``reactivity_store`` file per mode, side ``python``.
+L_CACHE = Path(r"D:\Temp\Scratch\SRPSS\fast_proof\l_references")
+#: The cache's digest views (``PythonReference``): a change makes every cached run stale, never misread.
+L_CACHE_FORMAT = 1
+CACHE_MODES = ("auto", "cold", "warm")
+
+
+class CacheMiss(ValueError):
+    """``cache="warm"`` with no cached Python reference of this run (none stored, or made of other run inputs)."""
+
+
+def _harness_drawing() -> list[tuple[str, str]]:
+    """The harness code that draws the Python side (how its frame is made, its recording GL and stand-ins), by source:
+    part of what draws the reference, unlike the judge (``Comparator``, ``PythonReference``), whose change keeps it."""
+    import inspect
+
+    pieces = [IdentityMirror._python, IdentityMirror._reference_record, RecordingPython, _NullGL, _NullQuery,
+              WaveformPython, ExtrudedBubblePython, _NullSceneTarget, _RecordingStreamRing, _oscilloscope_stand_ins]
+    return [(piece.__qualname__, inspect.getsource(piece)) for piece in pieces]
+
+
+def l_source_key(files) -> str | None:
+    """The key a cached Python reference is read under: the bytes of the repository files its Python draws used
+    (``python_references.recording``, the drawing set of the runs it holds), the composed text of every shader the
+    Python renderers compile, the harness's drawing code (``_harness_drawing``) and the cache's format. Never the
+    judge's code. None: no recorded file, or one is gone (the cache is stale)."""
+    import hashlib
+
+    from tools.visualizer_replay import python_references
+
+    files = sorted(files)
+    drawn = python_references.drawing_digest(files) if files else None
+    if drawn is None:
+        return None
+    key = hashlib.sha256(f"layer L python reference {L_CACHE_FORMAT}\0{drawn}\0".encode())
+    for name, text in python_references._composed_shaders() + _harness_drawing():
+        key.update(name.encode() + b"\0" + text.encode() + b"\0")
+    return key.hexdigest()
+
+
+def _open_cache(cache: str, mode: str, clip: Any, settings: dict, seconds: float, switch_input: int, run: str,
+                placement: str, cache_dir: Path | None) -> dict:
+    """The cache's state for one run: ``warm`` with its stored entry, or ``cold``. A stored document whose recorded
+    sources changed is stale (``StaleStore``: refused warm, replaced cold); a warm run with no entry made of this run's
+    inputs (the clip's frames, the settings, the take length) is a ``CacheMiss``."""
+    from tools.visualizer_replay import python_references
+    from tools.visualizer_replay import reactivity_store as rs
+
+    file = rs.path(mode, "L", store=Path(cache_dir) if cache_dir is not None else L_CACHE)
+    key = rs.run_key(clip.name, run, placement) + f"|{float(seconds):g}s"
+    made_of = {"format": L_CACHE_FORMAT, "clip_digest": python_references.clip_digest(clip.frames),
+               "settings": rs.digest(json.dumps(settings, sort_keys=True, default=str)),
+               "seconds": float(seconds), "switch_input": int(switch_input)}
+    document, stale = None, None
+    if file.is_file():
+        document = rs.load(file)
+        try:
+            rs.check(document, side="python",
+                     source_key=l_source_key((document.get("drawing") or {}).get("files") or ()))
+        except rs.StaleStore as error:
+            if cache == "warm":
+                raise rs.StaleStore(f"{file}: the cached Python reference is stale (a recorded drawing source or "
+                                    f"composed shader changed since it was stored): {error}; rerun cold") from None
+            document, stale = None, str(error)
+    entry = ((document or {}).get("runs") or {}).get(key)
+    fits = entry is not None and entry.get("made_of") == made_of
+    if cache == "warm" and not fits:
+        raise CacheMiss(f"{file} holds no cached Python reference of {key}"
+                        + (" made of this run's inputs" if entry is not None else "") + ": run it cold first")
+    state = "warm" if cache != "cold" and fits else "cold"
+    return {"state": state, "mode": mode, "file": file, "key": key, "made_of": made_of, "document": document,
+            "entry": entry if state == "warm" else None, "stale": stale}
+
+
+def _store_cache(cached: dict, entry: dict, files) -> int:
+    """A cold run's entry put into its document (created, or a stale one replaced); the drawing set is the union of
+    the document's runs', and the document rekeyed on it. The file's size in bytes."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    document = cached["document"]
+    if document is None:
+        document = {"format": rs.FORMAT, "mode": cached["mode"], "layer": "L", "api": None,
+                    "side": "python", "digest_bytes": rs.DIGEST_BYTES, "runs": {}}
+    union = sorted(set((document.get("drawing") or {}).get("files") or ()) | set(files))
+    document["drawing"] = {"files": union}
+    document["source_key"] = l_source_key(union)
+    document["runs"][cached["key"]] = dict(entry, stored=time.strftime("%Y-%m-%d %H:%M:%S"))
+    return rs.save(cached["file"], document)
+
+
+class PythonReference:
+    """Layer L's cached Python reference of one run (``reactivity_store``'s digest record, side ``python``, keyed on
+    ``l_source_key``): per input, digests of ``Comparator.compare``'s view of the Python side. A cold run (the Python
+    renderer drawing every input, as ever) stores them as it compares (``add``); a warm run digests the native side the
+    same way (``matches``) and redraws Python only at an input whose digests differ, where ``Comparator.compare`` names
+    the field (and stays the authority: a digest difference it does not confirm is counted, not failed).
+
+    Columns: ``record`` (the record the Python side encodes), ``settings`` (the values it holds for the settings the
+    route delivered, each as ``Comparator._settings`` writes it), ``settings_names`` (which delivered names it held and
+    which it did not: the ``settings_names`` table), ``blocks`` (each pass's bound block over the bytes its shader reads,
+    the read spans from the Python side's own record) and ``streams`` (each stream's upload). An input the Python
+    side does not draw holds zeros."""
+
+    COLUMNS = ("record", "settings", "settings_names", "blocks", "streams")
+
+    def __init__(self, comparator: "Comparator", entry: dict | None = None) -> None:
+        from tools.visualizer_replay import reactivity_store
+
+        self.rs = reactivity_store
+        self.comparator = comparator
+        self.declaration = comparator.declaration
+        self.schema = comparator.schema
+        self.columns: dict[str, list[str]] = {name: [] for name in self.COLUMNS}
+        self.names: dict[str, dict] = {}
+        if entry is not None:
+            self.columns = {name: reactivity_store.split(entry["columns"][name]) for name in self.COLUMNS}
+            self.names = dict(entry["settings_names"])
+
+    # ------------------------------------------------------------------------------------ one side's view
+    def _settings(self, values: dict, names) -> str:
+        parts: list[str] = []
+        for name in names:
+            parts += [name, json.dumps(_plain(values[name]))]
+        return self.rs.digest(*parts)
+
+    def _blocks(self, blocks: dict, decoded: dict, logical: Any, cover: dict | None = None) -> str:
+        declaration = self.declaration
+        parts: list[bytes | str] = []
+        for name, members in self.comparator.layouts.items():
+            block = blocks.get(name)
+            if block is None:
+                parts += [name, b"\x00"]
+                continue
+            parts += [name, b"\x01"]
+            if cover is not None:
+                cover["pass_frames"][name] = cover["pass_frames"].get(name, 0) + 1
+            for member, (offset, size, _glsl_type) in members.items():
+                if member in declaration.positional:
+                    continue
+                spans = declaration.read_spans(name, member, size, decoded, logical) \
+                    if declaration.read_spans else None
+                spans = [(0, size)] if spans is None else spans
+                if cover is not None:
+                    key = f"{name}.{member}"
+                    cover["member_bytes"][key] = cover["member_bytes"].get(key, 0) + sum(hi - lo for lo, hi in spans)
+                parts.append(member)
+                for lo, hi in spans:
+                    parts += [struct.pack("<ii", lo, hi), block[offset + lo:offset + hi]]
+        return self.rs.digest(*parts)
+
+    def _streams(self, decoded: dict, record: bytes, uploads: dict | None, cover: dict | None = None) -> str:
+        """``uploads`` None: the native side's view (each stream's used bytes of the record)."""
+        parts: list[bytes | str] = []
+        for stream, (used, _path, _attribute) in self.declaration.streams.items():
+            count = int(decoded[used])
+            if uploads is None:
+                if count == 0:
+                    parts += [stream, b"\x00"]
+                    continue
+                f = self.schema.layout.field(stream)
+                data = bytes(record[f.offset:f.offset + 4 * count])
+                if cover is not None:
+                    cover["stream_frames"][stream] = cover["stream_frames"].get(stream, 0) + 1
+                    cover["stream_bytes"][stream] = cover["stream_bytes"].get(stream, 0) + len(data)
+                parts += [stream, b"\x01" + data]
+                continue
+            p = uploads.get(stream)
+            parts += [stream, b"\x00" if count == 0 and p is None else b"\x02" if p is None else b"\x01" + bytes(p)]
+        return self.rs.digest(*parts)
+
+    # ------------------------------------------------------------------------------------------ cold
+    def add(self, native: dict, python: dict) -> None:
+        """One input's Python-side digests (``native``: only the names of the settings the route delivered)."""
+        if not python["drawn"]:
+            for name in self.COLUMNS:
+                self.columns[name].append(self.rs.ZERO)
+            return
+        positional = self.declaration.positional
+        delivered = [n for n in sorted(native.get("settings") or {}) if n not in positional] if native["drawn"] else []
+        values = python["values"]
+        names = {"compared": [n for n in delivered if n in values], "skipped": [n for n in delivered if n not in values]}
+        names_key = self.rs.digest(json.dumps(names, sort_keys=True))
+        self.names.setdefault(names_key, names)
+        record = python["record"]
+        decoded = self.schema.decode(record)
+        self.columns["record"].append(self.rs.digest(record))
+        self.columns["settings"].append(self._settings(values, names["compared"]))
+        self.columns["settings_names"].append(names_key)
+        self.columns["blocks"].append(self._blocks(python["blocks"], decoded, python["logical"]))
+        self.columns["streams"].append(self._streams(decoded, record, python["uploads"]))
+
+    def entry(self) -> dict:
+        return {"inputs": len(self.columns["record"]),
+                "columns": {name: "".join(values) for name, values in self.columns.items()},
+                "settings_names": dict(self.names)}
+
+    # ------------------------------------------------------------------------------------------ warm
+    def matches(self, index: int, native: dict, logical: Any, coverage: dict) -> bool:
+        """Whether the native side's view of input ``index`` is the stored Python side's; on a match the coverage the
+        compare would have counted is counted (``coverage``: ``Comparator.coverage``)."""
+        if index >= len(self.columns["record"]):
+            return False
+        stored = {name: self.columns[name][index] for name in self.COLUMNS}
+        zero = self.rs.ZERO
+        if not native["drawn"]:
+            return stored["record"] == zero                      # undrawn on both: identical
+        if stored["record"] == zero or logical is None:
+            return False
+        names = self.names.get(stored["settings_names"])
+        settings, record = native["settings"], native["record"]
+        positional = self.declaration.positional
+        if names is None or {n for n in settings if n not in positional} != set(names["compared"]) | set(
+                names["skipped"]):
+            return False                                          # another set of delivered names: compare it live
+        if self.rs.digest(record) != stored["record"] or any(n not in settings for n in names["compared"]):
+            return False
+        if self._settings(settings, names["compared"]) != stored["settings"]:
+            return False
+        decoded = self.schema.decode(record)
+        cover: dict = {"pass_frames": {}, "member_bytes": {}, "stream_frames": {}, "stream_bytes": {}}
+        if self._blocks(native["blocks"], decoded, logical, cover) != stored["blocks"]:
+            return False
+        if self._streams(decoded, record, None, cover) != stored["streams"]:
+            return False
+        coverage["record_frames"] += 1
+        coverage["settings_frames"] += 1
+        coverage["settings_names"].update(names["compared"])
+        coverage["settings_skipped"].update(names["skipped"])
+        for name, counted in cover.items():
+            for key, value in counted.items():
+                coverage[name][key] = coverage[name].get(key, 0) + value
+        return True
 
 
 class DeliveryStream:
@@ -1376,6 +1618,14 @@ class IdentityMirror:
         self.refused_by_node = 0
         #: ``DeliveryStream``: what reached the native core per input, kept for a native-only replay (step 4b).
         self.deliveries: DeliveryStream | None = None
+        #: The cached Python reference (``run(cache=...)``): ``collect`` gathers a cold run's (its draws recorded by
+        #: ``recorder``, a paused ``python_references.recording``), ``reference`` is a warm run's stored one.
+        self.collect: PythonReference | None = None
+        self.reference: PythonReference | None = None
+        self.recorder: Any = None
+        self.python_draws = 0
+        self.redrawn: list[int] = []
+        self.disagreements = 0
 
     # ---------------------------------------------------------------------------------- the route's edges
     def bound(self, identity) -> None:
@@ -1440,11 +1690,46 @@ class IdentityMirror:
         self.index = index
         if self.native_only:
             return self._native_frame(index)
-        native, python = self._native(), self._python()
+        if self.reference is not None:
+            return self._warm_frame(index)
+        native, python = self._native(), self._drawn_python()
         if self.deliveries is not None:
             self.deliveries.add(index, native)
+        if self.collect is not None:
+            self.collect.add(native, python)
+        return self._judged(index, native, python, self.comparator.compare(native, python))
+
+    def _drawn_python(self) -> dict:
+        """The Python side of this input, its draw recorded when a cold cached run records its sources."""
+        self.python_draws += 1
+        if self.recorder is None:
+            return self._python()
+        self.recorder.resume()
+        try:
+            return self._python()
+        finally:
+            self.recorder.pause()
+
+    def _warm_frame(self, index: int) -> dict:
+        """A warm cached input: the native side against the stored Python side's digests; Python is drawn only where
+        they differ, and the compare names the field (the run stops there)."""
+        native = self._native()
+        if self.deliveries is not None:
+            self.deliveries.add(index, native)
+        logical = getattr(self._python_snapshot, "logical", None)
+        if self.reference.matches(index, native, logical, self.comparator.coverage):
+            return self._judged(index, native, None, [])
+        self.redrawn.append(index)
+        python = self._drawn_python()
         differences = self.comparator.compare(native, python)
-        part = ("first" if index < self.switch_input // 2 else "second") if index < self.switch_input else "switch"
+        result = self._judged(index, native, python, differences)
+        if differences:
+            raise FirstDifference(index, differences[0]["level"])
+        self.disagreements += 1             # the digests differed and the compare found nothing: it is the authority
+        return result
+
+    def _judged(self, index: int, native: dict, python: dict | None, differences: list[dict]) -> dict:
+        part =("first" if index < self.switch_input // 2 else "second") if index < self.switch_input else "switch"
         counts = self.counts[part]
         counts["expected"] += 1
         if differences:
@@ -1539,7 +1824,7 @@ class IdentityMirror:
     def _python(self) -> dict:
         import dataclasses
 
-        from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
+        from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame, scene_faded_snapshot
 
         item = self.item
         snapshot = self._python_snapshot
@@ -1548,6 +1833,9 @@ class IdentityMirror:
         if (snapshot is None or presentation is None or identity is None
                 or str(identity.mode_id) != self.declaration.mode_id):
             return {"drawn": False}
+        # The scene's opacity folded into the drawn content fade, as the Python node folds it at its draw
+        # (``VisualizerRenderNode.render``) and the native route at its sync (R-242): a reveal's first inputs.
+        snapshot = scene_faded_snapshot(snapshot, float(getattr(item, "scene_opacity", 1.0)))
         width, height = float(presentation.outer_rect[2]), float(presentation.outer_rect[3])
         if min(width, height) <= 0.0:
             return {"drawn": False}
@@ -1617,7 +1905,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         out: Path | None = None, module_dir: Path | None = None,
         controls: tuple[tuple[str, int], ...] = (), deliveries: Path | None = None,
         window: tuple[int, int] | None = None, restart: bool = False, run_key: str | None = None,
-        placement: str = "display", native_only: bool = False, expect: dict | None = None) -> dict:
+        placement: str = "display", native_only: bool = False, expect: dict | None = None,
+        cache: str | None = None, cache_dir: Path | None = None) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only). ``module_dir``: the native module (its GPU-free block packer); None: the block level is not run.
     ``placement``: the owner's card (``owner_render_parity.card_placement``; "display" the rig's own).
@@ -1630,7 +1919,13 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     ``digests`` hold each input's native digests (``NativeDigests``, the stored baselines' layer L) and its
     ``identical`` is None (nothing compared here: ``reactivity_store.compare_l`` judges them). ``expect`` (native only):
     a stored run's columns (name -> per-input digests); the run stops at the first input that differs, and the report's
-    ``stopped_at`` names it (None: every input matched)."""
+    ``stopped_at`` names it (None: every input matched).
+
+    ``cache`` (the cached Python reference, ``PythonReference``; None: none): ``cold`` draws Python every input and
+    stores its digests (a whole run without controls), ``warm`` reads them (refused, ``CacheMiss`` or ``StaleStore``,
+    when this run's is not stored or its recorded sources changed) and stops at the first input that differs,
+    ``auto`` is warm when a fresh one is stored, else cold (a stale document replaced). Kept per take, run, placement
+    and seconds in ``cache_dir`` (default ``L_CACHE``); not for a window, restart or native-only run."""
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import owner_render_parity as parity
     from tools.visualizer_replay import owner_worker_gate as gate
@@ -1662,6 +1957,24 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         (out / PROGRESS_NAME).write_text("", encoding="utf-8")
     if native_only and core is None:
         raise ValueError("a native-only run digests the module's packed blocks: it needs the native module")
+    if run_key is None:
+        settings = parity.section_settings(mode, variant)
+    else:
+        from tools import conventions_identity
+
+        runs = dict(conventions_identity.mode_runs(mode, True))
+        if run_key not in runs:
+            raise ValueError(f"{mode} has the runs {sorted(runs)}, not {run_key!r}")
+        settings = runs[run_key]
+    cached = None
+    if cache is not None:
+        if cache not in CACHE_MODES:
+            raise ValueError(f"cache is one of {CACHE_MODES}, not {cache!r}")
+        if native_only or window is not None or restart or core is None:
+            raise ValueError("the cached Python reference is a whole run's with the block level (the native module): "
+                             "not a native-only, window or restart run")
+        cached = _open_cache(cache, mode, clip, settings, seconds, switch_input,
+                             run_key if run_key is not None else ("" if variant == "a" else ":b"), placement, cache_dir)
     mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls,
                             native_only=native_only)
     if expect is not None:
@@ -1674,20 +1987,24 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                    "half_inputs": {"first": [0, switch_input // 2], "second": [switch_input // 2, switch_input]},
                    "block_level": core is not None, "module": None if core is None else dict(core.info),
                    "positional": dict(MODES[mode].positional), "controls": [list(c) for c in controls]}
-    engine_worker_link.reset_run_state_for_testing()
-    if run_key is None:
-        settings = parity.section_settings(mode, variant)
-    else:
-        from tools import conventions_identity
-
-        runs = dict(conventions_identity.mode_runs(mode, True))
-        if run_key not in runs:
-            raise ValueError(f"{mode} has the runs {sorted(runs)}, not {run_key!r}")
-        settings = runs[run_key]
+    if run_key is not None:
         mirror.meta["run"] = run_key
+    if cached is not None:
+        mirror.meta["cache"] = {"state": cached["state"], "file": str(cached["file"]), "key": cached["key"],
+                                "stale_replaced": cached["stale"]}
+        if cached["state"] == "warm":
+            mirror.reference = PythonReference(mirror.comparator, cached["entry"])
+        else:
+            mirror.collect = PythonReference(mirror.comparator)
+    engine_worker_link.reset_run_state_for_testing()
     register = MODES[mode].register
     try:
         with contextlib.ExitStack() as stack:
+            if mirror.collect is not None:
+                from tools.visualizer_replay import python_references
+
+                mirror.recorder = stack.enter_context(python_references.recording())
+                mirror.recorder.pause()                   # resumed for each Python draw only (``_drawn_python``)
             arena = None
             if mode == "extruded_bubble":
                 # The worker's D3 side in process (the run has no worker): the drift families named as the product's
@@ -1739,6 +2056,23 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         report.update(identical=None, complete=bool(complete and compared > 0 and stopped is None),
                       digests=mirror.digests.entry(), stopped_at=stopped)
         report.pop("coverage", None)
+    if cached is not None:
+        info = dict(mirror.meta["cache"], python_draws=mirror.python_draws, redrawn_inputs=mirror.redrawn[:50],
+                    redrawn=len(mirror.redrawn), disagreements=mirror.disagreements, stopped_at=stopped,
+                    stored_bytes=None)
+        if cached["state"] == "cold":
+            if controls or stopped is not None:
+                info["not_stored"] = "a run with controls perturbs the native side only, but is never a reference"
+            else:
+                files = mirror.recorder.files()
+                if files and mirror.python_draws:
+                    entry = dict(mirror.collect.entry(), made_of=cached["made_of"], wall_s=summary["elapsed_s"],
+                                 clip=clip.name, seconds=seconds, switch_input=switch_input)
+                    info["stored_bytes"] = _store_cache(cached, entry, files)
+                    info["drawing_files"] = len(files)
+                else:
+                    info["not_stored"] = "no Python draw was recorded"
+        report["cache"] = mirror.meta["cache"] = info
     if out is not None:
         mirror.write_report({"partial": False, "identical": report["identical"], "inputs": report["inputs"],
                              "final_mode": report["final_mode"]})
@@ -1946,6 +2280,12 @@ def main(argv=None) -> int:
                              "end of an optimisation pass); without it the tool refuses and prints the scoped command")
     parser.add_argument("--scratch", type=Path, default=None,
                         help=f"with --store and P: where the delivery streams are written (default {SCRATCH})")
+    parser.add_argument("--cache", choices=("auto", "cold", "warm", "off"), default="auto",
+                        help="the cached Python reference (PythonReference): auto (warm when a fresh one of this take, "
+                             "run, placement and seconds is stored, else cold), cold (draw Python every input and "
+                             "store it), warm (read it: native only, Python redrawn at the first differing input; "
+                             "refused, exit 2, when none is stored or its sources changed), off")
+    parser.add_argument("--cache-dir", type=Path, default=None, help=f"the cache's folder (default {L_CACHE})")
     args = parser.parse_args(argv)
     if args.store is None and (args.stored or args.shader_control or args.reason or args.full):
         parser.error("--stored, --shader-control, --reason and --full need --store")
@@ -1982,9 +2322,29 @@ def main(argv=None) -> int:
                  ("SAME AS THE STORE" if report["pass"] else "NOT THE STORE")), flush=True)
         del app
         return 0 if report["pass"] else 1
-    report = run(args.mode, recording=args.recording, seconds=args.seconds, variant=args.variant, out=args.out,
-                 module_dir=None if args.no_blocks else args.module_dir.resolve(), controls=tuple(args.control),
-                 deliveries=args.deliveries, run_key=args.run, placement=args.placement)
+    if args.no_blocks and args.cache in ("cold", "warm"):
+        parser.error("the cached Python reference needs the block level (no --no-blocks)")
+    cache = None if args.cache == "off" or args.no_blocks else args.cache
+    from tools.visualizer_replay import reactivity_store
+
+    try:
+        report = run(args.mode, recording=args.recording, seconds=args.seconds, variant=args.variant, out=args.out,
+                     module_dir=None if args.no_blocks else args.module_dir.resolve(), controls=tuple(args.control),
+                     deliveries=args.deliveries, run_key=args.run, placement=args.placement, cache=cache,
+                     cache_dir=args.cache_dir)
+    except (CacheMiss, reactivity_store.StaleStore) as refused:
+        print(f"[L] refused: {refused}", flush=True)
+        del app
+        return 2
+    info = report.get("cache")
+    if info:
+        print(f"[L] cache {info['state']} ({info['key']}): Python drawn at {info['python_draws']} inputs"
+              + (f", redrawn at {info['redrawn_inputs'][:5]} ({info['disagreements']} without a difference)"
+                 if info["state"] == "warm" else "")
+              + (f"; stored ({info['stored_bytes']} bytes in {info['file']})" if info.get("stored_bytes") else "")
+              + (f"; not stored: {info['not_stored']}" if info.get("not_stored") else "")
+              + (f"; a stale cache replaced ({info['stale_replaced']})" if info.get("stale_replaced") else ""),
+              flush=True)
     halves = report["halves"]
     for name in ("first", "second", "switch"):
         h = halves[name]

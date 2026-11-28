@@ -162,8 +162,22 @@ class recording:
                     imported.update(f"{base}.{item}" for item in (fromlist or ()) if isinstance(item, str))
             return module
 
-        builtins.__import__ = recorded_import
+        builtins.__import__ = self._recorded = recorded_import
         return self
+
+    def pause(self) -> None:
+        """Stops recording until ``resume`` (inside the ``with``): what runs meanwhile does not enter. Layer L's cache
+        records only its Python draws this way, the native side running between them in the same process."""
+        import builtins
+
+        builtins.__import__ = self._import
+        sys.monitoring.set_events(self._tool, 0)
+
+    def resume(self) -> None:
+        import builtins
+
+        sys.monitoring.set_events(self._tool, sys.monitoring.events.PY_START)
+        builtins.__import__ = self._recorded
 
     def __exit__(self, *exc) -> None:
         import builtins
