@@ -22,10 +22,8 @@ from rendering.gl_programs.neon_lake_basin_mesh import (
 from rendering.gl_programs.neon_starscape import starscape_beat_cells
 from rendering.quick import gl_query
 from rendering.gl_programs.neon_lake_basin_program import (
-    NEON_VERTEX_SOURCE, NEON_FRAGMENT_SOURCE, NEON_SKY_VERTEX_SOURCE, NEON_SKY_FRAGMENT_SOURCE,
-    NEON_SKYLINE_VERTEX_SOURCE, NEON_SKYLINE_FRAGMENT_SOURCE, NEON_BLOCK, NEON_DEFAULTS, NEON_HEIGHT_UNIT,
-    NEON_OVERLAY_UNIT, NEON_SAMPLERS, NEON_SKY_BLOCK, NEON_SKYLINE_BLOCK,
-    basin_pixel_scale, basin_view,
+    NEON_BLOCK, NEON_DEFAULTS, NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_SAMPLERS, NEON_SKY_BLOCK, NEON_SKYLINE_BLOCK,
+    basin_pixel_scale, basin_view, neon_program,
 )
 from rendering.gl_programs.neon_celestial import basin_body_position, celestial_placement
 from rendering.gl_programs.neon_terrain_reaction import growth_cell_scale
@@ -132,6 +130,7 @@ class QuickShockwaveGridRenderer:
         self._overlay = HeightfieldTexture("Neon Lake overlay", components=1)
         self._terrain_origin = (0.0, 0.0, 1.0, 1.0)
         self._terrain_grid = (0.0, 0.0, 1.0)
+        self._grown = False
 
     def _mesh(self,cells):
         cells = (tuple(cells), self._lattice_extent, self._lattice_reach)
@@ -174,6 +173,16 @@ class QuickShockwaveGridRenderer:
                                else tuple(tuple(float(v) for v in tile) for tile in painted))
         self._terrain_grid = tuple(float(v) for v in terrain.get("grid", (0.0, 0.0, 1.0)))
         self._terrain_origin = tuple(float(v) for v in terrain.get("origin_rect", (0.0, 0.0, 1.0, 1.0)))
+        # A grid the brush grew draws with its overlay; one it never grew takes the programs built without it.
+        self._grown = terrain.get("delta") is not None
+
+    def _program(self, name: str) -> tuple[str, str, str]:
+        return neon_program(name, self._grown)
+
+    def _key(self, name: str) -> str:
+        """The resource key of program ``name``'s build for this grid (its values stay ``name``'s: both builds take
+        the same layout)."""
+        return self._program(name)[0]
 
     def _ensure_heightfields(self, terrain) -> None:
         """The stored cells, and for a grown grid its overlay on the generated land (dropped again otherwise)."""
@@ -210,10 +219,9 @@ class QuickShockwaveGridRenderer:
 
     def _programs(self, parameters, samples, bloom, rotation=0):
         r = self._resources
-        programs = [(r, "basin", NEON_VERTEX_SOURCE, NEON_FRAGMENT_SOURCE),
-                    (r, "skyline", NEON_SKYLINE_VERTEX_SOURCE, NEON_SKYLINE_FRAGMENT_SOURCE)]
+        programs = [(r, *self._program("basin")), (r, *self._program("skyline"))]
         if _sky_admitted(parameters):
-            programs.append((r, "sky", NEON_SKY_VERTEX_SOURCE, NEON_SKY_FRAGMENT_SOURCE))
+            programs.append((r, *self._program("sky")))
         programs.extend((r, *program) for program in scene_target_programs(samples, bloom, False, overlay=True,
                                                                            shafts=_rays_admitted(parameters), rotation=rotation))
         return programs
@@ -223,9 +231,9 @@ class QuickShockwaveGridRenderer:
         parameters = frame.snapshot.logical.mode_state.parameters
         samples, glow, cells = shockwave_quality(parameters)
         r = self._resources
+        self._adopt_terrain(parameter(parameters, "shockwave_grid_terrain"))
         if not warm_programs(self._programs(parameters, samples, glow > 0.0, frame.scene_output_rotation)):
             return False
-        self._adopt_terrain(parameter(parameters, "shockwave_grid_terrain"))
         if not r.has_mesh(_mesh_key((tuple(cells), self._lattice_extent, self._lattice_reach))):
             self._mesh(cells)
             return False
@@ -344,10 +352,12 @@ class QuickShockwaveGridRenderer:
 
     def _upload_loose(self, key: str, values: dict) -> None:
         """Program ``key``'s values (by its block layout's names and types, and its samplers' units) set as its loose
-        uniforms, each only when it changed since its last upload; a value never given keeps the uniform's own."""
+        uniforms, each only when it changed since the current build's last upload (a uniform is its program's);
+        a value never given keeps the uniform's own."""
         layout = _BLOCKS[key]
-        locations = self._resources.uniforms(key, _LOOSE[key], required=False)
-        uploaded = values.setdefault("#uploaded", {})
+        build = self._key(key)
+        locations = self._resources.uniforms(build, _LOOSE[key], required=False)
+        uploaded = values.setdefault("#uploaded", {}).setdefault(build, {})
         for name, kind in layout.fields + tuple((name, "sampler") for name in NEON_SAMPLERS):
             value = values.get(name)
             if value is None or uploaded.get(name) == value:
@@ -401,11 +411,11 @@ class QuickShockwaveGridRenderer:
         water_amount = max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_water_reaction"))))
         music_drive = shockwave_music_drive(mode_state.events) if water_amount > 0.0 else 0.0
         r = self._resources
-        program = r.program("basin", NEON_VERTEX_SOURCE, NEON_FRAGMENT_SOURCE)
-        values = _program_values(r, "basin")
-        skyline_program = r.program("skyline", NEON_SKYLINE_VERTEX_SOURCE, NEON_SKYLINE_FRAGMENT_SOURCE)
-        skyline_values = _program_values(r, "skyline")
         self._adopt_terrain(parameter(parameters, "shockwave_grid_terrain"))
+        program = r.program(*self._program("basin"))
+        values = _program_values(r, "basin")
+        skyline_program = r.program(*self._program("skyline"))
+        skyline_values = _program_values(r, "skyline")
         vao, vertices = self._mesh(cells)
         terrain = parameter(parameters, "shockwave_grid_terrain")
         self._ensure_heightfields(terrain)
@@ -415,7 +425,7 @@ class QuickShockwaveGridRenderer:
                 self._heightfield.bound(_HEIGHT_UNIT), self._overlay_bound(terrain):
             sky=None
             if _sky_admitted(parameters):
-                sky = r.program("sky", NEON_SKY_VERTEX_SOURCE, NEON_SKY_FRAGMENT_SOURCE)
+                sky = r.program(*self._program("sky"))
                 sky_values = _program_values(r, "sky")
                 sky_vao, sky_count = r.mesh("sky", scene3d_grid_vertices(1, 1), (2,))
                 gl.glUseProgram(sky)

@@ -19,13 +19,20 @@ SHOCKWAVE_MAX_RIDGE = 0.6          # the horizon ridge's height at Horizon 1 and
 SHOCKWAVE_DEPTH = NEON_LAKE_DEPTH   # the grid's length into the distance, in field heights
 SHOCKWAVE_WIDTH = 0.16            # a crest's half width
 SHOCKWAVE_DECAY = 1.1             # seconds for a wave to fall to 1/e
-SHOCKWAVE_LIFETIME = 3.2          # seconds after which an event is dropped (all but invisible)
-SHOCKWAVE_CAPACITY = 16           # events the water draws at once (the bounded GPU event buffer)
+# A drawn wave fades out (its record's strength eased to zero) between these two ages and is dropped at the second.
+# It used to be dropped outright at 3.2 s: the water had decayed to 5% by then but the land's slower ground roll
+# (``basinGroundPulses``, 1.6 s decay) still stood at 13% of its strength, and had travelled just far enough to be
+# under the camera, so the near land jumped up or down by it (N5.5's judder). Every age before the fade is unchanged.
+SHOCKWAVE_FADE_OUT = 3.2
+SHOCKWAVE_LIFETIME = 3.8
 # The onset ring remembers events longer and more of them than the water draws, for consumers with longer
 # tails (Neon's beat stars); the water still takes only its newest live events (``shockwave_event_records``).
 SHOCKWAVE_EVENT_MEMORY = 6.0
 SHOCKWAVE_EVENT_RING = 48
 SHOCKWAVE_MIN_GAP = 0.09          # seconds between two admitted onsets in the loudest passage
+# Events drawn at once: every wave the admission gap lets live inside its lifetime, so none is ever dropped while
+# it still shows (a cap of 16 dropped mid-life waves, a jump in the land, whenever dense music kept 17 or more alive).
+SHOCKWAVE_CAPACITY = int(SHOCKWAVE_LIFETIME / SHOCKWAVE_MIN_GAP) + 1
 SHOCKWAVE_GRID_CELLS = (180, 120)  # the displaced surface's tessellation (columns, rows)
 # Onset strength (``shockwave_strength``) follows the shared musical rule (``musical_weight``,
 # ``musical_emphasis`` in the transient bus): near-silence and quiet passages inside a loud track
@@ -190,9 +197,11 @@ def shockwave_ridge_breath(midband: float, drive: float, amount: float) -> float
 
 def shockwave_event_records(events, half_width: float) -> list[dict[str, float]]:
     """The std430 records for ``events`` [(age, x share, z, strength), ..., oldest first]: x in world units.
-    Only the newest ``SHOCKWAVE_CAPACITY`` younger than ``SHOCKWAVE_LIFETIME`` (the ring remembers longer)."""
+    Every event younger than ``SHOCKWAVE_LIFETIME`` (the ring remembers longer), its strength eased to zero over
+    ``SHOCKWAVE_FADE_OUT`` .. ``SHOCKWAVE_LIFETIME``: a wave fades out of the water and the land, never vanishes."""
     live = [event for event in events if float(event[0]) < SHOCKWAVE_LIFETIME][-SHOCKWAVE_CAPACITY:]
-    return [{"age": float(age), "x": float(x) * half_width, "z": float(z), "strength": float(strength)}
+    return [{"age": float(age), "x": float(x) * half_width, "z": float(z),
+             "strength": float(strength) * (1.0 - _smoothstep(SHOCKWAVE_FADE_OUT, SHOCKWAVE_LIFETIME, float(age)))}
             for age, x, z, strength in live]
 
 

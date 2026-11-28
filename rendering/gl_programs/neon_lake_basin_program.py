@@ -121,22 +121,30 @@ def basin_view(parameters, field, *, aperture_scale: float = 1.) -> BasinView:
 # The generated landscape (continuation, far hills, distant curvature, the fade of detail and glow) belongs to the
 # authored origin: the square the grid had before the terrain brush grew it (uTerrainOrigin, in grid uv; the whole
 # grid otherwise). Stored cells past the origin lie over that landscape, so growing the grid moves nothing.
+# A program compiled with NEON_LAKE_UNGROWN (``neon_program``, for a grid the brush never grew) takes the whole grid
+# as its origin: every grown-grid branch is a constant and compiles away, so an ungrown grid pays nothing for them.
 _GRID_GLSL = """
 uniform vec3 uTerrainGrid = vec3(0.0, 0.0, 1.0);
 uniform vec4 uTerrainOrigin = vec4(0.0, 0.0, 1.0, 1.0);
+#ifdef NEON_LAKE_UNGROWN
+#define NEON_TERRAIN_ORIGIN vec4(0.0, 0.0, 1.0, 1.0)
+bool basinGrown() { return false; }
+#else
+#define NEON_TERRAIN_ORIGIN uTerrainOrigin
+bool basinGrown() { return uTerrainOrigin != vec4(0.0, 0.0, 1.0, 1.0); }
+#endif
 vec2 basinGrid(vec2 uv) { return (uv + uTerrainGrid.xy) * uTerrainGrid.z; }
 #define SCENE_HEIGHTFIELD_GRID(uv) basinGrid(uv)
 // Distance outside the authored origin, in basin uv (0 on it).
 float basinOutside(vec2 uv) {
     vec2 grid = basinGrid(uv);
-    return length(grid - clamp(grid, uTerrainOrigin.xy, uTerrainOrigin.zw)) / uTerrainGrid.z;
+    return length(grid - clamp(grid, NEON_TERRAIN_ORIGIN.xy, NEON_TERRAIN_ORIGIN.zw)) / uTerrainGrid.z;
 }
 // Distance past the stored grid, in basin uv (0 on it): the same as basinOutside until the brush grows the grid.
 float basinPastGrid(vec2 uv) {
     vec2 grid = basinGrid(uv);
     return length(grid - clamp(grid, vec2(0.0), vec2(1.0))) / uTerrainGrid.z;
 }
-bool basinGrown() { return uTerrainOrigin != vec4(0.0, 0.0, 1.0, 1.0); }
 """
 
 _PROJECTION = _GRID_GLSL + f"""
@@ -238,7 +246,7 @@ uniform float uPointPx;
 // land rather than indefinitely clamping a last row of hills (or water).
 // The origin's own cells, read as the grid's edge was before the grid grew past it: samples stop at the origin's
 // square. An ungrown grid takes the ordinary samplers (the origin is the texture).
-ivec4 basinOriginCells() { return ivec4(round(uTerrainOrigin*float(uTerrainSize-1))); }
+ivec4 basinOriginCells() { return ivec4(round(NEON_TERRAIN_ORIGIN*float(uTerrainSize-1))); }
 vec2 basinOriginTexel(vec2 grid) {
     // Points on the origin's edge sit on a cell line: snap them, or one side's cells leak into the other's.
     vec2 p=grid*float(uTerrainSize-1), whole=round(p);
@@ -272,7 +280,7 @@ float basinOriginCurve(vec2 grid) {
 }
 float basinContinuation(vec2 uv) {
     vec2 grid=basinGrid(uv);
-    vec2 edge=clamp(grid,uTerrainOrigin.xy,uTerrainOrigin.zw);
+    vec2 edge=clamp(grid,NEON_TERRAIN_ORIGIN.xy,NEON_TERRAIN_ORIGIN.zw);
     vec2 delta=grid-edge;
     float distance=length(delta)/uTerrainGrid.z;
     float boundary=basinOriginHeight(edge);
@@ -280,7 +288,7 @@ float basinContinuation(vec2 uv) {
     // Water reaching the grid's edge keeps flowing outward to the horizon (a painted stream or coast),
     // never stopping at a wall of rolling land; dry edges roll away as before.
     if (sceneHeightfieldWater(boundary)) return 0.0;
-    vec2 inward=clamp(edge-sign(delta)/float(uTerrainSize-1),uTerrainOrigin.xy,uTerrainOrigin.zw);
+    vec2 inward=clamp(edge-sign(delta)/float(uTerrainSize-1),NEON_TERRAIN_ORIGIN.xy,NEON_TERRAIN_ORIGIN.zw);
     float interior=basinOriginHeight(inward);
     // Continue the local edge derivative only in a thin transition strip.
     // Retaining the last border height indefinitely made tall ridges look like
@@ -301,7 +309,7 @@ float basinContinuation(vec2 uv) {
 }
 // The generated landscape's smooth surface: the origin's cubic on it, its continuation past it.
 float basinGeneratedCurve(vec2 uv) {
-    vec2 edge=clamp(basinGrid(uv),uTerrainOrigin.xy,uTerrainOrigin.zw);
+    vec2 edge=clamp(basinGrid(uv),NEON_TERRAIN_ORIGIN.xy,NEON_TERRAIN_ORIGIN.zw);
     if (basinOutside(uv)<1e-6) return basinOriginCurve(edge);
     float base=basinOriginHeight(edge);
     if (sceneHeightfieldWater(base)) return 0.0;
@@ -318,7 +326,7 @@ float basinOverlay(vec2 uv,out vec2 edge) {
     vec2 grid=basinGrid(uv);
     edge=clamp(grid,vec2(0.0),vec2(1.0));
     // Well inside the origin no grown cell is within the cubic's reach.
-    vec2 inner=min(grid-uTerrainOrigin.xy,uTerrainOrigin.zw-grid)*float(uTerrainSize-1);
+    vec2 inner=min(grid-NEON_TERRAIN_ORIGIN.xy,NEON_TERRAIN_ORIGIN.zw-grid)*float(uTerrainSize-1);
     if (min(inner.x,inner.y)>=2.0) return 0.0;
     return 1.0-smoothstep(CONTINUATION_DESCENT.x,CONTINUATION_DESCENT.y,length(grid-edge)/uTerrainGrid.z);
 }
@@ -1376,7 +1384,35 @@ NEON_SKY_VERTEX_SOURCE, (NEON_SKY_FRAGMENT_SOURCE,), NEON_SKY_BLOCK = portable_p
     _without_initialisers(NEON_SKY_VERTEX_SOURCE), (_without_initialisers(NEON_SKY_FRAGMENT_SOURCE),),
     block="NeonSky", samplers=NEON_SAMPLERS)
 
+_PROGRAM_SOURCES = {"basin": (NEON_VERTEX_SOURCE, NEON_FRAGMENT_SOURCE),
+                    "skyline": (NEON_SKYLINE_VERTEX_SOURCE, NEON_SKYLINE_FRAGMENT_SOURCE),
+                    "sky": (NEON_SKY_VERTEX_SOURCE, NEON_SKY_FRAGMENT_SOURCE)}
+_UNGROWN_SUFFIX = " ungrown"
+
+
+def _ungrown(source: str) -> str:
+    version, newline, rest = source.partition("\n")
+    return version + newline + "#define NEON_LAKE_UNGROWN\n" + rest
+
+
+@lru_cache(maxsize=None)
+def _ungrown_sources(name: str) -> tuple[str, str]:
+    # Derived on demand from the listed sources, never held as module-level shader text: the Vulkan readiness scan
+    # sees only the two basin sources it already lists, which these convert with at the port.
+    vertex, fragment = _PROGRAM_SOURCES[name]
+    return _ungrown(vertex), _ungrown(fragment)
+
+
+def neon_program(name: str, grown: bool) -> tuple[str, str, str]:
+    """Program ``name``'s key and its vertex and fragment sources: for a grid the brush never grew, the build in
+    which the whole grid is the origin, so the grown-grid branches compile away (1C.10 a: an ungrown grid paid for
+    them since 1B.5); a grown grid's build reads its origin and overlay. Same block layout, same pixels."""
+    if grown:
+        return (name, *_PROGRAM_SOURCES[name])
+    return (name + _UNGROWN_SUFFIX, *_ungrown_sources(name))
+
+
 __all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_FRAGMENT_SOURCE",
            "NEON_SKY_VERTEX_SOURCE", "NEON_SKY_FRAGMENT_SOURCE", "NEON_SKYLINE_VERTEX_SOURCE", "NEON_SKYLINE_FRAGMENT_SOURCE",
            "NEON_BLOCK", "NEON_SKYLINE_BLOCK", "NEON_SKY_BLOCK", "NEON_DEFAULTS", "NEON_HEIGHT_UNIT", "NEON_OVERLAY_UNIT",
-           "NEON_SAMPLERS"]
+           "NEON_SAMPLERS", "neon_program"]

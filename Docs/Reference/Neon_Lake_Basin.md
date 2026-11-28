@@ -295,6 +295,19 @@ under 0.02 after 10 s and 0.0006 after that. Contracts:
 `tests/test_neon_terrain_smooth.py` (GPU, with a control that takes the cross-fade away),
 `tests/test_neon_terrain_forms.py`, `tests/test_neon_terrain_reaction.py`.
 
+**An ungrown grid no longer pays for the overlay (2026-11-28, 1C.10 a).** The origin overlay's branches (`basinGrown()`
+in the height, curve and base functions) ran for every fragment of every grid, so the pre-1B.5 cost never came back.
+Now a grid that never grew (`terrain["delta"] is None`) draws builds of the same three sources with one
+`#define NEON_LAKE_UNGROWN` after `#version` (`neon_lake_basin_program.neon_program`, programs keyed
+`"<name> ungrown"`): the origin is the constant whole grid and `basinGrown()` is a constant false, so the compiler
+removes the overlay. Pixels are the grown build's within the MSAA repeat floor. Alternated in one PairedBench
+session (RTX 4090, 1300x750, 24 frames, 3/3 admitted; evidence `dormancy/20261128_ungrown/ungrown_ab.json`): Preset 1
+React to Music off 0.973 -> 0.867 ms, on 1.071 -> 0.942; Preset 3 off 1.833 -> 1.636, on 1.986 -> 1.759 (about
+11%, the gap 1B.5 opened). CPU unchanged. The five extra GL calls 1B.5 counted were its per-frame `uTerrainOrigin`
+x3 and `uTerrainDelta` x2 uploads; N1.6's change-only uploads had already removed them. Contract:
+`tests/test_neon_ungrown_programs.py` (the overlay uniform is not live in the ungrown build; same pixels as the grown
+build).
+
 ## Glass, celestial body and light
 
 Glass uses the shared Scene3D GGX/Fresnel material helpers. Vertex normals are central derivatives of the same
@@ -452,7 +465,9 @@ strata, rather than a shallow row near the card's top. Up to four recent beats k
 three stars (twelve cells); once three newer beats have theirs, an older beat's stars fade over 0.6 s instead of
 vanishing. Release uses the original curve at a third of its first fade rate (`1.75/0.3` seconds, halved again
 2026-10-17). The onset ring remembers events for `SHOCKWAVE_EVENT_MEMORY` (6 s, up to 48) so the stars' tail is
-never cut; the water still draws only its newest 16 events younger than `SHOCKWAVE_LIFETIME`. Up to three candidates per star prefer clear sky around the
+never cut; the water and the land draw only events younger than `SHOCKWAVE_LIFETIME` (3.8 s), each eased to zero
+strength from `SHOCKWAVE_FADE_OUT` (3.2 s), and every one the admission gap lets live (`SHOCKWAVE_CAPACITY`), so a
+wave fades out and is never dropped while it shows (N5.5: the land's slower ground roll was cut at 3.2 s). Up to three candidates per star prefer clear sky around the
 visible body and authored terrain; coarse terrain checks are bounded and cached by
 star/view/terrain, independent of event age. This admission preference creates no depth readback.
 Canonical camera/fit inputs are required; there is no alternate
@@ -624,6 +639,14 @@ Land painted past the origin is far land: it keeps the continuation's
 simpler look (no shoreline line or wet fringe, detail and glow fading with distance); **Extend Toward Horizon**
 still turns the whole grid into ordinary authored land (and so moves the generated landscape's start). Past the
 largest grid's reach the brush refuses out loud (`Visualizer_Studio.md`, Brush).
+
+**The smallest brush on far land, seen up close (2026-11-28, rendered once):** Preset 3 in the offscreen Studio
+(1600x900), dollied back, two Raise strokes and a Lower stroke at the smallest radius (0.03 of the basin, strength
+0.5) on land 22 cells past the stored grid (the grid grew 65 -> 97), then dollied in to the limit (4x) with the
+field of view at its narrowest (20°). The paint draws a smooth mound with whole contour lines; at 6x its outline
+shows a few straight facets (the tier's cell under painted tiles) but no stair steps, spikes or crawl beyond the
+MSAA edge. Nothing is owed; distance-based density stays unbuilt. Evidence
+`.artifacts/evidence/visualizers/shockwave_grid/brush/20261128_far_smallest/` (`05_paint_crop6x_{before,after}`).
 
 ## Layered water (2026-10-24)
 
@@ -876,6 +899,12 @@ cf; +1 GL call, the uniform; +10 Python calls). At 0, driven, one session: Prese
 257.1 -> 225.6, Preset 3 522.6 -> 497.9, two GL calls fewer (the skipped mirrored-line draw); measured before the
 net joined, whose skip only removes work at 0. Evidence
 `.artifacts/evidence/visualizers/shockwave_grid/water_lines/20261112_{inventory,sheet,sheet_net,cost}/`.
+
+Showcase (2026-11-28, re-rendered after the first was lost with its worktree): `tools/release_media.py`'s capture
+and encode, Preset 3 at Water Lines 0, heavy1 from 5 s, 4 s at 30 fps, 960x552; reviewed against the authored
+Preset 3 over the same passage (the ripple network, wave curves and shoreline glow are gone; land lines, ridge glow
+and the mirrored land stay; no edge defects at 3x). The tool has no per-setting variant, so a scratch wrapper added
+the case. Evidence `.artifacts/evidence/visualizers/shockwave_grid/water_lines/20261128_webp/`.
 
 ## Operator-authorized future water improvements (2026-10-18; deferred, baseline accepted)
 

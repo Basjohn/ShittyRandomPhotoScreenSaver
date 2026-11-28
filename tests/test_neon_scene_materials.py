@@ -222,7 +222,8 @@ def _unoccluded_body_reference(target, snapshot, monkeypatch):
     """Actual body shader/camera, with only basin triangles omitted as a control."""
     capture, host = target
     capture.render(host, snapshot)
-    program = host._implementations['shockwave_grid']._resources._programs['basin']
+    renderer = host._implementations['shockwave_grid']
+    program = renderer._resources._programs[renderer._key('basin')]     # the basin build this grid draws with
     draw = gl.glDrawArrays
     def omit_basin(mode, first, count):
         if int(gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM)) != program:
@@ -334,7 +335,8 @@ def test_celestial_body_stays_hidden_behind_water_or_glass_at_any_alpha(target, 
         on = capture.render(host, frame)
         # Omit only the visible body draw, retaining exactly the same material
         # illumination/reflections. Sky and shaft backgrounds are disabled here.
-        sky_program = host._implementations['shockwave_grid']._resources._programs['sky']
+        renderer = host._implementations['shockwave_grid']
+        sky_program = renderer._resources._programs[renderer._key('sky')]
         draw = gl.glDrawArrays
         def omit_visible_body(mode, first, count):
             if int(gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM)) != sky_program:
