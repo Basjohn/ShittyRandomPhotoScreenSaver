@@ -181,7 +181,7 @@ Agents can stop at any moment, and **an agent of an earlier session cannot be re
   - **A usage-limit warning:** the same as 85 %. Write the handover state into the plan: one box per interrupted
     agent, with its branch, last commits and what is left.
 - **After a cut-off in the same session:** always resume the same agent with SendMessage, and tell it about any
-  handover commit. Never start a fresh agent for the same task: its transcript holds the analysis. On 13 Nov a
+  handover commit. Never start a fresh agent for the same task unless its context is over about 200k; then start a fresh successor from its journal, per 7a. Its transcript holds the analysis. On 13 Nov a
   fresh start threw away an Extruded Bubble agent's reading, after its empty worktree had been cleaned up.
 - **Every brief requires:**
   - a WIP commit at least every 20–30 minutes of edits, even mid-step;
