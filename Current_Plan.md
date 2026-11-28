@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Live now: Opus High `a0af04038c3732724` (stored reactivity baselines, then the L cache), Opus High `a54565d8eadfb08d4` (N5.5 port). Sonnet Medium `aa6e5913736d2208a` (cheap slot): "Process-doc sweep". Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. Live now: `a0af04038c3732724` on the L cache box (gate answers in the box); Opus High `a54565d8eadfb08d4` (N5.5 port). Sonnet Medium `a80f22ed020cf6823` (cheap slot) is applying the sweep rulings, docs only. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -191,6 +191,17 @@ Continue the native sequence below with the repaired timing receipts. The report
         on the first run, native only after that) and trim it with the lead.
       - L judges Neon Lake before any liberty lands. A run after a liberty compares native before and after, not
         against Python.
+      Gate answers (handbook 3a, 29 Nov; dispatched to `a0af04038c3732724`, which wrote the shared digest record
+      `b78793270`):
+      - Runs x minutes: the proof is Bubble, one 60 s take (nightsolong), about 2 min cold with Python, then about
+        70 s warm from the cache. The four `--control`s on the warm cache add about 5 min, and one stale-source refusal
+        adds seconds. No Extruded Bubble or Neon Lake run here: Neon Lake's first L fills its own cache (N5.5).
+      - Later use: every L rerun of every port after this box (Neon Lake, Extruded Spectrum, Sphere).
+      - Runs that can't judge: none. L is byte identity.
+      - Cheapest check: the unit tests on the store plus the one cold/warm Bubble pair.
+      - Debt: the cache is the store's `side: python` record. It is not a second format, the cold path is the existing
+        rerun writing as it goes, and nothing is left dual.
+      - Pre-mortem: the likeliest waste is a fill pass over all takes, or an EB rerun "to be sure". Neither is allowed.
     - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
       hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
     - Turned cards (operator, 28 Nov): rotation is a minor side feature. Turned cards get a visual look for gross
