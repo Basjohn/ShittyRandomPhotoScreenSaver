@@ -372,6 +372,12 @@ Continue the native sequence below with the repaired timing receipts. The report
         pass liquid_lens 162 -> 22, crumble 22, pixel_accretion 21, jigsaw 21, crossfade 23; **still over** glass_shatter
         56 (row 1), exploding_tiles 138, volumetric 42 + 239 mid-run, edge_bloom 39, disintegrate 47 (load ~140 % CPU).
         Partial: a753c attributing why those rows were not covered.
+        Attributed (a753c): cache keys match; misses were (1) the core's 26 on-demand programs (scene clears, composite,
+        environment, bloom, defocus, mips, storage) never queued, and (2) the session harness naming each row ~30 ms
+        before its image change, so the idle warm-up always warmed the previous row. Fixes `bc1e6bfda` (C++, building)
+        and `961355fe1` (session order). Volumetric's 239 ms gap did not reproduce warm (max 18.9) and stays
+        unattributed (no trace; ~140 % CPU). Next: cold GL session rerun on the built module. Side: 16 startup cache
+        entries match no core program (likely Qt Quick's own).
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
