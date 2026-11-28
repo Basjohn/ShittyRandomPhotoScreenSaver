@@ -122,7 +122,9 @@ def basin_view(parameters, field, *, aperture_scale: float = 1.) -> BasinView:
 # authored origin: the square the grid had before the terrain brush grew it (uTerrainOrigin, in grid uv; the whole
 # grid otherwise). Stored cells past the origin lie over that landscape, so growing the grid moves nothing.
 # A program compiled with NEON_LAKE_UNGROWN (``neon_program``, for a grid the brush never grew) takes the whole grid
-# as its origin: every grown-grid branch is a constant and compiles away, so an ungrown grid pays nothing for them.
+# as its origin: every grown-grid branch is a constant and compiles away, so an ungrown grid pays nothing for them;
+# its overlay sampler (uTerrainDelta) is not declared at all, so a build that binds every declared sampler (the
+# native core's) binds none for it.
 _GRID_GLSL = """
 uniform vec3 uTerrainGrid = vec3(0.0, 0.0, 1.0);
 uniform vec4 uTerrainOrigin = vec4(0.0, 0.0, 1.0, 1.0);
@@ -232,7 +234,9 @@ _SHORE_HEIGHT_GLSL = """
 
 _TERRAIN = _SHORE_HEIGHT_GLSL + REACTION_GLSL + """
 uniform sampler2D uTerrain;
+#ifndef NEON_LAKE_UNGROWN
 uniform sampler2D uTerrainDelta; // a grown grid's overlay (read only while basinGrown())
+#endif
 uniform int uTerrainSize;
 uniform vec2 uLand; // height, static detail
 uniform float uTime;
@@ -334,6 +338,9 @@ float basinBase(vec2 uv) {
     // On the origin: its stored cells. Past it: the generated land, under the grown cells' overlay.
     if (basinOutside(uv)<1e-6) return sceneHeightfield(uTerrain,uTerrainSize,basinGrid(uv));
     float generated=basinContinuation(uv);
+#ifdef NEON_LAKE_UNGROWN
+    return generated;
+#else
     if (!basinGrown()) return generated;
     // Water is the stored cells' own (bilinear zero) on the grid and the generated land's past it.
     if (basinPastGrid(uv)<1e-6) {
@@ -343,15 +350,20 @@ float basinBase(vec2 uv) {
     float overlay=basinOverlay(uv,edge);
     if (overlay<=0.0) return max(generated,1e-6);
     return max(1e-6,generated+overlay*sceneHeightfield(uTerrainDelta,uTerrainSize,edge));
+#endif
 }
 float basinCurve(vec2 uv) {
     float generated=basinGeneratedCurve(uv);
+#ifdef NEON_LAKE_UNGROWN
+    return generated;
+#else
     if (!basinGrown()) return generated;
     vec2 edge;
     float overlay=basinOverlay(uv,edge);
     if (overlay<=0.0) return generated;
     if (basinPastGrid(uv)>=1e-6 && sceneHeightfieldWater(basinContinuation(uv))) return generated;
     return max(0.0,generated+overlay*sceneHeightfieldCurve(uTerrainDelta,uTerrainSize,edge));
+#endif
 }
 float basinDetailFade(vec2 uv) {
     // Detail and glow carry well out over the land toward the horizon before settling into its haze.
