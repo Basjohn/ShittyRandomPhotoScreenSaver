@@ -250,9 +250,8 @@ def test_the_settings_are_kept_until_a_parameter_they_read_changes(qt_app):
 def test_control_a_memo_keyed_by_every_parameter_misses_a_turned_camera(qt_app):
     from rendering.native import extruded_bubble_values as values
 
-    whole = _mutated(values, ("        self._key, self._value = (tuple(reads.read.items()), rest), value",
-                              "        self._key, self._value = (tuple((n, parameters[n]) for n in parameters), rest),"
-                              " value"))
+    whole = _mutated(values, ("        entries.insert(0, (tuple(reads.read.items()), rest, value))",
+                              "        entries.insert(0, (tuple((n, parameters[n]) for n in parameters), rest, value))"))
     with pytest.raises(AssertionError):
         _check_memo(whole)
 
@@ -264,6 +263,49 @@ def test_control_a_memo_blind_to_the_parameters_keeps_stale_settings(qt_app):
     blind = _mutated(values, ("                if lookup.get(name, _ABSENT) != value:", "                if False:"))
     with pytest.raises(AssertionError):
         _check_memo(blind)
+
+
+def _check_two_cards(values, monkeypatch):
+    """Two displays drawing Extruded Bubble at once on cards of different sizes, their frames alternating with the
+    camera turning: each card's settings and geometry are computed once, never again every frame (a single kept entry
+    each evicted the other, which brought R-261's per-frame cost back)."""
+    computed = {"settings": 0, "geometry": 0}
+    settings_values, card_geometry = values.settings_values, values.card_geometry
+
+    def counted_settings(*args):
+        computed["settings"] += 1
+        return settings_values(*args)
+
+    def counted_geometry(*args):
+        computed["geometry"] += 1
+        return card_geometry(*args)
+
+    monkeypatch.setattr(values, "settings_values", counted_settings)
+    monkeypatch.setattr(values, "card_geometry", counted_geometry)
+    cards = [_snapshot((640.0, 360.0), motion_phase=0.5), _snapshot((800.0, 450.0), motion_phase=0.5)]
+    first = [values.settings(s, None) for s in cards]
+    assert first[0] != first[1]
+    computed.update(settings=0, geometry=0)  # the first frame of each card may compute (or find an earlier test's)
+    for frame in range(1, 7):
+        for i, snapshot in enumerate(cards):
+            assert values.settings(_turned(snapshot, frame / 8.0), None) is first[i], (frame, i)
+    assert computed == {"settings": 0, "geometry": 0}, computed
+
+
+@pytest.mark.qt
+def test_two_cards_drawing_at_once_keep_their_own_settings(qt_app, monkeypatch):
+    from rendering.native import extruded_bubble_values as values
+
+    _check_two_cards(values, monkeypatch)
+
+
+@pytest.mark.qt
+def test_control_a_single_kept_entry_recomputes_every_frame_of_two_cards(qt_app, monkeypatch):
+    from rendering.native import extruded_bubble_values as values
+
+    single = _mutated(values, ("_KEPT = 8", "_KEPT = 1"))
+    with pytest.raises(AssertionError, match=r"\(1, 0\)"):
+        _check_two_cards(single, monkeypatch)
 
 
 def lens_shift_reaches(settings, snapshot, card_geometry, owner, monkeypatch) -> set:

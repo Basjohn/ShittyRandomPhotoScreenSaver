@@ -94,7 +94,39 @@ def _defaults(program: str) -> dict[str, Any]:
 # ------------------------------------------------------------------------------------------- the read-keyed memo
 
 _ABSENT = object()
-_LOOKUP: list = [None, None]
+# Entries each cache keeps: one per card drawing Extruded Bubble at once (each display its own card size and
+# parameters), so two displays alternating never evict each other every frame.
+_KEPT = 8
+
+
+class _ByIdentity:
+    """``function(subject)`` kept for the last ``_KEPT`` subjects, by identity (newest first)."""
+
+    __slots__ = ("_function", "_entries")
+
+    def __init__(self, function) -> None:
+        self._function = function
+        self._entries: list = []
+
+    def __call__(self, subject: Any) -> Any:
+        entries = self._entries
+        for i, (kept, value) in enumerate(entries):
+            if kept is subject:
+                if i:
+                    entries.insert(0, entries.pop(i))
+                return value
+        value = self._function(subject)
+        entries.insert(0, (subject, value))
+        del entries[_KEPT:]
+        return value
+
+
+def _lookup_of(parameters: Mapping) -> dict:
+    entries = getattr(parameters, "entries", None)
+    return dict(entries) if isinstance(entries, tuple) else dict(parameters.items())
+
+
+_lookups = _ByIdentity(_lookup_of)
 
 
 def _by_name(parameters: Mapping) -> Mapping:
@@ -102,10 +134,7 @@ def _by_name(parameters: Mapping) -> Mapping:
     for the frame's parameters (both memos and the record read them)."""
     if isinstance(parameters, (dict, _Reads)):
         return parameters
-    if _LOOKUP[0] is not parameters:
-        entries = getattr(parameters, "entries", None)
-        _LOOKUP[:] = [parameters, dict(entries) if isinstance(entries, tuple) else dict(parameters.items())]
-    return _LOOKUP[1]
+    return _lookups(parameters)
 
 
 class _Reads(Mapping):
@@ -144,27 +173,34 @@ class _ReadMemo:
     """``function(parameters, *rest)`` kept until a parameter it read, or ``rest``, changes: a frame's parameters
     carry what moves every frame (the camera's pose, the floor follower), which a settings function never reads, so a
     whole-mapping key missed every frame. Inside another memo's call the names this one read are read again through
-    the outer one's ``_Reads`` (its check does that), so the outer key holds them too."""
+    the outer one's ``_Reads`` (its check does that), so the outer key holds them too. The last ``_KEPT`` results are
+    kept (newest first), one per card drawing at once."""
 
-    __slots__ = ("_function", "_key", "_value")
+    __slots__ = ("_function", "_entries")
 
     def __init__(self, function) -> None:
         self._function = function
-        self._key: tuple | None = None
-        self._value: Any = None
+        self._entries: list = []
 
     def __call__(self, parameters: Mapping, *rest: Any) -> Any:
-        key = self._key
-        if key is not None and key[1] == rest:
-            lookup = _by_name(parameters)
-            for name, value in key[0]:
+        entries = self._entries
+        lookup = None
+        for i, (read, kept_rest, kept) in enumerate(entries):
+            if kept_rest != rest:
+                continue
+            if lookup is None:
+                lookup = _by_name(parameters)
+            for name, value in read:
                 if lookup.get(name, _ABSENT) != value:
                     break
             else:
-                return self._value
+                if i:
+                    entries.insert(0, entries.pop(i))
+                return kept
         reads = _Reads(parameters)
         value = self._function(reads, *rest)
-        self._key, self._value = (tuple(reads.read.items()), rest), value
+        entries.insert(0, (tuple(reads.read.items()), rest, value))
+        del entries[_KEPT:]
         return value
 
 
@@ -474,15 +510,13 @@ def _settings_of(parameters, geometry_key: tuple, _lens_shift: tuple) -> dict:
 
 
 _settings = _ReadMemo(_settings_of)
-_GEOMETRY: list = [None, None]
+_geometries = _ByIdentity(lambda presentation: card_geometry(presentation))
 
 
 def drawn_geometry(presentation: Any) -> dict:
     """``card_geometry`` of the drawn card, kept while the presentation is the same (the route asks every frame:
-    its settings and its record)."""
-    if _GEOMETRY[0] is not presentation:
-        _GEOMETRY[:] = [presentation, card_geometry(presentation)]
-    return _GEOMETRY[1]
+    its settings and its record; one entry per card drawing at once)."""
+    return _geometries(presentation)
 
 
 def settings(snapshot: Any, card: dict) -> dict:
