@@ -303,7 +303,7 @@ defaults, the installer script) are committed and pushed at once, silently.
   This refines "related work continues" below; it does not replace it.
 - **Related work continues; unrelated work starts fresh.** An agent's every turn re-reads its whole context. Next
   work that builds on what an agent already holds (its branch, its findings, the proof of its own change) goes to
-  that agent by `SendMessage`; it compacts itself at 70 %. Unrelated work gets a fresh agent with a short brief
+  that agent by `SendMessage`; it compacts itself by size (about 250k tokens, section 7a). Unrelated work gets a fresh agent with a short brief
   (section 3), never a resumed one carrying another item's context. Interim "waiting" notices need no reply;
   follow-ups go only when they change what the agent does.
 - **Proofs after acceptance are regression guards.** A core change re-proves only the modes it is likely to touch;
