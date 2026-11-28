@@ -317,7 +317,7 @@ Continue the native sequence below with the repaired timing receipts. The report
       lazy programs one piece per unit `877f857ac` (116 texts byte-identical). Largest warm unit per transition was
       100-122 ms (the `scene3d.stream` import), now <= 6.1 ms for all 28. Evidence
       `<worktree>/.artifacts/evidence/native_core/n5_2h/20261128_fix7_warm_units/`.
-      - [ ] Native capture tests with the module (lead; 18 failed + 8 errors in the worktree were all
+      - [x] Native capture tests with the module: 362 + 79 pass on c9b9f0a6 (lead; the 18 failed + 8 errors were all
         `NativeCoreUnavailable`).
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
         kept out of the strict warm-unit test); run starts ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
