@@ -347,6 +347,15 @@ Continue the native sequence below with the repaired timing receipts. The report
       - [ ] Side defect (lead, 28 Nov): `tools/qtquick_render_node_smoke.py` opens its windows on `screens()[0..n)` = the
         operator's primary (Display 0), and `tests/test_qtquick_runtime.py` runs it so. Screen selection that never
         takes the primary (a753c, queued after the GL fix); then the lead's inverted control on Display 1.
+      - [ ] GL first frame (a753c, 28 Nov): cold compile+link of the transition's own programs on the render thread at
+        the run's first frame (one link up to ~150 ms, so not splittable). Fix `2c1acbbb1` (C++, ABI 45 additive):
+        core warmer thread with its own GL context on an offscreen surface links each queued pair once so Qt's program
+        binary cache holds it; one warm unit per transition queues its files (<= 4.1 ms). Guard
+        `tests/test_native_gl_warm.py` (96 pass, controls seen failing). Warm-cache target: worst first frame 162 -> 14 ms.
+        Lead: building; then `gl_shader_warm_state()` links/no failures, a cleared-cache GL session, the GL row retaken.
+        Smoke screens fixed `6325396de` (`--screens`, never the primary); lead runs the smoke tests + inverted control on D1.
+      - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
+        Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
         kept out of the strict warm-unit test); run starts ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
     - [ ] The audit's lows below (**Sonnet Medium `a528d802aa63fd169`**, own worktree, merges aeba3's), minus the PhotoEnvironment box (Backlog), plus the two side defects:
