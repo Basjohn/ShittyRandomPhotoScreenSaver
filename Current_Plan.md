@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Sonnet Medium `a76e19dde776f258c` (cheap slot): "Milestone reds of 29 Nov". Opus Medium `ab056c93f0db6b64f` (PERF HUD pass merged 29 Nov; now the 23:40 run's open sub-boxes: EB drift serial, orbit-save stall,
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f` (PERF HUD pass merged 29 Nov; now the 23:40 run's open sub-boxes: EB drift serial, orbit-save stall,
     145 ms stall, cadence >1 s gaps; same worktree). Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
@@ -660,27 +660,14 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   fail; each passes with the default retention, so something process-scoped keeps a path into an earlier test's
   `tmp_path` (a cached preset tree or storage root). The setting was reverted. Find the cache and give each test its
   own root; this may also hide state leaking between tests.
-- [ ] Milestone reds of 29 Nov (isolated suite, logs `logs/pytest_isolated/<file>.log`). Root cause each first; fix the
-  owner, not the test, unless the test pins deleted or moved code (then retarget it to the current owner). A real
-  product defect gets an R-entry. Rerun each file alone, then `run_chunked.py --isolated --changed`.
-  - [ ] Hygiene left by N5.6 and Neon Lake tools: `test_artifact_paths_contract` (`tools/visualizer_replay/python_references.py:59`
-    literal `.artifacts`; `native_stream_cost.py --out` not routed through `tools/artifact_paths.py`);
-    `test_quick_backend_owner` (`native_stream_cost.py` makes its own hidden host; this supersedes the box below, whose
-    two files are already routed); `test_tooling_inventory` (rows for `tools/eb_native_shaders.py`,
-    `tools/visualizer_replay/native_stream_cost.py`, `native/core/python/eb_stream_check.py`);
-    `test_test_suite_durability` (catalog literals at `tests/test_native_record_identity.py:51`,
-    `tests/test_transition_warm_units.py:24`); `test_tool_preset_identity::test_projection_gate_probe_names_no_preset_in_code`.
-  - [ ] Tests reading moved code: `test_extruded_bubble_physical_camera_contract` (a GLSL line the EB native port moved),
-    `test_native_eb_port_core::test_a_when_field_and_a_geometry_key_are_fields_the_program_reads`
-    (`core_reads_own_their_fields` on `mode_content.cpp`), `test_python_references::
-    test_the_stale_reference_path_replaces_the_reference_end_to_end` (`KeyError: 'left_gl_errors'`).
-  - [ ] Possible product defects: `test_fullscreen_visualizer_edges` (2 tests: Hide Borders still draws 14300 / 30324
-    border pixels on the display edge); `test_studio_exit_every_mode::test_a_failing_teardown_still_reveals_settings[waveform_ribbon]`
-    (Qt fatal "Cannot make QOpenGLContext current in a different thread", process abort);
-    `test_surface_materials::test_all_normal_creates_nothing_and_the_first_material_creates_one_owner` (no owner made).
-- [ ] Hidden-host owner guard red (N5.2h agent, 28 Nov): `tests/test_quick_backend_owner.py::
-  test_every_hidden_host_user_goes_through_the_owner` fails because `native/core/python/eb_core_check.py` and
-  `native/core/python/waveform_check.py` create hidden hosts outside the owner. Route them through the owner.
+- [ ] Layer L declaration for Waveform Ribbon (29 Nov, found by the milestone reds' agent): parametrized over every
+  declared mode, `tests/test_native_record_identity.py` fails on `waveform_ribbon`: at least 31 delivered settings
+  unclassified (e.g. `*_u_viewport`, `floor_prepass_draws`) and 63 of a half's 168 frames undrawn. It is excluded by
+  `UNPROVEN_HERE` until fixed. Classify every delivered setting in its `MODES` declaration, find why frames go undrawn
+  (warm-up or a real gap), then delete `UNPROVEN_HERE`. Cheap or Medium; no long takes.
+- [ ] Studio failing-teardown abort (29 Nov): `test_studio_exit_every_mode[waveform_ribbon]` aborted once under load
+  ("Cannot make QOpenGLContext current in a different thread"). The test now releases the surface and evaluator on the
+  GUI thread (`b154c485c`). Cause unproved: the next full isolated suite confirms or reopens it.
 - [ ] Order-dependent failure (lead, 28 Nov; Borderless merge run): `test_qtquick_child_lock_scene.py::
   test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometry` passes alone but fails after the 80
   files that name `themes_tab`/`widgets_tab_defaults`/`widget_descriptors` (twice): `customLayoutClose-clock` is
