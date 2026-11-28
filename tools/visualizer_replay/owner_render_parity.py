@@ -1671,7 +1671,7 @@ def native_parity(core, mode: str, suffix: str, settings: dict, clip_frames, out
             lo, hi = window["inputs"]
             inside = [v for v in judged if lo <= v.get("input", -1) < hi]
             verdict["windows"].append({"inputs": [lo, hi], "seconds": window.get("seconds"),
-                                       "reasons": window["reasons"],
+                                       "reasons": list(window.get("reasons") or ()),
                                        "drawn": sum(1 for i in drawn if lo <= i < hi),
                                        "failed": [v["input"] for v in inside if not v.get("pass")],
                                        **rule_a_verdict(inside, mode)})

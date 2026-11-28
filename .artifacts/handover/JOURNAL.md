@@ -2,6 +2,21 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (Opus Medium a3617, defect 3 bounded attempt): NO product fix. Both-renderer controls (hh1 8 s, OpenGL,
+  live Python, module 85f1baf9; n5_6/20261128_glass_speckle_controls/controls_8s.txt): the glass speckle lives in the
+  refracted background (nobehind: L>3 4,849 -> 713), fed by the specks (nospecks 440) and only by the drift
+  material's per-mote displacement (nodrift 449, nodisp 534; progress alone is fine). Probe/mip chain ruled out
+  (noprobe 2,887). The drift compute itself is NOT the cause: the drift_out buffers of both renderers read back at
+  steps 61 and 137 are bit-identical for chains, snow and specks (drift_out_compare_step*.txt), and each frame draws
+  the same step on both (frame_step_alignment.txt: frame i draws step i+1); a lag probe (displacement a fast
+  function of the newest step) stays at the floor. So the difference is draw-side: identical per-mote displacements
+  drawn into the speck/snow positions give different pixels (uniform offsets do not), cause not found inside the
+  bound. Per the operator's bound this is the D12 residual; P is not closer (unchanged, no product code changed), L
+  unchanged for the same reason. Side defects fixed (tools only): make_junction accepts the same junction another
+  process made first (test with control seen failing); --windows reads a window's optional reasons. Next if ever
+  reopened: the speck vertex path with real displacement (driftWallFade, scene inlet fade), native GLSL 460 vs
+  Python text of eb_specks.vert.
+
 - 28 Nov (8, successor 4): module 85f1baf9 (5396351bb). Defect 2 confirmed drawn
   (n5_6/20261128_defocus_level_drawn): real EB program, Vulkan, smoke first 60 inputs with u_defocus_level forced;
   near layer 640x448 (old cap 4, new 7). Old module 8bf270aa7 at level 5: every frame black (refused); new at level 5
