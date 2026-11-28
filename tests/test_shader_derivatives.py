@@ -300,6 +300,10 @@ def _mode_sources() -> list[tuple[str, str]]:
     # Waveform Ribbon draws from its own pass files, not one file a mode (waveform_shader_files.PASS_FILES).
     sources += [("waveform_ribbon", shaders.compose_shader_source(folder / name))
                 for name, _body, _pass in PASS_FILES if name.endswith(".frag")]
+    # Extruded Bubble's native packs are baked from its own texts (extruded_bubble_shaders.shader_files).
+    from rendering.native.extruded_bubble_shaders import shader_files
+
+    sources += [("extruded_bubble", text) for name, text in sorted(shader_files().items()) if name.endswith(".frag")]
     return sources
 
 

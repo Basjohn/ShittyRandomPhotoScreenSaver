@@ -177,8 +177,10 @@ public:
     // frames and ran ahead without bound, R-223: it now finishes them, and a slot unread past the ring is abandoned).
     static constexpr int kRingFrames = 8;
     // Timed passes per frame; more are recorded untimed and counted. N5.2h: 32, for a scene's units under
-    // time_scene_passes (a 4x scene with motion blur and trails has about a dozen).
-    static constexpr int kMaxScopes = 32;
+    // time_scene_passes (a 4x scene with motion blur and trails has about a dozen). N5.6 C (28 Nov): 256, Extruded
+    // Bubble's record (drift, six probe faces with their parts, the scene, glass, near layer, post) ran past 32 and
+    // every unit after the shafts went untimed (over_capacity); the queries exist only while the timer runs.
+    static constexpr int kMaxScopes = 256;
 
     GpuTimer(const GpuTimerConfig &config, std::shared_ptr<GpuSampleQueue> queue);
     ~GpuTimer();
