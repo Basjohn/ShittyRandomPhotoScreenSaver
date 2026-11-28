@@ -559,6 +559,38 @@ GENERIC_MODE_PROGRAM_VARIANTS["waveform_ribbon"] = (waveform_variant, waveform_p
 GENERIC_MODE_TARGET_SIZES["waveform_ribbon"] = _waveform_target_sizes
 GENERIC_MODE_RESOURCES["waveform_ribbon"] = waveform_resources
 GENERIC_MODE_FRAME_GATES["waveform_ribbon"] = waveform_frame_ready
+
+
+def _extruded_bubble_settings(snapshot: Any, card: dict) -> dict:
+    from rendering.native.extruded_bubble_values import settings
+
+    return settings(snapshot, card)
+
+
+def _extruded_bubble_variant(snapshot: Any) -> tuple:
+    from rendering.native.extruded_bubble_program import variant_of
+
+    return variant_of(snapshot)
+
+
+def _extruded_bubble_program(variant: tuple) -> dict:
+    from rendering.native.extruded_bubble_program import program
+
+    return program(variant)
+
+
+def _extruded_bubble_target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
+    from rendering.native.extruded_bubble_program import target_sizes
+
+    return target_sizes(snapshot, settings)
+
+
+#: Extruded Bubble's route entries (N5.6; registered at the port's acceptance, playbook checklist 18): its settings,
+#: its program by the scene's samples (``extruded_bubble_program.variant_of``) and its explicit target sizes. Its
+#: drift geometry reaches the core through the stream's D3 arena (``extruded_bubble_native_schema.DRIFT``).
+GENERIC_MODE_SETTINGS["extruded_bubble"] = _extruded_bubble_settings
+GENERIC_MODE_PROGRAM_VARIANTS["extruded_bubble"] = (_extruded_bubble_variant, _extruded_bubble_program)
+GENERIC_MODE_TARGET_SIZES["extruded_bubble"] = _extruded_bubble_target_sizes
 #: The modes the native core draws (D10: a mode offers ``vulkan`` once its port passes; see
 #: ``visualizer_mode_registry`` ``renderer_backends``): Spectrum's hand-written item (N2.5) and the generic modes.
 NATIVE_MODE_IDS = frozenset({"spectrum", *GENERIC_MODE_SETTINGS})

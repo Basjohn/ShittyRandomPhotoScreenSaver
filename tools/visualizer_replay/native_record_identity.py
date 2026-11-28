@@ -425,27 +425,6 @@ def _eb_layouts() -> dict:
 _EB_INSTANCES = {"_shells": "shells", "_clusters": "clusters", "_proxies": "proxies", "_wakes": "wakes"}
 
 
-@contextlib.contextmanager
-def _eb_registered():
-    """The route draws Extruded Bubble for this run only (its registration is the port's last step, after P, T, C):
-    its settings, its program by the scene's samples and its explicit target sizes."""
-    from rendering.native import extruded_bubble_program as program
-    from rendering.native.extruded_bubble_values import settings
-    from rendering.quick.visualizer import native_route as route
-
-    saved = (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_TARGET_SIZES,
-             route.NATIVE_MODE_IDS)
-    route.GENERIC_MODE_SETTINGS = {**saved[0], "extruded_bubble": settings}
-    route.GENERIC_MODE_PROGRAM_VARIANTS = {**saved[1], "extruded_bubble": (program.variant_of, program.program)}
-    route.GENERIC_MODE_TARGET_SIZES = {**saved[2], "extruded_bubble": program.target_sizes}
-    route.NATIVE_MODE_IDS = saved[3] | {"extruded_bubble"}
-    try:
-        yield
-    finally:
-        (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_TARGET_SIZES,
-         route.NATIVE_MODE_IDS) = saved
-
-
 class ExtrudedBubblePython(WaveformPython):
     """Extruded Bubble's Python side of layer L: its real renderer drawing the frame on a real offscreen OpenGL 4.6
     context (its drift compute, probe, shafts, scene target and near layer run as in the product; nothing is read
@@ -607,7 +586,7 @@ MODES: dict[str, LMode] = {
         # bucketed allocation there): placement, proved by P's pixels.
         positional={"u_target_px": "the core's target pixels: the pass's placement in its target (layer P)"},
         streams={stream: (f"{stream}_floats", (), "") for stream in _EB_INSTANCES.values()},
-        ulp_field="backdrop_u_time", register=_eb_registered, python=lambda d: ExtrudedBubblePython(d)),
+        ulp_field="backdrop_u_time", python=lambda d: ExtrudedBubblePython(d)),
 }
 
 

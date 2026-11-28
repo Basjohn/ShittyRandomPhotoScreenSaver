@@ -1696,7 +1696,7 @@ def native_parity(core, mode: str, suffix: str, settings: dict, clip_frames, out
 def harness_registration(mode: str):
     """A context manager under which the route draws ``mode`` for the run: ``native_record_identity.MODES[mode].
     register`` for a port the product's route does not draw yet (its registration is the port's last step, after P, T
-    and C: Extruded Bubble's ``_eb_registered``), else nothing."""
+    and C), else nothing."""
     from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
 
     if mode in NATIVE_MODE_IDS:
