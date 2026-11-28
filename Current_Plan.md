@@ -666,6 +666,25 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   fail; each passes with the default retention, so something process-scoped keeps a path into an earlier test's
   `tmp_path` (a cached preset tree or storage root). The setting was reverted. Find the cache and give each test its
   own root; this may also hide state leaking between tests.
+- [ ] Process-doc sweep (operator suggestion, 29 Nov; Sonnet Medium, cheap slot, no runs). Find staleness, conflicts,
+  contradictions and traps an agent or the lead could fall back into: a rule superseded but still stated, two docs
+  owning one rule, a stated default that invites waste (a full set where a scoped check answers), a reference to
+  deleted code, tools or flags, or a rule the lead's memory contradicts.
+  - Scope, in this order (about 3.5k lines plus plan slices): `Index.md`; `Docs/Guardrails.md`;
+    `Docs/Guardrails/Agent_Worktree_Rules.md`; `Docs/Guides/Orchestrator_Handbook.md`;
+    `Docs/Guides/Native_Parity_And_Timing_Proof.md`; `Docs/Guides/Native_Port_Playbook.md`;
+    `Docs/Guides/Test_Durability.md`; `Docs/Guides/Documentation_Maintenance.md`; `Docs/Reference/Tooling.md`;
+    `Docs/Guardrails/Performance_Optimization_Contract.md`; `Current_Plan.md` sections 0 and 1 and the open boxes of
+    item 8b. Read-only cross-check: the lead's memory files
+    (`C:/Users/Basjohn/.claude/projects/F--Programming-Apps-ShittyRandomPhotoScreenSaver/memory/*.md`); never edit them.
+    Out of scope: Historical_Bugs, Future_Work, Audits, Research, product reference docs, and `TestSuite.md` beyond its
+    first 100 lines.
+  - Fix in place only unambiguous staleness (dead paths, flags or tools; superseded numbers), each at its owning doc,
+    one commit per doc. List everything else (conflicts, contradictions, traps) in the report: file:line for each side,
+    which rule wins and why, and a proposed edit. The lead rules on them. No new doc files and no style rewrites.
+  - Gate (handbook 3a): no runs. Later use: one pass, with findings becoming edits or boxes. Cheapest: the scoped list
+    above. Debt: none. Likeliest waste: reading out of scope or rewording rules. Guard: the scope list, and at about
+    150k context stop and report what is done.
 - [ ] Layer L declaration for Waveform Ribbon (29 Nov, found by the milestone reds' agent): parametrized over every
   declared mode, `tests/test_native_record_identity.py` fails on `waveform_ribbon`: at least 31 delivered settings
   unclassified (e.g. `*_u_viewport`, `floor_prepass_draws`) and 63 of a half's 168 frames undrawn. It is excluded by
