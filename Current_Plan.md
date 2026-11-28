@@ -353,7 +353,8 @@ Continue the native sequence below with the repaired timing receipts. The report
         binary cache holds it; one warm unit per transition queues its files (<= 4.1 ms). Guard
         `tests/test_native_gl_warm.py` (96 pass, controls seen failing). Warm-cache target: worst first frame 162 -> 14 ms.
         Lead: building; then `gl_shader_warm_state()` links/no failures, a cleared-cache GL session, the GL row retaken.
-        Smoke screens fixed `6325396de` (`--screens`, never the primary); lead runs the smoke tests + inverted control on D1.
+        Smoke screens fixed `6325396de` (`--screens`, never the primary). Lead 28 Nov: smoke valid on D1 (screen 1); inverted
+        control (`_layer_draws` negated) exits 1, valid false; smoke tests 6 pass, 2 skip (topology needs 2 non-primary).
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
