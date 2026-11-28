@@ -333,6 +333,9 @@ def retire(worktree: Path, keep: list[str] | None = None) -> int:
     if error:
         print(f"{worktree.name}: worktree remove failed: {error}")
         return 1
+    if branch == "HEAD":                          # a detached worktree has no branch of its own to delete
+        print(f"{worktree.name}: removed; detached HEAD, no branch to delete")
+        return 0
     git(ROOT, "branch", "-D", branch)
     print(f"{worktree.name}: removed; branch {branch} deleted")
     return 0
