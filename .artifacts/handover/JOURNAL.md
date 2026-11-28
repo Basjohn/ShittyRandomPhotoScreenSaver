@@ -38,3 +38,11 @@ Fix 961355fe1: the next name is written (early) when a run of the current one st
 Volumetric's 239 ms mid-run gap: no cache write mid-run. A warm rerun with logs had a max of 18.9 ms. Not reproduced, unattributed.
 Not verified: the built-ins on a built .pyd; a cold rerun with the harness fix.
 Evidence: .artifacts/evidence/native_core/n5_2h/20261128_fix7_gl_builtins/cache_attribution.txt; baselines n52h_switch_fix7_glwarm_cold_opengl (lead) and n52h_fix7_glwarm_volumetric_trace.
+Follow-up 4 (cold rerun on the built 2c39bf62, Display 1, frame trace kept): it still fails 7 of 10.
+glass_shatter 81.6, exploding_tiles 70.5, pixel_accretion 26.1 pass, volumetric 63.7, edge_bloom 50.9, liquid_lens 28.1 pass, jigsaw 39.5, disintegrate 46.1, crossfade 16.2 pass, crumble 48.8.
+The warm order is fixed: rows 4-9 were warmed 2-11 s ahead, and all 26 built-ins were warmed at 13 s. Yet glass_shatter, volumetric, edge_bloom, jigsaw and disintegrate wrote no cache entry at their runs and still stall.
+The stall is in AFTER_SYNC->BEFORE_RENDERING (the native first record), so it is not a link.
+At the same load, the earlier warm-cache run (render-made binaries) gave 14.3 / 10.2 / 13.8. Unproven suspect: binaries made by the warmer's context are slow at first use (driver finishing them), or first-use resource creation.
+Two rows still linked cold: exploding_tiles (after glass_shatter) and crumble (after crossfade); their warm unit did not run in the gap.
+The Vulkan rows were not run (OpenGL did not pass). The cache was restored; the run's cache is kept as evidence (run_qtshadercache/, not committed).
+Evidence: 20261128_fix7_gl_builtins/cold_rerun_2c39bf62.txt, phases.py, timeline.py; baseline n52h_fix7_builtins_cold_opengl.
