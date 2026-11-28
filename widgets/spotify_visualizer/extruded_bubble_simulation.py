@@ -394,7 +394,10 @@ class ExtrudedBubbleSimulation:
         self._chain_activity = 0.0
         self._chain_drive = 0.0       # where the free chains sit in their Range (see advance)
         from widgets.spotify_visualizer.extruded_bubble_drift_log import DriftLog
-        self._drift_log = DriftLog()   # the free chains/snow/specks step log the GPU solver integrates
+        # The free chains/snow/specks step log the GPU solver integrates. A reset continues the old log's serial (its
+        # families end; new ones are born at the next step, as a family admitted mid-stream is): never a rewind.
+        previous = getattr(self, "_drift_log", None)
+        self._drift_log = DriftLog(previous.serial if previous is not None else 0)
         self._flash = 0.0
         self._surge = 0.0             # the flow's beat surge: a quick push on each onset, released over half a second
         self._onset_mean = 0.0        # the recent onsets' usual weight, so only accents push the flow

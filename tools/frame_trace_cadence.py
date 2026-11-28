@@ -5,7 +5,9 @@ Two views, both from the binary trace (read through ``tools/frame_trace_report.p
 * per second and screen: Visualizer publications, draws, repeated draws of an already drawn revision, and
   background (transition) renders on that screen and the other, then the repeat rate by transition state;
 * gaps: publication gaps and swap gaps above a threshold, how often they come and how periodic they are,
-  plus the logical dt the simulation integrated.
+  plus the logical dt the simulation integrated. Gaps of a second or more are left out of those statistics and
+  listed one by one instead, each with when it started and a label (``long_gaps``): a 3.9 s render-thread hold
+  must show, not vanish as an outlier.
 
 A draw is the Python node's (``RENDER_DRAW``) or the native core's (``NATIVE_VISUALIZER_DRAW``: the bound composite's
 draw count moved in that Qt frame, Vulkan and OpenGL's native modes), and a swap is either's (``FRAME_SWAP``,
@@ -82,10 +84,80 @@ def per_second(rows, *, verbose: bool) -> None:
               f"draws/s={draws / n:6.1f} repeats/s={repeats / n:6.1f}")
 
 
+LONG_GAP_MS = 1000.0
+
+
+def long_gaps(rows, *, min_ms: float = LONG_GAP_MS) -> list[tuple[str, int, float, float, str]]:
+    """Every publication or swap gap of ``min_ms`` or more: (series, screen, start s from the trace's first record,
+    gap ms, label), in start order.
+
+    Labels, first match wins:
+
+    * ``new_runtime_generation``: the runtime generation (a publication's or Qt frame's aux) differs on the gap's two
+      sides: the runtime was replaced inside it (Settings, a restart), so nothing was there to present;
+    * ``render_thread_held``: Qt's frame events (frame begin, sync, render) stopped too, for nine tenths or more of
+      the publication silence (a pipeline build, a held sync: the 3.9 s first Waveform Ribbon activation of the 28
+      Nov run, whose next Qt frame began a millisecond before its next publication);
+    * ``publisher_stopped``: a publication gap with Qt frames going on;
+    * ``visualizer_idle``: a swap gap whose longest publication silence is ``min_ms`` or more with Qt frames going
+      on (nothing to present);
+    * ``published_not_swapped``: a swap gap with publications and Qt frames going on.
+    """
+    if not rows:
+        return []
+    t0 = rows[0][0]
+    publications, swaps = defaultdict(list), defaultdict(list)
+    frame_events, generations = defaultdict(list), defaultdict(list)
+    for ts, event, screen, _revision, _logical, aux in rows:
+        if event == LOGICAL_PUBLISH:
+            publications[screen].append(ts)
+            generations[screen].append((ts, aux))
+        elif event in SWAPS:
+            swaps[screen].append(ts)
+        elif QUICK_BEFORE_FRAME <= event <= QUICK_AFTER_RENDERING:
+            frame_events[screen].append(ts)
+            generations[screen].append((ts, aux))
+    for series in (*publications.values(), *swaps.values(), *frame_events.values(), *generations.values()):
+        series.sort()
+
+    def new_generation(screen, a, b):
+        stamps = generations.get(screen, ())
+        before = [aux for ts, aux in stamps if ts <= a][-1:]
+        after = next((aux for ts, aux in stamps if ts >= b), None)
+        return bool(before) and after is not None and before[0] != after
+
+    def qt_frames(screen, a, b):
+        """Whether Qt frames went on between ``a`` and ``b`` (not one silence over nine tenths of it)."""
+        edges = [a, *(t for t in frame_events.get(screen, ()) if a < t < b), b]
+        return max(y - x for x, y in zip(edges, edges[1:])) < 0.9 * (b - a)
+
+    found = []
+    for screen, stamps in publications.items():
+        for a, b in zip(stamps, stamps[1:]):
+            gap = (b - a) / 1e6
+            if gap >= min_ms:
+                label = ("new_runtime_generation" if new_generation(screen, a, b) else
+                         "publisher_stopped" if qt_frames(screen, a, b) else "render_thread_held")
+                found.append(("publish", screen, (a - t0) / 1e9, gap, label))
+    for screen, stamps in swaps.items():
+        published = publications.get(screen, ())
+        for a, b in zip(stamps, stamps[1:]):
+            gap = (b - a) / 1e6
+            if gap < min_ms:
+                continue
+            edges = [a, *(t for t in published if a < t < b), b]
+            x, y = max(zip(edges, edges[1:]), key=lambda pair: pair[1] - pair[0])
+            label = ("new_runtime_generation" if new_generation(screen, a, b) else
+                     "render_thread_held" if not qt_frames(screen, x, y) else
+                     "visualizer_idle" if (y - x) / 1e6 >= min_ms else "published_not_swapped")
+            found.append(("swap", screen, (a - t0) / 1e9, gap, label))
+    return sorted(found, key=lambda item: (item[2], item[0], item[1]))
+
+
 def _gap_report(name: str, series, threshold_ms: float) -> None:
     for screen, stamps in sorted(series.items()):
         stamps.sort()
-        gaps = [((b - a) / 1e6, b) for a, b in zip(stamps, stamps[1:]) if 0 < (b - a) / 1e6 < 1000]
+        gaps = [((b - a) / 1e6, b) for a, b in zip(stamps, stamps[1:]) if 0 < (b - a) / 1e6 < LONG_GAP_MS]
         if not gaps:
             continue
         big = [(gap, at) for gap, at in gaps if gap > threshold_ms]
@@ -117,6 +189,8 @@ def gaps(rows, *, publish_ms: float, swap_ms: float) -> None:
                   f"p99={dts[int(0.99 * (len(dts) - 1))]:.2f}ms >16ms={sum(d > 16 for d in dts)} "
                   f">25ms={sum(d > 25 for d in dts)}")
     _gap_report("swap", swaps, swap_ms)
+    for series, screen, start, gap, label in long_gaps(rows):
+        print(f"long gap {series} screen={screen} at={start:.2f}s gap={gap / 1000:.2f}s {label}")
 
 
 def fresh_presentation(rows, refresh_hz: dict[int, float]) -> None:

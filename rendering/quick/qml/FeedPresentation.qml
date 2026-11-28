@@ -423,7 +423,11 @@ OverlayWidget {
                     required property string feedAge
                     required property string feedUrl
                     required property string feedImageSource
-                    visible: index < feedRoot.listCapacity
+                    // A row the model removes gets index -1 before its delegate is released:
+                    // without the lower bound every dying row turned visible and built its
+                    // artwork and text just to be destroyed (28 Nov 23:41:21, a 156 ms
+                    // article commit; R-267).
+                    visible: index >= 0 && index < feedRoot.listCapacity
                     width: listColumn.width
                     height: visible ? feedRoot.listRowHeight : 0.0
                     readonly property bool canActivate: visible
@@ -475,7 +479,7 @@ OverlayWidget {
                     // A feed holds up to 40 stories but shows a handful; building every one
                     // (and the hidden Grid's twin) made an article commit, which lands at the
                     // body fade's opacity zero, a 250 ms GUI stall mid-transition.
-                    readonly property bool contentAdmitted: index < feedRoot.listCapacity
+                    readonly property bool contentAdmitted: index >= 0 && index < feedRoot.listCapacity
                         && feedRoot.feedModel.viewMode !== "grid"
 
                     // Text-dense list rows use the same surface-only hover
@@ -660,7 +664,8 @@ OverlayWidget {
                     required property string feedAge
                     required property string feedUrl
                     required property string feedImageSource
-                    visible: index < feedRoot.visibleCapacity
+                    // index -1 is a removed row on its way out (the List delegate says why).
+                    visible: index >= 0 && index < feedRoot.visibleCapacity
                     width: (grid.width - grid.spacing * Math.max(0, grid.columns - 1))
                         / Math.max(1, grid.columns)
                     height: visible ? feedRoot.renderedGridCellHeight : 0.0
@@ -778,7 +783,7 @@ OverlayWidget {
                         feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.55)
                     // Only a card the active Grid view can show builds its artwork and text
                     // (the List delegate's contentAdmitted says why).
-                    readonly property bool contentAdmitted: index < feedRoot.visibleCapacity
+                    readonly property bool contentAdmitted: index >= 0 && index < feedRoot.visibleCapacity
                         && feedRoot.feedModel.viewMode === "grid"
 
                     HoverHandler {

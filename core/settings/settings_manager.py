@@ -1,5 +1,6 @@
 """Settings manager implementation for screensaver."""
 from typing import Any, Callable, Dict, List, Mapping, Optional
+from dataclasses import dataclass
 from copy import deepcopy
 import math
 import threading
@@ -72,6 +73,28 @@ _MANAGERS_BY_STORE: "weakref.WeakKeyDictionary[object, weakref.WeakSet[SettingsM
 _NO_EXPLICIT_DEFAULT = object()
 # Per store: (preset catalogue, ((input, canonical) Visualizer section, ...)) - see _normalize_visualizer_section_locked.
 _VISUALIZER_NORMALIZATION_MEMOS: "weakref.WeakKeyDictionary[object, tuple[Any, tuple]]" = weakref.WeakKeyDictionary()
+
+
+@dataclass(frozen=True)
+class PreparedVisualizerRuntimePresetState:
+    """A runtime preset write normalised off the GUI thread against one store revision.
+
+    ``SettingsManager.prepare_visualizer_runtime_preset_state`` builds it on any thread; the GUI commits it with
+    ``commit_prepared_visualizer_runtime_preset_state`` only while the store is still at ``revision`` (and the preset
+    catalogue unchanged), so the commit writes and publishes without normalising anything. Private: nothing else
+    holds these objects.
+    """
+
+    revision: Optional[int]           # None: a store without revisions, whose commit always refuses
+    catalogue: Any
+    config: Dict[str, Any]              # a private copy of the builder's section, for the caller to keep
+    section: Dict[str, Any]             # normalised as ``replace_visualizer_runtime_preset_state`` normalises it
+    stored_section: Dict[str, Any]      # its canonical (store-root) form
+    cache: Dict[str, Any]
+    published_section: Dict[str, Any]
+    published_cache: Dict[str, Any]
+    old_section: Any
+    old_cache: Any
 
 
 class SettingsManager(QObject):
@@ -635,8 +658,11 @@ class SettingsManager(QObject):
             )
             self._remember_canonical_visualizer_section_locked(((stored, canonical), (canonical, canonical)))
 
-    def _store_widgets_root_locked(self, value: Any) -> Dict[str, Any]:
+    def _store_widgets_root_locked(self, value: Any, *, canonical_visualizer_section: bool = False) -> Dict[str, Any]:
         """Persist the canonical widgets root under the current lock.
+
+        ``canonical_visualizer_section``: the caller's Visualizer section is already its own normalisation under the
+        current preset catalogue (a prepared runtime preset write), so it is stored as it is.
 
         The returned root is the caller's, but parts of it may be the store's own values (a derived Visualizer
         section shares the canonical one's; ``get_widgets_map_to_write`` shares everything below the sections):
@@ -644,7 +670,7 @@ class SettingsManager(QObject):
         """
         widgets_dict = dict(value) if isinstance(value, Mapping) else {}
         vis_section = widgets_dict.get("spotify_visualizer")
-        if isinstance(vis_section, Mapping):
+        if isinstance(vis_section, Mapping) and not canonical_visualizer_section:
             widgets_dict["spotify_visualizer"] = self._normalize_visualizer_section_locked(vis_section)
         from core.settings.monitor_routes import (
             BINDINGS_KEY, current_screen_identities, reconcile_monitor_bindings,
@@ -1317,27 +1343,7 @@ class SettingsManager(QObject):
         one store revision so a restart cannot observe half of the preset move.
         """
 
-        if not isinstance(visualizer_section, Mapping):
-            raise TypeError("visualizer_section must be a mapping")
-        if not isinstance(custom_presets, Mapping):
-            raise TypeError("custom_presets must be a mapping")
-
-        from core.settings.visualizer_presets import (
-            normalize_visualizer_custom_snapshot_cache,
-        )
-
-        normalized_section = normalize_visualizer_section_mapping(
-            dict(visualizer_section),
-            apply_preset_overlay=False,
-            resolve_preset_indices=False,
-        )
-        with self._lock:
-            stored_cache = self._settings.value('visualizer_custom_presets', {})
-        # Only snapshots that differ from the stored ones are normalized again.
-        normalized_cache = normalize_visualizer_custom_snapshot_cache(
-            custom_presets,
-            unchanged_from=stored_cache if isinstance(stored_cache, Mapping) else None,
-        )
+        normalized_section, normalized_cache = self._normalized_runtime_preset_state(visualizer_section, custom_presets)
 
         with self._lock:
             revision = self._store_state_revision()
@@ -1373,6 +1379,104 @@ class SettingsManager(QObject):
         logger.info(
             "[VIS_PRESETS] Persisted runtime visualizer child and Custom cache"
         )
+
+    def _normalized_runtime_preset_state(
+        self, visualizer_section: Mapping[str, Any], custom_presets: Mapping[str, Any],
+    ) -> tuple[Dict[str, Any], Dict[str, Any]]:
+        """The section and Custom cache a runtime preset write stores (any thread: reads take the lock)."""
+        if not isinstance(visualizer_section, Mapping):
+            raise TypeError("visualizer_section must be a mapping")
+        if not isinstance(custom_presets, Mapping):
+            raise TypeError("custom_presets must be a mapping")
+
+        from core.settings.visualizer_presets import (
+            normalize_visualizer_custom_snapshot_cache,
+        )
+
+        normalized_section = normalize_visualizer_section_mapping(
+            dict(visualizer_section),
+            apply_preset_overlay=False,
+            resolve_preset_indices=False,
+        )
+        with self._lock:
+            stored_cache = self._peek_locked('visualizer_custom_presets', {})
+        # Only snapshots that differ from the stored ones are normalized again.
+        normalized_cache = normalize_visualizer_custom_snapshot_cache(
+            custom_presets,
+            unchanged_from=stored_cache if isinstance(stored_cache, Mapping) else None,
+        )
+        return normalized_section, normalized_cache
+
+    def prepare_visualizer_runtime_preset_state(
+        self,
+        build: Callable[[Mapping[str, Any], Mapping[str, Any]], Optional[tuple[Mapping[str, Any], Mapping[str, Any]]]],
+    ) -> Optional[PreparedVisualizerRuntimePresetState]:
+        """Run a runtime preset write's whole cost off the GUI thread (orbit save, camera reset).
+
+        ``build(section, custom_presets)`` returns the (section, Custom cache) to store, or None to store nothing.
+        Reading both roots, the build, both normalisations and the copies the publication hands out cost 50-70 ms
+        on a real profile (the operator's 28 Nov orbit saves stalled the GUI 131-136 ms). Returns None when there is
+        nothing to store. Raises what the build or the normalisation raises.
+        """
+        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+
+        revision = self._store_state_revision()
+        catalogue = catalogue_state()
+        with self._lock:
+            # A write after ``revision`` moves the store on and the commit refuses this preparation, so these copies
+            # are of the state the commit replaces.
+            widgets = self._peek_locked('widgets', {})
+            old_section = deepcopy(widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None)
+            old_cache = deepcopy(self._peek_locked('visualizer_custom_presets', {}))
+        section = self.get("widgets.spotify_visualizer")
+        custom = self.get(VISUALIZER_CUSTOM_STORAGE_KEY, {})
+        if not isinstance(section, Mapping) or not isinstance(custom, Mapping):
+            return None
+        built = build(section, custom)
+        if built is None:
+            return None
+        config, cache = built
+        normalized_section, normalized_cache = self._normalized_runtime_preset_state(config, cache)
+        stored_section = normalize_visualizer_section_mapping(normalized_section, apply_preset_overlay=False)
+        return PreparedVisualizerRuntimePresetState(
+            revision=revision, catalogue=catalogue, config=deepcopy(dict(config)),
+            section=normalized_section, stored_section=stored_section, cache=normalized_cache,
+            published_section=deepcopy(normalized_section), published_cache=deepcopy(normalized_cache),
+            old_section=old_section, old_cache=old_cache,
+        )
+
+    def commit_prepared_visualizer_runtime_preset_state(self, prepared: PreparedVisualizerRuntimePresetState) -> bool:
+        """Store and publish a prepared runtime preset write; False (nothing written) when the store moved on.
+
+        The GUI side of ``prepare_visualizer_runtime_preset_state``: it normalises nothing, so it costs the write
+        and the change handlers. A store at another revision (or another preset catalogue) refuses it, and the
+        caller rebuilds the write against the current store (``replace_visualizer_runtime_preset_state``).
+        """
+        with self._lock:
+            if prepared.revision is None or self._store_state_revision() != prepared.revision:
+                return False
+            try:
+                if catalogue_state() != prepared.catalogue:
+                    return False
+            except Exception:
+                return False
+            raw_widgets = self._peek_locked('widgets', {})
+            widgets = dict(raw_widgets) if isinstance(raw_widgets, Mapping) else {}
+            widgets['spotify_visualizer'] = prepared.stored_section
+            self._store_widgets_root_locked(widgets, canonical_visualizer_section=True)
+            self._settings.setValue('visualizer_custom_presets', prepared.cache)
+            self._mark_visualizer_schema_current_locked()
+            self._invalidate_cache_for_key_locked('widgets.spotify_visualizer')
+            self._invalidate_cache_for_key_locked('visualizer_custom_presets')
+            self._settings.sync()
+            changed = self._store_changed_since(prepared.revision)
+
+        if changed:
+            self._publish_store_change('widgets.spotify_visualizer', prepared.published_section, prepared.old_section)
+            if prepared.old_cache != prepared.cache:
+                self._publish_store_change('visualizer_custom_presets', prepared.published_cache, prepared.old_cache)
+            logger.info("[VIS_PRESETS] Persisted prepared runtime visualizer child and Custom cache")
+        return True
 
     def _invalidate_cache_for_key_locked(self, key: str) -> None:
         """Invalidate cached values tied to *key* (and descendants)."""
