@@ -104,7 +104,7 @@ For Settings theme/backdrop ownership changes also inspect `Docs/Architecture/Se
 
 ## Build and test execution ownership
 
-An archive/documentation agent may run read-only audits and bounded relevant focused tests. **Never invoke frozen product compilation, Build Runner, Nuitka, installer packaging or trial builds:** the operator (locally) or the lead (GitHub workflows only) runs those costly gates and supplies reports/logs. Do not automatically request another four-chunk suite; provide only affected focused tests unless the operator chooses the expensive full gate. Instructions copied into Godzip Foundry RUN SCRIPT must be one line and semicolon-separated.
+In a GODZIP archive handoff, an archive/documentation agent may run read-only audits and bounded relevant focused tests. **Never invoke frozen product compilation, Build Runner, Nuitka, installer packaging or trial builds:** the operator (locally) or the lead (GitHub workflows only) runs those costly gates and supplies reports/logs. Do not automatically request another four-chunk suite; provide only affected focused tests unless the operator chooses the expensive full gate. Instructions copied into Godzip Foundry RUN SCRIPT must be one line and semicolon-separated. Worktree agents and the lead follow `Docs/Guardrails/Agent_Worktree_Rules.md` and the handbook instead.
 
 ## Test documentation
 
@@ -124,7 +124,7 @@ Capability dormancy includes import boundaries. Current docs must not teach comm
 
 ## Source-of-truth sweep boundaries
 
-A documentation/tool-only pass may read production source and existing evidence to verify contracts, but must not silently modify product runtime, settings, tests or frozen historical records. Route unresolved implementation/acceptance gaps to the appropriate active work owner; do not manufacture source truth or convert an unverified source inspection into operator acceptance. The supplied/latest GODZIP is the working-tree authority for handoff work. Significant slices ship as **full superseding GODZIPs** carrying the complete current replacement set; do not reconstruct the tree from GitHub and do not substitute a narrow patch/diff/manifest-only handoff.
+A documentation/tool-only pass may read production source and existing evidence to verify contracts, but must not silently modify product runtime, settings, tests or frozen historical records. Route unresolved implementation/acceptance gaps to the appropriate active work owner; do not manufacture source truth or convert an unverified source inspection into operator acceptance. In a GODZIP archive handoff, the supplied/latest GODZIP is the working-tree authority for handoff work (worktree agents and the lead work from their worktree and main checkout instead). Significant slices of a GODZIP handoff ship as **full superseding GODZIPs** carrying the complete current replacement set; do not reconstruct the tree from GitHub and do not substitute a narrow patch/diff/manifest-only handoff.
 
 ## Closure check
 
@@ -145,7 +145,7 @@ These requirements belong to this subsystem. They are not a second global guardr
 ### Operator build boundaries and source review discipline
 
 
-Agents **do not run frozen builds** (Build Runner, Nuitka, helper compilation, installers or trial builds). Expensive build execution is the operator's (locally) or the lead's (GitHub workflows only, never on this machine); frozen/physical acceptance is the operator's, who shares reports. Agents audit source and supplied results and may run only appropriate bounded focused non-build tests; do not call for the full chunked suite by default.
+Agents **do not run frozen builds** (Build Runner, Nuitka, helper compilation, installers or trial builds). Expensive build execution is the operator's (locally) or the lead's (GitHub workflows only, never on this machine); the lead verifies (frozen GitHub builds, real-product runs on Display 1, renders), and the operator gives only final sign-off. Agents audit source and supplied results and may run only appropriate bounded focused non-build tests; do not call for the full chunked suite by default.
 
 ## Read / scope discipline
 
@@ -158,7 +158,7 @@ exact source
 -> tests/evidence
 ```
 
-Preserve unrelated user work. Do not reset/checkout/clean/stash/revert merely to manufacture checkpoint equality.
+Preserve unrelated user work. In a GODZIP archive handoff, do not reset/checkout/clean/stash/revert merely to manufacture checkpoint equality. Worktree agents and the lead follow `Docs/Guardrails/Agent_Worktree_Rules.md` and the handbook instead: the lead commits and pushes every checkpoint.
 Historical evidence is not current owner map.
 
 When current source contradicts a durable product contract, do not silently rewrite the contract to match the bug.
@@ -166,9 +166,9 @@ Promote the missing behavior into `Current_Plan.md` unless explicit product inte
 
 ### Authoritative working tree / operator-run focused verification
 
-Work from the **current operator-provided working tree**, not a guessed older source or unrelated checkout. Heavy Lab/Evidence assets may intentionally live outside the local tree; their absence does not void contracts, permit rebuilding invented evidence, or authorize replacing operator-authored state. Do not reset, clean, push or mutate a separate live checkout to reconcile documentation. Distribution/packaging mechanics are a separate workflow and are NOT visual architecture or validation evidence.
+In a GODZIP archive handoff, work from the **current operator-provided working tree**, not a guessed older source or unrelated checkout. Heavy Lab/Evidence assets may intentionally live outside the local tree; their absence does not void contracts, permit rebuilding invented evidence, or authorize replacing operator-authored state. In that handoff, do not reset, clean, push or mutate a separate live checkout to reconcile documentation; worktree agents and the lead follow the worktree rules and the handbook, and the lead commits and pushes every checkpoint. Distribution/packaging mechanics are a separate workflow and are NOT visual architecture or validation evidence.
 
-Operator PowerShell tests use the **current tree's** `& '.\.venv\Scripts\python.exe'` (not the global `py -3.14`) and **never mutate environment variables**. The normal `tests/conftest.py` writes `APPDATA`/`LOCALAPPDATA` (and child processes get `QT_QPA_PLATFORM`) as accepted test isolation, not product flags (`Docs/TestSuite.md`); that is not permission to disable storage isolation or to add any product `SRPSS_*` environment read. For narrow self-contained tests, prefer `--noconftest -p tools.pytest_qt_noenv` where the test actually owns its settings/lifetimes. Never claim this opt-in fixture provides full production-QML coverage. Specify `encoding='utf-8'` when source-reading in Windows tests; do not let locale-specific cp1252 decoding mask the assertion under test. A green Qt-free source string search does not establish a native Qt Settings callback, persisted camera eye or finished render.
+In a GODZIP archive handoff, operator PowerShell tests use the **current tree's** `& '.\.venv\Scripts\python.exe'` (not the global `py -3.14`). There are no environment-variable flags or toggles (feature switches, A/B, exports into the operator's shell); setting a spawned child process's own environment for isolation or rendering (offscreen QPA, QT_QPA_FONTDIR, PYTHONDONTWRITEBYTECODE) is allowed. The normal `tests/conftest.py` writes `APPDATA`/`LOCALAPPDATA` (and child processes get `QT_QPA_PLATFORM`) as accepted test isolation, not product flags (`Docs/TestSuite.md`); that is not permission to disable storage isolation or to add any product `SRPSS_*` environment read. For narrow self-contained tests, prefer `--noconftest -p tools.pytest_qt_noenv` where the test actually owns its settings/lifetimes. Never claim this opt-in fixture provides full production-QML coverage. Specify `encoding='utf-8'` when source-reading in Windows tests; do not let locale-specific cp1252 decoding mask the assertion under test. A green Qt-free source string search does not establish a native Qt Settings callback, persisted camera eye or finished render.
 
 
 ### Expected behavior record ownership
