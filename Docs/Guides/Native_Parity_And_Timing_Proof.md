@@ -136,10 +136,16 @@ L, response tools, timing parity) applies to it.
 - Registration (offering it on Vulkan) waits for both.
 
 **An optimisation of a landed port.**
+- **Hashes only, the minimum that is accurate** (operator, 28 Nov: "when we do optimization later on for all the modes
+  make sure we do the hashed check and the absolute minimum that provides accuracy, the runs now are useful for ports
+  but we cannot do this ridiculous of a nothing every optimization pass later"). The long Python-drawn runs belong to
+  ports only. An optimisation never redraws Python references, never runs the full-path replay, and reruns only the
+  layers its change touches (below). Each layer compares native before against native after by stored digests.
 - **No coverage sampling:** P hashes every frame of all three takes.
 - **Native before against native after, per backend.** There is no Python render and no tolerance: any hash change
   fails, and byte identity is the acceptance.
-- **L** reruns if the change touches the simulation, settings or packing. A logic change also needs Bubble's BTF
+- **L** reruns if the change touches the simulation, settings or packing, as native before against native after (record,
+  settings and block digests per frame; no Python renderer). A logic change also needs Bubble's BTF
   section 24 lock, or the mode's equivalent, plus its response tools.
 - **T** reruns whenever the change touches the render thread, uploads, synchronisation, threads or scheduling.
 - **C** shows the gain.
