@@ -229,6 +229,8 @@ def compare_p(stored: dict, hashes: list[str]) -> dict:
                   first_differing_frame=differing[0] if differing else None)
     result["pass"] = (len(outside) <= FLOOR_MARGIN * floor and len(old) == len(new)
                       and any(h != ZERO for h in new))
+    # A floor whose margin covers every frame cannot fail: such a run is no judge (Vulkan's byte identity is).
+    result["vacuous"] = FLOOR_MARGIN * floor >= len(old)
     return result
 
 

@@ -87,6 +87,10 @@ def test_an_opengl_multisampled_run_is_judged_against_twice_its_two_run_floor():
     after[10], after[20] = rs.digest("noise", "10"), rs.digest("noise", "20")
     result = rs.compare_p(stored, after)
     assert result["pass"] and result["floor_frames"] == 1 and result["outside_floor"] == 2 and result["allowed"] == 2
+    assert not result["vacuous"]
+    # A floor whose margin covers every frame cannot fail, and says so.
+    noisy = {"hashes": "".join(hashes), "repeat": "".join(_column(40, "q"))}
+    assert rs.compare_p(noisy, _column(40, "z"))["vacuous"]
     # Control: a third frame outside both stored runs passes the margin.
     after[30] = rs.digest("noise", "30")
     result = rs.compare_p(stored, after)

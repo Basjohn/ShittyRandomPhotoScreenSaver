@@ -1813,7 +1813,8 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                          if action == "capture" else
                          f"{r.get('rule')}: first differing frame {r.get('first_differing_frame')}, "
                          f"{r.get('differing_frames')} differing"
-                         + (f", {r['outside_floor']} outside the floor (allowed {r['allowed']})"
+                         + (f", {r['outside_floor']} outside the floor (allowed {r['allowed']}"
+                            + ("; the floor covers every frame: no judge" if r.get("vacuous") else "") + ")"
                             if "outside_floor" in r else "")
                          + f": {'PASS' if r.get('pass') else 'FAIL'}"), flush=True)
             if entry["P"]["errors"]:
