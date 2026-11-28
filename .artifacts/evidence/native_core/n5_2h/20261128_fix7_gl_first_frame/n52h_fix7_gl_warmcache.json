@@ -1,0 +1,945 @@
+{
+ "schema": 1,
+ "name": "n52h_fix7_gl_warmcache",
+ "commit": "6325396de",
+ "created": "2026-11-28T18:32:34",
+ "updated": "2026-11-28T18:35:21",
+ "backend": null,
+ "clip": "anything_mixed2.jsonl",
+ "wallpaper": "D:\\Temp\\Scratch\\SRPSS\\wallpaper_usu",
+ "load": null,
+ "controls": {
+  "2160p": {
+   "size": "3840x2160",
+   "renderer": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+   "commit": "6325396de",
+   "control_gpu_quiet_ms": null,
+   "control_gpu_min_ms": null,
+   "control_gpu_max_ms": null,
+   "admitted": null,
+   "controls": null,
+   "cpu_others_median": null,
+   "gpu_clock_mhz_median": null
+  }
+ },
+ "rows": {
+  "transition/glass_shatter/2160p/idle": {
+   "key": "transition/glass_shatter/2160p/idle",
+   "kind": "transition",
+   "id": "glass_shatter",
+   "label": "Glass Shatter",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a753cf2202b0e8cde\\.artifacts\\evidence\\performance\\preflip_pack\\20261128_n52h_fix7_gl_warmcache_session_2160p_idle",
+   "measured_in_s": 151.2,
+   "conditions_before": {
+    "captured_at": "2026-11-28T18:32:46",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1870.2
+     },
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "cpu_core_pct": 391.4
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 39500,
+      "name": "Taskmgr.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 11.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "gpu_pct": 58.12
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "gpu_pct": 3.86
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.13
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 63.0,
+     "clocks_gr_mhz": 2775.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 59.64,
+     "power_w": 205.88,
+     "memory_used_mb": 10357.0,
+     "throttle_reasons": "0x0000000000000400"
+    },
+    "gpu_clock_mhz": 2775.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 34.1,
+    "cpu_others_max": 46.8,
+    "cpu_system_median": 34.5,
+    "cpu_system_max": 47.2,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2775.0,
+    "gpu_temp_c_median": 59.7,
+    "gpu_temp_c_max": 61.9,
+    "gpu_util_median": 66.0,
+    "gpu_util_max": 87.0,
+    "memory_used_median": 55.8,
+    "memory_used_max": 57.0
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.5,
+    "render_median_ms": 0.94,
+    "render_p90_ms": 1.19,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.57,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 87.0,
+    "gpu_pct": 9.12,
+    "gpu_ms_per_frame": 0.554,
+    "rss_mb": 956.7,
+    "private_mb": 1934.5,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.99,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1313,
+    "run_id": 2,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.57,
+     "max": 17.6,
+     "count": 1313
+    },
+    "first_frame_ms": 14.28,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "6325396de",
+   "backend": null
+  },
+  "transition/exploding_tiles/2160p/idle": {
+   "key": "transition/exploding_tiles/2160p/idle",
+   "kind": "transition",
+   "id": "exploding_tiles",
+   "label": "Exploding Tiles",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a753cf2202b0e8cde\\.artifacts\\evidence\\performance\\preflip_pack\\20261128_n52h_fix7_gl_warmcache_session_2160p_idle",
+   "measured_in_s": 151.2,
+   "conditions_before": {
+    "captured_at": "2026-11-28T18:32:46",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1870.2
+     },
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "cpu_core_pct": 391.4
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 39500,
+      "name": "Taskmgr.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 11.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "gpu_pct": 58.12
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "gpu_pct": 3.86
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.13
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 63.0,
+     "clocks_gr_mhz": 2775.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 59.64,
+     "power_w": 205.88,
+     "memory_used_mb": 10357.0,
+     "throttle_reasons": "0x0000000000000400"
+    },
+    "gpu_clock_mhz": 2775.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 34.1,
+    "cpu_others_max": 46.8,
+    "cpu_system_median": 34.5,
+    "cpu_system_max": 47.2,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2775.0,
+    "gpu_temp_c_median": 59.7,
+    "gpu_temp_c_max": 61.9,
+    "gpu_util_median": 66.0,
+    "gpu_util_max": 87.0,
+    "memory_used_median": 55.8,
+    "memory_used_max": 57.0
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 163.8,
+    "render_median_ms": 0.98,
+    "render_p90_ms": 1.3,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.56,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 105.1,
+    "gpu_pct": 9.71,
+    "gpu_ms_per_frame": 0.593,
+    "rss_mb": 991.2,
+    "private_mb": 2014.3,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.96,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1301,
+    "run_id": 3,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.56,
+     "max": 22.39,
+     "count": 1301
+    },
+    "first_frame_ms": 17.83,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "6325396de",
+   "backend": null
+  },
+  "transition/pixel_accretion/2160p/idle": {
+   "key": "transition/pixel_accretion/2160p/idle",
+   "kind": "transition",
+   "id": "pixel_accretion",
+   "label": "Directional Pixel Accretion",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a753cf2202b0e8cde\\.artifacts\\evidence\\performance\\preflip_pack\\20261128_n52h_fix7_gl_warmcache_session_2160p_idle",
+   "measured_in_s": 151.2,
+   "conditions_before": {
+    "captured_at": "2026-11-28T18:32:46",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1870.2
+     },
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "cpu_core_pct": 391.4
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 39500,
+      "name": "Taskmgr.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 11.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "gpu_pct": 58.12
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "gpu_pct": 3.86
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.13
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 63.0,
+     "clocks_gr_mhz": 2775.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 59.64,
+     "power_w": 205.88,
+     "memory_used_mb": 10357.0,
+     "throttle_reasons": "0x0000000000000400"
+    },
+    "gpu_clock_mhz": 2775.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 34.1,
+    "cpu_others_max": 46.8,
+    "cpu_system_median": 34.5,
+    "cpu_system_max": 47.2,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2775.0,
+    "gpu_temp_c_median": 59.7,
+    "gpu_temp_c_max": 61.9,
+    "gpu_util_median": 66.0,
+    "gpu_util_max": 87.0,
+    "memory_used_median": 55.8,
+    "memory_used_max": 57.0
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 162.8,
+    "render_median_ms": 1.03,
+    "render_p90_ms": 1.38,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.7,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 92.6,
+    "gpu_pct": 8.71,
+    "gpu_ms_per_frame": 0.535,
+    "rss_mb": 974.2,
+    "private_mb": 2033.2,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 8.78,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1428,
+    "run_id": 4,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.7,
+     "max": 19.01,
+     "count": 1428
+    },
+    "first_frame_ms": 9.47,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "6325396de",
+   "backend": null
+  },
+  "transition/edge_bloom/2160p/idle": {
+   "key": "transition/edge_bloom/2160p/idle",
+   "kind": "transition",
+   "id": "edge_bloom",
+   "label": "Edge Bloom Reveal",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a753cf2202b0e8cde\\.artifacts\\evidence\\performance\\preflip_pack\\20261128_n52h_fix7_gl_warmcache_session_2160p_idle",
+   "measured_in_s": 151.2,
+   "conditions_before": {
+    "captured_at": "2026-11-28T18:32:46",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1870.2
+     },
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "cpu_core_pct": 391.4
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 39500,
+      "name": "Taskmgr.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 11.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "gpu_pct": 58.12
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "gpu_pct": 3.86
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.13
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 63.0,
+     "clocks_gr_mhz": 2775.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 59.64,
+     "power_w": 205.88,
+     "memory_used_mb": 10357.0,
+     "throttle_reasons": "0x0000000000000400"
+    },
+    "gpu_clock_mhz": 2775.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 34.1,
+    "cpu_others_max": 46.8,
+    "cpu_system_median": 34.5,
+    "cpu_system_max": 47.2,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2775.0,
+    "gpu_temp_c_median": 59.7,
+    "gpu_temp_c_max": 61.9,
+    "gpu_util_median": 66.0,
+    "gpu_util_max": 87.0,
+    "memory_used_median": 55.8,
+    "memory_used_max": 57.0
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.0,
+    "render_median_ms": 0.99,
+    "render_p90_ms": 1.42,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.64,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.1,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 84.55,
+    "gpu_pct": 4.79,
+    "gpu_ms_per_frame": 0.292,
+    "rss_mb": 997.1,
+    "private_mb": 1356.65,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 4.97,
+    "late_frames": 1,
+    "hitches": 0,
+    "frames": 812,
+    "run_id": 5,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.64,
+     "max": 26.9,
+     "count": 812
+    },
+    "first_frame_ms": 13.75,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "6325396de",
+   "backend": null
+  },
+  "transition/liquid_lens/2160p/idle": {
+   "key": "transition/liquid_lens/2160p/idle",
+   "kind": "transition",
+   "id": "liquid_lens",
+   "label": "Liquid Lens",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a753cf2202b0e8cde\\.artifacts\\evidence\\performance\\preflip_pack\\20261128_n52h_fix7_gl_warmcache_session_2160p_idle",
+   "measured_in_s": 151.2,
+   "conditions_before": {
+    "captured_at": "2026-11-28T18:32:46",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1870.2
+     },
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "cpu_core_pct": 391.4
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 39500,
+      "name": "Taskmgr.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 11.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "gpu_pct": 58.12
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "gpu_pct": 3.86
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.13
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 63.0,
+     "clocks_gr_mhz": 2775.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 59.64,
+     "power_w": 205.88,
+     "memory_used_mb": 10357.0,
+     "throttle_reasons": "0x0000000000000400"
+    },
+    "gpu_clock_mhz": 2775.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 34.1,
+    "cpu_others_max": 46.8,
+    "cpu_system_median": 34.5,
+    "cpu_system_max": 47.2,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2775.0,
+    "gpu_temp_c_median": 59.7,
+    "gpu_temp_c_max": 61.9,
+    "gpu_util_median": 66.0,
+    "gpu_util_max": 87.0,
+    "memory_used_median": 55.8,
+    "memory_used_max": 57.0
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.3,
+    "render_median_ms": 0.88,
+    "render_p90_ms": 1.16,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.51,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 77.65,
+    "gpu_pct": 4.33,
+    "gpu_ms_per_frame": 0.264,
+    "rss_mb": 1000.2,
+    "private_mb": 1280.8,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.99,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1311,
+    "run_id": 6,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.51,
+     "max": 17.58,
+     "count": 1311
+    },
+    "first_frame_ms": 9.94,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "6325396de",
+   "backend": null
+  },
+  "transition/crumble/2160p/idle": {
+   "key": "transition/crumble/2160p/idle",
+   "kind": "transition",
+   "id": "crumble",
+   "label": "Crumble",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a753cf2202b0e8cde\\.artifacts\\evidence\\performance\\preflip_pack\\20261128_n52h_fix7_gl_warmcache_session_2160p_idle",
+   "measured_in_s": 151.2,
+   "conditions_before": {
+    "captured_at": "2026-11-28T18:32:46",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1870.2
+     },
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "cpu_core_pct": 391.4
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 39500,
+      "name": "Taskmgr.exe",
+      "cpu_core_pct": 13.4
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 11.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 40664,
+      "name": "enshrouded.exe",
+      "gpu_pct": 58.12
+     },
+     {
+      "pid": 27384,
+      "name": "firefox.exe",
+      "gpu_pct": 3.86
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.13
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 63.0,
+     "clocks_gr_mhz": 2775.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 59.64,
+     "power_w": 205.88,
+     "memory_used_mb": 10357.0,
+     "throttle_reasons": "0x0000000000000400"
+    },
+    "gpu_clock_mhz": 2775.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 34.1,
+    "cpu_others_max": 46.8,
+    "cpu_system_median": 34.5,
+    "cpu_system_max": 47.2,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2775.0,
+    "gpu_temp_c_median": 59.7,
+    "gpu_temp_c_max": 61.9,
+    "gpu_util_median": 66.0,
+    "gpu_util_max": 87.0,
+    "memory_used_median": 55.8,
+    "memory_used_max": 57.0
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.3,
+    "render_median_ms": 0.87,
+    "render_p90_ms": 1.16,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.55,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 82.7,
+    "gpu_pct": 8.58,
+    "gpu_ms_per_frame": 0.522,
+    "rss_mb": 997.4,
+    "private_mb": 2002.7,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 11.93,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1958,
+    "run_id": 7,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.55,
+     "max": 18.07,
+     "count": 1958
+    },
+    "first_frame_ms": 10.19,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "6325396de",
+   "backend": null
+  }
+ },
+ "settings": {
+  "viz_seconds": 45.0,
+  "transition_seconds": 75.0,
+  "transition_interval_s": 8,
+  "session_transitions": [
+   "exploding_tiles",
+   "volumetric_dissolve",
+   "disintegrate",
+   "jigsaw",
+   "crossfade"
+  ]
+ }
+}

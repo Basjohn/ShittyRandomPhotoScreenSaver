@@ -1,0 +1,9 @@
+18:33:02.311 run   1 Crossfade
+18:33:19.462 run   2 Glass Shatter
+18:33:35.573 run   3 Exploding Tiles
+18:33:49.687 run   4 Directional Pixel Accretion
+18:34:05.783 run   5 Edge Bloom Reveal
+18:34:21.685 run   6 Liquid Lens
+18:34:37.746 run   7 Crumble
+18:34:53.726 run   8 Glass Shatter
+18:35:09.674 run   9 Exploding Tiles
