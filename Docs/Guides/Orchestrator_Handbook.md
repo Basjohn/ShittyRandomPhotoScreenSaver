@@ -100,6 +100,40 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
    trim the copied evidence to what the report cites,
    delete the landed boxes from the plan, write what the audit left open as new boxes, push.
 
+### 3a. The lead's gates (operator, 29 Nov: "you are the orchestrator"; I cannot always catch this)
+
+The rules in 7a already said most of this. The failures came from not applying them at the moment of dispatch:
+- 28 Nov: "the fast hashes cover L" was asserted unchecked, and EB's L runs re-drew Python for 3.9 h.
+- EB's port: five agents, with reruns after each C++ change.
+- 29 Nov: N5.5's first port box had no proof economy.
+- 29 Nov: the proof-economy rule, as first written, could push agents toward debt.
+- 29 Nov: the baseline capture was briefed with no size and no thought for its later use. It ran 1 h 40, a third of
+  it OpenGL runs that could not judge anything, and every compare would have cost the same again.
+- 29 Nov: the lead let that run continue because it "was nearly done".
+- The restricted-tool test was carried as open through two summaries and never done.
+
+The operator caught five of these. Prose rules did not hold, so these are gates with an output someone can see:
+
+1. **Pre-dispatch gate, written into the plan box before the brief goes.** Five answers, one line each: what runs,
+   how many and for how many minutes; how the output is used later and what each use costs; which runs cannot judge
+   anything (cut them); what the cheapest everyday check is (make it the default, with the full set once per pass);
+   whether any limit bends the design toward debt. A box without these lines is not ready to dispatch. A one-hour
+   defect box needs only the first line.
+2. **Guards in the tool, not in the brief** (mistake-proofing). A long-running tool prints its runs and estimated
+   minutes before it starts. Over about 10 minutes, it refuses without an explicit `--full` and prints the scoped
+   command. It refuses a run that cannot judge. Practitioner guidance on agent cost agrees: gate before the run;
+   a report afterwards is no control.
+3. **Stop-loss at every notice.** Each agent notice or operator message asks of every running job: is its remaining
+   output still needed? If not, stop it now. A finished fraction is no reason to continue, and stopping never waits
+   for a run to end.
+4. **Check before asserting.** A claim about what a tool or a proof covers (the hashes, a cache, a guard) is read
+   from the tool's help or source before it goes into a plan, a brief or a reply. "I believe" is said as such.
+5. **Open items either get done or get closed.** A lead "open" line that survives one summary gets a box or a ruling
+   ("not pursued", and why). It is never carried a second time.
+6. **Pre-mortem line in each brief:** "the likeliest waste here is ...", with the guard against it. Specification
+   gaps cause most multi-agent failures, and they need structural fixes, not more prompt text (Cemri et al., "Why Do
+   Multi-Agent LLM Systems Fail?", MAST, 2025).
+
 ## 4. Audit checklist (every merge; an audit agent only where the risk pays)
 
 An audit agent is scaled to risk: core, lifecycle and concurrency changes get one; small slices are batched into
@@ -251,8 +285,8 @@ defaults, the installer script) are committed and pushed at once, silently.
   a 500k cap reads about 80 % more per turn to save under 10 %, and quality falls with input length (Chroma "Context
   Rot", 2025; arXiv 2510.05381). So: one brief is one box or one defect with its stop point; an agent that has
   compacted twice is retired at its next stop and a fresh successor starts from its journal; long proof sweeps stay
-  on the cheap slot. Open: test whether an agent definition restricted to Read/Edit/Write/Bash/Grep/Glob drops the
-  58k prefix (definitions load at session start, so at the next session); adopt it only if the measured prefix falls.
+  on the cheap slot. A restricted-tool agent definition (to drop the 58k prefix) was
+  not pursued (operator, 29 Nov: no experiments that would be a waste).
 - **Mechanical proof sweeps go to the cheap slot** (lead, 27 Nov). Once a box's design, root cause and fix are done
   and one take of its proof has passed, running the named commands over the remaining takes, keys and APIs and
   collecting the figures is mechanical. Hand it, with the branch and journal, to Sonnet 5.5 Medium or Haiku 5.5
