@@ -2,6 +2,12 @@
 
 started 2026-11-28. Newest first.
 
+- 28 Nov (af548, 4): turned1 drew zoomed 1.5x: extruded_bubble_values.card_geometry took framed_aperture_scale of the
+  physical viewport extent; the Python renderer uses the oriented frame's (logical extent). Fixed (Python, no C++),
+  test over quarters 0-3 with a mutated-module control. turned1 106.9M px max 201 -> 6.08M px max 38 (speckle class),
+  eye check clean. Lead scope change: turned cards are a look-over only, no parity chasing. odd 5.61M max 39, odd +
+  lens shift 5.31M max 33 (speckle class). Harness committed (placements, --placement, native_stream_cost.py).
+
 - 28 Nov (af548, 3): the turned rerun was still refused: a second drop, _ModeContent.shown_card in
   rendering/quick/visualizer/native_route.py also kept MODE_CARD_KEYS only. Fixed the same way (Python, no C++), route
   test in test_native_devcurve.py over quarters 0-3, negative control seen failing (1-3).

@@ -290,3 +290,60 @@ def test_control_a_glass_pass_sampling_the_live_scene_is_still_refused(qt_app):
         return {**program, "passes": passes}, values
     with pytest.raises(ValueError, match="reads 'scene' between its transparency target's first pass"):
         _admit(_core(), live)
+
+
+def _oriented_aperture(presentation) -> float:
+    """The aperture the Python renderer draws with: ``framed_aperture_scale`` of ``orient_visualizer_scene_frame``'s
+    presentation (``ExtrudedBubbleRenderer.render``)."""
+    from dataclasses import dataclass
+
+    from rendering.quick.scene3d.frame import orient_visualizer_scene_frame
+    from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
+
+    @dataclass(frozen=True)
+    class Snapshot:
+        presentation: object
+
+    @dataclass(frozen=True)
+    class Frame:
+        snapshot: Snapshot
+        viewport: tuple
+        logical_size: tuple
+        matrix_values: tuple
+        content_rotation_quarters: int
+        oriented_logical_size: tuple
+        logical_content_rect: tuple
+        scene_output_rotation: int = 0
+        scene_output_viewport: tuple | None = None
+
+    from rendering.native.spectrum import _ortho_item_matrix
+
+    quarters = presentation.content_rotation_quarters
+    size = tuple(presentation.outer_rect[2:])
+    oriented = size[::-1] if quarters & 1 else size
+    frame = Frame(Snapshot(presentation), (0, 0, 2880, 1620), size,
+                  _ortho_item_matrix(WINDOW, tuple(presentation.outer_rect[:2]), single=True), quarters, oriented,
+                  (0.0, 0.0, *oriented))
+    return framed_aperture_scale(orient_visualizer_scene_frame(frame).snapshot.presentation)
+
+
+@pytest.mark.parametrize("quarters", (0, 1, 2, 3))
+def test_a_turned_cards_aperture_is_the_python_renderers_oriented_one(quarters):
+    """N5.6 turned-card run (28 Nov): the native settings took the framed aperture of the physical viewport extent,
+    the Python renderer of the oriented frame's (the logical extent); under an odd quarter turn the native scene drew
+    zoomed by the card's aspect. Negative control: the physical extent's aperture differs at odd quarters."""
+    from rendering.native import extruded_bubble_values as values
+    from tests._visualizer_presentation import resolve_presentation
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+
+    presentation = resolve_presentation(
+        policy=get_visualizer_presentation_policy("extruded_bubble"), display_size=WINDOW,
+        viewport_extent=(422.0, 282.0), outer_origin=(30.0, 30.0), dpr=1.5, border_width=4.0, content_inset=3.0,
+        content_rotation_quarters=quarters)
+    assert presentation.content_rotation_quarters == quarters
+    expected = _oriented_aperture(presentation)
+    assert values.card_geometry(presentation)["aperture"] == pytest.approx(expected, rel=1e-12)
+    control = _mutated(values, ("    if presentation.content_rotation_quarters & 1:\n",
+                                "    if False:\n"))
+    physical = control.card_geometry(presentation)["aperture"]
+    assert (physical == pytest.approx(expected, rel=1e-12)) == (not quarters & 1)

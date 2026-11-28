@@ -228,11 +228,18 @@ def card_geometry(presentation: Any) -> dict:
     """What the card decides of the frame: the oriented content's device pixels, the framed aperture, the scene
     target's bucketed allocation and the shafts' half resolution (``render``'s ``item_pixel_rect``,
     ``framed_aperture_scale``, ``SceneTarget.allocation``, ``_ShaftTargets.size``)."""
+    from dataclasses import replace
+
     from rendering.quick.scene3d.target import _bucket
     from rendering.quick.visualizer.native_route import waveform_card_size
     from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
 
     width, height = waveform_card_size(presentation)
+    # The aperture of the frame the Python renderer draws in (``orient_visualizer_scene_frame``: the logical viewport
+    # extent, unturned). The physical extent under an odd quarter turn zoomed the native scene by the card's aspect.
+    if presentation.content_rotation_quarters & 1:
+        presentation = replace(presentation, viewport_extent=presentation.logical_viewport_extent,
+                               content_rotation_quarters=0)
     return {"size": (width, height), "aperture": framed_aperture_scale(presentation),
             "allocation": (_bucket(width), _bucket(height)), "shafts": (max(1, width // 2), max(1, height // 2))}
 
