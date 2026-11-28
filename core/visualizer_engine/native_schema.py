@@ -50,6 +50,7 @@ _RUNTIME_SCHEMA_MODULES: dict[str, str] = {
     "bubble": "core.visualizer_engine.bubble_native_schema",
     "oscilloscope": "core.visualizer_engine.oscilloscope_native_schema",
     "waveform_ribbon": "core.visualizer_engine.waveform_native_schema",
+    "extruded_bubble": "core.visualizer_engine.extruded_bubble_native_schema",
 }
 
 PayloadKind = Literal["codec", "native"]
@@ -252,6 +253,11 @@ class NativeSchema:
     @property
     def schema_id(self) -> int:
         return native_schema_id(self.mode_code, self.version)
+
+    def encode_drawn(self, snapshot: Any) -> bytes:
+        """The record of a drawn snapshot (``logical`` and ``presentation``): its logical frame's, unless the mode's
+        record is seen through the card (Extruded Bubble's camera pose)."""
+        return self.encode(snapshot.logical)
 
 
 _schemas: dict[int, NativeSchema] | None = None

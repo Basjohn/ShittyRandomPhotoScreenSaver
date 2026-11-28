@@ -766,9 +766,23 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
             transition_session, began=began, state_path=out / "transition_session.json")
         session_driver.install()
     atexit.register(lambda: (out / "phases.json").write_text(json.dumps(phases._summary(), indent=1), encoding="utf-8"))
+    atexit.register(_write_native_live, out)
     import runpy
     with stack:
         runpy.run_path(str(ROOT / "main_dashboard.py"), run_name="__main__")
+
+
+def _write_native_live(out: Path) -> None:
+    """At the runner's exit: the native core's process-wide counters (``composite_live``: compute dispatches, skipped
+    entries, the ABI 46 ``compute_geometry_holds``), when the run loaded the core (the native route); nothing else."""
+    try:
+        from rendering.quick.bootstrap import native_core
+
+        core = native_core()
+        if core is not None:
+            (out / "native_live.json").write_text(json.dumps(core.composite_live(), indent=1), encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001 - a report extra, never the run's verdict
+        (out / "native_live_error.txt").write_text(repr(exc), encoding="utf-8")
 
 
 # -- parent: profile, load, guard, report -------------------------------------------------------------------------

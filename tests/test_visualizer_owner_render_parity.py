@@ -280,6 +280,14 @@ def test_judging_never_holds_the_owners_frame_loop_past_its_wall_clock_deadline(
         pytest.skip("the native core is not built in this checkout")
     core = native.load(module_dir)
     mode = "spectrum"
+    # The switch must leave the native route (the route unbinding is how a completed switch shows here): a partner the
+    # core does not draw. Spectrum's own partner, Extruded Bubble, became native at N5.6 and kept the route bound.
+    from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
+
+    python_only = sorted(set(PARTNER.values()) - NATIVE_MODE_IDS)
+    if not python_only:
+        pytest.skip("every partner mode is drawn by the native core: no switch leaves the route")
+    monkeypatch.setitem(PARTNER, mode, python_only[0])
     frames = evidence.shipped_clip(5.5).frames
     script = parity.parity_script(frames, mode)
     settings = parity.section_settings(mode, "a")

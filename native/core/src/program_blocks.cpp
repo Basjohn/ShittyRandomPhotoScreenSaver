@@ -141,6 +141,8 @@ BlockLayout BlockLayout::reflect(const QShader &shader, const QByteArray &blockN
                 }
                 member.strideInferred = member.stride > 0;
             }
+            if (!layout.m_index.contains(member.name))
+                layout.m_index.insert(member.name, int(layout.m_members.size()));
             layout.m_members.append(member);
         }
         break;
@@ -150,11 +152,8 @@ BlockLayout BlockLayout::reflect(const QShader &shader, const QByteArray &blockN
 
 const BlockMember *BlockLayout::member(const QByteArray &name) const
 {
-    for (const BlockMember &member : m_members) {
-        if (member.name == name)
-            return &member;
-    }
-    return nullptr;
+    const int index = memberIndex(name);
+    return index >= 0 ? &m_members.at(index) : nullptr;
 }
 
 QJsonObject BlockLayout::toJson() const
@@ -181,10 +180,9 @@ BlockValues::BlockValues(const BlockLayout &layout)
 bool BlockValues::set(const QByteArray &name, const double *values, int count, QString *error)
 {
     const QList<BlockMember> &members = m_layout.members();
-    for (int index = 0; index < members.size(); ++index) {
+    const int index = m_layout.memberIndex(name);
+    if (index >= 0) {
         const BlockMember &member = members.at(index);
-        if (member.name != name)
-            continue;
         const int components = member.components();
         if (components == 0) {
             *error = QStringLiteral("'%1' is not a packable member of %2")
@@ -245,21 +243,39 @@ bool BlockValues::set(const QByteArray &name, const double *values, int count, Q
     return false;
 }
 
+bool settingNumber(const QJsonValue &value, double *out)
+{
+    if (value.isDouble()) {
+        *out = value.toDouble();
+        return true;
+    }
+    if (value.isBool()) {
+        *out = value.toBool() ? 1.0 : 0.0;
+        return true;
+    }
+    if (value.isString() && value.toString() == QLatin1String("-0")) {
+        *out = -0.0;
+        return true;
+    }
+    return false;
+}
+
 bool BlockValues::setJson(const QJsonObject &values, QString *error)
 {
     BlockValues staged = *this;
     for (auto it = values.begin(); it != values.end(); ++it) {
         QList<double> numbers;
-        if (it.value().isDouble() || it.value().isBool()) {
-            numbers.append(it.value().isBool() ? (it.value().toBool() ? 1.0 : 0.0) : it.value().toDouble());
+        double number = 0.0;
+        if (settingNumber(it.value(), &number)) {
+            numbers.append(number);
         } else if (it.value().isArray()) {
             for (const QJsonValue &item : it.value().toArray()) {
-                if (!item.isDouble() && !item.isBool()) {
+                // A boolean inside a list is 0 or 1, as a boolean scalar is (audit 14 Nov, L2).
+                if (!settingNumber(item, &number)) {
                     *error = QStringLiteral("'%1' holds a value that is not a number").arg(it.key());
                     return false;
                 }
-                // A boolean inside a list is 0 or 1, as a boolean scalar is (audit 14 Nov, L2).
-                numbers.append(item.isBool() ? (item.toBool() ? 1.0 : 0.0) : item.toDouble());
+                numbers.append(number);
             }
         } else {
             *error = QStringLiteral("'%1' is not a number or a list of numbers").arg(it.key());
