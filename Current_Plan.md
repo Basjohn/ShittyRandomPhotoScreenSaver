@@ -73,6 +73,9 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
+  - **Now running (28 Nov, afternoon):** Sonnet `afdd41cbae2c31521` resumed (N5.6 references redrawn and P on the
+    aae4c branch); Haiku High `a100d59dfcbb52c00` cheap slot (N5.6 15-run L set on the aae4c branch); lead runs fix 7's
+    native capture tests in `a753c`'s worktree with the c9b9f0a6 module. Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
     `.claude/worktrees/agent-a7a8666a093ef7d48`, branch `worktree-agent-a7a8666a093ef7d48`, journal
     `<worktree>/.artifacts/handover/JOURNAL.md`, evidence `<worktree>/.artifacts/evidence/native_core/n5_6/`. Stops at
@@ -308,6 +311,16 @@ Continue the native sequence below with the repaired timing receipts. The report
       most 8 ms on the GUI thread with bytecode cached (split what is not); Jigsaw's `build_jigsaw_geometry` off the GUI
       thread or into small units if the product path runs it there. Guard: a fresh-process test importing every
       transition module never loads `OpenGL`, with its control. Then the D1 hitch rows retaken.
+      Done 28 Nov (a753c, branch `worktree-agent-a753cf2202b0e8cde` at `c546fd6e3`, pushed, contains aeba3, a528d
+      and a37b0; **no C++ since c9b9f0a6**, so no build): lazy PyOpenGL `57408bd8c` with fresh-process guard, portable
+      conversion 12 -> 4 ms `90cb72cd7`, Jigsaw COMPUTE pieces test `8da337cf1`, `warm_modules` units `a2394c0ef`,
+      lazy programs one piece per unit `877f857ac` (116 texts byte-identical). Largest warm unit per transition was
+      100-122 ms (the `scene3d.stream` import), now <= 6.1 ms for all 28. Evidence
+      `<worktree>/.artifacts/evidence/native_core/n5_2h/20261128_fix7_warm_units/`.
+      - [ ] Native capture tests with the module (lead; 18 failed + 8 errors in the worktree were all
+        `NativeCoreUnavailable`).
+      - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
+        kept out of the strict warm-unit test); run starts ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
     - [ ] The audit's lows below (**Sonnet Medium `a528d802aa63fd169`**, own worktree, merges aeba3's), minus the PhotoEnvironment box (Backlog), plus the two side defects:
       the owner exit probe's lifecycle barrier timeout (one QuickDisplayRuntime still live, probably the probe's own
       global), and the backdrop and Visualizer taking the core on an unhosted window (no window check; they draw
