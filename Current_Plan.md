@@ -1168,6 +1168,17 @@ the feature (D3D11 is not stated).
   suspicions `Docs/Future_Work/Native_Bubble_Parity_Investigation.md`; tools `Docs/Guides/Native_Bubble_Diagnostics.md`;
   follow the Native Port Playbook; no further tolerance widening). The long-take current-rule rechecks cleared the three
   steady failures. Layer T and the current-source replay of the tracked scene-fade inputs remain open.
+  - [ ] Post-port (operator, 28 Nov; much later, after the ports): more brightness headroom for Bubble's glowing
+    particles. The operator finds them capped below what bright or reactive presets want.
+    - [ ] Root cause first: find where the ceiling actually sits. Candidates: the Studio sliders
+      (`bubble_particle_glow_intensity` and `bubble_particle_glow_reactivity`, both 0-3 in
+      `core/settings/visualizer_mode_settings.py`), or a clamp or saturation downstream (the glow's own clamp, the
+      blend, or bloom and tone limits). Name it with file:line before changing anything.
+    - [ ] Fix at that point: raise the slider ceilings, or lift the downstream limit so the existing range reaches
+      further. Existing levels and defaults look exactly as before, so the same setting value gives the same pixels
+      (a hashed before/after on a default preset), and presets are untouched.
+    - [ ] Show the new top end on a bright preset and a reactive one, with full-resolution crops of the glow at the
+      new maximum: no clipping blocks, no colour shift and no flicker on loud passages.
   - [ ] Layer T on Vulkan (lead, Display 1): first runs 20 Nov match the Python OpenGL control in median and p90 and
     in tick-to-publish; the tail is heavier (frames over 16.7 ms 27, 39, 27 against 11, 16, 18), all of it after
     rendering ends, not sync or recording. Evidence `.artifacts/evidence/visualizers/{bubble,spectrum}/live_check/20261120_*`,
