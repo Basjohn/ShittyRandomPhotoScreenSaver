@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import ctypes
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.mip_chain import MIP_BOX_RGBA8_COMP, dispatch_mip_chain, mip_levels
 from rendering.gl_programs.scene3d import SCENE3D_ENVIRONMENT_SIZE, Scene3DBlockLayout
@@ -27,6 +27,8 @@ from rendering.quick import gl_query
 from .compute import handed_back_image_units
 from .post import FULLSCREEN_VERTEX_SOURCE
 from .uniforms import PASS_BLOCK_BINDING
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 # The copy's values (binding plan: uPhoto 0, the block PASS_BLOCK_BINDING).
 COPY_BLOCK = Scene3DBlockLayout.of("ScenePhotoCopy", (("uStep", "vec2"),))   # a quarter of one copy texel, in uv

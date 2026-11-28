@@ -32,11 +32,13 @@ import ctypes
 import math
 
 import numpy as np
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.scene3d import Scene3DBlockLayout
 
 from .compute import COMPUTE_BLOCK_BINDING, DispatchBlocks, bound_image, dispatch
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 EDGE_FIELD_SIZE = 768
 EDGE_FIELD_NONE = 4.0          # distance reported where a picture has no contour at all (picture heights)
@@ -275,9 +277,9 @@ class EdgeField:
     """One photograph's edge field, rebuilt when the run, photograph or thresholds change."""
 
     # The two-channel images (seed positions, the field) use .rg of a four-channel format: QRhi has no RG16F or
-    # RG32F (N1.7).
-    _ROLES = (("luma", gl.GL_R16F, False), ("blur", gl.GL_R16F, False), ("edge", gl.GL_R16F, False),
-              ("ping", gl.GL_RGBA32F, False), ("pong", gl.GL_RGBA32F, False), ("field", gl.GL_RGBA16F, True))
+    # RG32F (N1.7). Formats by GL name, read at allocation (the import loads no PyOpenGL: ``rendering.lazy_gl``).
+    _ROLES = (("luma", "GL_R16F", False), ("blur", "GL_R16F", False), ("edge", "GL_R16F", False),
+              ("ping", "GL_RGBA32F", False), ("pong", "GL_RGBA32F", False), ("field", "GL_RGBA16F", True))
 
     def __init__(self, label: str) -> None:
         self.label = label
@@ -300,7 +302,7 @@ class EdgeField:
         self.release()
         try:
             for role, internal, linear in self._ROLES:
-                self._allocate(size, internal, linear, role)
+                self._allocate(size, getattr(gl, internal), linear, role)
         except Exception:
             self.release()
             raise

@@ -28,12 +28,14 @@ from contextlib import contextmanager
 from functools import lru_cache
 from typing import Callable, Iterator
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.scene3d import Scene3DBlockLayout
 from rendering.quick import gl_query
 
 from .compute import COMPUTE_BLOCK_BINDING, DispatchBlocks, dispatch
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 POPULATION_GROUP = 256
 _SCAN_INVOCATIONS = 1024

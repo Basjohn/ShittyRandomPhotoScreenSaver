@@ -21,10 +21,12 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Callable, Iterator, Mapping
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.scene3d import SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_PASS_BLOCK_BINDING, Scene3DBlockLayout
 from rendering.quick.scene3d.stream import StreamRing
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 # Well clear of the points Qt Quick's own shaders use; restored after every use anyway.
 SCENE3D_UNIFORM_BINDING = SCENE3D_FRAME_BLOCK_BINDING
