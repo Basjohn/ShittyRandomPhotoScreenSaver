@@ -474,13 +474,28 @@ class VisualizerRenderItem(QQuickItem):
     def set_presentation(
         self,
         presentation: ResolvedVisualizerPresentation | None,
+        *,
+        scene_opacity: float | None = None,
     ) -> None:
+        """Take one record, and with it the scene opacity it is drawn under (``set_scene_opacity``), in one sync.
+
+        Handing the two over apart synced the native route once between them, at once on the GUI thread: the new
+        opacity against the old record, while the bridge held the snapshot published for the new one, so every
+        scene-fade publication (a fade-through) counted one false ``presentation_mismatch_count``.
+        """
         if presentation is not None and not isinstance(
             presentation,
             ResolvedVisualizerPresentation,
         ):
             raise TypeError("visualizer presentation must already be resolved")
+        opacity_changed = False
+        if scene_opacity is not None:
+            value = max(0.0, min(1.0, float(scene_opacity)))
+            opacity_changed = value != self._scene_opacity
+            self._scene_opacity = value
         if presentation == self._presentation:
+            if opacity_changed:
+                self.update()
             return
         self._presentation = presentation
         if presentation is not None:

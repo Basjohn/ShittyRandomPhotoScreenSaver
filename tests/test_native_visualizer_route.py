@@ -400,6 +400,30 @@ def test_the_route_publishes_new_snapshots_and_sends_an_unchanged_card_once(rout
     assert {"place", "present_raw", "update"} <= {entry[0] for entry in core.log[mark:]}
 
 
+def test_the_perf_hud_reads_the_cores_draw_count_and_the_last_published_revision(route_world):
+    """The --perf HUD's native reading (operator, 28 Nov: the Vulkan HUD showed no Visualizer values): the bound mode,
+    the core's own draw count of the bound composite and the last published frame's revision and timestamp; nothing
+    while unbound."""
+    from rendering.native.composite import ContentStatus
+
+    route, core = route_world.make()
+    assert route.hud_reading() is None
+    bridge = _Bridge()
+    identity = _identity("spectrum")
+    presentation = route_world.presentation
+    snapshot = _snapshot(presentation, 7)
+    snapshot.logical_revision = 41
+    bridge.snapshots = [snapshot]
+    assert _sync(route, bridge, identity, presentation) is True
+    composite = core.made[0].composite
+    composite.status = ContentStatus(draws=12, failures=0, refused_run=0, failing=False)
+    reading = route.hud_reading()
+    assert (reading.mode_id, reading.draws, reading.revision, reading.logical_timestamp) == ("spectrum", 12, 41, 7.0)
+    assert reading.composite is composite
+    route.unbind()
+    assert route.hud_reading() is None
+
+
 def test_the_native_item_lies_on_whole_window_pixels_in_the_drawn_card_host(route_world):
     """R-NEW: the scene puts the content host at the drawn card (``resolve_card_drawn_rect``, the loader's place in
     ``QuickSceneController._apply_visualizer_presentation_items``), so the item's rect is relative to that origin and

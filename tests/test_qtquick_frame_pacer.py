@@ -354,6 +354,8 @@ def _hud_scene(item_updates: list):
             return True
 
     class _Item:
+        native_route = None
+
         def update(self) -> None:
             item_updates.append(1)
 
@@ -365,10 +367,12 @@ def _hud_scene(item_updates: list):
         _perf_pacer_state_provider=None, _perf_last_pacer_requested=0, _perf_last_pacer_issued=0,
         _perf_last_pacer_skipped=0, _background_item=None, _perf_last_transition_duration_ms=0.0,
         _window=SimpleNamespace(screen_index=1), _visualizer_telemetry=telemetry,
-        _perf_last_visualizer_draw_count=0, _perf_last_visualizer_revision=0, _visualizer_bridge=None,
+        _perf_last_visualizer_draw_count=0, _perf_last_visualizer_revision=0, _perf_last_native_visualizer=None,
+        _visualizer_bridge=None,
         _frame_trace=None, _scene_root=_Root("scene"), _visualizer_root=_Root("visualizer"),
         _visualizer_item=_Item(), _transition_frames_active=False, _transition_visualizer_frames=0)
     scene._write_perf_hud_text = lambda: QuickSceneController._write_perf_hud_text(scene)
+    scene._perf_visualizer_window = lambda elapsed_s: QuickSceneController._perf_visualizer_window(scene, elapsed_s)
     return scene, writes
 
 
@@ -396,3 +400,47 @@ def test_perf_hud_text_rides_the_visualizer_present_request_while_it_presents() 
     idle, idle_writes = _hud_scene(updates2)
     QuickSceneController._update_perf_hud_on_swap(idle)
     assert sorted(idle_writes) == [("scene", 0), ("visualizer", 0)]
+
+
+def test_perf_hud_reports_the_native_route_draws() -> None:
+    """Operator, 28 Nov (Vulkan, Extruded Bubble then Waveform Ribbon): the HUD's Visualizer line read only the Python
+    node's telemetry, which the native route never feeds, so it logged ``viz_mode=none viz_draw_fps=0.00`` all run long
+    while the core drew. A bound native route is read instead: the core's draw count of its composite and the route's
+    last published revision, once a HUD second. Negative control: with the route's reading ignored (the old wiring)
+    the reading is the Python node's, which reports no mode and no draws."""
+    from types import SimpleNamespace
+
+    from rendering.quick.scene_controller import QuickSceneController
+    from rendering.quick.visualizer.native_route import NativeHudReading
+    from core.authored_clock import authored_now
+
+    composite = object()
+    readings = iter([
+        NativeHudReading("extruded_bubble", composite, 100, 40, authored_now()),
+        NativeHudReading("extruded_bubble", composite, 160, 100, authored_now()),
+    ])
+    route = SimpleNamespace(hud_reading=lambda: next(readings))
+    scene, _writes = _hud_scene([])
+    scene._visualizer_telemetry = SimpleNamespace(snapshot=lambda: SimpleNamespace(
+        draw_count=0, last_logical_revision=0, last_logical_timestamp=0.0, drawn_mode_id=None))
+    scene._visualizer_item.native_route = route
+
+    # Through a whole HUD second (the window started at 0 ns, long past 1 s): the Visualizer text carries the native
+    # mode, not the Python node's "-" (the old wiring's, and the [PERF_HUD] row's "none").
+    texts: list[str] = []
+    scene._visualizer_root = SimpleNamespace(setProperty=lambda key, value: texts.append(value))
+    QuickSceneController._update_perf_hud_on_swap(scene)
+    assert texts and texts[-1].startswith("extruded_bubble draw"), texts
+
+    # That first reading had no baseline (no deltas); the next reports its deltas over its own elapsed time.
+    mode, draw_fps, revision_rate, stamp = QuickSceneController._perf_visualizer_window(scene, 2.0)
+    assert (mode, draw_fps, revision_rate) == ("extruded_bubble", 30.0, 30.0) and stamp > 0.0
+
+    # A different composite (Spectrum's own item, or a remade one) starts a new count: no delta across it.
+    scene._visualizer_item.native_route = SimpleNamespace(
+        hud_reading=lambda: NativeHudReading("spectrum", object(), 5, 1, authored_now()))
+    assert QuickSceneController._perf_visualizer_window(scene, 1.0)[:3] == ("spectrum", 0.0, 0.0)
+
+    # Negative control: the old wiring (no route reading) reports no mode and no draws, as the operator's log did.
+    scene._visualizer_item.native_route = None
+    assert QuickSceneController._perf_visualizer_window(scene, 1.0)[:3] == (None, 0.0, 0.0)

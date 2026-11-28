@@ -7,6 +7,11 @@ Two views, both from the binary trace (read through ``tools/frame_trace_report.p
 * gaps: publication gaps and swap gaps above a threshold, how often they come and how periodic they are,
   plus the logical dt the simulation integrated.
 
+A draw is the Python node's (``RENDER_DRAW``) or the native core's (``NATIVE_VISUALIZER_DRAW``: the bound composite's
+draw count moved in that Qt frame, Vulkan and OpenGL's native modes), and a swap is either's (``FRAME_SWAP``,
+``NATIVE_VISUALIZER_SWAP``). A native draw carries the Qt frame cycle, not the drawn revision, so it never counts as a
+repeat and the fresh-presentation view (publish -> swap of one revision) reads Python draws only.
+
 Current_Plan "Next up" N1 (Bubble micro-flicker, DevCurve travel jerk) starts here.
 """
 from __future__ import annotations
@@ -18,9 +23,13 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.performance.frame_trace import FrameTraceEvent  # noqa: E402
 from tools.frame_trace_report import HEADER, RECORD, _read_trace_chain  # noqa: E402
 
 LOGICAL_PUBLISH, RENDER_DRAW, FRAME_SWAP, BACKGROUND_RENDER_BEGIN = 1, 5, 6, 19
+NATIVE_DRAW = int(FrameTraceEvent.NATIVE_VISUALIZER_DRAW)
+NATIVE_SWAP = int(FrameTraceEvent.NATIVE_VISUALIZER_SWAP)
+DRAWS, SWAPS = (RENDER_DRAW, NATIVE_DRAW), (FRAME_SWAP, NATIVE_SWAP)
 
 
 def _records(path: Path):
@@ -45,6 +54,8 @@ def per_second(rows, *, verbose: bool) -> None:
             if (aux, revision) in seen[screen]:
                 windows[key]["repeat"] += 1
             seen[screen].add((aux, revision))
+        elif event == NATIVE_DRAW:
+            windows[key]["draw"] += 1           # the Qt cycle, not a revision: never a repeat
         elif event == BACKGROUND_RENDER_BEGIN:
             windows[key]["bg"] += 1
     screens = sorted({screen for _second, screen in windows})
@@ -96,7 +107,7 @@ def gaps(rows, *, publish_ms: float, swap_ms: float) -> None:
         if event == LOGICAL_PUBLISH:
             publications[screen].append(ts)
             logical[screen].append(logical_ns)
-        elif event == FRAME_SWAP:
+        elif event in SWAPS:
             swaps[screen].append(ts)
     _gap_report("publish", publications, publish_ms)
     for screen, stamps in sorted(logical.items()):
@@ -150,7 +161,7 @@ def fresh_presentation(rows, refresh_hz: dict[int, float]) -> None:
 
 GUI_WAKE_DELIVER, PREFETCH_BEGIN, PREFETCH_END = 2, 64, 65
 QUICK_BEFORE_FRAME, QUICK_BEFORE_SYNC, QUICK_AFTER_SYNC, QUICK_BEFORE_RENDERING, QUICK_AFTER_RENDERING = 48, 49, 50, 51, 54
-EVENT_LABELS = {5: "draw", 6: "swap", 19: "bg_render", 48: "frame_begin", 49: "before_sync", 50: "after_sync",
+EVENT_LABELS = {5: "draw", 6: "swap", NATIVE_DRAW: "native_draw", NATIVE_SWAP: "native_swap", 19: "bg_render", 48: "frame_begin", 49: "before_sync", 50: "after_sync",
                 51: "before_render", 52: "before_pass", 53: "after_pass", 54: "after_render"}
 
 
@@ -165,7 +176,7 @@ def stalls(rows, threshold_ms: float, limit: int = 25) -> None:
                           sorted(t for s in by_screen.values() for t in s.get(PREFETCH_END, []))))
     causes = defaultdict(int)
     for screen, events in sorted(by_screen.items()):
-        swaps = sorted(events.get(FRAME_SWAP, []))
+        swaps = sorted(t for e in SWAPS for t in events.get(e, []))
         wakes = sorted(events.get(GUI_WAKE_DELIVER, []))
         backgrounds = sorted(events.get(BACKGROUND_RENDER_BEGIN, []))
         syncs = list(zip(sorted(events.get(QUICK_BEFORE_SYNC, [])), sorted(events.get(QUICK_AFTER_SYNC, []))))
@@ -183,7 +194,7 @@ def stalls(rows, threshold_ms: float, limit: int = 25) -> None:
             started = any(a <= t <= b for t in backgrounds) and not any(a - 50e6 <= t < a for t in backgrounds)
             # Longest silence between consecutive render-thread/Qt-frame events, and the pair around it.
             frame_events = sorted((t, e) for e in (*range(QUICK_BEFORE_FRAME, QUICK_AFTER_RENDERING + 1),
-                                                   RENDER_DRAW, FRAME_SWAP, BACKGROUND_RENDER_BEGIN)
+                                                   *DRAWS, *SWAPS, BACKGROUND_RENDER_BEGIN)
                                   for t in events.get(e, []) if a <= t <= b)
             silence, pair = 0.0, ""
             for (t0, e0), (t1, e1) in zip(frame_events, frame_events[1:]):
