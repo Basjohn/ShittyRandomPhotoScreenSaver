@@ -1556,6 +1556,19 @@ the feature (D3D11 is not stated).
   - [ ] **The port** (lead, 29 Nov; one Opus High agent, fresh; **ABI 49 reserved** if the C++ grows). Agents never
     build: when C++ is written, stop at "ready for build"; the lead builds and resumes (or a successor past ~200k).
     Lower strictness applies (line above). Audit at merge: Opus Medium, High if core lifetime or concurrency changes.
+    - **Proof economy (lessons from Extruded Bubble, whose port took five agents and spent about 4 h on L runs that
+      re-drew the frozen Python renderer at 16x real time, plus subset reruns after each C++ change):**
+      1. All C++ the port needs is written before the first build, so there is one build plus at most one fix build.
+         Anything found later is listed and batched, never built one change at a time.
+      2. No L, P, T or C set runs until the module that merges is built. Before that, only GPU-free tests, the
+         harness rounds of the touched C++, and a 30 s smoke of the mode (first differing frame and field).
+      3. L reads the cached Python reference (the cache box must merge first); P reads `fast_proof/references`.
+         Nothing re-renders Python unless a frame mismatches, to name the field.
+      4. Each set runs once. A fix reruns only the runs it can change, plus one other run as a control.
+      5. Debug with the 30 s smoke and the per-frame diff, never a long take.
+      6. Before L, the agent reports the set it will run (runs and minutes); the lead approves it in one message.
+      7. One agent carries the port as far as its context allows. At about 200k it writes the journal so a successor
+         can resume without re-reading.
     - [ ] Worker record and settings: the per-frame terms the reading lists (events, mid-band mean, beat pulse, music
       drive, terrain-floor eye, body placement and orbit, beat-star cells, shaft and halo light, cloud and nebula time,
       scroll, swell and wave terms, reaction-off flag) published by the worker, Python's renderer as the producer to
