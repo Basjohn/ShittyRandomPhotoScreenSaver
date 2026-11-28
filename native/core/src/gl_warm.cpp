@@ -21,9 +21,10 @@
 #include <QtCore/QThread>
 #include <QtCore/QWaitCondition>
 #include <QtGui/QOffscreenSurface>
+#include <QtGui/QOpenGLContext>
 #include <QtGui/QSurfaceFormat>
 
-#include <memory> // the QRhi itself (no resource: rhi_owned.h)
+#include <memory> // the QRhi and its context (no resource: rhi_owned.h)
 
 namespace srpss_core {
 
@@ -122,6 +123,9 @@ struct Warmer
     int skipped = 0;              // sets refused before a pipeline (a pack that does not load, compute unsupported)
     double totalMs = 0.0;
     double maxMs = 0.0;
+    bool contextMade = false;     // the thread's own context was created (the two facts below are its)
+    bool contextShared = true;    // it shares objects with any context (never: it is made with no share context)
+    bool globalShare = false;     // the process has Qt's global share context (AA_ShareOpenGLContexts)
     int index = 0;
     QJsonArray log;
     QOffscreenSurface *surface = nullptr; // GUI thread's (made and destroyed there)
@@ -157,9 +161,11 @@ void record(Warmer &w, const QString &stages, double ms, bool ok)
         w.log.removeAt(0);
 }
 
-// The thread's GL objects: its QRhi on the GUI thread's offscreen surface, a 1x1 target's pass and an empty srb.
+// The thread's GL objects: its own context (made on the thread, shared with no other), its QRhi on that context and
+// the GUI thread's offscreen surface, a 1x1 target's pass and an empty srb.
 struct Device
 {
+    std::unique_ptr<QOpenGLContext> context; // the QRhi imports it and never deletes it: released after the QRhi
     std::unique_ptr<QRhi> rhi;
     RhiOwned<QRhiTexture> texture;
     RhiOwned<QRhiTextureRenderTarget> target;
@@ -175,15 +181,42 @@ struct Device
         target.reset();
         texture.reset();
         rhi.reset();
+        context.reset();
     }
 };
 
-bool setUp(Device &d, QOffscreenSurface *surface, QString *error)
+struct ContextFacts
 {
+    bool shared = true;
+    bool globalShare = false;
+};
+
+// The warmer's context joins no share group. A QRhi that makes its own OpenGL context shares it with Qt's global share
+// context whenever one exists (qrhigles2.cpp QRhiGles2::create), and the product makes one (AA_ShareOpenGLContexts):
+// the warmer's cold links would then run in the display windows' share group, which the driver may serialise against
+// the render thread's frames. Its own unshared context, imported (QRhiGles2NativeHandles), avoids that and costs
+// nothing in what it warms: Qt's program binary cache (QOpenGLProgramBinaryCache, one Q_GLOBAL_STATIC per process in
+// qrhigles2.cpp, keyed by the stages' source and the vertex inputs' locations, written with glGetProgramBinary and read
+// with glProgramBinary into whatever context is current) is not per share group, so the render context's later
+// create() of the same stages loads the binary this context wrote.
+bool setUp(Device &d, QOffscreenSurface *surface, QString *error, ContextFacts *facts)
+{
+    const QSurfaceFormat format = QSurfaceFormat::defaultFormat(); // the bootstrap's default: the windows' GLSL variant
+    d.context = std::make_unique<QOpenGLContext>();                 // on this thread: its affinity is the warmer's
+    d.context->setFormat(format);                                   // and no setShareContext: its own share group
+    if (!d.context->create()) {
+        *error = QStringLiteral("the warmer's OpenGL context could not be created");
+        return false;
+    }
+    QOpenGLContext *global = QOpenGLContext::globalShareContext();
+    facts->globalShare = global != nullptr;
+    facts->shared = d.context->shareContext() != nullptr || QOpenGLContext::areSharing(d.context.get(), global);
     QRhiGles2InitParams params;
-    params.format = QSurfaceFormat::defaultFormat(); // the bootstrap's default: the windows' own GLSL variant
+    params.format = format;
     params.fallbackSurface = surface;
-    d.rhi.reset(QRhi::create(QRhi::OpenGLES2, &params));
+    QRhiGles2NativeHandles imported;
+    imported.context = d.context.get();
+    d.rhi.reset(QRhi::create(QRhi::OpenGLES2, &params, QRhi::Flags(), &imported));
     if (!d.rhi) {
         *error = QStringLiteral("the warmer's OpenGL QRhi could not be created");
         return false;
@@ -271,7 +304,15 @@ void threadMain()
         QMutexLocker lock(&w.mutex);
         surface = w.surface;
     }
-    if (!setUp(device, surface, &error)) {
+    ContextFacts facts;
+    const bool ready = setUp(device, surface, &error, &facts);
+    {
+        QMutexLocker lock(&w.mutex);
+        w.contextMade = device.context && device.context->isValid();
+        w.contextShared = facts.shared;
+        w.globalShare = facts.globalShare;
+    }
+    if (!ready) {
         QMutexLocker lock(&w.mutex);
         w.setupError = error;
         w.skipped += int(w.queue.size());
@@ -390,6 +431,9 @@ QByteArray glWarmStateJson(bool withLog)
     o.insert(QStringLiteral("skipped"), w.skipped);
     o.insert(QStringLiteral("total_ms"), w.totalMs);
     o.insert(QStringLiteral("max_ms"), w.maxMs);
+    o.insert(QStringLiteral("context_made"), w.contextMade);
+    o.insert(QStringLiteral("context_shared"), w.contextShared);
+    o.insert(QStringLiteral("global_share_context"), w.globalShare);
     if (withLog)
         o.insert(QStringLiteral("log"), w.log);
     return QJsonDocument(o).toJson(QJsonDocument::Compact);

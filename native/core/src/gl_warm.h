@@ -6,7 +6,9 @@
 // the first frame's stall. One link cannot be split into short units, so the warmer links them where no frame waits:
 // its own thread with its own QRhi on an offscreen surface (the process's default format, the windows' own), which
 // creates one pipeline of each submitted stage set and drops it. Qt writes each linked binary to its disk cache, and the
-// render thread's later create() of the same stages loads it (a few ms).
+// render thread's later create() of the same stages loads it (a few ms). The QRhi's context is the thread's own,
+// shared with no other (not the display windows' share group, which Qt joins any context it makes itself to under
+// AA_ShareOpenGLContexts): Qt's program binary cache is per process, not per share group.
 //
 // The GUI thread submits sets (one warm unit each: the packs' bytes, no GL); the thread is started at the first submit
 // (the offscreen surface is made on the GUI thread, as Qt requires), parked on a QWaitCondition between sets (no
@@ -31,8 +33,9 @@ using GlWarmSet = QList<QByteArray>;
 bool glWarmSubmit(const QList<GlWarmSet> &sets, int *queued, QString *error);
 
 // The warmer's facts as JSON: started, setup_error, queued, built_ins (of them the core's own), built_in_names (every
-// built-in's shader, queued or not), pending, linked, failed, skipped, total_ms, max_ms, and (with_log) its last links
-// (name-free: index, stages, ms, ok).
+// built-in's shader, queued or not), pending, linked, failed, skipped, total_ms, max_ms, context_made, context_shared
+// (the thread's context shares with another: never), global_share_context (the process has Qt's), and (with_log) its
+// last links (name-free: index, stages, ms, ok).
 QByteArray glWarmStateJson(bool withLog);
 
 // GUI thread: stops the thread (the set being linked finishes), releases its QRhi there and the surface here.
