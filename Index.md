@@ -45,7 +45,7 @@ Local-repo transition concept mock references currently used by the plan live un
 
 Keep the small routing authorities at `Docs/` root: project overview, current owner map, guardrail router, Historical Bugs router and TestSuite.
 
-For archive handoffs, `.godzip/workflow.md` defines extraction/packaging policy and `.godzip/manifest.json` inventories **only shipped files**. These are metadata, not architecture or source authority. Older optional `.godzip/CHECKPOINT_HANDOFF.md` / `.godzip/CHECKPOINT_LIVE_CHECKLIST.md` exist only if actually included; do not invent or expect them. The extracted GODZIP is the current working tree until superseded, and its source and `Current_Plan.md` outrank stale checkpoint notes. A v2 manifest is a closed inventory of the ordinary repository payload actually shipped: every shipped ordinary file has exactly one manifest record, while `.godzip/` contains metadata. Root `assets/`, `ui/assets/`, `themes/` and `references/` are intentionally hard-excluded from normal GODZIP transfer. Other Lab/Evidence material may also be intentionally omitted by scope. Absence never authorizes deletion, contract removal, recreation or fetching a different repository state; only an explicit manifest `debris` action authorizes the delete-like move into `.deleteme`.
+GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip/manifest.json` own them). They never dictate how the lead or agents work here: the guardrails, `Docs/Guardrails/Agent_Worktree_Rules.md` and the orchestrator handbook do.
 
 ## Current authority routing
 

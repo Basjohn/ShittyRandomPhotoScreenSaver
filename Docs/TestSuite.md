@@ -125,7 +125,7 @@ hydration, and keeps pose leaves out of artwork/Custom snapshots. All art inputs
 
 ### EB R34 focused Windows regression (without the shared env-mutating fixture)
 
-From the **active extracted Godzip** root in PowerShell:
+From the repository root in PowerShell:
 
 ```powershell
 & '.\.venv\Scripts\python.exe' -m pytest --noconftest -p tools.pytest_qt_noenv -q tests/test_extruded_bubble_r34_alignment_candidate.py tests/test_extruded_bubble_source_end_candidate.py
@@ -1925,7 +1925,7 @@ without adding an inflated held-small floor. These logical/control gates do not 
 
 ### EB-R32 Settings-entry and Shift+WASD camera smoke (2026-10-21, `[~]` unaccepted)
 
-From the Godzip/repository root on native Windows, use the short targeted command:
+From the repository root on native Windows, use the short targeted command:
 
 ```powershell
 py -3.14 -m pytest -q tests/test_extruded_bubble_flight_keyboard_native.py
