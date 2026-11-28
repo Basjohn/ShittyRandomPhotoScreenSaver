@@ -6,6 +6,7 @@ proves broken (``_mutated``): the check must fail there, so it can see the defec
 import re
 import struct
 import sys
+import time
 import types
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -541,6 +542,10 @@ def _check_unactivated(arena, module):
     assert route_fields["chains_geometry_key"] == (0,) * 8
 
 
+#: Each of the real link's waits (the activation's commit, the worker's first geometry write).
+_WAIT_SECONDS = 60.0
+
+
 def _check_real_link_owns_the_arena(initial_mode):
     """A real owner, link and (in-process) worker session: the main process owns the arena from a configure with a
     live drift family, or stages it at the hidden activation into one; the worker writes it under its namespace; the
@@ -565,25 +570,32 @@ def _check_real_link_owns_the_arena(initial_mode):
         with engine_worker_link.recorded_capture_for_testing(pcm=pcm, pcm_rate=rate):
             owner = rig.build()
         link = owner._worker
+        # A generous wall-clock deadline for each wait (a loaded machine takes longer than 100 pumps of 10 ms), each
+        # wait then asserting its own outcome, never a step count that ran out quietly.
         if initial_mode != 'extruded_bubble':
             assert link._geometry_arena is None
             assert owner.request_mode_change('extruded_bubble',
                                              **offline_activation_request('extruded_bubble', 0, None, settings))
-            for step in range(100):
-                clock[0] = .05 * (step + 1)
+            deadline = time.monotonic() + _WAIT_SECONDS
+            while not (owner.controller.mode_id == 'extruded_bubble' and owner._worker_commit is None):
+                assert time.monotonic() < deadline, (
+                    f"the mode change to extruded_bubble did not commit within {_WAIT_SECONDS} s "
+                    f"(mode {owner.controller.mode_id}, commit pending {owner._worker_commit is not None})")
+                clock[0] += .05
                 _pump(rig, .01)
-                if owner.controller.mode_id == 'extruded_bubble' and owner._worker_commit is None:
-                    break
         arena = link._geometry_arena
-        assert arena is not None and schema_module.stream_arena(link.label_namespace) is arena
+        assert arena is not None and schema_module.stream_arena(link.label_namespace) is arena, (
+            "the link holds no registered geometry arena")
         session_writer = supervisor.worker._session._geometry_writer
-        assert session_writer.name == arena.name and arena.writer_namespace() == session_writer.namespace
-        for step in range(100):
+        assert session_writer.name == arena.name and arena.writer_namespace() == session_writer.namespace, (
+            "the worker's geometry writer is not attached to the link's arena")
+        deadline = time.monotonic() + _WAIT_SECONDS
+        while not session_writer.writes:
+            assert time.monotonic() < deadline, f"the worker wrote no geometry within {_WAIT_SECONDS} s"
             clock[0] += .05
             _pump(rig, .01)
-            if session_writer.writes:
-                break
-        assert session_writer.writes and any(arena.holds(key) for key in session_writer._named.values())
+        assert any(arena.holds(key) for key in session_writer._named.values()), (
+            "the arena holds none of the keys the worker named")
     finally:
         rig.close()
         supervisor.close()
@@ -635,7 +647,7 @@ def test_a_link_closed_before_the_activation_reply_closes_its_staged_arena(qt_ap
 def test_control_an_activation_without_its_arena_is_seen(qt_app, monkeypatch):
     import core.visualizer_engine.frame_capacity as frame_capacity
     monkeypatch.setattr(frame_capacity, 'geometry_bank_bytes', lambda mode, kwargs: 0)
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match="the link holds no registered geometry arena"):
         _check_real_link_owns_the_arena('spectrum')
 
 
