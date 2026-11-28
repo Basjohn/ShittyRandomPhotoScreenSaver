@@ -240,6 +240,123 @@ def test_the_warmers_vertex_pairing_is_the_cores_own_answer():
     assert re.search(r"vertexFor = .*PassUv::Up \? vsUp : vs", content)  # and its build reads it
 
 
+# -- the C++ warmer itself, on the built module (a child process each: the warmer is process-wide, its stop final) ----------
+
+_MODULE_DIR = ROOT / "release" / "native_module"
+_BUILT = sys.platform == "win32" and (_MODULE_DIR / "_srpss_native_core.pyd").is_file()
+
+
+def _child(scenario: str) -> dict:
+    import json
+    import subprocess
+
+    if not _BUILT:
+        pytest.skip("no built module in release/native_module (only GitHub builds it)")
+    done = subprocess.run([sys.executable, str(ROOT / "tests" / "native_gl_warm_child.py"), str(_MODULE_DIR), scenario],
+                          cwd=ROOT, capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stderr[-2000:]
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    if "skip" in result:
+        pytest.skip(result["skip"])
+    return result
+
+
+@pytest.fixture(scope="module")
+def warm_main():
+    return _child("main")
+
+
+@pytest.fixture(scope="module")
+def warm_setup_fail():
+    return _child("setup_fail")
+
+
+def duplicates_skipped(r: dict) -> bool:
+    return r["first"] == 2 and r["again"] == 0 and r["changed_is_new"]
+
+
+def built_ins_queued_once(r: dict) -> bool:
+    first, drained = r["after_first"], r["drained"]
+    names = first["built_in_names"]
+    return (first["built_ins"] == len(names) > 0 and first["queued"] == r["first"] + len(names)
+            and drained["built_ins"] == first["built_ins"] and drained["queued"] == first["queued"]
+            and drained["linked"] == drained["queued"] and drained["failed"] == 0)
+
+
+def stop_joined_and_refuses(r: dict) -> bool:
+    stopped = r["stopped"]
+    joined = stopped.get("exited", True)          # the thread's own exit (a module before the field: stop's return)
+    return (r["before_stop"]["queued"] == 1 and stopped["stopped"] and joined
+            and r["after_stop"]["queued"] is None and "stopped" in (r["after_stop"]["error"] or ""))
+
+
+def setup_failure_counted(r: dict) -> bool:
+    failed, after = r["failed"], r["after"]
+    return (bool(failed["setup_error"]) and failed["linked"] == 0 and failed["skipped"] == failed["queued"] > 0
+            and r["later"]["queued"] == 0 and after["skipped"] == failed["skipped"] + 1)
+
+
+def test_the_warmer_skips_a_set_it_already_queued(warm_main):
+    """A set queued twice in one call or again later is queued once; a set one byte apart is a new one."""
+    assert duplicates_skipped(warm_main)
+
+
+def test_the_warmer_queues_the_cores_built_ins_once_after_the_first_sets(warm_main):
+    assert built_ins_queued_once(warm_main)
+
+
+def test_stop_joins_the_warmer_and_a_later_submit_is_refused(warm_main):
+    """Control in the same process: the submit just before stop is queued and linked."""
+    assert stop_joined_and_refuses(warm_main)
+
+
+def test_a_failed_setup_counts_every_set_skipped_and_links_none(warm_setup_fail):
+    assert setup_failure_counted(warm_setup_fail)
+
+
+def test_the_warmer_pairs_each_lone_fragment_with_the_triangle_it_reads(warm_main):
+    """The log's form of each lone fragment (the core's fragmentUv answer) is the uv its GLSL reads."""
+    pairing = warm_main["pairing"]
+    assert pairing and warm_main["pairing_queued"] == len(pairing)
+    for entry in pairing:
+        expected = "triangle_vuv+fragment" if entry["uv"] == "vUv" else "triangle+fragment"
+        assert entry["ok"] and entry["stages"] == expected, entry
+
+
+def test_the_warmers_context_shares_with_no_context(warm_main):
+    """The warmer's links never run in the display windows' share group: its context shares with none, while the
+    process has Qt's global share context (the product's AA_ShareOpenGLContexts, which a QRhi-made context joins)."""
+    state = warm_main["stopped"]
+    if "context_shared" not in state:
+        pytest.skip("the module was built before the warmer's own context (needs the next build)")
+    assert state["context_made"] and state["global_share_context"]
+    assert state["context_shared"] is False
+
+
+def test_control_the_module_checks_fail_on_wrong_facts(warm_main, warm_setup_fail):
+    """The controls: each check above fails on facts that break it (a duplicate queued, the built-ins queued twice, a
+    submit accepted after stop, a failed setup that linked)."""
+    import copy
+
+    r = copy.deepcopy(warm_main)
+    r["again"] = 1
+    assert not duplicates_skipped(r)
+    r = copy.deepcopy(warm_main)
+    r["drained"]["built_ins"] *= 2
+    assert not built_ins_queued_once(r)
+    r = copy.deepcopy(warm_main)
+    r["after_stop"] = {"queued": 1, "error": None}
+    assert not stop_joined_and_refuses(r)
+    r = copy.deepcopy(warm_main)
+    r["stopped"]["exited"] = False
+    assert not stop_joined_and_refuses(r)
+    f = copy.deepcopy(warm_setup_fail)
+    f["failed"]["linked"] = 1
+    assert not setup_failure_counted(f)
+    assert not setup_failure_counted({"failed": warm_main["drained"], "after": warm_main["drained"],
+                                      "later": {"queued": 0}})
+
+
 def test_control_the_warmer_without_built_ins_misses_them():
     source = (_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8")
     without = re.sub(r"const BuiltIn kBuiltIns\[\] = \{.*?\n\};", "", source, flags=re.S)
