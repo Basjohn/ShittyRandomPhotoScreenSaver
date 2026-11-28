@@ -471,6 +471,12 @@ OverlayWidget {
                         ? Math.min(contentRight, ageX + ageWidth + 6.0) : contentLeft
                     readonly property real titleRight: feedRoot.headerFlipped
                         ? contentRight : Math.max(contentLeft, ageX - 6.0)
+                    // Only a row the active List view can show builds its artwork and text.
+                    // A feed holds up to 40 stories but shows a handful; building every one
+                    // (and the hidden Grid's twin) made an article commit, which lands at the
+                    // body fade's opacity zero, a 250 ms GUI stall mid-transition.
+                    readonly property bool contentAdmitted: index < feedRoot.listCapacity
+                        && feedRoot.feedModel.viewMode !== "grid"
 
                     // Text-dense list rows use the same surface-only hover
                     // language as Reddit/Gmail. A stroke at compact sizes reads
@@ -492,127 +498,135 @@ OverlayWidget {
                         cursorShape: Qt.PointingHandCursor
                     }
 
-                    Rectangle {
-                        id: listArtworkFrame
-                        objectName: "feedListArtworkFrame" + index
-                        visible: listRow.hasArt
-                        x: listRow.artworkX
-                        y: listRow.artworkY
-                        width: listRow.artworkWidth
-                        height: listRow.artworkHeight
-                        radius: 3.0
-                        clip: true
-                        color: "transparent"
-                        // Artwork-frame contract: inside the outline's stroke on a
-                        // concentric rounded mask; the outline paints on top.
-                        readonly property real imageInset: feedRoot.scaleAwareStrokeWidth(0.75)
-                        ArtworkFadeImage {
-                            objectName: "feedListArtwork" + index
-                            anchors.fill: parent
-                            anchors.margins: listArtworkFrame.imageInset
-                            source: parent.visible ? feedImageSource : ""
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: true
-                            fadeOutDuration: feedRoot.contentFadeOutDuration
-                            fadeInDuration: feedRoot.contentFadeInDuration
-                            layer.enabled: listArtworkFrame.visible
-                            layer.effect: MultiEffect {
-                                maskEnabled: true
-                                maskSource: listArtworkMask
+                    Loader {
+                        id: listContent
+                        objectName: "feedListContent" + index
+                        anchors.fill: parent
+                        active: listRow.contentAdmitted
+                        sourceComponent: Item {
+                            Rectangle {
+                                id: listArtworkFrame
+                                objectName: "feedListArtworkFrame" + listRow.index
+                                visible: listRow.hasArt
+                                x: listRow.artworkX
+                                y: listRow.artworkY
+                                width: listRow.artworkWidth
+                                height: listRow.artworkHeight
+                                radius: 3.0
+                                clip: true
+                                color: "transparent"
+                                // Artwork-frame contract: inside the outline's stroke on a
+                                // concentric rounded mask; the outline paints on top.
+                                readonly property real imageInset: feedRoot.scaleAwareStrokeWidth(0.75)
+                                ArtworkFadeImage {
+                                    objectName: "feedListArtwork" + listRow.index
+                                    anchors.fill: parent
+                                    anchors.margins: listArtworkFrame.imageInset
+                                    source: parent.visible ? listRow.feedImageSource : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                    fadeOutDuration: feedRoot.contentFadeOutDuration
+                                    fadeInDuration: feedRoot.contentFadeInDuration
+                                    layer.enabled: listArtworkFrame.visible
+                                    layer.effect: MultiEffect {
+                                        maskEnabled: true
+                                        maskSource: listArtworkMask
+                                    }
+                                }
+                                Rectangle {
+                                    id: listArtworkMask
+                                    anchors.fill: parent
+                                    anchors.margins: listArtworkFrame.imageInset
+                                    radius: Math.max(0.0, listArtworkFrame.radius - listArtworkFrame.imageInset)
+                                    visible: false
+                                    layer.enabled: listArtworkFrame.visible
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    color: "transparent"
+                                    border.color: listHover.hovered && listRow.canActivate
+                                        ? "white" : feedRoot.feedModel.headerBorderColor
+                                    border.width: feedRoot.scaleAwareStrokeWidth(0.75)
+                                }
+                            }
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: feedRoot.scaleAwareStrokeWidth(1.0)
+                                color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
+                                               feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.12)
+                            }
+
+                            ShadowedText {
+                                id: listTitle
+                                textFormat: Text.PlainText
+                                x: listRow.titleX
+                                y: 4.0
+                                width: Math.max(0.0, listRow.titleRight - x)
+                                height: Math.max(18.0, implicitHeight)
+                                text: listRow.feedTitle
+                                color: feedRoot.feedModel.textColor
+                                font.family: feedRoot.feedModel.fontFamily
+                                font.pixelSize: feedRoot.feedModel.fontSize
+                                font.bold: true
+                                horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
+                                elide: Text.ElideRight
+                                maximumLineCount: feedRoot.feedModel.viewMode === "compact" ? 1 : 2
+                                wrap: true
+                                shadowEnabled: feedRoot.feedModel.textShadowEnabled
+                                shadowSoft: feedRoot.feedModel.textShadowSoft
+                                shadowColor: feedRoot.feedModel.textShadowColor
+                                shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
+                                shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
+                            }
+
+                            ShadowedText {
+                                id: ageText
+                                textFormat: Text.PlainText
+                                x: listRow.ageX
+                                y: 5.0
+                                width: listRow.ageWidth
+                                height: Math.max(16.0, implicitHeight)
+                                text: listRow.metaText
+                                elide: feedRoot.feedModel.showSourceAttribution ? Text.ElideRight : Text.ElideNone
+                                color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
+                                               feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.58)
+                                font.family: feedRoot.feedModel.fontFamily
+                                font.pixelSize: Math.max(8.0, feedRoot.feedModel.fontSize - 3.0)
+                                horizontalAlignment: feedRoot.headerFlipped ? Text.AlignLeft : Text.AlignRight
+                                shadowEnabled: feedRoot.feedModel.textShadowEnabled
+                                shadowSoft: feedRoot.feedModel.textShadowSoft
+                                shadowColor: feedRoot.feedModel.textShadowColor
+                                shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
+                                shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
+                            }
+
+                            ShadowedText {
+                                textFormat: Text.PlainText
+                                x: listRow.titleX
+                                y: listTitle.y + listTitle.height + 2.0
+                                width: Math.max(0.0, listRow.titleRight - x)
+                                height: Math.max(0.0, listRow.height - y - 3.0)
+                                visible: feedRoot.feedModel.viewMode !== "compact"
+                                    && text.length > 0 && height >= 11.0
+                                text: listRow.feedSummary
+                                color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
+                                               feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.70)
+                                font.family: feedRoot.feedModel.fontFamily
+                                font.pixelSize: Math.max(9.0, feedRoot.feedModel.fontSize - 2.0)
+                                horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                                shadowEnabled: feedRoot.feedModel.textShadowEnabled
+                                shadowSoft: feedRoot.feedModel.textShadowSoft
+                                shadowColor: feedRoot.feedModel.textShadowColor
+                                shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
+                                shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
                             }
                         }
-                        Rectangle {
-                            id: listArtworkMask
-                            anchors.fill: parent
-                            anchors.margins: listArtworkFrame.imageInset
-                            radius: Math.max(0.0, listArtworkFrame.radius - listArtworkFrame.imageInset)
-                            visible: false
-                            layer.enabled: listArtworkFrame.visible
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: parent.radius
-                            color: "transparent"
-                            border.color: listHover.hovered && listRow.canActivate
-                                ? "white" : feedRoot.feedModel.headerBorderColor
-                            border.width: feedRoot.scaleAwareStrokeWidth(0.75)
-                        }
-                    }
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: feedRoot.scaleAwareStrokeWidth(1.0)
-                        color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                                       feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.12)
-                    }
-
-                    ShadowedText {
-                        id: listTitle
-                        textFormat: Text.PlainText
-                        x: listRow.titleX
-                        y: 4.0
-                        width: Math.max(0.0, listRow.titleRight - x)
-                        height: Math.max(18.0, implicitHeight)
-                        text: feedTitle
-                        color: feedRoot.feedModel.textColor
-                        font.family: feedRoot.feedModel.fontFamily
-                        font.pixelSize: feedRoot.feedModel.fontSize
-                        font.bold: true
-                        horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
-                        elide: Text.ElideRight
-                        maximumLineCount: feedRoot.feedModel.viewMode === "compact" ? 1 : 2
-                        wrap: true
-                        shadowEnabled: feedRoot.feedModel.textShadowEnabled
-                        shadowSoft: feedRoot.feedModel.textShadowSoft
-                        shadowColor: feedRoot.feedModel.textShadowColor
-                        shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
-                        shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
-                    }
-
-                    ShadowedText {
-                        id: ageText
-                        textFormat: Text.PlainText
-                        x: listRow.ageX
-                        y: 5.0
-                        width: listRow.ageWidth
-                        height: Math.max(16.0, implicitHeight)
-                        text: listRow.metaText
-                        elide: feedRoot.feedModel.showSourceAttribution ? Text.ElideRight : Text.ElideNone
-                        color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                                       feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.58)
-                        font.family: feedRoot.feedModel.fontFamily
-                        font.pixelSize: Math.max(8.0, feedRoot.feedModel.fontSize - 3.0)
-                        horizontalAlignment: feedRoot.headerFlipped ? Text.AlignLeft : Text.AlignRight
-                        shadowEnabled: feedRoot.feedModel.textShadowEnabled
-                        shadowSoft: feedRoot.feedModel.textShadowSoft
-                        shadowColor: feedRoot.feedModel.textShadowColor
-                        shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
-                        shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
-                    }
-
-                    ShadowedText {
-                        textFormat: Text.PlainText
-                        x: listRow.titleX
-                        y: listTitle.y + listTitle.height + 2.0
-                        width: Math.max(0.0, listRow.titleRight - x)
-                        height: Math.max(0.0, listRow.height - y - 3.0)
-                        visible: feedRoot.feedModel.viewMode !== "compact"
-                            && text.length > 0 && height >= 11.0
-                        text: feedSummary
-                        color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                                       feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.70)
-                        font.family: feedRoot.feedModel.fontFamily
-                        font.pixelSize: Math.max(9.0, feedRoot.feedModel.fontSize - 2.0)
-                        horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
-                        elide: Text.ElideRight
-                        maximumLineCount: 1
-                        shadowEnabled: feedRoot.feedModel.textShadowEnabled
-                        shadowSoft: feedRoot.feedModel.textShadowSoft
-                        shadowColor: feedRoot.feedModel.textShadowColor
-                        shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
-                        shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
                     }
 
                     TapHandler {
@@ -756,6 +770,16 @@ OverlayWidget {
                         ? topTextRail : textRegion === "bottom"
                             ? bottomTextRail : fullTextHeight
                     readonly property real textBottom: textTop + textHeight
+                    readonly property color summaryColor: Qt.rgba(
+                        feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
+                        feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.68)
+                    readonly property color ageColor: Qt.rgba(
+                        feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
+                        feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.55)
+                    // Only a card the active Grid view can show builds its artwork and text
+                    // (the List delegate's contentAdmitted says why).
+                    readonly property bool contentAdmitted: index < feedRoot.visibleCapacity
+                        && feedRoot.feedModel.viewMode === "grid"
 
                     HoverHandler {
                         id: gridHover
@@ -764,133 +788,139 @@ OverlayWidget {
                         cursorShape: Qt.PointingHandCursor
                     }
 
-                    Rectangle {
-                        id: gridArtworkFrame
-                        objectName: "feedGridArtworkFrame" + index
-                        visible: gridCard.hasArt
-                        x: gridCard.artworkX
-                        y: gridCard.artworkY
-                        width: gridCard.artworkWidth
-                        height: gridCard.artworkHeight
-                        radius: 3.0
-                        clip: true
-                        color: "transparent"
-                        // Artwork-frame contract: inside the outline's stroke on a
-                        // concentric rounded mask; the outline paints on top.
-                        readonly property real imageInset: feedRoot.scaleAwareStrokeWidth(0.75)
-                        ArtworkFadeImage {
-                            objectName: "feedGridArtwork" + index
-                            anchors.fill: parent
-                            anchors.margins: gridArtworkFrame.imageInset
-                            source: parent.visible ? feedImageSource : ""
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: true
-                            fadeOutDuration: feedRoot.contentFadeOutDuration
-                            fadeInDuration: feedRoot.contentFadeInDuration
-                            layer.enabled: gridArtworkFrame.visible
-                            layer.effect: MultiEffect {
-                                maskEnabled: true
-                                maskSource: gridArtworkMask
+                    Loader {
+                        id: gridContent
+                        objectName: "feedGridContent" + index
+                        anchors.fill: parent
+                        active: gridCard.contentAdmitted
+                        sourceComponent: Item {
+                            Rectangle {
+                                id: gridArtworkFrame
+                                objectName: "feedGridArtworkFrame" + gridCard.index
+                                visible: gridCard.hasArt
+                                x: gridCard.artworkX
+                                y: gridCard.artworkY
+                                width: gridCard.artworkWidth
+                                height: gridCard.artworkHeight
+                                radius: 3.0
+                                clip: true
+                                color: "transparent"
+                                // Artwork-frame contract: inside the outline's stroke on a
+                                // concentric rounded mask; the outline paints on top.
+                                readonly property real imageInset: feedRoot.scaleAwareStrokeWidth(0.75)
+                                ArtworkFadeImage {
+                                    objectName: "feedGridArtwork" + gridCard.index
+                                    anchors.fill: parent
+                                    anchors.margins: gridArtworkFrame.imageInset
+                                    source: parent.visible ? gridCard.feedImageSource : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                    fadeOutDuration: feedRoot.contentFadeOutDuration
+                                    fadeInDuration: feedRoot.contentFadeInDuration
+                                    layer.enabled: gridArtworkFrame.visible
+                                    layer.effect: MultiEffect {
+                                        maskEnabled: true
+                                        maskSource: gridArtworkMask
+                                    }
+                                }
+                                Rectangle {
+                                    id: gridArtworkMask
+                                    anchors.fill: parent
+                                    anchors.margins: gridArtworkFrame.imageInset
+                                    radius: Math.max(0.0, gridArtworkFrame.radius - gridArtworkFrame.imageInset)
+                                    visible: false
+                                    layer.enabled: gridArtworkFrame.visible
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    color: "transparent"
+                                    border.color: gridHover.hovered && gridCard.canActivate
+                                        ? "white" : feedRoot.feedModel.headerBorderColor
+                                    border.width: feedRoot.scaleAwareStrokeWidth(0.75)
+                                }
+                            }
+
+                            ShadowedText {
+                                id: gridTitle
+                                textFormat: Text.PlainText
+                                x: gridCard.textX
+                                y: gridCard.textTop
+                                width: gridCard.textWidth
+                                height: Math.max(0.0, Math.min(
+                                    gridCard.textHeight,
+                                    Math.max(22.0, feedRoot.feedModel.fontSize *
+                                        (gridCard.sideText ? 3.2 : 2.7))
+                                ))
+                                text: gridCard.feedTitle
+                                color: feedRoot.feedModel.textColor
+                                font.family: feedRoot.feedModel.fontFamily
+                                font.pixelSize: feedRoot.feedModel.fontSize
+                                font.bold: true
+                                fontSizeMode: Text.Fit
+                                minimumPointSize: Math.max(7.5, feedRoot.feedModel.fontSize * 0.68)
+                                horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
+                                verticalAlignment: Text.AlignTop
+                                wrap: true
+                                maximumLineCount: gridCard.textHeight >= feedRoot.feedModel.fontSize * 4.8
+                                    ? 3 : gridCard.textHeight >= feedRoot.feedModel.fontSize * 2.4
+                                        ? 2 : 1
+                                elide: Text.ElideRight
+                                shadowEnabled: feedRoot.feedModel.textShadowEnabled
+                                shadowSoft: feedRoot.feedModel.textShadowSoft
+                                shadowColor: feedRoot.feedModel.textShadowColor
+                                shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
+                                shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
+                            }
+
+                            ShadowedText {
+                                id: gridSummary
+                                textFormat: Text.PlainText
+                                x: gridCard.textX
+                                y: gridTitle.y + gridTitle.height + 2.0
+                                width: gridCard.textWidth
+                                height: Math.max(0.0, gridCard.textBottom - y)
+                                visible: gridCard.feedSummary.length > 0 && height >= 18.0
+                                text: gridCard.feedSummary
+                                color: gridCard.summaryColor
+                                font.family: feedRoot.feedModel.fontFamily
+                                font.pixelSize: Math.max(9.0, feedRoot.feedModel.fontSize - 2.0)
+                                fontSizeMode: Text.Fit
+                                minimumPointSize: 7.0
+                                horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
+                                verticalAlignment: Text.AlignTop
+                                wrap: true
+                                maximumLineCount: height >= 42.0 ? 3 : 2
+                                elide: Text.ElideRight
+                                shadowEnabled: feedRoot.feedModel.textShadowEnabled
+                                shadowSoft: feedRoot.feedModel.textShadowSoft
+                                shadowColor: feedRoot.feedModel.textShadowColor
+                                shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
+                                shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
+                            }
+
+                            ShadowedText {
+                                id: gridAge
+                                textFormat: Text.PlainText
+                                x: gridCard.contentMargin
+                                y: gridCard.height - 24.0
+                                width: Math.max(0.0, gridCard.width - gridCard.contentMargin * 2.0)
+                                height: 18.0
+                                text: feedRoot.rowMetaText(gridCard.feedAuthor, gridCard.feedAge)
+                                elide: feedRoot.feedModel.showSourceAttribution ? Text.ElideRight : Text.ElideNone
+                                color: gridCard.ageColor
+                                font.family: feedRoot.feedModel.fontFamily
+                                font.pixelSize: Math.max(8.0, feedRoot.feedModel.fontSize - 3.0)
+                                horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
+                                verticalAlignment: Text.AlignVCenter
+                                shadowEnabled: feedRoot.feedModel.textShadowEnabled
+                                shadowSoft: feedRoot.feedModel.textShadowSoft
+                                shadowColor: feedRoot.feedModel.textShadowColor
+                                shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
+                                shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
                             }
                         }
-                        Rectangle {
-                            id: gridArtworkMask
-                            anchors.fill: parent
-                            anchors.margins: gridArtworkFrame.imageInset
-                            radius: Math.max(0.0, gridArtworkFrame.radius - gridArtworkFrame.imageInset)
-                            visible: false
-                            layer.enabled: gridArtworkFrame.visible
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: parent.radius
-                            color: "transparent"
-                            border.color: gridHover.hovered && gridCard.canActivate
-                                ? "white" : feedRoot.feedModel.headerBorderColor
-                            border.width: feedRoot.scaleAwareStrokeWidth(0.75)
-                        }
-                    }
-
-                    ShadowedText {
-                        id: gridTitle
-                        textFormat: Text.PlainText
-                        x: gridCard.textX
-                        y: gridCard.textTop
-                        width: gridCard.textWidth
-                        height: Math.max(0.0, Math.min(
-                            gridCard.textHeight,
-                            Math.max(22.0, feedRoot.feedModel.fontSize *
-                                (gridCard.sideText ? 3.2 : 2.7))
-                        ))
-                        text: feedTitle
-                        color: feedRoot.feedModel.textColor
-                        font.family: feedRoot.feedModel.fontFamily
-                        font.pixelSize: feedRoot.feedModel.fontSize
-                        font.bold: true
-                        fontSizeMode: Text.Fit
-                        minimumPointSize: Math.max(7.5, feedRoot.feedModel.fontSize * 0.68)
-                        horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
-                        verticalAlignment: Text.AlignTop
-                        wrap: true
-                        maximumLineCount: gridCard.textHeight >= feedRoot.feedModel.fontSize * 4.8
-                            ? 3 : gridCard.textHeight >= feedRoot.feedModel.fontSize * 2.4
-                                ? 2 : 1
-                        elide: Text.ElideRight
-                        shadowEnabled: feedRoot.feedModel.textShadowEnabled
-                        shadowSoft: feedRoot.feedModel.textShadowSoft
-                        shadowColor: feedRoot.feedModel.textShadowColor
-                        shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
-                        shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
-                    }
-
-                    ShadowedText {
-                        id: gridSummary
-                        textFormat: Text.PlainText
-                        x: gridCard.textX
-                        y: gridTitle.y + gridTitle.height + 2.0
-                        width: gridCard.textWidth
-                        height: Math.max(0.0, gridCard.textBottom - y)
-                        visible: feedSummary.length > 0 && height >= 18.0
-                        text: feedSummary
-                        color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                                       feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.68)
-                        font.family: feedRoot.feedModel.fontFamily
-                        font.pixelSize: Math.max(9.0, feedRoot.feedModel.fontSize - 2.0)
-                        fontSizeMode: Text.Fit
-                        minimumPointSize: 7.0
-                        horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
-                        verticalAlignment: Text.AlignTop
-                        wrap: true
-                        maximumLineCount: height >= 42.0 ? 3 : 2
-                        elide: Text.ElideRight
-                        shadowEnabled: feedRoot.feedModel.textShadowEnabled
-                        shadowSoft: feedRoot.feedModel.textShadowSoft
-                        shadowColor: feedRoot.feedModel.textShadowColor
-                        shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
-                        shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
-                    }
-
-                    ShadowedText {
-                        id: gridAge
-                        textFormat: Text.PlainText
-                        x: gridCard.contentMargin
-                        y: gridCard.height - 24.0
-                        width: Math.max(0.0, gridCard.width - gridCard.contentMargin * 2.0)
-                        height: 18.0
-                        text: feedRoot.rowMetaText(feedAuthor, feedAge)
-                        elide: feedRoot.feedModel.showSourceAttribution ? Text.ElideRight : Text.ElideNone
-                        color: Qt.rgba(feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
-                                       feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.55)
-                        font.family: feedRoot.feedModel.fontFamily
-                        font.pixelSize: Math.max(8.0, feedRoot.feedModel.fontSize - 3.0)
-                        horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
-                        verticalAlignment: Text.AlignVCenter
-                        shadowEnabled: feedRoot.feedModel.textShadowEnabled
-                        shadowSoft: feedRoot.feedModel.textShadowSoft
-                        shadowColor: feedRoot.feedModel.textShadowColor
-                        shadowOffsetX: feedRoot.feedModel.textShadowOffsetX
-                        shadowOffsetY: feedRoot.feedModel.textShadowOffsetY
                     }
 
                     TapHandler {
@@ -914,8 +944,8 @@ OverlayWidget {
                         // Below the tile's own faint fill (declared after the text; z -1).
                         underlayColor: gridCard.color
                         primaryColor: feedRoot.feedModel.textColor
-                        secondaryColor: gridSummary.color
-                        tertiaryColor: gridAge.color
+                        secondaryColor: gridCard.summaryColor
+                        tertiaryColor: gridCard.ageColor
                     }
                 }
             }

@@ -508,3 +508,54 @@ def test_feed_content_never_moves_authored_normalization_or_role_identity(qt_app
     assert notified == []
     root.deleteLater()
     del root, engine
+
+
+def _built_content_rows(root) -> dict[str, set[int]]:
+    """Row indexes whose artwork/text content exists in each view's delegate tree."""
+    found: dict[str, set[int]] = {"list": set(), "grid": set()}
+
+    def walk(item):
+        name = item.objectName()
+        for view, prefix in (("list", "feedListArtworkFrame"), ("grid", "feedGridArtworkFrame")):
+            if name.startswith(prefix) and name[len(prefix):].isdigit():
+                found[view].add(int(name[len(prefix):]))
+        for child in item.childItems():
+            walk(child)
+
+    walk(root)
+    return found
+
+
+@pytest.mark.parametrize("view_mode", ["grid", "list"])
+def test_feed_builds_content_only_for_rows_the_active_view_shows(qt_app, view_mode):
+    """An article commit lands mid-transition at the body fade's opacity zero.
+
+    Building every retained story twice (List and Grid, shown or not) made that
+    commit a 250 ms GUI stall. Only rows inside the active view's capacity may
+    build content; the other rows and the hidden view keep only their shell.
+    """
+    from core.feeds.models import FeedDocument, FeedItem
+
+    stories = 12
+    document = FeedDocument("Publisher Title", "https://example.test", "rss20", tuple(
+        FeedItem(str(i), f"Story {i}", f"https://example.test/{i}", summary="Summary " * 6)
+        for i in range(stories)))
+    engine, model, root, _publish = _headless_feed(
+        {"view_mode": view_mode, "item_limit": stories}, document)
+    try:
+        qt_app.processEvents()
+        assert model.rowModel.rowCount() == stories
+        capacity_name = "visibleCapacity" if view_mode == "grid" else "listCapacity"
+        capacity = int(root.property(capacity_name))
+        assert 0 < capacity < stories
+        hidden = "list" if view_mode == "grid" else "grid"
+        # Every row keeps its delegate shell, so identities survive a resize.
+        shell = "feedGridCard" if view_mode == "grid" else "feedListHoverFrame"
+        assert all(_item(root, f"{shell}{i}") is not None for i in range(stories))
+        built = _built_content_rows(root)
+        assert built[view_mode] == set(range(capacity))
+        assert built[hidden] == set()
+    finally:
+        root.deleteLater()
+        qt_app.processEvents()
+        del root, engine
