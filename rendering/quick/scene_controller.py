@@ -1172,7 +1172,7 @@ class QuickSceneController(QObject):
             if root is None or not _qobject_is_alive(root) or not self._readiness.admission_open:
                 return
             created = owner is None
-            if created and not backdrop_available():
+            if created and not backdrop_available(self._window):
                 return                     # N5.2h: the degraded display keeps the Normal fill (fail closed)
             if created:
                 owner = SurfaceBackdropOwner(root, screen_index=self._window.screen_index)
@@ -3790,7 +3790,7 @@ class QuickSceneController(QObject):
             visualizer_item.close_native_route()
         background_item = self._background_item
         if background_item is not None and _qobject_is_alive(background_item):
-            # N5.7a: the native background layer's item goes while its window still lives (Vulkan only; else a no-op).
+            # N5.7a: the native background layer's item goes while its window still lives (a no-op where no layer was made: the degraded display).
             background_item.close_native_layer()
         root = self._scene_root
         context = self._context
