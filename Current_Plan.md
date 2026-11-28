@@ -146,6 +146,8 @@ Continue the native sequence below with the repaired timing receipts. The report
        failing), `587dfde6d` optional `reasons`. Evidence `<a3617>/.artifacts/evidence/native_core/n5_6/20261128_glass_speckle_controls/`.
        Lead: per the operator's rule this is the D12 residual (record it there at merge), accepted once the 15-run L set
        on the merging module confirms the reactivity hashes. The OpenGL run-to-run speck residual is recorded with it.
+       **Opus Medium `aae4c37c4b8d07f5d`** (close-out, own worktree, merges a3617's): reconcile this box, do the open code
+       sub-boxes, hand the L set, stream-speed trace and T to the lead's runs.
        Before the fix: On a 30 s delivery, 2,576 of 2,586 frames differ across two
        runs (median 68 px, up to 149 levels, isolated pixels on specks/snow). The OpenGL floor is median 0, max 3 px.
        Ruled out by reading: unzeroed compute storage and atomic append order. Untested: per-frame-slot Dynamic buffers
