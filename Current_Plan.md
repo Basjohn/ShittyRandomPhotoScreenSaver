@@ -73,9 +73,8 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, late):** Opus Medium `a9c5899cd6a518b91` merges main (N5.6) into the switch branch
-    (feeds fix `3fa9bb0d1`, sampler `5ee249a91`; its feed bug entry becomes R-262). Lead builds the merged tip.
-    N5.6 merged to main `464a55485` (module ddc78d2a); abb1b, af5486 and the earlier N5.6 worktrees await retirement.
+  - **Now running (28 Nov, night):** none. N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
+    `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
     `.claude/worktrees/agent-a7a8666a093ef7d48`, branch `worktree-agent-a7a8666a093ef7d48`, journal
@@ -1945,6 +1944,11 @@ native goes to Opus Medium, under the same parity proof and audit as the modes t
 - [ ] N5.2h The background family switches on OpenGL (D10 point 4): presenter, backdrop and all 28 transitions
   native in production; the native backdrop compared with the blit on the same frames; the Python presenter, the
   Python transitions, the blit backdrop and the wrapped-texture bridge deleted in that change.
+  - **Merged to main 28 Nov** (`4cef6c095`, module `c2fb55f6` at ABI 47, on top of N5.6): fix 7 (GL warmer on an
+    unshared context, first frames 6-22 ms on every row), Vulkan hitch rows 5/5, and the OpenGL mid-run gap fixed at
+    its cause (feed commit built every story twice, R-262: after-session worst run gap 37.4 ms, from 259.9, under a
+    game load). Open below: the backdrop-vs-blit box, the reference cache, the deletion, and the proof box's
+    remaining items. Not proven: an article commit landing inside a run in the after-session.
   - [x] Gate (operator, 22 Nov: a start below Python OpenGL is a bad place to start; general optimisation stays its own
     phase after the flip): every transition's native OpenGL cost at or below Python's own on the same frames before the
     switch. Known: the native OpenGL route's fixed cost (Crossfade control 0.15 ms against Python's 0.04 at 4K,
