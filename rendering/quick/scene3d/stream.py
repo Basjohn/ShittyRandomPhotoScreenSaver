@@ -22,25 +22,37 @@ from __future__ import annotations
 
 import ctypes
 from contextlib import contextmanager
+from functools import cache
 from typing import Iterator
 
-from OpenGL import GL as gl
-from OpenGL.raw.GL.VERSION import GL_4_4 as _gl44
+from rendering.lazy_gl import gl_module
 
 from rendering.quick import gl_query
 
-_MAP_FLAGS = gl.GL_MAP_WRITE_BIT | gl.GL_MAP_PERSISTENT_BIT | gl.GL_MAP_COHERENT_BIT
+gl = gl_module("OpenGL.GL", __name__, "gl")
+_gl44 = gl_module("OpenGL.raw.GL.VERSION.GL_4_4", __name__, "_gl44")
+
 # A slot is reused three rotations (dozens of frames) after its fence: waiting at all means
 # the GPU is that far behind, and a second is already a hang, not a slow frame.
 _FENCE_TIMEOUT_NS = 1_000_000_000
 
-_BINDINGS = {
-    int(gl.GL_UNIFORM_BUFFER): (gl.GL_UNIFORM_BUFFER_BINDING, gl.GL_UNIFORM_BUFFER_START,
-                                gl.GL_UNIFORM_BUFFER_SIZE, gl.GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT),
-    int(gl.GL_SHADER_STORAGE_BUFFER): (gl.GL_SHADER_STORAGE_BUFFER_BINDING, gl.GL_SHADER_STORAGE_BUFFER_START,
-                                       gl.GL_SHADER_STORAGE_BUFFER_SIZE,
-                                       gl.GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT),
-}
+
+@cache
+def _map_flags() -> int:
+    return gl.GL_MAP_WRITE_BIT | gl.GL_MAP_PERSISTENT_BIT | gl.GL_MAP_COHERENT_BIT
+
+
+@cache
+def _bindings() -> dict:
+    """Per buffer target: its binding, start, size and offset-alignment queries (built at the first GL use, so the
+    module's import never loads PyOpenGL: ``rendering.lazy_gl``)."""
+    return {
+        int(gl.GL_UNIFORM_BUFFER): (gl.GL_UNIFORM_BUFFER_BINDING, gl.GL_UNIFORM_BUFFER_START,
+                                    gl.GL_UNIFORM_BUFFER_SIZE, gl.GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT),
+        int(gl.GL_SHADER_STORAGE_BUFFER): (gl.GL_SHADER_STORAGE_BUFFER_BINDING, gl.GL_SHADER_STORAGE_BUFFER_START,
+                                           gl.GL_SHADER_STORAGE_BUFFER_SIZE,
+                                           gl.GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT),
+    }
 
 
 class _StreamLease:
@@ -101,7 +113,7 @@ class StreamRing:
 
         ``restore=False`` is for a caller that owns the binding point for its whole frame: nothing is read back (each
         query is a round trip to the driver thread) and the point is left unbound, never pointing into the ring."""
-        names = _BINDINGS[int(target)]
+        names = _bindings()[int(target)]
         previous = ((
             gl_query.get_indexed_int(names[0], binding),
             gl_query.get_indexed_int64(names[1], binding),
@@ -177,12 +189,12 @@ class StreamRing:
         if not self._buffer:
             raise RuntimeError(f"{self.label} stream ring allocation failed")
         try:
-            gl.glNamedBufferStorage(self._buffer, self.capacity, None, _MAP_FLAGS)
-            address = gl.glMapNamedBufferRange(self._buffer, 0, self.capacity, _MAP_FLAGS)
+            gl.glNamedBufferStorage(self._buffer, self.capacity, None, _map_flags())
+            address = gl.glMapNamedBufferRange(self._buffer, 0, self.capacity, _map_flags())
             if not address:
                 raise RuntimeError(f"{self.label} stream ring mapping failed")
             self._address = int(address)
-            self._alignment = {target: gl_query.get_int(names[3]) for target, names in _BINDINGS.items()}
+            self._alignment = {target: gl_query.get_int(names[3]) for target, names in _bindings().items()}
         except Exception:
             self.release()
             raise

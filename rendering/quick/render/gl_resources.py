@@ -17,14 +17,16 @@ import ctypes
 import threading
 import time
 
-from OpenGL import GL as gl
-from OpenGL.raw.GL.VERSION import GL_4_4 as _gl44
+from rendering.lazy_gl import gl_module
 
 from core.logging.logger import get_logger
 from rendering.gl_programs.conventions import (CONVENTIONS_BLOCK_NAME, SCENE3D_CONVENTIONS_BLOCK_BINDING,
                                                conventions_block)
 
 from .gl_program_cache import DriverIdentity, ProgramBinaryCache, program_binary_cache, program_key
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
+_gl44 = gl_module("OpenGL.raw.GL.VERSION.GL_4_4", __name__, "_gl44")
 
 logger = get_logger(__name__)
 

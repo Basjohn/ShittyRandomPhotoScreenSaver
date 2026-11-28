@@ -17,13 +17,15 @@ from __future__ import annotations
 
 import ctypes
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.conventions import SRPSS_VERTEX_INDEX_GLSL
 from rendering.gl_programs.scene3d import Scene3DBlockLayout
 
 from .passes import blend_scope
 from .uniforms import PASS_BLOCK_BINDING, PassBlocks
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 BLOOM_LEVELS = 4
 

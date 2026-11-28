@@ -15,8 +15,10 @@ slat not yet turning or done are the photographs exactly.
 
 from __future__ import annotations
 
+import functools
+
 from rendering.gl_programs.item_quad import item_quad_program
-from rendering.gl_programs.portable import portable_program
+from rendering.gl_programs.portable import portable_program, program_names
 from rendering.gl_programs.scene3d import SCENE3D_BOX_ATTRIBUTES, SCENE3D_BOX_VERTICES, SCENE3D_GLSL
 
 # Each slat's share of the run, and its thickness as a share of its width.
@@ -55,7 +57,7 @@ float blindsSlatLift(float progress, int index, int count) {{
 }}
 """
 
-BLINDS_SLATS_VERTEX_SOURCE = (
+_SLATS_VERTEX_SOURCE = (
     "#version 460 core\n"
     "layout(location = 0) in vec3 aPosition;\n"
     "layout(location = 1) in vec3 aNormal;\n"
@@ -102,7 +104,7 @@ void main() {{
 """
 )
 
-BLINDS_SLATS_FRAGMENT_SOURCE = (
+_SLATS_FRAGMENT_SOURCE = (
     "#version 460 core\n"
     "in vec2 vSourceUv;\nin vec2 vDestinationUv;\nin vec3 vWorld;\nin vec3 vNormal;\n"
     "in float vFrontHalf;\nflat in int vFace;\nflat in float vLift;\nout vec4 FragColor;\n"
@@ -134,7 +136,7 @@ void main() {
 )
 
 # The new picture behind the slats, darkened where its slat is turning.
-BLINDS_BACKDROP_FRAGMENT_SOURCE = (
+_BACKDROP_FRAGMENT_SOURCE = (
     "#version 460 core\nin vec2 vUv;\nout vec4 FragColor;\n"
     "uniform sampler2D uNewTex;\nuniform float uProgress;\nuniform int uCount;\nuniform int uVertical;\n"
     + _SCHEDULE_GLSL
@@ -150,9 +152,23 @@ void main() {{
 )
 
 # N1.6: each program's values in one std140 pass block (``portable_program``; the backdrop with the item quad's),
-# samplers at their units (the photographs 0 and 1, the environment 2).
-BLINDS_BACKDROP_VERTEX_SOURCE, BLINDS_BACKDROP_FRAGMENT_SOURCE, BLINDS_BACKDROP_BLOCK = item_quad_program(
-    BLINDS_BACKDROP_FRAGMENT_SOURCE, block="BlindsBackdrop", samplers={"uNewTex": 1})
-BLINDS_SLATS_VERTEX_SOURCE, (BLINDS_SLATS_FRAGMENT_SOURCE,), BLINDS_SLATS_BLOCK = portable_program(
-    BLINDS_SLATS_VERTEX_SOURCE, (BLINDS_SLATS_FRAGMENT_SOURCE,), block="BlindsSlats",
-    samplers={"uOldTex": 0, "uNewTex": 1, "uEnvironment": 2})
+# samplers at their units (the photographs 0 and 1, the environment 2). Fix 7 (N5.2h): each program converts on first
+# use (cached), so the module's import builds no text and the warm-up builds one program per unit.
+
+
+@functools.cache
+def blinds_backdrop_program():
+    return item_quad_program(_BACKDROP_FRAGMENT_SOURCE, block="BlindsBackdrop", samplers={"uNewTex": 1})
+
+
+@functools.cache
+def blinds_slats_program():
+    return portable_program(_SLATS_VERTEX_SOURCE, (_SLATS_FRAGMENT_SOURCE,), block="BlindsSlats",
+                            samplers={"uOldTex": 0, "uNewTex": 1, "uEnvironment": 2})
+
+
+__getattr__ = program_names(__name__, {
+    blinds_backdrop_program: ("BLINDS_BACKDROP_VERTEX_SOURCE", "BLINDS_BACKDROP_FRAGMENT_SOURCE",
+                              "BLINDS_BACKDROP_BLOCK"),
+    blinds_slats_program: ("BLINDS_SLATS_VERTEX_SOURCE", ("BLINDS_SLATS_FRAGMENT_SOURCE",), "BLINDS_SLATS_BLOCK"),
+})

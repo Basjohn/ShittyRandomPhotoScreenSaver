@@ -290,3 +290,60 @@ def test_preparation_always_settles_its_claim() -> None:
     prepare_run_geometry("glass_shatter", {"seed": 1, "shards": 95, "depth": 1.0,
                                            "collisions": True}, (_ASPECT,), "not-a-direction")
     assert not PREPARED_GEOMETRY._in_flight
+
+
+def test_native_jigsaw_run_finds_the_compute_preparation(qt_app, monkeypatch) -> None:
+    # Fix 7 (N5.2h): build_jigsaw_geometry costs ~100 ms of Python. On the product path the display manager builds it
+    # on COMPUTE under the key the native run asks for (its own parameters, the background item's aspect), so the GUI
+    # thread's run start uploads it and never builds; the native layer's own build is only the fallback.
+    from engine.display_manager import DisplayManager
+    from rendering.quick.transitions.implementations import jigsaw
+    from tests._display_manager_doubles import display_runtime_double, display_unit_double, quick_display_identity
+
+    submitted: list[tuple] = []
+
+    class _Threads:
+        def submit_compute_task(self, func, *args, **kwargs):
+            submitted.append((func, args, kwargs))
+            return "task"
+
+    class _Settings:
+        def get(self, key, default=None):
+            if key == "transitions":
+                return {"type": "Jigsaw Piece Flip", "random_always": False, "activation": {"Jigsaw Piece Flip": True}}
+            if key == "display.hw_accel":
+                return True
+            return default
+
+        def get_bool(self, key, default=False):
+            return bool(self.get(key, default))
+
+    width, height = 2560.0, 1441.0  # the background item (R-63 window), the native layer's _logical()
+    identity = quick_display_identity(0, "hidden-key-0", (0, 0, 2560, 1440))
+    unit = display_unit_double(
+        display_runtime_double(display_identity=identity),
+        display_bounds=lambda: SimpleNamespace(x=0.0, y=0.0, width=2560.0, height=1440.0),
+        transition_logical_size=lambda: (width, height),
+    )
+    manager = DisplayManager(settings_manager=_Settings(), thread_manager=_Threads(), runtime_generation=706)
+    try:
+        manager.displays = [unit]
+        spec = manager._resolve_quick_transition_batch_spec()
+        assert spec is not None and spec.transition_id == "jigsaw"
+        assert len(submitted) == 1
+        func, args, _kwargs = submitted[0]
+        func(*args)  # the COMPUTE task
+
+        def must_not_build(_key):
+            raise AssertionError("the native run built the jigsaw geometry on the GUI thread")
+
+        monkeypatch.setattr(jigsaw, "build_jigsaw_geometry", must_not_build)
+        own = manager._display_transition_spec(unit, spec, manager._quick_transition_batch_seed)
+        run = SimpleNamespace(request=SimpleNamespace(parameter_dict=lambda: dict(own.parameters)))
+        geometry, aspect = jigsaw._run_geometry(run, (width, height))
+        assert geometry is not None and aspect == width / height
+    finally:
+        manager.displays = []
+        manager.disconnect_monitor_detection()
+        manager.deleteLater()
+        qt_app.processEvents()

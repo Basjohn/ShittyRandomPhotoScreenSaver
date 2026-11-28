@@ -27,7 +27,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from rendering.native import runtime_check
 from rendering.native.backdrop import NativeBackdrop
@@ -350,6 +350,21 @@ class NativeCore:
         if directory is None:
             return str(self.module.pipeline_cache_directory())
         return str(self.module.pipeline_cache_directory(str(directory)))
+
+    def gl_shader_warm(self, sets: Sequence[Sequence[bytes]]) -> int | None:
+        """N5.2h Fix 7, GUI thread, OpenGL only: each stage set (a compute pack, a fragment pack the core draws with its
+        triangle, or a vertex and a fragment pack) linked on the core's warmer thread, so Qt's program binary disk cache
+        holds the program before a record creates it on the render thread (``gl_warm.h``). Returns the sets queued
+        (each set once a process); None from a module built before the warmer (it warms nothing)."""
+        warm = getattr(self.module, "gl_shader_warm", None)
+        if warm is None:
+            return None
+        return int(warm([[bytes(pack) for pack in stage_set] for stage_set in sets]))
+
+    def gl_shader_warm_state(self, with_log: bool = False) -> dict | None:
+        """The OpenGL warmer's facts (``gl_warm.h``); None from a module built before it."""
+        state = getattr(self.module, "gl_shader_warm_state", None)
+        return None if state is None else json.loads(state(bool(with_log)))
 
     #: The work a runtime destruction barrier waits for (audit N38 M3): only work in flight, which ends by itself (a job
     #: queued or running, a release queued to its job thread, a replaced output waiting for the frames that sampled it,

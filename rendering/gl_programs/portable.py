@@ -22,22 +22,75 @@ from __future__ import annotations
 
 import functools
 import re
+from collections import namedtuple
 from typing import Mapping, Sequence
 
 from rendering.gl_programs.conventions import SRPSS_VERTEX_INDEX_GLSL
 from rendering.gl_programs.scene3d import SCENE3D_PASS_BLOCK_BINDING, Scene3DBlockLayout, _STD140, _std140_type
 
 _OPAQUE = r"(?:[iu]?sampler\w*|[iu]?image\w*|atomic_uint)"
-# A declaration starts a line or follows another on the same line (``uniform mat4 uMatrix; uniform vec2 uItemSize;``).
-_START = r"(?:^|(?<=;))"
-_LOOSE = re.compile(rf"{_START}[ \t]*uniform[ \t]+(?:(?:lowp|mediump|highp)\s+)?(?!{_OPAQUE}\b)(\w+)[ \t]+(\w+)[ \t]*"
-                    rf"(?:\[[ \t]*(\w+)[ \t]*\])?[ \t]*;", re.M)
-_SAMPLER = re.compile(rf"{_START}([ \t]*)(?:layout\s*\([^)]*\)\s*)?uniform([ \t]+{_OPAQUE}[ \t]+)(\w+)[ \t]*;", re.M)
-_VARYING = re.compile(rf"{_START}([ \t]*)(?:layout\s*\(\s*location\s*=\s*\d+\s*\)\s*)?((?:(?:flat|smooth|noperspective"
-                      r"|centroid)\s+)*)(in|out)([ \t]+)(\w+)[ \t]+(\w+)[ \t]*(\[[^\]]*\])?[ \t]*;", re.M)
+
+
+class _Span:
+    """One declaration ``_Declarations`` found: the ``re.Match`` interface the conversion reads."""
+
+    __slots__ = ("_match", "_start", "_end", "_count")
+
+    def __init__(self, match: re.Match, start: int, end: int, count: int) -> None:
+        self._match, self._start, self._end, self._count = match, start, end, count
+
+    def span(self, group: int = 0) -> tuple[int, int]:
+        return (self._start, self._end) if group == 0 else self._match.span(group)
+
+    def start(self, group: int = 0) -> int:
+        return self.span(group)[0]
+
+    def end(self, group: int = 0) -> int:
+        return self.span(group)[1]
+
+    def group(self, group: int = 0):
+        return self._match.string[self._start:self._end] if group == 0 else self._match.group(group)
+
+    def groups(self) -> tuple:
+        return self._match.groups()[:self._count]
+
+
+class _Declarations:
+    """A declaration pattern that starts a line or follows another declaration on the same line (``uniform mat4
+    uMatrix; uniform vec2 uItemSize;``): what ``(?:^|(?<=;))<body>`` finds under ``re.M``, the same matches in the same
+    order, but tried only where a declaration can start. The anchored form is tried at every character of the text,
+    which was most of a conversion's cost (Fix 7, 28 Nov: one program's conversion up to 12 ms on the GUI thread); here
+    the regex engine skips to each newline or semicolon itself, and a match beginning inside an earlier one is dropped,
+    as ``finditer`` resumes at an earlier match's end."""
+
+    def __init__(self, body: str) -> None:
+        self._body = re.compile(body, re.M)
+        self._after = re.compile(rf"[\n;](?=(?:{body})(?P<_srpss_end>))", re.M)
+
+    def finditer(self, text: str):
+        count, end = self._body.groups, 0
+        first = self._body.match(text, 0)
+        if first is not None:
+            end = first.end()
+            yield _Span(first, first.start(), end, count)
+        for match in self._after.finditer(text):
+            start = match.start() + 1
+            if start < end:
+                continue
+            end = match.end("_srpss_end")
+            yield _Span(match, start, end, count)
+
+
+# Each starts with its indent taken whole (``[ \t]*+``: what follows starts with a letter, so giving blanks back never
+# matched; it only cost a retry per blank of every line's indent).
+_LOOSE = _Declarations(rf"[ \t]*+uniform[ \t]+(?:(?:lowp|mediump|highp)\s+)?(?!{_OPAQUE}\b)(\w+)[ \t]+(\w+)[ \t]*"
+                       rf"(?:\[[ \t]*(\w+)[ \t]*\])?[ \t]*;")
+_SAMPLER = _Declarations(rf"([ \t]*+)(?:layout\s*\([^)]*\)\s*)?uniform([ \t]+{_OPAQUE}[ \t]+)(\w+)[ \t]*;")
+_VARYING = _Declarations(r"([ \t]*+)(?:layout\s*\(\s*location\s*=\s*\d+\s*\)\s*)?((?:(?:flat|smooth|noperspective"
+                         r"|centroid)\s+)*)(in|out)([ \t]+)(\w+)[ \t]+(\w+)[ \t]*(\[[^\]]*\])?[ \t]*;")
 # A declaration of several names (``uniform float a,b;``, ``in vec2 vUv,vCrack;``), split into one per name first.
-_LIST = re.compile(rf"{_START}([ \t]*)((?:(?:flat|smooth|noperspective|centroid)\s+)*)(uniform|in|out)[ \t]+(\w+)[ \t]+"
-                   r"(\w+(?:[ \t]*,[ \t]*\w+)+)[ \t]*;", re.M)
+_LIST = _Declarations(r"([ \t]*+)((?:(?:flat|smooth|noperspective|centroid)\s+)*)(uniform|in|out)[ \t]+(\w+)[ \t]+"
+                      r"(\w+(?:[ \t]*,[ \t]*\w+)+)[ \t]*;")
 _COMMENTS = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 _NOT_NEWLINE = re.compile(r"[^\n]")
 _VERSION = re.compile(r"\A[ \t]*#version[^\n]*\n")
@@ -272,5 +325,51 @@ def pack_block(layout: Scene3DBlockLayout, values: Mapping[str, object]) -> byte
     return layout.pack(packed)
 
 
-__all__ = ["block_declaration", "block_layout_from_glsl", "pack_block", "portable_family", "portable_program",
-           "split_declaration_lists"]
+def program_names(module_name: str, programs: Mapping[object, tuple]):
+    """A module ``__getattr__`` naming each cached program's converted texts and block (Fix 7, N5.2h): ``programs``
+    maps a cached program function to its (vertex name, fragment names, block name) as ``portable_program`` returns
+    them (a name None is not exposed; one fragment name, not a tuple, for a program returning its one fragment, as
+    ``item_quad_program`` does). A name is built on first use only, so the module's import converts nothing and a
+    warm-up builds each program as its own unit."""
+    table = {}
+    for function, (vertex, fragments, block) in programs.items():
+        named = ((fragments, (1,)),) if isinstance(fragments, str) else ((f, (1, i)) for i, f in enumerate(fragments))
+        for name, path in ((vertex, (0,)), *named, (block, (2,))):
+            if name is not None:
+                table[name] = (function, path)
+
+    def __getattr__(name: str):
+        entry = table.get(name)
+        if entry is None:
+            raise AttributeError(f"module {module_name!r} has no attribute {name!r}")
+        value = entry[0]()
+        for index in entry[1]:
+            value = value[index]
+        return value
+
+    return __getattr__
+
+
+_PieceInfo = namedtuple("_PieceInfo", "currsize")
+
+
+class cached_call:  # noqa: N801 - a piece reads as the function it stands for
+    """One call of a shared cached composer with a module's own texts, as a warm-up piece (``WARM_PIECES``): calling it
+    builds (or reuses) that call's cached result; ``cache_info().currsize`` is 1 once it has been called."""
+
+    __slots__ = ("_function", "_arguments", "_called")
+
+    def __init__(self, function, *arguments) -> None:
+        self._function, self._arguments, self._called = function, arguments, False
+
+    def __call__(self):
+        result = self._function(*self._arguments)
+        self._called = True
+        return result
+
+    def cache_info(self) -> _PieceInfo:
+        return _PieceInfo(int(self._called))
+
+
+__all__ = ["block_declaration", "cached_call", "block_layout_from_glsl", "pack_block", "portable_family", "portable_program",
+           "program_names", "split_declaration_lists"]

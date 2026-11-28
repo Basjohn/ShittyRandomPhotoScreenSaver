@@ -1,0 +1,39 @@
+Cold-cache OpenGL rerun on module 2c39bf62 (bc1e6bfda built-ins + 961355fe1 harness order), 2160p idle, Display 1,
+invisible, --keep-logs. Baseline tools/baselines/preflip/n52h_fix7_builtins_cold_opengl.*; logs and frame trace in
+.artifacts/evidence/performance/preflip_pack/20261128_n52h_fix7_builtins_cold_opengl_session_2160p_idle/.
+Load: enshrouded.exe ~380 % CPU (the 2d8ac594 cold run: ~147 %; the earlier warm-cache run: ~391 %).
+The run's own qtshadercache (84 entries) is kept in run_qtshadercache/; the original cache (80) was restored.
+
+Cache-write timeline (session s; cache file mtimes):
+  9.0-9.2    startup programs (backdrop, composite, crossfade, ...), 11.19-11.34 13 unidentified (Qt Quick's?)
+ 12.93-13.17 the warmer: Glass Shatter's 9 sets + all 26 built-ins (scene clears, composite, environment, bloom, mips, storage)
+ 27.80 RUN glass_shatter     no cache write at the run          first frame 81.6
+ 44.41 RUN exploding_tiles   4 own sets linked cold at the run   first frame 70.5 (its warm unit ran only at 193.5, before run 13)
+ 56.44 RUN pixel_accretion   1 linked cold at the run            26.1
+       volumetric warmed 70.10 (2.3 s ahead)
+ 72.43 RUN volumetric        no write                            63.7
+       edge_bloom warmed 81.37 (7 s ahead)
+ 88.44 RUN edge_bloom        no write                            50.9
+       liquid_lens warmed 96.51
+104.43 RUN liquid_lens       no write                            28.1
+       jigsaw warmed 115.52
+120.43 RUN jigsaw            no write                            39.5
+       disintegrate warmed 131.51
+136.43 RUN disintegrate      no write                            46.1
+152.43 RUN crossfade         no write                            16.2
+168.44 RUN crumble           2 linked cold at the run (no warm unit after crossfade)  48.8
+184.43 RUN glass_shatter (2nd, same process)                     24.3
+200.44 RUN exploding_tiles (2nd)                                 33.6
+
+Worst first-run frame split by Quick phase (phases.py; ms): the stall is AFTER_SYNCHRONIZING -> BEFORE_RENDERING (the
+native driver's beforeRendering, the first record), every failing row:
+ glass_shatter 65.6, exploding_tiles 53.8, volumetric 48.0, edge_bloom 35.9, jigsaw 22.9, disintegrate 29.3, crumble 27.2;
+ crossfade 0.9. Every first frame also carries ~14-20 ms from the window's open to Quick's frame begin.
+
+Reading: the warm order is fixed (rows 4-9 warmed 2-11 s ahead) and every built-in was warm, yet rows with no link at
+their run still stall 23-66 ms in the first record. So the remaining stall is not a link. Same-load comparison: the
+earlier warm-cache run (binaries written by the render thread of an earlier process, no warmer) had first frames
+glass_shatter 14.3, crumble 10.2, edge_bloom 13.8. Candidates, unproven: the driver finishing a program on its first
+use when its binary was made by the warmer's context (1x1 RGBA8 target, no blend/depth, empty bindings, no vertex
+layout), or first-use resource creation in the record. Discriminator (not run: minimal proof): the same session on the
+cache this run left (warmer-made binaries, run_qtshadercache/) against the render-made cache.

@@ -17,7 +17,8 @@ keeps. On OpenGL nothing here is created: production keeps the Python presenter 
   or the item's size changed; Qt composites the retained texture, opaque, in its opaque pass as it does the retained
   image node (``opaque``), and the frame driver records the layer before every other surface (``layer``, D5.2).
 - Fade, never vanish: the layer fades in with its first photo and out when the item's image goes or the core's content
-  fails; a lost texture (a node made again) is sent again from the image the item keeps.
+  fails; a failure first puts the item's degraded display under it (``on_failure``), so the layer fades to the photo
+  and never stays faded out; a lost texture (a node made again) is sent again from the image the item keeps.
 - Transitions (N5.2a): the item's run is drawn by the core from the transition's own product fragment (its pack baked
   from the Python renderer's text, ``transition_pack_path``), as data: the two photos are the item's two texture slots
   (the destination uploaded into the other one by its job), every value is the Python renderer's own
@@ -158,6 +159,39 @@ def native_transition_renderer(transition_id: str) -> Any:
         folder = transition_pack_path(transition_id).parent
         shipped = shipped and all((folder / f"{name}.qsb").is_file() for name in field_sources())
     return renderer if shipped else None
+
+
+def gl_warm_sets(renderer: Any) -> list[tuple[bytes, ...]]:
+    """N5.2h Fix 7: every program a run of ``renderer`` (``native_transition_renderer``'s) may link on OpenGL, as the
+    core's warmer takes them (``NativeCore.gl_shader_warm``): a fragment pass drawn by the core's triangle as its
+    fragment pack alone, a pass with its own vertex stage as (vertex, fragment), a compute entry as its pack alone. From
+    the renderer's run-free pass lists (every scene variant's passes, populations and the shared post passes; a fragment
+    renderer's own pack, its instanced passes and its fields' compute packs), so no run is needed; the core's own
+    built-ins (clear, capture, resolves, bloom, composite, environment) are shared by every program and linked once."""
+    from rendering.quick.transitions.native_scene import NativeScenePasses
+
+    sets: list[tuple[bytes, ...]] = []
+    if isinstance(renderer, NativeScenePasses):
+        transition_id = renderer.transition_id
+        for p in renderer.native_scene_passes():
+            if getattr(p, "core_triangle", False):
+                sets.append((shared_pack_path(p.name, ".frag").read_bytes(),))
+            else:
+                sets.append(tuple(path.read_bytes() for path in scene_pack_paths(transition_id, p.name)))
+        for population in renderer.native_scene_populations():
+            sets.extend((path.read_bytes(),) for path in population_pack_paths(transition_id, population))
+        for name in _motion_post_names():
+            stem, suffix = name.rsplit(".", 1)
+            sets.append((shared_pack_path(stem, "." + suffix).read_bytes(),))
+        return sets
+    transition_id = renderer.transition_id
+    sets.append((transition_pack_path(transition_id).read_bytes(),))
+    sets.extend(tuple(path.read_bytes() for path in instanced_pack_paths(p.name)) for p in renderer.instanced_passes)
+    field_sources = getattr(renderer, "native_field_sources", None)
+    if field_sources is not None:
+        folder = transition_pack_path(transition_id).parent
+        sets.extend(((folder / f"{name}.qsb").read_bytes(),) for name in field_sources())
+    return sets
 
 
 def scene_program(renderer: Any, scene: Any, old: str, new: str, destination_size: tuple[int, int],
@@ -437,9 +471,20 @@ def field_deadline_ms(run: Any, settled: float) -> int:
 #: this module stays light; the warm-up imports each at its own unit ahead of a run (the hitch rows, 22 Nov: the first
 #: scene frame paid them).
 _RUN_MODULES = ("rendering.gl_programs.scene3d", "rendering.native.mode", "rendering.native.composite",
-                "rendering.quick.scene3d.environment", "rendering.quick.transitions.native_scene",
+                "rendering.gl_programs.mip_chain", "rendering.quick.scene3d.environment", "rendering.quick.transitions.native_scene",
                 "rendering.quick.transitions.fullscreen_pass", "rendering.quick.scene3d.motion",
                 "rendering.quick.scene3d.trails")
+
+
+def _gl_warm_wanted(core: Any) -> bool:
+    """N5.2h Fix 7: whether the layer's warm-up queues a run's programs to the core's OpenGL warmer: on OpenGL (Vulkan
+    has its job QRhi and pipeline cache file), with a core built with the warmer (an earlier ABI 45 build has none)."""
+    module = getattr(core, "module", None)
+    if module is None or getattr(module, "gl_shader_warm", None) is None:
+        return False
+    from rendering.quick.bootstrap import quick_backend_api
+
+    return quick_backend_api() == "opengl"
 
 
 def background_layer_settings(pixel_size: tuple[int, int], logical_size: tuple[float, float]) -> dict:
@@ -461,12 +506,13 @@ def background_card(logical_size: tuple[float, float], ratio: float) -> dict:
 
 
 def native_background_wanted(backend: str | None = None) -> bool:
-    """Whether the display's background comes from the native core on ``backend`` (the process's when None): Vulkan."""
+    """Whether the display's background comes from the native core on ``backend`` (the process's when None): every
+    backend (N5.2h: OpenGL and Vulkan, one route each, no Python presenter)."""
     if backend is None:
         from rendering.quick.bootstrap import quick_backend_api
 
         backend = quick_backend_api()
-    return str(backend) == "vulkan"
+    return str(backend) in ("opengl", "vulkan")
 
 
 class NativeBackgroundLayer:
@@ -500,6 +546,7 @@ class NativeBackgroundLayer:
         self._clock_offset_ns = 0
         self._field_program: Any = None
         self._resolved: set[str] = set()     # the hitch rows (22 Nov): transition ids the warm-up resolved
+        self._gl_warmed: set[str] = set()    # N5.2h Fix 7: transition ids whose programs went to the OpenGL warmer
         self.runs = 0                    # runs the core drew
         self._waiting_kept_seen = 0      # the core's waiting_kept at the last traced run's end (--frame-trace only)
         self.ticks = 0                   # frames of a run given their progress
@@ -507,6 +554,11 @@ class NativeBackgroundLayer:
         self._placed: tuple | None = None
         self._shown = False
         self._failure: str | None = None
+        self._on_failure: Callable[[], None] | None = None   # N5.2h: the item's degraded display (on_failure)
+        # After a failure the layer fades back in over the degraded photo: the clock time its fade ends (None: not
+        # fading back in) and the item's callback for that edge (on_recovered).
+        self._opaque_at_ns: int | None = None
+        self._on_recovered: Callable[[], None] | None = None
         self._edges: dict[str, Any] = {}
         self.closed = False
         self.sent = 0                    # images handed to the core
@@ -581,14 +633,24 @@ class NativeBackgroundLayer:
 
             return lambda: import_module(name)
         key = str(transition_id)
-        if key in self._resolved:
+        if key not in self._resolved:
+            def unit() -> None:
+                self._resolved.add(key)
+                native_transition_renderer(key)
+
+            return unit
+        if key in self._gl_warmed or not _gl_warm_wanted(self._core):
             return None
 
-        def unit() -> None:
-            self._resolved.add(key)
-            native_transition_renderer(key)
+        def gl_unit() -> None:
+            # N5.2h Fix 7: on OpenGL the run's programs, linked on the core's warmer thread (the first frame's stall
+            # was their link on the render thread); this unit only reads the packs and queues them.
+            self._gl_warmed.add(key)
+            renderer = native_transition_renderer(key)
+            if renderer is not None:
+                self._core.gl_shader_warm(gl_warm_sets(renderer))
 
-        return unit
+        return gl_unit
 
     def transition(self, run: Any) -> None:
         """The item's transition run changed (N5.2a; ``None``: it ended). A run is drawn by the core from its own
@@ -924,11 +986,56 @@ class NativeBackgroundLayer:
             self._mode.composite.set(visible=False, fade_ms=_fade_ms())   # fade, never vanish
             self._shown = False
 
+    def on_failure(self, callback: Callable[[], None] | None) -> None:
+        """N5.2h: called once per failure (the core's verdict or a step that raised), before the layer fades out: the
+        item shows the degraded display under it, so the layer fades to the photo, never to nothing."""
+        self._on_failure = callback
+
+    def on_recovered(self, callback: Callable[[], None] | None) -> None:
+        """N5.2h: called once when a layer that failed has faded back in over the degraded photo (fully opaque, on the
+        frame edge after its fade ended): the item's degraded node goes then, with nothing visible changing."""
+        self._on_recovered = callback
+
+    @property
+    def failed(self) -> bool:
+        return self._failure is not None
+
+    @property
+    def drawing(self) -> bool:
+        """Shown and not failed (it draws the photo)."""
+        return self._shown and self._failure is None
+
+    @property
+    def opaque(self) -> bool:
+        """Drawing and, after a failure, faded fully back in (the degraded photo under it is covered)."""
+        return self.drawing and (self._opaque_at_ns is None or self._clock_ns() >= self._opaque_at_ns)
+
+    def photo_drawn(self) -> bool:
+        """Whether the layer, shown with a photo and not failed, has had a frame recorded with its passes: the core
+        counts a draw only once every texture the program reads is in (``ModeContent::record``: ``m_draw &&
+        withPasses``), so a layer still waiting for its first photo's upload has drawn nothing. The reveal's input
+        (N5.2h audit item 1), read at frame swaps until it is true: one C call, nothing at rest."""
+        if self.closed or self._mode is None or self._image is None or not self.drawing:
+            return False
+        try:
+            status = self._mode.composite.content_status()
+        except Exception:
+            return False
+        return status is not None and int(status.draws) > 0 and not status.failing
+
     def _fail(self, message: str, exc: BaseException | None = None) -> None:
-        if self._failure is None:
-            logger.error("[BACKGROUND][NATIVE] %s; the layer fades out until it draws again", message,
-                         exc_info=exc)
+        first = self._failure is None
+        if first:
+            logger.error("[BACKGROUND][NATIVE] %s; the layer fades out to the degraded display until it draws again",
+                         message, exc_info=exc)
         self._failure = message
+        self._opaque_at_ns = None                  # a fade back in that was running is over
+        callback = self._on_failure
+        if first and callback is not None:
+            try:
+                callback()
+            except Exception:
+                logger.debug("[BACKGROUND][NATIVE] the failure's degraded display failed", exc_info=True)
         try:
             self._hide()
         except Exception:
@@ -940,14 +1047,31 @@ class NativeBackgroundLayer:
         if self._mode is None:
             return
         status = self._mode.composite.content_status()
-        if status is None:
+        if status is not None:
+            if status.failing:
+                self._fail(f"the background layer's content failed to build ({status.failures} failure(s))")
+            elif self._failure is not None and status.draws > 0 and self._image is not None:
+                logger.info("[BACKGROUND][NATIVE] The background layer draws again; it fades back in")
+                self._failure = None
+                self._opaque_at_ns = self._clock_ns() + _fade_ms() * 1_000_000
+                self._sync(force=True)
+        self._settle_recovery()
+
+    def _settle_recovery(self) -> None:
+        """A layer fading back in over the degraded photo: the frame edge repeats (the fade renders frames, so it fires)
+        until the fade has ended, then the item is told once that the layer is opaque."""
+        if self._opaque_at_ns is None or self._failure is not None:
             return
-        if status.failing:
-            self._fail(f"the background layer's content failed to build ({status.failures} failure(s))")
-        elif self._failure is not None and status.draws > 0 and self._image is not None:
-            logger.info("[BACKGROUND][NATIVE] The background layer draws again; it fades back in")
-            self._failure = None
-            self._sync(force=True)
+        if self._clock_ns() < self._opaque_at_ns:
+            self._arm("afterRendering")
+            return
+        self._opaque_at_ns = None
+        callback = self._on_recovered
+        if callback is not None:
+            try:
+                callback()
+            except Exception:
+                logger.debug("[BACKGROUND][NATIVE] the recovery's degraded display step failed", exc_info=True)
 
     def _textures_lost(self, names: list[str]) -> None:
         """The core lost the photo's texture (a node made again): it is sent again from the image the item keeps."""
@@ -1058,9 +1182,13 @@ def attach_native_background(item: Any, backend: str | None = None) -> NativeBac
         return None
     from rendering.quick.bootstrap import native_core
 
+    from rendering.quick.bootstrap import window_hosted
+
     core = native_core()
     if core is None:
-        raise RuntimeError("the native background layer needs the native core (start_quick_backend on Vulkan)")
+        raise RuntimeError("the native background layer needs the native core (start_quick_backend)")
+    if not window_hosted(item.window()):
+        raise RuntimeError("the item's window is not hosted on the native core (its degraded display)")
     return NativeBackgroundLayer(core, item)
 
 

@@ -10,7 +10,12 @@ one process.
   transition run the Quick scene is handed (``QuickSceneController.set_transition_run``) is recorded with its run id and
   the transition it resolved to, so the parent never infers which run was which from the order alone. The cursor moves on
   only when a run of the written name starts: the product's own startup reveal is a Crossfade run that follows the first
-  call (a real 15 Nov check lost the first name to it), and it must not consume a name of the list.
+  call (a real 15 Nov check lost the first name to it), and it must not consume a name of the list. When it moves on, the
+  driver writes the next name at once (a call marked ``early``): the display manager's idle warm-up
+  (``prepare_next_transition``, after the run) resolves the next run from ``transitions.type``, and with the name written
+  only at the seam it warmed the previous row's transition (the 28 Nov cold OpenGL session: rows 2-10 started before
+  their warm unit ran). The product's own next run (a fixed type, or random's reserved seed) is known at idle the same
+  way.
 * **Frames:** a saver without a Visualizer records no ``FRAME_SWAP`` (the scene records it as Visualizer evidence only), so
   a window's frame pacing is the spacing of Quick's ``quick_after_rendering`` records (one per rendered frame, the
   render thread's completion of each); ``frame_source`` says so.
@@ -81,6 +86,7 @@ class TransitionSessionDriver:
         self.runs: list[dict] = []
         self.cursor = 0
         self._pending: str | None = None
+        self._engine = None                        # the seam's engine: the next name is written as a run starts
 
     def install(self, *, engine_class=None, scene_class=None, patch=setattr) -> None:
         if engine_class is None:
@@ -108,15 +114,22 @@ class TransitionSessionDriver:
         """Write the next name into ``transitions.type`` (the seam reads it right after) and record the call."""
         name = self.names[self.cursor % len(self.names)]
         self._pending = name
+        self._engine = engine
+        self._write(engine, name, early=False)
+        self._flush()
+        return name
+
+    def _write(self, engine, name: str, *, early: bool) -> None:
         settings = engine.settings_manager
         transitions = settings.get("transitions")
         transitions = dict(transitions) if isinstance(transitions, dict) else {}
         transitions["type"] = name
         transitions["random_always"] = False
         settings.set("transitions", transitions)
-        self.calls.append({"call": len(self.calls), "name": name, "at": self._now()})
-        self._flush()
-        return name
+        call = {"call": len(self.calls), "name": name, "at": self._now()}
+        if early:
+            call["early"] = True
+        self.calls.append(call)
 
     def record_run(self, run) -> None:
         request = run.request
@@ -132,6 +145,11 @@ class TransitionSessionDriver:
                           "duration_ms": int(request.duration_ms), "at": self._now()})
         if self._pending is not None and self._pending in (setting_name, str(request.transition_id)):
             self.cursor += 1                       # the written transition started: the next call writes the next name
+            if self._engine is not None:           # ... and so does this one, before the idle warm-up after the run
+                try:
+                    self._write(self._engine, self.names[self.cursor % len(self.names)], early=True)
+                except Exception:                  # a settings failure must not stop the saver; the seam writes it
+                    pass
         self._pending = None
         self._flush()
 

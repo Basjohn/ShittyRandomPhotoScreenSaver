@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import ctypes
 
-from OpenGL.raw.GL.VERSION import GL_1_0 as _gl10
-from OpenGL.raw.GL.VERSION import GL_3_0 as _gl30
-from OpenGL.raw.GL.VERSION import GL_3_2 as _gl32
+from rendering.lazy_gl import gl_module
+
+_gl10 = gl_module("OpenGL.raw.GL.VERSION.GL_1_0", __name__, "_gl10")
+_gl30 = gl_module("OpenGL.raw.GL.VERSION.GL_3_0", __name__, "_gl30")
+_gl32 = gl_module("OpenGL.raw.GL.VERSION.GL_3_2", __name__, "_gl32")
 
 
 def get_int(name: int) -> int:

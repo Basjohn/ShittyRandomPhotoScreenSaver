@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import ctypes
 
-from OpenGL import GL as gl
+from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
@@ -33,6 +33,8 @@ from rendering.gl_programs.scene3d import Scene3DBlockLayout
 from .compute import COMPUTE_BLOCK_BINDING, DispatchBlocks, bound_image, dispatch
 from .post import FULLSCREEN_VERTEX_SOURCE
 from .uniforms import PassBlocks
+
+gl = gl_module("OpenGL.GL", __name__, "gl")
 
 #: N5.2d (N4.i): the define the native core's packs of these texts are baked with (``rendering.gl_programs.conventions``).
 NATIVE_FRAME_DEFINE = "SRPSS_NATIVE_CORE"

@@ -210,11 +210,40 @@ def test_the_driver_cycles_the_names_in_a_fixed_order_and_writes_the_type_before
     for run_id, expected in enumerate(["Name A", "Name B", "Name C", "Name A", "Name B"], start=2):
         assert driver.advance(engine) == expected
         driver.record_run(_run(run_id, expected))
-    assert written == ["Name A", "Name A", "Name B", "Name C", "Name A", "Name B"]
+    # Each named run's start writes the next name at once (early), the seam writes it again.
+    assert written == ["Name A", "Name A", "Name B", "Name B", "Name C", "Name C", "Name A", "Name A", "Name B",
+                       "Name B", "Name C"]
     assert engine.settings_manager.value["random_always"] is False
     assert [c["name"] for c in json.loads((tmp_path / "s.json").read_text())["calls"]] == written
     driver.advance(engine)                                              # a written name whose run never started stays
     assert driver.advance(engine) == "Name C" == written[-1]
+
+
+def test_the_next_name_is_the_type_as_soon_as_a_run_starts_so_the_idle_warm_up_warms_the_next_row(tmp_path):
+    """The display manager's idle warm-up after a run resolves the next run from ``transitions.type``; written only at
+    the next image change's seam, it warmed the previous row's transition (28 Nov cold OpenGL session). Control: the
+    startup reveal's run (no name consumed) leaves the type alone."""
+
+    class Settings:
+        def __init__(self):
+            self.value = {"type": "x"}
+
+        def get(self, key):
+            return self.value
+
+        def set(self, key, value):
+            self.value = value
+
+    engine = SimpleNamespace(settings_manager=Settings())
+    driver = session.TransitionSessionDriver(NAMES, state_path=tmp_path / "s.json")
+    driver.advance(engine)
+    driver.record_run(_run(1, "startup_crossfade"))
+    assert engine.settings_manager.value["type"] == "Name A"            # control: nothing consumed, nothing written
+    driver.advance(engine)
+    driver.record_run(_run(2, "Name A"))
+    assert engine.settings_manager.value["type"] == "Name B"            # before Name A's run ends and the idle warm-up
+    calls = json.loads((tmp_path / "s.json").read_text())["calls"]
+    assert calls[-1]["name"] == "Name B" and calls[-1]["early"] is True
 
 
 def test_the_interval_lets_the_longest_transition_complete_and_settle():
