@@ -525,7 +525,7 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
                   + (f" (OpenGL floor {result['floor_frames']} frames)" if "floor_frames" in result else "")
                   + f", {file.name} {result['stored_bytes']} bytes", flush=True)
         else:
-            stored = rs.load(file)["runs"].get(args.key) if file.is_file() else None
+            stored = rs.check(rs.load(file))["runs"].get(args.key) if file.is_file() else None
             if stored is None:
                 result.update({"pass": False, "error": f"{file.name} holds no run {args.key!r}"})
                 failed = True

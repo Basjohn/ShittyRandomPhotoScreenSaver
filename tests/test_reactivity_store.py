@@ -101,6 +101,31 @@ def moved_one(hashes: list[str]) -> list[str]:
     return out
 
 
+def test_one_record_serves_either_side_and_a_stale_or_other_side_store_is_refused(tmp_path):
+    columns = {"record": _column(12, "r"), "blocks_read": _column(12, "b")}       # a producer's own column name
+    native = rs.path("bubble", "L", store=tmp_path)
+    rs.store_run(native, mode="bubble", layer="L", api=None, key="k", entry=_l_entry(columns))
+    assert rs.check(rs.load(native))["side"] == "native"
+    cache = rs.path("bubble", "L", store=tmp_path / "python")
+    rs.store_run(cache, mode="bubble", layer="L", api=None, key="k", entry=_l_entry(columns), side="python",
+                 source_key="sources-1")
+    stored = rs.check(rs.load(cache), side="python", source_key="sources-1")["runs"]["k"]
+    assert rs.compare_l(stored, columns)["identical"]
+    # Controls: changed Python sources (a stale cache) and the other side's file are refused, never judged against.
+    with pytest.raises(rs.StaleStore):
+        rs.check(rs.load(cache), side="python", source_key="sources-2")
+    with pytest.raises(rs.StaleStore):
+        rs.check(rs.load(cache))
+    with pytest.raises(rs.StaleStore):
+        rs.store_run(cache, mode="bubble", layer="L", api=None, key="k2", entry=_l_entry(columns), side="python",
+                     source_key="sources-2")
+    with pytest.raises(ValueError):
+        rs.store_run(native, mode="bubble", layer="L", api=None, key="k", entry=_l_entry(columns), side="python")
+    # A column only one side names differs at every input.
+    result = rs.compare_l(stored, {"record": columns["record"]})
+    assert not result["identical"] and result["columns"]["blocks_read"]["count"] == 12
+
+
 def test_every_accepted_run_has_a_distinct_key():
     for mode, runs in rs.ACCEPTED.items():
         keys = [rs.run_key(take, run) for take, run, _seconds in runs]

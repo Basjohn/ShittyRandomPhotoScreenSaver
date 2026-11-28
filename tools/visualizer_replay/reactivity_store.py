@@ -28,6 +28,14 @@ levels of the guide's rule need the before pixels, which the store does not keep
 Each run reports its first differing input or frame and the count; a run with a different input count fails.
 
 **Re-baselining** is a lead decision, recorded with its reason in ``reason`` (``--reason``) and in the guide.
+
+**One digest record for either side.** A document names its ``side``: ``native`` (these baselines: what reached the
+core) or ``python`` (the later cache of layer L's Python reference, ``Current_Plan.md``'s "Tooling (before Neon Lake's
+L...)" box: what the Python renderer used), and its ``source_key``: None for native runs, which are tied to their
+module per run, or the digest of the Python renderer's sources a python document was made from. ``check`` refuses a
+document of the other side or another source key (a stale cache). The columns are any per-input digests a producer
+names (``L_COLUMNS`` first, in that order, then the rest by name); ``compare_l`` judges any two such column sets, byte
+identity per column with the first differing input and a count.
 """
 from __future__ import annotations
 
@@ -41,6 +49,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / "tools" / "baselines" / "reactivity"
 FORMAT = 1
 DIGEST_BYTES = 8
+SIDES = ("native", "python")
 ZERO = "00" * DIGEST_BYTES
 L_COLUMNS = ("record", "settings", "card", "blocks", "geometry")
 #: The guide's margin over the two-run noise floor (OpenGL multisampled frames).
@@ -91,11 +100,26 @@ def path(mode: str, layer: str, api: str | None = None, store: Path | None = Non
     return folder / f"{name}.json.xz"
 
 
+class StaleStore(ValueError):
+    """A stored document of another side or source key than the run asks for (a stale cache, or the wrong file)."""
+
+
 def load(file: Path) -> dict:
     with lzma.open(Path(file), "rt", encoding="utf-8") as stream:
         document = json.load(stream)
     if document.get("format") != FORMAT:
         raise ValueError(f"{file}: stored format {document.get('format')!r}, this tool reads {FORMAT}")
+    document.setdefault("side", "native")
+    document.setdefault("source_key", None)
+    return document
+
+
+def check(document: dict, *, side: str = "native", source_key: str | None = None) -> dict:
+    """``document`` if it is ``side``'s, made from ``source_key``; else ``StaleStore`` (never judged against)."""
+    found = (document.get("side", "native"), document.get("source_key"))
+    if found != (side, source_key):
+        raise StaleStore(f"the store holds side {found[0]!r} from sources {found[1]!r}, "
+                         f"this run is side {side!r} from sources {source_key!r}")
     return document
 
 
@@ -124,14 +148,20 @@ def module_identity(info: dict, module_dir: Path | None) -> dict:
 
 
 def store_run(file: Path, *, mode: str, layer: str, api: str | None, key: str, entry: dict,
-              reason: str | None = None) -> int:
-    """Put one run into ``file`` (created if missing), replacing a run of the same key; the file's size."""
+              reason: str | None = None, side: str = "native", source_key: str | None = None) -> int:
+    """Put one run into ``file`` (created if missing), replacing a run of the same key; the file's size. A file holds
+    one mode, layer, backend, side and source key (``check``)."""
+    if side not in SIDES or (side == "python") != (source_key is not None):
+        raise ValueError(f"side {side!r} with source key {source_key!r}: a python side needs its sources' key, "
+                         "a native side has none")
     file = Path(file)
     document = load(file) if file.is_file() else {"format": FORMAT, "mode": mode, "layer": layer, "api": api,
+                                                    "side": side, "source_key": source_key,
                                                     "digest_bytes": DIGEST_BYTES, "runs": {}}
     if document["mode"] != mode or document["layer"] != layer or document.get("api") != api:
         raise ValueError(f"{file} holds {document['mode']} {document['layer']} {document.get('api')}, "
                          f"not {mode} {layer} {api}")
+    check(document, side=side, source_key=source_key)
     entry = dict(entry, stored=time.strftime("%Y-%m-%d %H:%M:%S"))
     if reason:
         entry["reason"] = reason
@@ -149,15 +179,20 @@ def _first_and_count(old: list[str], new: list[str]) -> tuple[int | None, int]:
     return (differing[0] if differing else None), len(differing)
 
 
+def column_names(*column_sets) -> list[str]:
+    """Every column named in ``column_sets``: ``L_COLUMNS`` first, in their order, then the rest by name."""
+    names = set().union(*(set(c) for c in column_sets))
+    return [n for n in L_COLUMNS if n in names] + sorted(names - set(L_COLUMNS))
+
+
 def compare_l(stored: dict, columns: dict[str, list[str]]) -> dict:
-    """A native-only layer L run's columns against its stored run: byte identity on every column."""
+    """A run's per-input columns against a stored run's (either side's): byte identity on every column either names;
+    a column only one names differs at every input."""
     inputs = int(stored["inputs"])
     counts = {name: len(values) for name, values in columns.items()}
     result: dict = {"inputs": [inputs, max(counts.values(), default=0)], "columns": {}}
     differing: set[int] = set()
-    for name in L_COLUMNS:
-        if name not in stored["columns"] and name not in columns:
-            continue
+    for name in column_names(stored["columns"], columns):
         old = split(stored["columns"].get(name, ""))
         new = list(columns.get(name, ()))
         first, count = _first_and_count(old, new)
@@ -203,6 +238,6 @@ def sizes(store: Path | None = None) -> dict[str, int]:
     return {file.name: file.stat().st_size for file in sorted(folder.glob("*.json.xz"))}
 
 
-__all__ = ["ACCEPTED", "DIGEST_BYTES", "FLOOR_MARGIN", "L_COLUMNS", "STORE", "compare_l", "compare_p", "digest",
-           "load", "module_identity", "path", "run_key", "save", "short", "sizes", "split", "store_run",
-           "variant_label"]
+__all__ = ["ACCEPTED", "DIGEST_BYTES", "FLOOR_MARGIN", "L_COLUMNS", "SIDES", "STORE", "StaleStore", "check",
+           "column_names", "compare_l", "compare_p", "digest", "load", "module_identity", "path", "run_key", "save",
+           "short", "sizes", "split", "store_run", "variant_label"]

@@ -1204,7 +1204,13 @@ class NativeDigests:
     """A native-only layer L run's columns (``reactivity_store``): per input, the digests of the record the core holds,
     the settings JSON it is given, the card with the target sizes and the program variant, every pass's packed block
     (program order, the module's GPU-free packer) and the geometry arena writes made for the input's frame. An input
-    the native path does not draw holds zeros (its arena writes are still digested: the banks follow the take)."""
+    the native path does not draw holds zeros (its arena writes are still digested: the banks follow the take).
+
+    The native producer of ``reactivity_store``'s one digest record (side ``native``). The Python reference cache
+    (side ``python``, keyed on the Python renderer's sources) is its sibling: it digests ``Comparator.compare``'s view
+    of each side (the record bytes, the settings the Python renderer holds, each block over its read spans) into
+    columns of their own names, and a rerun digests the native side the same way and judges both with
+    ``compare_l``; only a differing input redraws Python, to name the field."""
 
     def __init__(self) -> None:
         from tools.visualizer_replay import reactivity_store
@@ -1736,7 +1742,7 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                     "controls": [list(c) for c in controls], "shader_control": shader_control, "runs": {}}
     started = time.perf_counter()
     l_file = rs.path(mode, "L", store=store)
-    stored_l = rs.load(l_file)["runs"] if action == "compare" and "L" in layers else {}
+    stored_l = rs.check(rs.load(l_file))["runs"] if action == "compare" and "L" in layers else {}
     for take, run_key, seconds in runs:
         key = rs.run_key(take, run_key)
         entry: dict = {"take": take, "run": run_key, "seconds": seconds}
