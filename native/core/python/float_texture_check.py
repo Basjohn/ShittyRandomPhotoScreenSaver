@@ -42,17 +42,20 @@ MODE_CODE = 251                    # a harness code (uniform_vector_check's 250 
 REST_RECORDS = 8
 SETTLE_S = 10.0
 WHERE_STRIDE = 512                 # where = 1 + x + y * 512 (0: no texel drew this pixel)
-# Rule (a)/(b) on the filtered values: the classification exact, the values within this many float32 ulp. Provisional
-# until the first built run (the measured worst times 1.5 replaces it, stated beside its measured reason).
-FILTER_ULP_BOUND = 4
+# Rule (a)/(b) on the filtered values: the classification exact, the values within this many float32 ulp. Measured
+# 29 Nov 2026 (ABI 48 module from 69baa2d5, this machine's NVIDIA driver, validation on): the worst over both formats,
+# every size, height and bank, the vertex stage's read against the fragment's, Python's GL against the core's GL
+# (rule a) and Vulkan against GL (rule b) was 0 ulp; the hardware sampler is one path under every route, so the
+# bound is the measured worst times 1.5: exact (evidence native_core/n3_2/20261129_n55_float_textures).
+FILTER_ULP_BOUND = 0
 TARGETS = {"fetch": ("red", "green", "lod", "where"), "vertex": ("red", "green", "lod", "where"),
            "filter": ("height", "bank", "where")}
 
 _BLOCK = """layout(std140, binding = 18) uniform FloatProbe {
     vec4 u_probe;     // the grid's side, the lattice's divisor, 0, 0 (settings)
     float u_tick;     // the record's step (a new record each frame; read as 0)
-    uint u_vertices;  // the vertex pass's count (6 a texel; the record's)
 };
+// u_vertices (6 a texel) is the record's draw count only: one owner a name, never also a block member.
 """
 _HEADER = """#version 440
 #ifdef VULKAN
@@ -356,7 +359,7 @@ def _program(packs: dict, *, overlay: bool = False, filter_mode: str = "linear")
 def _schema():
     import mesh_buffers
 
-    return mesh_buffers.schema("float_textures", (("u_tick", "f32", 1), ("u_vertices", "u32", 1)), code=MODE_CODE)
+    return mesh_buffers.schema("float_textures", (("u_tick", "f64", 1), ("u_vertices", "u32", 1)), code=MODE_CODE)
 
 
 def _settings(size: int) -> dict:
