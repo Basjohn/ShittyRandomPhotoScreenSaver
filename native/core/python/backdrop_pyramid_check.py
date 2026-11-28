@@ -29,9 +29,10 @@ Rounds (one child process per API; OpenGL first, its levels and stills kept for 
             card changing with every step, nothing after the run.
   route     ``SurfaceBackdropOwner`` on the product route: native on both APIs since N5.2h's switch (its item draws a
             card's material over the native layer drawn through ``BackgroundRenderItem``); retire destroys the native item.
-  blit      N5.2h (OpenGL): the native backdrop on the product route against the Python blit on the same frames (stills
-            and held transition frames): the pyramid's input and every level; stills under LEVEL_RULE_A, transition
-            frames within their input's own worst plus BLIT_ROUNDING_LEVELS; a control at another progress.
+  blit      N5.2h: the native backdrop on the product route against the Python blit on the same frames (stills
+            and held transition frames): the pyramid's input and every level; stills under LEVEL_RULE_A (Vulkan, from
+            the cached blit frames: LEVEL_RULE_AB), transition frames within their input's own worst plus
+            BLIT_ROUNDING_LEVELS; a control at another progress.
   lifetime  the item destroyed (its pyramid released on the render thread), and the host closed with a pyramid alive
             (the scene graph's invalidation releases it); nothing left.
 Facts: the frame driver's thread probe (no Python thread state), validation per phase (Vulkan).
@@ -114,6 +115,14 @@ LEVEL_RULE_B_WORST = {"eighth": 305, "half": 2, "heavy": 790, "light": 1328, "qu
                       "sixteenth": 80, "thirty_second": 35}
 LEVEL_RULE_B = {name: pt.Tolerance(f"backdrop level {name}, Vulkan against OpenGL (rule b)", scatter_pixels=_cap(worst))
                 for name, worst in LEVEL_RULE_B_WORST.items()}
+#: The blit round on Vulkan (N5.2h): the Vulkan backdrop against the Python blit's cached frames is rule (a) and rule
+#: (b) chained, two independent one-level roundings, so each level's scatter is bounded by the two measured worsts
+#: added (and rule (a)'s tie). Measured (20261128_n52h_blit_vk, the input exactly equal on every still): scratch 192,
+#: heavy 790, light 1,330, quarter 1,129, half 79: rule (b)'s own figures, as on OpenGL against OpenGL.
+LEVEL_RULE_AB = {name: pt.Tolerance(f"backdrop level {name}, Vulkan native against the Python blit (rules a and b)",
+                                    scatter_pixels=_cap(LEVEL_RULE_A_WORST[name] + LEVEL_RULE_B_WORST[name]),
+                                    tie_pixels=_cap(LEVEL_RULE_A_TIES.get(name, 0)))
+                 for name in LEVEL_RULE_A_WORST}
 #: The cards. OpenGL native against today's (rule (a)): bit for bit the same (measured: 0 differing pixels in all ten
 #: card regions). Vulkan against OpenGL native (rule (b)): the one-level pixels are scatter, per material (measured
 #: worst a card region of 50,224 pixels, both photos: acrylic 1,358, glass 549, frosted 961, mica 809, smoked 567: the
@@ -152,13 +161,14 @@ def _level_name(name: str) -> str:
     return name.rsplit("|", 1)[-1]
 
 
-def judge_levels_rule_a(native: dict, reference: dict, cases) -> dict:
+def judge_levels_rule_a(native: dict, reference: dict, cases, rules: dict | None = None) -> dict:
     """Rule (a): every level of each case (``native[case][level]`` against ``reference[case][level]``, top-down RGBA
-    rows) under its own ``LEVEL_RULE_A`` bound, pixel by pixel. A level with no bound fails."""
+    rows) under its own ``LEVEL_RULE_A`` bound (or ``rules``'), pixel by pixel. A level with no bound fails."""
     judged = []
+    rules = LEVEL_RULE_A if rules is None else rules
     for case in cases:
         for name, rows in native[case].items():
-            tolerance = LEVEL_RULE_A.get(name)
+            tolerance = rules.get(name)
             judged.append(pt.judge(rows[..., :3], reference[case][name][..., :3], tolerance) if tolerance is not None
                           else {"pass": False, "reasons": [f"no bound for level {name}"]})
     return pt.summarise(judged)
@@ -1042,14 +1052,15 @@ def round_blit(core, engine, app, api: str, out: Path) -> dict:
     check's cost round). Per frame: the pyramid's input (the window as drawn under the backdrop, read back) and every
     level. Stills: every level under LEVEL_RULE_A. Transition frames: every level within the input's own worst plus
     BLIT_ROUNDING_LEVELS (the named bound); the input's difference is the transition's own (rule (a) of the route check).
-    Control: the native frame at one progress against the blit's at the other exceeds the bound. OpenGL only."""
+    Control: the native frame at one progress against the blit's at the other exceeds the bound. On Vulkan (from the
+    cache only: the blit draws on OpenGL) the stills' levels are judged under LEVEL_RULE_AB, rules (a) and (b) chained."""
     import background_layer_check as blc
     import numpy as np
     import transition_route_check as trc
     from rendering.quick import bootstrap
 
-    if api != "opengl":
-        return {"pass": True, "skipped": "the blit is OpenGL only"}
+    if api != "opengl" and refs.mode() == "record":
+        return {"pass": True, "skipped": "the blit draws only on OpenGL; Vulkan reads its cached frames"}
     _install_python_capture()
     checks: dict = {}
     facts: dict = {"stills": {}, "transitions": {}}
@@ -1160,7 +1171,8 @@ def round_blit(core, engine, app, api: str, out: Path) -> dict:
             close(pair)
             pair = None
         undimmed = [key for key in still_native if key.endswith("dim0.0")]
-        facts["stills_rule_a"] = judge_levels_rule_a(still_native, still_python, undimmed)
+        facts["stills_rule_a"] = judge_levels_rule_a(still_native, still_python, undimmed,
+                                                     LEVEL_RULE_A if api == "opengl" else LEVEL_RULE_AB)
         checks["stills_every_level_within_rule_a"] = facts["stills_rule_a"]["pass"]
         checks["stills_input_equal"] = all(facts["stills"][key]["input"]["max_level"] <= 1 for key in undimmed)
         # Transitions on held clocks.
