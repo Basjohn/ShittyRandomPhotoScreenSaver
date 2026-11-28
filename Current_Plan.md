@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, evening):** Opus Medium `a9c5899cd6a518b91` (fix 7 audit fixes); Opus Medium `abb1b3e88f06da86e` (EB per-frame settings, part 2). a753c, af5486 done (over 200k).
+  - **Now running (28 Nov, evening):** Opus Medium `a9c5899cd6a518b91` (fix 7 audit fixes); Opus Medium `abb1b3e88f06da86e` (EB per-frame settings: Python pose-in-record `e0b3bae56`, C++ `f8f05d4f3` building). a753c, af5486 done (over 200k).
     af5486 done (open code; idle, holds N5.6 context). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
@@ -411,6 +411,10 @@ Continue the native sequence below with the repaired timing receipts. The report
         now lands in the measured first frame; the smoke's primary check fails open. Lows: unbounded stop wait,
         no device-loss stop, exit without aboutToQuit, first-submit cost unmeasured, stop thread unchecked.
         Fixing: Opus Medium `a9c5899cd6a518b91` (own worktree, merges a753c's), stops at ready for build; then merge.
+        Built `f15eb25c` (lead): 135 tests pass incl. the 3 module checks (warmer context unshared); child first_submit
+        73 ms, stop 14 ms. D1 (enshrouded ~389 % CPU / 38 % GPU + a pytest): first frames all 6-22 ms, but single
+        mid-run gaps fail GL glass_shatter 70.8, GL volumetric 305.8, VK disintegrate 255.7 (+37.4). Vulkan has no
+        warmer. a9c5 attributing from the kept GL trace.
       - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
         Find the importer; drop it if the product does not need PyOpenGL there.
       - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
