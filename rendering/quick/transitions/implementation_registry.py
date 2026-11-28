@@ -19,6 +19,9 @@ class QuickTransitionImplementationDescriptor:
     transition_id: str
     module_name: str
     factory_name: str = "create_transition_renderer"
+    #: Fix 7 (N5.2h): modules of this renderer's own import closure (leaves first) the warm-up imports one per unit
+    #: before the module itself, where the module's import alone would pass a unit's bound.
+    warm_modules: tuple[str, ...] = ()
 
 
 _IMPLEMENTATIONS = (
@@ -97,6 +100,7 @@ _IMPLEMENTATIONS = (
     QuickTransitionImplementationDescriptor(
         transition_id="jigsaw",
         module_name="rendering.quick.transitions.implementations.jigsaw",
+        warm_modules=("rendering.quick.transitions.piece_layout", "rendering.gl_programs.jigsaw_program"),
     ),
     QuickTransitionImplementationDescriptor(
         transition_id="volumetric_dissolve",
@@ -133,6 +137,15 @@ _IMPLEMENTATIONS = (
     QuickTransitionImplementationDescriptor(
         transition_id="capillary_bloom",
         module_name="rendering.quick.transitions.implementations.capillary_bloom",
+        warm_modules=(
+            "rendering.gl_programs.capillary_field",
+            "rendering.gl_programs.meniscus_field",
+            "rendering.gl_programs.refraction",
+            "rendering.gl_programs.capillary_bloom_program",
+            "rendering.quick.scene3d.edge_field",
+            "rendering.quick.scene3d.propagation_field",
+            "rendering.quick.scene3d.native_fields",
+        ),
     ),
 )
 _BY_ID = {descriptor.transition_id: descriptor for descriptor in _IMPLEMENTATIONS}
@@ -174,14 +187,23 @@ SHARED_RENDERER_MODULES = (
     "rendering.quick.scene3d.resources",
     "rendering.quick.scene3d.post",
     "rendering.quick.transitions.directions",
+    # Fix 7 (N5.2h): the modules many renderer modules share, each its own unit (leaves first), so no transition's
+    # module unit imports them along with its own (a resolve unit used to take native_scene and fullscreen_pass with it).
+    "rendering.gl_programs.base_program",
+    "rendering.quick.transitions.fullscreen_pass",
+    "rendering.quick.transitions.native_scene",
+    "rendering.quick.transitions.crumble_dynamics",
+    "rendering.quick.transitions.fracture_geometry",
+    "rendering.quick.transitions.glass_dynamics",
+    "rendering.quick.transitions.run_geometry",
 )
 
 
 def next_quick_transition_warm_unit(transition_id: object) -> Callable[[], object] | None:
     """The next GUI-thread warm-up unit of one transition's renderer module (None: none left; an unknown or
-    unavailable transition has none): one shared module (``SHARED_RENDERER_MODULES``) not yet imported, else the
-    module's own import, else the first of its ``WARM_PIECES`` (its shader texts, each built on first use and cached)
-    not yet built. Constructs nothing and touches no GL; a run builds whatever is left itself."""
+    unavailable transition has none): one shared module (``SHARED_RENDERER_MODULES``) not yet imported, else one of
+    its own ``warm_modules`` not yet imported, else the module's own import, else the first of its ``WARM_PIECES``
+    (its shader texts, each built on first use and cached) not yet built. Constructs nothing and touches no GL; a run builds whatever is left itself."""
     canonical = get_transition_descriptor_for_runtime_identity(transition_id)
     if canonical is None or not is_transition_available(canonical.setting_name):
         return None
@@ -190,7 +212,8 @@ def next_quick_transition_warm_unit(transition_id: object) -> Callable[[], objec
         return None
     module = sys.modules.get(descriptor.module_name)
     if module is None:
-        name = next((name for name in SHARED_RENDERER_MODULES if name not in sys.modules), descriptor.module_name)
+        name = next((name for name in (*SHARED_RENDERER_MODULES, *descriptor.warm_modules) if name not in sys.modules),
+                    descriptor.module_name)
         return lambda: import_module(name)
     for piece in getattr(module, "WARM_PIECES", ()):
         if piece.cache_info().currsize == 0:

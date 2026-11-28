@@ -1,5 +1,5 @@
 """Child process of ``test_transition_warm_units.py`` (a fresh interpreter: imports are process-wide): which of the
-given modules (default ``SHARED_RENDERER_MODULES``) no renderer module or its resolve on the native layer
+given modules (default ``SHARED_RENDERER_MODULES`` and every renderer's ``warm_modules``) no renderer module or its resolve on the native layer
 (``native_transition_renderer``) imports, after the native layer's own module, printed as JSON.
 
 Usage: python tests/transition_warm_shared_child.py [module ...]
@@ -18,7 +18,9 @@ def main() -> None:
     import rendering.quick.render.native_background  # noqa: F401  (imported by the product before any warm-up)
     from rendering.quick.transitions import implementation_registry as registry
 
-    names = tuple(sys.argv[1:]) or registry.SHARED_RENDERER_MODULES
+    names = tuple(sys.argv[1:]) or (*registry.SHARED_RENDERER_MODULES,
+                                     *(name for descriptor in registry._BY_ID.values()
+                                       for name in descriptor.warm_modules))
     before = set(sys.modules)
     from rendering.quick.render.native_background import native_transition_renderer
 
