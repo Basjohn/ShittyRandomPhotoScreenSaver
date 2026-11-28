@@ -17,7 +17,7 @@ This is the **short preflight**, not a second documentation authority. Use the f
   GUI on a worker reply, and keep the worker importing QtCore only ([Contracts](Contracts.md) "Process path").
 - **Graphics backend (decided 5 Nov 2026, [decision](Future_Work/Graphics_Backend_Decision_2026-11-05.md); on 12 Nov 2026
   the native core was admitted as `Current_Plan.md` item 8b, Vulkan the default and OpenGL selectable, see the
-  decision's addendum and `Future_Work/Native_Core_P3_Decisions.md`):** Vulkan (or any non-GL API) is, a **native (compiled) render core that renders into targets it owns and reaches the window through a scene-graph texture
+  decision's addendum and `Future_Work/Native_Core_P3_Decisions.md`):** Vulkan (or any non-GL API) is a **native (compiled) render core that renders into targets it owns and reaches the window through a scene-graph texture
   node with a material of its own (not a `QSGRenderNode`), hosted by Qt Quick on its RHI backend**: that is better than today (no GIL on the render thread; DLSS/FSR via the RHI native handles). A
   Python-driven Vulkan/D3D port is forbidden: far more API calls per frame, each fighting for the GIL, so it is worse
   than today's GL. Whole-frame upscalers are rejected for our content (FSR 1/spatial: soft lines, ringing on dot grids
@@ -26,7 +26,7 @@ This is the **short preflight**, not a second documentation authority. Use the f
   with depth-aware upsampling; lines, dots, particles and rims always native). New GPU code follows the port-readiness
   rules in that decision.
 - Settings remembers only the active tab/pill editing path and necessary ancestors. Inactive buckets close; Settings values and presets remain freely editable.
-- Use the present virtual environment and bounded focused tests. **No test-command environment-variable writes, no local frozen builds.** Prefer agent-executable verification; subjective appearance requires operator acceptance.
+- Use the present virtual environment and bounded focused tests. **No environment-variable flags or toggles (feature switches, A/B, exports into the operator's shell); setting a spawned child process's own environment for isolation or rendering (offscreen QPA, QT_QPA_FONTDIR, PYTHONDONTWRITEBYTECODE) is allowed. No local frozen builds.** Prefer agent-executable verification: the lead verifies (frozen GitHub builds, real-product runs on Display 1, renders), and the operator gives only final sign-off.
 - Treat source-only validation as source evidence. Do not close an unverified functional or visual failure.
 - **No load runs by agents (operator, 7 Nov 2026).** `game60` / `tools/gpu_load_generator.py` / `--load` is the rare
   end-of-chain worst-case proof, never a baseline or a routine check ("it is hard on my entire system"). Only the lead
@@ -48,8 +48,10 @@ This is the **short preflight**, not a second documentation authority. Use the f
     scratch for debugging and `python tools/artifact_paths.py prune-scratch --apply` clears it later. Nothing
     deletes `logs/`. Guard: `tests/test_artifact_paths_contract.py`; details: `Docs/Reference/Harness_Index.md` §0.
   - **Never leave anything in `%TEMP%`:** tests use `tmp_path` (pytest keeps its last 3 runs), tools
-    use owner scratch, never `tempfile.mkdtemp()`/`delete=False`/`gettempdir()` without guaranteed removal. Your
-    ad-hoc scripts and stdout captures live in your own scratchpad subfolder; heavy output (renders, live checks,
+    use owner scratch, never `tempfile.mkdtemp()`/`delete=False`/`gettempdir()` without guaranteed removal. Agents
+    keep ad-hoc scripts and stdout captures in their worktree's `.artifacts/scratch/<task>/`, because the harness
+    refuses paths outside the worktree; the lead uses the session scratchpad and deletes only its own files. Every
+    one cleans up before finishing. Heavy output (renders, live checks,
     worktrees, profiles) goes to `.artifacts/scratch/<owner>/`, never `%TEMP%` or the scratchpad.
   - Delete your own throwaway scripts, temporary worktrees and `tmp/` items before reporting; a step's raw frames
     and work folders stay until the lead approves the step (`Docs/Guardrails/Agent_Worktree_Rules.md`, Evidence).
