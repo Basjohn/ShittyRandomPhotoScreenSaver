@@ -73,8 +73,8 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, evening):** Opus Medium `af5486cc7ad7d5f0d` (own worktree, merges aae4c): N5.6 open code
-    (turned card, odd/padded targets, C, defocus 4K). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
+  - **Now running (28 Nov, evening):** Opus Medium `a753cf2202b0e8cde`: cold-cache GL warmer attribution.
+    af5486 done (open code; idle, holds N5.6 context). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
     `.claude/worktrees/agent-a7a8666a093ef7d48`, branch `worktree-agent-a7a8666a093ef7d48`, journal
@@ -188,6 +188,16 @@ Continue the native sequence below with the repaired timing receipts. The report
     - Turned cards (operator, 28 Nov): rotation is a minor side feature. Turned cards get a visual look for gross
       defects (placement, rotation, missing content, broken geometry), not parity scrutiny; the speckle-class residual
       is accepted there too. af5486 found and fixed a real turned-card defect (turned1 106.9M px / max 201 -> 6.08M / 38).
+    - Open code DONE (af5486, 28 Nov, pushed to its branch; minimum proof per the operator). Python fixes `6832605a2` +
+      `d5822db14` (turned card's oriented frame was dropped twice, so the core refused every turned EB and Waveform
+      frame) and `9e5253b2d` (turned aperture took the physical viewport: turned1's 1.5x zoom). Turned1/2/3, odd
+      633x423 and odd + lens shift: speckle only. C whole-surface GPU median/p90 ms: card 3.50/4.25 GL, 2.32/2.65 VK;
+      1440p 9.54/10.38 GL, 9.22/10.26 VK; 4K 17.23/20.28 GL, 18.43/20.45 VK. Defocus cap at 4K: margin 5 levels at
+      aperture 1, 4 at ~0.5. C++ `b3412ebe1` (GPU timer 32 -> 256 units, tooling only, nothing at rest) rides the
+      next build batch; per-pass split is not on the critical path.
+    - [ ] Side defect (af5486, 28 Nov): `test_visualizer_owner_render_parity.py::test_judging_never_holds_the_owners_
+      frame_loop_past_its_wall_clock_deadline` fails `549 < 549`; its partner mode is now native EB, so the route never
+      unbinds at the switch (likely from aae4c's registration). Fix or re-pick the partner before the N5.6 merge.
     - [ ] Open code (fresh Opus Medium when fix 7 frees its slot): the turned-card run (harness and native player
       need card rotation), odd and padded targets beyond the lens-shift run, C's 1440p/4K deliveries and cost round,
       and the defocus cap margin on a real 4K expanded card (the `5396351bb` proof used 1920 x 1080).
