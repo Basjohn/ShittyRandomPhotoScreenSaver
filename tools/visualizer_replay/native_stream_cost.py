@@ -29,6 +29,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools import artifact_paths  # noqa: E402
+
 COST_SAMPLES = 240
 SCALES = {"1440p": (2560, 1408), "4k": (3840, 2112)}
 
@@ -112,7 +116,9 @@ def run(args) -> dict:
     host_pixels = (max(base.HOST_PIXELS[0], int(math.ceil(widest[0] + 2 * base.MARGIN * dpr0))),
                    max(base.HOST_PIXELS[1], int(math.ceil(widest[1] + 2 * base.MARGIN * dpr0))))
     engine = QQmlEngine()
-    host = core.hidden_host(*host_pixels)
+    from rendering.quick import bootstrap
+
+    host = bootstrap.native_hidden_host(*host_pixels)      # the owner's one host (facts J1)
     arena = module.Arena(header["arena"], Path(args.deliveries) / "geometry.bin") if header.get("arena") else None
     records = records_path.open("rb")
     blocks = {"units": [], "whole": []}
@@ -188,7 +194,7 @@ def run(args) -> dict:
         if arena is not None:
             arena.close()
         host.frames(2)
-        host.close()
+        bootstrap.close_native_hidden_host()
     grouped: dict = {}
     per_frame: dict = {}
     for s in blocks["units"]:
@@ -229,7 +235,8 @@ def main(argv=None) -> int:
     parser.add_argument("--scale", choices=("card", *SCALES), default="card")
     parser.add_argument("--start", type=int, default=1200, help="the first timed input (default: 1200, ~13 s in)")
     parser.add_argument("--warm", type=int, default=60, help="drawn inputs before --start (the mode's GPU history)")
-    parser.add_argument("--out", type=Path, default=None, help="the report's folder (default: print only)")
+    parser.add_argument("--out", type=artifact_paths.evidence_arg, default=None,
+                        help="the report's folder under the evidence layout (default: print only)")
     args = parser.parse_args(argv)
     report = run(args)
     if args.out is not None:

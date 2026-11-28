@@ -607,8 +607,8 @@ def core_reads_own_their_fields(mode_cpp: str) -> bool:
     reads = _function(mode_cpp, "bool ModeProgram::coreReads(const QByteArray &field) const",
                       "bool ModeProgram::streamReads(")
     return ("if (pass.when == field)" in reads and "if (b.geometry && b.geometryKey == field)" in reads
-            and "if (declares(name) || drawNames(name) || streamReads(name) || coreReads(name)) {" in mode_cpp
-            and "if (!declares(name) && !drawNames(name) && !streamReads(name) && !coreReads(name)) {" in mode_cpp
+            and "if (declaresName(name) || drawsName(name) || streamReads(name) || coreReads(name)) {" in mode_cpp
+            and "if (!declaresName(name) && !drawsName(name) && !streamReads(name) && !coreReads(name)) {" in mode_cpp
             and "+ int(coreReads(name)) > 1" in mode_cpp)
 
 
@@ -617,8 +617,8 @@ def test_a_when_field_and_a_geometry_key_are_fields_the_program_reads():
     assert core_reads_own_their_fields(mode_cpp)
     # Negative control: the built module's form (6e9093f7a), where such a field was refused as unknown.
     assert not core_reads_own_their_fields(mode_cpp.replace(
-        "if (!declares(name) && !drawNames(name) && !streamReads(name) && !coreReads(name)) {",
-        "if (!declares(name) && !drawNames(name) && !streamReads(name)) {"))
+        "if (!declaresName(name) && !drawsName(name) && !streamReads(name) && !coreReads(name)) {",
+        "if (!declaresName(name) && !drawsName(name) && !streamReads(name)) {"))
 
 
 def test_a_cube_is_sampled_with_mips_and_primed_on_every_layer():
