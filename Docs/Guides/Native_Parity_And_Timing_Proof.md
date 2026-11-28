@@ -139,6 +139,10 @@ L, response tools, timing parity) applies to it.
 - **Hashes only, the least that stays accurate** (operator, 28 Nov). The long Python-drawn runs are for ports only;
   repeating them on every optimisation pass is waste. An optimisation never redraws Python references, never runs the full-path replay, and reruns only the
   layers its change touches (below). Each layer compares native before against native after by stored digests.
+- **When each layer runs** (operator, 28 Nov). A single optimisation pass or a side feature (rotation, an option, a
+  fix) gets the least proof that shows it works: a visual look, one targeted check, or the digests of the one layer it
+  touches. The full hashed set below runs once, when a mode's optimisation work is closed. Port-style parity sets are
+  only for whole-mode ports.
 - **No coverage sampling:** P hashes every frame of all three takes.
 - **Native before against native after, per backend.** There is no Python render and no tolerance: any hash change
   fails, and byte identity is the acceptance.
