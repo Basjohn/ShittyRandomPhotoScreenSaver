@@ -1580,6 +1580,12 @@ the feature (D3D11 is not stated).
       ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
     - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
       (wallpaper folder plus a recorded clip), C against Python's cost. Liberties named with a before/after look each.
+      - [ ] Orbit-save residual (lead, read from the same T run; no extra run). `9bd36b05c` moved the save's prepare
+        (50-70 ms) to COMPUTE for every framed-camera mode. The GUI still commits the write, runs its change handlers
+        and refreshes the context menus, and that cost was never measured. Orbit once and reset the camera once during
+        T, then read the `[VIS_ORBIT] Saved` and `Camera reset` frames from the trace. If a frame goes over budget,
+        attribute the cost (commit, handlers, menus) and move it off the frame path at its owner
+        (`engine/display_manager.py` `_commit_quick_view_persist`, `core/settings/settings_manager.py`), with a control.
     - [ ] Route: the mode on the native route by default, as Extruded Bubble's; the Python renderer stays until the
       modes' flip deletes it.
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
