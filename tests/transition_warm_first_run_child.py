@@ -139,6 +139,12 @@ def main() -> None:
             unit()
             units.append({"builds": _BUILDS["count"] - builds, "imported": sorted(set(sys.modules) - before),
                           "ms": (time.perf_counter() - started) * 1000.0})
+        # The run's geometry, which the display manager prepares on COMPUTE before the run (not a GUI-thread unit).
+        from rendering.quick.transitions.run_geometry import has_run_geometry, prepare_run_geometry
+
+        if has_run_geometry(transition_id):
+            width, height = layer._logical()
+            prepare_run_geometry(transition_id, request.parameter_dict(), (width / height,), request.direction)
     now = {"ns": run.start_ns}
     layer._clock_ns = lambda: now["ns"]
     builds, before = _BUILDS["count"], set(sys.modules)

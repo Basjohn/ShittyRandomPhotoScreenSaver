@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import functools
 import re
+from collections import namedtuple
 from typing import Mapping, Sequence
 
 from rendering.gl_programs.conventions import SRPSS_VERTEX_INDEX_GLSL
@@ -324,5 +325,51 @@ def pack_block(layout: Scene3DBlockLayout, values: Mapping[str, object]) -> byte
     return layout.pack(packed)
 
 
-__all__ = ["block_declaration", "block_layout_from_glsl", "pack_block", "portable_family", "portable_program",
-           "split_declaration_lists"]
+def program_names(module_name: str, programs: Mapping[object, tuple]):
+    """A module ``__getattr__`` naming each cached program's converted texts and block (Fix 7, N5.2h): ``programs``
+    maps a cached program function to its (vertex name, fragment names, block name) as ``portable_program`` returns
+    them (a name None is not exposed; one fragment name, not a tuple, for a program returning its one fragment, as
+    ``item_quad_program`` does). A name is built on first use only, so the module's import converts nothing and a
+    warm-up builds each program as its own unit."""
+    table = {}
+    for function, (vertex, fragments, block) in programs.items():
+        named = ((fragments, (1,)),) if isinstance(fragments, str) else ((f, (1, i)) for i, f in enumerate(fragments))
+        for name, path in ((vertex, (0,)), *named, (block, (2,))):
+            if name is not None:
+                table[name] = (function, path)
+
+    def __getattr__(name: str):
+        entry = table.get(name)
+        if entry is None:
+            raise AttributeError(f"module {module_name!r} has no attribute {name!r}")
+        value = entry[0]()
+        for index in entry[1]:
+            value = value[index]
+        return value
+
+    return __getattr__
+
+
+_PieceInfo = namedtuple("_PieceInfo", "currsize")
+
+
+class cached_call:  # noqa: N801 - a piece reads as the function it stands for
+    """One call of a shared cached composer with a module's own texts, as a warm-up piece (``WARM_PIECES``): calling it
+    builds (or reuses) that call's cached result; ``cache_info().currsize`` is 1 once it has been called."""
+
+    __slots__ = ("_function", "_arguments", "_called")
+
+    def __init__(self, function, *arguments) -> None:
+        self._function, self._arguments, self._called = function, arguments, False
+
+    def __call__(self):
+        result = self._function(*self._arguments)
+        self._called = True
+        return result
+
+    def cache_info(self) -> _PieceInfo:
+        return _PieceInfo(int(self._called))
+
+
+__all__ = ["block_declaration", "cached_call", "block_layout_from_glsl", "pack_block", "portable_family", "portable_program",
+           "program_names", "split_declaration_lists"]

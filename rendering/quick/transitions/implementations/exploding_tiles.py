@@ -10,23 +10,20 @@ motion blur the slabs also write their screen motion over the shutter.
 
 from __future__ import annotations
 
+import functools
 from rendering.gl_programs.exploding_tiles_program import (
-    EXPLODING_TILES_BACKDROP_FRAGMENT_SOURCE,
-    EXPLODING_TILES_BACKDROP_VERTEX_SOURCE,
     EXPLODING_TILES_BOX_VERTICES,
-    EXPLODING_TILES_FRAGMENT_SOURCE,
     EXPLODING_TILES_FRAME_BLOCK,
-    EXPLODING_TILES_GHOST_FRAGMENT_SOURCE,
-    EXPLODING_TILES_SHADOW_FRAGMENT_SOURCE,
-    EXPLODING_TILES_SHADOW_VERTEX_SOURCE,
-    EXPLODING_TILES_SPARK_FRAGMENT_SOURCE,
-    EXPLODING_TILES_SPARK_VERTEX_SOURCE,
     EXPLODING_TILES_SPARKS,
-    EXPLODING_TILES_VERTEX_SOURCE,
+    exploding_tiles_backdrop_program,
     exploding_tiles_blast,
     exploding_tiles_epicentre,
+    exploding_tiles_ghost_source,
     exploding_tiles_grid,
     exploding_tiles_parameters,
+    exploding_tiles_shadow_program,
+    exploding_tiles_slab_program,
+    exploding_tiles_spark_program,
     exploding_tiles_sparks_live,
 )
 from rendering.gl_programs.photo_colour import photo_dominant_colour
@@ -53,27 +50,55 @@ def _merged(vertex: str, fragment: str) -> tuple[str, str]:
     return native_one_block((vertex, fragment), _FRAME)
 
 
-_SCENE_PASSES = (
-    NativeScenePass("backdrop", *_merged(EXPLODING_TILES_BACKDROP_VERTEX_SOURCE, EXPLODING_TILES_BACKDROP_FRAGMENT_SOURCE),
-                    QUAD_MESH, "triangle_strip", 4, samplers=(("uNewTex", "new"),)),
-    NativeScenePass("shadows", *_merged(EXPLODING_TILES_SHADOW_VERTEX_SOURCE, EXPLODING_TILES_SHADOW_FRAGMENT_SOURCE),
-                    QUAD_MESH, "triangle_strip", 4, TILE_INSTANCES, samplers=(("uNewTex", "new"),),
-                    blend=(("min", "one", "one"), ("add", "zero", "one"))),
-    NativeScenePass("tiles_ghost", *_merged(native_clip_depth(EXPLODING_TILES_VERTEX_SOURCE),
-                                            EXPLODING_TILES_GHOST_FRAGMENT_SOURCE),
-                    mesh="slab", instances=TILE_INSTANCES, samplers=_TILE_SAMPLERS, target="ghosts"),
-    TRAIL_EDGES_PASS,
-    NativeScenePass("tiles", *_merged(native_clip_depth(EXPLODING_TILES_VERTEX_SOURCE),
-                                      native_without_motion(EXPLODING_TILES_FRAGMENT_SOURCE)),
-                    mesh="slab", instances=TILE_INSTANCES, samplers=_TILE_SAMPLERS, depth=True),
-    NativeScenePass("tiles_motion", *_merged(native_clip_depth(EXPLODING_TILES_VERTEX_SOURCE),
-                                             EXPLODING_TILES_FRAGMENT_SOURCE),
-                    mesh="slab", instances=TILE_INSTANCES, samplers=_TILE_SAMPLERS, depth=True, moves=True),
-    NativeScenePass("sparks", *_merged(native_clip_depth(EXPLODING_TILES_SPARK_VERTEX_SOURCE),
-                                       EXPLODING_TILES_SPARK_FRAGMENT_SOURCE),
-                    QUAD_MESH, "triangle_strip", 4, SPARK_INSTANCES, depth=True, depth_write=False,
-                    blend=(("add", "one", "one"), ("add", "one", "one"))),
-)
+# Fix 7 (N5.2h): the texts build on first use (cached); ``WARM_PIECES`` lists them in the order a run needs them, one
+# warm-up unit each.
+
+
+@functools.cache
+def _backdrop_passes() -> tuple[NativeScenePass, ...]:
+    backdrop_vertex, backdrop_fragment, _block = exploding_tiles_backdrop_program()
+    shadow_vertex, (shadow_fragment,), _block = exploding_tiles_shadow_program()
+    return (
+        NativeScenePass("backdrop", *_merged(backdrop_vertex, backdrop_fragment),
+                        QUAD_MESH, "triangle_strip", 4, samplers=(("uNewTex", "new"),)),
+        NativeScenePass("shadows", *_merged(shadow_vertex, shadow_fragment),
+                        QUAD_MESH, "triangle_strip", 4, TILE_INSTANCES, samplers=(("uNewTex", "new"),),
+                        blend=(("min", "one", "one"), ("add", "zero", "one"))),
+    )
+
+
+@functools.cache
+def _tile_passes() -> tuple[NativeScenePass, ...]:
+    vertex, (fragment, ghost_fragment), _block = exploding_tiles_slab_program()
+    clip = native_clip_depth(vertex)
+    return (
+        NativeScenePass("tiles_ghost", *_merged(clip, ghost_fragment),
+                        mesh="slab", instances=TILE_INSTANCES, samplers=_TILE_SAMPLERS, target="ghosts"),
+        NativeScenePass("tiles", *_merged(clip, native_without_motion(fragment)),
+                        mesh="slab", instances=TILE_INSTANCES, samplers=_TILE_SAMPLERS, depth=True),
+        NativeScenePass("tiles_motion", *_merged(clip, fragment),
+                        mesh="slab", instances=TILE_INSTANCES, samplers=_TILE_SAMPLERS, depth=True, moves=True),
+    )
+
+
+@functools.cache
+def _spark_pass() -> NativeScenePass:
+    vertex, (fragment,), _block = exploding_tiles_spark_program()
+    return NativeScenePass("sparks", *_merged(native_clip_depth(vertex), fragment),
+                           QUAD_MESH, "triangle_strip", 4, SPARK_INSTANCES, depth=True, depth_write=False,
+                           blend=(("add", "one", "one"), ("add", "one", "one")))
+
+
+@functools.cache
+def _scene_passes() -> tuple[NativeScenePass, ...]:
+    backdrop, shadows = _backdrop_passes()
+    tiles_ghost, tiles, tiles_motion = _tile_passes()
+    return (backdrop, shadows, tiles_ghost, TRAIL_EDGES_PASS, tiles, tiles_motion, _spark_pass())
+
+
+WARM_PIECES = (exploding_tiles_backdrop_program, exploding_tiles_shadow_program, _backdrop_passes,
+               exploding_tiles_ghost_source, exploding_tiles_slab_program, _tile_passes, exploding_tiles_spark_program,
+               _spark_pass, _scene_passes)
 
 
 class QuickExplodingTilesRenderer(NativeScenePasses):
@@ -88,7 +113,7 @@ class QuickExplodingTilesRenderer(NativeScenePasses):
 
     @classmethod
     def native_scene_passes(cls) -> tuple[NativeScenePass, ...]:
-        return _SCENE_PASSES
+        return _scene_passes()
 
     def native_scene(self, run, logical_size: tuple[float, float]) -> NativeScene:
         (_seed, _columns, _depth, _thickness, _force, detail_name, samples, bloom,

@@ -1,14 +1,10 @@
 """Irregular glass shards, rendered inside the existing Quick transition host."""
 from __future__ import annotations
 
+import functools
 
-from rendering.gl_programs.glass_shatter_program import (
-    GLASS_FRAGMENT,
-    GLASS_GHOST_FRAGMENT,
-    GLASS_MOTION_FRAGMENT,
-    GLASS_MOTION_VERTEX,
-    GLASS_VERTEX,
-)
+
+from rendering.gl_programs.glass_shatter_program import glass_motion_program, glass_motion_sources, glass_program
 from rendering.gl_programs.scene3d import scene3d_request_samples, scene3d_shutter_progress, scene3d_trail_ghosts
 from rendering.quick.scene3d.resources import UNDERLAY_PROGRAM
 from ..directions import direction_vector
@@ -27,24 +23,36 @@ from ..run_geometry import (
 _SHARD_INPUTS = tuple(zip(("aUv", "aCenter", "aZ", "aNormal", "aInset", "aFace", "aVariation", "aRadius", "aLife",
                            "aKick", "aSpin", "aPivot", "aKick2", "aSpin2", "aPivot2", "aLayer"), GLASS_ATTRIBUTES))
 _NATIVE_SHARD_SAMPLERS = (("uOldTex", "old"), ("uNewTex", "new"), ("uEnvironment", "environment"))
-_SCENE_PASSES = (
-    item_quad_pass("underlay", UNDERLAY_PROGRAM[1], UNDERLAY_PROGRAM[2], (("uImage", "new"),)),
-    NativeScenePass("glass_ghost", native_clip_depth(GLASS_MOTION_VERTEX), GLASS_GHOST_FRAGMENT, mesh="shards",
-                    samplers=_NATIVE_SHARD_SAMPLERS, target="ghosts"),
-    TRAIL_EDGES_PASS,
-    NativeScenePass("glass", native_clip_depth(GLASS_VERTEX), GLASS_FRAGMENT, mesh="shards",
-                    samplers=_NATIVE_SHARD_SAMPLERS, depth=True),
-    NativeScenePass("glass_motion", native_clip_depth(GLASS_MOTION_VERTEX), GLASS_MOTION_FRAGMENT, mesh="shards",
-                    samplers=_NATIVE_SHARD_SAMPLERS, depth=True, moves=True),
-)
+# Fix 7 (N5.2h): the texts build on first use (cached); ``WARM_PIECES`` lists them in the order a run needs them, one
+# warm-up unit each.
 
 
-def _scene_pass(name: str, environment: bool) -> NativeScenePass:
-    """A pass by name; without sheen (no environment: Python binds none) its environment sampler reads the new picture,
+@functools.cache
+def _scene_passes() -> tuple[NativeScenePass, ...]:
+    vertex, (fragment,), _block = glass_program()
+    motion_vertex, (motion_fragment, ghost_fragment), _block = glass_motion_program()
+    motion_clip = native_clip_depth(motion_vertex)
+    return (
+        item_quad_pass("underlay", UNDERLAY_PROGRAM[1], UNDERLAY_PROGRAM[2], (("uImage", "new"),)),
+        NativeScenePass("glass_ghost", motion_clip, ghost_fragment, mesh="shards", samplers=_NATIVE_SHARD_SAMPLERS,
+                        target="ghosts"),
+        TRAIL_EDGES_PASS,
+        NativeScenePass("glass", native_clip_depth(vertex), fragment, mesh="shards", samplers=_NATIVE_SHARD_SAMPLERS,
+                        depth=True),
+        NativeScenePass("glass_motion", motion_clip, motion_fragment, mesh="shards", samplers=_NATIVE_SHARD_SAMPLERS,
+                        depth=True, moves=True),
+    )
+
+
+WARM_PIECES = (glass_program, glass_motion_sources, glass_motion_program, _scene_passes)
+
+
+def _scene_pass(passes: tuple[NativeScenePass, ...], name: str, environment: bool) -> NativeScenePass:
+    """A pass of ``passes`` by name; without sheen (no environment: Python binds none) its environment sampler reads the new picture,
     which the shader then weighs by a zero sheen."""
     from dataclasses import replace
 
-    found = next(p for p in _SCENE_PASSES if p.name == name)
+    found = next(p for p in passes if p.name == name)
     if environment:
         return found
     return replace(found, samplers=tuple((sampler, "new" if kind == "environment" else kind)
@@ -63,7 +71,7 @@ class QuickGlassShatterRenderer(NativeScenePasses):
 
     @classmethod
     def native_scene_passes(cls) -> tuple[NativeScenePass, ...]:
-        return _SCENE_PASSES
+        return _scene_passes()
 
     def native_scene(self, run, logical_size: tuple[float, float]) -> NativeScene:
         parameters = run.request.parameter_dict()
@@ -75,7 +83,8 @@ class QuickGlassShatterRenderer(NativeScenePasses):
         environment = _sheen(parameters)
         names = ["underlay"] + (["glass_ghost", TRAIL_EDGES_PASS.name] if trails else []) + [
             "glass_motion" if motion else "glass"]
-        passes = tuple(_scene_pass(name, environment) for name in names)
+        scene_passes = _scene_passes()
+        passes = tuple(_scene_pass(scene_passes, name, environment) for name in names)
         shards = NativeSceneMesh("shards", bytes(geometry.vertices), _SHARD_INPUTS)
         return NativeScene(passes, (shards,), samples, environment, motion=motion, trails=trails)
 

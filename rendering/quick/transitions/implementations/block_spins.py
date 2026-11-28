@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
+import functools
 import math
 
 
 from rendering.gl_programs.blockspin_program import (
     BLOCK_SPIN_BOX_VERTICES,
-    BLOCK_SPIN_FRAGMENT_SOURCE,
-    BLOCK_SPIN_GHOST_FRAGMENT_SOURCE,
-    BLOCK_SPIN_MOTION_FRAGMENT_SOURCE,
-    BLOCK_SPIN_MOTION_VERTEX_SOURCE,
-    BLOCK_SPIN_QUICK_VERTEX_SOURCE,
     block_spin_edge_glass_mode,
+    block_spin_motion_program,
+    block_spin_motion_sources,
+    block_spin_program,
     block_spin_progress,
 )
 from rendering.gl_programs.scene3d import scene3d_request_samples, scene3d_shutter_progress, scene3d_trail_ghosts
@@ -39,9 +38,13 @@ void main() {
     FragColor = vec4(0.0, 0.0, 0.0, 1.0);
 }
 """
-# N1.6: the void is drawn over the item quad, its values (the quad's) one std140 pass block.
-_VOID_VERTEX_SOURCE, _VOID_FRAGMENT_SOURCE, _VOID_BLOCK = item_quad_program(
-    _VOID_FRAGMENT_SOURCE, block="BlockSpinsVoid", samplers={})
+
+
+# N1.6: the void is drawn over the item quad, its values (the quad's) one std140 pass block. Fix 7 (N5.2h): built on
+# first use (cached), as every text below.
+@functools.cache
+def _void_program():
+    return item_quad_program(_VOID_FRAGMENT_SOURCE, block="BlockSpinsVoid", samplers={})
 
 
 def _block_spin_direction_state(direction: object) -> tuple[int, float]:
@@ -55,23 +58,33 @@ def _block_spin_direction_state(direction: object) -> tuple[int, float]:
 # N5.2d: the native scene's passes (their texts the ones this renderer compiles); the slab's mesh by name.
 _SLAB_INPUTS = (("aPosition", 3), ("aNormal", 3), ("aUv", 2))
 _SLAB_SAMPLERS = (("uOldTexture", "old"), ("uNewTexture", "new"), ("uEnvironment", "environment"))
-# The slab's stages write their own clip depth (``native_clip_depth``).
-_SLAB_VERTEX = native_clip_depth(BLOCK_SPIN_QUICK_VERTEX_SOURCE)
-_SLAB_MOTION_VERTEX = native_clip_depth(BLOCK_SPIN_MOTION_VERTEX_SOURCE)
-_SCENE_PASSES = (
-    item_quad_pass("void", _VOID_VERTEX_SOURCE, _VOID_FRAGMENT_SOURCE),
-    NativeScenePass("slab_ghost", _SLAB_MOTION_VERTEX, BLOCK_SPIN_GHOST_FRAGMENT_SOURCE, mesh="slab",
-                    samplers=_SLAB_SAMPLERS, target="ghosts"),
-    TRAIL_EDGES_PASS,
-    NativeScenePass("slab", _SLAB_VERTEX, BLOCK_SPIN_FRAGMENT_SOURCE, mesh="slab", samplers=_SLAB_SAMPLERS,
-                    depth=True),
-    NativeScenePass("slab_motion", _SLAB_MOTION_VERTEX, BLOCK_SPIN_MOTION_FRAGMENT_SOURCE, mesh="slab",
-                    samplers=_SLAB_SAMPLERS, depth=True, moves=True),
-)
+# The slab's stages write their own clip depth (``native_clip_depth``). ``WARM_PIECES`` lists the texts in the order a
+# run needs them, one warm-up unit each.
+
+
+@functools.cache
+def _scene_passes() -> tuple[NativeScenePass, ...]:
+    void_vertex, void_fragment, _block = _void_program()
+    vertex, (fragment,), _block = block_spin_program()
+    motion_vertex, (motion_fragment, ghost_fragment), _block = block_spin_motion_program()
+    slab_vertex, slab_motion_vertex = native_clip_depth(vertex), native_clip_depth(motion_vertex)
+    return (
+        item_quad_pass("void", void_vertex, void_fragment),
+        NativeScenePass("slab_ghost", slab_motion_vertex, ghost_fragment, mesh="slab", samplers=_SLAB_SAMPLERS,
+                        target="ghosts"),
+        TRAIL_EDGES_PASS,
+        NativeScenePass("slab", slab_vertex, fragment, mesh="slab", samplers=_SLAB_SAMPLERS, depth=True),
+        NativeScenePass("slab_motion", slab_motion_vertex, motion_fragment, mesh="slab", samplers=_SLAB_SAMPLERS,
+                        depth=True, moves=True),
+    )
+
+
+WARM_PIECES = (_void_program, block_spin_program, block_spin_motion_sources, block_spin_motion_program,
+               _scene_passes)
 
 
 def _scene_pass(name: str) -> NativeScenePass:
-    return next(p for p in _SCENE_PASSES if p.name == name)
+    return next(p for p in _scene_passes() if p.name == name)
 
 
 def _without_environment(scene_pass: NativeScenePass) -> NativeScenePass:
@@ -91,7 +104,7 @@ class QuickBlockSpinsRenderer(NativeScenePasses):
 
     @classmethod
     def native_scene_passes(cls) -> tuple[NativeScenePass, ...]:
-        return _SCENE_PASSES
+        return _scene_passes()
 
     def native_scene(self, run, logical_size: tuple[float, float]) -> NativeScene:
         parameters = run.request.parameter_dict()

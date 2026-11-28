@@ -19,9 +19,11 @@ from pathlib import Path
 import pytest
 
 CHILD = Path(__file__).with_name("transition_warm_first_run_child.py")
-#: The two N5.2f scenes (their texts split into pieces) and a fragment transition: both routes of the layer.
-TRANSITIONS = ("disintegrate", "volumetric_dissolve", "burn")
-SPLIT = ("disintegrate", "volumetric_dissolve")
+#: The two N5.2f scenes and the Fix 7 (N5.2h) ones (their texts split into pieces), Jigsaw (its own warm modules)
+#: and a fragment transition: both routes of the layer.
+SPLIT = ("disintegrate", "volumetric_dissolve", "crumble", "exploding_tiles", "glass_shatter", "block_spins",
+         "pixel_accretion", "blinds")
+TRANSITIONS = (*SPLIT, "jigsaw", "burn")
 
 
 def _first_run(transition_id: str, warm: str) -> dict:

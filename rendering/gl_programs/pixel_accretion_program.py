@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Mapping
 
-from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_ghost_fragment, scene3d_motion_fragment, scene3d_motion_vertex
+from rendering.gl_programs.portable import cached_call, portable_program, program_names
+from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_motion_sources
 
 
 PIXEL_ACCRETION_MAX_INSTANCES = 60_000
@@ -51,7 +52,7 @@ def pixel_accretion_tile_state(progress: float, start: float) -> tuple[float, fl
     return local, appearance * appearance * (3.0 - 2.0 * appearance)
 
 
-PIXEL_ACCRETION_VERTEX_SOURCE = """#version 460 core
+_VERTEX_SOURCE = """#version 460 core
 layout(location = 0) in vec2 aPosition;
 layout(location = 1) in vec2 aUv;
 uniform mat4 uMatrix;
@@ -100,7 +101,7 @@ void main() {
 }
 """
 
-PIXEL_ACCRETION_FRAGMENT_SOURCE = """#version 460 core
+_FRAGMENT_SOURCE = """#version 460 core
 in vec2 vUv;
 out vec4 FragColor;
 uniform sampler2D uOldTex;
@@ -108,18 +109,30 @@ uniform sampler2D uNewTex;
 void main() { FragColor = texture(uNewTex, vUv); }
 """
 
-# With motion blur: the same shaders, also writing each point's screen motion.
-PIXEL_ACCRETION_MOTION_VERTEX_SOURCE = scene3d_motion_vertex(PIXEL_ACCRETION_VERTEX_SOURCE)
-PIXEL_ACCRETION_MOTION_FRAGMENT_SOURCE = scene3d_motion_fragment(PIXEL_ACCRETION_FRAGMENT_SOURCE)
-# With motion trails: the same tiles as flat ghost silhouettes.
-PIXEL_ACCRETION_GHOST_FRAGMENT_SOURCE = scene3d_ghost_fragment(PIXEL_ACCRETION_MOTION_FRAGMENT_SOURCE)
-
 # N1.6: each program's values in one std140 pass block (``portable_program``; the motion-writing tiles and their
-# ghosts share one), the photographs at their units.
+# ghosts share one), the photographs at their units. Fix 7 (N5.2h): each program converts on first use (cached), so the
+# module's import builds no text and the warm-up builds one program per unit.
 _SAMPLERS = {"uOldTex": 0, "uNewTex": 1}
-PIXEL_ACCRETION_VERTEX_SOURCE, (PIXEL_ACCRETION_FRAGMENT_SOURCE,), PIXEL_ACCRETION_BLOCK = portable_program(
-    PIXEL_ACCRETION_VERTEX_SOURCE, (PIXEL_ACCRETION_FRAGMENT_SOURCE,), block="PixelAccretion", samplers=_SAMPLERS)
-(PIXEL_ACCRETION_MOTION_VERTEX_SOURCE, (PIXEL_ACCRETION_MOTION_FRAGMENT_SOURCE, PIXEL_ACCRETION_GHOST_FRAGMENT_SOURCE),
- PIXEL_ACCRETION_MOTION_BLOCK) = portable_program(
-    PIXEL_ACCRETION_MOTION_VERTEX_SOURCE, (PIXEL_ACCRETION_MOTION_FRAGMENT_SOURCE, PIXEL_ACCRETION_GHOST_FRAGMENT_SOURCE),
-    block="PixelAccretionMotion", samplers=_SAMPLERS)
+
+
+@functools.cache
+def pixel_accretion_program():
+    return portable_program(_VERTEX_SOURCE, (_FRAGMENT_SOURCE,), block="PixelAccretion", samplers=_SAMPLERS)
+
+
+#: The motion-writing texts and their ghost (``scene3d_motion_sources``): composed one warm-up unit ahead of
+#: their conversion, so neither passes a unit's bound.
+pixel_accretion_motion_sources = cached_call(scene3d_motion_sources, _VERTEX_SOURCE, _FRAGMENT_SOURCE)
+
+
+@functools.cache
+def pixel_accretion_motion_program():
+    return portable_program(*pixel_accretion_motion_sources(), block="PixelAccretionMotion", samplers=_SAMPLERS)
+
+
+__getattr__ = program_names(__name__, {
+    pixel_accretion_program: ("PIXEL_ACCRETION_VERTEX_SOURCE", ("PIXEL_ACCRETION_FRAGMENT_SOURCE",),
+                              "PIXEL_ACCRETION_BLOCK"),
+    pixel_accretion_motion_program: ("PIXEL_ACCRETION_MOTION_VERTEX_SOURCE", ("PIXEL_ACCRETION_MOTION_FRAGMENT_SOURCE",
+                                     "PIXEL_ACCRETION_GHOST_FRAGMENT_SOURCE"), "PIXEL_ACCRETION_MOTION_BLOCK"),
+})

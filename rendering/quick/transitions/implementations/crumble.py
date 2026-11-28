@@ -1,18 +1,17 @@
 """Lazy closed-solid Crumble renderer with static instanced debris."""
 
 from __future__ import annotations
+
+import functools
+
 from rendering.gl_programs.crumble_program import (
     CRUMBLE_CHIP_VERTICES,
-    CRUMBLE_FRAGMENT,
-    CRUMBLE_GHOST_FRAGMENT,
-    CRUMBLE_MOTION_FRAGMENT,
-    CRUMBLE_MOTION_VERTEX,
-    CRUMBLE_VERTEX,
-    DEBRIS_FRAGMENT,
-    DEBRIS_GHOST_FRAGMENT,
-    DEBRIS_MOTION_FRAGMENT,
-    DEBRIS_MOTION_VERTEX,
-    DEBRIS_VERTEX,
+    crumble_motion_program,
+    crumble_motion_sources,
+    crumble_program,
+    debris_motion_program,
+    debris_motion_sources,
+    debris_program,
 )
 from ..crumble_dynamics import MOTION_FRAMES
 from rendering.gl_programs.scene3d import scene3d_request_samples, scene3d_shutter_progress, scene3d_trail_ghosts
@@ -36,26 +35,52 @@ _CHUNK_INPUTS = tuple(zip(("aUv", "aCenter", "aZ", "aNormal", "aInset", "aFace",
 _CHIP_INPUTS = (("aPosition", 3), ("aNormal", 3))
 _CHIP_INSTANCE_INPUTS = (("aEdge", 2), ("aParent", 2), ("aMeta", 2), ("aRelease", 2))
 _NATIVE_CHUNK_SAMPLERS = (("uOldTex", "old"), ("uMotion", "motion"))
-_SCENE_PASSES = (
-    item_quad_pass("underlay", UNDERLAY_PROGRAM[1], UNDERLAY_PROGRAM[2], (("uImage", "new"),)),
-    NativeScenePass("chunks_ghost", native_clip_depth(CRUMBLE_MOTION_VERTEX), CRUMBLE_GHOST_FRAGMENT, mesh="chunks",
-                    samplers=_NATIVE_CHUNK_SAMPLERS, target="ghosts"),
-    NativeScenePass("debris_ghost", native_clip_depth(DEBRIS_MOTION_VERTEX), DEBRIS_GHOST_FRAGMENT, mesh="chips",
-                    instances="mesh", target="ghosts"),
-    TRAIL_EDGES_PASS,
-    NativeScenePass("chunks", native_clip_depth(CRUMBLE_VERTEX), CRUMBLE_FRAGMENT, mesh="chunks",
-                    samplers=_NATIVE_CHUNK_SAMPLERS, depth=True),
-    NativeScenePass("chunks_motion", native_clip_depth(CRUMBLE_MOTION_VERTEX), CRUMBLE_MOTION_FRAGMENT, mesh="chunks",
-                    samplers=_NATIVE_CHUNK_SAMPLERS, depth=True, moves=True),
-    NativeScenePass("debris", native_clip_depth(DEBRIS_VERTEX), DEBRIS_FRAGMENT, mesh="chips", instances="mesh",
-                    depth=True),
-    NativeScenePass("debris_motion", native_clip_depth(DEBRIS_MOTION_VERTEX), DEBRIS_MOTION_FRAGMENT, mesh="chips",
-                    instances="mesh", depth=True, moves=True),
-)
+# Fix 7 (N5.2h): the texts build on first use (cached); ``WARM_PIECES`` lists them in the order a run needs them, one
+# warm-up unit each.
+
+
+@functools.cache
+def _chunk_passes() -> tuple[NativeScenePass, ...]:
+    vertex, (fragment,), _block = crumble_program()
+    motion_vertex, (motion_fragment, ghost_fragment), _block = crumble_motion_program()
+    motion_clip = native_clip_depth(motion_vertex)
+    return (
+        NativeScenePass("chunks_ghost", motion_clip, ghost_fragment, mesh="chunks", samplers=_NATIVE_CHUNK_SAMPLERS,
+                        target="ghosts"),
+        NativeScenePass("chunks", native_clip_depth(vertex), fragment, mesh="chunks", samplers=_NATIVE_CHUNK_SAMPLERS,
+                        depth=True),
+        NativeScenePass("chunks_motion", motion_clip, motion_fragment, mesh="chunks", samplers=_NATIVE_CHUNK_SAMPLERS,
+                        depth=True, moves=True),
+    )
+
+
+@functools.cache
+def _debris_passes() -> tuple[NativeScenePass, ...]:
+    vertex, (fragment,), _block = debris_program()
+    motion_vertex, (motion_fragment, ghost_fragment), _block = debris_motion_program()
+    motion_clip = native_clip_depth(motion_vertex)
+    return (
+        NativeScenePass("debris_ghost", motion_clip, ghost_fragment, mesh="chips", instances="mesh", target="ghosts"),
+        NativeScenePass("debris", native_clip_depth(vertex), fragment, mesh="chips", instances="mesh", depth=True),
+        NativeScenePass("debris_motion", motion_clip, motion_fragment, mesh="chips", instances="mesh", depth=True,
+                        moves=True),
+    )
+
+
+@functools.cache
+def _scene_passes() -> tuple[NativeScenePass, ...]:
+    chunks_ghost, chunks, chunks_motion = _chunk_passes()
+    debris_ghost, debris, debris_motion = _debris_passes()
+    return (item_quad_pass("underlay", UNDERLAY_PROGRAM[1], UNDERLAY_PROGRAM[2], (("uImage", "new"),)),
+            chunks_ghost, debris_ghost, TRAIL_EDGES_PASS, chunks, chunks_motion, debris, debris_motion)
+
+
+WARM_PIECES = (crumble_program, crumble_motion_sources, crumble_motion_program, _chunk_passes, debris_program,
+               debris_motion_sources, debris_motion_program, _debris_passes, _scene_passes)
 
 
 def _scene_pass(name: str) -> NativeScenePass:
-    return next(p for p in _SCENE_PASSES if p.name == name)
+    return next(p for p in _scene_passes() if p.name == name)
 
 
 def _progress(sample) -> float:
@@ -76,7 +101,7 @@ class QuickCrumbleRenderer(NativeScenePasses):
 
     @classmethod
     def native_scene_passes(cls) -> tuple[NativeScenePass, ...]:
-        return _SCENE_PASSES
+        return _scene_passes()
 
     def native_scene(self, run, logical_size: tuple[float, float]) -> NativeScene:
         parameters = run.request.parameter_dict()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Mapping
 import math
 
@@ -105,15 +106,33 @@ def _slats_program():
     return _SLATS_PROGRAM
 
 
+# Fix 7 (N5.2h): 3D Slats' texts build on first use (cached); ``WARM_PIECES`` lists them in the order a run needs
+# them, one warm-up unit each (the first loads the shader module).
+
+
+@functools.cache
+def _backdrop_program():
+    return _slats_program().blinds_backdrop_program()
+
+
+@functools.cache
+def _slats_texts():
+    return _slats_program().blinds_slats_program()
+
+
+@functools.cache
 def _slat_passes() -> tuple[NativeScenePass, ...]:
     """3D Slats' two passes (N5.2c), from its shader module (loaded at the first ask, as the Python style does)."""
-    shaders = _slats_program()
+    backdrop_vertex, backdrop_fragment, _block = _backdrop_program()
+    vertex, (fragment,), _block = _slats_texts()
     return (
-        item_quad_pass("backdrop", shaders.BLINDS_BACKDROP_VERTEX_SOURCE, shaders.BLINDS_BACKDROP_FRAGMENT_SOURCE,
-                       (("uNewTex", "new"),)),
-        NativeScenePass("slats", native_clip_depth(shaders.BLINDS_SLATS_VERTEX_SOURCE), shaders.BLINDS_SLATS_FRAGMENT_SOURCE, mesh="slat",
+        item_quad_pass("backdrop", backdrop_vertex, backdrop_fragment, (("uNewTex", "new"),)),
+        NativeScenePass("slats", native_clip_depth(vertex), fragment, mesh="slat",
                         samplers=(("uOldTex", "old"), ("uNewTex", "new"), ("uEnvironment", "environment")), depth=True),
     )
+
+
+WARM_PIECES = (_backdrop_program, _slats_texts, _slat_passes)
 
 
 class QuickBlindsRenderer(NativeScenePasses):

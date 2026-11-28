@@ -6,10 +6,12 @@ visibility window and a velocity/spin kick that start at its event time. With
 no event the kick is zero and the path is exactly the plain shatter.
 """
 
-from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_ghost_fragment, scene3d_motion_fragment, scene3d_motion_vertex
+import functools
 
-GLASS_VERTEX = """#version 460 core
+from rendering.gl_programs.portable import cached_call, portable_program, program_names
+from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_motion_sources
+
+_GLASS_VERTEX = """#version 460 core
 layout(location=0) in vec2 aUv;
 layout(location=1) in vec2 aCenter;
 layout(location=2) in float aZ;
@@ -126,7 +128,7 @@ void main() {
 }
 """
 
-GLASS_FRAGMENT = """#version 460 core
+_GLASS_FRAGMENT = """#version 460 core
 in vec2 vUv;
 noperspective in vec2 vScreenUv;
 in vec3 vNormal;
@@ -185,17 +187,29 @@ void main() {
 }
 """
 
-# With motion blur: the same shaders, also writing each point's screen motion.
-GLASS_MOTION_VERTEX = scene3d_motion_vertex(GLASS_VERTEX)
-GLASS_MOTION_FRAGMENT = scene3d_motion_fragment(GLASS_FRAGMENT)
-# With motion trails: the same shards as flat ghost silhouettes.
-GLASS_GHOST_FRAGMENT = scene3d_ghost_fragment(GLASS_MOTION_FRAGMENT)
-
 # N1.6: each program's values in one std140 pass block (``portable_program``; the motion-writing shards and their
-# ghosts share one), the photographs and the environment at their units.
+# ghosts share one), the photographs and the environment at their units. Fix 7 (N5.2h): each program converts on first
+# use (cached), so the module's import builds no text and the warm-up builds one program per unit.
 GLASS_SAMPLERS = {"uOldTex": 0, "uNewTex": 1, "uEnvironment": 2}
-GLASS_VERTEX, (GLASS_FRAGMENT,), GLASS_BLOCK = portable_program(GLASS_VERTEX, (GLASS_FRAGMENT,), block="GlassShatter",
-                                                                samplers=GLASS_SAMPLERS)
-GLASS_MOTION_VERTEX, (GLASS_MOTION_FRAGMENT, GLASS_GHOST_FRAGMENT), GLASS_MOTION_BLOCK = portable_program(
-    GLASS_MOTION_VERTEX, (GLASS_MOTION_FRAGMENT, GLASS_GHOST_FRAGMENT), block="GlassShatterMotion",
-    samplers=GLASS_SAMPLERS)
+
+
+@functools.cache
+def glass_program():
+    return portable_program(_GLASS_VERTEX, (_GLASS_FRAGMENT,), block="GlassShatter", samplers=GLASS_SAMPLERS)
+
+
+#: The motion-writing texts and their ghost (``scene3d_motion_sources``): composed one warm-up unit ahead of
+#: their conversion, so neither passes a unit's bound.
+glass_motion_sources = cached_call(scene3d_motion_sources, _GLASS_VERTEX, _GLASS_FRAGMENT)
+
+
+@functools.cache
+def glass_motion_program():
+    return portable_program(*glass_motion_sources(), block="GlassShatterMotion", samplers=GLASS_SAMPLERS)
+
+
+__getattr__ = program_names(__name__, {
+    glass_program: ("GLASS_VERTEX", ("GLASS_FRAGMENT",), "GLASS_BLOCK"),
+    glass_motion_program: ("GLASS_MOTION_VERTEX", ("GLASS_MOTION_FRAGMENT", "GLASS_GHOST_FRAGMENT"),
+                           "GLASS_MOTION_BLOCK"),
+})

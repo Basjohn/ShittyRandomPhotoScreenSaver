@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
+import functools
 
 from rendering.gl_programs.pixel_accretion_program import (
-    PIXEL_ACCRETION_FRAGMENT_SOURCE,
-    PIXEL_ACCRETION_GHOST_FRAGMENT_SOURCE,
-    PIXEL_ACCRETION_MOTION_FRAGMENT_SOURCE,
-    PIXEL_ACCRETION_MOTION_VERTEX_SOURCE,
     PIXEL_ACCRETION_QUAD_VERTICES,
-    PIXEL_ACCRETION_VERTEX_SOURCE,
     pixel_accretion_grid,
+    pixel_accretion_motion_program,
+    pixel_accretion_motion_sources,
     pixel_accretion_parameters,
+    pixel_accretion_program,
 )
 from rendering.gl_programs.scene3d import scene3d_request_samples, scene3d_shutter_progress, scene3d_trail_ghosts
 from rendering.quick.scene3d.resources import UNDERLAY_PROGRAM, pack_floats
@@ -26,18 +25,29 @@ from ..native_scene import (TRAIL_EDGES_PASS, NativeScene, NativeSceneMesh, Nati
 TILE_INSTANCES = "tile_instances"
 _QUAD_INPUTS = (("aPosition", 2), ("aUv", 2))
 _NATIVE_TILE_SAMPLERS = (("uOldTex", "old"), ("uNewTex", "new"))
-_SCENE_PASSES = (
-    item_quad_pass("underlay", UNDERLAY_PROGRAM[1], UNDERLAY_PROGRAM[2], (("uImage", "old"),)),
-    NativeScenePass("microquads_ghost", native_clip_depth(PIXEL_ACCRETION_MOTION_VERTEX_SOURCE),
-                    PIXEL_ACCRETION_GHOST_FRAGMENT_SOURCE, mesh="microquad", instances=TILE_INSTANCES,
-                    samplers=_NATIVE_TILE_SAMPLERS, target="ghosts"),
-    TRAIL_EDGES_PASS,
-    NativeScenePass("microquads", native_clip_depth(PIXEL_ACCRETION_VERTEX_SOURCE), PIXEL_ACCRETION_FRAGMENT_SOURCE,
-                    mesh="microquad", instances=TILE_INSTANCES, samplers=_NATIVE_TILE_SAMPLERS, depth=True),
-    NativeScenePass("microquads_motion", native_clip_depth(PIXEL_ACCRETION_MOTION_VERTEX_SOURCE),
-                    PIXEL_ACCRETION_MOTION_FRAGMENT_SOURCE, mesh="microquad", instances=TILE_INSTANCES,
-                    samplers=_NATIVE_TILE_SAMPLERS, depth=True, moves=True),
-)
+# Fix 7 (N5.2h): the texts build on first use (cached); ``WARM_PIECES`` lists them in the order a run needs them, one
+# warm-up unit each.
+
+
+@functools.cache
+def _scene_passes() -> tuple[NativeScenePass, ...]:
+    vertex, (fragment,), _block = pixel_accretion_program()
+    motion_vertex, (motion_fragment, ghost_fragment), _block = pixel_accretion_motion_program()
+    motion_clip = native_clip_depth(motion_vertex)
+    return (
+        item_quad_pass("underlay", UNDERLAY_PROGRAM[1], UNDERLAY_PROGRAM[2], (("uImage", "old"),)),
+        NativeScenePass("microquads_ghost", motion_clip, ghost_fragment, mesh="microquad", instances=TILE_INSTANCES,
+                        samplers=_NATIVE_TILE_SAMPLERS, target="ghosts"),
+        TRAIL_EDGES_PASS,
+        NativeScenePass("microquads", native_clip_depth(vertex), fragment, mesh="microquad", instances=TILE_INSTANCES,
+                        samplers=_NATIVE_TILE_SAMPLERS, depth=True),
+        NativeScenePass("microquads_motion", motion_clip, motion_fragment, mesh="microquad", instances=TILE_INSTANCES,
+                        samplers=_NATIVE_TILE_SAMPLERS, depth=True, moves=True),
+    )
+
+
+WARM_PIECES = (pixel_accretion_program, pixel_accretion_motion_sources, pixel_accretion_motion_program,
+               _scene_passes)
 
 
 def _progress(sample) -> float:
@@ -52,7 +62,7 @@ class QuickPixelAccretionRenderer(NativeScenePasses):
 
     @classmethod
     def native_scene_passes(cls) -> tuple[NativeScenePass, ...]:
-        return _SCENE_PASSES
+        return _scene_passes()
 
     def native_scene(self, run, logical_size: tuple[float, float]) -> NativeScene:
         parameters = run.request.parameter_dict()
@@ -62,7 +72,7 @@ class QuickPixelAccretionRenderer(NativeScenePasses):
         samples = scene3d_request_samples(parameters) or (1 if motion or trails else 0)
         names = ["underlay"] + (["microquads_ghost", TRAIL_EDGES_PASS.name] if trails else []) + [
             "microquads_motion" if motion else "microquads"]
-        passes = tuple(next(p for p in _SCENE_PASSES if p.name == name) for name in names)
+        passes = tuple(next(p for p in _scene_passes() if p.name == name) for name in names)
         quad = NativeSceneMesh("microquad", pack_floats(PIXEL_ACCRETION_QUAD_VERTICES), _QUAD_INPUTS)
         return NativeScene(passes, (quad,), samples, False, motion=motion, trails=trails)
 
