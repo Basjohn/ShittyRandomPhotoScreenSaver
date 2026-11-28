@@ -280,11 +280,14 @@ def test_an_admitted_stall_sampler_is_woken_by_each_native_run_tick_and_nothing_
         def tick(self):
             ticks.append(len(wakes))
 
-    sampler = SimpleNamespace(note_wake=lambda: wakes.append(True))
-    session.TransitionSessionDriver._install_stall_wakes(Layer, setattr, sampler)
+    rests = []
+    sampler = SimpleNamespace(note_wake=lambda: wakes.append(True), note_rest=lambda: rests.append(True))
+    rest = session.TransitionSessionDriver._install_stall_wakes(Layer, setattr, sampler)
     Layer().tick()
     Layer().tick()
     assert wakes == [True, True] and ticks == [1, 2]                     # woken before each tick runs
+    rest()                                                              # a run's end rests it: the idle GUI after
+    assert rests == [True]                                              # a run is not a stall
 
     class Untouched:
         def tick(self):
