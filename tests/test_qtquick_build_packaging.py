@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from tools import build_runner
@@ -71,6 +72,42 @@ def test_work_in_progress_usu_assets_stay_out_of_resource_packs_and_frozen_build
     tracked = subprocess.run(["git", "grep", "-l", "-E", r"(from|import) assets\.usu", "--", "*.py"],
                              cwd=ROOT, capture_output=True, text=True).stdout.split()
     assert [path for path in tracked if not path.startswith("assets/usu/")] == []
+
+
+def _ships_tools(source: str) -> list[str]:
+    """The lines of a build or installer script that would put ``tools/`` (or any of it) into a build: a Nuitka data
+    include or package include naming it, or an installer ``Source`` under it."""
+    found = []
+    for line in source.replace("\\", "/").lower().splitlines():
+        if re.search(r"--include-(data-dir|data-files|package|module|package-data)=[\"']?(\./)?tools([/.=]|$)", line) \
+                or re.search(r"^\s*source:\s*\"([^\"]*/)?tools/", line):
+            found.append(line.strip())
+    return found
+
+
+def test_the_stored_reactivity_baselines_never_reach_a_build():
+    """``tools/baselines/reactivity`` (the accepted modes' stored digests, ``tools/visualizer_replay/reactivity_store.py``)
+    is a developer control, never shipped: no Nuitka worker, the layout helper or an installer names ``tools`` (data
+    or package), and no product source (``frozen_build_audit``'s source roots, the frozen runtime's identity) imports
+    ``tools``, so Nuitka never follows into it. Control: a planted include and a planted installer line are found."""
+    import subprocess
+
+    from tools import frozen_build_audit as audit
+
+    scripts = [*(ROOT / "scripts").rglob("*.ps1"), ROOT / "tools" / "build_layout.ps1",
+               *(ROOT / "scripts").glob("*.iss")]
+    assert len(scripts) > len(PRODUCT_WORKERS)
+    for script in scripts:
+        assert _ships_tools(script.read_text(encoding="utf-8")) == [], script
+    assert _ships_tools('    "--include-data-dir=tools/baselines=tools/baselines",')
+    assert _ships_tools('Source: "..\\tools\\baselines\\reactivity\\*"; DestDir: "{app}"')
+    assert _ships_tools('    "--include-package=tools.visualizer_replay",')
+    assert not _ships_tools("$FrozenAudit = Join-Path $Root 'tools\\frozen_build_audit.py'")
+    assert "tools" not in audit._SOURCE_ROOTS
+    product = [*audit._SOURCE_ROOTS, *(name for name in audit._ROOT_SOURCES if name.endswith(".py"))]
+    imports = subprocess.run(["git", "grep", "-l", "-E", r"^\s*(from|import) tools(\.|\s|$)", "--", *product],
+                             cwd=ROOT, capture_output=True, text=True)
+    assert imports.returncode in (0, 1) and imports.stdout.split() == []
 
 
 def test_the_diagnostic_file_comes_from_the_qml_aware_canonical_worker():

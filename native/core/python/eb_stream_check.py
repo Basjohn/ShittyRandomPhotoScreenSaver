@@ -73,6 +73,28 @@ def program_item(mode, entry: dict, dpr: float, first: bool) -> None:
         mode.target_size(name, tuple(int(v) for v in size))
 
 
+def multisampled(variant) -> bool:
+    """Whether the variant's scene is multisampled (``extruded_bubble_program.program``: the variant is its samples):
+    OpenGL's multisampled frames are judged against their two-run noise floor (``reactivity_store``)."""
+    return bool(variant) and int(variant[0]) > 1
+
+
+def _shader_text(name: str) -> str:
+    """A pack's source text (``extruded_bubble_shaders.shader_files``), for the player's shader controls."""
+    from rendering.native.extruded_bubble_shaders import shader_files
+
+    return shader_files()[name]
+
+
+def use_control_pack(name: str, baked: bytes) -> None:
+    """The program draws ``baked`` for the pack ``name`` (a shader control): ``program`` reads every pack through
+    ``extruded_bubble_shaders.pack``."""
+    from rendering.native import extruded_bubble_shaders
+
+    original = extruded_bubble_shaders.pack
+    extruded_bubble_shaders.pack = lambda pack_name, _o=original: baked if pack_name == name else _o(pack_name)
+
+
 class Arena:
     """The player's geometry arena: the recorded layout, the recorded writer namespace, the recorded writes."""
 

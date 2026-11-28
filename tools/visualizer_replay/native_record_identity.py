@@ -1185,17 +1185,82 @@ def _jsonable(value):
     return value
 
 
-def _record_writes(writer: Any, deliveries: "DeliveryStream") -> None:
-    """Every write ``writer`` (a ``GeometryArenaWriter``) makes is recorded with ``deliveries`` as it is made."""
+def _record_writes(writer: Any, *sinks: Any) -> None:
+    """Every write ``writer`` (a ``GeometryArenaWriter``) makes is recorded with each of ``sinks`` (a
+    ``DeliveryStream``, ``NativeDigests``: their ``write``) as it is made."""
     write = writer._write
 
     def recording(index, number, key, payload):
         done = write(index, number, key, payload)
         if done:
-            deliveries.write(index, number, key, payload)
+            for sink in sinks:
+                sink.write(index, number, key, payload)
         return done
 
     writer._write = recording
+
+
+class FirstDifference(Exception):
+    """A native-only run compared as it goes (``run(expect=...)``) reached an input whose digest is not the stored
+    run's: the run stops there."""
+
+    def __init__(self, index: int, column: str) -> None:
+        super().__init__(f"input {index} differs from the stored run ({column})")
+        self.index, self.column = index, column
+
+
+class NativeDigests:
+    """A native-only layer L run's columns (``reactivity_store``): per input, the digests of the record the core holds,
+    the settings JSON it is given, the card with the target sizes and the program variant, every pass's packed block
+    (program order, the module's GPU-free packer) and the geometry arena writes made for the input's frame. An input
+    the native path does not draw holds zeros (its arena writes are still digested: the banks follow the take).
+
+    The native producer of ``reactivity_store``'s one digest record (side ``native``). The Python reference cache
+    (side ``python``, keyed on the Python renderer's sources) is its sibling: it digests ``Comparator.compare``'s view
+    of each side (the record bytes, the settings the Python renderer holds, each block over its read spans) into
+    columns of their own names, and a rerun digests the native side the same way and judges both with
+    ``compare_l``; only a differing input redraws Python, to name the field."""
+
+    def __init__(self) -> None:
+        from tools.visualizer_replay import reactivity_store
+
+        self._store = reactivity_store
+        self.columns: dict[str, list[str]] = {name: [] for name in reactivity_store.L_COLUMNS}
+        self._writes: list[bytes] = []
+        self.arena = False
+
+    def write(self, family: int, bank: int, key: tuple, payload: bytes) -> None:
+        self._writes.append(struct.pack("<ii", int(family), int(bank)) + json.dumps([int(v) for v in key]).encode()
+                            + bytes(payload))
+
+    def add(self, native: dict) -> None:
+        from rendering.native.mode import _card
+        from rendering.native.program_values import settings_json
+
+        digest, zero = self._store.digest, self._store.ZERO
+        writes, self._writes = self._writes, []
+        geometry = digest(*writes) if writes else zero
+        if not native["drawn"]:
+            for name in ("record", "settings", "card", "blocks"):
+                self.columns[name].append(zero)
+        else:
+            self.columns["record"].append(digest(native["record"]))
+            self.columns["settings"].append(digest(settings_json(native["settings"])))
+            card = native.get("card") or {}
+            sizes = json.dumps(_jsonable(native.get("sizes") or {}), sort_keys=True)
+            self.columns["card"].append(digest(_card(card) if card else "", sizes,
+                                               json.dumps(_jsonable(native.get("variant")))))
+            parts: list[bytes | str] = []
+            for name, block in (native.get("blocks") or {}).items():
+                parts += [name, b"\x00" if block is None else b"\x01" + bytes(block)]
+            self.columns["blocks"].append(digest(*parts))
+        self.columns["geometry"].append(geometry)
+
+    def entry(self) -> dict:
+        """The run's stored columns (hex); ``geometry`` only for a mode with an arena."""
+        names = [n for n in self._store.L_COLUMNS if n != "geometry" or self.arena]
+        return {"inputs": len(self.columns["record"]),
+                "columns": {name: "".join(self.columns[name]) for name in names}}
 
 
 class DeliveryStream:
@@ -1284,10 +1349,13 @@ class IdentityMirror:
     item, and at each input compares the two paths (``Comparator``)."""
 
     def __init__(self, declaration: LMode, core: Any, *, switch_input: int, out: Path | None,
-                 controls: tuple[tuple[str, int], ...] = ()) -> None:
+                 controls: tuple[tuple[str, int], ...] = (), native_only: bool = False) -> None:
         self.declaration = declaration
         self.comparator = Comparator(declaration, core)
-        self.python = (declaration.python or RecordingPython)(declaration)
+        #: ``native_only``: no Python renderer; each input's native side digested (``NativeDigests``) instead.
+        self.native_only = bool(native_only)
+        self.digests = NativeDigests() if native_only else None
+        self.python = None if native_only else (declaration.python or RecordingPython)(declaration)
         self.switch_input = int(switch_input)
         self.out = out
         self.controls = dict((kind, at) for kind, at in controls)
@@ -1370,6 +1438,8 @@ class IdentityMirror:
 
     def frame(self, index: int) -> dict:
         self.index = index
+        if self.native_only:
+            return self._native_frame(index)
         native, python = self._native(), self._python()
         if self.deliveries is not None:
             self.deliveries.add(index, native)
@@ -1394,6 +1464,28 @@ class IdentityMirror:
                             "elapsed_s": round(time.perf_counter() - self.started, 1)})
             self.write_report({"partial": True})
         return {"input": index, "identical": not differences}
+
+    def _native_frame(self, index: int) -> dict:
+        """A native-only input: what reached the core digested (``NativeDigests.add``), no Python renderer."""
+        native = self._native()
+        if self.deliveries is not None:
+            self.deliveries.add(index, native)
+        self.digests.add(native)
+        expect = getattr(self, "expect", None)
+        if expect is not None:
+            # A compare against a stored run stops at its first differing input (a fail needs no more frames).
+            for name, stored in expect.items():
+                if index >= len(stored) or self.digests.columns[name][index] != stored[index]:
+                    raise FirstDifference(index, name)
+        part = ("first" if index < self.switch_input // 2 else "second") if index < self.switch_input else "switch"
+        counts = self.counts[part]
+        counts["expected"] += 1
+        counts["compared" if native["drawn"] else "both_undrawn"] += 1
+        self.index = index + 1
+        if (index + 1) % PROGRESS_EVERY == 0:
+            self._progress({"inputs": index + 1, "counts": self.counts,
+                            "elapsed_s": round(time.perf_counter() - self.started, 1)})
+        return {"input": index, "identical": True}
 
     def _native(self) -> dict:
         route = self.route
@@ -1491,7 +1583,8 @@ class IdentityMirror:
     def close(self) -> None:
         if self.route is not None:
             self.route_failures = int(self.route.failures)
-        self.python.close()
+        if self.python is not None:
+            self.python.close()
 
     # ------------------------------------------------------------------------------------------ output
     def _progress(self, line: dict) -> None:
@@ -1524,7 +1617,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         out: Path | None = None, module_dir: Path | None = None,
         controls: tuple[tuple[str, int], ...] = (), deliveries: Path | None = None,
         window: tuple[int, int] | None = None, restart: bool = False, run_key: str | None = None,
-        placement: str = "display") -> dict:
+        placement: str = "display", native_only: bool = False, expect: dict | None = None) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only). ``module_dir``: the native module (its GPU-free block packer); None: the block level is not run.
     ``placement``: the owner's card (``owner_render_parity.card_placement``; "display" the rig's own).
@@ -1533,7 +1626,11 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     take's first (a window is cut from one continuous run, guide section 3). ``restart``: the coverage proof's control,
     the simulation started cold at the window's first input (the script cut there; its inputs numbered from 0).
     ``run_key``: one run of the mode's widened set (``conventions_identity.mode_runs(mode, offers=True)``'s key suffix,
-    e.g. ``:osc_display=0``, a Choice offer) instead of ``variant``."""
+    e.g. ``:osc_display=0``, a Choice offer) instead of ``variant``. ``native_only``: no Python renderer; the report's
+    ``digests`` hold each input's native digests (``NativeDigests``, the stored baselines' layer L) and its
+    ``identical`` is None (nothing compared here: ``reactivity_store.compare_l`` judges them). ``expect`` (native only):
+    a stored run's columns (name -> per-input digests); the run stops at the first input that differs, and the report's
+    ``stopped_at`` names it (None: every input matched)."""
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import owner_render_parity as parity
     from tools.visualizer_replay import owner_worker_gate as gate
@@ -1563,8 +1660,16 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
         (out / PROGRESS_NAME).write_text("", encoding="utf-8")
-    mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls)
-    mirror.meta = {"mode": mode, "variant": variant, "clip": clip.name, "seconds": seconds,
+    if native_only and core is None:
+        raise ValueError("a native-only run digests the module's packed blocks: it needs the native module")
+    mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls,
+                            native_only=native_only)
+    if expect is not None:
+        if not native_only:
+            raise ValueError("expect compares a native-only run's digests as it goes")
+        mirror.expect = expect
+    stopped = None
+    mirror.meta = {"mode": mode, "variant": variant, "clip": clip.name, "seconds": seconds, "native_only": native_only,
                    "clip_frames": len(clip.frames), "switch_input": switch_input,
                    "half_inputs": {"first": [0, switch_input // 2], "second": [switch_input // 2, switch_input]},
                    "block_level": core is not None, "module": None if core is None else dict(core.info),
@@ -1590,15 +1695,20 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                 # side's record projects through a drift side of its own (projection only, no writes).
                 from core.visualizer_engine import extruded_bubble_native_schema as ebs
 
-                mirror.reference_drift = type("ReferenceDrift", (ebs.DriftStream,),
-                                              {"project": ebs.DriftStream.project})()
+                if not native_only:
+                    mirror.reference_drift = type("ReferenceDrift", (ebs.DriftStream,),
+                                                  {"project": ebs.DriftStream.project})()
                 arena = stack.enter_context(parity.in_process_drift_arena())
             if deliveries is not None:
                 layout = None if arena is None else {"families": list(arena._names), "bank_bytes": arena._bank_bytes,
                                                      "namespace": arena.namespace}
                 mirror.deliveries = DeliveryStream(Path(deliveries), mode, keep=keep, arena=layout)
-                if arena is not None:
-                    _record_writes(arena, mirror.deliveries)
+            if arena is not None:
+                sinks = [s for s in (mirror.deliveries, mirror.digests) if s is not None]
+                if mirror.digests is not None:
+                    mirror.digests.arena = True
+                if sinks:
+                    _record_writes(arena, *sinks)
             if register is not None:
                 stack.enter_context(register())
             if placement != "display":
@@ -1607,8 +1717,12 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                 # at its own margin (so "odd"'s half-pixel origin and overscan window are owner_render_parity's only).
                 stack.enter_context(parity.card_placement(placement))
                 mirror.meta["placement"] = placement
-            run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
-                                           settings=settings, scene_mirror=mirror)
+            try:
+                run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
+                                               settings=settings, scene_mirror=mirror)
+            except FirstDifference as difference:
+                stopped = {"input": difference.index, "column": difference.column}
+                run_report = {"inputs": difference.index + 1, "final_mode": None}
     finally:
         if mirror.deliveries is not None:
             mirror.deliveries.close()
@@ -1620,9 +1734,160 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     report = {**mirror.meta, **summary, "inputs": run_report["inputs"], "final_mode": run_report["final_mode"],
               "identical": bool(complete and not mirror.mismatches and compared > 0),
               "mismatches": mirror.mismatches}
+    if native_only:
+        # Nothing was compared here (the Python side was not drawn): the digests are judged against a stored run.
+        report.update(identical=None, complete=bool(complete and compared > 0 and stopped is None),
+                      digests=mirror.digests.entry(), stopped_at=stopped)
+        report.pop("coverage", None)
     if out is not None:
         mirror.write_report({"partial": False, "identical": report["identical"], "inputs": report["inputs"],
                              "final_mode": report["final_mode"]})
+    return report
+
+
+#: Where a stored-baseline run's delivery streams are written for layer P (each removed once its player ran).
+SCRATCH = Path("D:/Temp/Scratch/SRPSS/reactivity_baselines")
+
+
+def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
+                  layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
+                  controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
+                  reason: str | None = None, scratch: Path | None = None, full: bool = False) -> dict:
+    """The stored reactivity baselines (``reactivity_store``) of ``runs`` (``(take, run key, seconds)``), each native
+    only: layer L's digests from ``run(native_only=True)`` and, with ``"P" in layers``, its delivery stream played by
+    ``native_stream_player.py --store`` per API. ``action``: ``capture`` stores them, ``compare`` judges them against
+    the store (byte identity on L; P by ``reactivity_store.compare_p``). The report, rewritten after every run.
+
+    Before anything runs, ``reactivity_store.guard`` prints the runs and their estimated minutes (the measured times
+    stored with the baselines) and refuses (``Refused``) a run that cannot judge, or an invocation past ten minutes
+    (or of unknown cost) without ``full``, naming the scoped command."""
+    import shutil
+    import subprocess
+
+    from tools.visualizer_replay import reactivity_store as rs
+
+    # Each mode's judged backends (``reactivity_store.P_APIS``): Extruded Bubble's OpenGL floor covers its frames.
+    apis = tuple(apis) if apis else rs.P_APIS[mode]
+    runs = tuple(runs)
+    plan = rs.guard(mode, action, runs, layers, apis, store=store, full=full)
+    print(rs.describe(plan), flush=True)
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    scratch = Path(scratch) if scratch is not None else SCRATCH
+    report: dict = {"mode": mode, "action": action, "layers": list(layers), "apis": list(apis),
+                    "estimated_s": plan["total_s"],
+                    "controls": [list(c) for c in controls], "shader_control": shader_control, "runs": {}}
+    started = time.perf_counter()
+    l_file = rs.path(mode, "L", store=store)
+    stored_l = rs.check(rs.load(l_file))["runs"] if action == "compare" and "L" in layers else {}
+    for take, run_key, seconds in runs:
+        key = rs.run_key(take, run_key)
+        entry: dict = {"take": take, "run": run_key, "seconds": seconds}
+        report["runs"][key] = entry
+        folder = scratch / f"{mode}_{key.replace('|', '_').replace('=', '-')}"
+        if folder.exists():
+            shutil.rmtree(folder)
+        wants_p = "P" in layers
+        old = stored_l.get(key)
+        # A compare stops at the run's first input that differs from the stored run (a pass still runs every input).
+        expect = None if old is None else {name: rs.split(value) for name, value in old["columns"].items()}
+        t0 = time.perf_counter()
+        result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
+                     deliveries=folder if wants_p else None, run_key=run_key, native_only=True, expect=expect)
+        digests = result["digests"]
+        stopped = result.get("stopped_at")
+        entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
+                      "complete": result["complete"], "switch_input": result["switch_input"],
+                      "stopped_at": stopped,
+                      "halves": {name: {k: h[k] for k in ("expected", "compared", "both_undrawn")}
+                                 for name, h in result["halves"].items()}}
+        if "L" in layers:
+            if action == "capture" and not result["complete"]:
+                entry["L"]["error"] = "the run did not judge every input of its shown span: not stored"
+            elif action == "capture":
+                stored = {**digests, "seconds": seconds, "switch_input": result["switch_input"],
+                          "wall_s": entry["L"]["wall_s"],                # the measured time later plans estimate by
+                          "clip_frames": result["clip_frames"],
+                          "module": rs.module_identity(result["module"] or {}, module_dir)}
+                entry["L"]["stored_bytes"] = rs.store_run(l_file, mode=mode, layer="L", api=None, key=key,
+                                                          entry=stored, reason=reason)
+            else:
+                if old is None:
+                    entry["L"].update({"pass": False, "error": f"{l_file.name} holds no run {key!r}"})
+                else:
+                    columns = {name: rs.split(value) for name, value in digests["columns"].items()}
+                    against = old
+                    if stopped is not None:
+                        # Judged over the inputs it ran: the first differing one and the count up to it.
+                        width = 2 * rs.DIGEST_BYTES * digests["inputs"]
+                        against = {"inputs": digests["inputs"],
+                                   "columns": {name: value[:width] for name, value in old["columns"].items()}}
+                    entry["L"].update(rs.compare_l(against, columns), stored_module=old.get("module"))
+                    entry["L"]["pass"] = entry["L"]["identical"] and stopped is None
+            print(f"[BASELINE L] {mode} {key}: {digests['inputs']} inputs in {entry['L']['wall_s']} s; "
+                  + (f"stored ({entry['L'].get('stored_bytes')} bytes in {l_file.name})" if action == "capture" else
+                     f"first differing input {entry['L'].get('first_differing_input')}, "
+                     f"{entry['L'].get('differing_inputs')} differing"
+                     + (f" (stopped there, {stopped['column']})" if stopped else "")
+                     + f": {'IDENTICAL' if entry['L'].get('pass') else 'CHANGED'}"), flush=True)
+        if wants_p and stopped is not None:
+            # The delivery stream ends at L's first difference: P has nothing whole to play, and the run already failed.
+            entry["P"] = {"pass": False, "skipped": f"layer L stopped at input {stopped['input']}", "results": None,
+                          "errors": {}, "exit_code": None}
+            print(f"[BASELINE P] {mode} {key}: not played ({entry['P']['skipped']})", flush=True)
+            shutil.rmtree(folder, ignore_errors=True)
+        elif wants_p:
+            p_out = out / f"p_{key.replace('|', '_').replace('=', '-')}"
+            meta = p_out / "meta.json"
+            p_out.mkdir(parents=True, exist_ok=True)
+            meta.write_text(json.dumps({"seconds": seconds, "switch_input": result["switch_input"]}), encoding="utf-8")
+            command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
+                       "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
+                       "--key", key, "--module-dir", str(module_dir), "--meta", str(meta)]
+            if store is not None:
+                command += ["--store-dir", str(store)]
+            if shader_control:
+                command += ["--shader-control", shader_control]
+            if reason:
+                command += ["--reason", reason]
+            t0 = time.perf_counter()
+            proc = subprocess.run(command, capture_output=True, text=True, cwd=str(ROOT))
+            (p_out / "player.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
+            player = p_out / "native_stream_player.json"
+            played = json.loads(player.read_text(encoding="utf-8")) if player.is_file() else {}
+            entry["P"] = {"wall_s": round(time.perf_counter() - t0, 1), "exit_code": proc.returncode,
+                          "results": played.get("results"),
+                          "errors": {api: c.get("error") for api, c in (played.get("children") or {}).items()
+                                     if c.get("error")}}
+            if action == "compare":
+                entry["P"]["pass"] = proc.returncode == 0 and bool(played.get("results")) and all(
+                    r.get("pass") for r in played["results"].values())
+            for api, r in (played.get("results") or {}).items():
+                print(f"[BASELINE P] {mode} {key} {api}: {r.get('frames')} frames; "
+                      + (f"stored{' with floor ' + str(r['floor_frames']) if 'floor_frames' in r else ''}"
+                         if action == "capture" else
+                         f"{r.get('rule')}: first differing frame {r.get('first_differing_frame')}, "
+                         f"{r.get('differing_frames')} differing"
+                         + (f", {r['outside_floor']} outside the floor (allowed {r['allowed']}"
+                            + ("; the floor covers every frame: no judge" if r.get("vacuous") else "") + ")"
+                            if "outside_floor" in r else "")
+                         + f": {'PASS' if r.get('pass') else 'FAIL'}"), flush=True)
+            if entry["P"]["errors"]:
+                print(f"[BASELINE P] {mode} {key}: ERRORS {entry['P']['errors']}", flush=True)
+            shutil.rmtree(folder, ignore_errors=True)
+        (out / "reactivity_baselines.json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
+    report["elapsed_s"] = round(time.perf_counter() - started, 1)
+    if action == "compare":
+        report["pass"] = bool(report["runs"]) and all(
+            entry.get(layer, {}).get("pass") for entry in report["runs"].values() for layer in layers)
+    else:
+        # A capture stores only whole runs: every input judged, and every API's player drawn without an error.
+        report["pass"] = bool(report["runs"]) and all(
+            entry["L"]["complete"] and ("P" not in layers or (entry["P"]["exit_code"] == 0 and entry["P"]["results"]
+                                                              and not entry["P"]["errors"]))
+            for entry in report["runs"].values())
+    report["sizes"] = rs.sizes(store)
+    (out / "reactivity_baselines.json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     return report
 
 
@@ -1657,7 +1922,33 @@ def main(argv=None) -> int:
                         choices=("display", "odd", "turned1", "turned2", "turned3"),
                         help="the owner's card (owner_render_parity.EXTRA_PLACEMENTS): odd, an odd-sided card; "
                              "turned1-3, that card's content turned by that many quarters")
+    parser.add_argument("--store", choices=("capture", "compare"), default=None,
+                        help="the stored reactivity baselines (reactivity_store.py), native only (no Python "
+                             "renderer): capture stores this take's (or with --stored every accepted run's) digests, "
+                             "compare judges them against the store")
+    parser.add_argument("--stored", action="store_true",
+                        help="with --store: every accepted run of --mode (reactivity_store.ACCEPTED) instead of the "
+                             "one --recording/--run/--seconds")
+    parser.add_argument("--layers", nargs="+", default=["L"], choices=("L", "P"),
+                        help="with --store: L (the digests) and/or P (each run's delivery stream played by "
+                             "native_stream_player.py --store on --apis)")
+    parser.add_argument("--apis", nargs="+", default=None, choices=("opengl", "vulkan"),
+                        help="with --store and P: the backends (default the mode's judged ones, reactivity_store.P_APIS)")
+    parser.add_argument("--store-dir", type=Path, default=None,
+                        help="with --store: the store's folder (default tools/baselines/reactivity)")
+    parser.add_argument("--shader-control", default=None,
+                        help="with --store and P: a shader control of native_stream_player.SHADER_CONTROLS drawn on "
+                             "every API (ulp_ring for Bubble, ulp_water for Extruded Bubble)")
+    parser.add_argument("--reason", default=None,
+                        help="with --store capture: why the runs are (re-)baselined (a lead decision)")
+    parser.add_argument("--full", action="store_true",
+                        help="with --store: allow an invocation estimated past ten minutes (the full set, once, at the "
+                             "end of an optimisation pass); without it the tool refuses and prints the scoped command")
+    parser.add_argument("--scratch", type=Path, default=None,
+                        help=f"with --store and P: where the delivery streams are written (default {SCRATCH})")
     args = parser.parse_args(argv)
+    if args.store is None and (args.stored or args.shader_control or args.reason or args.full):
+        parser.error("--stored, --shader-control, --reason and --full need --store")
     try:
         import psutil
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
@@ -1666,6 +1957,31 @@ def main(argv=None) -> int:
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication(["native-record-identity"])
+    if args.store is not None:
+        from tools.visualizer_replay import reactivity_store
+
+        if args.stored:
+            runs = reactivity_store.ACCEPTED[args.mode]
+        else:
+            if args.recording is None:
+                parser.error("--store needs --recording (a take) or --stored")
+            runs = ((args.recording, args.run or ("" if args.variant == "a" else ":b"), args.seconds),)
+        try:
+            report = baseline_runs(args.mode, args.store, runs, out=args.out, module_dir=args.module_dir.resolve(),
+                                   store=args.store_dir, layers=tuple(args.layers),
+                                   apis=tuple(args.apis) if args.apis else None, controls=tuple(args.control),
+                                   shader_control=args.shader_control, reason=args.reason, scratch=args.scratch,
+                                   full=args.full)
+        except reactivity_store.Refused as refused:
+            print(refused, flush=True)
+            del app
+            return 2
+        print(f"[BASELINE] {args.mode} {args.store}: {len(report['runs'])} runs in {report['elapsed_s']} s; "
+              + (("stored " if report["pass"] else "INCOMPLETE (a run did not judge every input or a player "
+                  "failed) ") + json.dumps(report["sizes"]) if args.store == "capture" else
+                 ("SAME AS THE STORE" if report["pass"] else "NOT THE STORE")), flush=True)
+        del app
+        return 0 if report["pass"] else 1
     report = run(args.mode, recording=args.recording, seconds=args.seconds, variant=args.variant, out=args.out,
                  module_dir=None if args.no_blocks else args.module_dir.resolve(), controls=tuple(args.control),
                  deliveries=args.deliveries, run_key=args.run, placement=args.placement)
