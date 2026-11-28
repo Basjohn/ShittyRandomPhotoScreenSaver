@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, evening):** Opus Medium audit `a8e72815e19cb4265` (fix 7, read-only). a753c done (over 200k).
+  - **Now running (28 Nov, evening):** Opus Medium audit `a8e72815e19cb4265` (fix 7, read-only); Opus Medium `abb1b3e88f06da86e` (EB per-frame settings, part 2). a753c, af5486 done (over 200k).
     af5486 done (open code; idle, holds N5.6 context). Lead: switch D1 reveal + GL/Vulkan hitch rows on fix 7's branch.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
   - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
@@ -207,6 +207,9 @@ Continue the native sequence below with the repaired timing receipts. The report
       `member_name`) building with `b3412ebe1`. Native OpenGL T does not apply (native route is Vulkan-only). Next:
       re-time offline (`.artifacts/scratch/af548/blocks_cost.py`) and the 90 s native Vulkan T. If still costly: camera
       values move from settings to the per-frame record.
+      Built `586d2f50` (lead, 28 Nov): L IDENTICAL; settings call 80 -> 32.7 ms median offline; live native Vulkan
+      ~28 fps (swap gap 35/50 ms, 76 % late, 189 hitches/min). Part 2: fresh Opus Medium `abb1b3e88f06da86e` (own
+      worktree, merges af5486's) makes the per-frame camera change cheap; af5486 retired from use (over 200k).
     - Stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn corr 0.91 -> 0.73,
       older 0.81 -> 0.71), likely `76babf089` (authored stream speed range, after the archive). Not chased unless
       the operator sees it.
