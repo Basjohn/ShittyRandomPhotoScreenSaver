@@ -184,6 +184,13 @@ Continue the native sequence below with the repaired timing receipts. The report
       a stale cache (changed Python sources) refused.
       Same tool, second use: a native-only digest run (store native before, compare native after, no Python at all) for
       post-port optimisation passes, per the proof guide's optimisation section (operator, 28 Nov).
+      Lean design (lead audit, 29 Nov; the proof guide's "Proof economy" applies):
+      - No separate fill pass. The first L run of a take and key stores Python's digests as it computes them, so the
+        cache costs nothing beyond the one run that was needed anyway.
+      - Before writing code, report the per-run minutes. Size Neon Lake's cold L set by them (Python at 16x real time
+        on the first run, native only after that) and trim it with the lead.
+      - L judges Neon Lake before any liberty lands. A run after a liberty compares native before and after, not
+        against Python.
     - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
       hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
     - Turned cards (operator, 28 Nov): rotation is a minor side feature. Turned cards get a visual look for gross
