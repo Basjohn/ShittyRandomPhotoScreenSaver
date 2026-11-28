@@ -400,8 +400,13 @@ bool glWarmSubmit(const QList<GlWarmSet> &sets, int *queued, QString *error)
             ++w.queued;
             ++w.builtIns;
         }
-        // Qt makes an offscreen surface's window on the GUI thread; the thread's context renders to it.
-        w.surface = QRhiGles2InitParams::newFallbackSurface(QSurfaceFormat::defaultFormat());
+        // Qt makes an offscreen surface's window on the GUI thread; the thread's context renders to it. A bare surface
+        // of the default format, not QRhiGles2InitParams::newFallbackSurface: that creates a temporary context on this
+        // thread first to resolve the format (qrhigles2.cpp), ~19 ms of GUI-thread time with the driver warm and ~250 ms
+        // as a process's first context; the thread's own context resolves the same format.
+        w.surface = new QOffscreenSurface;
+        w.surface->setFormat(QSurfaceFormat::defaultFormat());
+        w.surface->create();
         QObject::connect(app, &QCoreApplication::aboutToQuit, app, [] { glWarmStop(); });
         w.thread = new WarmThread;
         w.thread->setObjectName(QStringLiteral("srpss gl warm"));
