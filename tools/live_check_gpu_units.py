@@ -82,11 +82,46 @@ def install(out: Path, units_at: float) -> None:
                      "enabled": bool(window.graphicsConfiguration().timestampsEnabled()),
                      "screen": int(getattr(window, "screen_index", -1))})
         admit(window, host)
+        windows.append(window)
         if not state["scheduled"]:
             state["scheduled"] = True
             from PySide6.QtCore import QTimer
 
             QTimer.singleShot(max(0, int((units_at - (time.perf_counter() - began)) * 1000)), units_on)
+            QTimer.singleShot(max(0, int((units_at - 2.0 - (time.perf_counter() - began)) * 1000)), scene_dump)
+
+    windows: list = []
+
+    def scene_dump() -> None:
+        # What Qt Quick draws each frame: every visible item with contents (a node of its own) and its scene rect,
+        # effective opacity and type, largest first, so a full-window layer redrawn each Visualizer frame shows.
+        from PySide6.QtQuick import QQuickItem
+
+        for window in windows:
+            root = window.contentItem()
+            area = max(1.0, float(window.width() * window.height()))
+            items: list[dict] = []
+
+            def walk(item, opacity: float, depth: int) -> None:
+                if not item.isVisible():
+                    return
+                opacity *= float(item.opacity())
+                if opacity <= 0.0:
+                    return
+                if item.flags() & QQuickItem.Flag.ItemHasContents:
+                    rect = item.mapRectToScene(item.boundingRect())
+                    items.append({"type": type(item).__name__, "meta": item.metaObject().className(),
+                                  "name": item.objectName(), "x": round(rect.x(), 1), "y": round(rect.y(), 1),
+                                  "w": round(rect.width(), 1), "h": round(rect.height(), 1),
+                                  "share": round(rect.width() * rect.height() / area, 3), "opacity": round(opacity, 3),
+                                  "z": float(item.z()), "depth": depth, "clip": bool(item.clip())})
+                for child in sorted(item.childItems(), key=lambda c: c.z()):
+                    walk(child, opacity, depth + 1)
+
+            walk(root, 1.0, 0)
+            rows.append({"ns": time.perf_counter_ns(), "event": "scene_items",
+                         "screen": int(getattr(window, "screen_index", -1)),
+                         "window": [int(window.width()), int(window.height())], "items": items})
 
     bootstrap._admit_gpu_pass_timing = admitting
     program = mode.NativeMode.program
