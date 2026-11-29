@@ -172,6 +172,14 @@ class WindowHost(Host):
 
     kind = "window"
 
+    def inject_device_loss(self, *, sticky: bool = False) -> None:
+        """Harness only (N3.6, checkpoint audit 11 M1 and M2 on Qt's threaded render loop; ABI 50; Vulkan; no
+        environment flag): the window's device answers Qt's next submit (``sticky``: every one until the device is
+        destroyed) with ``VK_ERROR_DEVICE_LOST`` and a frame is requested, so Qt's own render loop meets the loss: the
+        window's record replaces the device from ``sceneGraphInvalidated`` (a failed creation, ``device_create_failures``,
+        is retried at the next invalidation), and ``state()["device_losses"]`` records each one."""
+        self._module.host_inject_device_lost(self._live(), bool(sticky))
+
 
 class HiddenHost(Host):
     """A Qt Quick window the core drives with a render control on its own render thread; never shown."""

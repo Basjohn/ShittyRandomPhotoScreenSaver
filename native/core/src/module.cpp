@@ -396,11 +396,19 @@ PyObject *host_inject_device_lost(PyObject *, PyObject *args)
     int sticky = 0;
     if (!PyArg_ParseTuple(args, "L|p", &handle, &sticky))
         return nullptr;
-    srpss_core::HiddenHost *host = hiddenOf(handle);
+    srpss_core::Host *host = hostOf(handle);
     if (!host)
         return nullptr;
     QString error;
-    if (!host->injectDeviceLoss(sticky != 0, &error))
+    bool ok = false;
+    // ABI 50 (N3.6 audit 11 M1 and M2 on Qt's threaded loop): a window host's device too, met by Qt's render loop.
+    if (auto *hidden = dynamic_cast<srpss_core::HiddenHost *>(host))
+        ok = hidden->injectDeviceLoss(sticky != 0, &error);
+    else if (auto *window = dynamic_cast<srpss_core::WindowHost *>(host))
+        ok = window->injectDeviceLoss(sticky != 0, &error);
+    else
+        error = QStringLiteral("host %1 takes no injected loss").arg(handle);
+    if (!ok)
         return runtimeError(error);
     Py_RETURN_NONE;
 }
@@ -2387,6 +2395,8 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setSkipStageRelease(value);
     else if (control == "device_without_independent_blend")
         srpss_core::setDeviceWithoutIndependentBlend(value);
+    else if (control == "device_without_mesh_shader") // ABI 50 (D6 / N6.7 readiness): the extension treated as absent
+        srpss_core::setDeviceWithoutMeshShader(value);
     else if (control == "skip_read_chain")
         srpss_core::setSkipReadChain(value);
     else if (control == "time_defocus_draws")
@@ -3248,7 +3258,8 @@ PyMethodDef methods[] = {
       "device, Qt's QRhi and every core object made again); swap_device False keeps the device (the control)." },
     { "host_inject_device_lost", host_inject_device_lost, METH_VARARGS,
       "(handle, sticky=False) -> None: harness (N3.6 audit 11 M1, Vulkan); Qt's queue answers its next vkQueueSubmit "
-      "(sticky: every one until the device goes) with VK_ERROR_DEVICE_LOST, so Qt's QRhi reports the loss itself." },
+      "(sticky: every one until the device goes) with VK_ERROR_DEVICE_LOST, so Qt's QRhi reports the loss itself. A "
+      "hidden or (ABI 50) a window host: a window's loss is met by Qt's own render loop." },
     { "vulkan_device_create_failures", vulkan_device_create_failures, METH_VARARGS,
       "(count=-1) -> JSON str: harness (N3.6 audit 11 M2); the next count device creations fail as vkCreateDevice "
       "failing (count < 0 only reads): remaining, forced, and the submit loss injection's counts." },
@@ -3478,7 +3489,8 @@ PyMethodDef methods[] = {
       "skip_stage_release, "
       "skip_read_chain, time_defocus_draws, flush_defocus_draws, flush_defocus_before_gather, "
       "flush_defocus_between_draws, flush_defocus_after_sprites, declare_defocus_external, "
-      "disable_defocus_compute_tracking (OpenGL; latter requires no compute passes), device_without_independent_blend: read at the next device's "
+      "disable_defocus_compute_tracking (OpenGL; latter requires no compute passes), device_without_independent_blend, "
+      "device_without_mesh_shader (ABI 50: VK_EXT_mesh_shader treated as not offered): read at the next device's "
       "creation; time_scene_passes (N5.2h: while the GPU timer is on, each surface's record is timed per unit as "
       "ScenePass figures in place of its whole Surface figure, read at the next frame); time_scene_run_parts (N5.2h, "
       "OpenGL, with time_scene_passes: a scene target's run as its opening, each pass and its end-of-pass resolves, "

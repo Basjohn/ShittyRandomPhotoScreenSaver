@@ -612,13 +612,14 @@ def test_the_injected_losss_fault_query_is_excused_only_in_the_lost_and_retry_ph
                                               "count": count,
                                               "stack": ["VkLayer_khronos_validation.dll+0x10", f"{caller}+0x20"]}]}
 
-    for phase in ("n36 lost", "n36 retry"):
+    for phase in ("n36 lost", "n36 retry", "n36 mesh", "n36 window_lost", "n36 window_retry"):
         summary = validation.validation_summary(messages(phase))
         assert summary["clean"] is True and summary["recorded_qt_defects_excused"] == {"E": 2}
         assert summary["groups"][0]["excuse_reason"] == validation.HARNESS_ARTEFACTS["E"]
     # Counted everywhere else: the forced rounds, a real loss, a phase that merely contains the words, and from any
     # other caller (Qt's own query) even in the injected phases.
-    for phase in ("n36 rebuild", "n36 scenes", "create", "hidden", "n36 lost again", "lost"):
+    for phase in ("n36 rebuild", "n36 scenes", "create", "hidden", "n36 lost again", "lost", "n36 window",
+                  "window_lost", "n36 meshes"):
         assert validation.validation_summary(messages(phase))["unexplained_errors"] == 2, phase
     assert validation.validation_summary(messages("n36 lost", caller="Qt6Gui.dll"))["unexplained_errors"] == 2
 

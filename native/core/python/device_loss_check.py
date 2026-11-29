@@ -48,19 +48,37 @@ Rounds (one child process per API):
             forced device creation failures: each frame until the replacement is made fails with its reason (the host
             stays open, the lost device never handed to Qt again), then the replacement is made, the lost device goes
             (its job service told), and the frame after the re-send equals the frame before the loss.
+  mesh      (Vulkan; D6 / N6.7 mesh-shader readiness, ABI 50) a hidden host's device reports VK_EXT_mesh_shader's
+            supported and enabled state apart (enabled: created with it and vkCmdDrawMeshTasksEXT resolving on it), its
+            output and workgroup limits, and the host draws the probe exactly; after a real (injected) loss the
+            replacement device probes again with the same answer. Negative control: ``device_without_mesh_shader`` (the
+            extension treated as not offered): the next device starts and draws the probe as exactly, reports the
+            extension neither supported nor enabled with the reason, and the draw command does not resolve on it.
+  window_lost  (Vulkan; checkpoint audit 11 M1 on Qt's threaded render loop, ABI 50) a real Qt Quick window, shown but
+            never visible (host_check's off-screen window) and never on the primary display: its device answers Qt's
+            next submit with VK_ERROR_DEVICE_LOST (``WindowHost.inject_device_loss``), and Qt's own loop meets it: the
+            window record's sceneGraphInvalidated slot (render thread) replaces the device, Qt's new QRhi runs on it,
+            the lost device is destroyed at the next sceneGraphInitialized with its job service told it was lost (L2),
+            the fault report runs once, and the probe drawn after equals the probe before byte for byte.
+  window_retry  (Vulkan; M2 on Qt's loop) the same with a sticky loss and RETRY_FAILURES forced creation failures: each
+            failure is one invalidation that keeps the lost device (no frame of ours is lost for good: Qt makes its
+            next QRhi on it, meets the loss again, and the slot retries), then the replacement is made, the window
+            draws again, and the probe equals the one before.
 Every round with a loss also checks L1: no core wrapper (``rhi_owned.h``) is live on the old QRhi right after its scene
 graph's invalidation (``core_wrappers_live_after_invalidation``), where it held some before.
 On Vulkan the instance has the Khronos validation layer with synchronisation validation (``--layer-path``); every message
 is attributed (``vk_validation.py``).
 
 Not proved here: a TDR itself (the injected submit leaves the device alive; the queue is let idle first, since a lost
-device runs nothing), Qt's threaded render loop's own recovery on a shown window (the window host's slots,
-``WindowHost::create``; no window is shown here), and OpenGL's real loss (a failed ``makeCurrent``).
+device runs nothing; on a really lost device Qt's QRhi made on it again may also fail to be made at all, which no
+injection here reaches), and OpenGL's real loss (a failed ``makeCurrent``). The window rounds show Qt's threaded loop
+recovering on a shown, invisible window; a visible window's swapchain on a real display is the Display 1 session's.
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/device_loss_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
-  [--apis opengl vulkan] [--rounds rebuild control release scenes lost retry] [--scenes program spectrum background]
+  [--apis opengl vulkan] [--rounds rebuild control release scenes lost retry mesh window_lost window_retry]
+  [--scenes program spectrum background]
   [--photos A.png B.png] [--label n36_device_loss]
 Evidence: .artifacts/evidence/native_core/n3_6/<date>_<label>/ (summary.json; one PNG sheet per API: the frame before
 each loss, the lost frame, the frame after). Exit 0 whenever the harness ran; the verdict is the last printed line
@@ -82,8 +100,9 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 APIS = ("opengl", "vulkan")
-ROUNDS = ("rebuild", "control", "release", "scenes", "lost", "retry")
-VULKAN_ONLY = ("control", "lost", "retry")
+ROUNDS = ("rebuild", "control", "release", "scenes", "lost", "retry", "mesh", "window_lost", "window_retry")
+VULKAN_ONLY = ("control", "lost", "retry", "mesh", "window_lost", "window_retry")
+WINDOW_WAIT_S = 20.0    # a window loss round's wait for Qt's render loop to meet the loss and rebuild
 RETRY_FAILURES = 2      # the retry round's forced device creation failures (frames refused before the replacement)
 CHILD_TIMEOUT_S = 900
 LOSSES = 2              # in a row on one host: a second loss proves the first rebuild left a host that can lose again
@@ -808,6 +827,283 @@ def round_release(core, app, api: str) -> dict:
     return {"pass": bool(checks) and all(checks.values()), "checks": checks, "facts": facts}
 
 
+# ------------------------------------------------------------------- D6 / N6.7: mesh-shader readiness (ABI 50)
+
+#: The device facts' ``mesh_shader`` object (vulkan_context.cpp); ``limits`` only where the properties were read.
+MESH_FACTS = ("extension_advertised", "artificially_absent", "extension_supported", "device_api_1_2",
+              "mesh_shader_supported", "task_shader_supported", "multiview_mesh_shader_supported",
+              "primitive_fragment_shading_rate_mesh_shader_supported", "mesh_shader_queries_supported",
+              "extension_enabled", "mesh_shader_enabled", "task_shader_enabled", "draw_command_resolves", "available",
+              "why_unavailable")
+MESH_LIMITS_POSITIVE = ("max_mesh_output_vertices", "max_mesh_output_primitives", "max_mesh_work_group_invocations",
+                        "max_mesh_work_group_total_count", "max_task_work_group_invocations", "max_task_payload_size")
+
+
+def judge_mesh(mesh, *, absent: bool) -> dict:
+    """A device's ``mesh_shader`` facts, judged (GPU-free: the tests change one fact per check). ``absent``: the
+    negative control's device (``device_without_mesh_shader``), which reports the extension neither supported nor
+    enabled, with the reason, and whose draw command does not resolve."""
+    mesh = mesh if isinstance(mesh, dict) else {}
+    checks = {"facts_reported": all(key in mesh for key in MESH_FACTS)}
+    enabled = mesh.get("extension_enabled") is True
+    why = str(mesh.get("why_unavailable") or "")
+    checks["available_only_enabled_and_resolving"] = mesh.get("available") is (
+        enabled and mesh.get("mesh_shader_enabled") is True and mesh.get("draw_command_resolves") is True)
+    checks["reason_only_when_unavailable"] = bool(why) is (mesh.get("available") is not True)
+    if absent:
+        checks["artificially_absent"] = mesh.get("artificially_absent") is True
+        checks["not_supported_not_enabled"] = (mesh.get("extension_supported") is False and not enabled
+                                               and mesh.get("mesh_shader_supported") is False
+                                               and mesh.get("mesh_shader_enabled") is False
+                                               and mesh.get("task_shader_enabled") is False)
+        checks["draw_command_does_not_resolve"] = mesh.get("draw_command_resolves") is False
+        checks["unavailable_with_its_reason"] = mesh.get("available") is False and bool(why)
+        checks["no_limits_read"] = "limits" not in mesh
+        return checks
+    supported = (mesh.get("extension_supported") is True and mesh.get("device_api_1_2") is True
+                 and mesh.get("mesh_shader_supported") is True)
+    checks["not_artificially_absent"] = mesh.get("artificially_absent") is False
+    checks["supported_only_where_offered"] = mesh.get("extension_supported") is (
+        mesh.get("extension_advertised") is True)
+    checks["enabled_exactly_where_supported"] = enabled is supported and mesh.get("mesh_shader_enabled") is supported
+    checks["task_shader_enabled_where_supported"] = mesh.get("task_shader_enabled") is (
+        supported and mesh.get("task_shader_supported") is True)
+    checks["draw_command_resolves_only_when_enabled"] = mesh.get("draw_command_resolves") is enabled
+    limits = mesh.get("limits")
+    if mesh.get("extension_supported") is True and mesh.get("device_api_1_2") is True:
+        checks["limits_read"] = isinstance(limits, dict) and all(
+            float(limits.get(key) or 0) > 0 for key in MESH_LIMITS_POSITIVE) and all(
+            float(v) > 0 for v in (limits.get("max_mesh_work_group_size") or [0]))
+    else:
+        checks["no_limits_read"] = "limits" not in mesh
+    return checks
+
+
+def _module_facts(core, device) -> dict:
+    raw = core.module.vulkan_device_facts(int(device)) if device else {}
+    return json.loads(raw) if isinstance(raw, str) else dict(raw or {})
+
+
+def _mesh_host(core, engine, app, analyse) -> tuple:
+    """A hidden probe host on a new device, its probe drawn and analysed: (host, item, state, analysis)."""
+    import host_check
+
+    item, _component = host_check._content(engine)
+    host = core.hidden_host(*host_check.HOST_SIZE)
+    host.set_content(item)
+    host.set_probe()
+    host.frames(4)
+    _readback, analysis = host_check._probe_hidden(host, analyse)
+    return host, item, host.state(), analysis
+
+
+def round_mesh(core, engine, app) -> dict:
+    """D6 / N6.7: the mesh-shader readiness facts on a hidden host's device, reprobed after a real (injected) loss, and
+    the extension treated as absent (the negative control: the device still starts and draws)."""
+    import host_check
+    from probe_analysis import analyse
+
+    checks: dict = {}
+    facts: dict = {}
+    host, item = None, None
+    try:
+        host, item, state, analysis = _mesh_host(core, engine, app, analyse)
+        device = state.get("device") or {}
+        mesh = device.get("mesh_shader")
+        module = _module_facts(core, device.get("vk_device"))
+        facts["default"] = {"mesh_shader": mesh, "probe": analysis}
+        checks["extension_advertised_on_this_machine"] = (mesh or {}).get("extension_advertised") is True
+        for key, ok in judge_mesh(mesh, absent=False).items():
+            checks[f"default_{key}"] = ok
+        checks["default_host_facts_are_the_devices"] = mesh == module.get("mesh_shader") and bool(mesh)
+        checks["default_probe_matches"] = bool(analysis.get("pass"))
+        host.inject_device_loss()
+        host.frames(1)                       # the submit that meets the loss
+        host.frames(2)                       # the lost path, the rebuild on the replacement
+        after = host.state()
+        losses = after.get("device_losses") or []
+        loss = losses[-1] if losses else {}
+        again = (after.get("device") or {}).get("mesh_shader")
+        _readback, analysis_after = host_check._probe_hidden(host, analyse)
+        facts["after_loss"] = {"mesh_shader": again, "loss": loss, "probe": analysis_after}
+        checks["loss_replaced_the_device"] = (loss.get("qrhi_lost") is True and loss.get("device_swapped") is True
+                                              and loss.get("new_device") == (after.get("device") or {}).get("vk_device")
+                                              and loss.get("old_device") == device.get("vk_device"))
+        checks["reprobed_on_the_new_device"] = again == _module_facts(core, loss.get("new_device")).get("mesh_shader")
+        checks["reprobed_the_same_answer"] = bool(again) and again == mesh
+        checks["probe_after_the_loss_matches"] = bool(analysis_after.get("pass"))
+        facts["default_close"] = host.close()
+        host_check._drop_item(app, item)
+        host, item = None, None
+
+        if not core.module.stage_control("device_without_mesh_shader", True):
+            raise RuntimeError("the module has no stage control device_without_mesh_shader")
+        try:
+            host, item, control_state, control_analysis = _mesh_host(core, engine, app, analyse)
+        finally:
+            core.module.stage_control("device_without_mesh_shader", False)
+        control_device = control_state.get("device") or {}
+        control = control_device.get("mesh_shader")
+        facts["control"] = {"mesh_shader": control, "probe": control_analysis}
+        for key, ok in judge_mesh(control, absent=True).items():
+            checks[f"control_{key}"] = ok
+        checks["control_still_advertised"] = (control or {}).get("extension_advertised") is (
+            (mesh or {}).get("extension_advertised") is True)
+        checks["control_device_starts_and_draws"] = (control_state.get("device_alive") is True
+                                                     and bool(control_analysis.get("pass")))
+        checks["control_changes_the_answer"] = (mesh or {}).get("available") is True and (
+            control or {}).get("available") is False
+        checks["control_host_facts_are_the_devices"] = control == _module_facts(
+            core, control_device.get("vk_device")).get("mesh_shader") and bool(control)
+    finally:
+        if host is not None and not host.closed:
+            facts["last_close"] = host.close()
+        if item is not None:
+            host_check._drop_item(app, item)
+        _flush(app)
+    # The control is a process-wide switch read at a device's creation: the next device is the default again.
+    check_host = None
+    try:
+        check_host = core.hidden_host(16, 16)
+        restored = (check_host.state().get("device") or {}).get("mesh_shader") or {}
+        checks["control_switched_off_after"] = restored.get("artificially_absent") is False
+    finally:
+        if check_host is not None:
+            check_host.close()
+        _flush(app)
+    return {"pass": bool(checks) and all(checks.values()), "checks": checks, "facts": facts}
+
+
+# ------------------------------------------------------------- M1 and M2 on Qt's threaded render loop (ABI 50)
+
+def judge_window_losses(losses: list, state: dict, before: dict, *, failures: int) -> dict:
+    """A window's loss records (one per scene-graph invalidation Qt's loop made) and its state after the rebuild,
+    judged against its state before the loss (GPU-free: the tests change one fact per check). ``failures``: the forced
+    creation failures, each one invalidation that kept the lost device, before the one that replaced it."""
+    losses = [dict(loss or {}) for loss in losses or []]
+    last = losses[-1] if losses else {}
+    first = losses[0] if losses else {}
+    old = (before.get("device") or {}).get("vk_device")
+    new = last.get("new_device")
+    device = state.get("device") or {}
+    fault = first.get("fault") or {}
+    stop = job_stop_record(last.get("lost_device_teardown"))
+    told = stop is not None and stop.get("told_device_lost") is True and stop.get("device_lost") is True
+    if told and "pipeline_cache_save" in stop:
+        told = str((stop["pipeline_cache_save"] or {}).get("save", "")).startswith("skipped")
+    mesh_before = (before.get("device") or {}).get("mesh_shader")
+    return {
+        "one_invalidation_per_attempt": len(losses) == failures + 1,
+        "each_reported_lost_by_qrhi": bool(losses) and all(
+            loss.get("reason") == "lost" and loss.get("qrhi_lost") is True for loss in losses),
+        "each_on_qts_render_thread": bool(losses) and all(
+            loss.get("invalidated_on_gui_thread") is False for loss in losses),
+        "each_met_on_the_lost_device": bool(old) and all(
+            loss.get("old_device") == old and loss.get("qrhi_device_before") == old for loss in losses),
+        "fault_reported_once": (fault.get("queried") is True or ("fault" in first and not device.get("device_fault")))
+        and "device_already_lost" not in first
+        and all("fault" not in loss and loss.get("device_already_lost") is True for loss in losses[1:]),
+        "failures_kept_the_lost_device": all(
+            loss.get("device_swapped") is False and "new_device" not in loss and "forced" in str(loss.get("error"))
+            and len(loss.get("replacement_failures") or []) == 1 for loss in losses[:-1]),
+        "replacement_made": last.get("device_swapped") is True and bool(new) and new != old and not last.get("error"),
+        "qrhi_rebuilt_on_the_new_device": last.get("qrhi_device") == new and last.get("rebuilt_on_new_device") is True,
+        "lost_device_destroyed": teardown_ok(last.get("lost_device_teardown")),
+        "job_service_told_the_device_was_lost": told,
+        "no_lost_device_left": state.get("lost_device_alive") is False,
+        "one_device_live": state.get("vulkan_live_devices") == 1 and state.get("device_alive") is True,
+        "host_reports_the_new_device": device.get("vk_device") == new and state.get("device_lost_marked") is False,
+        "mesh_facts_reprobed": bool(mesh_before) and device.get("mesh_shader") == mesh_before,
+    }
+
+
+def secondary_screen(app):
+    """A screen that is not the primary one (never Display 0), or None."""
+    primary = app.primaryScreen()
+    others = [s for s in app.screens() if s is not primary and s.name() != (primary.name() if primary else "")]
+    return others[0] if others else None
+
+
+def round_window_loss(core, engine, app, out: Path, *, failures: int, tiles: list) -> dict:
+    """M1 (``failures`` 0) or M2 on Qt's threaded loop: a real invisible window on a secondary screen loses its device
+    at a submit of Qt's; the probe after the rebuild equals the probe before."""
+    import numpy as np
+    import shiboken6
+    import host_check
+    from probe_analysis import analyse
+
+    checks: dict = {}
+    facts: dict = {"failures": failures}
+    screen = secondary_screen(app)
+    if screen is None:
+        return {"pass": False, "checks": {"secondary_screen": False},
+                "error": "no secondary screen: a window loss round never shows a window on the primary display"}
+    facts["screen"] = {"name": screen.name(), "geometry": list(screen.geometry().getRect())}
+    item, _component = host_check._content(engine)
+    window = host_check._off_screen_window()
+    window.setScreen(screen)
+    window.setPosition(screen.geometry().topLeft())
+    item.setParentItem(window.contentItem())
+    host = core.attach_host(window)             # before the first show: the module's device (D6)
+    try:
+        host.set_probe()
+        host_check._show(window)
+        checks["frames_arrive"] = host_check._wait_until(
+            app, lambda: window.isExposed() and host_check._driver(host.state()).get("edges", 0)
+            >= host_check.WINDOW_FRAMES)
+        checks["shown_on_the_secondary_screen"] = window.screen() is screen
+        readback, analysis = host_check._window_probe(app, host, analyse)
+        before = host.state()
+        facts["before"] = {"probe": analysis, "device": before.get("device")}
+        checks["probe_before_matches"] = bool(analysis.get("pass"))
+        if failures:
+            core.device_create_failures(failures)
+        host.inject_device_loss(sticky=bool(failures))
+
+        def rebuilt() -> bool:
+            window.update()                      # the harness asks for frames; Qt's loop meets the loss in one
+            state = host.state()
+            losses = state.get("device_losses") or []
+            return bool(losses) and losses[-1].get("device_swapped") is True and state.get("lost_device_alive") is False
+
+        checks["rebuilt_within_the_wait"] = host_check._wait_until(app, rebuilt, WINDOW_WAIT_S)
+        remaining = int(core.device_create_failures().get("remaining", -1))
+        checks["every_forced_failure_taken"] = remaining == 0
+        readback_after, analysis_after = host_check._window_probe(app, host, analyse)
+        state = host.state()
+        losses = state.get("device_losses") or []
+        facts["after"] = {"probe": analysis_after, "state": state}
+        for key, ok in judge_window_losses(losses, state, before, failures=failures).items():
+            checks[key] = ok
+        checks["probe_after_matches"] = bool(analysis_after.get("pass"))
+        same = (readback is not None and readback_after is not None and readback.width == readback_after.width
+                and readback.height == readback_after.height and readback.rgba == readback_after.rgba)
+        checks["probe_after_equals_the_one_before"] = same
+        driver = host_check._driver(state)
+        checks["driver_records_on_the_new_qrhi"] = driver.get("released") is False and not driver.get("error")
+        for shot in (readback, readback_after):
+            if shot is not None:
+                rgba = np.frombuffer(shot.rgba, dtype=np.uint8)[: shot.width * shot.height * 4]
+                tiles.append(_tile(rgba.reshape(shot.height, shot.width, 4)))
+        label = "retry" if failures else "lost"
+        facts["probe_png_before"] = host_check._save_png(readback, out / f"device_loss_window_{label}_before.png")
+        facts["probe_png_after"] = host_check._save_png(readback_after, out / f"device_loss_window_{label}_after.png")
+    finally:
+        core.device_create_failures(0)
+        if window is not None and shiboken6.isValid(window):
+            shiboken6.delete(window)
+        _flush(app)
+        closed = host.state()
+        facts["destroyed"] = {k: closed.get(k) for k in ("window_destroyed", "device_alive", "lost_device_alive",
+                                                         "device_teardown", "vulkan_live_devices")}
+        facts["close"] = host.close()
+        host_check._drop_item(app, item)
+    checks["device_destroyed_with_the_window"] = (closed.get("device_alive") is False
+                                                  and closed.get("lost_device_alive") is False
+                                                  and teardown_ok(closed.get("device_teardown")))
+    return {"pass": bool(checks) and all(checks.values()), "checks": checks, "facts": facts}
+
+
 def _flush(app) -> None:
     import host_check
 
@@ -875,6 +1171,14 @@ def child(args) -> dict:
                     elif name == "scenes":
                         record[name] = round_scenes(core, engine, app, args.api, out, folder, photo_paths,
                                                     args.scenes)
+                    elif name == "mesh":
+                        record[name] = round_mesh(core, engine, app)
+                    elif name in ("window_lost", "window_retry"):
+                        window_tiles: list = []
+                        record[name] = round_window_loss(core, engine, app, out, tiles=window_tiles,
+                                                         failures=RETRY_FAILURES if name == "window_retry" else 0)
+                        if window_tiles:
+                            _sheet(out / f"device_loss_{args.api}_{name}.png", window_tiles)
                     else:
                         record[name] = round_losses(core, engine, app, args.api, folder, photo_paths,
                                                     swap=name != "control", tiles=tiles,

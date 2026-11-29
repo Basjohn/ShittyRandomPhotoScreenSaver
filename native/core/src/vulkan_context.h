@@ -66,6 +66,16 @@ QJsonObject vulkanDeviceFacts(quint64 device);
 // storageImageLinearFilter.
 void setDeviceWithoutIndependentBlend(bool without);
 bool deviceWithoutIndependentBlend();
+// D6 / N6.7 mesh-shader readiness (ABI 50; capability plumbing, no mesh-shader pipeline): every device probes
+// VK_EXT_mesh_shader, queries VkPhysicalDeviceMeshShaderFeaturesEXT and VkPhysicalDeviceMeshShaderPropertiesEXT, and is
+// created with the extension and its supported meshShader and taskShader bits when meshShader is supported (the other
+// mesh bits off); a device without it starts as before. The facts' "mesh_shader" object reports supported and enabled
+// apart (enabled: the device was created with it and vkCmdDrawMeshTasksEXT resolves on it), the output and workgroup
+// limits, and why_unavailable. A replacement device after a loss probes again (its own facts).
+// Harness only (the probe's negative control): the next devices are made as if the extension were not offered; false
+// restores it. Read at each device's creation.
+void setDeviceWithoutMeshShader(bool without);
+bool deviceWithoutMeshShader();
 
 // N3.6, checkpoint audit 11 (harness only; no environment variable is read or set): the device-loss proofs on a real
 // loss Qt's own QRhi reports, with no TDR.
