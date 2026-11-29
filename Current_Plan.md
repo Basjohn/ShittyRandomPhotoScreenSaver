@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Live now: Opus High `a54565d8eadfb08d4` (N5.5 port). The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Live now: Opus Medium `a3ca883c3d39678b9` (N5.3's C++ boxes and the Sphere double fade, ABI 49: N5.5 needed no C++); Sonnet Medium `ad08266fadd30f6d9` (Spline Curve switch-in failure); N5.5's L set approved (6 runs, about 19 min cold); Opus High `a54565d8eadfb08d4` (N5.5 port). The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -671,6 +671,16 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   unclassified (e.g. `*_u_viewport`, `floor_prepass_draws`) and 63 of a half's 168 frames undrawn. It is excluded by
   `UNPROVEN_HERE` until fixed. Classify every delivered setting in its `MODES` declaration, find why frames go undrawn
   (warm-up or a real gap), then delete `UNPROVEN_HERE`. Cheap or Medium; no long takes.
+- [ ] Spline Curve switch-in fails once on the native route (N5.5 agent, 29 Nov; seen on every Neon Lake L run, Spline
+  Curve being its switch partner). The first frame after a switch into `devcurve` carries only the rainbow settings:
+  `resolved.parameters` is empty in `widgets/spotify_visualizer/logical_frame_capture.py` (about line 782). Then
+  `rendering/quick/visualizer/native_route.py` `_devcurve_settings` raises `KeyError devcurve_sample_count` once, the
+  item fades and recovers, and the route counts one failure. An Oscilloscope to Bubble switch shows none. Find why the
+  first frame's parameters are empty and fix it at that owner: the frame carries the resolved parameters, or the route
+  holds the item until it has them, never a default filled in. Add a test that switches into Spline Curve and sees no
+  route failure, with a control on the old code.
+  Gate: GPU-free tests and one hidden switch smoke only (minutes); nothing reused later; no debt (no fallback
+  parameters); pre-mortem: patching the KeyError in the route instead of the empty frame.
 - [ ] Studio failing-teardown abort (29 Nov): `test_studio_exit_every_mode[waveform_ribbon]` aborted once under load
   ("Cannot make QOpenGLContext current in a different thread"). The test now releases the surface and evaluator on the
   GUI thread (`b154c485c`). Cause unproved: the next full isolated suite confirms or reopens it.
@@ -1038,6 +1048,26 @@ service) is built in N2b, where its first job (a photo's upload) is needed.
     also carries Qt's QRhi's `pipelineCacheData()` (load at creation, save at orderly shutdown, same header check).
     Proof: a second Vulkan launch's pipeline creation times (first frame of each mode and transition) against the
     first, file present and absent; a control with the file deleted.
+    - **Codex-ready brief (operator, 29 Nov).** This is an optional way to get it done, not a gate. Whoever reaches the
+      box first does it, the lead's own agents included. To hand it to Codex, point it at this box and at
+      `Docs/Guardrails/Agent_Worktree_Rules.md`. The bounds:
+      - Work on its own branch from main.
+      - Touch only `native/core/src/vulkan_context.cpp`/`.h`, `host_adapter.cpp`/`.h`, `pipeline_cache.cpp`/`.h`,
+        `job_service.cpp` (only the cache save at stop), and the Python shutdown path that ends the Quick window,
+        plus their tests.
+      - Change no module exports, so no ABI bump. If a new export turns out to be needed, stop and report.
+      - First, diagnose from Qt 6.12's source and the core, with no GPU run. Find which of these is the cause: Qt's
+        automatic cache is off for an adopted device; a `QQuickGraphicsConfiguration` setting
+        (`setPipelineCacheSaveFile`/`LoadFile`, `setAutomaticPipelineCache`) is missing; or the exit path never
+        reaches `finalizePipelineCache`.
+      - Fix at that owner. Either Qt writes `qqpc_vulkan`, or the core's file also carries Qt's
+        `pipelineCacheData()`, with the same header check and a write to a temporary file then a rename.
+      - Add a GPU-free test of the save and load wiring, with a control. The existing cache tests must still pass.
+      - Stop at "ready for build" and report the cause with its file and line. Builds and the launch-time proof above
+        belong to the lead, on GitHub and Display 1.
+      - Out of bounds: device loss (M1-M3, L1-L2), lazy creation and warm-up (L6), anything in `rendering/` mode
+        or transition code, and any retuning.
+      - Pre-mortem: the likeliest waste is a GPU run or a full suite before the diagnosis names the cause.
   - [ ] Device loss: the core owns the `VkDevice` Qt adopts, and Qt's recovery re-adopts the same device. So on
     `sceneGraphInvalidated` after a loss (`FrameOpDeviceLost` or `VK_ERROR_DEVICE_LOST`), the core destroys its dead
     device and hands the window a new one before Qt's next frame. Then it rebuilds every core object from the last
@@ -1580,6 +1610,12 @@ the feature (D3D11 is not stated).
       ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
     - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
       (wallpaper folder plus a recorded clip), C against Python's cost. Liberties named with a before/after look each.
+      - [ ] Orbit-save residual (lead, read from the same T run; no extra run). `9bd36b05c` moved the save's prepare
+        (50-70 ms) to COMPUTE for every framed-camera mode. The GUI still commits the write, runs its change handlers
+        and refreshes the context menus, and that cost was never measured. Orbit once and reset the camera once during
+        T, then read the `[VIS_ORBIT] Saved` and `Camera reset` frames from the trace. If a frame goes over budget,
+        attribute the cost (commit, handlers, menus) and move it off the frame path at its owner
+        (`engine/display_manager.py` `_commit_quick_view_persist`, `core/settings/settings_manager.py`), with a control.
     - [ ] Route: the mode on the native route by default, as Extruded Bubble's; the Python renderer stays until the
       modes' flip deletes it.
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
@@ -1738,6 +1774,24 @@ the feature (D3D11 is not stated).
       snapshot, 0.5)`, and read `values["uFade"]` at `sv.py:955` (0.25, where one application gives 0.5); then a hidden render at
       scene fade 0.5 against an Extruded Spectrum frame at the same fade shows Sphere's alpha squared. Settle in Python (one term,
       with the fade-in curve judged on the activation reveal) before the port, since the native route would copy it.
+  - **C++ boxes dispatch (lead, 29 Nov; Opus Medium, own worktree, ABI 49: N5.5 needed none).**
+    Order: the Sphere double-fade suspicion above first (Python, settled before any port), then the three C++ boxes
+    below. Stop at "ready for build". Audit at merge: Opus Medium, or High for the commit box if it changes job-completion
+    threading.
+    Gate answers (handbook 3a):
+    - Runs x minutes:
+      - While writing: GPU-free tests only.
+      - After the lead's build: each box's harness round once per backend on the hidden host, a few minutes each.
+      - The fade fix: one GPU-free test plus one hidden pair of frames at a scene fade of 0.5.
+      - No L, P or T here. Those belong to the port.
+    - Later use: the rounds rerun only on a later change to the same C++.
+    - Runs that can't judge: none planned. The rounds judge by rules (a) and (b) with the shared pixel tolerance, not by
+      multisampled OpenGL hash identity.
+    - Cheapest check first: measure the commit box's lag (its proof's first row) before writing its C++. If the lag is a
+      frame or less on both routes, the box is dropped as the text allows.
+    - Debt: the depth-clear entry or the frag-depth alternative, never both. No shim for Sphere's old fade.
+    - Pre-mortem: the likeliest waste is building the commit box before measuring it, or straying into port code or
+      N5.5's files (`shockwave_grid`, the basin, the float texture).
   - [ ] C++: a depth-only clear of a scene target between passes (Sphere's silhouette mask, two a frame with Soft Shadow, one
     without it, none with the shadow off). The core's only depth clear is the target's first-run clearing draw (`mc.h:96-97`).
     Needed: a pass entry that clears a named target's depth (the far value, the whole content viewport and every sample) with colour
