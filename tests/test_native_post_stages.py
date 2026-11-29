@@ -183,48 +183,33 @@ def test_the_core_clip_is_pythons() -> None:
         != python
 
 
-_TAP_ROWS = "float tapRows = u_scene_rows_up > 0.5 ? 1.0 : -1.0"
-
-
 def _gather_core(source: str) -> list[str]:
-    return [s for s in _main(source) if s not in ("float uMaxRadius = u_defocus_radius", _TAP_ROWS)]
+    return [s for s in _main(source) if s != "float uMaxRadius = u_defocus_radius"]
 
 
-def test_the_core_gather_is_pythons_with_its_taps_in_the_layers_rows() -> None:
-    """The taps' row step follows the layer's rows (N5.6): Python's +sin(a) where the layer holds OpenGL's rows
-    (u_scene_rows_up 1: Extruded Bubble's near layer), mirrored where it holds the core's top-first rows."""
+def test_the_core_gather_is_pythons_with_its_taps_in_the_core_s_rows() -> None:
+    """Every layer holds the core's top-first rows (ABI 51: one row order), so Python's tap at +sin(a) (physically up)
+    is the core's at -sin(a): the same taps at the same places."""
     from rendering.quick.scene3d import defocus
 
     gather = _shader("defocus_gather.frag")
-    python = [s.replace("vec2(cos(a), sin(a))", "vec2(cos(a), tapRows * sin(a))") for s in _main(defocus._GATHER)]
+    python = [s.replace("vec2(cos(a), sin(a))", "vec2(cos(a), -sin(a))") for s in _main(defocus._GATHER)]
     assert _gather_core(gather) == python
-    assert _TAP_ROWS in _main(gather)
-    assert "float u_scene_rows_up;" in gather
-    # Negative controls: the taps mirrored whatever the rows (the core before N5.6), and the rows' sign turned, are
-    # caught.
-    mirrored = gather.replace("vec2(cos(a), tapRows * sin(a))", "vec2(cos(a), -sin(a))")
-    assert _gather_core(mirrored) != python
-    assert _TAP_ROWS not in _main(gather.replace("? 1.0 : -1.0", "? -1.0 : 1.0"))
+    # Negative control: Python's unmirrored taps (a layer read in OpenGL's rows) are caught.
+    assert _gather_core(gather.replace("vec2(cos(a), -sin(a))", "vec2(cos(a), sin(a))")) != python
 
 
-def test_the_defocus_shaders_declare_one_block_and_the_scene_card_carries_the_rows() -> None:
+def test_the_defocus_shaders_declare_one_block() -> None:
     """The clip, the gather and the sprites bind one SceneDefocus block (the gather's reflected size), so each declares
-    the same members; the defocus step draws onto the scene under the scene's card (sceneAnchor), which carries the
-    program's rows as the composite's card does (packFrame), else its u_scene_rows_up read 0 for Extruded Bubble."""
+    the same members, and none carries a row order (ABI 51)."""
     def block(name: str) -> list[str]:
         text = re.sub(r"//[^\n]*", "", _shader(name))
         body = text[text.index("uniform SceneDefocus {") + len("uniform SceneDefocus {"):]
         return [re.sub(r"\s+", " ", s).strip() for s in body[:body.index("}")].split(";") if s.strip()]
 
-    members = ["float u_defocus_radius", "float u_defocus_highlight", "int u_defocus_level", "float u_scene_rows_up"]
+    members = ["float u_defocus_radius", "float u_defocus_highlight", "int u_defocus_level"]
     for name in ("defocus_gather.frag", "defocus_clip.frag", "defocus_sprites.vert"):
         assert block(name) == members, name
-    source = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
-    anchor = source[source.index("bool sceneAnchor(const ModeProgram &program"):]
-    anchor = anchor[:anchor.index("\n}\n")]
-    assert "sceneCard->sceneRowsUp = program.sceneRowsUp();" in anchor
-    # The line precedes every early return (an unanchored scene card is still the one read).
-    assert anchor.index("sceneCard->sceneRowsUp") < anchor.index("return false;")
 
 
 def test_the_core_sprites_are_pythons() -> None:

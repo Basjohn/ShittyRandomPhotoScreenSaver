@@ -306,7 +306,7 @@ def _shafts_problems(glow: str, shafts: str, alone: str) -> list[str]:
                                                                                                DITHER_LINE)]
         if order != sorted(order):
             problems.append(f"{name}: the shafts' term is not after the glow and before the discard and the dither")
-        # The block's u_shaft_colour is its last member (after the core's u_scene_rows_up).
+        # The block's u_shaft_colour is its last member (after the core's members).
         block = text[text.index("uniform SceneComposite {"):text.index("};")]
         if _code(block)[-1] != "vec3 u_shaft_colour;":
             problems.append(f"{name}: u_shaft_colour is not the block's last member")
@@ -438,7 +438,8 @@ def test_the_block_s_mode_members_are_the_ones_the_harness_settings_name():
     import post_stages
     from rendering.native.mode import CompositeStep
 
-    assert {"u_target_px", "u_fade", "u_scene_item", "u_scene_rows_up"} <= _core_members()
+    assert {"u_target_px", "u_fade", "u_scene_item"} <= _core_members()
+    assert "u_scene_rows_up" not in _core_members()
     assert _mode_members("composite_overlay_shafts.frag") == {"u_bloom_strength", "u_hdr_exposure", "u_shaft_colour"}
     assert _mode_members("composite_overlay_shafts_alone.frag") == {"u_hdr_exposure", "u_shaft_colour"}
     values = {"u_bloom_strength": 0.8, "u_hdr_exposure": 0.0, "u_shaft_colour": [1.0, 0.9, 0.7], "u_other": 1.0}
@@ -470,19 +471,18 @@ def test_the_harness_std140_packing_matches_the_block_layout():
 
     text = sc.core_text("composite_overlay_shafts.frag")
     data = sc.pack_block(text, "SceneComposite", {"u_target_px": [640.0, 384.0], "u_fade": 1.0,
-                                                  "u_bloom_strength": 0.5, "u_shaft_colour": [0.1, 0.2, 0.3],
-                                                  "u_scene_rows_up": 1.0})
-    # vec2 0, float 8, float 12, float 16, vec4 32, vec3 48, vec3 64, float 76, vec3 80: 96 bytes.
+                                                  "u_bloom_strength": 0.5, "u_shaft_colour": [0.1, 0.2, 0.3]})
+    # vec2 0, float 8, float 12, float 16, vec4 32, vec3 48, vec3 64, vec3 80: 96 bytes.
     assert len(data) == 96
     assert struct.unpack_from("<2f", data, 0) == (640.0, 384.0)
     assert struct.unpack_from("<f", data, 8) == (1.0,) and struct.unpack_from("<f", data, 12) == (0.5,)
-    assert struct.unpack_from("<f", data, 76) == (1.0,)
     assert struct.unpack_from("<3f", data, 80) == pytest.approx((0.1, 0.2, 0.3))
-    # Control: a vec3 aligned to 4 bytes (not 16) would move the rows-up flag off its offset.
+    # Control: a vec3 aligned to 4 bytes (not 16) would move the shafts' colour off its offset.
     loose = dict(sc._STD140)
     sc._STD140["vec3"] = (12, 4, 3)
     try:
-        assert struct.unpack_from("<f", sc.pack_block(text, "SceneComposite", {"u_scene_rows_up": 1.0}), 76) != (1.0,)
+        moved = sc.pack_block(text, "SceneComposite", {"u_shaft_colour": [0.1, 0.2, 0.3]})
+        assert len(moved) < 92 or struct.unpack_from("<3f", moved, 80) != pytest.approx((0.1, 0.2, 0.3))
     finally:
         sc._STD140.update(loose)
 

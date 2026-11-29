@@ -14,7 +14,6 @@ layout(std140, binding = 0) uniform SceneComposite {
     vec4 u_scene_item;       // the core's: the item's cover in the surface's pixels (left, top, width, height)
     vec3 u_scene_from_target_x; // the core's (ABI 29): the surface's pixel to the scene's texel, rows x and y
     vec3 u_scene_from_target_y;
-    float u_scene_rows_up;   // the core's (ABI 40): 1 where the scene holds OpenGL's rows, else 0
     vec3 u_shaft_colour;     // the mode's (ABI 48): the rays' colour (Python's uShaftColour)
 };
 layout(binding = 1) uniform sampler2D uScene;
@@ -55,11 +54,9 @@ void main()
     if (any(lessThan(shown, ivec2(0))) || any(greaterThanEqual(shown, item.zw))) discard;
     vec3 centre = vec3(vec2(pixel) + 0.5, 1.0);
     ivec2 local = ivec2(floor(vec2(dot(u_scene_from_target_x, centre), dot(u_scene_from_target_y, centre))));
-    bool rowsUp = u_scene_rows_up > 0.5;
-    ivec2 texel = rowsUp ? local : ivec2(local.x, allocation.y - 1 - local.y);
+    ivec2 texel = ivec2(local.x, allocation.y - 1 - local.y);
     vec4 scene = texelFetch(uScene, texel, 0);
-    vec2 glowUv = vec2(float(local.x) + 0.5, rowsUp ? float(local.y) + 0.5 : float(allocation.y) - float(local.y) - 0.5)
-        / vec2(allocation);
+    vec2 glowUv = vec2(float(local.x) + 0.5, float(allocation.y) - float(local.y) - 0.5) / vec2(allocation);
     // Rays light the air in front of what was drawn, never the empty card around it.
     vec3 glow = textureLod(uShafts, glowUv, 0.0).r * u_shaft_colour * scene.a;
     if (scene.a <= 0.0 && max(glow.r, max(glow.g, glow.b)) < 1.0 / 512.0) discard;

@@ -628,7 +628,8 @@ def test_the_round_is_abi_50_and_every_injected_phase_is_excused_by_exact_name()
     from rendering.native import loader
 
     abi = (CORE / "src" / "abi.h").read_text(encoding="utf-8")
-    assert loader.EXPECTED_ABI == 50 and "#define SRPSS_NATIVE_CORE_ABI 50" in abi and "\n// 50 (" in abi
+    assert loader.EXPECTED_ABI >= 50 and f"#define SRPSS_NATIVE_CORE_ABI {loader.EXPECTED_ABI}" in abi
+    assert "\n// 50 (" in abi
     injecting = {f"n36 {name}" for name in ("lost", "retry", "mesh", "window_lost", "window_retry")}
     assert set(vk_validation.HARNESS_ARTEFACT_PHASES["E"]) == injecting
     assert set(dlc.ROUNDS) >= {"mesh", "window_lost", "window_retry"}

@@ -243,9 +243,9 @@ def _with_placement_members(text: str) -> str:
 
 def placed_vertex(text: str) -> str:
     """A placed program's vertex stage: its own ``main`` run as written, then its clip position placed in the bucket
-    (``conventions.srpssTargetClip``: the scene's pixels ``u_scene_item.zw`` at the target's first columns and memory
-    rows, clip -1 kept where it is, and the clip depth into 0 to 1 where the target's runs so), as Python's viewport
-    places it. Drawn over the whole bucket, every pass was the bucket's size: the scene magnified by the bucket over the
+    (``conventions.srpssTargetClip``: the scene's pixels ``u_scene_item.zw`` at the target's first columns and its
+    last memory rows, turned top row first, the core's row order since ABI 51; and the clip depth into 0 to 1 where the
+    target's runs so), as Python's viewport places it, at the bucket's bottom left. Drawn over the whole bucket, every pass was the bucket's size: the scene magnified by the bucket over the
     scene's pixels about its first texel (N5.6 P, 28 Nov: 640/630 by 448/420 on a 630 x 420 card)."""
     from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_VERTEX_GLSL
 
@@ -256,18 +256,40 @@ def placed_vertex(text: str) -> str:
                    "    gl_Position = srpssTargetClip(gl_Position, u_scene_item.zw, u_target_px);\n}\n")
 
 
+#: A placed program's own reads of its pixel (``fragPixel`` and ``fragUv`` of a named size; never the conventions
+#: text's own ``targetSize`` and ``targetPx``) and of the background capture (the scene its earlier passes drew).
+_FRAG_PIXEL = re.compile(r"\bfragPixel\((?!targetSize\)|targetPx\))(\w+)\)")
+_FRAG_UV = re.compile(r"\bfragUv\((\w+)\)")
+_BACKGROUND_READ = "textureLod(uBackground,"
+
+
 def placed_fragment(text: str) -> str:
-    """A placed program's fragment stage: nothing drawn in the bucket's slack beyond the scene's pixels
-    (``conventions.srpssItemOnly``; Python's viewport clips there, and the bloom and the background capture read the
-    slack), the rest as written."""
-    from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_GLSL
+    """A placed program's fragment stage in the core's row order (ABI 51): the scene drawn top row first at the bucket's
+    bottom left (``placed_vertex``), the Python text's OpenGL-form arithmetic kept. Its pixel is read in OpenGL's form,
+    rows up from the bucket's bottom (``fragPixel``/``fragUv`` -> ``conventions.srpssGlFragPixel`` over
+    ``u_target_px``: the camera's rays, the shafts' and the trails' offsets as Python's), the background capture at that
+    form's uv through ``srpssSceneLod`` (turned to the capture's top-first memory), and nothing drawn in the bucket's
+    slack beyond the scene's pixels (``conventions.srpssItemOnly``; Python's viewport clips there, and the bloom and the
+    background capture read the slack). Each helper is declared right after the conventions include, before the
+    program's own functions that call it."""
+    from rendering.gl_programs.conventions import (SRPSS_CONVENTIONS_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_FRAGMENT_GLSL,
+                                                   SRPSS_TARGET_CLIP_GLSL)
 
     if text.count(_MAIN) != 1:
         raise ValueError("a placed fragment stage has one main")
-    head = "#define SRPSS_SCENE_ITEM_ONLY\n" + (SRPSS_TARGET_CLIP_GLSL if "SRPSS_CONVENTIONS_MAPPING" in text
-                                                else SRPSS_TARGET_CLIP_FRAGMENT_GLSL)
-    return _with_placement_members(text).replace(
-        _MAIN, head + f"{_MAIN}\n    srpssItemOnly(u_scene_item.zw, u_target_px);\n")
+    text = _with_placement_members(text)
+    text = _FRAG_PIXEL.sub("srpssGlFragPixel(u_target_px)", text)
+    text = _FRAG_UV.sub(r"(srpssGlFragPixel(u_target_px) / \1)", text)
+    text = text.replace(_BACKGROUND_READ, "srpssSceneLod(uBackground,")
+    head = "#define SRPSS_SCENE_ITEM_ONLY\n"
+    if SRPSS_CONVENTIONS_FRAGMENT_GLSL in text:
+        at = text.index(SRPSS_CONVENTIONS_FRAGMENT_GLSL) + len(SRPSS_CONVENTIONS_FRAGMENT_GLSL)
+        text = text[:at] + head + SRPSS_TARGET_CLIP_GLSL + text[at:]
+    elif "srpssGlFragPixel" in text or "srpssSceneLod" in text or "SRPSS_CONVENTIONS_MAPPING" in text:
+        raise ValueError("a placed fragment stage reading its pixel includes the fragment conventions")
+    else:
+        text = text.replace(_MAIN, head + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + _MAIN)
+    return text.replace(_MAIN, f"{_MAIN}\n    srpssItemOnly(u_scene_item.zw, u_target_px);\n")
 
 
 def shader_files() -> dict[str, str]:

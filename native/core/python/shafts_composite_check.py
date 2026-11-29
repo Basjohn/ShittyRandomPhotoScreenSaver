@@ -19,8 +19,8 @@ Python's side is ``SceneTarget.end`` itself (the light set, ``_apply_shafts`` ha
 binding rules (the shafts in the glow's place at strength 0 when Glow is 0) are the product's. Two judgements:
 
 - ``emulation`` (the reference child, no module): the core's own composite text run in the same GL context on
-  Python's inputs (the scene's resolve, the glow's level, the rays; ``u_scene_rows_up`` 1: Python's GL rows), against
-  Python's frame. This proves the core's shader text before any build. Its negative controls are the same text
+  Python's inputs (the scene's resolve, the glow's level, the rays), each turned top row first as the core's targets
+  hold them (ABI 51: one row order; ``_top_first``, a mirrored nearest blit), against Python's frame. This proves the core's shader text before any build. Its negative controls are the same text
   mutated (``CONTROLS``): the coverage factor left out (rays over the empty card), the dither keyed on the bloom alone,
   the glow and shafts read at the content's size instead of the allocation's; each must fail.
 - ``native`` (each API, the built module): the core's frame against Python's (rule (a), OpenGL) and Vulkan against
@@ -135,7 +135,7 @@ CORE_SHADERS = {"bloom": "composite_overlay_shafts.frag", "alone": "composite_ov
 _SHAFT_LINE = "    glow += textureLod(uShafts, glowUv, 0.0).r * u_shaft_colour * scene.a;\n"
 _ALONE_LINE = "    vec3 glow = textureLod(uShafts, glowUv, 0.0).r * u_shaft_colour * scene.a;\n"
 _DITHER_TEST = "    if (max(glow.r, max(glow.g, glow.b)) >= SCENE_DITHER_FLOOR)\n"
-_GLOW_UV_DIVISOR = "        / vec2(allocation);\n"
+_GLOW_UV_DIVISOR = " - 0.5) / vec2(allocation);\n"
 
 
 def _replace_once(text: str, old: str, new: str) -> str:
@@ -160,7 +160,7 @@ def _dither_on_bloom(text: str) -> str:
 
 
 def _content_uv(text: str) -> str:
-    return _replace_once(text, _GLOW_UV_DIVISOR, "        / vec2(content);\n")
+    return _replace_once(text, _GLOW_UV_DIVISOR, " - 0.5) / vec2(content);\n")
 
 
 #: The negative controls of the core's text: (name, the forms it applies to, the mutation).
@@ -265,12 +265,11 @@ def pack_block(text: str, block: str, values: dict) -> bytes:
 
 
 def core_values(case: Case) -> dict:
-    """The core composite block's values for Python's own textures (``u_scene_rows_up`` 1: Python's GL rows; the
-    surface the content, unturned: Python's texel x the pixel's, y counted up from the bottom)."""
+    """The core composite block's values for Python's own textures turned top-first (``_top_first``; the surface the
+    content, unturned: Python's texel x the pixel's, y counted up from the bottom)."""
     w, h = case.card
     return dict(VALUES, u_target_px=[float(w), float(h)], u_fade=1.0, u_scene_item=[0.0, 0.0, float(w), float(h)],
-                u_scene_from_target_x=[1.0, 0.0, 0.0], u_scene_from_target_y=[0.0, -1.0, float(h)],
-                u_scene_rows_up=1.0)
+                u_scene_from_target_x=[1.0, 0.0, 0.0], u_scene_from_target_y=[0.0, -1.0, float(h)])
 
 # ------------------------------------------------------------------------------------------------------- the reference
 
@@ -391,6 +390,32 @@ def emulate(programs: _Programs, target, case: Case, text: str, key: str, inputs
     return _frame(target, case.card)
 
 
+def _top_first(texture: int, *, linear: bool) -> tuple[int, int]:
+    """A copy of ``texture``'s level 0 with its rows turned, top row first: the core's one row order (ABI 51), which
+    the core's composite reads. A mirrored nearest blit moves every texel whole, and the composite reads the copy at
+    the mirrored texel and uv, so it reads Python's own values."""
+    import ctypes
+
+    from OpenGL import GL as gl
+
+    values = (ctypes.c_int * 1)()
+    facts = []
+    for parameter in (gl.GL_TEXTURE_WIDTH, gl.GL_TEXTURE_HEIGHT, gl.GL_TEXTURE_INTERNAL_FORMAT):
+        gl.glGetTextureLevelParameteriv(texture, 0, parameter, values)
+        facts.append(int(values[0]))
+    w, h, internal = facts
+    copy, fbo = _texture(w, h, internal, linear=linear)
+    names = (ctypes.c_uint * 1)()
+    gl.glCreateFramebuffers(1, names)
+    source = int(names[0])
+    gl.glNamedFramebufferTexture(source, gl.GL_COLOR_ATTACHMENT0, texture, 0)
+    gl.glNamedFramebufferReadBuffer(source, gl.GL_COLOR_ATTACHMENT0)
+    gl.glBlitNamedFramebuffer(source, fbo, 0, 0, w, h, 0, h, w, 0, gl.GL_COLOR_BUFFER_BIT, gl.GL_NEAREST)
+    gl.glFinish()
+    gl.glDeleteFramebuffers(1, [source])
+    return copy, fbo
+
+
 def _resolve_colour(scene) -> tuple[int, int]:
     """A multisampled scene colour averaged by a resolve blit into an allocation-sized RGBA8 texture (QRhi's resolve,
     which the core's composite reads)."""
@@ -485,6 +510,11 @@ def reference_case(case: Case, *, controls=CONTROLS) -> dict:
                     covered = out["python"]["array"][..., 3] > 0
                     out["facts"] = {"covered_over_floor": int((covered & (term >= SCENE_DITHER_STEP / 4.0)).sum()),
                                     "covered_under_floor": int((covered & (term < SCENE_DITHER_STEP / 4.0)).sum())}
+                # The core's targets hold every texture top row first (ABI 51): its composite reads them so.
+                for key in [key for key in ("scene", "glow", "rays") if key in inputs]:
+                    turned = _top_first(int(inputs[key]), linear=key != "scene")
+                    owned.append(turned)
+                    inputs[key] = turned[0]
                 text = core_text(CORE_SHADERS[case.form])
                 out["core_text"] = emulate(programs, target, case, text, f"core {case.form}", inputs)
                 for control, forms, mutate in controls:
