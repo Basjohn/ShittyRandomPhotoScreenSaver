@@ -1730,650 +1730,100 @@ the feature (D3D11 is not stated).
     - [ ] Route: the mode on the native route by default, as Extruded Bubble's; the Python renderer stays until the
       modes' flip deletes it.
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
-  shadows; neither uses bloom; no compute).
+  shadows; neither uses bloom; no compute). Extruded Spectrum is native and registered on Vulkan ("The port, Extruded
+  Spectrum first": program; worker record and settings); the Python renderer stays until the modes' flip.
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
   - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port".
-  - Reading (reference; Sonnet agent a32125875bef33af0, 21 Nov, merged), one reading per mode as the Waveform,
-    Extruded Bubble and Neon Lake readings: the record, meshes and streams, every pass with its targets and formats, how
-    each turns, the clear; then what each port needs that the ABI 29 core lacks beyond the earlier boxes (one C++ box
-    each, with its proof) and which earlier boxes they share. File:line for every claim; any suspected Python defect is
-    reported, not fixed. Sphere's persisted id is `sphere`.
-    Reading (Sonnet agent a32125875bef33af0, 21 Nov, no code touched; sizes measured with a probe over the real mesh builders
-    and block layouts). `es.py` is `rendering/quick/visualizer/implementations/extruded_spectrum.py`; `esp.py` is
-    `rendering/gl_programs/extruded_spectrum_program.py`; `sv.py` is `.../implementations/sphere_voxel.py`; `svg.py` is
-    `.../implementations/sphere_voxel_geometry.py`; `s3d.py` is `rendering/gl_programs/scene3d.py`; `env.py`, `target.py`,
-    `frame.py` are in `rendering/quick/scene3d/`; `mc.h` is `native/core/src/mode_content.h`; `D12` etc. are in
-    `Native_Core_P3_Decisions.md`. Both modes are one overlay `SceneTarget` (multisampled RGBA8 colour, a D24 renderbuffer
-    depth, `target.py:1205,1217-1223`), a frameless card that may overflow it (`core/settings/visualizer_mode_registry.py:349-355,
-    302-310,328,369`), drawn instanced from one small unit-cube mesh, and composited by the overlay composite with no bloom,
-    no emission, no shafts, no compute, no reflection target, no OIT, no HDR, no depth texture. Neither uses `PhotoEnvironment`
-    (ten transitions): N4.j for them is `BackdropEnvironment` only (`es.py:37,89`, `sv.py:26,730`).
-    - **Extruded Spectrum, per frame** from the logical frame (`ExtrudedSpectrumFrame`, `widgets/spotify_visualizer/render_state.py:392-401`,
-      Spectrum's payload and frame runtime unchanged): the bars (at most 64, `rendering/gl_programs/spectrum_options.py:13`),
-      the peaks, the bar count and the animation time (`es.py:202-205,215-218`). The renderer turns the bars into the upload
-      form per frame (`x 0.55`, `rendering/quick/visualizer/implementations/spectrum.py:127-148`) and the hue phase
-      `animation_time x 0.15 x drift mod 1` (`es.py:75-77`, rate `esp.py:77`): for the worker to publish (D5.5, the N0.4 box), in
-      the form Python packs (a double product rounded once to float32; a shader multiply would differ by an ulp). The bar
-      record is 3 floats a bar, 768 B at 64 (`es.py:66-72`); no native schema exists yet for this mode (Spectrum's, Oscilloscope's,
-      Bubble's and Spline Curve's do: `core/visualizer_engine/`), and the schema may carry f32 arrays or f64 fields filling a
-      block's float arrays (`program_blocks.h:19`). The Settings parameters ride frozen in the same frame, with the wallpaper
-      put in at the main side (`widgets/spotify_visualizer/backdrop.py:74-147`: 0.6 MB, so the record leaves it out).
-    - **Extruded Spectrum, per Settings, card or view change only** (the view's Turn and Tilt are Settings, edited by drag):
-      Spectrum's layout (`es.py:120-128`), depth, tilt, turn (`:133-136`), the fit `extruded_fit` (`:139-144`, `esp.py:133-149`),
-      the painter's draw order of the translucent passes (`es.py:237-239`, `esp.py:115-123`: a permutation of up to 64 bars from
-      the eye's x, so it is Settings-and-card data, not music), the multisampling (`es.py:54-63`: 4 at High, doubled to 8 by
-      Smooth Edges, 2 and 4 at Balanced, 0 below, `s3d.py:81-88,115-127`), the colours, gloss, edge width in pixels, floor span
-      (`es.py:214-226,265-277`), which passes exist (`:337-353`), the reach and so the target's frame (`:147-166`, `esp.py:152-175`;
-      `frame.py:155-169` grows it in quarters of the item's height, never past the window), and the wallpaper maps (`es.py:279-291`).
-      The pass block is 288 B (probed).
-    - **Meshes**: the box is 36 vertices of position and normal, 864 B (`s3d.py:620-621`), drawn instanced once per bar,
-      at most 64; the bars come from the record, never a second mesh.
-    - **Passes of a frame in order** (`es.py:254-353`; one scene target, overlay, multisampled; every gate below is Settings,
-      so each is a program variant, not a per-record choice): (1) the cast shadow (`es.py:301-335`, pass 4, MAX blend
-      union) is never admitted: `EXTRUDED_CAST_SHADOW_AVAILABLE = False` (`core/settings/visualizer_mode_registry.py:15-17`, R-128;
-      its settings are marked unavailable, `core/settings/visualizer_mode_settings.py:1390-1395`), so N4.l's Extruded half
-      draws nothing in production; (2) the bars, pass 0, when the fill is opaque (`es.py:337-340`: depth test and write on) or,
-      with a translucent fill or visible edges, pass 3 (`:341-348`: no depth, far-to-near by the records; the vertex stage moves
-      the box faces turned away off the clip volume, `esp.py:344-349`); (3) the floor reflection, pass 2 (`es.py:350-351`, the
-      row mirrored under the floor, discarded below the field, `esp.py:315-318,430-435`); (4) the ghost columns, pass 1
-      (`es.py:352-353`, `esp.py:303-310,429`). Passes 1 to 3 are alpha blends with the depth mask off; one rule gives
-      `uPass` no home in a block (`mc.h:55-65`), so each becomes a `#define` variant of one shader file (three or four bakes, each
-      with its own 288 B block). On leaving the scope one overlay composite at the content fade (`target.py:980-1003,294-300`,
-      `es.py:254`): up to 4 entries of `kMaxModePasses` 16 (`mc.h:192`), 1 scene target of 4 (`scene_targets.h:69`), 1 mesh of 8,
-      at most 1 stream of 8 (`mesh_buffers.h:54-55`), 2 samplers of 8 (`mc.h:277`; `uBackdrop`, `uBackdropPrevious`,
-      `esp.py:362,365,446-448`): every limit fits, no limits box. The blend of every pass is the core's `alpha` preset
-      (colour SrcAlpha, OneMinusSrcAlpha; alpha One, OneMinusSrcAlpha: `mode_content.cpp:781-787`), the state the Python host leaves (`rendering/quick/visualizer/render_host.py:303-310`).
-    - **Wallpaper (Mirror Faces)**: the two-slot `BackdropEnvironment` (`env.py:210-335`): an RGBA8 copy, longer side 512
-      (`s3d.py:157`, `backdrop.py:27-31`), rows bottom first (`backdrop.py:20,46`), a full mip chain, linear mipmap filter,
-      clamped (`env.py:287-299`); the new wallpaper goes into the other slot and the reflection crossfades over the bringing
-      transition's duration or 2 s on the logical clock (`env.py:226,252-278`), the first one fading in from no reflection by
-      `mirror x blend` (`es.py:243-252`); Mirror off holds nothing (`es.py:251-252`). The shader reads both with `textureLod` at the
-      mirrored uv (`esp.py:416-426`). Native: two mode textures with mips already exist (`mc.h:35-44`, a same-size image replaces in
-      place, another size recreates it; GPU mips). Gaps that are Python: the owner uploads on the edge it already has
-      (`widgets/spotify_visualizer/quick_display_visualizer_owner.py:516-546`) instead of the frame carrying the pixels; the blend
-      is per frame, so the worker publishes `mirror x blend` and the slot weights from the logical clock and the owner's
-      (identity, duration) edge; a program whose texture is missing is not drawn (`mc.h:70-71`), so a 1 x 1 placeholder stays in both
-      slots until the first wallpaper; the uv maps the fragment through `fragPixel(uTargetSize)` and `uBackdropMap`
-      (`esp.py:363-364,418`), the allocation and the window's GL pixel, where the core's fragment row is top-first on every backend
-      (`conventions.cpp:44`) and `u_target_px` is the content (`mode_content.cpp:230`): the shader maps the target pixel to the
-      window's through `u_window_from_target_x/y` (`mode_content.cpp:228-229`) and the backdrop's row order once, in the one shared
-      file, with Python's frames unchanged. Gaps that are C++: the crossfade's start (the owner's edge precedes the texture
-      commit, `mc.h:46-53`), and the mip chain per backend: see the boxes.
-    - **Turning**: the frame is oriented before anything (`es.py:172,195`, `frame.py:38-66`), the scene draws unturned at the oriented
-      size, the reach stays in the oriented frame and clips to the physical window (`Docs/Reference/Scene3D_Resources.md:12`), and
-      only the composite is turned (`target.py:937-941,980-1003`). The core refuses a turned composite unless the scene is in the
-      window's frame (`mc.h:150-155,461-465`, ABI 29), so Extruded Spectrum is the turned-card anchoring box's fifth consumer
-      (Oscilloscope, Waveform, Extruded Bubble, Neon Lake before it), and the only one that also overflows: its composite
-      rect is the reach rect (`rendering/native/composite.py:12-14,115-136`; only `native/core/python/composite_check.py:472-473`
-      passes an `overflow_rect` today), so that box's proof includes a turned, overflowing card.
-    - **Clear**: all constants. One clear of colour to transparent and depth to 1 at the scope's start (`target.py:918-926`).
-      With the content fade at 0, or no bars, Python draws nothing (`es.py:203,207`).
-    - **Found while reading, shapes the port**:
-      - The hand-written clip depth is OpenGL's range: `clip.z = clamp(-screen.z / 6, -1, 1) x w` (`esp.py:284`). The view depth
-        spans both signs (the row turns up to 180 degrees about its centre, `esp.py:56-57,252-260`), so on Vulkan, whose clip
-        range is 0 to w, everything nearer than the pivot is clipped. The one shared shader maps it as Waveform's floor does
-        (`rendering/gl_programs/waveform_ribbon.py:55`, `0.5 x (z / w + 1)`); Python's frames must stay byte-identical across
-        the change (the order is monotone; only D24's quantisation moves). The proof frames are the extreme turns and tilts.
-      - The target is the reach: up to the whole window, at 8 samples with Smooth Edges at High (8 x (RGBA8 + D32F) = 64 B a pixel,
-        about 530 MB at 3840 x 2160 before the resolve; arithmetic, not measured): `SceneTargetCounts` at the largest reach goes
-        in the port's record, and the sample clamp to the device (`kMaxSceneSamples` 8, `scene_targets.h:72`) is a proof size.
-      - The composite's rect is Python's `item_pixel_rect` of the reach frame (`frame.py:92-136`) and the core's is a whole-device-pixel
-        rect (`composite.py:115-136`); the card's `scene_item` carries Python's (ABI 28), and the two must agree at every reach step.
-      - Scene opacity reaches Extruded Spectrum only as the content fade (`es.py:254`), which the core's composite reads as `u_fade`
-        (`native/core/shaders/composite_overlay.frag:16,39`); `render_contract.scene_faded_snapshot` folds it in on both paths
-        (`rendering/quick/visualizer/render_contract.py:70-86`), so nothing is added.
-    - **Sphere, per frame** from the logical frame (`SphereFrame`, `render_state.py:473-` and the cohort at `:438-469`): the size
-      pulse, the rotation phase, the tracer drive and phase, the eight section drives, the incoming drive, density, two sections
-      and blend, and up to four particle cohorts (progress, strength, density, velocity accent, vocal bounce, section, lane,
-      outtake) (`sv.py:813-864,779-811`); every value packed as Python packs it (clamps at `:910-916`, `:793-800`). Per frame in the
-      renderer today, so for the worker to publish: the rainbow phase `fmod(logical time x speed, 1)` (`sv.py:959`), the shadow's
-      offset `-light x radius x (0.34 + 0.55 x pulse) x distance` and alpha `colour alpha x (0.28 + min(0.16, 1.6 x pulse)) x
-      opacity` (`:1079-1087`), whether any admitted cohort is an outtake (`:967`), and the fade `scene_fade x content_fade` (`:955`;
-      see the defect below). 278 instances is what the shell builder makes (`svg.py:14-19,63-95`, probed): radius 5, thickness
-      0.75, 5,560 B of centre, seed and polarity, one cube of 36 vertices (864 B, `svg.py:32-44`), 10,008 vertices a draw.
-    - **Sphere, per Settings or card change only**: the geometry `(centre, radius = 0.215 x min(content))` (`sv.py:48,79-85`), the
-      reach and so the target's frame (`:93-109,751-756`), the multisampling (`:121-123`: 4, 2, then 1 where the tier has none),
-      Mirror Cubes' strength (`:112-118`), the light vector (`:873-879`), colours, gloss, edge weight, depth shading, toon,
-      rainbow flags, spin mode, perspective, view pose, voxel variation, projection (`:813-866,940-966`), which layers exist (the
-      shadow and its softness layer, `:1073-1088,1134-1145`), and the wallpaper as above (`:929-939`). The block is 1,024 B
-      (probed; `:126-181`), one block for hero and shadow, patched per layer (`:1115-1121`).
-    - **Passes of a frame in order** (`sv.py:976-1034`; one scene target, overlay 1.0, multisampled, depth LESS and write on):
-      (1) with Soft Shadow above 0, the soft layer, the same vertex stage with the cubes grown by `1 + 0.12 x softness`, a flat
-      fragment of the shadow colour, alpha x `0.32 x softness`, projected with the offset and scale of the shadow
-      (`:1134-1141`; shader `:691-704`), then a depth clear (`:1142`); (2) the shadow's core silhouette, the same program at cube
-      scale 1 (`:1144`); depth is used only as a mask so overlapping faces do not stack alpha (`:1062-1069`); (3) a depth clear
-      before the hero (`:989-990`) so the shadow cannot occlude it; (4) the hero, the cubes lit and edged, culled back with the
-      front face from the matrix's handedness and the backend (`:1002-1018`, `:62-65`, `rendering/gl_programs/conventions.py`
-      `front_face_clockwise`); (5) with outtake cohorts, a second draw of each of the three layers with `uRenderPass = 1`, depth
-      write off (`:1020-1032,1107,1128-1132`); then the overlay composite at fade 1.0 (`:976`) with the fade applied per
-      fragment (`:684-687`). Up to 6 draws, 2 depth clears and the composite: 9 entries of `kMaxModePasses` 16, 1 scene target,
-      1 mesh with its instance stream of 8 (`mesh_buffers.h:54`), no stream or storage (every value fills a block member
-      from the record or the settings: `mc.h:55-65`), 2 samplers: every limit fits. `uRenderPass`, `uVoxelScale`, `uProjectionOffset`,
-      `uProjectionScale`, `uLayerAlpha`, `uShadowColor` change between draws of one program (`:1115-1121,1025`) and the rule has no
-      per-pass constant: one `#define` variant a draw, a block member name per variant (about six bakes of the vertex and
-      fragment sources, `:184-704`; warm-up one build a step). All draws are `Alpha` blends.
-    - **Sphere, how it turns**: it does not turn the content. Sphere is not content-rotation capable
-      (`registry:302-310`, against Extruded Spectrum's `:354`), never orients its frame (no call in `sv.py`), and its turn and tilt
-      are a view pose in the vertex stage (`:837,509`, `s3d.py:1266-1286`). The turned-card box does not touch it.
-    - **Sphere, clear**: constants (colour transparent, depth 1, `target.py:918-926`) plus the two mid-frame depth clears above.
-      With the fade at 0 Python still records every pass (alpha 0, `:684-687`); no early return but a zero target.
-    - **Found while reading, shapes the port (Sphere)**:
-      - The core clears a scene target's depth only with the target's clearing draw at its first run of a record
-        (`mc.h:96-97`, `mode_content.cpp:5999`): nothing clears depth mid-frame. Sphere's silhouette mask depends on it twice
-        (`sv.py:989-990,1142`). A data-only substitute exists: a full-target pass with colour writes off, depth test Always, write
-        on and `gl_FragDepth = 1.0` (`mc.h:91-92`), at a full-target fragment cost twice a frame; the box below decides.
-      - The overlay composite always multiplies by the card's content fade (`composite_overlay.frag:39`, `u_fade` a core member,
-        `mode_content.cpp:223`), where Sphere composites at 1.0 and fades each fragment before blending (`sv.py:976,684-687`);
-        fading after the blend instead is not the same pixels where fragments overlap (the shell's translucent fills and the
-        shadow layers). The shader's own fade member (`uFade`) is a record or settings member, not the core's `u_fade`.
-      - Culling and the front-face selector (`mc.h:107-108`, `mode_content.cpp:5360-5372`) are built (N3.2) and used by no ported
-        mode yet: Sphere is the first consumer, so the proof includes each backend's winding and the negative control of the
-        flipped one.
-      - The depth is the Scene3D projection's own: `sceneProjectAt` writes `clip.z = sceneClipDepth(w)` after the matrix
-        (`s3d.py:224-239`), about 0.93 to 0.96 over the shell: inside both backends' ranges, the compare monotone; D24 against D32F
-        only moves ties between faces of one cube, the same class as Neon Lake's horizon note.
-      - The wallpaper maps as Extruded Spectrum's (`sv.py:661,962-963`, `uTargetSize` `:1044-1045`).
-    - Sphere's scene fade: settled (R-246, a846c8ce2; re-verified 29 Nov, `test_visualizer_scene_fade_once` and its control).
-  - C++ boxes landed 29 Nov (merged at ABI 49, audit 12 in `Docs/Future_Work/Checkpoint_Audits_Nov21.md`):
-    - `CompositeStep(fade="none")` on the overlay and overlay_glow forms (`--rounds declared_fade`).
-    - The `clear_depth` entry (`DepthClearStep`), with Vulkan's `primeDepthForClear` barrier (`--rounds depth_clear`).
-    - Both rounds pass on both backends with clean validation. Vulkan's 2x depth-clear cost overrun was ruled immaterial by
-      the lead (0.0040 ms over the slack).
-    - Left for the port's proof:
-      - Sphere's frames with the clears against Python's `glClear` frames (shadow on with and without Soft Shadow).
-      - Sphere's overlay composite at fade none against Python's `overlay=1.0` frames.
-      - The glow and shafts paths at fade none, never drawn on hardware yet.
-    - Recorded lows, fixed at the next C++ change to these files: a null `depthClearTarget` sets no reason; the clear's
-      barrier shares the load prime's skip and count; a clear-only swap rebuilds the whole target.
-  - Mode-texture commit box: dropped by the lead (29 Nov) on its measured lag, a frame or less on both routes (OpenGL 0,
-    Vulkan's job route exactly 1 record after the handover, 13 of 13; job median 0.82 ms; evidence
-    `.artifacts/evidence/native_core/n5_3/20261129_commit_lag/`). A one-record start of the wallpaper crossfade is immaterial.
-    Kept for the port's P proof, not this box: mip levels 0 to 4 against `glGenerateTextureMipmap` at even and odd wallpaper
-    sizes (QRhi's Vulkan blit differs on odd levels, D17 G), with the reflection inside rule (a) of D12 on the frames that read
-    them (lod 0.4 to 3.6, `esp.py:420`; 1.8 to 3.6, `sv.py:664`).
-  - Shared with the earlier boxes (not repeated): the turned-card anchoring box (Extruded Spectrum only, fifth consumer, with its
-    overflow rect in the proof); the record u32 that skips an entry (Extruded Bubble's box, for Sphere's three outtake overlay
-    draws, which otherwise run every frame with every fragment discarded, `sv.py:537,1020-1032`: cost only, so if the lead drops
-    that box Sphere pays and records it); the fragment and vertex `#define` variant rule (Extruded Bubble's and Neon Lake's); N3.6's
-    warm-up for the variants. The wallpaper environment, the silhouette pass and the depth are N4.j's and N4.l's whole content:
-    N4.j is two mode textures plus the Python plumbing above (its commit box dropped); N4.l's Extruded half is dead code
-    (R-128) and its Sphere half is ordinary passes of one program (the depth clear above), not a shared primitive, so N4.l as
-    written (one primitive for both) is not needed by either mode. Not needed here: the pass, target, stream and storage limits
-    (every one within the ABI 29 values), per-attachment blending, anisotropy, half-float or 32-bit float textures, the exact-size
-    or mipped target, the scene probe, drift and geometry arena, readback check, defocus, bloom or HDR, shafts, the backdrop
-    clear (every clear is a constant), instanced quads (the cube is a mesh).
-  - **Extruded Spectrum landed 29 Nov** (merge of `worktree-agent-ac23b2de74b2525b2`; Opus High `a42bbc7de890cc204`, then
-    Opus Medium `ac23b2de74b2525b2`, lead's T). On the native route by default on Vulkan (the route is Vulkan only); the
-    Python renderer stays until the modes' flip. L 12 of 12 IDENTICAL; coverage IDENTICAL; P passes on the built module
-    under the lower strictness (base 551 / overscan 564 / coverage 496 / turned1 668 frames past level 3). T and C on
-    both APIs (lead, 29 Nov, displays on; `20261129_t_{opengl,vulkan}`): Vulkan native 89.7 fps, swap 11.12 ms, late 0.1 %,
-    render 0.98/1.33 ms (quick_render), GPU 1.87 ms a frame, CPU 46 % of a core; OpenGL (Python) 92.1 fps; the pre-flip
-    idle row 90.4 fps, swap 11.08, late 0.1. Its only hitches are the two driven orbit and reset saves (the orbit-save
-    residual, being fixed at its owner). Named liberties: 1-level face banding; edge ties one row off at the turn and tilt
-    extremes; Neon's turned glow speckle. R-269 (the oriented scene card's item map, which also hid Neon's terrain when
-    turned) fixed in the core with this merge. Checkpoint audit 14: safe after F1 (fixed with F2, `6596e08e2`); its F3 (the
-    build) done: GitHub build of `37576609` on main, a 30 s Vulkan smoke on it draws natively (2121 draws).
-    - [ ] Vulkan full-resolution stills of Extruded Spectrum and Neon Lake at the first Display 1 session.
-  - [ ] **Sphere's port** (Opus Medium successor on Extruded Spectrum's pattern, own worktree; ABI 50 reserved only if the
-    C++ grows). Reuse what Extruded Spectrum built: the wallpaper binding in `native_record_identity`, `GENERIC_MODE_HELD`,
-    `GENERIC_MODE_OVERFLOW`, the L cache and P references where keys match. Same gate (handbook 3a) and proof economy:
-    worker record and settings, program, L minimal set approved by the lead, coverage, P, then the lead's T and C, route.
-    - Progress (29 Nov, `a145845cc275d1922`, branch `worktree-agent-a145845cc275d1922`): record and settings (`010fd8b10`,
-      `dfc75992d`), program (`1f7a38620`), the reveal fade from the core's `u_fade` and float32 drives (`fc1a922c0`); no C++.
-      Smokes IDENTICAL (shipped clip 1006 frames, human_heavy1 2586). Lead's L ruling: coverage (variant a, live edits),
-      variants b and c, turned1, controls ulp and drop on the coverage run; then P with turned1, route.
+  - N4.l as written (one primitive for both modes) is needed by neither: Extruded Spectrum's cast shadow is never
+    admitted (`EXTRUDED_CAST_SHADOW_AVAILABLE = False`, R-128) and Sphere's silhouette is ordinary passes of one
+    program with the depth clears. N4.j for both is the two-slot `BackdropEnvironment` on two mode textures.
+  - [ ] Vulkan full-resolution stills of Extruded Spectrum and Neon Lake at the first Display 1 session.
+  - [ ] **Sphere's port** (live: Opus Medium `a6cd7ec0b5bc2505a`, own worktree, journal in it; ABI 50 reserved only if
+    the C++ grows). Record, settings and program are on its branch. Reuse what Extruded Spectrum built: the wallpaper
+    binding in `native_record_identity`, `GENERIC_MODE_HELD`, `GENERIC_MODE_OVERFLOW`, the L cache and P references
+    where keys match. Same gate (handbook 3a) and proof economy. Lead's L ruling: coverage (variant a, live edits),
+    variants b and c, turned1, controls ulp and drop on the coverage run; then P with turned1, then the route, then
+    the lead's T and C.
+    - [ ] P covers: Sphere's frames with the core's `clear_depth` entries against Python's `glClear` frames (shadow on,
+      with and without Soft Shadow); its overlay composite at `fade="none"` against Python's `overlay=1.0` frames
+      (Sphere fades each fragment before blending); culling and the front-face selector on each backend's winding,
+      with the flipped winding as negative control (Sphere is their first consumer); wallpaper mip levels 0 to 4
+      against `glGenerateTextureMipmap` at even and odd sizes (QRhi's Vulkan blit differs on odd levels, D17 G), the
+      reflection inside rule (a) of D12 on the frames that read them (lod 1.8 to 3.6, `sv.py:664`).
+    - [ ] The glow and shafts composite paths at `fade="none"` have never been drawn on hardware; prove them at their
+      first consumer.
+    - [ ] Sphere's three outtake overlay draws run every frame with every fragment discarded unless the record u32
+      that skips an entry (Extruded Bubble's box) is used: cost only; if the lead drops that box, record Sphere's cost.
+  - [ ] Recorded lows of the ABI 49 depth-clear entry, fixed at the next C++ change to these files: a null
+    `depthClearTarget` sets no reason; the clear's barrier shares the load prime's skip and count; a clear-only swap
+    rebuilds the whole target.
 - [ ] Spectrum and Spline Curve long-take residuals (ACCEPTED by the operator, 17 Nov, with Bubble; non-blocking).
-  Rerun 21 Nov after the scene-fade fix (R-242) on all four 60 s takes, both variants, display placement: full
-  replays with the Python references drawn and cached (`D:\Temp\Scratch\SRPSS\fast_proof\references\`), every
-  one of 5,313 shown frames judged a run, halves 0-2645 / 2645-5291, 620-800 s a take for both variants. Module ABI 28
-  (1843914e8); Spectrum's nightsolong take and the probes ran on ABI 29 after main's merge, and every probe
-  reproduces the ABI 28 run's native hash at each failing input. The cold start passes on every take and variant
-  (R-242's class is gone from the long takes). Neither mode is retuned and no D12 bound is changed. Evidence:
-  `native_core/longclip_recheck/20261121_<mode>_<take>_display_fix_rerun/` (report with both paths' frame hashes,
-  the long-term reference of the guide's section 6; `classify_<run>/`: every pixel past its allowance at each
-  failing input, with crops). Bubble variant b's four 60 s takes pass after the fix (0 failed frames each; first
-  half scatter 55-62, groups 2, ties 2-4; second half scatter 9-12, ties 0; Bubble's own Python frames identical to
-  the pre-fix run, native changed only at inputs 0-27; `fast_proof/20261121_rule_a_fix_rerun_60s_<take>/`).
-  - [ ] Spline Curve (`devcurve`): steady and deterministic failures only (nightsolong variant a fails exactly 17
-    Nov's seven steady inputs). Failed frames (first half / second half; worst ties per half):
-    - ragdoll: a 1 (2570 / none; ties 10 / 9); b 1 (2460 / none; 11 / 10).
-    - human_heavy1: a 1 (none / 3376; 10 / 9); b 4 (1176, 1394, 2495 / 4646; 11 / 10).
-    - anything_mixed2: a 3 (643, 810 / 5091; 9 / 9); b 2 (2384 / 5015; 11 / 11).
-    - nightsolong: a 7 (728, 829 / 2991, 3170, 3385, 3446, 4042; 10 / 9); b 4 (205 / 3174, 5088, 5204; 10 / 12).
-    Two classes; scatter 0 and flips 0 everywhere. (A) "11-12 ties", variant b only (9 frames): 8-10 two-level
-    pixels on the translucency mask at the curve's anti-aliased edges (3x3 reference range 30-208), each isolated,
-    plus 1-3 one-level opaque pixels; the count is one or two over the bound of 10, the placement never fails.
-    (B) "ties neither isolated nor on a content edge", both variants (14 frames: 12 of a, 2 of b): a touching pair
-    of one-level pixels in the curve's bright core (mostly one channel at 255), the stray one's 3x3 range 10-31,
-    under the edge contrast of 32; at 728 the pair is two-level and on the mask (range 11-13). Not proved: the
-    source of each (candidates: the line raster's coverage rounding for A, the core colour's float path for B).
-    Next: compare the uniforms and the per-fragment colour of one A and one B frame Python against native; fix at
-    the owner; if either proves a D12 class, the bound is a lead decision with the measured worst stated (A: 12
-    ties; B: a touching pair at range 10).
-    - Fixed at the source by the card quad (ABI 32, merged 21 Nov): failed frames 23 -> 6, class A gone. The 6 left
-      (class B, one-level touching pairs, also seen in Python against itself) are backlog: human_heavy1 a 2358, 4200;
-      nightsolong a 941, 4194, b 4836; anything_mixed2 a 2151.
-  - Tool gaps found (fix with or before this box): no Vulkan path in the owner replay (no rule (b) or Vulkan hashes);
-    output only at the end of a run (a killed run loses everything); about 3 GB per run; 28 min per one-variant run.
-- [ ] Bubble GPU optimisation (Opus Medium agent ae6c6e5974266bad5, 21 Nov; the live Display 1 baseline is the lead's)
-  (operator, 17 Nov: Bubble about 50 % GPU at 4K and Extruded Bubble
-  about 55 %, on a stale build; "all guarded gains are valuable"). Every candidate passes
-  `Docs/Guides/Native_Parity_And_Timing_Proof.md` for what it touches (its change-type table).
-  - [ ] Baseline in the operator's case first: Bubble fullscreen (expanded) at 4K on Display 1, where Python OpenGL
-    reaches about 50 % of a 4090 for 2D vector work, and Extruded Bubble about 55 %. Use live runs on Python OpenGL
-    and native Vulkan with `--app-arg=--gpu-pass-timing`, and record `nvidia-smi` utilisation and clocks with the
-    figures. The card-sized cost measured at the port is not this case.
-  - [ ] Measure per-pass GPU time at 4K on both backends first. The port's figures put nearly all the cost in the main
-    `bubble` pass (about 3 ms at full 4K area; native OpenGL about 5 % slower than Python).
-  - [ ] Measure with decoration off, representative decoration on, and high-density, high-glow decoration on, at the
-    canonical card and at extreme wide, tall and expanded sizes. Include R-170's density growth: a larger card draws
-    up to 72 live heroes (110 with draining trails), and the hero loops run per fragment. Confirm that decoration off
-    really skips the ambient target's draws.
+  Neither mode is retuned and no D12 bound is changed. Evidence and the long-term reference:
+  `native_core/longclip_recheck/20261121_<mode>_<take>_display_fix_rerun/`, references cached in
+  `D:\Temp\Scratch\SRPSS\fast_proof\references\`.
+  - [ ] Spline Curve (`devcurve`) backlog: 6 failed frames of class B (one-level touching pairs in the curve's bright
+    core, also seen in Python against itself): human_heavy1 a 2358, 4200; nightsolong a 941, 4194, b 4836;
+    anything_mixed2 a 2151. Compare the uniforms and per-fragment colour of one frame Python against native and fix at
+    the owner; if it proves a D12 class, the bound is a lead decision with the measured worst stated (a touching pair
+    at range 10).
+  - [ ] Tool gaps of the owner replay (fix with or before this box, if still true): no Vulkan path (no rule (b) or
+    Vulkan hashes); output only at the end of a run (a killed run loses everything); about 3 GB and 28 min per
+    one-variant run.
+- [ ] Bubble GPU optimisation (operator, 17 Nov: Bubble about 50 % GPU at 4K and Extruded Bubble about 55 %; "all
+  guarded gains are valuable"). Every candidate passes `Docs/Guides/Native_Parity_And_Timing_Proof.md` for what it
+  touches (its change-type table). After the wake loop's reject (-22 % OpenGL, -21 % Vulkan on the expanded 4K bubble
+  pass), the largest stages are the wake (0.90 ms OpenGL, 0.66 Vulkan) and, on Vulkan, the ghost (0.66); the ghost
+  loop has no candidate that pays (`bubble_cost_matrix.py` keeps the three).
+  - [ ] Baseline in the operator's case first: Bubble fullscreen (expanded) at 4K on Display 1, live runs on native
+    OpenGL and native Vulkan with `--app-arg=--gpu-pass-timing`, with `nvidia-smi` utilisation and clocks recorded.
+    The card-sized cost measured at the port is not this case.
+  - [ ] Measure per-pass GPU time at 4K on both backends, with decoration off, representative decoration on, and
+    high-density, high-glow decoration on, at the canonical card and at extreme wide, tall and expanded sizes.
+    Include R-170's density growth (up to 72 live heroes, 110 with draining trails; the hero loops run per fragment).
+    Confirm that decoration off really skips the ambient target's draws.
   - [ ] Byte-identical candidates first. Anything that cannot hold byte identity goes to the operator as tier 2.
   - [ ] Optimise only a measured offender. If no material cost is found, close the item without redesigning Bubble.
-  - Built (Opus Medium agent abbcd68ea9219da70, 21 Nov): the wake loop's per-bubble reject (c8d1ea916), hash-identical
-    on all four 60 s takes on both APIs, -22 % OpenGL and -21 % Vulkan for the expanded 4K bubble pass. The ghost loop
-    has no candidate that pays after it (5ba190a5f keeps the three in `bubble_cost_matrix.py`). The pass's largest
-    stages are now the wake (0.90 ms OpenGL, 0.66 Vulkan) and, on Vulkan, the ghost (0.66).
-  - [ ] Extruded Bubble gets the same treatment after N5.6, with its own three-clip before-state.
+  - [ ] Extruded Bubble gets the same treatment, with its own three-clip before-state.
 
 **N5, background track (one High slot; transitions grouped by what they share; needs are in the matrix,
 section 2)**
 
-Slots (lead, 12 Nov): N5.2a, the first group on the shared fullscreen pass, goes to Opus High, and so does each group
-whose primitive is ported with it (N4.c, N4.g, N4.i, N4.j, N4.l). After that, a group whose primitive is already
-native goes to Opus Medium, under the same parity proof and audit as the modes track.
+The background family (presenter, backdrop, all 28 transitions, N5.2a to N5.2h) is native on both APIs and its Python
+route is deleted; the N5.2d, N5.2f and N5.2g designs are in git history and the R-252 / R-253 entries. Standing rules
+from them: indirect draw needs no cull fallback (core Vulkan 1.0 and OpenGL 4.0; the core refuses with its reason if a
+device lacks it); D5.2 stands, so the core's output reaches the window as a texture and Qt's composite of the kept
+surface is the architecture's fixed share (about 0.030 ms at 4K, owner `composite.cpp`), named on each cost row, not
+removed.
 
-- [ ] N5.2f Disintegrate, Volumetric Dissolve (N4.c).
-  Reading (agent, 22 Nov; both implementations and programs, `rendering/quick/scene3d/population.py`, the N3.3 harness's
-  `population` scene in `native/core/python/compute_passes`, `mode_content.cpp`'s pass, storage and indirect admission):
-  - Shared. Linear easing; each ends on the photographs (progress 0 the old, 1 the new; Python draws the effect between,
-    though Disintegrate's grains are gone by 0.97 and Volumetric is exact after 0.93), so `eased_show(progress)`. Samples
-    are the request's (`scene3d_request_samples`; 0 draws straight into Quick's framebuffer, the core's one-sample target
-    copied exactly, as N5.2c). The grid is of the viewport's device pixels (`disintegrate_grid` / `volumetric_grid`: the
-    grain or particle size grows until the cells fit 600,000 / 400,000; 4K at size 2 gives 960 x 540 = 518,400 grains),
-    so `scene_pixels`. No depth, no bloom, motion or trails; no Python conversion (checklist 16) is needed.
-  - The population (N4.c): three compute dispatches a frame over every member (`population_count_source(hooks)`: 256 a
-    group, a shared count; `POPULATION_SCAN_SOURCE`: one group of 1,024, the offsets and the command (vertices, live
-    count, 0, 0); `population_scatter_source(hooks)`: each live member's id and `vec4` state at its slot, in id order),
-    then one `glDrawArraysIndirect` strip of 4 a live member (`populationIds` / `populationStates[gl_InstanceID]`,
-    readonly std430 at 6 and 7). Five buffers at 3-7 (counts and offsets 4 a group, command 16, ids 4 and states 16 a
-    member: 10.4 MB at 518,400). The hooks read the transition's frame block (binding 15); the dispatches also read
-    `PopulationDispatch` (`uPopulation`, `uGroups`, `uVertices`) at 16: two blocks in count and scatter, one in scan.
-  - Disintegrate: `intact` (item quad, `uOldTex`/`uNewTex`, the old picture before a cell's release and the new after;
-    blocks `DisintegrateIntact` + `DisintegrateFrame`: `uGrid` uvec2, `uDirection`, `uFrameSize` (logical), `uProgress`,
-    `uSeed` uint, `uWind`), replace; then the population `grains` (`DISINTEGRATE_HOOKS`), its draw `grains` (`uOldTex`;
-    one block `DisintegrateGrains`: `uMatrix`, `uItemSize`, `uGrid`: it reads no frame block), blended colour add one /
-    one_minus_src_alpha, alpha add zero / one (`blend_scope`: the alpha kept).
-  - Volumetric Dissolve: two photo environments, the new picture's (`uNewCopy`, unit 2, `textureLod` 1-5) and the old
-    one's (`uOldCopy`, unit 3, lod 3.5 and 3) (`PhotoEnvironment` roles destination and source); `backdrop` (item quad,
-    `uOldTex`, `uNewTex`, `uNewCopy`, `uOldCopy`; blocks `VolumetricBackdrop` + `VolumetricFrame`: `uGrid`, `uDirection`,
-    `uFrameSize`, `uProgress`, `uSeed`, `uDepth`, `uMist`, `uRadial`), replace; the population `particles`
-    (`VOLUMETRIC_HOOKS`); its draw `particles` (`uOldTex`, `uOldCopy`; blocks `VolumetricParticles` (`uMatrix`,
-    `uItemSize`) + `VolumetricFrame`, its vertex recomputing the particle from its id), blended as Disintegrate's.
-  - What the core has: compute entries with storage buffers sized by a setting, groups by a setting, the "draw" trigger
-    (the one a still admits, ABI 37), readonly vertex-stage storage from a compute-written buffer, an indirect draw from
-    a storage buffer (`drawIndirect`, refused with its reason where QRhi lacks `DrawIndirect`), two environment steps
-    (`kMaxEnvironmentStages`, "Python's two roles"), uint and uvec2 settings. The N3.3 harness already draws the product's
-    own population texts (count, scan, scatter, indirect, all five bound read_write) and checks them against its direct
-    draw (`population` / `population_direct`, `compute_pass_check.py`; not rerun here). What it lacks: a second block a pass (count, scatter, intact, backdrop, the particles' draw), taken as data with
-    N5.2e's `native_one_block`; and any way for Python to read QRhi's `DrawIndirect` / `DrawIndirectMulti` answers
-    (`computeDeviceFacts` has neither), which N4.c's runtime query and cull path need.
-  Design (agent, 22 Nov):
-  - Frame blocks as data (`native_one_block`, as N5.2e): the native packs of intact, backdrop and the particles' draw
-    merge the frame block into the pass block; the count and scatter packs merge it into `PopulationDispatch` (a compute
-    stage is a one-stage tuple); the scan pack is the product's text verbatim. The grains' draw takes its text as is.
-  - `NativeScenePopulation` (`native_scene.py`): its name, its hooks, the transition's frame block and its draw pass's
-    name; a renderer's `native_scene_populations()` lists them for the bake (`tools/regen_qrc.py --shaders`:
-    `<transition>_<population>_count.comp.qsb` and `_scatter.comp.qsb`; one shared `scene3d_population_scan.comp.qsb`
-    beside the motion posts; `native_transition_renderer`'s shipped check counts them). `scene_program` expands one into
-    the five `StorageBuffer`s (`<pop>_counts`, `_offsets`, `_command` with `indirect`, `_ids`, `_states`, each sized by a
-    setting), the three `ComputePass`es (trigger "draw", groups `(<pop>_groups, 1, 1)` and `(1, 1, 1)`, all five bound
-    read_write as the harness: qsb reflects every declared block), placed after the environment steps and before the
-    passes (the hooks read no draw; no run of passes on the scene target is split), and its draw pass's `PassGeometry`
-    (`indirect=<pop>_command`, `draw_count=1`, `storage=(("PopulationIds", ids), ("PopulationStates", states))`, strip).
-    `scene_program` also returns the buffers for `mode.program(..., buffers=)`.
-  - Values, one owner: a `population_values(name, population, vertices)` helper beside `CompactedPopulation`'s
-    `_DISPATCH_BLOCK` (`uPopulation`, `uGroups`, `uVertices`, the group count and the three byte sizes) that the
-    renderers' `scene_values` add, from the same grid as Python's `render`.
-  - Volumetric's second environment: `NativeScene.source_environment` and the sampler kind `"source_environment"`, an
-    `EnvironmentStep` of the old slot (`environment_size` of the source's pixels), sampled linear with linear mips.
-  - N4.c's open boxes (Opus High, with the port): ABI 41 (one small core change, reserved for this track) adds
-    `draw_indirect` and `draw_indirect_multi` to `computeDeviceFacts` and a harness control that hides `DrawIndirect`
-    (as `hideDrawParameters`), so the port reads and records each backend's answer and the cull path is proved on this
-    machine; the cull path is data: the draw drawn with `instances=uPopulation` and a vertex text whose id is
-    `srpssInstanceIndex`, evaluating `populationActive` / `populationState` itself (a dead member collapsed off-screen),
-    no compute entries, chosen by Python from the fact. Live order is id order in both forms, so the pixels are equal.
-  - Traps to check first: the compute-to-indirect and compute-to-vertex-storage barriers (QRhi derives them; NVIDIA hid
-    a missing one before), so the route check runs Vulkan with synchronization validation; the scan's 1,024 invocations
-    against `max_threads_per_thread_group` (Vulkan guarantees 128; refuse with the reason, never clamp); `firstInstance`
-    stays 0 (the scan writes it).
-  - Proof (proof guide section 3): row order first (checklist 17); rule (a) on the single-sampled forms (the grains and
-    particles are small moving quads, so start from `N52C_RULE_A` and measure, the piece-edge class only if measured), rule
-    (b) on every form, through the route check's N52F variants (each default; Disintegrate grain 2 at 4K (the grown
-    size), wind 0.5 and 2, a diagonal, 4x; Volumetric center out, mist 0 and 1, depth 0 and 1, size 2, 4x), several image
-    pairs, full canonical durations, both dprs; the cull form equal to the indirect one; N4.c's harness at one million
-    sprites, indirect against cull, same pixels, cost; `--cost` at 1440p and 4K on both backends; one native Vulkan
-    hitch session; registration last.
-  - [ ] The hitch rows under a game (22 Nov): attributed by agent ac3072f8bea57441b for Disintegrate (trace
-    `.artifacts/evidence/performance/preflip_pack/20261122_n52f_native_vulkan_session_2160p_idle`, probes
-    `.artifacts/evidence/native_core/n5_2f/20261122_hitch_attribution/`): the GUI thread stalls at the process's FIRST
-    run; `transition()` costs 47-58 ms then 9-13 ms in the first ticks (second run 24-27 + 4-5 ms): the lazy import of
-    the transition's renderer module and its shader text build, then another import at the first scene frame; under the
-    game's CPU load past 33 ms. Fix (not N5.2f-scoped): warm the next transition's module import and text build
-    gradually ahead of its run (warm-up rule; audit low L6, N3.6), then retake the rows under the same running load,
-    copying each per-row session folder out between runs. Volumetric Dissolve's 182.6 ms gap: trace lost, retake it.
-    Dispatched 27 Nov (Opus Medium, agent id: see "Live agents"). 27 Nov report: root cause, gradual
-    `afterRendering` units and off-screen proof on `6caceaa1b` (evidence `native_core/n5_2f/20261127_hitch_warm_units/`).
-    Sent back: every figure so far, including the 22 Nov attribution, was compile-inclusive (`PYTHONDONTWRITEBYTECODE=1`
-    in the Claude shells; proof guide, "Bytecode during timing runs"). Remeasure with bytecode cached, and split the
-    first unit (about 34 ms with compile) until each unit is at most 8 ms on the GUI thread. Merged 27 Nov
-    (`003b86fbe`, R-252): units at most 7.3 ms with bytecode cached; first run after the warm-up imports and builds
-    nothing (7.4 / 8.0 ms); evidence `native_core/n5_2f/20261127_hitch_warm_units_split/`. Only the lead's rows remain.
-    - [x] Root cause first, on the product path: show the first-run `transition()` cost split (module import, shader
-      text build, first scene frame import) on a hidden host, with a negative control (a pre-warmed module removes
-      that share).
-    - [x] Fix at the owner, wherever it lives (the transition controller, the renderer registry, the native
-      background, the prewarm owner): the next likely transition's module import and shader text build are warmed
-      **gradually**: one bounded unit per spaced, already-rendered frame (piggybacked on frames the window renders
-      anyway, spaced like S11's >= 0.2 s), next-likely transition first; never at startup, never in a burst, no new
-      timers, threads, polling or forced frames; a run still prepares whatever is left. An image change resolves its
-      transition only ~14 ms before its first frame, so the warm-up must not depend on that lead time. Guard test with
-      a control seen failing on the old code (the first run's `transition()` pays the import).
-    - [x] Agent: prove the fix off-screen first: on a hidden host, the first run's `transition()` after the warm-up
-      pays no import or text build, and the warm-up units land one per spaced rendered frame (their per-frame cost
-      recorded). Then stop and report "ready for the rows" with the commit.
-    - Lead rows, 27-28 Nov (native Vulkan, 3840 x 2160 on Display 1, bytecode cached, one priming pass): both pass,
-      no gap over 33 ms. Disintegrate max 14.65 ms (first 12.25), Volumetric Dissolve max 13.66 ms (first 13.66), render
-      1.2-1.5 ms median, 0 % late. Measured under the operator's own running load (GPU 61-83 %, 10.5 GB in use;
-      CPU 12-22 %). Baselines `tools/baselines/preflip/20261127_n52f_warm_units*.json`, traces in
-      `.artifacts/evidence/performance/preflip_pack/20261127_20261127_n52f_warm_units*`. Side defect fixed on the way:
-      `--per-row` wrote every row to one size-and-state folder, so a later row overwrote the earlier row's trace.
-    - [ ] Side (N5.2f agent, 27 Nov): other scene transitions (Crumble, Glass Shatter, Exploding Tiles and others) still
-      build their shader texts at import, so their first warm unit may exceed 8 ms. Measure each module's import with
-      bytecode cached; split any over 8 ms into `WARM_PIECES` like Disintegrate's. Also measured: the native
-      `mode.texture` copy costs 7-13 ms per run; attribute it before N5.2h (route cost, not general optimisation).
-  - No cull fallback (lead, 22 Nov): indirect draw is core Vulkan 1.0 and OpenGL 4.0, and Python's population already
-    draws with `glDrawArraysIndirect`, so no supported card lacks it; the core refuses with its reason if one ever does
-    (ABI 41's facts record the answer). N4.c's one-million-sprite cost check runs on the indirect form only.
-- [ ] N5.2g Edge Bloom, Capillary Bloom (N4.g); their fields are the first transition preparation run as an async
-  job (D9, consumer class a).
-  Reading (agent ac3072f8bea57441b, 22 Nov; `implementations/edge_bloom.py`, `capillary_bloom.py`, their `gl_programs`
-  programs, `scene3d/edge_field.py`, `scene3d/propagation_field.py`, `native_background.py`, `job_service.h/.cpp`,
-  `mode_content.h/.cpp` advanceTextures, `compute_passes.h`, `transitions/controller.py`, D9):
-  - Both are one 2D fragment over the item quad (`item_quad_program`, as Liquid Lens: a `NativeFragmentPass`, no scene
-    target), with `uv = (vUv.x, 1 - vUv.y)`, plus per-run fields sampled linear. Python draws the photo itself at
-    progress 0 and from `EDGE_BLOOM_SETTLED` 0.97 / `CAPILLARY_SETTLE[1]` 0.94.
-  - Edge Bloom: two edge fields (new picture, old picture), each built from its lent photo at `edge_field_size` (768
-    on the longer side, the render's aspect): luma (16 linear taps of the photo, r16f), blur twice (r16f), edges (r16f
-    strength, rgba32f seeds), jump flood (`edge_field_jumps`: 11 dispatches at 768, uJump per dispatch, rgba32f
-    ping-pong), resolve (rgba16f field, sampled linear): 16 dispatches a field, one block `EdgeFieldDispatch` each. The
-    glow colours are CPU (`photo_accent_colour` of each picture's rgba8, once per run). Thresholds from `detail`.
-  - Capillary Bloom: one propagation field, photo-independent (seed, count, fibres, aspect) at `propagation_size` (256
-    on the longer side): seed (cost + arrival, r32f; two blocks: `PropagationDispatch` and the consumer's
-    `PropagationCost`, so `native_one_block`), 192 relax dispatches (two programs alternating over the same two
-    images; after the even count the newest is the "arrival" texture), extent (one group of 256, a 1 x 1 r32f).
-    The fragment samples arrival linear (r32f: the ABI 33 linear-filter fact) and the extent by `texelFetch`, and
-    takes its front gradient from `dFdx` / `-dFdy`.
-  - What the core lacks: (1) 192 + 4 dispatches exceed `kMaxModePasses` (48) as program entries; (2) a still admits only
-    the "draw" trigger, so program entries would rebuild the fields every drawn frame; (3) the job service runs uploads
-    only (`UploadJob`, `RhiUploadBackend::upload`); (4) no Python edge tells the layer that textures committed (only
-    `on_textures_lost`); (5) mode textures are RGBA8 / RGBA16F / RGBA32F, no R32F.
-  Design (agent, 22 Nov; ABI 43, written by no one yet, see the stop note below):
-  - Fields are item textures made from a recipe, not program entries: `mode.field(name, recipe, packs, input=<item
-    texture>, pixels=<the input's rgba8 or None>, deadline_ms)`. A recipe is plain data Python builds from the field
-    owners' own texts and values: images ({name, format r16f/r32f/rgba16f/rgba32f, size}), a flat list of dispatches
-    ({pack index, block bytes packed by Python's own `Scene3DBlockLayout`, checked against the reflected size, groups,
-    bindings by shader name to an image with its access or to the input photo as a linear clamped sampler}) and the
-    outputs (image -> item texture name). A flat list needs no repeat or per-dispatch scoping: the 192 relax dispatches
-    are 192 entries over two packs, the 11 flood dispatches 11 blocks. Packs are baked by `tools/regen_qrc.py --shaders`
-    from `EDGE_FIELD_PROGRAMS` and `propagation_programs("capillary", CAPILLARY_COST_GLSL)` (`native_one_block` for the
-    seed), shipped beside the transitions' packs and counted by `native_transition_renderer`'s shipped check.
-  - One recorder, two forms (D9 point 5): `FieldRecorder` (new, QRhi-agnostic: pipelines cached per pack, images,
-    one uniform buffer of every dispatch's block at `ubufAligned` offsets uploaded once, SRBs cached per binding set,
-    each dispatch its own QRhi compute pass) runs (a) on the job QRhi as a `FieldJob` (a ticket like `UploadJob`: it
-    owns its pixels, uploads its input photo itself, waits on its fence, publishes each output's VkImage and layout),
-    or (b) in the frame on Qt's QRhi at the commit, its input the item's resident texture (OpenGL, no service, a failed
-    job, the deadline). Outputs import with `createFrom` like a job's upload and commit together with the item's other
-    textures (D9 as built point 3: the destination photo and its fields switch in one record), retire through the
-    window's list, cancel by compare-and-set, quiesce at teardown; the destruction barrier counts them.
-  - The deadline is the core's: a field job not done by `deadline_ms` after its submit is cancelled at the next record
-    and its in-frame form recorded there (the run ticks every frame, so a record follows). No Python timer.
-  - The start edge: `mode.on_textures_ready(listener)`, queued to the GUI thread through the item notifier like
-    `texturesLost`, once per commit with the names committed. The layer keeps the background's program on the old
-    picture and pauses its own effect clock until the edge naming every field of the run, then samples the run at
-    `now - (edge - run.start_ns)`. The controller is not touched: Python sets `deadline_ms` to half the run's settled
-    margin (the duration times one minus the linear time at which the easing reaches the settled value), so the shifted
-    run still reaches its settled frame before the controller ends it, and the end stays the exact new picture.
-  - Inputs: the destination's pixels are the bytes the same `_start_run` hands `mode.texture` (one shared
-    `TextureImage`, no second copy); the old picture's field needs its pixels again (one copy of the PresentationImage
-    at the run's start, Edge Bloom only; recorded as a cost). Capillary's job has no input.
-  - The drawing: each transition a `NativeFragmentPass` with extra samplers (`native_samplers(run)`: the field
-    textures by name, linear clamped) that `transition_program` binds. Checklist 16 conversion first: Edge Bloom's and
-    Capillary's fragments take `uShow` (old and new photos exactly, as Liquid Lens), and Capillary's native text
-    corrects `dFdy`'s sign under `SRPSS_NATIVE_CORE` if the harness shows the core's rows reverse it (trap to read back
-    first on both backends; `anisotropic.py` notes Vulkan's).
-  - Formats: R32F joins `ModeTextureFormat` for the imported arrival and extent; RGBA16F fields exist.
-  - Proof (proof guide section 3): the field textures read back against Python's on both backends (edge fields
-    against `edge_field_reference` where small, propagation against `propagation_reference`), then rule (a) / (b)
-    through `transition_route_check.py` variants (each default; Edge Bloom detail 0 and 1, every colour source, glow 0
-    and 1; Capillary sources at both ends of `CAPILLARY_SOURCES_RANGE`, fibres 0 and 1), several image pairs, full
-    durations, both dprs; the job form equal to the in-frame form (hashes), a deadline control (a job held past it runs
-    in-frame, same pixels); `--cost` at 1440p and 4K both backends, the run's first effect record included; the D1
-    hitch rows; registration last.
-  - Open for the lead: the two statistical bounds `transition_route_check.py` proposes (`N52G_STATISTICS`: Capillary
-    rules (a) and (b), Edge Bloom rule (b)), the reasons beside them. A run's first effect frame on a cold driver
-    shader cache compiles its pipeline on the render thread (one 39-41 ms gap a row, then clean): N3.6's warm-up
-    policy, not this box's.
-- [ ] Pre-flip reference pack (operator, 15 Nov: "measure the gain instead of just telling ourselves it is good"):
-  captured while the Python renderers are still the product, and **before N5.2h deletes them** (after that the
-  "before" side cannot be measured). One script (extending `tools/visualizer_live_check.py` and
-  `tools/overhead_baseline.py`, not a new system) runs the same matrix before and after the flip:
-  - [ ] Every Visualizer mode (its default preset) and every transition, on Display 1 at 3840 x 2160 and on Display 0's
-    size at 2560 x 1440, invisible saver, recorded music (`anything_mixed2`) over the Usu wallpaper: fps, render time
-    median/p90, swap gap, late %, hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private memory,
-    first-2-seconds frames.
+- [ ] Pre-flip reference pack (operator, 15 Nov: "measure the gain instead of just telling ourselves it is good"). The
+  Python renderers' "before" rows for the modes and the five-transition load set are stored (`Benchmarks.md`,
+  `tools/baselines/preflip/`); the Python transitions are deleted, so their rows can no longer be added. One script
+  (`tools/visualizer_live_check.py`, `tools/overhead_baseline.py`, `tools/preflip_pack.py`) runs the same matrix after
+  the flip:
+  - [ ] Every Visualizer mode (its default preset) and every transition, on Display 1 at 3840 x 2160, invisible
+    saver, recorded music (`anything_mixed2`) over the Usu wallpaper: fps, render time median/p90, swap gap, late %,
+    hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private memory, first-2-seconds frames.
   - [ ] Idle and loaded. game60 is only with the operator's yes on the day, 10 minutes at most, lead only.
-  - The 15 Nov capture is done: every mode and the five-transition load set, idle and game60, on Display 1
-    (`Benchmarks.md`, `tools/baselines/preflip/`); one size only (the saver takes its display's resolution).
-  - [ ] Stored as a named baseline (`tools/baselines/preflip/`) and summarised in `Docs/Reference/Benchmarks.md`; the
-    flip's acceptance reruns the same matrix on Vulkan and on native OpenGL and reports the gain per row.
-- [ ] N5.2h The background family switches on OpenGL (D10 point 4): presenter, backdrop and all 28 transitions
-  native in production; the native backdrop compared with the blit on the same frames; the Python presenter, the
-  Python transitions, the blit backdrop and the wrapped-texture bridge deleted in that change.
-  - **Merged to main 28 Nov** (`4cef6c095`, module `c2fb55f6` at ABI 47, on top of N5.6): fix 7 (GL warmer on an
-    unshared context, first frames 6-22 ms on every row), Vulkan hitch rows 5/5, and the OpenGL mid-run gap fixed at
-    its cause (feed commit built every story twice, R-262: after-session worst run gap 37.4 ms, from 259.9, under a
-    game load). Open below: the backdrop-vs-blit box, the reference cache, the deletion, and the proof box's
-    remaining items. Not proven: an article commit landing inside a run in the after-session.
-  - [x] Gate (operator, 22 Nov: a start below Python OpenGL is a bad place to start; general optimisation stays its own
-    phase after the flip): every transition's native OpenGL cost at or below Python's own on the same frames before the
-    switch. Known: the native OpenGL route's fixed cost (Crossfade control 0.15 ms against Python's 0.04 at 4K,
-    `n52f_cost`) puts N5.2f's native OpenGL (0.53-0.77 ms) above Python's (0.27-0.46); find that route overhead first.
-    Behaviour under modest load (a game running) is a target, never an excuse: hitch rows run and must pass under it.
-    Proof: the proof guide's section 3, "A transition port", Performance, every bullet. Binding (lead, 28 Nov):
-    28 Nov report (evidence `20261128_route_cost_root_cause/`, before-table `20261128_n52h_cost_before_all/`):
-    Crossfade on the same frames, Python 0.061 / native 0.104 ms at 4K (0.030 / 0.053 at 1440p). Named shares: the
-    surface's full-triangle clearing draw (0.020 ms at 4K; `mode_content.cpp` `recordPasses`; fixed on OpenGL by the
-    pass's own clear in `b483770bc`, Vulkan keeps it per rule B); the composite pass, Qt drawing the kept native
-    surface into the window (0.030 ms at 4K; `composite.cpp`; open, below); the old cost round timed Python as a bare
-    draw (fixed in `6e754c85d`: `python_product_frame_gpu` against `qrhi_frame_gpu`). CPU per frame is half Python's;
-    `mode.texture` is a per-run copy (2.35 / 4.45 ms), below Python's first run frame (25-33 ms). Ruled out: per-frame
-    sync, readback, resource or pipeline work, and a bridge copy. Fragment transitions sit about 0.047 ms above Python
-    at 4K (the same two shares); scene transitions 0.06-0.15 ms at plain settings, up to about 0.9 ms with 4x motion
-    blur and trails (`crumble_both_4x`, `glass_shatter_both_4x`).
-    - [x] Root cause first, on the product route, off-screen (hidden host, 3840 x 2160 and 2560 x 1440): split
-      Crossfade's native OpenGL frame cost against Python's on the same frames into GPU (timestamps around each
-      pass) and CPU (submit, state, uniform upload, sync). Name each share over 0.02 ms with its owner. Candidates to
-      prove or rule out: an extra pass, clear or copy on the native route (including the wrapped-texture bridge),
-      a sync or readback, per-frame resource or pipeline work, and the native `mode.texture` copy measured at
-      7-13 ms per run (N5.2f agent, 27 Nov: attribute whether it is per run or per frame and where it lands). Each
-      named share gets a negative control (remove it, the share goes).
-    - [x] Successor, after the build: `--cost` on both APIs with Crossfade's clear check passing (same pixels with and
-      without the draw, clears counted by route, the draw's time back with `surface_clear_draw`), the route check's
-      pixels unchanged, and the Vulkan figures not worse.
-    - [x] Scene-target clears (28 Nov, `5025acb09` built, harness fix `613e82d58`; evidence `<N5.2h worktree>/.artifacts/
-      evidence/native_core/n5_2h/20261128_n52h_cost_built_5025*`, `20261128_n52h_route_built_5025/`): OpenGL scene
-      targets clear by their pass where measured cheaper; multisampled R16F targets keep the draw. `--cost` and the
-      full route check (validation layers) pass on both APIs; Vulkan unchanged.
-    - [x] The scene-pass gap (the real one; lead, 28 Nov). On the built module at 4K, `crumble_both_4x` native 1.495 ms
-      against Python 0.929 (1440p 0.746 / 0.300); `crumble_plain` 0.204 / 0.146. Core record time is nearly all of
-      the native frame, so the gap is inside the core's scene passes, not the route or the composite. Time each pass
-      (GPU timestamps per pass: scene, motion-blur taps, trails, resolve, 4x) for `crumble_both_4x` and
-      `glass_shatter_both_4x` against Python's same work on the same frames; name every share over 0.02 ms with its
-      owner and a negative control; fix at the owner. Any C++ change: "ready for build".
-      28 Nov (`ff29e64ee` per-pass timing built; `d5e9371ab` fix, Python; evidence `n5_2h/20261128_n52h_scene_passes_*`,
-      `20261128_n52h_route_ghosts_first/`): share 1 named and fixed. The ghost passes split the 4x scene target into
-      two runs, each paying the multisampled resolves (0.505 ms OpenGL / 0.230 Vulkan at 4K); owner the pass order in
-      `scene_program`, now ghosts first, one run (`scene_target_runs` test with its control). `crumble_both_4x` 4K
-      OpenGL 1.383 -> 1.109, Vulkan 1.058 -> 0.844; `glass_shatter_both_4x` 1.483 -> 1.204 / 1.143 -> 0.976.
-      Open: about 0.42 ms at 4K OpenGL inside the single scene run (0.875 against about 0.45 for Python's stages,
-      an estimate from the bare-FBO stamps). Suspects: QRhi's end-of-pass resolves and the kept clearing draws on the
-      4x R16F attachments; split them with a C++ bracket ("ready for build"), and time Python's same span directly.
-      Lead's Vulkan hitch row on Display 1 after the ghosts-first order (28 Nov, `d5e9371ab` on the `ff29e64e` module,
-      primed, operator's load): Crumble and Glass Shatter pass, no gap over 33 ms, max 16.9 / 17.8 ms, first frame
-      11.4 / 13.0 ms (`tools/baselines/preflip/20261128_n52h_ghosts_first_vulkan_hitch.md`).
-    - [x] The composite pass: decided, not built (lead, 28 Nov). D5.2 stands: the core's output reaches the window as a
-      texture, never as a draw inside Qt's pass (QRhi cannot record into the window before Qt's pass, which clears it,
-      so a direct route would need an underlay or render node). The composite, Qt drawing the kept surface, is the
-      architecture's fixed share: about 0.030 ms at 4K, owner `composite.cpp`. It is not removed; box 6 names it on
-      each row. Kept on record if ever revisited: the five guards (no overwork on still repaints, no allocation or
-      per-frame toggling on demand flips, both pass variants warmed gradually, no new threads/timers/polling, no
-      flicker with per-frame readback across flips), plus the reader list in the N5.2h journal.
-    - [x] Crossfade: native 0.088 / Python 0.054 ms at 4K (1440p 0.032 / 0.027); the remaining gap equals the
-      composite's fixed share above, so it is named rather than fixed.
-      Closed 28 Nov (fourth agent; `5359b9264` velocity one RGBA16F read as .xy, `121087442` OpenGL pass clear of
-      multisampled RGBA16F, built; R-253): 4K `crumble_both_4x` OpenGL 0.717 against Python 0.923, Vulkan 0.711;
-      `glass_shatter_both_4x` 0.848 / 1.040 / 0.820. Named, not fixed: the RGBA16F velocity moves twice RG16F's bytes
-      (QRhi has no RG16F; RG16 would clamp an unbounded velocity; a packed R32 needs a packed-average resolve in C++),
-      +0.039 ms pieces and +0.022 resolve at 1440p crumble.
-    - [x] Then every transition: native OpenGL against Python OpenGL on the same frames (`--cost`, 1440p and 4K),
-      one table, each row at or below Python's or named with its own share and owner (the composite's
-      0.030 ms at 4K is named on every row). Done 28 Nov, 89 variants x 2 sizes (evidence
-      `n5_2h/20261128_n52h_box6_a/`, `_b/` with `box6.py`, `_repeat/` overriding): 70 rows at or under Python, 94 over by
-      at most the composite (0.0154 ms 1440p, 0.0297 4K; measured per pass on the two scene rows, the same full-screen
-      pass on every other row), 13 by the composite plus under 0.013 ms (noise band), one named beyond: 1440p
-      `crumble_both_4x` +0.043 (composite plus the RGBA16F share). Python's own figures swing up to 0.2 ms between runs.
-      Lead's Vulkan hitch row passed (above). Gate closed: audited and merged 28 Nov (`f12427a2e`).
-  - [ ] The switch (after the Gate merges; decompose here before dispatch). Order:
-    - [x] Caller list (28 Nov, `acd9164542fb33bfc`): `<wt>/.artifacts/evidence/native_core/n5_2h/20261128_switch_caller_list/caller_list.txt`.
-      Five callers rule out deleting in the same change as the route; lead decided each (28 Nov):
-      1. Python transition references are drawn live by `transition_route_check.py` (rule (a) `:456-485`, `--cost`
-         `:818-845`), `fullscreen_pass_check`, `background_layer_check`, `backdrop_pyramid_check`. **Cache them once
-         before deleting**: frames per check case into the proof cache (keyed like the Visualizer references), Python
-         cost figures as stored baselines under `tools/baselines/preflip/`. No frozen Python GL code is kept. The proof
-         guide section 3 gains the transition rule in the same change (side defect found by the caller list).
-      2. `release_media.py` and `onboarding_preview_foundry.py` capture only through `TransitionCapture` →
-         `QuickTransitionRenderHost`. Operator 28 Nov: "Release media transitions do not need rerenders same with
-         onboarding." Then: "The tools should still be updated for long term value, but re-rendering is a
-         waste." The two tools move to native capture before the deletion, so they never break. That is N5.8's tool
-         part, pulled forward; the Studio preview host stays in N5.8. Proof is a short capture of a few transitions
-         into scratch, compared by eye against the shipped WebP or preview. Shipped WebPs and preview assets are never
-         regenerated or committed.
-      3. The Python transition classes stay as value owners (`block_values`, `scene_values`, `native_scene`,
-         `regen_qrc.py:442-501` pack baking); only their GL draw code and `render_host.py` are deleted.
-      4. `TransitionCapture` as the generic offscreen GL context (~45 tests, ~12 tools) moves to
-         `tools/labs/render_target.py` `OffscreenRenderTarget`: mechanical, a Sonnet Medium slice.
-      5. `start_quick_backend` (`bootstrap.py:652`) loads the core on OpenGL too. A failed Vulkan start falls back to
-         native OpenGL as today's API fallback; a module that fails to load on both shows the photos through Qt's own
-         `Image` with hard cuts and no transitions, logged as an error once (degraded display, not a second renderer),
-         with a test.
-    - [ ] Production route (built `5c81280f4`, finished `88f6bd2eb`/`39e01c6f4`; backdrop vs blit `9ef7ec49d`, OpenGL
-      only so far). Lead D1 run 28 Nov on native OpenGL (wallpaper pair + recorded clip, 70 s, displays on): wallpaper
-      and transitions drawn by the core, no faults, clean exit
-      (`<a5767 wt>/.artifacts/evidence/display/d1_run/20261128_n52h_switch_gl_native/`). Side defects sent to the
-      agent: stale reveal log wording (`display_manager.py:5375`), GL `v_uv`/`vUv` varying-name warning, five
-      window-showing probes in `test_quick_backend_owner.py`, offscreen env leak into pixel wrappers, Cube Turn input
-      53-59 levels vs Python. All done by `f475358aa` (vUv triangle `mode_up.vert`, C++), built on GitHub 28 Nov
-      (module in the a5767 worktree). Pending: the D1 recheck that the warning is gone (displays off at 05:35; the
-      agent confirms it offscreen meanwhile). OpenGL's background (presenter, backdrop, all 28 transitions) goes native, as Vulkan already
-      does; one route per API, no Python fallback in the product (point 5's degraded display only). The product
-      changes per the caller list.
-      Side defect (found by N5.6, 28 Nov; product-relevant now that OpenGL is native): Qt's OpenGL backend sets
-      sampler parameters on multisampled textures and logs GL_INVALID_ENUM every frame. Find which core texture or
-      sampler pairing triggers it (a multisample texture bound through a sampler, or a QRhiSampler on a
-      `QRhiTexture::sampleCount > 1`), fix it in the core (C++), and test that a validation-on OpenGL frame logs
-      no GL errors.
-      State 28 Nov: `e06691e3e` and `aab60aa9e` (marking each multisampled bind at record time, built as `163d41b8`)
-      left the count unchanged: `eb_4x` 5, `eb_band_4x` 5, `tiles_4x` 1, all on frame 0. Advisor's diagnosis (Opus High,
-      read-only; it had no Qt source on hand, so the Qt internals below are unverified). QRhi's GL backend writes sampler
-      state at execute time, in `bindCombinedSampler` during `endFrame`. Each mismatch makes five calls (MIN, MAG, WRAP_S,
-      WRAP_T, COMPARE_MODE), so each case of 5 is one mismatched bind. Record-time marking is undone by:
-      (1) a `create()` after the mark in the same frame, which resets the cache. Frame 0 allocates the scene targets
-      lazily and re-points the nearest-resolve bindings after a resize (`mode_content.cpp:6088`). This is the main
-      candidate.
-      (2) Two srbs binding the same multisampled texture with different `QRhiSampler`s, for example the capture's
-      nearest sampler and the nearest resolve's `n.sampler`. The single error in `tiles_4x` may be this.
-      Fix direction:
-      - one shared sampler (nearest, clamp, no compare) for every multisampled binding;
-      - one helper that `create()`s a multisampled texture and writes that sampler's state into its cache at once;
-      - keep the record-time marking as a backstop;
-      - a source test that no `sampleCount>1` texture is created outside the helper and no other sampler reaches a
-        `sampler2DMS` binding.
-      To name the exact call, use `SynchronousLogging` in the repro's `QOpenGLDebugLogger`. In the callback, read
-      `GL_TEXTURE_BINDING_2D_MULTISAMPLE`, `GL_ACTIVE_TEXTURE` and `GL_CURRENT_PROGRAM`, and match the texture name against
-      the core textures' `nativeTexture().object`. Check the Qt claims against the SDK's `qrhigles2.cpp` first.
-      Result (`ad3b55fdd7e2d3dcd`, 28 Nov): the advisor was wrong. A synchronous debug-logger probe on `163d41b8` showed
-      one error per multisampled texture at creation, not at bind. Qt's `QGles2Texture::create()` always sets
-      `GL_TEXTURE_MIN_FILTER` after allocating, and that is invalid on a multisampled texture. The `eb_4x` case has five
-      such scene targets and `tiles_4x` has one. Fix `158531ad9`: a `createTexture` helper in `gl_sampler_state.cpp`
-      allocates the multisampled storage itself and hands it to Qt through `createFrom` (Qt owns and frees it). Both
-      creates in `scene_targets.cpp` use it, and a source test plus negative control cover it. The admission test's
-      wording is fixed in `123cf29d0`. The Waveform "first 4x frame" watch is likely the same cause. Built as `f9d4399e`;
-      lead verified 28 Nov: gl_errors PASS (no errors), 52 tests pass in the module, scene-target and post-stage files.
-      Verify: `post_stage_check.py --apis opengl --rounds gl_errors` and
-      `tests/test_native_core_module.py::test_a_validation_on_opengl_frame_logs_no_gl_errors`.
-    - Landed (28 Nov, re-checked by `abbf419e5f1bcc35e`): the backdrop against the blit, OpenGL `9ef7ec49d`/`76c67a072`
-      and Vulkan `cd2923700` (bound `LEVEL_RULE_AB` = rules (a)+(b) worst figures; controls: rule (a) alone fails,
-      the other progress's frame 127 levels against 2); the reference cache `a7c321e82`; media tools' native capture
-      `e1dcbc83a`; `TransitionCapture` → `OffscreenRenderTarget` `90aea5034`; the deletion `3b9938b5b`/`e7cafe96b`,
-      guard `tests/test_python_route_deleted.py`. The checks' record-mode-only imports stay (tools for recording new
-      cache cases on a pre-deletion checkout).
-    - [ ] Proof: the route check and `--cost` on both APIs, a Display 1 run on native OpenGL (wallpaper folder +
-      recorded clip), the hitch rows for the five-transition load set on both APIs, and the isolated suite at the
-      milestone. Audit: Opus Medium, High if the deletion touches core lifetime.
-      Proof run 28 Nov (Sonnet, module `f9d4399e`, the `ad3b55fd` line merged; evidence
-      `<proof wt>/.artifacts/evidence/native_core/n5_2h/20261128_n52h_proof_route2/` and `..._proof_cost/`):
-      - Route check, both APIs, validation on: PASS (`N52A VERDICT PASS`). `--cost` both APIs: PASS (opengl, vulkan).
-      - Hitch rows: NOT RUN. `preflip_pack.py` rows are Display 1 only (`display 1 is not present (present: [0])`, 28 of
-        28 skipped, nothing stored); they wait for Display 1 with the D1 run, on both APIs.
-      - Isolated suite (`run_chunked.py --isolated`, 1213 files, 24 failed). Against the Gate merge `f12427a2e` the same
-        24 files give 9 red already (so predating the switch, recorded, not fixed): `test_foundry_nav_and_eb_postport_20261119`
-        (a plan heading it reads is gone), `test_qtquick_family_product_actions` (`core.mc` import),
-        `test_qtquick_visualizer_custom_geometry_regressions` (`_Unit.screen_index`), `test_settings_input_foreground`
-        (palette colours), `test_shader_derivatives` (`waveform_ribbon` unbound), `test_test_suite_durability`
-        (two literals, `test_achievement_pulse_ring_surface_ownership.py:260`, `test_native_scene_transitions.py:529`),
-        `test_visualizer_prepared_reveal` (`_Uniforms._locations`), `tests/unit/test_policy_compliance.py` (a raw
-        `threading.Thread`, `packet_mailbox.py:472`), and `test_vulkan_shader_readiness`'s disintegrate bake.
-        Switch-caused and fixed, a commit each: the four tests that read the deleted retained background node
-        (`b106bfd42`), the scene orientation test's `capture.textures` (`OffscreenRenderTarget` has none),
-        the slide test that drew the deleted renderer, the tooling inventory rows for `native_transition_capture.py` and
-        `transition_references.py`, and `test_quick_exit_routes` (its negative control demanded a 0xC0000005 at exit that
-        the switch's tree no longer produces; window and host counts stay the control, cause of the vanished crash
-        unattributed).
-        Switch-caused and NOT fixed (each needs a retarget, not an edit): (1) the card-material pixel tests,
-        `test_achievement_pulse_ring_backdrop_fidelity`, `test_card_surface_panels`, `test_hidden_scene_retirement`,
-        `test_surface_material_style`, `test_surface_opacity_adjust`, `test_visualizer_card_clip_contract` (38 tests):
-        `tools/surface_material_capture.py`'s `MaterialScene` draws through `_HiddenQuickScene` (a QRenderControl GL
-        texture), which has no native core, so `SurfaceBackdropOwner` raises "the surface backdrop needs the native core";
-        it needs the hidden native host like `NativeTransitionCapture` (N5.8's tool part). (2) `test_qtquick_runtime`
-        (2 tests): `tools/qtquick_render_node_smoke.py` asserts the Python render node's telemetry (GL initialised,
-        image uploads, transition samples) and calls `BackgroundRenderItem.setProofProgress`, both deleted; the
-        lifecycle half should be kept on the native layer's own evidence. (3) `test_vulkan_shader_readiness` (3 tests):
-        the population and propagation composers' only resolved call sites were the deleted transitions' GL code, so
-        discovery no longer evaluates them; it needs to read their native-pack call sites (`native_scene.py`).
-      - Milestone isolated suite on main 29 Nov (`d3f55187b` line: N5.6, the switch, Neon Lake pre-port and the HUD
-        pass merged): 1227 files, 1215 pass, 1 load-sensitive (`test_visualizer_engine_paced`, passes alone), **11 red**
-        (down from 24). Box: "Milestone reds of 29 Nov" below.
-- [ ] Operator's 28 Nov 23:40 Vulkan run: what the native PERF HUD pass found (all merged 29 Nov: HUD feed, native-aware
-  cadence tool with labelled gaps over 1 s, one-sync presentation R-265, EB drift serial across a reset R-266, orbit
-  save and camera reset prepare their settings write on a COMPUTE worker (about 70 of 131-136 ms off the GUI, unmeasured
-  in the product), feed rows on their way out build nothing R-267). Evidence
-  `.artifacts/evidence/performance/perf_hud_native/20261128_operator_2340/`. Open:
+  - [ ] The flip's acceptance reruns the matrix on Vulkan and on native OpenGL and reports the gain per row in
+    `Docs/Reference/Benchmarks.md`.
+- [ ] N5.2h The background family on OpenGL (D10 point 4; route cost at its owner): native in production, the Python
+  route deleted. Left:
+  - [~] The GL `v_uv`/`vUv` varying-name warning is gone on a Display 1 run (fixed in the core; confirmed only
+    off-screen). Recheck at the Display 1 session.
+  - [ ] Hitch rows for the five-transition load set on both APIs on Display 1 (`preflip_pack.py` rows are Display 1
+    only).
+  - [ ] Not proven: an article commit landing inside a transition run in an after-session (R-262's class). Watch.
+  - [ ] Side defect ("Milestone reds of 29 Nov"): Waveform Ribbon's layer-L declaration leaves at least 31 delivered
+    settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds it in
+    `UNPROVEN_HERE`. Classify every delivered setting and draw every declared pass, then remove it from the set.
+- [ ] Operator's 28 Nov 23:40 Vulkan run (evidence `.artifacts/evidence/performance/perf_hud_native/20261128_operator_2340/`).
+  Open:
   - [ ] First Waveform Ribbon activation on Vulkan held the render thread 3.9 s building its program and pipelines
-    (`mode_content.cpp` `ModeContent::build`), plus 166-261 ms of GUI work (the Python `waveform_resources` decoding three
-    1254² floor PNGs and the slope map). Belongs to N3.6's pipeline cache and gradual warm-up (the qqpc_vulkan cache is
-    never written); the Python decode part may move to a warm unit earlier. Not dispatched before N3.6.
+    (`mode_content.cpp` `ModeContent::build`), plus 166-261 ms of GUI work (the Python `waveform_resources` decoding
+    three 1254² floor PNGs and the slope map). Belongs to N3.6's gradual warm-up (Order step 6, with the 3D swap fade);
+    the Python decode may move to a warm unit earlier. Related: a transition's first effect frame on a cold driver
+    shader cache compiles its pipeline on the render thread (one 39-41 ms gap a row, then clean), the same warm-up
+    policy.
 
 - [ ] N5.9 True glass over the Visualizer (D7 point 7; D8 plus 5, a plus, not parity: after the flip, section 1
   Order step 10): the Visualizer layer and the backdrop are both native; `Docs/Architecture/Card_Surface_Materials.md` section 2 invariant 6 amended for the native
