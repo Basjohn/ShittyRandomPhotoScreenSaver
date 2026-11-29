@@ -1416,8 +1416,9 @@ the feature (D3D11 is not stated).
       surrounds now fails the run.
     - [ ] Vulkan stills: still one display (Display 0 only) on 29 Nov; open for the first Display 1 session.
     - Merged 29 Nov (`c06a2ff2c`); checkpoint audit 13 found both merges safe (`Docs/Future_Work/Checkpoint_Audits_Nov21.md`).
-      [ ] F1 and F3: Opus Medium fix agent, GPU-free tests (shaft level never written, read as NaN × 0; Neon's resources kept after
-      leaving the mode). [ ] F2: the lead's A/B of the Python GL basin cost (`c06a2ff2c^1` against `c06a2ff2c`), once no
+      [x] F3 fixed and merged 29 Nov: a resources mode change removes the previous mode's meshes and textures. F1 is not a
+      defect: the core clears a skipped pass's target when its run opens (`mode_content.cpp:8218-8222`). The Vulkan smoke
+      (Neon to Extruded Bubble to Waveform, 40 s) shows 2001 draws and 2001 swaps, both switches done, no faults. [ ] F2: the lead's A/B of the Python GL basin cost (`c06a2ff2c^1` against `c06a2ff2c`), once no
       agent holds the GPU.
       Side defect found by the F1/F3 agent and fixed with F3 (`733152b4d`): `native_route.py` `_textures_lost`
       (line 1416 before the fix) sent the last resources mode's textures again on any lost edge, so after Neon to Extruded
