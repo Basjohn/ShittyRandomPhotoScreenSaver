@@ -46,16 +46,19 @@ float sceneHeightfieldCurveWire(vec2 uv,float height,float cells,float pixels) {
     float contourDistance=contourWidth>1e-4 ? abs(fract(contour-0.5)-0.5)/contourWidth : 1e5;
     return 1.0-smoothstep(0.0,pixels,min(min(distance.x,distance.y),min(diagonalDistance,contourDistance)));
 }
-float sceneHeightfieldWaterCurves(vec2 uv,float height,float cells,float pixels) {
-    // Two continuous, coherent families on the displaced surface. The lake
-    // does not inherit the terrain's diagonal drafting pattern.
-    vec2 coordinates=(uv+vec2(0.055*sin(uv.y*5.0+height*3.0),
-                             0.025*sin(uv.x*7.0-height*2.0)))*vec2(cells*0.4,cells*0.9);
-    vec2 widths=max(fwidth(coordinates),vec2(1e-5));
+// Two continuous, coherent families on the displaced surface. The lake
+// does not inherit the terrain's diagonal drafting pattern.
+vec2 sceneHeightfieldWaterCurveCoordinates(vec2 uv,float height,float cells) {
+    return (uv+vec2(0.055*sin(uv.y*5.0+height*3.0),
+                    0.025*sin(uv.x*7.0-height*2.0)))*vec2(cells*0.4,cells*0.9);
+}
+float sceneHeightfieldWaterContour(float height,float cells) { return height*cells*0.6; }
+// The water's curves at their coordinates and contour (the two functions above), with their screen widths (fwidth)
+// taken by the caller in uniform control flow, before any lane can leave (R-210).
+float sceneHeightfieldWaterCurves(vec2 coordinates,float contour,vec2 coordinateWidths,float width,float pixels) {
+    vec2 widths=max(coordinateWidths,vec2(1e-5));
     vec2 distance=abs(fract(coordinates-0.5)-0.5)/widths;
     vec2 curves=1.0-smoothstep(vec2(0.0),vec2(pixels),distance);
-    float contour=height*cells*0.6;
-    float width=fwidth(contour);
     float contourDistance=width>1e-4 ? abs(fract(contour-0.5)-0.5)/width : 1e5;
     return max(max(curves.x*0.14,curves.y),1.0-smoothstep(0.0,pixels,contourDistance));
 }

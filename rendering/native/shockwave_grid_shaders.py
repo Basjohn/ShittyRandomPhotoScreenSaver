@@ -107,8 +107,10 @@ _VARIANT_LINE = re.compile(r"^[ \t]*int[ \t]+(uPass|uMarks|uDepthOnly|uSkyPass)[
 
 
 def _constants(text: str, constants: dict[str, int]) -> str:
-    """The text with the flipped members out of its block and ``constants`` defined after the version line. A
-    member the stage still reads without its constant fails its bake (an undeclared name)."""
+    """The text with the flipped members out of its block and ``constants`` declared after the version line, each a
+    ``const int`` (not a ``#define``: a branch on a constant is uniform control flow, so the derivatives a pass takes
+    under its own constant stay legal, R-210, and the compiler folds it as it did the macro). A member the stage
+    still reads without its constant fails its bake (an undeclared name)."""
     from rendering.native.shockwave_grid_values import VARIANT_MEMBERS
 
     if not text.startswith(_VERSION):
@@ -116,7 +118,7 @@ def _constants(text: str, constants: dict[str, int]) -> str:
     if set(constants) - VARIANT_MEMBERS:
         raise ValueError(f"only the flipped members are constants: {sorted(set(constants) - VARIANT_MEMBERS)}")
     text = _VARIANT_LINE.sub("", text)
-    lines = [f"#define {member} {int(value)}" for member, value in sorted(constants.items())]
+    lines = [f"const int {member} = {int(value)};" for member, value in sorted(constants.items())]
     return _VERSION + "".join(line + "\n" for line in lines) + text[len(_VERSION):]
 
 

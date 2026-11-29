@@ -13,7 +13,8 @@ import pytest
 
 
 def _defines(text: str) -> dict[str, str]:
-    return dict(re.findall(r"^#define (\w+) (\w+)$", text, re.M))
+    """The renamed members (``#define``) and the pass constants (``const int``, uniform control flow for R-210)."""
+    return dict(re.findall(r"^#define (\w+) (\w+)$", text, re.M) + re.findall(r"^const int (\w+) = (\w+);$", text, re.M))
 
 
 def _stages():

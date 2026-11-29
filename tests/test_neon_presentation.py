@@ -46,7 +46,7 @@ def test_actual_shoreline_glsl_rejects_off_editor_land_but_preserves_authored_sh
         (.5, 1.01, .04, .018), (.5, .5, 0., 0.),
     )]
     try:
-        values = probe.run("vec4 a=arg(0); FragColor=vec4(basinShoreLight(a.xy,a.z,a.w));",
+        values = probe.run("vec4 a=arg(0); FragColor=vec4(basinShoreLight(a.xy,a.z,a.w,fwidth(a.w)));",
                            samples, declarations=HEIGHTFIELD_GLSL + _GRID_GLSL + _SHORELINE_GLSL)[:, 0]
         assert min(values[:4]) > 1.0
         assert max(values[4:]) == 0.0

@@ -475,8 +475,15 @@ vec3 basinSurface(vec2 uv, out float crest, out float energy, out float curved) 
 """
 
 _BODY_VISIBILITY = f"""
-vec4 basinVisibleBody(vec3 eye,vec3 ray,out vec3 hitPoint) {{
-    vec4 body=basinCelestial(eye,ray,hitPoint);
+// What a sky radiance query along one ray differentiates (the Sun's cut phase, the star lattices), its widths taken
+// by the caller in uniform control flow, before any lane can leave (R-210), and passed in.
+struct BasinSkyWidths {{ float stripe; BasinStarWidths stars; }};
+BasinSkyWidths basinSkyWidths(vec3 eye,vec3 worldRay) {{
+    return BasinSkyWidths(fwidth(basinCelestialStripePhase(eye,worldRay)),
+                          basinStarWidths(worldRay/max(length(worldRay),1e-8)));
+}}
+vec4 basinVisibleBody(vec3 eye,vec3 ray,float stripeWidth,out vec3 hitPoint) {{
+    vec4 body=basinCelestial(eye,ray,stripeWidth,hitPoint);
     if (body.a>0.0) {{
         vec2 uv=vec2(hitPoint.x/(2.0*uHalfWidth)+0.5,-hitPoint.z/SHOCKWAVE_DEPTH);
         if (basinOutside(uv)<1e-6) {{
@@ -487,11 +494,11 @@ vec4 basinVisibleBody(vec3 eye,vec3 ray,out vec3 hitPoint) {{
     }}
     return body;
 }}
-vec3 basinVisibleSkyRadiance(vec3 eye,vec3 ray) {{
+vec3 basinVisibleSkyRadiance(vec3 eye,vec3 ray,BasinSkyWidths widths) {{
     vec3 hitPoint;
-    vec4 body=basinVisibleBody(eye,ray,hitPoint);
+    vec4 body=basinVisibleBody(eye,ray,widths.stripe,hitPoint);
     float starVisibility=1.0-basinCelestialSkyMask(eye,ray);
-    return basinCompositeSkyBody(basinSkyBackground(eye,ray,starVisibility,0),body);
+    return basinCompositeSkyBody(basinSkyBackground(eye,ray,starVisibility,0,widths.stars),body);
 }}
 """
 
@@ -541,13 +548,14 @@ void main() {
 )
 
 _SHORELINE_GLSL = _SHORE_HEIGHT_GLSL + """
-float basinShoreLight(vec2 uv, float base, float curved) {
+// curvedPerPixel: fwidth(curved), the caller's, taken in uniform control flow (R-210).
+float basinShoreLight(vec2 uv, float base, float curved, float curvedPerPixel) {
     // Only the authored grid draws a shore line. The positive rolling land
     // outside it can cross the visual shore band without containing water.
     // Water within the cubic's reach draws its share of the line too: the smoothed contour crosses the
     // square water cells' edges, and stopping at them broke the line into dashes.
     if ((sceneHeightfieldWater(base) && curved<=0.0) || basinOutside(uv)>1e-6) return 0.0;
-    float distance=abs(curved-BASIN_SHORE_HEIGHT)/max(fwidth(curved),0.0001);
+    float distance=abs(curved-BASIN_SHORE_HEIGHT)/max(curvedPerPixel,0.0001);
     return (1.0-smoothstep(0.45,1.15,distance))
            +0.12*exp(-pow(distance/2.8,2.0));
 }
@@ -697,6 +705,106 @@ float basinWaterGlint(vec3 world,float depthPerPixel,float ripple,float screenPe
 void main() {
     float detailFade=basinDetailFade(vUv);
     float distanceFade=basinDistanceFade(vUv);
+    // Every derivative the pass takes, taken here: in uniform control flow, before any lane can leave (R-210; Vulkan
+    // ends a discarded lane, so a derivative after it reads a lane that is gone). Each is of the very operand the code
+    // below reads where it used to take it, under the same uniform gates; the widths are passed on. The marks and the
+    // depth prepass take none.
+    float landContour=vWorld.z/LAND_CONTOUR_SPACING;
+    float landContourPerPixel=0.0;
+    vec2 uvPerPixel=vec2(0.0);
+    float curvedBase=vCurvedBase;
+    float curvedPerPixel=0.0;
+    float depthPerPixel=0.0;
+    float screenPerPixel=0.0;
+    vec2 rippleSlope=vec2(0.0);
+    float rippleHeight=0.0;
+    vec3 worldArea=vec3(0.0);
+    float rippleField=0.0, rippleChange=0.0;
+    float reactA=0.0, reactB=0.0, reactWidthA=0.0, reactWidthB=0.0;
+    vec2 waveCoordinates=vec2(0.0), waveCoordinateWidths=vec2(0.0);
+    float waveContour=0.0, waveContourWidth=0.0, sheenPerPixel=0.0, ringPerPixel=0.0;
+    float glassWeight=(uWireDisplay&4)!=0 ? uGlass.x*uGlassTint.a : 0.0;
+    float roughness=clamp(uGlass.y,0.045,0.5);
+    BasinStarWidths noStars=BasinStarWidths(vec2(0.0),vec2(0.0),vec2(0.0));
+    BasinSkyWidths reflectedWidths=BasinSkyWidths(0.0,noStars);
+    BasinSkyWidths roughWidths[4]=BasinSkyWidths[4](reflectedWidths,reflectedWidths,reflectedWidths,reflectedWidths);
+    BasinSkyWidths mirrorWidths=reflectedWidths;
+    if (uDepthOnly==0 && uMarks==0) {
+        landContourPerPixel=fwidth(landContour);
+        uvPerPixel=fwidth(vUv);
+        // The shore's cubic contour, sampled per fragment where it can matter: interpolated from the vertices it
+        // was linear across each mesh triangle, so the contour kinked at every triangle and its width (fwidth)
+        // jumped between them, beading the shoreline into a chain of arcs. Deep water and high land keep the
+        // vertex value (no shore within reach), so only the shore band pays for the cubic.
+        if (vCurvedBase>0.0 && vCurvedBase<0.2 && basinOutside(vUv)<1e-6) {
+            // A cell-wide box over the cubic: its contour on painted (square-celled) water still kinked once per
+            // cell into scallops; averaged over half-cell offsets it runs as one smooth curve.
+            float halfCell=0.5/(float(uTerrainSize-1)*uTerrainGrid.z);
+            curvedBase=0.25*(basinCurve(vUv+vec2(halfCell,halfCell))+basinCurve(vUv+vec2(-halfCell,halfCell))
+                             +basinCurve(vUv+vec2(halfCell,-halfCell))+basinCurve(vUv-vec2(halfCell)));
+        }
+        curvedPerPixel=fwidth(curvedBase);
+        depthPerPixel=fwidth(vWorld.z);
+        vec3 viewHere=basinViewPoint(vWorld);
+        screenPerPixel=fwidth(viewHere.y/min(viewHere.z*uTan.y,-1e-4));
+        rippleHeight=basinRipple(vWorld.xz,max(fwidth(vWorld.x),depthPerPixel),rippleSlope);
+        worldArea=cross(dFdx(vWorld),dFdy(vWorld));
+        if (uWaterLines.x>0.0) {
+            // Shining water's ripple network (below).
+            vec2 wp=vWorld.xz*0.75;
+            rippleField=sin(wp.x*7.0+wp.y*11.0+uTime*0.12)+sin(-wp.x*9.0+wp.y*13.0-uTime*0.1)
+                        +0.7*sin(wp.x*3.0-wp.y*17.0+uTime*0.08+vWorld.y*8.0);
+            rippleChange=fwidth(rippleField);
+            // The water's curves, sheen and shore rings (below).
+            vec2 curveUv=vUv+vec2(0.0,uScroll/SHOCKWAVE_DEPTH);
+            waveCoordinates=sceneHeightfieldWaterCurveCoordinates(curveUv,vWorld.y,uCurveCells);
+            waveContour=sceneHeightfieldWaterContour(vWorld.y,uCurveCells);
+            waveCoordinateWidths=fwidth(waveCoordinates);
+            waveContourWidth=fwidth(waveContour);
+            sheenPerPixel=fwidth((vWorld.z+0.25*uScroll)*26.0+0.35*sin(vWorld.x*5.0)+vWorld.y*9.0);
+            float bankUv=sceneHeightfieldBankDistance(uTerrain,uTerrainSize,basinGrid(vUv))/uTerrainGrid.z;
+            ringPerPixel=fwidth(bankUv*36.0-uTime*0.06);
+        }
+        if (uWaterReact>0.0 && uWaterLines.x>0.0) {
+            // Water Reaction's two crossing ripple families (below).
+            vec2 rq=vWorld.xz*2.2;
+            // Each family is warped by two slow fields, so the cells are irregular (caustic light), not a ruled grid.
+            reactA=sin(rq.x*4.1+rq.y*6.3+0.16*uTime+1.1*sin(rq.y*2.3-rq.x*1.3+0.07*uTime)
+                       +0.45*sin(rq.x*5.3+rq.y*3.7-0.05*uTime));
+            reactB=sin(-rq.x*4.7+rq.y*5.6-0.13*uTime+1.1*sin(rq.y*2.1+rq.x*1.6-0.05*uTime)
+                       +0.45*sin(-rq.x*4.9+rq.y*4.1+0.06*uTime));
+            reactWidthA=fwidth(reactA);
+            reactWidthB=fwidth(reactB);
+        }
+        // The rays the surface pass reads the sky along (the glass's environment, the water's mirror): the code
+        // below draws them again from the same values.
+        if (uPass==1 && (glassWeight>0.0 || uWaterShine>0.0)) {
+            vec3 n=basinSurfaceNormal(glassWeight>0.0 ? vSurfaceNormal : worldArea);
+            vec3 view=normalize(uEye-vWorld);
+            n=faceforward(n,-view,n);
+            if (glassWeight>0.0) {
+                vec3 reflected=reflect(-view,n);
+                reflectedWidths=basinSkyWidths(vWorld,reflected);
+                if (roughness>0.12) {
+                    vec3 tangent=normalize(cross(reflected,abs(reflected.y)<0.9 ? vec3(0.0,1.0,0.0) : vec3(1.0,0.0,0.0)));
+                    vec3 bitangent=cross(reflected,tangent);
+                    roughWidths[0]=basinSkyWidths(vWorld,normalize(reflected+tangent*roughness));
+                    roughWidths[1]=basinSkyWidths(vWorld,normalize(reflected-tangent*roughness));
+                    roughWidths[2]=basinSkyWidths(vWorld,normalize(reflected+bitangent*roughness));
+                    roughWidths[3]=basinSkyWidths(vWorld,normalize(reflected-bitangent*roughness));
+                }
+            }
+            if (uWaterShine>0.0) {
+                vec2 rp=vWorld.xz*vec2(9.0,13.0)+vec2(uTime*0.06,-uTime*0.045);
+                vec3 ripple=vec3(sin(rp.x)+0.5*sin(rp.y*1.7),0.0,cos(rp.y)+0.5*cos(rp.x*1.3));
+                vec3 calm=normalize(mix(vec3(0.0,1.0,0.0),n,0.08));
+                vec3 wn=normalize(calm+0.04*uWaterDetail*ripple+vec3(-rippleSlope.x,0.0,-rippleSlope.y)*mix(8.0,18.0,smoothstep(0.15,0.4,uWaterDetail))*uWaterDetail);
+                vec3 mirror=reflect(-view,wn);
+                mirror.y=abs(mirror.y);
+                mirrorWidths=basinSkyWidths(vWorld,mirror);
+            }
+        }
+    }
     if (distanceFade<0.001) discard;
     if (uDepthOnly==1) {
         // Sky has already been drawn. Erase its premultiplied radiance by
@@ -764,40 +872,14 @@ void main() {
         Emission=sceneEmission(palette*gain*alpha*uGlow);
         return;
     }
-    // The shore's cubic contour, sampled per fragment where it can matter: interpolated from the vertices it
-    // was linear across each mesh triangle, so the contour kinked at every triangle and its width (fwidth)
-    // jumped between them, beading the shoreline into a chain of arcs. Deep water and high land keep the
-    // vertex value (no shore within reach), so only the shore band pays for the cubic.
-    float curvedBase=vCurvedBase;
-    if (vCurvedBase>0.0 && vCurvedBase<0.2 && basinOutside(vUv)<1e-6) {
-        // A cell-wide box over the cubic: its contour on painted (square-celled) water still kinked once per
-        // cell into scallops; averaged over half-cell offsets it runs as one smooth curve.
-        float halfCell=0.5/(float(uTerrainSize-1)*uTerrainGrid.z);
-        curvedBase=0.25*(basinCurve(vUv+vec2(halfCell,halfCell))+basinCurve(vUv+vec2(-halfCell,halfCell))
-                         +basinCurve(vUv+vec2(halfCell,-halfCell))+basinCurve(vUv-vec2(halfCell)));
-    }
-    // The land lines' measures and their derivatives, in uniform control flow.
-    float landContour=vWorld.z/LAND_CONTOUR_SPACING;
-    float landContourPerPixel=fwidth(landContour);
+    // The shore's cubic contour (curvedBase), the land lines' measures and every width are taken above.
     vec3 landLineGlow=vec3(0.0);
-    // Derivatives for the edge glow and glint, taken here in uniform control flow.
-    vec2 uvPerPixel=fwidth(vUv);
-    float curvedPerPixel=fwidth(curvedBase);
-    float depthPerPixel=fwidth(vWorld.z);
-    vec3 viewHere=basinViewPoint(vWorld);
-    float screenPerPixel=fwidth(viewHere.y/min(viewHere.z*uTan.y,-1e-4));
-    vec2 rippleSlope;
-    float rippleHeight=basinRipple(vWorld.xz,max(fwidth(vWorld.x),depthPerPixel),rippleSlope);
     // Shining water's lines: a network of interfering ripples drawn as thin lines (the lake reads as water,
     // not a ruled grid), brightening with the music's crests and spectrum energy.
     // Broad enough to draw as lines across the lake rather than crowd into a fade.
     // Its own slow clock only: carried along by Scroll it marched across the lake (busy, not gentle).
     float rippleDistance=0.0, rippleClarity=0.0;
     if (uWaterLines.x>0.0) {
-        vec2 wp=vWorld.xz*0.75;
-        float rippleField=sin(wp.x*7.0+wp.y*11.0+uTime*0.12)+sin(-wp.x*9.0+wp.y*13.0-uTime*0.1)
-                          +0.7*sin(wp.x*3.0-wp.y*17.0+uTime*0.08+vWorld.y*8.0);
-        float rippleChange=fwidth(rippleField);
         rippleDistance=abs(rippleField)/max(rippleChange,1e-5);
         // Where the lines would crowd closer than a few pixels they fade out instead of sparkling.
         rippleClarity=1.0-smoothstep(0.9,1.8,rippleChange);
@@ -805,14 +887,13 @@ void main() {
     float shore=smoothstep(0.0,0.055,base);
     // The shoreline at its authored strength; Water Lines scales it where it is composed (after any clamp).
     float shoreLight=0.0;
-    if (uWaterLines.y>0.0) shoreLight=basinShoreLight(vUv,base,curvedBase);
+    if (uWaterLines.y>0.0) shoreLight=basinShoreLight(vUv,base,curvedBase,curvedPerPixel);
     // Only water and its wet fringe draw lines here (the land's mesh wires are retired).
     float line=0.0;
     float crest = clamp(vCrest,0.0,2.5);
     vec3 palette = mix(uLineColor.rgb,uCrestColor.rgb,clamp((water ? crest*0.6 :
                       0.45+0.35*sin(vWorld.x*3.0+vWorld.z*2.0)+base*0.25),0.0,1.0));
-    float glassWeight=(uWireDisplay&4)!=0 ? uGlass.x*uGlassTint.a : 0.0;
-    vec3 n = basinSurfaceNormal(glassWeight>0.0 ? vSurfaceNormal : cross(dFdx(vWorld),dFdy(vWorld)));
+    vec3 n = basinSurfaceNormal(glassWeight>0.0 ? vSurfaceNormal : worldArea);
     float light = 0.3 + 0.7*abs(dot(n,normalize(vec3(-0.4,1.0,0.5))));
     vec3 waterFill=uWaterColor.rgb*(0.60+0.10*light);
     vec3 landFill=uTerrainFillColor.rgb+palette*(0.025+0.055*light);
@@ -829,13 +910,9 @@ void main() {
     // The whole net (its thin cores and the soft light either side) is the water's face lines' pattern: Water Lines
     // fades it and skips it at 0, leaving only the lake's flat lift below.
     if (uWaterReact>0.0 && uWaterLines.x>0.0) {
-        vec2 rq=vWorld.xz*2.2;
-        // Each family is warped by two slow fields, so the cells are irregular (caustic light), not a ruled grid.
-        float fa=sin(rq.x*4.1+rq.y*6.3+0.16*uTime+1.1*sin(rq.y*2.3-rq.x*1.3+0.07*uTime)
-                     +0.45*sin(rq.x*5.3+rq.y*3.7-0.05*uTime));
-        float fb=sin(-rq.x*4.7+rq.y*5.6-0.13*uTime+1.1*sin(rq.y*2.1+rq.x*1.6-0.05*uTime)
-                     +0.45*sin(-rq.x*4.9+rq.y*4.1+0.06*uTime));
-        float wa=max(fwidth(fa),1e-5), wb=max(fwidth(fb),1e-5);
+        // The two families and their widths are taken above.
+        float fa=reactA, fb=reactB;
+        float wa=max(reactWidthA,1e-5), wb=max(reactWidthB,1e-5);
         float width=(0.8+1.2*uWaterReact)*uEdgePx;
         float la=(1.0-smoothstep(0.0,width,abs(fa)/wa))*(1.0-smoothstep(0.35,0.7,wa))*uWaterLines.x;
         float lb=(1.0-smoothstep(0.0,width,abs(fb)/wb))*(1.0-smoothstep(0.35,0.7,wb))*uWaterLines.x;
@@ -849,12 +926,12 @@ void main() {
         reactColour=mix(reactColour,vec3(1.0),0.45*la*lb);
     }
     if (waterCoverage>0.0 && uWaterLines.x>0.0) {
-        vec2 curveUv=vUv+vec2(0.0,uScroll/SHOCKWAVE_DEPTH);
-        float waveWire=sceneHeightfieldWaterCurves(curveUv,vWorld.y,uCurveCells,uEdgePx);
+        float waveWire=sceneHeightfieldWaterCurves(waveCoordinates,waveContour,waveCoordinateWidths,waveContourWidth,
+                                                   uEdgePx);
         // The fine sheen lines drift with Scroll at a quarter of its pace: hairlines a few pixels apart moving a
         // pixel a frame read as shimmer noise over the whole lake rather than flowing water.
         float ripple=(vWorld.z+0.25*uScroll)*26.0+0.35*sin(vWorld.x*5.0)+vWorld.y*9.0;
-        float distance=abs(fract(ripple-0.5)-0.5)/max(fwidth(ripple),1e-5);
+        float distance=abs(fract(ripple-0.5)-0.5)/max(sheenPerPixel,1e-5);
         float sheen=1.0-smoothstep(0.0,0.65*uEdgePx,distance);
         // A shining surface shows its water, not a ruled grid: the resting curves fade, crests stay whole.
         // A passing crest lights its curves gently (they used to flash at over half strength, the lake's busiest motion).
@@ -867,9 +944,9 @@ void main() {
         // fading over open water; drawn as the network's lines, so they glow with it.
         float bankUv=sceneHeightfieldBankDistance(uTerrain,uTerrainSize,basinGrid(vUv))/uTerrainGrid.z;
         float ringPhase=bankUv*36.0-uTime*0.06;
-        float ringPx=abs(fract(ringPhase)-0.5)/max(fwidth(ringPhase),1e-5);
+        float ringPx=abs(fract(ringPhase)-0.5)/max(ringPerPixel,1e-5);
         float rings=(1.0-smoothstep(0.0,1.1*uEdgePx,ringPx))*exp(-bankUv/0.06)
-                    *(1.0-smoothstep(0.12,0.22,fwidth(ringPhase)))*min(3.0*uWaterDetail,1.4)*(0.8+1.6*uWaterReact)
+                    *(1.0-smoothstep(0.12,0.22,ringPerPixel))*min(3.0*uWaterDetail,1.4)*(0.8+1.6*uWaterReact)
                     *(water ? smoothstep(0.004,0.02,bankUv) : 0.0);
         network=max(network,rings);
         curveCoverage=mix(curveCoverage,clamp(network,0.0,1.0),uWaterShine);
@@ -922,17 +999,17 @@ void main() {
     // land past the authored grid takes one environment sample instead of the rough five (the terrain reaching
     // on to the horizon is most of the land on screen, distant and small, where the blur is under a pixel).
     if (glassWeight>0.0 && detailFade>0.001) {
-        float roughness=clamp(uGlass.y,0.045,0.5);
         SceneMaterial material=SceneMaterial(uGlassTint.rgb,roughness,0.0,0.5,vec3(0.0));
         vec3 reflected=reflect(-view,n);
-        vec3 environment=basinVisibleSkyRadiance(vWorld,reflected);
+        vec3 environment=basinVisibleSkyRadiance(vWorld,reflected,reflectedWidths);
         if (basinOutside(vUv)<1e-6 && roughness>0.12) {
             vec3 tangent=normalize(cross(reflected,abs(reflected.y)<0.9 ? vec3(0.0,1.0,0.0) : vec3(1.0,0.0,0.0)));
             vec3 bitangent=cross(reflected,tangent);
-            environment=(environment*2.0+basinVisibleSkyRadiance(vWorld,normalize(reflected+tangent*roughness))
-                         +basinVisibleSkyRadiance(vWorld,normalize(reflected-tangent*roughness))
-                         +basinVisibleSkyRadiance(vWorld,normalize(reflected+bitangent*roughness))
-                         +basinVisibleSkyRadiance(vWorld,normalize(reflected-bitangent*roughness)))/6.0;
+            environment=(environment*2.0
+                         +basinVisibleSkyRadiance(vWorld,normalize(reflected+tangent*roughness),roughWidths[0])
+                         +basinVisibleSkyRadiance(vWorld,normalize(reflected-tangent*roughness),roughWidths[1])
+                         +basinVisibleSkyRadiance(vWorld,normalize(reflected+bitangent*roughness),roughWidths[2])
+                         +basinVisibleSkyRadiance(vWorld,normalize(reflected-bitangent*roughness),roughWidths[3]))/6.0;
         }
         // Emissive neon sky is a lighting source: retain dark face interiors
         // while the shared Fresnel response exposes continuous grazing curves.
@@ -964,7 +1041,7 @@ void main() {
         vec3 wn=normalize(calm+0.04*uWaterDetail*ripple+vec3(-rippleSlope.x,0.0,-rippleSlope.y)*mix(8.0,18.0,smoothstep(0.15,0.4,uWaterDetail))*uWaterDetail);
         vec3 mirror=reflect(-view,wn);
         mirror.y=abs(mirror.y);                       // the mirror shows the sky above the water
-        vec3 sky=basinVisibleSkyRadiance(vWorld,mirror);
+        vec3 sky=basinVisibleSkyRadiance(vWorld,mirror,mirrorWidths);
         // The land and its glowing skyline in the mirror, as strong as Water Reflection; ripples break it up.
         if (uReflection>0.0) {
             float rim;
@@ -1233,6 +1310,26 @@ void main() {
     vec2 ndc=vec2(2.0*vUv.x-1.0,1.0-2.0*vUv.y);
     vec3 ray=normalize(basinUnview(vec3(ndc*uTan,-1.0)));
     vec3 eye=uEye;
+    // Every derivative the pass takes, taken here: in uniform control flow, before any lane can leave (R-210; Vulkan
+    // ends a discarded lane, so a derivative after it reads a lane that is gone). Each is of the very operand the
+    // pass below reads; the widths are passed on.
+    float stripeWidth=0.0, limbWidth=0.0;
+    vec2 angleGradient=vec2(0.0), sparkleWidth=vec2(0.0);
+    BasinStarWidths starWidths=BasinStarWidths(vec2(0.0),vec2(0.0),vec2(0.0));
+    if (uSkyPass==2) {
+        stripeWidth=fwidth(basinCelestialStripePhase(eye,ray));
+        vec3 centre=uBodyPosition-eye;
+        float separation=length(centre);
+        vec3 forward=centre/max(separation,1e-5);
+        float facing=dot(ray,forward);
+        float radius=uBodySize/max(separation,1e-5);
+        float normalizedAngle=length(cross(ray,forward))/max(facing*radius,1e-5);
+        limbWidth=fwidth(normalizedAngle);
+        angleGradient=vec2(dFdx(normalizedAngle),dFdy(normalizedAngle));
+    } else if (uSkyPass!=3) {
+        starWidths=basinStarWidths(ray/max(length(ray),1e-8));    // basinSkyBackground's unit ray
+        sparkleWidth=fwidth(basinStarGrid(ray));                   // the beat stars' emission, along ray itself
+    }
     if (uSkyPass==3) {
         // Only the shaft source is written here (SceneTarget.shaft_writes); at the far plane, so the
         // terrain and water already drawn leave it out where they stand in front of the light.
@@ -1250,7 +1347,7 @@ void main() {
         float cameraCoverage=basinCameraBodyCoverage(length(eye-uBodyPosition),uBodySize);
         if (cameraCoverage<=0.0001) discard;
         vec3 bodyPoint;
-        vec4 body=basinCelestial(eye,ray,bodyPoint);
+        vec4 body=basinCelestial(eye,ray,stripeWidth,bodyPoint);
         body.a*=cameraCoverage;
         vec3 centre=uBodyPosition-eye;
         float separation=length(centre);
@@ -1262,7 +1359,7 @@ void main() {
         float normalizedAngle=length(cross(ray,forward))/max(facing*radius,1e-5);
         // The silhouette is antialiased over a pixel and a half inside the limb: the sphere's own limb feather is
         // far thinner than a pixel and stepped into a staircase once the glow no longer covered it.
-        float limbPixel=max(fwidth(normalizedAngle),1e-4);
+        float limbPixel=max(limbWidth,1e-4);
         body.a*=1.0-smoothstep(1.0-1.5*limbPixel,1.0,normalizedAngle);
         // Outer corona around the sphere silhouette. The Moon also gets a very
         // small same-colour lift just inside the illuminated rim, so the glow
@@ -1287,7 +1384,7 @@ void main() {
         haloAlpha+=0.04*bodyColour.a*haloGain*wide*step(0.0,facing)*cameraCoverage;
         float rimMarks=0.0;
         if (uCelestialRimVertices!=0 && uCelestialGlow.x>0.0 && facing>0.0) {
-            rimMarks=basinCelestialRimMarks(eye,ray,normalizedAngle)*cameraCoverage;
+            rimMarks=basinCelestialRimMarks(eye,ray,normalizedAngle,angleGradient)*cameraCoverage;
             haloAlpha+=0.24*bodyColour.a*haloGain*rimMarks;
         }
         // Intensity and optional rim rewards may overlap; alpha remains a
@@ -1344,13 +1441,13 @@ void main() {
         // One celestial coverage evaluation for ordinary stars AND the
         // independent beat-star emission attachment. No duplicate ray hits.
         float starVisibility=1.0-basinCelestialSkyMask(eye,ray);
-        FragColor=basinSkyBackground(eye,ray,starVisibility,1);
+        FragColor=basinSkyBackground(eye,ray,starVisibility,1,starWidths);
         if (FragColor.a<0.0001) discard;
         // The sky's slow dark gradient into the 8-bit scene colour: one output step of dither (no contour bands).
         FragColor.rgb=max(FragColor.rgb+sceneOutputDither(ivec2(gl_FragCoord.xy)),vec3(0.0));
         // Separate small radiance buffer entry for event stars, not the entire
         // sky (which would turn on widespread bloom and flatten the scene).
-        vec3 sparkle=basinBeatStarColour()*uStarColor.a*basinBeatStarLight(eye,ray,uStarGlow,starVisibility)*0.95;
+        vec3 sparkle=basinBeatStarColour()*uStarColor.a*basinBeatStarLight(eye,ray,uStarGlow,starVisibility,sparkleWidth)*0.95;
         Emission=vec4(sparkle,dot(sparkle,vec3(0.2126,0.7152,0.0722)));
         gl_FragDepth=0.999999;
     }
