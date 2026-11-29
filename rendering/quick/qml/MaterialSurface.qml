@@ -110,6 +110,53 @@ ShaderEffect {
     // Rectangle border and the Visualizer's content clip applies to its inset), so every MaterialSurface border meets
     // the content it frames with no overlap and no seam. Guarded: a ratio of 0 would divide by zero.
     readonly property real borderPixelRatio: Math.max(0.01, targetPixelRatio)
+    // 0 on the surface itself; its opaque cover below sets 1 (the shader's discard of every pixel not fully covered).
+    readonly property real opaqueOnly: 0.0
+
+    // The opaque cover (Current_Plan.md 8.0 round 2 (b)): every frame Qt Quick redraws the whole window, so a face
+    // over the wallpaper and the dimming cost three full-area layers (the wallpaper, the dimming, this blended face),
+    // although where the face's alpha is 1 only its own colour survives. The cover is this quad again, with the same
+    // uniforms, unblended, so Qt draws it in its opaque pass, front to back, before everything beneath: it keeps exactly
+    // the pixels of alpha 1 (source-over leaves the source there) and discards the rest (the rounded corners, the
+    // anti-aliased edge, a fade below full opacity, the Normal fill before the backdrop's first build), which this
+    // surface draws as before. The depth it writes rejects what lies beneath its pixels. Pixel-identical by
+    // construction. Only a filled face: the border-only form's interior is transparent (and returns before the cover's
+    // discard).
+    ShaderEffect {
+        id: opaqueCover
+        objectName: "materialSurfaceCover"
+        anchors.fill: parent
+        visible: surface.fillSurfaceEnabled > 0.5
+        blending: false
+        readonly property var source: surface.source
+        readonly property vector2d itemSize: surface.itemSize
+        readonly property real cornerRadius: surface.cornerRadius
+        readonly property real contentInset: surface.contentInset
+        readonly property real borderWidth: surface.borderWidth
+        readonly property real opacityAdjust: surface.opacityAdjust
+        readonly property color normalColor: surface.normalColor
+        readonly property color tintColor: surface.tintColor
+        readonly property color textColor: surface.textColor
+        readonly property vector4d blurTint: surface.blurTint
+        readonly property vector4d lightNoise: surface.lightNoise
+        readonly property vector4d glassLegibility: surface.glassLegibility
+        readonly property vector4d panelLimits: surface.panelLimits
+        readonly property real panelCeiling: surface.panelCeiling
+        readonly property real fillSurfaceEnabled: surface.fillSurfaceEnabled
+        readonly property real borderSurfaceEnabled: surface.borderSurfaceEnabled
+        readonly property real borderOpacityAdjust: surface.borderOpacityAdjust
+        readonly property color borderNormalColor: surface.borderNormalColor
+        readonly property color borderTintColor: surface.borderTintColor
+        readonly property vector4d borderBlurTint: surface.borderBlurTint
+        readonly property vector4d borderLightNoise: surface.borderLightNoise
+        readonly property vector4d borderGlassLegibility: surface.borderGlassLegibility
+        readonly property vector4d srpssConventions: surface.srpssConventions
+        readonly property vector2d targetPx: surface.targetPx
+        readonly property real borderPixelRatio: surface.borderPixelRatio
+        readonly property real opaqueOnly: 1.0
+        vertexShader: surface.vertexShader
+        fragmentShader: surface.fragmentShader
+    }
 
     blending: true
     vertexShader: "shaders/surface_material.vert.qsb"
