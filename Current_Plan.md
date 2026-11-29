@@ -164,9 +164,16 @@ runs. Order by reward:
     under an opaque card; Qt's part -38 % live); identical frames on both APIs; `tools/gpu_present_trace.py`.
   - [ ] Composite discards zero texels (4bbfa34e4, C++, exact by source-over; on the 8.0 branch): built with step 6's
     C++ in one build, then native_stream_player identity and a live A/B.
-  - [ ] The present: the invisible check shows one "Blt | RedirectedBlt" a frame (a 4K read and write outside our
-    timestamps); the lead traces the visible fullscreen saver. If it blits there too, the fix is the present model at
-    the swapchain owner (checked against the core rule: not swap interval, vsync or cadence).
+  - [ ] The present: the VISIBLE fullscreen Vulkan saver presents "Blt | RedirectedBlt" 89.7/s too (30 Nov,
+    `.artifacts/evidence/performance/gpu_attribution/20261130_visible_present`; taken without music, so its GPU figures
+    don't count, the present model does); the OpenGL trace wrote nothing and is rerun with music. Research
+    (`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md`, merged 30 Nov): NVIDIA's "Vulkan/OpenGL present
+    method" Native path is the GDI copy, "Prefer layered on DXGI Swapchain" is Independent Flip; a window that never had
+    a FIFO swapchain may stay on the copy (one forum report, UNVERIFIED). Next, in its order: E4 (window styles and
+    present mode on a clean visible run, no code), E1 (the driver setting for the saver's exe only: a system setting,
+    the operator's yes first), E5 (the same scene on D3D11, diagnostic), E3 (a throwaway FIFO swapchain before Qt's,
+    the only product route if E1 wins). Every experiment keeps the live present mode and checks 89.7 swaps/s (core
+    rule: never swap interval, vsync or cadence).
   - [ ] Lever (c), the mode straight into Qt's pass: decided after step 6 merges, against `composite.h`'s reasons.
     Dimming folded into the background draw: rejected (1 LSB on Vulkan at 12 of 16 values).
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
@@ -206,7 +213,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.2 Bubble at 4K fullscreen (Opus Medium, worktree agent-a5574405d4ba1c409, the 8.0 agent; operator 30 Nov: Bubble next; C++ at ABI 52); step 6 written (f472e3a46, ABI 53, worktree agent-a6703e3e610d75385, with 8.0's composite discard merged in): the lead's GitHub build of that branch running, its checkpoint audit (Opus Medium, read-only, a00fd79c5311ea05e) in parallel, then the five swap live checks; the Vulkan digest proof (Sonnet, worktree agent-a66b012d1d3e18969; 8.7). Next cheap slot: the deep research the operator asked for 30 Nov (Sonnet). Next Opus slot: 8.3 round 2 (Neon Lake's sky map, fresh successor from the journal in the main checkout's evidence).
+- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.2 Bubble at 4K fullscreen (Opus Medium, worktree agent-a5574405d4ba1c409; C++ at ABI 52); step 6 (ABI 53, worktree agent-a6703e3e610d75385): built (run 46318047244 after the std::function fix 003e81e3e), audited (H1 a stream at rest never drains its warm-up, M1 Bubble and Devcurve fade an empty card, M2 per-build cache counters), its fresh successor (Opus Medium, same worktree) fixing those plus a warm reading in the live check and the cycle that skipped Sphere and Extruded Spectrum; then the lead rebuilds and runs the swap live checks with music; the fullscreen Visualizer card's blur and a fullscreen crossfade (operator 30 Nov side quest, temporary Opus Medium extra, own worktree). Done 30 Nov: the Vulkan digest compare (merged a1068ca28), the present research (merged), tools/worktree_prepare.py + the post-checkout hook. Next cheap slot: free. Next Opus slot: 8.3 round 2 (Neon Lake's sky map, fresh successor from the journal in the main checkout's evidence).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
