@@ -73,7 +73,7 @@ After the flip, improvements first:
    the gradual warm-up the cause side, and one route change serves both. All five 3D modes are native by then, so one
    proof covers them.
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
-   the Studio). First change after the flip that touches every profile, so it gets its own frozen build and session.
+   the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. First change after the flip that touches every profile, so it gets its own frozen build and session.
 8. **The deferred performance work**: the Vulkan path's CPU cost if step 5 left it, Bubble GPU step 3, the general
    optimisation gates, the json and per-key settings residuals step 7 does not remove.
 9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
@@ -86,7 +86,7 @@ After the flip, improvements first:
     step 12: N6 and N4's unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1
     surface field), and item 8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is
-    a large task. Then the operator decides when SMP is considered.
+    a large task, and only after step 10's L0-L7 Transactional Live Settings (1B.8, operator, 29 Nov) has landed. Then the operator decides when SMP is considered.
 
 Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High
 slot and never holds the flip; its new primitives all land before step 12. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes
@@ -267,6 +267,14 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   write that spans roots, backups and restore, and the readers of the file itself (`storage_paths.py`,
   `tools/visualizer_live_check.py`, `tools/settings_window_probe.py`, 16 tests). Measure before and after on a
   real-sized copy.
+  - [ ] Shape it for L0-L7 (operator, 29 Nov: keep the coming changes in mind, for efficiency and to avoid problems;
+    `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`). SettingsManager stays the one source of
+    truth. A write that changes nothing writes nothing and moves no revision (L0-L7's A1 asserts revisions unchanged
+    across no-change Settings cycles). One committed change set is one revision and one atomic write even when it
+    spans owner files (L0-L7's transaction stages a dependency closure under one revision guard). Change events name
+    exact canonical keys, so the planner can classify them without diffing the file. Room for the durable
+    preview/Apply/Cancel record and persisted restart requests (the Graphics Backend row) without a second store.
+    Opening Settings never rewrites defaults, presets or user-authored files. Writes coalesced on the one writer.
 - [ ] `tools/media_key_matrix_harness.py` waits for an old `[DISPLAY_WIDGET]` window-flag message whose producer
   has been removed. Replace the oracle with the current window-policy evidence and exercise a failing control.
 - [ ] Make Linux smoke GL diagnostics readable: `tools/linux_smoke_dist.py` prints only the last 800 characters of
@@ -1416,11 +1424,11 @@ follow-ups with their evidence folders).
   Full/Compact previews to this same Studio. Design: `Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md` §5.
 
 - [ ] **L0-L7 Transactional Live Settings across ALL profiles (operator, 23 Nov; after M4 and Theme Studio,
-  within the substantial post-Concrete-Rain QoL phase):** move from unconditional Settings-open display teardown
+  within the QoL round, section 1's Order step 10; operator, 29 Nov: before Melt Pool and Concrete Rain):** move from unconditional Settings-open display teardown
   to **unchanged runtime on open/close**, canonical SettingsManager-driven scoped live updates, correct
   capability-local retirement when enabling/disabling whole widget/Visualizer/provider features, and
   bounded re-admission. This is an **approved implementation task**, NOT already implemented and NOT
-  a native-core/Studio/NF/Melt-Pool/Concrete-Rain gate. **One complete technical plan:**
+  a native-core/Studio/NF gate; it does gate Melt Pool and Concrete Rain (operator, 29 Nov). **One complete technical plan:**
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,

@@ -1,7 +1,7 @@
 # Live Settings without global display teardown | cross-profile implementation plan
 
 **Status:** OPERATOR-APPROVED PLANNED WORK, **NOT IMPLEMENTED** (23 November 2026).
-**Live admission:** `Current_Plan.md`, item 1B.8 **after M4 Unified Appearance Theme and Theme Studio**, within the post-Concrete-Rain product QoL phase; does **not** block N5.8 native Studio migration, NF Vulkan flip, Melt Pool, Concrete Rain, or already admitted material/theme work. All profiles are in scope: Standard screensaver RUN/CONFIG, Dashboard, diagnostic, and **future SMP when it is separately admitted**. No SMP implementation is authorised by this item.
+**Live admission:** `Current_Plan.md`, item 1B.8 **after M4 Unified Appearance Theme and Theme Studio**, within the product QoL round and before Melt Pool and Concrete Rain (operator, 29 Nov); does **not** block N5.8 native Studio migration, NF Vulkan flip, Melt Pool, Concrete Rain, or already admitted material/theme work. All profiles are in scope: Standard screensaver RUN/CONFIG, Dashboard, diagnostic, and **future SMP when it is separately admitted**. No SMP implementation is authorised by this item.
 **Source precedence:** this *later planned policy* supersedes the future-facing "Settings must always destroy the display" assumption only **once all gates here are accepted**. Until then, `Spec.md`, `Docs/Contracts.md` and the existing `engine/engine_handlers.py` destructive Settings path remain the implemented and tested current contract. Historical incident reports are not to be edited or reinterpreted as evidence that a new design has already shipped.
 
 ## 1. Outcome, priority and non-negotiables
