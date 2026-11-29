@@ -97,16 +97,23 @@ def test_a_window_the_core_did_not_host_gets_no_route(monkeypatch):
         bootstrap._owner.unhosted_windows.discard(refused)
 
 
-def _not_drawn_natively() -> str:
-    """A registered mode the route does not draw (derived from both owners, never named here)."""
+def _not_drawn_natively(monkeypatch) -> str:
+    """A registered mode the route does not draw (derived from both owners, never named here). Since Sphere's port
+    (N5.3) the route draws every registered mode, so the last registered mode is withdrawn from the route for the
+    test: the stand-in for a mode without a native renderer."""
     from core.settings import visualizer_mode_registry as modes
-    from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
+    from rendering.quick.visualizer import native_route
 
-    return next(d.mode_id for d in modes.iter_all_visualizer_mode_descriptors()
-                if d.mode_id not in NATIVE_MODE_IDS)
+    registered = [d.mode_id for d in modes.iter_all_visualizer_mode_descriptors()]
+    undrawn = [mode for mode in registered if mode not in native_route.NATIVE_MODE_IDS]
+    if undrawn:
+        return undrawn[0]
+    withdrawn = registered[-1]
+    monkeypatch.setattr(native_route, "NATIVE_MODE_IDS", native_route.NATIVE_MODE_IDS - {withdrawn})
+    return withdrawn
 
 
-def test_a_mode_without_a_native_renderer_is_refused_before_anything_is_created():
+def test_a_mode_without_a_native_renderer_is_refused_before_anything_is_created(monkeypatch):
     from rendering.quick.visualizer.native_route import NativeVisualizerRoute
 
     class _NoCore:
@@ -115,7 +122,7 @@ def test_a_mode_without_a_native_renderer_is_refused_before_anything_is_created(
 
     route = NativeVisualizerRoute(_NoCore(), object())
     with pytest.raises(ValueError, match="never offered"):
-        route.bind(_identity(_not_drawn_natively()))
+        route.bind(_identity(_not_drawn_natively(monkeypatch)))
 
 
 def _offered_on_vulkan() -> frozenset[str]:
@@ -135,11 +142,12 @@ def test_vulkan_offers_exactly_the_modes_the_route_draws(monkeypatch):
 
     assert NATIVE_MODE_IDS and _offered_on_vulkan() == NATIVE_MODE_IDS
     # Control: a descriptor claiming Vulkan for a mode the route does not draw is caught.
-    claimed = next(d.mode_id for d in modes.iter_all_visualizer_mode_descriptors() if d.mode_id not in NATIVE_MODE_IDS)
+    claimed = _not_drawn_natively(monkeypatch)
+    from rendering.quick.visualizer import native_route
     monkeypatch.setattr(modes, "_ALL_DESCRIPTORS", tuple(
         dataclasses.replace(d, renderer_backends=("opengl", "vulkan")) if d.mode_id == claimed else d
         for d in modes._ALL_DESCRIPTORS))
-    assert _offered_on_vulkan() != NATIVE_MODE_IDS
+    assert _offered_on_vulkan() != native_route.NATIVE_MODE_IDS
 
 
 @pytest.mark.qt
@@ -170,7 +178,7 @@ def test_a_native_modes_update_is_the_routes_take_and_another_mode_draws_through
 
     # The mixed window: another mode's activation draws through the item's own node; the native stream retires.
     route.calls.clear()
-    item._identity = _identity(_not_drawn_natively())
+    item._identity = _identity(_not_drawn_natively(monkeypatch))
     item.update()
     assert route.calls == [("unbind", None)] and qt_updates == [item] and has_contents()
 

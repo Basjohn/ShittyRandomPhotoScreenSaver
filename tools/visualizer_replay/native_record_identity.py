@@ -644,30 +644,6 @@ class ExtrudedSpectrumPython(WaveformPython):
         return {"blocks": blocks, "uploads": uploads, "values": values, "record": record}
 
 
-@contextlib.contextmanager
-def _sphere_registered():
-    """The route draws Sphere for this run only (its port registers it on the route at its last step): its settings,
-    its program by variant, its voxel mesh and wallpaper textures by the drawn item's Mirror Cubes history, and its
-    reach past the card (Allow Overflow)."""
-    from rendering.native import extruded_spectrum_values as es_values
-    from rendering.native import sphere_program as sphere, sphere_values
-    from rendering.quick.visualizer import native_route as route
-
-    saved = (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_RESOURCES,
-             route.GENERIC_MODE_HELD, route.GENERIC_MODE_OVERFLOW, route.NATIVE_MODE_IDS)
-    route.GENERIC_MODE_SETTINGS = {**saved[0], "sphere": sphere_values.settings}
-    route.GENERIC_MODE_PROGRAM_VARIANTS = {**saved[1], "sphere": (sphere.variant_of, sphere.program)}
-    route.GENERIC_MODE_RESOURCES = {**saved[2], "sphere": sphere.resources_held}
-    route.GENERIC_MODE_HELD = {**saved[3], "sphere": es_values.Reflection}
-    route.GENERIC_MODE_OVERFLOW = {**saved[4], "sphere": sphere.overflow_frame}
-    route.NATIVE_MODE_IDS = saved[5] | {"sphere"}
-    try:
-        yield
-    finally:
-        (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_RESOURCES,
-         route.GENERIC_MODE_HELD, route.GENERIC_MODE_OVERFLOW, route.NATIVE_MODE_IDS) = saved
-
-
 def _sphere_layouts() -> dict:
     """Every draw pass's block: the one block of every pack, as the core packs it (``sphere_shaders``)."""
     from rendering.native.sphere_shaders import VERTEX_PACKS, native_block_layout
@@ -769,6 +745,7 @@ class SpherePython(WaveformPython):
             state[layer_member_name(layer, member)] = drawn[layer][member] if layer in drawn else (0.0,) * width_
         fields = {name: sns._numbers(name, kind, count, state[name]) for name, kind, count in sns.MEMBER_ENTRIES}
         fields["outtake"] = 1 if flips else 0
+        fields["drawn"] = 1                              # it drew (an undrawn frame returned above)
         record = sns.LAYOUT.pack(sns.SCHEMA_ID, fields)
         return {"blocks": blocks, "uploads": {}, "values": values, "record": record}
 
@@ -1130,7 +1107,8 @@ MODES: dict[str, LMode] = {
         positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW,
                     "u_window_from_target_x": _WINDOW, "u_window_from_target_y": _WINDOW,
                     "sphere_u_backdrop_map": _WINDOW},
-        ulp_field="sphere_u_rotation_phase", register=_sphere_registered,
+        ulp_field="sphere_u_rotation_phase",
+        drawn=lambda record: int(record["drawn"]) > 0,
         python=lambda d: SpherePython(d)),
 }
 
@@ -1198,12 +1176,47 @@ def es_coverage_script(clip_frames, mode: str, settings: dict) -> list:
     return _with_edits(parity.parity_script(clip_frames, mode), ES_COVERAGE_AT, edits)
 
 
+#: Sphere's coverage run's live edits, by seconds into the take (on the parity script's own inputs, Mirror Cubes on from
+#: its first input): a wallpaper change (Mirror Cubes crossfades), the hard shadow (Shadow Softness 0: no soft layer),
+#: the shadow off (the hero alone), the shadow back, the turn and tilt at one extreme and the other, then Scene Overflow
+#: off at that extreme. Shadow Softness, Drop Shadow and Scene Overflow are logical controls, so they are Settings
+#: edits (``settings``: the same-mode re-activation); the wallpaper and the view are presentation edits.
+SPHERE_COVERAGE_AT = {"wallpaper": 4.0, "hard": 7.0, "shadow_off": 10.0, "back": 13.0, "extreme": 15.0,
+                      "other_extreme": 19.0, "overflow_off": 23.0}
+
+
+def sphere_coverage_script(clip_frames, mode: str, settings: dict) -> list:
+    """The parity script (unchanged: it is in every P reference's key) with Sphere's coverage edits
+    (``SPHERE_COVERAGE_AT``). The shadow comes back with the run's own softness (``settings``, the base run's)."""
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    edits = {"wallpaper": ("reflect", 2),
+             "hard": ("settings", {"sphere_shadow_softness": 0.0}),
+             "shadow_off": ("settings", {"sphere_shadow_enabled": False}),
+             "back": ("settings", {"sphere_shadow_enabled": True,
+                                   "sphere_shadow_softness": float(settings["sphere_shadow_softness"])}),
+             "extreme": ("present", {"sphere_turn": -1.0, "sphere_tilt": 1.0}),
+             "other_extreme": ("present", {"sphere_turn": 1.0, "sphere_tilt": 0.0}),
+             "overflow_off": ("settings", {"sphere_allow_overflow": False})}
+    return _with_edits(parity.parity_script(clip_frames, mode), SPHERE_COVERAGE_AT, edits)
+
+
+def sphere_hard_shadow_script(clip_frames, mode: str, settings: dict) -> list:
+    """Sphere's third program variant for a whole take: the parity script with Shadow Softness 0 from its first input
+    (the shadow drawn without its soft layer; variant a draws every layer, variant b the hero alone)."""
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    return _with_edits(parity.parity_script(clip_frames, mode), {"hard": 0.0},
+                       {"hard": ("settings", {"sphere_shadow_softness": 0.0})})
+
+
 #: Runs of a mode that change its script, not its Settings (a run name of their own, never ``parity_script``: it is
 #: hashed into every P reference's key): run key -> (clip frames, mode, settings) -> script. Their Settings are the
 #: base run's (variant a).
 SCRIPTED_RUNS: dict[str, dict[str, Callable[..., list]]] = {
     "shockwave_grid": {":coverage": neon_coverage_script},
     "extruded_spectrum": {":wallpaper": wallpaper_script, ":coverage": es_coverage_script},
+    "sphere": {":coverage": sphere_coverage_script, ":hard_shadow": sphere_hard_shadow_script},
 }
 
 

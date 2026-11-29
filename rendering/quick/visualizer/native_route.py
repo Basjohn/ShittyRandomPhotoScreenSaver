@@ -696,6 +696,47 @@ GENERIC_MODE_PROGRAM_VARIANTS["extruded_spectrum"] = (_extruded_spectrum_variant
 GENERIC_MODE_RESOURCES["extruded_spectrum"] = _extruded_spectrum_resources
 GENERIC_MODE_HELD["extruded_spectrum"] = _extruded_spectrum_held
 GENERIC_MODE_OVERFLOW["extruded_spectrum"] = _extruded_spectrum_overflow
+
+
+def _sphere_settings(snapshot: Any, card: dict) -> dict:
+    from rendering.native.sphere_values import settings
+
+    return settings(snapshot, card)
+
+
+def _sphere_variant(snapshot: Any) -> tuple:
+    from rendering.native.sphere_program import variant_of
+
+    return variant_of(snapshot)
+
+
+def _sphere_program(variant: tuple) -> dict:
+    from rendering.native.sphere_program import program
+
+    return program(variant)
+
+
+def _sphere_resources(snapshot: Any, held: Any) -> tuple[Any, Callable[[Any], None]]:
+    from rendering.native.sphere_program import resources_held
+
+    return resources_held(snapshot, held)
+
+
+def _sphere_overflow(frame: Any) -> Any:
+    from rendering.native.sphere_program import overflow_frame
+
+    return overflow_frame(frame)
+
+
+#: Sphere's route entries (N5.3; registered at the port's last step, playbook checklist 18): its settings, its program
+#: by Settings variant (``sphere_program.variant_of``: the shadow's layers, the outtake draws, the front face), its
+#: voxel mesh and wallpaper textures by the drawn item's Mirror Cubes history (``resources_held`` of Extruded Spectrum's
+#: ``Reflection``), and its reach past the card (Scene Overflow, ``sphere_program.overflow_frame``).
+GENERIC_MODE_SETTINGS["sphere"] = _sphere_settings
+GENERIC_MODE_PROGRAM_VARIANTS["sphere"] = (_sphere_variant, _sphere_program)
+GENERIC_MODE_RESOURCES["sphere"] = _sphere_resources
+GENERIC_MODE_HELD["sphere"] = _extruded_spectrum_held
+GENERIC_MODE_OVERFLOW["sphere"] = _sphere_overflow
 #: The modes the native core draws (D10: a mode offers ``vulkan`` once its port passes; see
 #: ``visualizer_mode_registry`` ``renderer_backends``): Spectrum's hand-written item (N2.5) and the generic modes.
 NATIVE_MODE_IDS = frozenset({"spectrum", *GENERIC_MODE_SETTINGS})

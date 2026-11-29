@@ -28,7 +28,16 @@ UNPROVEN_HERE = frozenset({"waveform_ribbon"})
 #: Extruded Spectrum's two bar passes are each other's alternative (an opaque fill or not:
 #: ``extruded_spectrum_program.pass_names``): its coverage run (``:coverage``, its edits moved into the shipped clip,
 #: ``SHORT_ES_COVERAGE_AT``) draws both, the translucent one once its fill alpha is below 1.
-VARIANTS = {"shockwave_grid": (("a", None), ("b", None)), "extruded_spectrum": (("a", ":coverage"),)}
+#: Sphere's three programs (``sphere_program.layers``): every layer (``a``), the hero alone (``b``: the shadow off) and
+#: the hard shadow (``:hard_shadow``, Shadow Softness 0 from the first input).
+VARIANTS = {"shockwave_grid": (("a", None), ("b", None)), "extruded_spectrum": (("a", ":coverage"),),
+            "sphere": (("a", None), ("b", None), ("a", ":hard_shadow"))}
+#: Declared passes the shipped clip never reaches: Sphere's outtake draws need a departing cohort, which the clip's
+#: 5.5 s never makes (layer L on human_heavy1 draws them: N5.3's coverage evidence).
+UNREACHED_HERE = {"sphere": {"soft_out", "shadow_out", "hero_out"}}
+#: The frames a run's start re-activation hides on both sides at most (its reveal from a content fade of 0): Sphere's
+#: ``:hard_shadow`` sets Shadow Softness 0 by a Settings edit before its first input.
+REACTIVATED_FRAMES = {":hard_shadow": 8}
 AT = 100
 
 needs_module = pytest.mark.skipif(
@@ -72,7 +81,10 @@ def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode, mo
         for name in ("first", "second"):
             assert halves[name]["expected"] > 0
             assert halves[name]["judged"] == halves[name]["expected"]
-            assert halves[name]["compared"] == halves[name]["expected"]
+            # A run that re-activates its mode at its start shows nothing on both sides for the reveal's first frames.
+            hidden = REACTIVATED_FRAMES.get(run_key, 0) if name == "first" else 0
+            assert halves[name]["expected"] - hidden <= halves[name]["compared"] <= halves[name]["expected"]
+            assert halves[name]["compared"] + halves[name]["both_undrawn"] == halves[name]["expected"]
         assert report["identical"], (variant, report["mismatches"][:3])
         # Not vacuous: every level compared every drawn frame, every declared pass and stream was compared.
         coverage = report["coverage"]
@@ -86,7 +98,7 @@ def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode, mo
     from tools.visualizer_replay.native_record_identity import MODES
 
     declared = MODES[mode]
-    assert passes == _pass_names(declared)
+    assert passes == _pass_names(declared) - UNREACHED_HERE.get(mode, set())
     assert streams == set(declared.streams)
 
 
@@ -645,4 +657,70 @@ def test_a_present_step_reaches_the_frames_the_owner_publishes(coverage_clip):
     assert len(plain) == len(edited) == len(control)
     first = next(i for i, (a, b) in enumerate(zip(plain, edited)) if a != b)
     assert first > 0 and all(a != b for a, b in zip(plain[first:first + 5], edited[first:first + 5]))
+    assert control == plain
+
+
+#: Sphere's coverage edits moved into the shipped clip's 5.5 s (before the 4.2 s switch).
+SHORT_SPHERE_COVERAGE_AT = {"wallpaper": 3.6, "hard": 3.68, "shadow_off": 3.76, "back": 3.84, "extreme": 3.92,
+                            "other_extreme": 4.0, "overflow_off": 4.08}
+
+
+def test_spheres_coverage_run_is_a_named_script_on_the_parity_scripts_inputs(coverage_clip, monkeypatch):
+    # ``:coverage``: the parity script's inputs (Mirror Cubes on from the first) with, in order, a wallpaper change, the
+    # hard shadow, the shadow off, the shadow back at the run's own softness, the turn and tilt at one extreme and the
+    # other, then Scene Overflow off; the logical controls as Settings edits, the view as presentation edits.
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    monkeypatch.setattr(layer_l, "SPHERE_COVERAGE_AT", SHORT_SPHERE_COVERAGE_AT)
+    mode = "sphere"
+    settings = parity.section_settings(mode, "a")
+    script = layer_l.SCRIPTED_RUNS[mode][":coverage"](coverage_clip.frames, mode, settings)
+    base = parity.parity_script(coverage_clip.frames, mode)
+    assert [v for k, v in script if k == "input"] == [v for k, v in base if k == "input"]
+    assert _edits(script)[:len(_edits(base))] == _edits(base) and ("reflect", True) in base
+    added = _edits(script)[len(_edits(base)):]
+    softness = float(settings["sphere_shadow_softness"])
+    assert softness > 0.0 and settings["sphere_shadow_enabled"] and settings["sphere_allow_overflow"]
+    assert added == [("reflect", 2),
+                     ("settings", {"sphere_shadow_softness": 0.0}),
+                     ("settings", {"sphere_shadow_enabled": False}),
+                     ("settings", {"sphere_shadow_enabled": True, "sphere_shadow_softness": softness}),
+                     ("present", {"sphere_turn": -1.0, "sphere_tilt": 1.0}),
+                     ("present", {"sphere_turn": 1.0, "sphere_tilt": 0.0}),
+                     ("settings", {"sphere_allow_overflow": False})]
+    start = next(v for k, v in script if k == "input").timestamp_us
+    positions = [i for i, (kind, _v) in enumerate(script) if kind in ("orbit", "present", "reflect", "settings")]
+    for at, index in zip(sorted(SHORT_SPHERE_COVERAGE_AT.values()), positions[len(_edits(base)):]):
+        after = [(v.timestamp_us - start) / 1e6 for k, v in script[index:] if k == "input"]
+        before = [(v.timestamp_us - start) / 1e6 for k, v in script[:index] if k == "input"]
+        assert after[0] >= at > before[-1]
+
+
+def test_a_settings_step_carries_a_logical_control_a_present_step_cannot(coverage_clip):
+    # ``identity_run``'s ``("settings", values)`` lays the values over the rig's section and re-activates the mode with
+    # them: the frames after it differ from a re-activation with the section unchanged. Control: the same key as a
+    # ``present`` edit (presentation controls only) changes no frame.
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    mode = "sphere"
+    frames = list(coverage_clip.frames)
+    base = parity.parity_script(frames, mode)
+    # Early: the re-activation's reveal is over before the script's mode switch at 4.2 s.
+    at = next(i for i, (k, v) in enumerate(base) if k == "input" and (v.timestamp_us - frames[0].timestamp_us) >= 0.3e6)
+    settings = parity.section_settings(mode, "a")
+    softness = float(settings["sphere_shadow_softness"])
+
+    def digests(step):
+        script = base[:at] + ([step] if step else []) + base[at:]
+        return gate.identity_run(mode, script, worker=False, settings=settings)["digests"]
+
+    plain = digests(None)
+    unchanged = digests(("settings", {"sphere_shadow_softness": softness}))
+    edited = digests(("settings", {"sphere_shadow_softness": 0.0}))
+    control = digests(("present", {"sphere_shadow_softness": 0.0}))
+    assert len(unchanged) == len(edited)
+    first = next(i for i, (a, b) in enumerate(zip(unchanged, edited)) if a != b)
+    assert first > 0 and unchanged[:first] == edited[:first]
     assert control == plain
