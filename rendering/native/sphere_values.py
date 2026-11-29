@@ -195,9 +195,10 @@ def _f32(value: float) -> float:
 
 def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict[tuple[str, str] | str, Any],
                                                                              dict[str, Any]]:
-    """The frame's state members (by unprefixed name, layered ones by (layer, name)) and the record's own field
-    ``outtake``. ``reflection`` (``extruded_spectrum_values.Reflection``) is stepped as the renderer's environment
-    is: every frame Mirror Cubes shows (``sphere_mirror`` above 0), reset when it does not."""
+    """The frame's state members (by unprefixed name, layered ones by (layer, name)) and the record's own fields
+    ``outtake`` and ``drawn`` (the renderer draws: the content fade above 0; every pass's ``when``). ``reflection``
+    (``extruded_spectrum_values.Reflection``) is stepped as the renderer's environment is: every drawn frame Mirror
+    Cubes shows (``sphere_mirror`` above 0), reset on a drawn frame it does not."""
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.sphere_voxel import (
         QuickSphereVoxelRenderer, sphere_mirror, sphere_pixel_geometry)
@@ -208,7 +209,10 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
     drives = [0.0] * 8
     for index in range(count):
         drives[index] = _f32(max(0.0, min(1.0, float(state.section_drives[index]))))   # Python's float32 array
-    mirror, blend_member = sphere_mirror(parameters), 1.0
+    # The renderer draws only while the content shows: at a content fade of 0 its host prepares instead
+    # (``QuickVisualizerRenderHost.render``), so its wallpaper environment is not stepped there either.
+    drawn = float(presentation.content_fade) > 0.0
+    mirror, blend_member = (sphere_mirror(parameters) if drawn else 0.0), 1.0
     if mirror > 0.0:
         blend, previous = reflection.step(parameter(parameters, "backdrop"), logical.logical_timestamp,
                                           parameter(parameters, "backdrop_blend_s"))
@@ -216,7 +220,7 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
             mirror *= blend                          # the first wallpaper fades in from no reflection
         else:
             blend_member = blend
-    elif reflection.current is not None:
+    elif drawn and reflection.current is not None:
         reflection.reset()                           # Mirror Cubes off: hold nothing
     members: dict[Any, Any] = {
         "uSectionDrives": tuple(drives),
@@ -246,11 +250,11 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
     alpha *= float(parameters["sphere_shadow_opacity"])
     alpha = max(0.0, min(1.0, alpha))
     # A layer the variant does not draw reads neither: they hold zero (layer L's Python side has no value for them).
-    drawn = {"soft": soft_shown(presentation, parameters), "shadow": shadow_shown(presentation, parameters)}
+    shown = {"soft": soft_shown(presentation, parameters), "shadow": shadow_shown(presentation, parameters)}
     for layer in ("soft", "shadow"):
-        members[(layer, "uShadowColor")] = (rgba[0], rgba[1], rgba[2], alpha) if drawn[layer] else (0.0,) * 4
-        members[(layer, "uProjectionOffset")] = offset if drawn[layer] else (0.0, 0.0)
-    return members, {"outtake": 1 if has_outtake(state) else 0}
+        members[(layer, "uShadowColor")] = (rgba[0], rgba[1], rgba[2], alpha) if shown[layer] else (0.0,) * 4
+        members[(layer, "uProjectionOffset")] = offset if shown[layer] else (0.0, 0.0)
+    return members, {"outtake": 1 if drawn and has_outtake(state) else 0, "drawn": int(drawn)}
 
 
 # ----------------------------------------------------------------------------------------------- the settings

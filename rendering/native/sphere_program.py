@@ -16,7 +16,8 @@ own instance stream), in the renderer's order and with its state:
 4. **The composite** (the overlay at a fade of 1: Python's scope composites at ``overlay=1.0``, the content fade
    already per fragment: the packs read the core's ``u_fade``, the card's content fade, for ``uFade``).
 
-Every draw is depth tested ``less``, writes depth (but ``hero_out``), culls back faces with the renderer's front face
+Every draw is the record's ``drawn`` (the content fade above 0: the renderer draws nothing at 0) or, an outtake draw,
+its ``outtake`` (0 while nothing is drawn). Every draw is depth tested ``less``, writes depth (but ``hero_out``), culls back faces with the renderer's front face
 (``front_face``) and blends straight alpha over (SRC_ALPHA, ONE_MINUS_SRC_ALPHA; alpha ONE, ONE_MINUS_SRC_ALPHA: the
 core's ``alpha``). The soft layer's outtake draw writes depth, as Python's does (its depth mask is still on there).
 
@@ -116,6 +117,7 @@ def reads(variant: tuple) -> frozenset:
 
     read = {member_name(member) for member in block_members() if member not in LAYERED_MEMBERS}
     read |= {layer_member_name(layer, member) for layer in layers(variant) for member in LAYERED_MEMBERS}
+    read.add("drawn")
     if _named(variant)["outtake"]:
         read.add("outtake")
     return frozenset(read)
@@ -149,7 +151,7 @@ def program(variant: tuple) -> dict:
         passes.append(ModePass(name, pack(fragment_pack_name(layer)), "alpha",
                                samplers=samplers if layer == "hero" else (), target=SCENE, depth_test="less",
                                depth_write=name != "hero_out", geometry=geometry,
-                               when="outtake" if render_pass else None))
+                               when="outtake" if render_pass else "drawn"))
     passes.append(CompositeStep("composite", "overlay", f"{SCENE}.colour", fade="none"))
     targets = [ModeTarget(SCENE, (TargetAttachment("colour", "rgba8"),), depth=True, samples=int(v["samples"]))]
     return {"passes": passes, "targets": targets, "streams": [], "buffers": [], "unread": unread(variant)}

@@ -5,8 +5,8 @@ frame: the frame block's state members (``rendering.native.sphere_values.STATE_M
 ``sphere_values.member_name``: the section drives, rotation, size pulse, tracer, the incoming section's drives and the
 four particle cohorts, the content fade, the rainbow's phase, Mirror Cubes' strength as the wallpaper's fade-in leaves
 it and the crossfade's blend), the shadow layers' colour and offset (``STATE_LAYERED``: both follow the size pulse,
-named per layer, ``sphere_values.layer_member_name``) and ``outtake`` (a departing cohort's second draw of each
-layer, the passes' ``when``). Mirror Cubes' crossfade has a history held per drawn item
+named per layer, ``sphere_values.layer_member_name``), ``outtake`` (a departing cohort's second draw of each
+layer, the ``_out`` passes' ``when``) and ``drawn`` (the content showing, every other pass's ``when``). Mirror Cubes' crossfade has a history held per drawn item
 (``extruded_spectrum_values.Reflection``), so the record is encoded from the drawn snapshot (``encode_drawn``, a fresh
 history; the route's item holds its own: ``encode_held``). The Settings and the card decide everything else
 (``sphere_values.settings``).
@@ -34,8 +34,9 @@ def _member_entries() -> tuple[tuple[str, str, int], ...]:
 
 
 MEMBER_ENTRIES = _member_entries()
-#: The outtake draws' switch (the ``_out`` passes' ``when``).
-RECORD_ENTRIES: tuple[tuple[str, str, int], ...] = (("outtake", "u32", 1),)
+#: The outtake draws' switch (the ``_out`` passes' ``when``) and the frame's (every other pass's ``when``: the renderer
+#: draws nothing while the content fade is 0).
+RECORD_ENTRIES: tuple[tuple[str, str, int], ...] = (("outtake", "u32", 1), ("drawn", "u32", 1))
 _ENTRIES = MEMBER_ENTRIES + RECORD_ENTRIES
 LAYOUT = NativeLayout.build(_ENTRIES)
 FIELD_NAMES = tuple(name for name, _kind, _count in _ENTRIES)
@@ -60,6 +61,7 @@ FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
     *((name, "at_most", _RANGES.get(name, _int_limit())) for name, kind, count in MEMBER_ENTRIES
       if kind == "u32" and count == 1),
     ("outtake", "at_most", 1),
+    ("drawn", "at_most", 1),
 )
 
 
@@ -86,6 +88,7 @@ def project(frame: Any, presentation: Any, reflection: Any = None) -> dict[str, 
             raise NativeSchemaError(f"Sphere's frame has no value for {name}")
         values[name] = _numbers(name, kind, count, filled[name])
     values["outtake"] = _numbers("outtake", "u32", 1, fields["outtake"])
+    values["drawn"] = _numbers("drawn", "u32", 1, fields["drawn"])
     return values
 
 

@@ -466,3 +466,49 @@ def test_control_a_history_that_forgets_the_previous_wallpaper_differs(target, m
         except AssertionError as exc:
             failures.append(str(exc))
     assert failures and all("uMirror" in failure or "uBackdropBlend" in failure for failure in failures)
+
+
+def _hidden(snapshot):
+    """``snapshot`` with its content hidden (a content fade of 0: an activation's first frames)."""
+    return dataclasses.replace(snapshot, presentation=dataclasses.replace(snapshot.presentation, content_fade=0.0))
+
+
+def _run_hidden_start(capture, host, monkeypatch, reflection) -> list[tuple[dict, dict, dict]]:
+    """A wallpaper that arrives while the content is hidden, then shows: the renderer's host prepares on the hidden
+    frames (it does not draw), so the first wallpaper fades in from the first shown frame."""
+    first = _wallpaper("first", (255, 128, 0))
+    frames = []
+    for at, hidden in ((0.5, True), (0.6, True), (0.7, True), (0.8, False), (1.3, False)):
+        snapshot = _snapshot(at=at, sphere_mirror=1.0, scene3d_detail="High", backdrop=first,
+                             cohorts=_cohorts(True), sphere_fade_incoming_blocks=True)
+        snapshot = _hidden(snapshot) if hidden else snapshot
+        python = _python_frame(capture, host, snapshot, monkeypatch)
+        native, decoded = _native(snapshot, reflection)
+        frames.append((python, native, decoded))
+    return frames
+
+
+def test_a_hidden_frame_draws_nothing_and_holds_the_wallpaper_history(target, monkeypatch):
+    capture, host = target
+    frames = _run_hidden_start(capture, host, monkeypatch, values_reflection())
+    for step, (python, native, decoded) in enumerate(frames):
+        hidden = step < 3
+        assert bool(python) == (not hidden) and decoded["drawn"] == (0 if hidden else 1), step
+        if hidden:
+            assert decoded["outtake"] == 0                  # nothing drawn: no outtake draw either
+            continue
+        _check_blocks(python, native)
+    # The fade-in starts on the first shown frame (0 there), not on the hidden ones.
+    assert frames[3][1]["hero"]["uMirror"] == 0.0 < frames[4][1]["hero"]["uMirror"] < 1.0
+
+
+def test_control_a_history_stepped_on_hidden_frames_differs(target, monkeypatch):
+    from rendering.native.extruded_spectrum_values import Reflection
+
+    capture, host = target
+    # The defect: the history stepped on the activation's hidden frames, so the fade-in began before the content showed.
+    reflection = Reflection()
+    reflection.step(_wallpaper("first", (255, 128, 0)), _snapshot(at=0.5).logical.logical_timestamp)
+    frames = _run_hidden_start(capture, host, monkeypatch, reflection)
+    with pytest.raises(AssertionError, match="uMirror"):
+        _check_blocks(frames[3][0], frames[3][1])

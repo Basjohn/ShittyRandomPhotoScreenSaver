@@ -78,7 +78,8 @@ def test_the_passes_are_the_renderers_in_its_order_with_its_state(variant):
             assert isinstance(step, ModePass)
             assert step.blend == "alpha" and step.target == sphere.SCENE and step.depth_test == "less"
             assert step.depth_write == (step.name != "hero_out")        # Python's depth mask off for the hero's
-            assert step.when == ("outtake" if step.name.endswith("_out") else None)
+            # The renderer draws nothing at a content fade of 0 (its host prepares): the record's drawn decides.
+            assert step.when == ("outtake" if step.name.endswith("_out") else "drawn")
             assert step.geometry.cull == "back" and step.geometry.front_face == face
             assert step.geometry.mesh == sphere.VOXEL_MESH and step.geometry.instance_from == sphere.VOXEL_MESH
             assert bool(step.samplers) == step.name.startswith("hero")
