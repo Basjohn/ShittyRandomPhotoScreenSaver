@@ -133,10 +133,11 @@ def _canvas_host(width: int, height: int) -> tuple[Any, float]:
                                f"({width}x{height})")
         return resident.host, resident.dpr
     size = bootstrap.native_hidden_host_size()
-    if size is not None and (size[0] < width or size[1] < height or size[2] != 1.0 or len(size) > 3):
+    if size is not None:
         width, height = max(width, size[0]), max(height, size[1])
-        _forget_windows()
-        bootstrap.close_native_hidden_host()
+        if (width, height) != size[:2] or size[2] != 1.0 or len(size) > 3:
+            _forget_windows()
+            bootstrap.close_native_hidden_host()
     return bootstrap.native_hidden_host(int(width), int(height)), 1.0
 
 
