@@ -104,20 +104,17 @@ backlog section its own internal order holds.
 `findings.json`).** Vulkan, Display 1 (60 Hz), the expanded card at 3840x2160, GPU ms a frame (median): Neon Lake
 6.73, Extruded Bubble 6.69, Bubble 5.23, Waveform 3.93, Spline Curve 1.40, Oscilloscope 0.66, Spectrum 0.26, Sphere
 0.14, Extruded Spectrum 0.08; the canonical card costs 3.5-4.5x less for the heavy four. The hole is architectural,
-not one mode's (operator, 29 Nov: "a huge architectural hole/leak in our performance"): every frame is drawn at 90 a
-second on a 60 Hz display (the Visualizer wakes its item on each 90 Hz publication and nothing paces it to the
-display: `rendering/quick/frame_pacer.py` paces transitions only; presentation is uncapped), transitions draw at
-130-153, and each heavy mode draws its whole scene at full 4K, Neon Lake into a 4x-multisampled target with three
-colour outputs. The idle background is free; the scene around a running Visualizer costs 0.7-1.0 ms a frame. Task
+not one mode's (operator, 29 Nov: "a huge architectural hole/leak in our performance"): each heavy mode draws its
+whole scene at full 4K at a cost a 4090 should not need, Neon Lake into a 4x-multisampled target with three colour
+outputs. **Off limits (core rule; operator, 29 Nov: "do not fuck with refresh rate or visualizer cadence"; Spec.md
+"Do not improve counters by reducing authored cadence"; `Performance_Optimization_Contract.md` "Quick presentation
+authority"):** the Visualizer's 90 Hz logical cadence, its publication and wake, the swap interval, vsync and the
+Quick pacer. The cost is cut per frame, never by drawing fewer frames. The idle background is free; the scene around a running Visualizer costs 0.7-1.0 ms a frame. Task
 Manager reads utilisation at the current clock (light modes run at 400-800 MHz, so Spectrum's 0.26 ms shows 9-20 %):
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
 runs. Order by reward:
-- [ ] 8.1 Draw and present at each display's refresh (every mode and transition; a third of the GPU on 60 Hz):
-  coalesce the Visualizer's wake to its window's refresh interval (the latest revision wins; the logical clock stays
-  90 Hz, so digests and reactivity are untouched), and find why transitions pass the QML `FrameAnimation`'s refresh
-  cap. Per display, never global vsync (`bootstrap.py`: swapInterval=1 lost headroom on mixed-refresh setups).
 - [ ] 8.2 Bubble's one pass, 5.22 ms expanded (99.6 % of the mode, the least expected): root-cause its per-pixel
   cost (work per pixel against the bubble count, coverage, overdraw), then an exact fix.
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and
@@ -136,7 +133,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box); 8.1 refresh pacing (Opus Medium, worktree); 8.2 Bubble's pass (Opus Medium, worktree). Next: 8.3 Neon Lake at the next free slot, then step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines).
+- [ ] Live agents (keep current): the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box); 8.2 Bubble's pass (Opus Medium, worktree). Next: 8.3 Neon Lake at the next free slot, then step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
