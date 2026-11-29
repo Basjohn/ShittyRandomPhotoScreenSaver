@@ -192,6 +192,24 @@ def test_a_wallpaper_change_is_a_reflect_step_of_the_rigs_second_photograph_whil
         layer_l.with_wallpaper_change(script, "extruded_spectrum", 60.0)
 
 
+def test_a_scripted_runs_cached_reference_is_made_of_its_script(tmp_path, monkeypatch):
+    # A change of the scripted run's script (here when the change lands) is a different cached entry, not a warm one.
+    # Control: a run of the parity script keeps its inputs as they were (no script among them).
+    import tools.expanded_visualizer_evidence as evidence
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    clip = evidence.shipped_clip(SECONDS)
+
+    def made_of(run: str) -> dict:
+        return layer_l._open_cache("cold", "extruded_spectrum", clip, {}, SECONDS, 0, run, "display",
+                                   tmp_path)["made_of"]
+
+    first = made_of(":wallpaper")
+    assert "script" in first and "script" not in made_of("")
+    monkeypatch.setattr(layer_l, "WALLPAPER_AT", layer_l.WALLPAPER_AT + 0.1)
+    assert made_of(":wallpaper")["script"] != first["script"]
+
+
 def test_the_rigs_second_photograph_is_another_picture_of_its_own_identity(monkeypatch):
     # Control: photograph 1 is the rig's own picture, unchanged (the stored references were drawn from it).
     from types import SimpleNamespace
@@ -236,8 +254,9 @@ def test_extruded_spectrum_crossfades_its_mirror_faces_at_a_wallpaper_change_ide
 
         def spied(snapshot, reflection):
             payload = real(snapshot, reflection)
-            decoded = ess.decode(payload)
-            blends.append((float(decoded["bars_u_mirror"]), float(decoded["bars_u_backdrop_blend"])))
+            if reflection is not None:            # the route's held record (``encode_drawn`` holds no history)
+                decoded = ess.decode(payload)
+                blends.append((float(decoded["bars_u_mirror"]), float(decoded["bars_u_backdrop_blend"])))
             return payload
 
         monkeypatch.setattr(ess, "encode_held", spied)

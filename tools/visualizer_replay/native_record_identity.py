@@ -734,6 +734,43 @@ MODES: dict[str, LMode] = {
 }
 
 
+# ------------------------------------------------------------------------------------------- scripted runs
+
+#: When a scripted wallpaper change lands, in seconds from the take's first input: after the parity script's pause
+#: (1.5-2.5 s), park (3-3.5 s) and the first photograph's fade-in (2 s from its arrival), before the shipped 5.5 s
+#: slice's mode switch (4.19 s).
+WALLPAPER_AT = 3.6
+
+
+def with_wallpaper_change(script: list, mode: str, at_s: float = WALLPAPER_AT) -> list:
+    """``script`` with the wallpaper changed to the rig's second photograph (``OwnerRig.reflect(2)``) before the first
+    input at or after ``at_s`` seconds: Mirror Faces crossfades from the first. Refused for a mode that reflects no
+    photograph, and for a change that would land at or after the mode switch (nothing of the mode shows it)."""
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    if mode not in gate.REFLECTING_MODES:
+        raise ValueError(f"{mode} reflects no photograph: a wallpaper change shows nothing")
+    switch = next(i for i, (kind, _v) in enumerate(script) if kind == "mode")
+    inputs = [(i, value) for i, (kind, value) in enumerate(script) if kind == "input"]
+    t0 = inputs[0][1].timestamp_us
+    at = next((i for i, value in inputs if (value.timestamp_us - t0) / 1e6 >= at_s), None)
+    if at is None or at >= switch:
+        raise ValueError(f"a wallpaper change at {at_s:g} s lands at or after the mode switch: nothing shows it")
+    return script[:at] + [("reflect", 2)] + script[at:]
+
+
+def wallpaper_script(clip_frames, mode: str, settings: dict) -> list:
+    """The parity script with one wallpaper change (``with_wallpaper_change``)."""
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    return with_wallpaper_change(parity.parity_script(clip_frames, mode), mode)
+
+
+#: Scripted runs per mode: run key -> ``(clip_frames, mode, settings) -> script``, drawn with the mode's own settings
+#: (variant a). ``parity_script`` itself stays as it is (it is in every P reference's key).
+SCRIPTED_RUNS: dict[str, dict[str, Callable]] = {"extruded_spectrum": {":wallpaper": wallpaper_script}}
+
+
 # ------------------------------------------------------------------------------------------- the recording GL
 
 class _NullGL:
@@ -1429,7 +1466,7 @@ def _harness_drawing() -> list[tuple[str, str]]:
     import inspect
 
     pieces = [IdentityMirror._python, IdentityMirror._reference_record, RecordingPython, _NullGL, _NullQuery,
-              WaveformPython, ExtrudedBubblePython, _NullSceneTarget, _RecordingStreamRing, _oscilloscope_stand_ins]
+              WaveformPython, ExtrudedBubblePython, ExtrudedSpectrumPython, _NullSceneTarget, _RecordingStreamRing, _oscilloscope_stand_ins]
     return [(piece.__qualname__, inspect.getsource(piece)) for piece in pieces]
 
 
@@ -1465,6 +1502,13 @@ def _open_cache(cache: str, mode: str, clip: Any, settings: dict, seconds: float
     made_of = {"format": L_CACHE_FORMAT, "clip_digest": python_references.clip_digest(clip.frames),
                "settings": rs.digest(json.dumps(settings, sort_keys=True, default=str)),
                "seconds": float(seconds), "switch_input": int(switch_input)}
+    scripted = SCRIPTED_RUNS.get(mode, {}).get(run)
+    if scripted is not None:
+        import inspect
+
+        # A scripted run's script is one of its inputs: its code, the change's and when it lands.
+        made_of["script"] = rs.digest(inspect.getsource(scripted), inspect.getsource(with_wallpaper_change),
+                                      repr(WALLPAPER_AT))
     document, stale = None, None
     if file.is_file():
         document = rs.load(file)
@@ -2080,7 +2124,18 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
 
         core = load(Path(module_dir))
     clip = evidence.load_recording(recording, seconds) if recording else evidence.shipped_clip(seconds)
-    script = parity.parity_script(clip.frames, mode)
+    scripted = SCRIPTED_RUNS.get(mode, {}).get(run_key) if run_key is not None else None
+    if run_key is None or scripted is not None:
+        settings = parity.section_settings(mode, variant if run_key is None else "a")
+    else:
+        from tools import conventions_identity
+
+        runs = dict(conventions_identity.mode_runs(mode, True))
+        if run_key not in runs:
+            raise ValueError(f"{mode} has the runs {sorted(runs) + sorted(SCRIPTED_RUNS.get(mode, {}))}, "
+                             f"not {run_key!r}")
+        settings = runs[run_key]
+    script = scripted(clip.frames, mode, settings) if scripted is not None else parity.parity_script(clip.frames, mode)
     keep = None
     if window is not None:
         start, end = (int(v) for v in window)
@@ -2098,15 +2153,6 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         (out / PROGRESS_NAME).write_text("", encoding="utf-8")
     if native_only and core is None:
         raise ValueError("a native-only run digests the module's packed blocks: it needs the native module")
-    if run_key is None:
-        settings = parity.section_settings(mode, variant)
-    else:
-        from tools import conventions_identity
-
-        runs = dict(conventions_identity.mode_runs(mode, True))
-        if run_key not in runs:
-            raise ValueError(f"{mode} has the runs {sorted(runs)}, not {run_key!r}")
-        settings = runs[run_key]
     cached = None
     if cache is not None:
         if cache not in CACHE_MODES:
@@ -2383,7 +2429,8 @@ def main(argv=None) -> int:
     parser.add_argument("--variant", default="a", choices=("a", "b"))
     parser.add_argument("--run", default=None,
                         help="one run of the mode's widened set instead of --variant: its key suffix in "
-                             "tools/conventions_identity.mode_runs(mode, offers=True), e.g. ':osc_display=0'")
+                             "tools/conventions_identity.mode_runs(mode, offers=True), e.g. ':osc_display=0', or a "
+                             "scripted run of SCRIPTED_RUNS (extruded_spectrum ':wallpaper': a wallpaper change)")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--module-dir", type=Path, default=Path("release/native_module"))
     parser.add_argument("--no-blocks", action="store_true", help="skip the block level (no native module needed)")
