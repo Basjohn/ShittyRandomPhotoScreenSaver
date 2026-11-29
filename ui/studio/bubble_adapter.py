@@ -5,7 +5,7 @@ Bubble simulation, timing or render code and never re-implements any of it. Ever
 production logical step itself (``tick_pipeline.dispatch_bubble_simulation``, reached through the controller's own
 ``active_logical_tick_hook``) on a ``VisualizerRuntimeController`` configured by the production offline path
 (``feature_replay.configure_offline_controller``), captured by the production capture (``logical_frame_capture``'s
-Bubble capture) and drawn by the production ``QuickBubbleRenderer``. One authored logical step per input tick: the
+Bubble capture) and drawn by the screensaver's native route. One authored logical step per input tick: the
 synthetic fixtures tick at Bubble's authored 90 Hz class, recorded clips at the production replay's own ticks, so no
 cadence is substituted, batched or decimated.
 
@@ -590,16 +590,6 @@ class BubbleStudioEvaluator(PassRestart):
             engine.deleteLater()
 
 
-# ------------------------------------------------------------------------- renderer
-class BubbleStudioRenderer(framed.ContractModeRenderer):
-    """The production ``QuickBubbleRenderer`` handed the production render-frame contract
-    (``QuickVisualizerRenderFrame``): mode frame + the live card's resolved presentation + item mapping."""
-
-    def __init__(self) -> None:
-        from rendering.quick.visualizer.implementations.bubble import QuickBubbleRenderer
-        super().__init__(MODE, QuickBubbleRenderer)
-
-
 # --------------------------------------------------------------------------- adapter
 class BubbleStudioAdapter(StudioModeAdapter):
     mode_id = MODE
@@ -621,9 +611,6 @@ class BubbleStudioAdapter(StudioModeAdapter):
 
     def create_evaluator(self) -> BubbleStudioEvaluator:
         return BubbleStudioEvaluator()
-
-    def create_renderer(self):
-        return BubbleStudioRenderer()
 
     def framings(self, card_extent, card_style=None):
         return framed.card_framings(card_extent, card_style)
@@ -665,6 +652,6 @@ class BubbleStudioAdapter(StudioModeAdapter):
 
 
 __all__ = [
-    "BubbleStudioAdapter", "BubbleStudioEvaluator", "BubbleStudioRenderer", "RecordedInputs", "SyntheticInputs",
+    "BubbleStudioAdapter", "BubbleStudioEvaluator", "RecordedInputs", "SyntheticInputs",
     "TickInput", "build_schema", "resolved_settings", "simulation_keys",
 ]

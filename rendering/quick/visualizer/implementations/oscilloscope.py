@@ -1,81 +1,36 @@
-"""Qt Quick Oscilloscope renderer: a phosphor beam drawn from the frame's traces.
+"""Oscilloscope's layout, settings and per-frame values: a phosphor beam drawn from the frame's traces.
 
-Every trace (the afterglow ones and the live one, ``OscilloscopeFrame.points``) is one std430
-array on the stream ring (binding 3), drawn by one instanced pass into a single-sample
-``SceneTarget`` laid over the card (overlay): each segment a quad whose fragment measures its
-distance to the segment, so the beam is anti-aliased at any width and joints never bead (the
-traces combine by their maximum). The optional graticule is one quad drawn first. The beam
-writes its light into the overlay's emission attachment and the target's bloom spreads it into
-the glow (Glow 0 allocates no emission attachment or bloom, and draws the fragments without an
-emission output). Shapes and reaction rules: ``rendering/gl_programs/oscilloscope_program.py``.
-Nothing is allocated per frame.
+The native core draws it from the shader files beside the 2D modes' fragments
+(``widgets/spotify_visualizer/shaders/oscilloscope_*``): every trace (the afterglow ones and the live one,
+``OscilloscopeFrame.points``) one std430 array, drawn by one instanced pass into a single-sample scene target laid over
+the card, the optional graticule one quad drawn first, the beam's light spread into the glow by the target's bloom
+(Glow 0: none). Shapes and reaction rules: ``rendering/gl_programs/oscilloscope_program.py``.
 
-The shaders are files beside the 2D modes' fragments (``widgets/spotify_visualizer/shaders/oscilloscope_*``), which the
-native core draws as well (N5.1). Every block member comes from one of three sources, by its name, as the native route
-fills it: the card (the item matrix, the oriented size and quarter turns), ``oscilloscope_settings_values`` (what follows
-the Settings and the card) and ``oscilloscope_frame_values`` (what follows the music, from the logical frame alone: the
-native record, ``core.visualizer_engine.oscilloscope_native_schema``).
+Every block member comes from one of three sources, by its name, as the native route fills it: the card (the item
+matrix, the oriented size and quarter turns), ``oscilloscope_settings_values`` (what follows the Settings and the card)
+and ``oscilloscope_frame_values`` (what follows the music, from the logical frame alone: the native record,
+``core.visualizer_engine.oscilloscope_native_schema``).
 """
 
 from __future__ import annotations
 
 import colorsys
 import math
-from pathlib import Path
 
-from OpenGL import GL as gl
-
-from rendering.gl_programs.oscilloscope_program import MAX_TRACES, POINT_BINDING, RING_RADIUS, TRACE_POINTS
-from rendering.gl_programs.portable import block_declaration, block_layout_from_glsl, pack_block
-from rendering.quick import gl_query
-from rendering.quick.scene3d.frame import item_pixel_rect
-from rendering.quick.scene3d.resources import MeshResources, warm_pass_blocks, warm_programs
-from rendering.quick.scene3d.stream import StreamRing
-from rendering.quick.scene3d.target import SceneTarget, scene_target_programs
-from rendering.gl_programs.scene3d import scene_samples
-from widgets.spotify_visualizer import shaders as shader_package
+from rendering.gl_programs.oscilloscope_program import MAX_TRACES, RING_RADIUS
 from widgets.spotify_visualizer.render_state import OscilloscopeFrame
 
-from ..implementation_values import parameter, rgba
-from ..render_contract import QuickVisualizerRenderFrame
+from ..implementation_values import parameter, rgba, shader_block
 
 _GRATICULE_STYLES = {"Grid": 1, "Crosshair": 2}
-_TRACE_BYTES = TRACE_POINTS * 8
 _PADDING = 0.06               # the field's margin around the drawing (share of its smaller side)
 _TRACE_HEIGHT = 0.92          # the trace's swing (share of the padded half height)
 _FLARE_WIDTH = 0.9            # how much a full flare widens the beam (share of its width)
 _GLOW_LIGHT = 1.8             # the light a beam pixel sends to the bloom (a thin beam needs plenty)
-# The scene target's multisampling: the Oscilloscope's declared fixed request (N3.1, D14 choice D: single-sampled
-# whatever the tier), through the one sampling owner.
-_SCENE_SAMPLES = scene_samples(None, fixed=1)
 
-#: The shader files both renderers draw: the beam and the graticule, each fragment with the emission output (Glow above
-#: 0) and without it (``_plain``: Glow 0, a target of colour alone).
-OSCILLOSCOPE_SHADER_FILES = ("oscilloscope_beam.vert", "oscilloscope_beam.frag", "oscilloscope_beam_plain.frag",
-                             "oscilloscope_graticule.vert", "oscilloscope_graticule.frag",
-                             "oscilloscope_graticule_plain.frag")
-
-
-def _programs():
-    """The shader files' sources composed as the loader composes them (one source for this renderer and the native
-    core's bake, ``tools/regen_qrc.py --shaders``), and the two blocks' layouts read from their own declarations."""
-    from widgets.spotify_visualizer.shaders import compose_shader_source
-
-    folder = Path(shader_package.__file__).resolve().parent
-    sources = {name: compose_shader_source(folder / name) for name in OSCILLOSCOPE_SHADER_FILES}
-    beam = block_layout_from_glsl(block_declaration(sources["oscilloscope_beam.vert"], "OscilloscopeBeam"))
-    graticule = block_layout_from_glsl(block_declaration(sources["oscilloscope_graticule.vert"],
-                                                         "OscilloscopeGraticule"))
-    return sources, beam, graticule
-
-
-_SOURCES, OSC_BEAM_BLOCK, OSC_GRATICULE_BLOCK = _programs()
-OSC_BEAM_VERTEX_SOURCE = _SOURCES["oscilloscope_beam.vert"]
-OSC_BEAM_FRAGMENT_SOURCE = _SOURCES["oscilloscope_beam.frag"]
-OSC_BEAM_PLAIN_FRAGMENT_SOURCE = _SOURCES["oscilloscope_beam_plain.frag"]
-OSC_GRATICULE_VERTEX_SOURCE = _SOURCES["oscilloscope_graticule.vert"]
-OSC_GRATICULE_FRAGMENT_SOURCE = _SOURCES["oscilloscope_graticule.frag"]
-OSC_GRATICULE_PLAIN_FRAGMENT_SOURCE = _SOURCES["oscilloscope_graticule_plain.frag"]
+#: The two blocks' layouts from their own declarations (``shader_block``).
+OSC_BEAM_BLOCK = shader_block("oscilloscope_beam.vert", "OscilloscopeBeam")
+OSC_GRATICULE_BLOCK = shader_block("oscilloscope_graticule.vert", "OscilloscopeGraticule")
 
 
 def oscilloscope_layout(field, display: str, item_width: float | None = None,
@@ -198,132 +153,5 @@ def oscilloscope_frame_values(logical) -> dict[str, object]:
     }
 
 
-def _blend_state() -> tuple:
-    return (bool(gl.glIsEnabled(gl.GL_BLEND)),
-            *(gl_query.get_int(name) for name in (gl.GL_BLEND_SRC_RGB, gl.GL_BLEND_DST_RGB, gl.GL_BLEND_SRC_ALPHA,
-                                                   gl.GL_BLEND_DST_ALPHA, gl.GL_BLEND_EQUATION_RGB,
-                                                   gl.GL_BLEND_EQUATION_ALPHA)))
-
-
-def _restore_blend(state: tuple) -> None:
-    enabled, source_rgb, destination_rgb, source_alpha, destination_alpha, equation_rgb, equation_alpha = state
-    gl.glBlendFuncSeparate(source_rgb, destination_rgb, source_alpha, destination_alpha)
-    gl.glBlendEquationSeparate(equation_rgb, equation_alpha)
-    (gl.glEnable if enabled else gl.glDisable)(gl.GL_BLEND)
-
-
-def _sources(glow: bool) -> tuple[tuple[str, str, str], tuple[str, str, str]]:
-    """The (name, vertex, fragment) of the beam's and the graticule's programs: with the emission output under Glow."""
-    if glow:
-        return (("beam", OSC_BEAM_VERTEX_SOURCE, OSC_BEAM_FRAGMENT_SOURCE),
-                ("graticule", OSC_GRATICULE_VERTEX_SOURCE, OSC_GRATICULE_FRAGMENT_SOURCE))
-    return (("beam_plain", OSC_BEAM_VERTEX_SOURCE, OSC_BEAM_PLAIN_FRAGMENT_SOURCE),
-            ("graticule_plain", OSC_GRATICULE_VERTEX_SOURCE, OSC_GRATICULE_PLAIN_FRAGMENT_SOURCE))
-
-
-class QuickOscilloscopeRenderer:
-    mode_id = "oscilloscope"
-
-    def __init__(self) -> None:
-        # The programs' values are std140 pass blocks (N1.6), the beam's the larger.
-        self._resources = MeshResources("Quick Oscilloscope",
-                                        block_bytes=max(OSC_BEAM_BLOCK.size, OSC_GRATICULE_BLOCK.size))
-        self._target = SceneTarget("Quick Oscilloscope")
-        self._stream = StreamRing("Quick Oscilloscope", slots=4, slot_bytes=MAX_TRACES * _TRACE_BYTES * 4,
-                                  hold_bytes=MAX_TRACES * _TRACE_BYTES)
-
-    @property
-    def has_resources(self) -> bool:
-        return self._resources.has_resources or self._target.has_resources or self._stream.has_resources
-
-    def _initialize(self) -> None:
-        """Compile the glowing programs ahead of a first frame (shader admission)."""
-        for name, vertex, fragment in _sources(True):
-            self._resources.program(name, vertex, fragment)
-
-    def prepare_step(self, frame: QuickVisualizerRenderFrame) -> bool:
-        """One unit of what this activation's first visible frame would otherwise compile or
-        allocate (a program, the stream ring, the target and its glow), on a hidden frame; True
-        once nothing is left."""
-        parameters = frame.snapshot.logical.mode_state.parameters
-        bloom = float(parameter(parameters, "osc_glow")) > 0.0
-        r = self._resources
-        if not warm_programs([*((r, *program) for program in _sources(bloom)),
-                              *((r, *program) for program in scene_target_programs(_SCENE_SAMPLES, bloom, False, overlay=True))]):
-            return False
-        if not warm_pass_blocks(r, item_pixel_rect(frame)[2:]):
-            return False
-        if not self._stream.warm():
-            return False
-        return self._target.warm(item_pixel_rect(frame)[2:], _SCENE_SAMPLES, overlay=True, bloom=bloom)
-
-    def render(self, frame: QuickVisualizerRenderFrame) -> None:
-        snapshot = frame.snapshot
-        state = _oscilloscope_frame(snapshot.logical)
-        presentation = snapshot.presentation
-        if presentation.content_fade <= 0.0 or not state.trace_alphas:
-            return
-        field = tuple(float(value) for value in frame.logical_content_rect)
-        if field[2] <= 0.0 or field[3] <= 0.0:
-            return
-        settings = oscilloscope_settings_values(snapshot.logical, field, frame.oriented_logical_size, presentation.dpr,
-                                                presentation.uniform_visual_scale)
-        per_frame = oscilloscope_frame_values(snapshot.logical)
-        bloom = float(per_frame["u_bloom_strength"])
-        (beam_name, beam_vertex, beam_fragment), (graticule_name, graticule_vertex, graticule_fragment) = \
-            _sources(bloom > 0.0)
-        r = self._resources
-        beam_program = r.program(beam_name, beam_vertex, beam_fragment)
-        with self._target.scope(frame, _SCENE_SAMPLES, r, overlay=presentation.content_fade, bloom=bloom):
-            inherited = _blend_state()
-            gl.glEnable(gl.GL_BLEND)
-            gl.glBlendEquationSeparatei(0, gl.GL_MAX, gl.GL_MAX)
-            gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE)
-            try:
-                gl.glBindVertexArray(frame.quad_vao)
-                if per_frame["osc_graticule_vertices"]:
-                    gl.glUseProgram(r.program(graticule_name, graticule_vertex, graticule_fragment))
-                    values = r.values("graticule")
-                    values.update(settings)
-                    # The card's members (the native core's conventions): the item matrix, the oriented size, the
-                    # quarter turns.
-                    values["uMatrix"] = frame.matrix_values
-                    values["u_resolution"] = tuple(frame.oriented_logical_size)
-                    values["uContentRotationQuarters"] = frame.content_rotation_quarters
-                    with r.pass_blocks.bound(pack_block(OSC_GRATICULE_BLOCK, values)):
-                        gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, int(per_frame["osc_graticule_vertices"]))
-                gl.glUseProgram(beam_program)
-                values = r.values("beam")
-                values.update(settings)
-                values.update(per_frame)
-                values["uMatrix"] = frame.matrix_values
-                values["u_resolution"] = tuple(frame.oriented_logical_size)
-                values["uContentRotationQuarters"] = frame.content_rotation_quarters
-                with r.pass_blocks.bound(pack_block(OSC_BEAM_BLOCK, values)), \
-                        self._stream.bound(gl.GL_SHADER_STORAGE_BUFFER, POINT_BINDING, per_frame["osc_points"]):
-                    with self._target.emission_writes():
-                        # The light combines by its maximum as the beam does: overlapping segments
-                        # and afterglow traces never stack glow (the helper's default adds).
-                        gl.glBlendEquationSeparatei(1, gl.GL_MAX, gl.GL_MAX)
-                        gl.glDrawArraysInstanced(gl.GL_TRIANGLE_STRIP, 0, 4, int(per_frame["osc_segments"]))
-            finally:
-                _restore_blend(inherited)
-
-    def release_resources(self) -> None:
-        errors: list[str] = []
-        for release in (self._target.release, self._stream.release, self._resources.release_resources):
-            try:
-                release()
-            except Exception as exc:
-                errors.append(str(exc))
-        if errors:
-            raise RuntimeError(" | ".join(errors))
-
-
-def create_visualizer_renderer() -> QuickOscilloscopeRenderer:
-    return QuickOscilloscopeRenderer()
-
-
-__all__ = ["OSCILLOSCOPE_FRAME_MEMBERS", "OSCILLOSCOPE_SHADER_FILES", "QuickOscilloscopeRenderer",
-           "create_visualizer_renderer", "oscilloscope_frame_values", "oscilloscope_layout",
-           "oscilloscope_settings_values", "tone_colour"]
+__all__ = ["OSCILLOSCOPE_FRAME_MEMBERS", "OSC_BEAM_BLOCK", "OSC_GRATICULE_BLOCK", "oscilloscope_frame_values",
+           "oscilloscope_layout", "oscilloscope_settings_values", "tone_colour"]

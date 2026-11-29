@@ -1,4 +1,4 @@
-"""Qt Quick Spectrum renderer consuming only one immutable snapshot."""
+"""Spectrum's layout, decor, shader levels and settings values, as the native route draws them (``spectrum.frag``)."""
 
 from __future__ import annotations
 
@@ -6,42 +6,19 @@ import operator
 from dataclasses import dataclass
 from typing import Sequence
 
-from OpenGL import GL as gl
-
-from rendering.gl_programs.portable import block_declaration, block_layout_from_glsl, pack_block
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.uniforms import PassBlocks
-from widgets.spotify_visualizer.render_state import SpectrumFrame
-from widgets.spotify_visualizer.shaders import load_fragment_shader
-from widgets.spotify_visualizer.spectrum_display_bar_count import resample_levels, resolve_display_bar_count
 from widgets.spotify_visualizer.spectrum_frame_inputs import DEFAULT_BAR_GAP, MAX_LEVELS, input_names, read_style
 from widgets.spotify_visualizer.spectrum_solid_hysteresis import (
     SPECTRUM_SHADER_INPUT_SCALE,
     compute_spectrum_height_scale,
 )
 
-from ..render_contract import (
-    QuickVisualizerRenderFrame,
-    quick_visualizer_vertex_source,
-)
-from ..implementation_values import parameter, rgba, safe_hue
-from rendering.gl_programs.spectrum_options import SPECTRUM_FLAG_PATTERNS, SPECTRUM_PATTERN_ANCHORS, SPECTRUM_PATTERNS
+from ..implementation_values import parameter, rgba, shader_block
+from rendering.gl_programs.spectrum_options import SPECTRUM_PATTERN_ANCHORS, SPECTRUM_PATTERNS
 
 
 _MAX_BARS = MAX_LEVELS
-
-
-def _spectrum_program_parts():
-    """(the quad's vertex stage, the block layout) from ``spectrum.frag``'s own ``SpectrumDraw`` declaration (N1.6):
-    one declaration for both stages and for the packing. (None, None) when the shader file is unavailable."""
-    fragment = load_fragment_shader("spectrum")
-    if fragment is None:
-        return None, None
-    declaration = block_declaration(fragment, "SpectrumDraw")
-    return quick_visualizer_vertex_source(declaration), block_layout_from_glsl(declaration)
-
-
-SPECTRUM_VERTEX_SOURCE, SPECTRUM_BLOCK = _spectrum_program_parts()
+#: The block's layout from ``spectrum.frag``'s own declaration (``shader_block``).
+SPECTRUM_BLOCK = shader_block("spectrum.frag", "SpectrumDraw")
 # The space between bars in px at scale 1: the long-standing fixed value (``DEFAULT_BAR_GAP``, declared with the
 # frame inputs), and the most Bar Gap admits.
 MAX_BAR_GAP = 4.0
@@ -255,234 +232,6 @@ def compute_quick_spectrum_layout(
     )
 
 
-class QuickSpectrumRenderer:
-    mode_id = "spectrum"
-
-    def __init__(self) -> None:
-        self._program = 0
-        # The block's values as the program's uniforms held them: zero at link, kept between frames (N1.6).
-        self._values: dict[str, object] = {}
-        self._blocks = PassBlocks("Quick Spectrum", block_bytes=SPECTRUM_BLOCK.size if SPECTRUM_BLOCK else 256)
-        self._last_content_rotation_quarters: int | None = None
-        self._last_placement: tuple | None = None
-        self._last_decor: tuple | None = None
-        self._last_decor_inputs: tuple | None = None
-        self._last_decor_parameters: object | None = None
-        self._last_decor_scale: float | None = None
-
-    @property
-    def has_resources(self) -> bool:
-        return bool(self._program) or self._blocks.has_resources
-
-    def render(self, frame: QuickVisualizerRenderFrame) -> None:
-        snapshot = frame.snapshot
-        logical = snapshot.logical
-        mode_state = logical.mode_state
-        if not isinstance(mode_state, SpectrumFrame):
-            raise TypeError("Spectrum renderer received another mode frame")
-        count = min(_MAX_BARS, int(logical.common.bar_count))
-        if count <= 0:
-            return
-        presentation = snapshot.presentation
-        logical_bars, logical_peaks = logical.common.bars, mode_state.peaks
-        if presentation.expanded_display:
-            # The display-wide card may draw more bars than the engine computes (one rule, its own module).
-            drawn = resolve_display_bar_count(
-                "spectrum", count, expanded=True,
-                content_rotation_quarters=presentation.content_rotation_quarters,
-            )
-            if drawn != count:
-                levels = list(logical_bars[:count]) + [0.0] * max(0, count - len(logical_bars))
-                peak_levels = list(logical_peaks[:count])
-                peak_levels += levels[len(peak_levels):count]
-                logical_bars = resample_levels(levels, drawn)
-                logical_peaks = resample_levels(peak_levels, drawn)
-                count = drawn
-        bars, peaks = prepare_spectrum_shader_levels(
-            logical_bars,
-            logical_peaks,
-            bar_count=count,
-        )
-
-        # Style and per-frame parameters are read only through the frame-input declaration (``spectrum_frame_inputs``).
-        style = read_style(logical.common.style)
-        local_content_rect = frame.logical_content_rect
-        layout = compute_quick_spectrum_layout(
-            local_content_rect=local_content_rect,
-            viewport_extent=presentation.logical_viewport_extent,
-            visual_scale=presentation.uniform_visual_scale,
-            bar_count=count,
-            bar_gap=style["bar_gap"],
-        )
-        if not self._program:
-            self._initialize()
-
-        parameters = mode_state.parameters
-        inputs = _read_per_frame_parameters(parameters)
-        fill = rgba(
-            style["fill_color"],
-        )
-        border = rgba(
-            style["border_color"],
-        )
-        glow_color = rgba(
-            inputs["spectrum_glow_color"],
-        )
-        rainbow_enabled = bool(
-            inputs["rainbow_enabled"]
-        )
-        rainbow_per_bar = bool(
-            inputs["rainbow_per_bar"]
-        )
-        rainbow_speed = max(
-            0.01,
-            min(5.0, float(inputs["rainbow_speed"])),
-        )
-        if rainbow_enabled:
-            hue = safe_hue(
-                mode_state.animation_time * rainbow_speed * 0.1
-            )
-        elif rainbow_per_bar:
-            hue = safe_hue(mode_state.animation_time * 0.05)
-        else:
-            hue = 0.0
-
-        # The program's values persist between frames as its uniforms did: a value is written when it changes
-        # (or every frame, as before) and the whole block is bound for the draw (N1.6).
-        values = self._values
-        gl.glUseProgram(self._program)
-        values["uMatrix"] = frame.matrix_values
-        values["uItemSize"] = tuple(frame.logical_size)
-        content_rotation_quarters = frame.content_rotation_quarters
-        if content_rotation_quarters != self._last_content_rotation_quarters:
-            values["uContentRotationQuarters"] = content_rotation_quarters
-            self._last_content_rotation_quarters = content_rotation_quarters
-        values["u_resolution"] = tuple(frame.oriented_logical_size)
-        values["u_dpr"] = presentation.dpr
-        values["u_viewport_origin_px"] = (0.0, 0.0)
-        values["u_quick_item_coords"] = 1
-        # Coverage from one continuous coordinate (gl_FragCoord through the item's own affine map), resolved only when
-        # the item's placement changes.
-        placement = (frame.matrix_values, frame.viewport, frame.logical_size, content_rotation_quarters)
-        if placement != self._last_placement:
-            mapping = item_from_fragment(frame.matrix_values, frame.viewport, frame.logical_size,
-                                         content_rotation_quarters, frame.oriented_logical_size)
-            values["u_item_from_frag"] = 0 if mapping is None else 1
-            if mapping is not None:
-                values["u_item_from_frag_x"] = mapping[0]
-                values["u_item_from_frag_y"] = mapping[1]
-            # fragPixel's target (the window's framebuffer here; its row flip is 0 in this renderer, N1.4).
-            values["u_target_px"] = (float(frame.viewport[2]), float(frame.viewport[3]))
-            # The target is the window: its pixel is the window's (identity rows; the native composite's are not).
-            values["u_window_from_target_x"] = (1.0, 0.0, 0.0)
-            values["u_window_from_target_y"] = (0.0, 1.0, 0.0)
-            self._last_placement = placement
-        values["u_content_rect"] = tuple(layout.content_rect)
-        values["u_visual_scale"] = presentation.uniform_visual_scale
-        values["u_bar_count"] = count
-        values["u_segments"] = layout.segment_count
-        values["u_bars"] = bars
-        values["u_peaks"] = peaks
-        values["u_fill_color"] = tuple(fill)
-        values["u_border_color"] = tuple(border)
-        values["u_fade"] = presentation.content_fade
-        values["u_bar_height_scale"] = layout.height_scale
-        values["u_single_piece"] = 1 if bool(style["single_piece"]) else 0
-        values["u_border_radius"] = max(0.0, float(style["border_radius"])) * presentation.uniform_visual_scale
-        ghost_enabled = bool(
-            inputs["spectrum_ghosting_enabled"]
-        )
-        ghost_alpha = float(
-            inputs["spectrum_ghost_alpha"]
-        )
-        values["u_ghost_alpha"] = max(0.0, min(1.0, ghost_alpha)) if ghost_enabled else 0.0
-        values["u_spectrum_glow_enabled"] = 1 if bool(inputs["spectrum_glow_enabled"]) else 0
-        values["u_spectrum_glow_intensity"] = max(
-            0.0, min(1.5, float(inputs["spectrum_glow_intensity"])))
-        values["u_spectrum_glow_color"] = tuple(glow_color)
-        values.update(_rim_values(inputs))
-        values["u_rainbow_hue_offset"] = hue
-        values["u_rainbow_ghost"] = 1 if bool(inputs["spectrum_rainbow_ghost"]) else 0
-        values["u_ghost_hue_offset"] = safe_hue(mode_state.animation_time * rainbow_speed * 0.1)
-        values["u_rainbow_per_bar"] = 1 if rainbow_per_bar else 0
-        values["u_rainbow_fill"] = 1 if bool(inputs["spectrum_rainbow_fill"]) else 0
-        values["u_rainbow_border"] = 1 if bool(inputs["spectrum_rainbow_border"]) else 0
-        if inputs["spectrum_pattern_shown"] in SPECTRUM_FLAG_PATTERNS:
-            # Only a flag sheet's wave reads the clock (wrapped so a long session keeps float precision).
-            values["u_time"] = float(mode_state.animation_time) % 3600.0
-        values["u_bars_left"] = layout.bars_left
-        values["u_bar_width_px"] = layout.bar_width
-        values["u_bar_gap_px"] = layout.bar_gap
-        values["u_bar_span_px"] = layout.bar_span
-        # Optional decoration: program state persists, so resolve and upload only when its inputs change. Each tick
-        # carries a fresh but equal parameter mapping at rest: comparing it whole is one call (the frozen mapping's
-        # entries compare in C); only when something changed are the decoration inputs fetched (one C call, though
-        # each key is a Python lookup) and compared, so an unrelated change does not resolve. A missing key falls
-        # through to the resolver, which names it.
-        visual_scale = presentation.uniform_visual_scale
-        if parameters == self._last_decor_parameters and visual_scale == self._last_decor_scale:
-            inputs = self._last_decor_inputs
-        else:
-            try:
-                inputs = (_decor_sources(parameters), visual_scale)
-            except KeyError:
-                inputs = None
-            self._last_decor_parameters = parameters if inputs is not None else None
-            self._last_decor_scale = visual_scale
-        if inputs is None or inputs != self._last_decor_inputs:
-            decor = resolve_spectrum_decor_uniforms(
-                parameters, presentation.uniform_visual_scale,
-            )
-            if decor != self._last_decor:
-                for name, _kind, decor_values in decor:
-                    values[name] = decor_values if len(decor_values) > 1 else decor_values[0]
-                self._last_decor = decor
-            self._last_decor_inputs = inputs
-        values["u_playing"] = 1 if logical.playing else 0
-        with self._blocks.bound(pack_block(SPECTRUM_BLOCK, values)):
-            gl.glBindVertexArray(frame.quad_vao)
-            gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
-
-    def release_resources(self) -> None:
-        if not self._program and not self._blocks.has_resources:
-            return
-        if self._program:
-            delete_program(self._program)
-        self._program = 0
-        self._blocks.release()
-        self._last_content_rotation_quarters = None
-        self._last_placement = None
-        self._last_decor = None
-        self._last_decor_inputs = None
-        self._last_decor_parameters = None
-        self._last_decor_scale = None
-        self._values = {}    # a new program's values start at zero, as its uniforms did
-
-    def _initialize(self) -> None:
-        fragment_source = load_fragment_shader("spectrum")
-        if fragment_source is None or SPECTRUM_VERTEX_SOURCE is None:
-            raise RuntimeError("canonical Spectrum shader is unavailable")
-        written = ("uMatrix", "uItemSize", "uContentRotationQuarters", "u_resolution", "u_dpr",
-                   "u_viewport_origin_px", "u_quick_item_coords", "u_item_from_frag", "u_item_from_frag_x",
-                   "u_item_from_frag_y", "u_window_from_target_x", "u_window_from_target_y", "u_target_px", "u_content_rect", "u_visual_scale", "u_bar_count", "u_segments", "u_bars",
-                   "u_peaks", "u_fill_color", "u_border_color", "u_fade", "u_ghost_alpha", "u_bar_height_scale",
-                   "u_single_piece", "u_border_radius", "u_spectrum_glow_enabled", "u_spectrum_glow_intensity",
-                   "u_spectrum_glow_color", "u_rainbow_hue_offset", "u_rainbow_ghost", "u_ghost_hue_offset",
-                   "u_rainbow_per_bar", "u_rainbow_fill", "u_rainbow_border", "u_bars_left", "u_bar_width_px",
-                   "u_bar_gap_px", "u_bar_span_px", *_DECOR_UNIFORMS, "u_playing", "u_time", *_RIM_UNIFORMS)
-        held = {name for name, _kind in SPECTRUM_BLOCK.fields}
-        missing = [name for name in written if name not in held]
-        if missing:
-            raise RuntimeError("Quick Spectrum's block is incomplete: " + ", ".join(missing))
-        self._program = compile_program(SPECTRUM_VERTEX_SOURCE, fragment_source, label="Quick Spectrum")
-        self._values = {}
-        # The block's ring, allocated with the program (the first frame compiles it anyway).
-        self._blocks.warm()
-
-
-def create_visualizer_renderer() -> QuickSpectrumRenderer:
-    return QuickSpectrumRenderer()
-
 
 #: The members the native core computes per frame from the record (``kSpectrumFrameMembers`` in
 #: ``native/core/src/spectrum.cpp``); every other member of SpectrumDraw is a setting (``spectrum_settings_values``).
@@ -549,7 +298,9 @@ __all__ = [
     "item_from_fragment",
     "resolve_spectrum_decor_uniforms",
     "QuickSpectrumLayout",
-    "QuickSpectrumRenderer",
+    "SPECTRUM_BLOCK",
+    "SPECTRUM_FRAME_MEMBERS",
     "compute_quick_spectrum_layout",
-    "create_visualizer_renderer",
+    "prepare_spectrum_shader_levels",
+    "spectrum_settings_values",
 ]

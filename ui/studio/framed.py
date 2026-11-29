@@ -7,11 +7,7 @@ of carrying their own copies.
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
-from dataclasses import dataclass
-from typing import Any, Callable
-
-from ui.studio.adapter import NavAxis, RenderCard, StudioFraming, StudioNavigation
+from ui.studio.adapter import NavAxis, StudioFraming, StudioNavigation
 
 
 def presentation(mode_id: str, logical_size, extent, style, *, dpr: float = 1.0, content_rotation_quarters: int = 0):
@@ -140,84 +136,5 @@ def orbit_navigation(mode_id: str) -> StudioNavigation:
                             saved_with_camera_policy=frozenset({orbit_h.key, orbit_v.key}))
 
 
-@dataclass(frozen=True)
-class StudioRenderSnapshot:
-    """Studio evaluators supply their own immutable frame; presentation remains replaceable by Scene3D."""
-    logical: Any
-    presentation: Any
-
-
-def render_frame(card: RenderCard, state, resolved):
-    """The same production frame contract for every Studio renderer."""
-    from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
-    from widgets.spotify_visualizer.render_state import VisualizerLogicalFrame, VisualizerRenderSnapshot
-    if isinstance(state, VisualizerLogicalFrame):
-        snapshot = VisualizerRenderSnapshot(logical_revision=1, logical=state, presentation=resolved)
-    else:
-        snapshot = StudioRenderSnapshot(logical=SimpleNamespace(mode_state=state), presentation=resolved)
-    return QuickVisualizerRenderFrame(snapshot=snapshot, viewport=tuple(int(v) for v in card.viewport),
-                                      logical_size=tuple(float(v) for v in card.logical_size),
-                                      matrix_values=tuple(card.matrix_values), quad_vao=int(card.quad_vao))
-
-
-class QuickModeRenderer:
-    """Render-thread adapter around a mode's production Quick renderer (its own scene instance): the frame
-    is handed over exactly as the runtime hands it (mode state + resolved presentation + item mapping)."""
-
-    def __init__(self, mode_id: str, factory: Callable[[], Any]) -> None:
-        self._mode_id = mode_id
-        self._impl = factory()
-        self._key = None
-        self._presentation = None
-
-    def _resolved(self, card: RenderCard):
-        key = (card.logical_size, card.extent, card.style, card.content_rotation_quarters)
-        if key != self._key:
-            self._presentation = presentation(self._mode_id, card.logical_size, card.extent, card.style,
-                                               content_rotation_quarters=card.content_rotation_quarters)
-            self._key = key
-        return self._presentation
-
-    def _frame(self, card: RenderCard, state):
-        return render_frame(card, state, self._resolved(card))
-
-    def prepare(self, card: RenderCard, frame) -> bool:
-        return bool(self._impl.prepare_step(self._frame(card, frame)))
-
-    def render(self, card: RenderCard, frame) -> None:
-        self._impl.render(self._frame(card, frame))
-
-    def release(self) -> None:
-        self._impl.release_resources()
-
-
-class ContractModeRenderer(QuickModeRenderer):
-    """A mode's production Quick renderer handed the production render-frame contract
-    (``QuickVisualizerRenderFrame``): the logical frame (a mode frame alone, or a full ``VisualizerLogicalFrame``
-    when the evaluator produces one), the live card's resolved presentation at the target's pixel ratio, and the
-    item mapping. A renderer with a prepared reveal compiles through its own ``prepare_step``."""
-
-    @staticmethod
-    def pixel_ratio(card: RenderCard) -> float:
-        """Target pixels per item unit, from the item mapping itself: the live viewport draws into the whole window
-        target (wider than a letterboxed item), a snapshot into a target of exactly the item's pixel size."""
-        scale = abs(float(card.matrix_values[0])) * 0.5 * float(card.viewport[2])
-        return scale if scale > 0.0 else card.viewport[2] / max(1e-6, card.logical_size[0])
-
-    def _resolved(self, card: RenderCard):
-        dpr = self.pixel_ratio(card)
-        key = (card.logical_size, card.extent, card.style, round(dpr, 4), card.content_rotation_quarters)
-        if key != self._key:
-            self._presentation = presentation(self._mode_id, card.logical_size, card.extent, card.style, dpr=dpr,
-                                               content_rotation_quarters=card.content_rotation_quarters)
-            self._key = key
-        return self._presentation
-
-    def prepare(self, card: RenderCard, frame) -> bool:
-        step = getattr(self._impl, "prepare_step", None)
-        return bool(step(self._frame(card, frame))) if callable(step) else True
-
-
-__all__ = ["ContractModeRenderer", "QuickModeRenderer", "camera_navigation", "camera_position_axes", "card_framings",
-           "orbit_navigation",
-           "presentation"]
+__all__ = ["camera_navigation", "camera_position_axes", "card_framings", "live_card_framings", "orbit_navigation",
+           "orbit_save_hint", "orbit_save_route", "presentation"]

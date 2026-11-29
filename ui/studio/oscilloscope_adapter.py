@@ -13,7 +13,7 @@ Truthfulness: the Studio changes no Oscilloscope trace, timing, engine or render
   Studio serves one array object per recorded number, exactly as the engine held it.
 * **The split.** Engine-owned are the audio analysis (technical) values; every ``osc_*`` setting (Display, Beam,
   Reaction, Screen) is the mode's own and replays exactly at once.
-* **Flat card.** No camera, handles or scene objects; the production ``QuickOscilloscopeRenderer`` draws the
+* **Flat card.** No camera, handles or scene objects; the screensaver's native route draws the
   resulting ``VisualizerLogicalFrame`` at the live card's presentation (Fill by default).
 * **Instruments.** Studio-only reads of the frame on screen: the live trace's swing (Level), the newest afterglow
   trace's brightness and how many are held (Afterglow, Ghosts), and the beam's Flare, Drive and Tone.
@@ -240,11 +240,6 @@ class OscilloscopeStudioAdapter(StudioModeAdapter):
 
     def create_evaluator(self) -> OscilloscopeStudioEvaluator:
         return OscilloscopeStudioEvaluator()
-
-    def create_renderer(self):
-        """The production ``QuickOscilloscopeRenderer`` handed the production render-frame contract."""
-        from rendering.quick.visualizer.implementations.oscilloscope import create_visualizer_renderer
-        return framed.ContractModeRenderer(MODE, create_visualizer_renderer)
 
     def framings(self, card_extent, card_style=None):
         return framed.card_framings(card_extent, card_style)

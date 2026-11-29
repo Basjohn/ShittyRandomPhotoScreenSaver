@@ -61,16 +61,12 @@ class VisualizerModeDescriptor:
     setting_prefixes: tuple[str, ...]
     presentation_policy: VisualizerModePresentationPolicy
     # Lazy wiring identity: import-path/name strings only. Holding these as
-    # strings keeps this metadata module free of Qt/renderer/runtime imports;
-    # the actual module is imported on demand by the owning caller
-    # (quick_display_visualizer_owner for the frame runtime, the Quick renderer
-    # implementation_registry for the renderer). This is the single source of
-    # per-mode runtime/renderer wiring; previous duplicate per-mode tables
-    # now derive from here.
+    # strings keeps this metadata module free of Qt/runtime imports; the actual
+    # module is imported on demand by the owning caller
+    # (quick_display_visualizer_owner for the frame runtime). This is the single
+    # source of per-mode runtime wiring; the native route draws every mode.
     frame_runtime_module: str
     frame_runtime_class: str
-    renderer_module: str
-    renderer_factory: str = "create_visualizer_renderer"
     # Lazy Settings-body wiring (V5): import-path/name strings only, same
     # discipline as the frame-runtime/renderer identity above. The mode's Qt
     # Settings builder is imported on demand only when its body is actually
@@ -172,7 +168,7 @@ class VisualizerModeDescriptor:
     scene_scale_step: float = 1.1
     # The renderer offers ``prepare_step``: a mode or preset reveal stays hidden while it
     # compiles and allocates on the hidden frames (one spaced unit each), so first use never
-    # costs a visible frame (``quick_display_visualizer_owner``, ``render_host``).
+    # costs a visible frame (``quick_display_visualizer_owner``, the native route).
     prepared_reveal: bool = False
     # A setting whose value above zero means the mode reflects the displayed wallpaper; its owner
     # then keeps a small copy of it in the mode's parameters (``widgets/spotify_visualizer/backdrop.py``).
@@ -216,7 +212,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.spectrum_frame_runtime",
         frame_runtime_class="SpectrumFrameRuntime",
-        renderer_module="rendering.quick.visualizer.implementations.spectrum",
         settings_builder_module="ui.tabs.media.spectrum_builder",
         settings_builder_factory="build_spectrum_ui",
         draws_bars=True,
@@ -241,7 +236,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.oscilloscope_frame_runtime",
         frame_runtime_class="OscilloscopeFrameRuntime",
-        renderer_module="rendering.quick.visualizer.implementations.oscilloscope",
         settings_builder_module="ui.tabs.media.oscilloscope_builder",
         settings_builder_factory="build_oscilloscope_ui",
         # It draws the captured audio and reacts to musical onsets and loudness: it owns only the
@@ -267,7 +261,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.bubble_frame_runtime",
         frame_runtime_class="BubbleFrameRuntime",
-        renderer_module="rendering.quick.visualizer.implementations.bubble",
         settings_builder_module="ui.tabs.media.bubble_builder",
         settings_builder_factory="build_bubble_ui",
         logical_tick_hook_module="widgets.spotify_visualizer.tick_pipeline",
@@ -288,7 +281,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.devcurve_frame_runtime",
         frame_runtime_class="DevCurveFrameRuntime",
-        renderer_module="rendering.quick.visualizer.implementations.devcurve",
         settings_builder_module="ui.tabs.media.devcurve_builder",
         settings_builder_factory="build_devcurve_ui",
         logical_tick_hook_module="widgets.spotify_visualizer.tick_pipeline",
@@ -313,7 +305,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.sphere_frame_runtime",
         frame_runtime_class="SphereFrameRuntime",
-        renderer_module="rendering.quick.visualizer.implementations.sphere_voxel",
         settings_builder_module="ui.tabs.media.sphere_builder",
         settings_builder_factory="build_sphere_ui",
         capture_module="widgets.spotify_visualizer.sphere_capture",
@@ -361,7 +352,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.spectrum_frame_runtime",
         frame_runtime_class="SpectrumFrameRuntime",
-        renderer_module="rendering.quick.visualizer.implementations.extruded_spectrum",
         settings_builder_module="ui.tabs.media.extruded_spectrum_builder",
         settings_builder_factory="build_extruded_spectrum_ui",
         draws_bars=True,
@@ -404,7 +394,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.shockwave_frame_runtime",
         frame_runtime_class="ShockwaveGridFrameRuntime",
-        renderer_module="rendering.quick.visualizer.implementations.shockwave_grid",
         settings_builder_module="ui.tabs.media.shockwave_grid_builder",
         settings_builder_factory="build_shockwave_grid_ui",
         technical_controls=True,
@@ -449,7 +438,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.extruded_bubble_frame_runtime",
         frame_runtime_class="ExtrudedBubbleFrameRuntime",
-        renderer_module="rendering.quick.visualizer.implementations.extruded_bubble",
         settings_builder_module="ui.tabs.media.extruded_bubble_builder",
         settings_builder_factory="build_extruded_bubble_ui",
         # It reads the passage intensity and onsets on the fixed real-music scale; it owns only the analysis
@@ -484,7 +472,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
             clip_policy=VisualizerClipPolicy.CARD_INTERIOR,viewport_resize_capable=True,content_rotation_capable=True),
         frame_runtime_module='widgets.spotify_visualizer.waveform_ribbon_frame_runtime',
         frame_runtime_class='WaveformRibbonFrameRuntime',
-        renderer_module='rendering.quick.visualizer.implementations.waveform_ribbon',
         settings_builder_module='ui.tabs.media.waveform_ribbon_builder',
         settings_builder_factory='build_waveform_ribbon_ui',
         capture_module='widgets.spotify_visualizer.waveform_ribbon_capture',capture_factory='capture_waveform_ribbon',

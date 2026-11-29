@@ -201,7 +201,7 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
     Cubes shows (``sphere_mirror`` above 0), reset on a drawn frame it does not."""
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.sphere_voxel import (
-        QuickSphereVoxelRenderer, sphere_mirror, sphere_pixel_geometry)
+        sphere_mirror, sphere_particle_cohort_values, sphere_pixel_geometry)
 
     state = logical.mode_state
     parameters = state.parameters
@@ -238,7 +238,7 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
         "uMirror": float(mirror),
         "uBackdropBlend": float(blend_member),
     }
-    members.update(QuickSphereVoxelRenderer._particle_cohort_values(state.particle_cohorts))
+    members.update(sphere_particle_cohort_values(state.particle_cohorts))
     # The shadow layers' colour and offset (``_draw_scene_shadow``), their expressions the renderer's.
     _cx, _cy, radius = sphere_pixel_geometry(presentation)
     _light, (light_x, light_y) = light_terms(parameters)

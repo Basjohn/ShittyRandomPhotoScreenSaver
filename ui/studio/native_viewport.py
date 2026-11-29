@@ -1,7 +1,7 @@
 """The Studio's preview through the native core (N5.8): the screensaver's own Visualizer route in the Studio's scene.
 
-``NativeStudioViewport`` has the face ``StudioViewportItem`` has (``set_frame``, ``request_snapshot``, the extent
-and rotation, the status and snapshot signals), but it draws no Python renderer: each Studio frame is wrapped as the
+``NativeStudioViewport`` is the Studio's one viewport (``set_frame``, ``request_snapshot``, the extent and rotation,
+the status and snapshot signals); it draws no Python renderer: each Studio frame is wrapped as the
 render snapshot the screensaver's scene hands its route (``studio_snapshot``: the mode's frame and the live card's
 presentation at the viewport's size, ``ui.studio.framed.presentation``) and published through a
 ``StudioVisualizerRoute``, the screensaver's ``native_route.NativeVisualizerRoute`` with three Studio rules:
@@ -10,16 +10,15 @@ presentation at the viewport's size, ``ui.studio.framed.presentation``) and publ
   stream to wait for);
 * a first frame that came before the window's framebuffer is shown at once, never faded in
   (``late_first_frame_fades``): the Studio's fade is its shell's;
-* a reflecting mode's wallpaper is introduced as already settled (``StudioReflection``), as the Python Studio
-  renderer introduces it (``ui.studio.environment.settle_backdrop``): in the saver the photograph has been on screen
-  a while, a Studio frame is one instant of a fixture.
+* a reflecting mode's wallpaper is introduced as already settled (``StudioReflection``): in the saver the photograph
+  has been on screen a while, a Studio frame is one instant of a fixture.
 
 Snapshots (the starting-point tiles, Copy Frame) are drawn by a second route of the same kind in the process's hidden
 host (``rendering.quick.visualizer.native_capture``), one per window frame, so the live scene's held state is never
-disturbed. Rows reach ``snapshotReady`` bottom-up, as the Python viewport's ``glReadPixels`` gave them.
+disturbed. Rows reach ``snapshotReady`` bottom-up (OpenGL's ``glReadPixels`` order, which the snapshot consumers read).
 
 The viewport needs its window hosted on the native core (``bootstrap.window_hosted``); a window the core does not
-host keeps the Python viewport (``ui/studio/viewport.py``, the degraded display's).
+host (the degraded display) opens no Studio (``ui.studio.surface.StudioShellHost``).
 """
 from __future__ import annotations
 
@@ -33,16 +32,19 @@ from core.logging.logger import get_logger
 from rendering.native.extruded_spectrum_values import Reflection, backdrop_identity
 from rendering.quick.visualizer.native_capture import CaptureIdentity, DrawWatch, NativeFrameCapture
 from rendering.quick.visualizer.native_route import GENERIC_MODE_HELD, NativeVisualizerRoute
-from ui.studio.viewport import SCENE_BACKING
 
 logger = get_logger(__name__)
+
+# What the scene composites onto: the same opaque backing for the live viewport and every snapshot, never a chrome
+# colour. Production modes draw over their card (transparent backgrounds, translucent rims and glows), so whatever
+# lies under the scene shows through; the Studio's scene must not follow the Settings theme.
+SCENE_BACKING = (0.0, 0.0, 0.0, 1.0)
 
 
 class StudioReflection(Reflection):
     """A reflecting mode's wallpaper environment in the Studio: a backdrop it has not introduced yet is stepped in as
-    already faded in at the frame's logical time (stepped first a whole blend before it), exactly as the Python Studio
-    renderer's ``settle_backdrop``. The introduced identity outlives ``reset``, as the renderer's ``_settled`` outlives
-    its environment's release."""
+    already faded in at the frame's logical time (stepped first a whole blend before it). The introduced identity
+    outlives ``reset``: a released environment does not fade the same photograph in again."""
 
     __slots__ = ("settled",)
 
@@ -117,7 +119,7 @@ def studio_presentation(mode_id: str, logical_size: tuple[float, float], extent:
 
 
 class NativeStudioViewport(QQuickItem):
-    """The Studio's scene drawn by the native core; the GUI-thread API is ``StudioViewportItem``'s."""
+    """The Studio's scene drawn by the native core."""
 
     rendered = Signal(int)          # serial of a frame the native item drew
     renderError = Signal(str)
@@ -212,7 +214,7 @@ class NativeStudioViewport(QQuickItem):
         return self._extent
 
     def set_extent(self, extent: tuple[float, float] | None, style: tuple = (), *, fill: bool = False) -> None:
-        """As ``StudioViewportItem.set_extent``: this world extent letterboxed inside the slot (None: fill it)."""
+        """This world extent letterboxed inside the slot (None: fill it)."""
         base = None if extent is None else (float(extent[0]), float(extent[1]))
         if base == self._base_extent and bool(fill) == self._fill and tuple(style) == self._style:
             return
@@ -400,8 +402,8 @@ class NativeStudioViewport(QQuickItem):
     # ------------------------------------------------------------------------------------------ the backing
 
     def updatePaintNode(self, old_node: QSGNode | None, _data: QQuickItem.UpdatePaintNodeData) -> QSGNode:
-        """The scene's backing (``SCENE_BACKING``) over the whole slot, as the Python node clears the slot's scissor:
-        nothing the chrome painted under the viewport composites into the scene."""
+        """The scene's backing (``SCENE_BACKING``) over the whole slot: nothing the chrome painted under the viewport
+        composites into the scene."""
         node = old_node if isinstance(old_node, QSGSimpleRectNode) else QSGSimpleRectNode()
         slot = self.parentItem()
         if slot is not None:
@@ -413,4 +415,4 @@ class NativeStudioViewport(QQuickItem):
         return node
 
 
-__all__ = ["NativeStudioViewport", "StudioReflection", "StudioVisualizerRoute", "studio_presentation", "studio_snapshot"]
+__all__ = ["NativeStudioViewport", "SCENE_BACKING", "StudioReflection", "StudioVisualizerRoute", "studio_presentation", "studio_snapshot"]

@@ -1,45 +1,22 @@
-"""Instanced block-shell renderer for the Voxel Sphere visualizer.
+"""The Voxel Sphere's terms and shader sources, as the native route draws it.
 
-The rejected smooth icosphere representation deliberately does not survive in
-this module.  One cube mesh and one static stepped-shell instance buffer are
-allocated lazily on the owning GL context, deformed entirely in the vertex
-shader from the immutable authored Sphere snapshot, and retired with the normal
-visualizer renderer lifecycle.
+The native generic mode draws the block shell (``rendering/native/sphere_*``): one cube mesh instanced over a stepped
+shell (``sphere_voxel_geometry``), deformed entirely in the vertex shader from the immutable authored Sphere snapshot.
+This module holds what the route, the engine and the Settings envelope read: the geometry, the reach and the frame the
+scene target covers, the tracer colour, the cohort values, and the GLSL the native packs are baked from.
 """
 from __future__ import annotations
 
-import math
-from contextlib import contextmanager, nullcontext
-
-import numpy as np
-from OpenGL import GL as gl
-
-from core.logging.logger import get_logger, is_viz_diagnostics_enabled
-from core.settings.shadow_direction import ShadowDirection, shadow_direction_signs
-from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL, front_face_clockwise
+from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
 from rendering.gl_programs.scene3d import (
     SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, SCENE3D_SPHERE_CAMERA_GLSL, Scene3DBlockLayout, scene3d_detail,
     scene_samples,
 )
-from rendering.quick import gl_query
-from rendering.quick.scene3d.environment import BackdropEnvironment
-from rendering.quick.scene3d.frame import item_pixel_rect, reach_item_frame
-from rendering.quick.scene3d.resources import MeshResources, warm_programs
-from rendering.quick.scene3d.target import SceneTarget, scene_target_programs
-from rendering.quick.scene3d.stream import StreamRing
-from rendering.quick.scene3d.uniforms import UniformBlock
-from widgets.spotify_visualizer.render_state import SphereFrame
+from rendering.quick.scene3d.frame import reach_item_frame
 
 from ..implementation_values import parameter
-from ..render_contract import QuickVisualizerRenderFrame
-from .sphere_voxel_geometry import (
-    VOXEL_HALF_EXTENT,
-    VOXEL_INSTANCE_STRIDE_FLOATS,
-    VOXEL_VERTEX_STRIDE_FLOATS,
-    build_voxel_cube_mesh,
-    build_voxel_shell_instances,
-)
+from .sphere_voxel_geometry import VOXEL_HALF_EXTENT
 
 
 # The block shell is intentionally given headroom for authored whole-body pulse
@@ -56,13 +33,6 @@ _PARTICLE_COHORT_COUNT = 4
 _TRACER_BASE_RGBA_U8 = (255, 242, 194, 255)
 _TRACER_BASE_RGBA = (1.0, 0.95, 0.76, 1.0)
 
-logger = get_logger(__name__)
-
-
-def _winding(matrix_values) -> int:
-    """The culled passes' front face (N0.3 rule 4): one function of the item matrix's handedness and the backend's
-    clip-space Y, chosen where a pipeline variant would be."""
-    return gl.GL_CW if front_face_clockwise(matrix_values) else gl.GL_CCW
 
 
 def sphere_tracer_color_rgba(value) -> tuple[float, float, float, float]:
@@ -705,494 +675,64 @@ void main() {
 }
 """
 
-# N1.6: both programs read only the frame block (its binding stated in the source, where ``UniformBlock.attach``
-# points it as well); the wallpaper samplers take the units the renderer binds them to (1 and 2) in the source, and
-# the varyings their locations. Arithmetic is untouched.
+# N1.6: both programs read only the frame block (its binding stated in the source); the wallpaper samplers take the
+# units 1 and 2 in the source, and the varyings their locations. Arithmetic is untouched. These texts are the native
+# packs' source (``rendering/native/sphere_shaders.py``, baked by ``tools/regen_qrc.py --shaders``).
 _VERTEX_SOURCE, (_FRAGMENT_SOURCE, _SHADOW_FRAGMENT_SOURCE), _ = portable_program(
     _VERTEX_SOURCE, (_FRAGMENT_SOURCE, _SHADOW_FRAGMENT_SOURCE), block="SphereVoxelPass",
     samplers={"uBackdrop": 1, "uBackdropPrevious": 2})
 _SHADOW_VERTEX_SOURCE = _VERTEX_SOURCE
-# (key, vertex, fragment): what a first frame compiles, for the prepared reveal.
-_PROGRAMS = (
-    ("hero", _VERTEX_SOURCE, _FRAGMENT_SOURCE),
-    ("shadow", _SHADOW_VERTEX_SOURCE, _SHADOW_FRAGMENT_SOURCE),
-)
-_MESH_ATTRIBUTES = (3, 3)                    # position, normal
-_INSTANCE_ATTRIBUTES = (3, 1, 1)             # centre, seed, radial polarity
 
 
-class QuickSphereVoxelRenderer:
-    mode_id = "sphere"
-
-    def __init__(self) -> None:
-        self._resources = MeshResources("Quick Sphere voxel")
-        self._stream = StreamRing("Quick Sphere voxel")
-        self._frame_block = UniformBlock(_SPHERE_FRAME_BLOCK, "Quick Sphere voxel", self._stream)
-        self._target = SceneTarget("Quick Sphere voxel")
-        self._backdrop = BackdropEnvironment("Quick Sphere voxel")
-        self._program = 0
-        self._shadow_program = 0
-        self._vao = 0
-        self._vertex_count = 0
-        self._instance_count = 0
-        self._parameters = None
-        self._light = (0.0, 0.0, 1.0)
-        self._light_xy = (0.0, 0.0)
-
-    @property
-    def has_resources(self) -> bool:
-        return (self._resources.has_resources or self._target.has_resources or self._backdrop.has_resources
-                or self._stream.has_resources)
-
-    def settle_backdrop(self, backdrop, now: float, blend_s: float | None = None) -> None:
-        """Mirror Cubes' environment ``backdrop`` as already settled at logical time ``now`` (no fade-in): the
-        Studio draws one instant of a fixture whose wallpaper the saver would have been showing for a while.
-        Needs the render context current; the saver itself never calls it."""
-        self._backdrop.settle(backdrop, now, blend_s)
-
-    def _target_frame(self, frame: QuickVisualizerRenderFrame, parameters):
-        """The frame the scene target covers: the item, or with overflow everything Sphere can
-        draw, up to the whole window (3D + frameless: not contained to its frame)."""
-        if not bool(parameters["sphere_allow_overflow"]):
-            return frame
-        return reach_item_frame(frame, sphere_reach(frame.snapshot.presentation, parameters))
-
-    def prepare_step(self, frame: QuickVisualizerRenderFrame) -> bool:
-        """One unit of what a first visible frame would otherwise compile or build (a program, the
-        voxel mesh, the scene target), on a hidden reveal frame; True once nothing is left."""
-        parameters = frame.snapshot.logical.mode_state.parameters
-        samples = sphere_samples(parameters)
-        r = self._resources
-        if not warm_programs([*((r, *program) for program in _PROGRAMS),
-                              *((r, *program) for program in scene_target_programs(samples, False, False,
-                                                                                   overlay=True))]):
-            return False
-        if not r.has_mesh("voxels"):
-            self._initialize()
-            return False
-        if not self._stream.warm():
-            return False
-        if not self._target.warm(item_pixel_rect(self._target_frame(frame, parameters))[2:], samples, overlay=True):
-            return False
-        if sphere_mirror(parameters) > 0.0:
-            return self._backdrop.warm(parameter(parameters, "backdrop"))
-        return True
-
-    @staticmethod
-    def _particle_cohort_values(cohorts) -> dict[str, object]:
-        """Pack at most four immutable Sphere travel cohorts for hero and shadow."""
-
-        items = tuple(cohorts[:_PARTICLE_COHORT_COUNT])
-        progress = [1.0] * _PARTICLE_COHORT_COUNT
-        strength = [0.0] * _PARTICLE_COHORT_COUNT
-        density = [0.0] * _PARTICLE_COHORT_COUNT
-        velocity = [0.0] * _PARTICLE_COHORT_COUNT
-        bounce = [0.0] * _PARTICLE_COHORT_COUNT
-        section = [0] * _PARTICLE_COHORT_COUNT
-        lane = [0] * _PARTICLE_COHORT_COUNT
-        outtake = [0] * _PARTICLE_COHORT_COUNT
-        for index, cohort in enumerate(items):
-            progress[index] = max(0.0, min(1.0, float(cohort.progress)))
-            strength[index] = max(0.0, min(1.0, float(cohort.strength)))
-            density[index] = max(0.0, min(1.0, float(cohort.density)))
-            velocity[index] = max(0.0, min(1.0, float(cohort.velocity_accent)))
-            bounce[index] = max(0.0, min(1.0, float(cohort.vocal_bounce)))
-            section[index] = int(cohort.section) & 3
-            lane[index] = int(cohort.lane) & 3
-            outtake[index] = 1 if bool(cohort.outtake) else 0
-        return {
-            "uCohortCount": len(items),
-            "uCohortProgress": tuple(progress),
-            "uCohortStrength": tuple(strength),
-            "uCohortDensity": tuple(density),
-            "uCohortVelocity": tuple(velocity),
-            "uCohortBounce": tuple(bounce),
-            "uCohortSection": tuple(section),
-            "uCohortLane": tuple(lane),
-            "uCohortOuttake": tuple(outtake),
-        }
-
-    def _voxel_transform_values(
-        self,
-        frame: QuickVisualizerRenderFrame,
-        *,
-        state: SphereFrame,
-        parameters,
-        section_drives: np.ndarray,
-        fade_incoming: bool,
-        projection_offset: tuple[float, float] = (0.0, 0.0),
-        projection_scale: float = 1.0,
-        voxel_scale: float = 1.0,
-        render_pass: int = 0,
-    ) -> dict[str, object]:
-        """Pack the one Sphere geometry transform contract for hero or shadow.
-
-        Both programs compile the same vertex source. Keeping every authored
-        rotation/deformation/cohort/projection input in this one uploader prevents
-        the projected shadow from becoming a second approximation of Sphere motion.
-        """
-
-        presentation = frame.snapshot.presentation
-        values = {"uMatrix": tuple(frame.matrix_values)}
-        values["uGeometry"] = sphere_pixel_geometry(presentation)
-        values["uItemSize"] = tuple(float(v) for v in frame.logical_size)
-        values["uViewPose"] = (float(parameters.get("sphere_turn", 0.0)) * math.pi,
-                               float(parameters.get("sphere_tilt", 0.0)) * (math.pi / 2.0))
-        values["uSectionDrives"] = tuple(section_drives)
-        values["uFragmentStrength"] = float(parameters["sphere_fragment_strength"])
-        values["uParticleDistance"] = float(parameters["sphere_particle_distance"])
-        values["uParticleAmount"] = float(parameters["sphere_particle_amount"])
-        values["uPerspectiveStrength"] = float(parameters["sphere_perspective_strength"])
-        values["uRotationPhase"] = state.rotation_phase
-        values['uSpinMode'] = {
-            'Default': 0, 'Reverse': 1, 'Y Clockwise': 2, 'Y Counterclockwise': 3
-        }[str(parameters['sphere_spin_direction'])]
-        values["uSizePulse"] = state.size_pulse
-        values["uTracerDrive"] = state.tracer_drive
-        values["uTracerPhase"] = state.tracer_phase
-        values["uVoxelSizeVariation"] = float(parameters["sphere_voxel_size_variation"])
-        values["uProjectionOffset"] = projection_offset
-        values["uProjectionScale"] = float(projection_scale)
-        values["uVoxelScale"] = float(voxel_scale)
-        values["uFadeIncoming"] = 1 if fade_incoming else 0
-        values["uIncomingDrive"] = float(state.incoming_drive)
-        values["uIncomingDensity"] = float(state.incoming_density)
-        values["uIncomingSection"] = int(state.incoming_section)
-        values["uIncomingPreviousSection"] = int(state.incoming_previous_section)
-        values["uIncomingBlend"] = float(state.incoming_blend)
-        values.update(self._particle_cohort_values(state.particle_cohorts))
-        values["uRenderPass"] = int(render_pass)
-
-        return values
-
-    def render(self, frame: QuickVisualizerRenderFrame) -> None:
-        state = frame.snapshot.logical.mode_state
-        if not isinstance(state, SphereFrame):
-            raise TypeError("Sphere voxel renderer received another mode frame")
-        if not self._program:
-            self._initialize()
-
-        parameters = state.parameters
-        if parameters != self._parameters:
-            direction = ShadowDirection(parameters["sphere_light_direction"])
-            x, y = shadow_direction_signs(direction)
-            length = math.sqrt(x * x + y * y + 2.25)
-            self._light = (x / length, -y / length, 1.5 / length)
-            self._light_xy = (float(x), float(y))
-            self._parameters = parameters
-            if is_viz_diagnostics_enabled():
-                logger.debug(
-                    "[SPHERE_RENDER] fill_rgba=%s edge_rgba=%s tracer_rgba=%s "
-                    "edge_weight=%.2f voxel_var=%.2f depth=%s/%.2f "
-                    "toon=%s tracer=%s gloss=%.3f specular=%.3f "
-                    "shadow=%s op=%.2f soft=%.2f dist=%.2f size=%.2f "
-                    "rainbow=%s/%s/%s light=%s",
-                    parameters["sphere_fill_color"],
-                    parameters["sphere_edge_color"],
-                    parameters["sphere_tracer_color"],
-                    float(parameters["sphere_edge_weight"]),
-                    float(parameters["sphere_voxel_size_variation"]),
-                    bool(parameters["sphere_depth_shading_enabled"]),
-                    float(parameters["sphere_depth_shading_strength"]),
-                    bool(parameters["sphere_cel_shading"]),
-                    bool(parameters["sphere_light_tracer_enabled"]),
-                    float(parameters["sphere_gloss"]),
-                    float(parameters["sphere_specular"]),
-                    bool(parameters["sphere_shadow_enabled"]),
-                    float(parameters["sphere_shadow_opacity"]),
-                    float(parameters["sphere_shadow_softness"]),
-                    float(parameters["sphere_shadow_distance"]),
-                    float(parameters["sphere_shadow_size"]),
-                    bool(parameters["sphere_taste_the_rainbow_enabled"]),
-                    bool(parameters["sphere_taste_the_rainbow_surfaces"]),
-                    bool(parameters["sphere_taste_the_rainbow_edges"]),
-                    parameters["sphere_light_direction"],
-                )
-
-        count = min(_SPHERE_SECTION_COUNT, len(state.section_drives))
-        section_drives = np.zeros(_SPHERE_SECTION_COUNT, dtype=np.float32)
-        if count:
-            section_drives[:count] = np.asarray(
-                [max(0.0, min(1.0, float(value))) for value in state.section_drives[:count]],
-                dtype=np.float32,
-            )
-
-        presentation = frame.snapshot.presentation
-        fade_incoming = bool(parameters["sphere_fade_incoming_blocks"])
-        cel_shading = bool(parameters["sphere_cel_shading"])
-        samples = sphere_samples(parameters)
-        target_frame = self._target_frame(frame, parameters)
-        origin = item_pixel_rect(target_frame)
-        if min(origin[2:]) <= 0:
-            return
-        # The host fences blending, culling and depth enables, the depth mask, program, VAO and
-        # viewport; the scene target hands back framebuffers, viewport and scissor. Sphere also
-        # sets the winding, culled face and depth test, so it hands those back itself.
-        mirror = sphere_mirror(parameters)
-        backdrop, previous, blend = 0, 0, 1.0
-        if mirror > 0.0:
-            # The displayed wallpaper, crossfading from the last one (or in from none).
-            backdrop, previous, blend = self._backdrop.textures(parameter(parameters, "backdrop"),
-                                                                frame.snapshot.logical.logical_timestamp,
-                                                                parameter(parameters, "backdrop_blend_s"))
-            if not previous:
-                previous, mirror = backdrop, mirror * blend
-        elif self._backdrop.has_resources:
-            self._backdrop.release()                                # Mirror Cubes off: hold nothing
-        values = self._voxel_transform_values(
-            frame, state=state, parameters=parameters,
-            section_drives=section_drives, fade_incoming=fade_incoming,
-        )
-        rainbow_enabled = bool(parameters["sphere_taste_the_rainbow_enabled"])
-        vx, vy, vw, vh = frame.viewport
-        values.update({
-            "uLight": self._light,
-            "uGloss": float(parameters["sphere_gloss"]),
-            "uSpecular": float(parameters["sphere_specular"]),
-            "uFillColor": tuple(float(v) / 255.0 for v in parameters["sphere_fill_color"]),
-            "uEdgeColor": tuple(float(v) / 255.0 for v in parameters["sphere_edge_color"]),
-            "uTracerColor": sphere_tracer_color_rgba(parameters["sphere_tracer_color"]),
-            "uEdgeWeight": float(parameters["sphere_edge_weight"]),
-            "uDepthShading": float(parameters["sphere_depth_shading_strength"]) if bool(parameters["sphere_depth_shading_enabled"]) else 0.0,
-            # The content fade alone: the render owner has already folded the scene opacity into it
-            # (render_contract.scene_faded_snapshot), so multiplying scene_fade in again squared it.
-            "uFade": presentation.content_fade,
-            "uCelShading": 1 if cel_shading else 0,
-            "uRainbowSurfaces": 1 if rainbow_enabled and bool(parameters["sphere_taste_the_rainbow_surfaces"]) else 0,
-            "uRainbowEdges": 1 if rainbow_enabled and bool(parameters["sphere_taste_the_rainbow_edges"]) else 0,
-            "uRainbowPhase": math.fmod(max(0.0, float(frame.snapshot.logical.logical_timestamp)) * float(parameters["sphere_taste_the_rainbow_speed"]), 1.0),
-            "uRainbowExtent": float(parameters["sphere_taste_the_rainbow_extent"]),
-            "uMirror": mirror,
-            "uBackdropMap": (origin[0] - vx, origin[1] - vy, vw, vh),
-            "uBackdropBlend": blend if previous != backdrop else 1.0,
-            "uShadowColor": (0.0, 0.0, 0.0, 0.0),
-            "uLayerAlpha": 1.0,
-        })
-        has_outtake = fade_incoming and any(cohort.outtake for cohort in state.particle_cohorts)
-        front_face = gl_query.get_int(gl.GL_FRONT_FACE)
-        cull_face = gl_query.get_int(gl.GL_CULL_FACE_MODE)
-        depth_function = gl_query.get_int(gl.GL_DEPTH_FUNC)
-        try:
-            # Sphere's own colour + depth target (cleared by the scope): the projected shadow's
-            # depth is a silhouette mask, cleared again before the hero so it cannot occlude it.
-            # The content fade stays per fragment (uFade), as Sphere has always drawn it. The block is
-            # packed once the scope has allocated the target (its size is the frame's uTargetSize).
-            with self._target.scope(target_frame, samples, self._resources, overlay=1.0), (
-                self._packed_frame(values, bind=not has_outtake)
-            ) as packed:
-                gl.glEnable(gl.GL_DEPTH_TEST)
-                gl.glDepthMask(gl.GL_TRUE)
-                gl.glDepthFunc(gl.GL_LESS)
-                shadow_drawn = self._draw_scene_shadow(
-                    frame,
-                    state=state,
-                    parameters=parameters,
-                    packed=packed,
-                    fade_incoming=fade_incoming,
-                )
-                if shadow_drawn:
-                    gl.glClear(gl.GL_DEPTH_BUFFER_BIT)
-
-                gl.glUseProgram(self._program)
-                if backdrop:
-                    gl.glBindTextures(1, 2, (backdrop, previous))
-
-                # Without outtake, base + two shadow layers + hero fit one
-                # canonical hold, so save/restore its indexed binding once.
-                # Outtake adds a draw per layer and uses bounded per-layer holds.
-                with self._frame_block.bound(packed) if has_outtake else nullcontext():
-                    if shadow_drawn and not has_outtake:
-                        self._frame_block.update_packed(packed)
-                    gl.glEnable(gl.GL_CULL_FACE)
-                    gl.glCullFace(gl.GL_BACK)
-                    gl.glFrontFace(_winding(frame.matrix_values))
-                    gl.glEnable(gl.GL_BLEND)
-                    gl.glBlendFuncSeparate(
-                        gl.GL_SRC_ALPHA,
-                        gl.GL_ONE_MINUS_SRC_ALPHA,
-                        gl.GL_ONE,
-                        gl.GL_ONE_MINUS_SRC_ALPHA,
-                    )
-                    gl.glBindVertexArray(self._vao)
-                    gl.glDrawArraysInstanced(
-                        gl.GL_TRIANGLES,
-                        0,
-                        self._vertex_count,
-                        self._instance_count,
-                    )
-
-                    # Outtake source voxels are an optional second draw of the same static
-                    # instance buffer. The first pass rendered the canonical replacement
-                    # fade; this overlay moves only departing cohort members outward and
-                    # fades them away. No extra geometry owner or per-voxel Python state.
-                    if has_outtake:
-                        self._frame_block.update_fields({"uRenderPass": 1})
-                        gl.glDepthMask(gl.GL_FALSE)
-                        gl.glDrawArraysInstanced(
-                            gl.GL_TRIANGLES,
-                            0,
-                            self._vertex_count,
-                            self._instance_count,
-                        )
-                # The composite quad must not be culled.
-                gl.glDisable(gl.GL_CULL_FACE)
-        finally:
-            gl.glFrontFace(front_face)
-            gl.glCullFace(cull_face)
-            gl.glDepthFunc(depth_function)
-
-    @contextmanager
-    def _packed_frame(self, values: dict, *, bind: bool):
-        """The frame block packed for the open scope's target (``uTargetSize``: its allocation, the pixel space the
-        fragment's ``fragPixel`` reads), bound for the enclosed draws when ``bind``; yields the packed bytes."""
-        allocation = self._target.allocation
-        values["uTargetSize"] = (float(allocation[0]), float(allocation[1]))
-        packed = _SPHERE_FRAME_BLOCK.pack(values)
-        if not bind:
-            yield packed
-            return
-        with self._frame_block.bound(packed):
-            yield packed
-
-    def _draw_scene_shadow(
-        self,
-        frame: QuickVisualizerRenderFrame,
-        *,
-        state: SphereFrame,
-        parameters,
-        packed: bytes,
-        fade_incoming: bool,
-    ) -> bool:
-        """Draw a flat-colour projection of the actual Sphere voxel geometry.
-
-        The shadow program compiles the exact hero vertex shader and therefore
-        follows rigid rotation, local tracer turns, fragmentation, size pulse and
-        detached intake/outtake cohorts. Its fragment shader owns no lighting or
-        edge/material semantics. Depth is used only as a temporary silhouette mask
-        so overlapping cube faces do not compound alpha into an opaque centre.
-        """
-
-        presentation = frame.snapshot.presentation
-        style = presentation.shell_style
-        if not bool(parameters["sphere_shadow_enabled"]) or not self._shadow_program:
-            return False
-
-        _, _, radius = sphere_pixel_geometry(presentation)
-        light_x, light_y = self._light_xy
-        distance = float(parameters["sphere_shadow_distance"])
-        shadow_offset = (
-            -light_x * radius * (0.34 + float(state.size_pulse) * 0.55) * distance,
-            -light_y * radius * (0.34 + float(state.size_pulse) * 0.55) * distance,
-        )
-        raw = style["shadow_color"]
-        rgba = tuple(max(0.0, min(1.0, float(channel) / 255.0)) for channel in raw)
-        alpha = rgba[3] * (0.28 + min(0.16, float(state.size_pulse) * 1.6))
-        alpha *= float(parameters["sphere_shadow_opacity"])
-        alpha = max(0.0, min(1.0, alpha))
-        if alpha <= 0.0:
-            return False
-
-        gl.glUseProgram(self._shadow_program)
-        gl.glEnable(gl.GL_DEPTH_TEST)
-        gl.glDepthMask(gl.GL_TRUE)
-        gl.glDepthFunc(gl.GL_LESS)
-        gl.glEnable(gl.GL_CULL_FACE)
-        gl.glCullFace(gl.GL_BACK)
-        gl.glFrontFace(_winding(frame.matrix_values))
-        gl.glEnable(gl.GL_BLEND)
-        gl.glBlendFuncSeparate(
-            gl.GL_SRC_ALPHA,
-            gl.GL_ONE_MINUS_SRC_ALPHA,
-            gl.GL_ONE,
-            gl.GL_ONE_MINUS_SRC_ALPHA,
-        )
-        gl.glBindVertexArray(self._vao)
-
-        has_outtake = fade_incoming and any(
-            cohort.outtake for cohort in state.particle_cohorts
-        )
-        shadow_size = float(parameters["sphere_shadow_size"])
-        softness = float(parameters["sphere_shadow_softness"])
-        softness_norm = max(0.0, min(1.0, softness / 0.45))
-
-        def draw_layer(*, voxel_scale: float, layer_alpha: float) -> None:
-            layer_values = _SPHERE_FRAME_BLOCK.patch(packed, {
-                "uShadowColor": (rgba[0], rgba[1], rgba[2], alpha),
-                "uProjectionOffset": shadow_offset,
-                "uProjectionScale": shadow_size,
-                "uVoxelScale": voxel_scale,
-                "uLayerAlpha": float(layer_alpha),
-            })
-            with self._frame_block.bound(layer_values) if has_outtake else nullcontext():
-                if not has_outtake:
-                    self._frame_block.update_packed(layer_values)
-                gl.glDrawArraysInstanced(
-                    gl.GL_TRIANGLES, 0, self._vertex_count, self._instance_count
-                )
-                if has_outtake:
-                    self._frame_block.update_fields({"uRenderPass": 1})
-                    gl.glDrawArraysInstanced(
-                        gl.GL_TRIANGLES, 0, self._vertex_count, self._instance_count
-                    )
-
-        if softness_norm > 0.001:
-            # One cheap expanded layer approximates softness without allocating an
-            # offscreen mask/blur texture. Clear depth before the core silhouette
-            # so the expanded geometry cannot occlude it.
-            draw_layer(
-                voxel_scale=1.0 + 0.12 * softness_norm,
-                layer_alpha=0.32 * softness_norm,
-            )
-            gl.glClear(gl.GL_DEPTH_BUFFER_BIT)
-
-        draw_layer(voxel_scale=1.0, layer_alpha=1.0)
-        return True
-
-    def _initialize(self) -> None:
-        """Compile both programs and build the voxel mesh through the shared owner (a prepared
-        reveal has already done each unit; the first frame then finds them)."""
-        r = self._resources
-        try:
-            self._program = r.program("hero", _VERTEX_SOURCE, _FRAGMENT_SOURCE)
-            self._shadow_program = r.program("shadow", _SHADOW_VERTEX_SOURCE, _SHADOW_FRAGMENT_SOURCE)
-            self._frame_block.attach(self._program)
-            self._frame_block.attach(self._shadow_program)
-            mesh = build_voxel_cube_mesh()
-            instances = build_voxel_shell_instances()
-            self._vao, self._vertex_count = r.mesh("voxels", mesh.tobytes(), _MESH_ATTRIBUTES,
-                                                   instances=instances.tobytes(),
-                                                   instance_attributes=_INSTANCE_ATTRIBUTES)
-            self._instance_count = len(instances) // VOXEL_INSTANCE_STRIDE_FLOATS
-        except Exception:
-            self.release_resources()
-            raise
-
-    def release_resources(self) -> None:
-        errors: list[str] = []
-        for release in (self._target.release, self._backdrop.release, self._resources.release_resources,
-                        self._frame_block.release, self._stream.release):
-            try:
-                release()
-            except Exception as exc:
-                errors.append(str(exc))
-        if errors:
-            raise RuntimeError("Quick Sphere voxel cleanup incomplete: " + " | ".join(errors))
-        self._program = self._shadow_program = self._vao = 0
-        self._vertex_count = 0
-        self._instance_count = 0
-        self._parameters = None
+def sphere_target_frame(frame, parameters):
+    """The frame the scene target covers: the item, or with overflow everything Sphere can
+    draw, up to the whole window (3D + frameless: not contained to its frame)."""
+    if not bool(parameters["sphere_allow_overflow"]):
+        return frame
+    return reach_item_frame(frame, sphere_reach(frame.snapshot.presentation, parameters))
 
 
-def create_visualizer_renderer() -> QuickSphereVoxelRenderer:
-    return QuickSphereVoxelRenderer()
+def sphere_particle_cohort_values(cohorts) -> dict[str, object]:
+    """Pack at most four immutable Sphere travel cohorts for hero and shadow."""
+
+    items = tuple(cohorts[:_PARTICLE_COHORT_COUNT])
+    progress = [1.0] * _PARTICLE_COHORT_COUNT
+    strength = [0.0] * _PARTICLE_COHORT_COUNT
+    density = [0.0] * _PARTICLE_COHORT_COUNT
+    velocity = [0.0] * _PARTICLE_COHORT_COUNT
+    bounce = [0.0] * _PARTICLE_COHORT_COUNT
+    section = [0] * _PARTICLE_COHORT_COUNT
+    lane = [0] * _PARTICLE_COHORT_COUNT
+    outtake = [0] * _PARTICLE_COHORT_COUNT
+    for index, cohort in enumerate(items):
+        progress[index] = max(0.0, min(1.0, float(cohort.progress)))
+        strength[index] = max(0.0, min(1.0, float(cohort.strength)))
+        density[index] = max(0.0, min(1.0, float(cohort.density)))
+        velocity[index] = max(0.0, min(1.0, float(cohort.velocity_accent)))
+        bounce[index] = max(0.0, min(1.0, float(cohort.vocal_bounce)))
+        section[index] = int(cohort.section) & 3
+        lane[index] = int(cohort.lane) & 3
+        outtake[index] = 1 if bool(cohort.outtake) else 0
+    return {
+        "uCohortCount": len(items),
+        "uCohortProgress": tuple(progress),
+        "uCohortStrength": tuple(strength),
+        "uCohortDensity": tuple(density),
+        "uCohortVelocity": tuple(velocity),
+        "uCohortBounce": tuple(bounce),
+        "uCohortSection": tuple(section),
+        "uCohortLane": tuple(lane),
+        "uCohortOuttake": tuple(outtake),
+    }
 
 
 __all__ = [
-    "QuickSphereVoxelRenderer",
     "SPHERE_RADIUS_FRACTION",
-    "create_visualizer_renderer",
     "sphere_mirror",
+    "sphere_particle_cohort_values",
     "sphere_pixel_geometry",
     "sphere_reach",
     "sphere_samples",
+    "sphere_target_frame",
+    "sphere_tracer_color_rgba",
 ]

@@ -309,11 +309,10 @@ def _visualizers(lines: list[str]) -> None:
         lines.append(f"| {d.display_name} | `{d.mode_id}` | {prefixes} | {_cell(MODE_SPELLINGS[d.mode_id])} |")
 
     lines += ["", "### Owners per mode", "",
-              "| Mode id | Frame runtime | Renderer | Settings builder | Studio | Framed camera |",
-              "|---|---|---|---|---|---|"]
+              "| Mode id | Frame runtime | Settings builder | Studio | Framed camera |",
+              "|---|---|---|---|---|"]
     for d in descriptors:
         runtime = f"`{_module_path(d.frame_runtime_module)}` `{d.frame_runtime_class}`"
-        renderer = _code(_module_path(d.renderer_module))
         builder = _code(_module_path(d.settings_builder_module)) if d.settings_builder_module else "none"
         if has_studio(d.mode_id):
             module, _, cls = factories[d.mode_id].partition(":")
@@ -321,7 +320,7 @@ def _visualizers(lines: list[str]) -> None:
         else:
             studio = "none"
         camera = _code(_module_path(d.framed_camera.partition(":")[0])) if d.framed_camera else "none"
-        lines.append(f"| `{d.mode_id}` | {runtime} | {renderer} | {builder} | {studio} | {camera} |")
+        lines.append(f"| `{d.mode_id}` | {runtime} | {builder} | {studio} | {camera} |")
 
     from core.settings.visualizer_retired_modes import (
         _RETIRED_VISUALIZER_PREFIXES,

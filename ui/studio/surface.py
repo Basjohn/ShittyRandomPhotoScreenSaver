@@ -1,4 +1,4 @@
-"""Studio surfaces: the visible top-level window and a hidden render-control host.
+"""Studio surfaces: the visible top-level window and the native core's hidden host.
 
 Both build the same QML shell (``qml/StudioShell.qml``) around the same viewport
 item, and expose the same small signal contract to the controller:
@@ -12,7 +12,7 @@ item, and expose the same small signal contract to the controller:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from PySide6.QtCore import QObject, QRect, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QGuiApplication
@@ -20,7 +20,6 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from core.logging.logger import get_logger
-from ui.studio.viewport import StudioViewportItem
 
 logger = get_logger(__name__)
 
@@ -39,11 +38,14 @@ class StudioShellHost:
     """QML engine + shell root + viewport inside one QQuickWindow.
 
     ``native_core``: the core that hosts ``window`` (N5.8): the scene is the screensaver's own native route
-    (``ui.studio.native_viewport.NativeStudioViewport``, drawing ``mode_id``). Without one (a window the core does not
-    host: the degraded display) it is the mode's Python renderer in an OpenGL render node (``StudioViewportItem``)."""
+    (``ui.studio.native_viewport.NativeStudioViewport``, drawing ``mode_id``), the one renderer the Visualizer has. A
+    window the core does not host (the degraded display) has no scene, so no Studio opens there: the host refuses it
+    and the controller's open fails cleanly."""
 
-    def __init__(self, window: QQuickWindow, bridge: QObject, renderer_factory: Callable[[], Any], *,
-                 native_core: Any = None, mode_id: str | None = None) -> None:
+    def __init__(self, window: QQuickWindow, bridge: QObject, *, native_core: Any, mode_id: str) -> None:
+        if native_core is None:
+            raise RuntimeError("the Studio's scene is drawn by the native core, and this window has none (the "
+                               "degraded display)")
         from ui.studio.chrome import register_chrome_types
         register_chrome_types()
         self.window = window
@@ -74,12 +76,9 @@ class StudioShellHost:
         slot = root.findChild(QQuickItem, "viewportSlot")
         if slot is None:
             raise RuntimeError("StudioShell.qml has no viewportSlot")
-        if native_core is not None:
-            from ui.studio.native_viewport import NativeStudioViewport
-            viewport = NativeStudioViewport(str(mode_id), native_core, slot)
-        else:
-            viewport = StudioViewportItem(renderer_factory, slot)
-        self.native = native_core is not None
+        from ui.studio.native_viewport import NativeStudioViewport
+        viewport = NativeStudioViewport(str(mode_id), native_core, slot)
+        self.native = True
         viewport.setZ(-1.0)       # QML status/overlay children of the slot draw above the scene
         def fit_viewport(*_args) -> None:
             # Letterbox the presented world extent (the live card's aspect) inside the slot.
@@ -214,18 +213,17 @@ class StudioWindowSurface(QObject):
         self._presented = False
         self._retired = False
         # The window is handed to the native core before its first show (N5.8), as every product window: its scene
-        # is then drawn by the screensaver's own route. A window the core refuses on OpenGL keeps the Python scene.
+        # is then drawn by the screensaver's own route. A window the core refuses (or a process without a core: the
+        # degraded display) has no scene, and the Studio does not open (``StudioShellHost``).
         from rendering.quick import bootstrap
         title = getattr(controller.adapter, "title", "") or controller.adapter.mode_id
         hosted = bootstrap.host_or_quit_quick_window(
-            window, reason="studio_window",
-            degraded=f"the {title} Studio's preview runs on its Python renderer, not the screensaver's native route")
+            window, reason="studio_window", degraded=f"the {title} Studio does not open: it has no scene there")
         core = bootstrap.native_core() if hosted is not None else None
-        if bootstrap.native_core() is None:
-            logger.error("[STUDIO] Degraded display (no native core): the %s Studio runs on Python, its preview drawn "
-                         "by its Python renderer, not the screensaver's native route", title)
-        self.host = StudioShellHost(window, controller.bridge, controller.adapter.create_renderer, native_core=core,
-                                    mode_id=controller.adapter.mode_id)
+        if core is None:
+            logger.error("[STUDIO] Degraded display (no native core for this window): the %s Studio does not open, "
+                         "its scene is drawn by the native core alone", title)
+        self.host = StudioShellHost(window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
         self.viewport = self.host.viewport
         window.afterAnimating.connect(self.frameStarted.emit)
         window.frameSwapped.connect(self._on_swapped, Qt.ConnectionType.QueuedConnection)
@@ -365,144 +363,6 @@ class StudioWindowSurface(QObject):
         logger.info("[STUDIO] window hide and destruction queued to the event loop")
 
 
-class OffscreenStudioSurface(QObject):
-    """The same shell rendered by QQuickRenderControl into a hidden GL texture.
-
-    Used by tests and evidence capture: nothing is ever shown. Frames render only
-    when :meth:`pump` is called.
-    """
-
-    frameStarted = Signal()
-    presented = Signal()
-    closeRequested = Signal()
-    lost = Signal()
-    failed = Signal(str)
-
-    def __init__(self, controller, *, size: tuple[int, int] = (1600, 900), dpr: float = 1.0,
-                 present_on_show: bool = True, transparent: bool = False) -> None:
-        super().__init__()
-        from OpenGL import GL as gl
-        from PySide6.QtGui import QOffscreenSurface, QOpenGLContext, QSurfaceFormat
-        from PySide6.QtQuick import QQuickGraphicsDevice, QQuickRenderControl, QQuickRenderTarget
-        self._gl = gl
-        self.size = size
-        self.dpr = float(dpr)
-        self.pixel_size = (round(size[0] * self.dpr), round(size[1] * self.dpr))
-        self.context = QOpenGLContext()
-        self.context.setFormat(QSurfaceFormat.defaultFormat())
-        if not self.context.create():
-            raise RuntimeError("Studio offscreen GL context is unavailable")
-        self.surface = QOffscreenSurface()
-        self.surface.setFormat(self.context.format())
-        self.surface.create()
-        self.control = QQuickRenderControl()
-        # The render control's RHI imports this context and uses it until the control's own destructor (Qt requires
-        # the imported context to outlive the render control). Owning the context and its surface as the control's
-        # Qt children makes that order structural: whatever destroys the control (``retire``, a garbage-collected
-        # surface whose retirement failed, PySide's exit sweep of Python-owned QObjects, which runs in hash order)
-        # destroys them after it, never before. Two independent Python owners let the sweep free the context first,
-        # and the control's teardown then used it: an intermittent access violation at interpreter exit.
-        self.context.setParent(self.control)
-        self.surface.setParent(self.control)
-        self.window = QQuickWindow(self.control)
-        self.window.resize(*size)
-        # ``transparent``: clear to nothing, as the visible window does under a Glass/Acrylic theme, so a grab keeps
-        # the chrome's alpha (evidence of what the native material shows through). Otherwise over black.
-        self.window.setColor(Qt.GlobalColor.transparent if transparent else Qt.GlobalColor.black)
-        self.window.setGraphicsDevice(QQuickGraphicsDevice.fromOpenGLContext(self.context))
-        if not self.control.initialize():
-            raise RuntimeError("Studio offscreen render control did not initialize")
-        self._make_current()
-        self.texture = int(gl.glGenTextures(1))
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.texture)
-        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA8, *self.pixel_size, 0, gl.GL_RGBA,
-                        gl.GL_UNSIGNED_BYTE, None)
-        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR)
-        target = QQuickRenderTarget.fromOpenGLTexture(self.texture, QSize(*self.pixel_size))
-        target.setDevicePixelRatio(self.dpr)
-        self.window.setRenderTarget(target)
-        self.host = StudioShellHost(self.window, controller.bridge, controller.adapter.create_renderer)
-        self.viewport = self.host.viewport
-        self._presented = False
-        self._retired = False
-        self._present_on_show = present_on_show
-        self.frame_requests = 0
-        self.frames_rendered = 0
-
-    def _make_current(self) -> None:
-        if not self.context.makeCurrent(self.surface):
-            raise RuntimeError("Studio offscreen GL context could not be made current")
-
-    def show(self) -> None:
-        if self._present_on_show:
-            self.pump()
-
-    def raise_(self) -> None:
-        return None
-
-    def covering_window(self):
-        """Nothing of this surface is ever on screen."""
-        return None
-
-    @property
-    def retired(self) -> bool:
-        return self._retired
-
-    def request_frame(self) -> None:
-        if not self._retired:
-            self.frame_requests += 1
-
-    def pump(self, frames: int = 1) -> None:
-        app = QGuiApplication.instance()
-        for _ in range(frames):
-            if self._retired:
-                return
-            app.processEvents()
-            self.frame_requests = 0
-            self.frameStarted.emit()
-            self._make_current()
-            self.control.polishItems()
-            self.control.beginFrame()
-            self.control.sync()
-            self.control.render()
-            self.control.endFrame()
-            self.frames_rendered += 1
-            app.processEvents()
-            if not self._presented:
-                self._presented = True
-                self.presented.emit()
-
-    def grab(self):
-        """The current frame as a top-down RGBA numpy array."""
-        import numpy
-        gl = self._gl
-        self._make_current()
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.texture)
-        data = gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-        width, height = self.pixel_size
-        return numpy.flipud(numpy.frombuffer(bytes(data), dtype=numpy.uint8).reshape(height, width, 4)).copy()
-
-    def retire(self) -> None:
-        if self._retired:
-            return
-        self._retired = True
-        from PySide6.QtCore import QCoreApplication, QEvent
-        self._make_current()
-        self.control.invalidate()        # sceneGraphInvalidated: render-node GL released in this context
-        self.host.retire()
-        self._gl.glDeleteTextures([self.texture])
-        # Destroy the Quick window, render control and engine NOW, while their GL context and offscreen
-        # surface still exist. Left to deleteLater they would outlive this surface (nothing runs an
-        # event loop in hidden captures/tests) and be destroyed at interpreter exit against a dead context.
-        # The render control goes last: its children, the context and the offscreen surface, go with it.
-        engine = self.host.engine
-        for obj in (self.window, engine, self.control):
-            _keep_until_destroyed(obj)
-            obj.deleteLater()
-        for obj in (self.window, engine, self.control):
-            QCoreApplication.sendPostedEvents(obj, QEvent.Type.DeferredDelete)
-
-
 class HiddenStudioSurface(QObject):
     """The same shell in the native core's hidden host (N5.8), its scene drawn by the screensaver's own route as the
     visible window's is: tests, evidence and the capture tools. Nothing is ever shown; frames render only when
@@ -528,8 +388,8 @@ class HiddenStudioSurface(QObject):
         self.native_host = claim_hidden_host(self, *self.pixel_size, dpr=self.dpr)
         self.window = hidden_window(self.native_host)
         self.window.setColor(Qt.GlobalColor.transparent if transparent else Qt.GlobalColor.black)
-        self.host = StudioShellHost(self.window, controller.bridge, controller.adapter.create_renderer,
-                                    native_core=bootstrap.native_core(), mode_id=controller.adapter.mode_id)
+        self.host = StudioShellHost(self.window, controller.bridge, native_core=bootstrap.native_core(),
+                                    mode_id=controller.adapter.mode_id)
         self.viewport = self.host.viewport
         self._presented = False
         self._retired = False
@@ -602,5 +462,5 @@ class HiddenStudioSurface(QObject):
         release_hidden_host(self)
 
 
-__all__ = ["HiddenStudioSurface", "OffscreenStudioSurface", "StudioShellHost", "StudioWindowSurface",
+__all__ = ["HiddenStudioSurface", "StudioShellHost", "StudioWindowSurface",
            "initial_geometry", "material_mode"]
