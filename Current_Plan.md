@@ -94,7 +94,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): one (Opus, worktree): NF's Waveform row order (C++ round, ABI 51), waiting on its module build for the native re-baselines. Next: d1_run's declared sleep step and one sleep and wake round, then the frozen GitHub build on Vulkan, then the load session (operator's yes).
+- [ ] Live agents (keep current): one (Opus, worktree): NF's Waveform row order (ABI 51 built, running its native re-baselines on Display 1). Next: the lead's one sleep and wake round (d1_run AT:sleep:N, merged) once Display 1 is free, then merge ABI 51, the frozen GitHub build on Vulkan, then the load session (operator's yes).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
