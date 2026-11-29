@@ -57,7 +57,7 @@ tools are named in each mode's own guide.
 flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
 Before the flip:
-5. **NF in its order**: Waveform's row order back to the core's, the translucent-window ruling, D10's gate record and
+5. **NF in its order**: Waveform's row order back to the core's, D10's gate record (translucent windows settled 29 Nov) and
    the backend setting, then the frozen GitHub build and the load session (Vulkan against OpenGL, rerunning the
    pre-flip pack). The load session also reads the Vulkan path's CPU cost (the Performance box: 28-36 % of a core
    inside transition runs): if Vulkan is worse than OpenGL there, its root cause is fixed before the default changes;
@@ -94,7 +94,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): three (Opus, worktrees): NF's Waveform row order (C++ round, ABI 51); the backend setting in Settings; the stills read-back cost on Vulkan. Next: D10's gate record (lead); the translucent-window check waits for two connected displays.
+- [ ] Live agents (keep current): three (Opus, worktrees): NF's Waveform row order (C++ round, ABI 51); the backend setting in Settings; the stills read-back cost on Vulkan. Next: the rehearsal's gaps (lead).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -495,10 +495,8 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
     - [ ] With A removed from `native/core/python/vk_validation.py`, run the current N0.6 proof owners
       `host_check.py` and `composite_check.py` on Vulkan with `--require-validation` and `--layer-path`. Save the loaded
       Qt version and validation receipts. The released source uses `UNDEFINED`; close A when these rounds pass.
-  - [~] Awaiting Validation — lead, Display 1 visible and bounded, when two displays are connected: a real translucent window on the
-    module's device: see-through to the desktop (D7 point 8's first route; the hidden runs cannot read the composed
-    alpha), with the DWM system backdrop and the project's glass, then the swapchain under resize, DPI change and
-    sleep and wake. If it is not see-through, D7's second route (DirectComposition) is tried next.
+  - [ ] The translucent swapchain under a DPI change and a sleep and wake on Display 1 (see-through, the system
+    backdrop and glass passed on 29 Nov, D10's gate record; resize ran inside those rounds).
 - [ ] N0.3: run the three scenes on Metal when a Metal machine is available (Watchlist).
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
   qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
@@ -965,9 +963,6 @@ removed.
     drift beads differ native against Python on a still (up to 240 levels, 34k pixels); Spline Curve's Studio differs
     from the Python Studio by 18 levels on thin edges (the route by 1); the first Studio in a process shows
     "Analysing..." until its analysis lands.
-- [ ] The translucent-window question settled from N0.6 (the Studio's window: see-through if Vulkan can, else an
-  opaque window with the system's rounded corners; the SMP build's window by D7 point 8's route, the artwork
-  backdrop only where no route works).
 - [ ] The rehearsal's gaps from D10's gate record (29 Nov), on Vulkan on Display 1: a Settings round trip, resize and DPI
   change, a real display sleep and wake, and the reveal gate's open defect (both in the N5.7c leftovers).
 - [ ] The flip gate of D10, item by item, as a record in the decisions document (done 29 Nov; refresh it at the
