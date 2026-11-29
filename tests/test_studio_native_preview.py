@@ -291,6 +291,28 @@ def test_a_capture_ended_mid_tile_at_another_ratio_leaves_the_host_at_its_own(na
         after.close()
 
 
+def test_closing_a_capture_runs_one_host_frame_once_its_scene_is_gone(native_core, spectrum_frame):
+    from rendering.quick.visualizer.native_capture import NativeFrameCapture
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    capture = NativeFrameCapture(StudioVisualizerRoute)
+    _capture(capture, spectrum_frame, 1.0)
+    host, calls = capture._host, []
+    frames = host.frames
+
+    def recording(count=1):
+        calls.append(capture.route is None)
+        frames(count)
+
+    host.frames = recording
+    try:
+        capture.close()
+    finally:
+        del host.frames
+    # The snapshot's nodes (textures, meshes) are released now, not at the next capture (pre-fix: no frame).
+    assert calls == [True]
+
+
 @pytest.mark.parametrize("mode", ["waveform_ribbon", "extruded_bubble"])
 def test_the_native_studio_preview_publishes_every_ported_modes_frame(native_core, mode):
     # Waveform's frame carries the Studio card's framed view (the route holds a frame without it) and Extruded

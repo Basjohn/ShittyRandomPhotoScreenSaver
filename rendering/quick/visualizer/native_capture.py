@@ -400,13 +400,18 @@ class NativeFrameCapture:
                 raise RuntimeError(f"{identity.mode_id}: the capture did not finish within {CAPTURE_SECONDS} s")
 
     def close(self) -> None:
-        """The capture ends: a pending capture's ratio restored and its scene dropped."""
+        """The capture ends: a pending capture's ratio restored, its scene dropped, and one host frame run so the
+        snapshot's native nodes (their textures and meshes) are released now, not at the next capture (as
+        ``HiddenStudioSurface.retire`` does)."""
         if self.closed:
             return
         self.closed = True
         _captures.discard(self)
+        host = self._host
         self._end()
         self._drop_scene()
+        if host is not None and not host.closed:
+            host.frames(1)
 
 
 __all__ = ["CAPTURE_FRAMES", "CaptureIdentity", "NativeFrameCapture", "claim_hidden_host", "hidden_window",
