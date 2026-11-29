@@ -7,8 +7,14 @@ takeover when one is active), and records its completion where production persis
 
 * **One at a time:** a switch due while the previous one is still in flight, or before the generation revealed, fires
   when that one completes (or at the reveal).
-* **Recorded per switch:** the scheduled and fired times, the mode before, the mode the cycle should reach, the mode
-  that completed and when (runner time and wall time, so the parent's external readings can align with it).
+* **Recorded per switch:** the scheduled and fired times, the mode before, the mode the cycle should reach (what the
+  production gesture picks, ``expected_cycle_mode``: the next enabled mode, or while the Expanded Visualizer is
+  expanded the next one that can be expanded), the mode that completed and when (runner time, wall time and
+  ``perf_counter_ns``, the frame trace's clock, so the parent's readings can align with it), and on the native route
+  the bound content's warm-up reading at the completion (``native_warm_reading``: the build's units, its pipeline
+  creates, fast creates and longest create, the records it spent warming; ABI 53).
+* **Read by the parent** (``analyse_mode_switches`` with the trace's swaps): each switch's largest swap gap between
+  its fire and its completion beside its warm reading.
 * **Fails the run** (``analyse_mode_switches``): a switch that never completed within ``COMPLETION_TIMEOUT_MS``, one
   that completed on an unexpected mode, or a process exit before the ``--exit-after`` deadline's terminal stop.
 
@@ -33,6 +39,48 @@ def parse_mode_switch(text: str) -> list[float]:
         return parse_settings_roundtrip(text)
     except ValueError as exc:
         raise ValueError(str(exc).replace("--settings-roundtrip", "--mode-switch")) from None
+
+
+def expected_cycle_mode(manager, before: str, mode_activation) -> tuple[str, bool]:
+    """(the mode the production cycle gesture requests from ``before``, whether the view is expanded).
+
+    The takeover's rule (``core.expanded_visualizer_takeover._mode_cycle_requested``): expanded, the next enabled
+    mode that can be expanded (none: it stays); otherwise the next enabled mode. The live run of 30 Nov expected
+    ``sphere`` after ``devcurve`` on an expanded Dashboard view, whose cycle rightly skips the incapable sphere and
+    extruded_spectrum for shockwave_grid."""
+    from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id, visualizer_mode_cycle_order
+
+    coordinator = getattr(manager, "_expanded_display_coordinator", None)
+    phase = getattr(getattr(coordinator, "phase", None), "value", None)
+    if coordinator is None or phase != "expanded" or getattr(coordinator, "_retired", False):
+        return str(next_visualizer_mode_id(before, mode_activation)), False
+    capable = getattr(getattr(coordinator, "_services", None), "mode_capable", None)
+    if not callable(capable):
+        capable = manager._expanded_display_mode_capable
+    order = visualizer_mode_cycle_order(before, mode_activation)
+    return str(next((mode for mode in order if capable(str(mode))), before)), True
+
+
+def native_warm_reading(owner) -> dict | None:
+    """The native route's bound content's warm-up reading (``NativeVisualizerRoute.bound_content_status``), or None
+    off the native route. A module before audit M2 reports lifetime creates and no build fields (``per_build``
+    False)."""
+    runtime = getattr(owner, "_presentation_runtime", None)
+    item = getattr(getattr(runtime, "scene_controller", None), "visualizer_item", None)
+    route = getattr(item, "_native_route", None)
+    reading = route.bound_content_status() if route is not None else None
+    if reading is None:
+        return None
+    mode, status = reading
+    if status is None:
+        return {"mode": mode, "status": None}
+    return {"mode": mode, "per_build": status.warm_build > 0, "build": status.warm_build,
+            "units": status.build_units, "units_pending": status.warm_pending, "units_done_total": status.warm_done,
+            "records_warming": status.warm_records, "created": status.pipelines_created,
+            "fast": status.fast_creates, "create_ms": round(status.create_ns / 1e6, 3),
+            "max_create_ms": round(status.max_create_ns / 1e6, 3),
+            "total_created": status.total_created, "total_create_ms": round(status.total_create_ns / 1e6, 3),
+            "drawn": status.binds > 0 and status.drawn_bind == status.binds, "failing": bool(status.failing)}
 
 
 class ModeSwitchDriver:
@@ -137,15 +185,14 @@ class ModeSwitchDriver:
                 self._waiting.append(index)
                 self._event("deferred", index=index)
             return
-        from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
-
         manager, owner = self._owner(engine)
         controller = owner.controller
         before = str(controller.mode_id)
         mode_activation = getattr(getattr(controller, "settings_model", None), "mode_activation", None)
+        expected, expanded = expected_cycle_mode(manager, before, mode_activation)
         record = {"index": index, "scheduled_at": self.times[index], "fired_at": self._now(), "fired_wall": time.time(),
-                  "from_mode": before, "expected_mode": next_visualizer_mode_id(before, mode_activation),
-                  "completed": False}
+                  "fired_ns": time.perf_counter_ns(), "from_mode": before, "expected_mode": expected,
+                  "expanded": expanded, "completed": False}
         self.switches.append(record)
         self._current = record
         self._flush()
@@ -169,11 +216,18 @@ class ModeSwitchDriver:
         self._event("complete", mode=mode_id, index=record["index"] if record is not None else None)
         if record is None:
             return
-        record.update(completed=True, completed_mode=mode_id, completed_at=self._now(), completed_wall=time.time())
+        record.update(completed=True, completed_mode=mode_id, completed_at=self._now(), completed_wall=time.time(),
+                      completed_ns=time.perf_counter_ns())
         record["total_ms"] = round((record["completed_at"] - record["fired_at"]) * 1000.0, 1)
+        engine = self._engine_ref() if self._engine_ref is not None else None
+        _manager, owner = self._owner(engine) if engine is not None else (None, None)
+        if owner is not None:
+            try:
+                record["native_warm"] = native_warm_reading(owner)
+            except Exception as exc:  # noqa: BLE001 - a report extra, never the switch's verdict
+                record["native_warm"] = {"error": repr(exc)}
         self._current = None
         self._flush()
-        engine = self._engine_ref() if self._engine_ref is not None else None
         if self.memory_probe is not None and engine is not None:
             # After the completion was timed and recorded: the census stalls the GUI turn it runs in.
             self.memory_probe.observe(engine, index=f"switch{record['index']}:{mode_id}")
@@ -212,7 +266,26 @@ class ModeSwitchDriver:
             self.state_path.write_text(json.dumps(self.state(), indent=1), encoding="utf-8")
 
 
-def analyse_mode_switches(state: dict | None, *, times: list[float], returncode: int | None) -> dict:
+def largest_swap_gap(swaps_by_screen: dict | None, begin_ns: int | None, end_ns: int | None) -> dict | None:
+    """The largest interval between consecutive swaps of one screen that overlaps [begin_ns, end_ns]
+    (``live_check_view_orbit.trace_swaps``, perf_counter ns): the longest present stall around a switch, its start
+    as an offset from ``begin_ns``. None without swaps or a window."""
+    if not swaps_by_screen or begin_ns is None or end_ns is None:
+        return None
+    best = None
+    for screen, swaps in swaps_by_screen.items():
+        for a, b in zip(swaps, swaps[1:]):
+            if b < begin_ns or a > end_ns:
+                continue
+            if best is None or b - a > best[0]:
+                best = (b - a, a, screen)
+    if best is None:
+        return None
+    return {"gap_ms": round(best[0] / 1e6, 2), "at_ms": round((best[1] - begin_ns) / 1e6, 1), "screen": best[2]}
+
+
+def analyse_mode_switches(state: dict | None, *, times: list[float], returncode: int | None,
+                          swaps_by_screen: dict | None = None) -> dict:
     failures: list[str] = []
     if returncode not in (0, None):
         failures.append(f"the saver process exited with code {returncode}")
@@ -232,7 +305,10 @@ def analyse_mode_switches(state: dict | None, *, times: list[float], returncode:
             failures.append(f"mode switch {index} completed on {record.get('completed_mode')}, "
                             f"expected {record.get('expected_mode')}")
         rows.append({"index": index, "at": at, "fired_at": record.get("fired_at"), "from": record.get("from_mode"),
-                     "to": record.get("completed_mode"), "total_ms": record.get("total_ms")})
+                     "to": record.get("completed_mode"), "total_ms": record.get("total_ms"),
+                     "expanded": record.get("expanded"), "native_warm": record.get("native_warm"),
+                     "largest_swap_gap": largest_swap_gap(swaps_by_screen, record.get("fired_ns"),
+                                                          record.get("completed_ns"))})
     if not any(event["event"] == "exit_after_stop" for event in state.get("events", [])):
         failures.append("the process ended without the --exit-after terminal stop (a process exit during the run)")
     return {"switches": rows, "failures": failures}
@@ -241,5 +317,13 @@ def analyse_mode_switches(state: dict | None, *, times: list[float], returncode:
 def print_mode_switches(summary: dict) -> None:
     for row in summary["switches"]:
         print(f"mode switch {row['index']} at {row['at']:g}s: {row['from']} -> {row['to']} in {row['total_ms']} ms")
+        warm, gap = row.get("native_warm"), row.get("largest_swap_gap")
+        if warm and "units" in warm:
+            print(f"  warm: build {warm['build']} units {warm['units']} (pending {warm['units_pending']}) "
+                  f"records {warm['records_warming']} created {warm['created']} fast {warm['fast']} "
+                  f"max {warm['max_create_ms']} ms total {warm['create_ms']} ms drawn={warm['drawn']}"
+                  + ("" if warm["per_build"] else " [pre-M2 module: lifetime creates]"))
+        if gap:
+            print(f"  largest swap gap {gap['gap_ms']} ms at +{gap['at_ms']} ms (screen {gap['screen']})")
     for failure in summary["failures"]:
         print(f"FAIL mode switch: {failure}")

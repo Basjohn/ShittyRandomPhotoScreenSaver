@@ -98,11 +98,12 @@ struct CompositeOffsets
     int coverageRect = -1;
     int sizes = -1;
     int viewport = -1;
+    int clearDiscard = -1;
     int size = 0;
     bool valid() const
     {
         return matrix >= 0 && opacity >= 0 && coverageOn >= 0 && coverageRadius >= 0 && quarters >= 0
-            && coverageRect >= 0 && sizes >= 0 && viewport >= 0 && size > 0;
+            && coverageRect >= 0 && sizes >= 0 && viewport >= 0 && clearDiscard >= 0 && size > 0;
     }
 };
 
@@ -133,6 +134,8 @@ void reflectOffsets(const QShader &shader, CompositeOffsets *out)
                 o.sizes = member.offset;
             else if (member.name == QByteArrayLiteral("viewport"))
                 o.viewport = member.offset;
+            else if (member.name == QByteArrayLiteral("clearDiscard"))
+                o.clearDiscard = member.offset;
         }
     }
 }
@@ -279,6 +282,9 @@ public:
         const float viewportValues[4] = { float(viewport.x()), float(viewport.y()), float(viewport.width()),
                                           float(viewport.height()) };
         put(buffer, m_offsets.viewport, viewportValues, 16);
+        // 8.0 round 2 (b): a blended draw discards the texels of zero (composite.frag); an opaque one writes them all.
+        const float clearDiscard = m->flags().testFlag(QSGMaterial::Blending) ? 1.0f : 0.0f;
+        put(buffer, m_offsets.clearDiscard, &clearDiscard, 4);
         if (m->stats) {
             const QPointF shift = originShift(matrix, viewport);
             m->stats->originShiftMicroX.storeRelaxed(qint64(std::llround(shift.x() * 1e6)));
