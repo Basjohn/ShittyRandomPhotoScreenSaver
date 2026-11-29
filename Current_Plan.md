@@ -133,7 +133,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box); 8.2 Bubble's pass (Opus Medium, worktree). Next: 8.3 Neon Lake at the next free slot, then step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines).
+- [ ] Live agents (keep current): the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box); 8.2 Bubble's pass (Opus Medium, worktree); 8.3 Neon Lake's scene run (Opus Medium, worktree). Next: step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
