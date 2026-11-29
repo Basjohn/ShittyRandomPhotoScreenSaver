@@ -68,7 +68,9 @@ meets it before the operator does.
   the network out, ``--mode none`` measures the saver without a Visualizer figure, and ``--process-samples`` adds
   ``summary['process']`` (CPU of a core, GPU engine utilisation, RSS and private memory of the tree, steady window).
 
-Runs take ``--seconds`` plus ~30 s (profile copy, load calibration, startup, teardown). Stop strays by exact PID.
+Runs take ``--seconds`` plus ~30 s (profile copy, load calibration, startup, teardown). **Run deadline:** a saver
+still running ``run_deadline_s`` after its start (``--seconds`` + 90 s startup + 45 s teardown) is taken as hung: its
+process tree is killed, ``deadline.json`` written and the run fails (exit 7), never waited on. Stop strays by exact PID.
 """
 from __future__ import annotations
 
@@ -778,7 +780,9 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
         # Full-resolution grabs of the shown display (tools/live_check_stills.py): a stills run, never T's.
         from tools.live_check_stills import StillsDriver
 
-        StillsDriver(stills, began=began, out_dir=out).install()
+        still_driver = StillsDriver(stills, began=began, out_dir=out)
+        still_driver.install()
+        atexit.register(still_driver.finish)
     if transition_session:
         # One transition per image change in a fixed order; each run is recorded with its id (the parent cuts windows).
         session_driver = live_check_transition_session.TransitionSessionDriver(
@@ -961,6 +965,19 @@ def retire_profile_copy(out: Path) -> list[Path]:
     if profile.exists():
         shutil.rmtree(profile)
     return kept
+
+
+#: The run deadline's graces around ``--seconds`` (the saver's ``--exit-after``), as ``tools/d1_run.py``'s watchdog.
+RUN_STARTUP_GRACE_S = 90.0
+RUN_TEARDOWN_GRACE_S = 45.0
+#: The exit code of a run whose saver outlived its deadline (killed, never waited on).
+EXIT_DEADLINE = 7
+
+
+def run_deadline_s(seconds: float) -> float:
+    """How long the parent waits for the runner from its start: ``--exit-after`` plus the startup and teardown
+    graces. Past it the saver is taken as hung: its tree is killed and the run fails (``EXIT_DEADLINE``)."""
+    return RUN_STARTUP_GRACE_S + float(seconds) + RUN_TEARDOWN_GRACE_S
 
 
 def _start_load(profile: str, seconds: float, out: Path) -> subprocess.Popen:
@@ -1171,12 +1188,18 @@ def _measure(args, out: Path, clip: Path | None) -> int:
     gpu, power_samples, cpu_previous = (_ProcessGpu() if sampled else None), [], None
     runner = subprocess.Popen(command, cwd=ROOT, stdout=(out / "runner.txt").open("w"),
                               stderr=subprocess.STDOUT)
-    violation, tree, started = None, None, time.monotonic()
+    violation, overdue, tree, started = None, None, None, time.monotonic()
+    deadline_s = run_deadline_s(args.seconds)
     resources = (live_check_resources.TreeResourceSampler(runner.pid, out, settle_s=args.settle)
                  if args.resource_readings else None)
     try:
         while runner.poll() is None:
             time.sleep(1.0)
+            if time.monotonic() - started > deadline_s:
+                # A saver that stopped answering (the Vulkan --stills deadlock, 29 Nov) never reaches --exit-after.
+                overdue = round(time.monotonic() - started, 1)
+                _kill_tree(runner.pid)
+                break
             conditions.append(sampler.sample())
             if resources is not None:
                 resources.poll(live_check_resources.recorded_edges(out))
@@ -1212,6 +1235,13 @@ def _measure(args, out: Path, clip: Path | None) -> int:
     if violation:
         print("STOPPED: a saver window was visible:", *violation, sep="\n  ")
         return 2
+    if overdue is not None:
+        (out / "deadline.json").write_text(json.dumps({"deadline_s": deadline_s, "killed_at_s": overdue,
+                                                       "runner_pid": runner.pid}, indent=1), encoding="utf-8")
+        print(f"FAILED: the saver did not end within its run deadline ({deadline_s:g} s: --seconds "
+              f"{args.seconds:g} + {RUN_STARTUP_GRACE_S:g} s startup + {RUN_TEARDOWN_GRACE_S:g} s teardown); its "
+              f"process tree (PID {runner.pid}) was killed at {overdue:g} s. See {out / 'runner.txt'}")
+        return EXIT_DEADLINE
     switches = None
     if args.mode_switch:
         state_path = out / "mode_switch.json"

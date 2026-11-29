@@ -1,14 +1,20 @@
 """Full-resolution stills of the shown display inside the live check (``tools/visualizer_live_check.py --stills``).
 
-At each requested time the runner grabs the first live Quick display's window (``QQuickWindow.grabWindow``: the
-scene as the backend renders it, OpenGL or Vulkan, at the window's device pixels) ``FRAMES`` times, ``GAP_MS``
-apart, so a frame-to-frame flicker shows between consecutive stills. Each still is saved as
-``stills/still_<at>s_<k>.png`` and listed in ``stills.json`` (written after every grab) with its size and the GUI time
-the grab took. Lower strictness's Vulkan judge for a port with no stream harness (N5.5): the native program on
-Vulkan seen at full resolution, beside the same run's stills on OpenGL.
+At each requested time the runner grabs the first live Quick display's window ``FRAMES`` times, ``GAP_MS`` apart, so
+a frame-to-frame flicker shows between consecutive stills: the frame the window presents anyway, read back from its
+swap chain on the render thread (``tools/d1_run.py`` ``_FrameGrab``: QRhi, the same path on OpenGL and Vulkan, at
+the window's device pixels) and encoded on a writer thread (``_FrameWriter``). Each still is saved as
+``stills/still_<at>s_<k>.png`` and listed in ``stills.json`` (written after every grab, with the run's graphics API)
+with its size, the wall time from request to read-back and the render thread's share. Lower strictness's Vulkan
+judge for a port with no stream harness (N5.5): the native program on Vulkan seen at full resolution, beside the same
+run's stills on OpenGL.
 
-A grab renders and reads back on the GUI turn, so it holds that frame: a stills run is its own run, never T's.
-**Fails the run:** a time that grabbed nothing (no shown display, or before the reveal).
+Never ``QQuickWindow.grabWindow``: it blocks the GUI thread, holding the GIL, while the threaded render loop syncs
+and renders a grab frame, and the frame trace's Python slots (``DirectConnection`` on the render thread) need the GIL
+there, so the saver deadlocked at 0 % CPU on the first grab (Vulkan, 29 Nov). The read-back waits for nothing.
+A grab still adds a frame's read-back: a stills run is its own run, never T's.
+**Fails the run:** a time that grabbed nothing (no shown display, or before the reveal), or a grab that failed or
+timed out (``_FrameGrab``'s timeout).
 """
 from __future__ import annotations
 
@@ -25,6 +31,13 @@ FRAMES = 4
 GAP_MS = 17
 
 
+def graphics_api_name() -> str:
+    """The process's Qt Quick graphics API (``opengl``, ``vulkan``, ...), as the run's stills are labelled."""
+    from PySide6.QtQuick import QQuickWindow
+
+    return QQuickWindow.graphicsApi().name.lower()
+
+
 def parse_stills(text: str) -> list[float]:
     """``AT[,AT]`` seconds after the runner starts -> the times, ascending."""
     try:
@@ -36,7 +49,8 @@ def parse_stills(text: str) -> list[float]:
 class StillsDriver:
     """Runner side: schedules the grabs on the engine and saves them."""
 
-    def __init__(self, times, *, began: float, out_dir: Path, frames: int = FRAMES, gap_ms: int = GAP_MS) -> None:
+    def __init__(self, times, *, began: float, out_dir: Path, frames: int = FRAMES, gap_ms: int = GAP_MS,
+                 grabber=None, writer=None, backend=None) -> None:
         self.times = list(times)
         self.began = float(began)
         self.out_dir = Path(out_dir)
@@ -44,8 +58,13 @@ class StillsDriver:
         self.gap_ms = int(gap_ms)
         self.stills: list[dict] = []
         self.events: list[dict] = []
+        self.backend: str | None = None
         self._engine_ref = None
         self._revealed = False
+        # ``grabber(window, on_done)``: one read-back of the window's next frame; ``writer``: ``submit(work, on_done)``
+        # off the GUI thread; ``backend()``: the run's graphics API name. Defaults are the live saver's (``attach``).
+        self._grabber, self._writer, self._backend = grabber, writer, backend
+        self._grabs: list = []                   # the pending read-backs, kept alive until delivered
 
     def install(self, *, engine_class=None, patch=setattr) -> None:
         if engine_class is None:
@@ -74,6 +93,7 @@ class StillsDriver:
         from PySide6.QtCore import QTimer
 
         self._engine_ref = weakref.ref(engine)
+        self._live_defaults()
         now = time.monotonic()
         for at in self.times:
             QTimer.singleShot(max(0, int(round((self.began + at - now) * 1000.0))), engine, partial(self.fire, at))
@@ -104,17 +124,70 @@ class StillsDriver:
         for k in range(self.frames):
             schedule(k * self.gap_ms, partial(self.grab, window, at, k))
 
+    def _live_defaults(self) -> None:
+        """The live saver's grabber, writer and backend (made on the GUI thread: the relays' affinity)."""
+        from tools import d1_run          # lazily: d1_run imports the live check, which imports this module
+
+        if self._grabber is None:
+            self._grabber = d1_run._FrameGrab
+        if self._writer is None:
+            self._writer = d1_run._FrameWriter()
+        if self._backend is None:
+            self._backend = graphics_api_name
+
     def grab(self, window, at: float, k: int) -> None:
+        """Start one still: the window's next presented frame, read back on its render thread (never
+        ``grabWindow``); saved when it arrives (``_grabbed``)."""
+        if self.backend is None and self._backend is not None:
+            self.backend = self._backend()
         begin = time.perf_counter_ns()
-        image = window.grabWindow()
-        end = time.perf_counter_ns()
+        slot = {"grab": None, "done": False}
+        grab = self._grabber(window, partial(self._grabbed, at, k, begin, slot))
+        slot["grab"] = grab
+        if not slot["done"]:
+            self._grabs.append(grab)
+
+    def _grabbed(self, at: float, k: int, begin: int, slot: dict, result) -> None:
+        """GUI thread: the read-back (a frame, or the grab's error); encoded and saved on the writer thread."""
+        slot["done"] = True
+        grab = slot["grab"]
+        if grab is not None and grab in self._grabs:
+            self._grabs.remove(grab)
+        record = {"at": at, "k": k, "grabbed_at": self._now(), "saved": False,
+                  "grab_ms": round((time.perf_counter_ns() - begin) / 1e6, 2),
+                  "render_thread_ms": (None if getattr(grab, "render_thread_ms", None) is None
+                                       else round(grab.render_thread_ms, 2))}
+        self.stills.append(record)
+        if isinstance(result, BaseException):
+            record["error"] = repr(result)
+            self._flush()
+            return
         folder = self.out_dir / "stills"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"still_{at:g}s_{k}.png"
-        saved = bool(image.save(str(path)))
-        self.stills.append({"at": at, "k": k, "grabbed_at": self._now(), "path": str(path), "saved": saved,
-                            "size": [image.width(), image.height()], "grab_ms": round((end - begin) / 1e6, 2)})
+        record["path"] = str(path)
         self._flush()
+
+        def work():
+            from tools.d1_run import frame_image
+
+            image = frame_image(result)
+            return [image.width(), image.height()], bool(image.save(str(path)))
+
+        def saved(outcome) -> None:
+            if isinstance(outcome, BaseException):
+                record["error"] = repr(outcome)
+            else:
+                record["size"], record["saved"] = outcome
+            self._flush()
+
+        self._writer.submit(work, saved)
+
+    def finish(self) -> None:
+        """At the runner's exit: the writes still pending are waited for and recorded."""
+        drain = getattr(self._writer, "drain", None)
+        if drain is not None:
+            drain()
 
     def _now(self) -> float:
         return round(time.monotonic() - self.began, 3)
@@ -124,7 +197,8 @@ class StillsDriver:
         self._flush()
 
     def state(self) -> dict:
-        return {"times": self.times, "frames": self.frames, "stills": self.stills, "events": self.events}
+        return {"times": self.times, "frames": self.frames, "backend": self.backend, "grab": "render_thread_readback",
+                "stills": self.stills, "events": self.events}
 
     def _flush(self) -> None:
         self.out_dir.mkdir(parents=True, exist_ok=True)

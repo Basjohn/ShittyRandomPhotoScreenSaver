@@ -1,5 +1,7 @@
 """CLI overrides must survive the same curated/Custom activation used by the live owner."""
 import json
+from types import SimpleNamespace
+
 import pytest
 from tools.visualizer_live_check import _prepare_profile, parse_display_off
 from core.settings.visualizer_presets import resolve_visualizer_activation_payload
@@ -126,6 +128,101 @@ def test_a_failed_run_still_deletes_the_profile_copy(monkeypatch, tmp_path):
     assert isinstance(outcome, RuntimeError) and "Live runner exited 1" in str(outcome)
     assert not (out / "profile").exists(), "a failed run left the profile copy behind"
     assert (out / "run_settings_v2_dashboard.json").is_file()
+
+
+# -- the run deadline: a hung saver is killed and fails the run, never waited on (the Vulkan --stills deadlock) ------
+
+class _HungRunner:
+    """A saver child that ends only at ``ends_at`` s of the fake clock (None: never; it stopped answering), or when
+    its tree is killed."""
+
+    def __init__(self, clock, ends_at=None):
+        self.clock, self.ends_at, self.returncode, self.pid = clock, ends_at, None, 4242
+
+    def poll(self):
+        if self.returncode is None and self.ends_at is not None and self.clock.now >= self.ends_at:
+            self.returncode = 0
+        return self.returncode
+
+
+class _Clock:
+    """``time`` for the parent's wait: ``sleep`` advances ``monotonic``; a parent still waiting long past any deadline
+    fails the test instead of hanging it (the pre-deadline loop waited forever)."""
+
+    def __init__(self):
+        import time as real_time
+
+        self.real, self.now, self.sleeps = real_time, 1000.0, 0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps += 1
+        if self.sleeps > 100_000:
+            raise AssertionError("the parent waited on a hung saver with no deadline")
+        self.now += seconds
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+
+def _run_with_runner(monkeypatch, tmp_path, ends_at):
+    import tools.bench_stability as bench_stability
+    import tools.visualizer_live_check as live_check
+    from tools import artifact_paths
+
+    clock, killed = _Clock(), []
+    runner = _HungRunner(clock, ends_at)
+
+    def kill(pid):
+        killed.append(pid)
+        runner.returncode = 1
+
+    monkeypatch.setenv("APPDATA", str(_fake_appdata(tmp_path)))
+    monkeypatch.setattr(live_check, "time", clock)
+    monkeypatch.setattr(live_check.subprocess, "Popen", lambda *a, **k: runner)
+    monkeypatch.setattr(live_check, "_kill_tree", kill)
+    monkeypatch.setattr(live_check, "_tree_snapshot", lambda pid: [])
+    monkeypatch.setattr(live_check, "_report", lambda *a, **k: 0)
+    monkeypatch.setattr(bench_stability, "SystemSampler", lambda: SimpleNamespace(sample=lambda: {}))
+    monkeypatch.setattr(bench_stability, "summarise_environment", lambda conditions: {})
+    with artifact_paths.use_root(tmp_path / ".artifacts"):
+        out = artifact_paths.evidence_dir("visualizers/bubble", "live_check", "unit")
+        code = live_check.main(["--mode", "bubble", "--preset", "1", "--load", "none", "--visible", "--clip", "none",
+                                "--seconds", "40", "--out", str(out)])
+    return code, out, killed, clock, runner
+
+
+def test_a_saver_that_stops_answering_is_killed_at_the_run_deadline_and_fails_the_run(monkeypatch, tmp_path, capsys):
+    import tools.visualizer_live_check as live_check
+
+    code, out, killed, clock, runner = _run_with_runner(monkeypatch, tmp_path, ends_at=None)
+    deadline = live_check.run_deadline_s(40)
+    assert code == live_check.EXIT_DEADLINE and code not in (0, 2, 3, 4, 5, 6)
+    assert killed == [runner.pid]                                   # the tree, by its exact PID
+    assert deadline < clock.now - 1000.0 <= deadline + 1.0          # killed at the deadline, not long after it
+    record = json.loads((out / "deadline.json").read_text(encoding="utf-8"))
+    assert record["deadline_s"] == deadline and record["runner_pid"] == runner.pid
+    assert "run deadline" in capsys.readouterr().out
+    assert not (out / "profile").exists()                           # the profile copy still goes
+
+
+def test_control_a_saver_that_ends_inside_its_deadline_is_never_killed(monkeypatch, tmp_path):
+    import tools.visualizer_live_check as live_check
+
+    deadline = live_check.run_deadline_s(40)
+    code, out, killed, _clock, _runner = _run_with_runner(monkeypatch, tmp_path, ends_at=1000.0 + deadline - 2.0)
+    assert code == 0 and killed == [] and not (out / "deadline.json").exists()
+
+
+def test_the_deadline_covers_the_run_and_its_startup_and_teardown_graces():
+    import tools.visualizer_live_check as live_check
+
+    for seconds in (40.0, 600.0):
+        assert live_check.run_deadline_s(seconds) == (live_check.RUN_STARTUP_GRACE_S + seconds
+                                                      + live_check.RUN_TEARDOWN_GRACE_S)
+        assert live_check.run_deadline_s(seconds) > seconds + 30.0      # a normal run's ~30 s overhead fits
 
 
 # -- the age chain on the engine-worker path (native core P2 gate 3 preparation) ----------------------------------

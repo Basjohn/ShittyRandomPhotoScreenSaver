@@ -1,5 +1,6 @@
-"""The live check's ``--stills`` (``tools/live_check_stills.py``): full-resolution grabs of the shown display's window,
-consecutive grabs at each time, saved and listed; a time that grabbed nothing fails the run."""
+"""The live check's ``--stills`` (``tools/live_check_stills.py``): full-resolution stills of the shown display's window,
+consecutive grabs at each time, read back on the render thread (never ``grabWindow``), saved and listed; a time that
+grabbed nothing fails the run."""
 from __future__ import annotations
 
 import json
@@ -40,12 +41,49 @@ class _Image:
 
 
 class _Window:
-    def __init__(self):
-        self.grabs = 0
+    """A live window: ``grabWindow`` is the call that deadlocked the saver (it blocks the GUI thread holding the GIL
+    while the render thread's Python slots wait for it), so here it fails the test."""
 
     def grabWindow(self):
-        self.grabs += 1
-        return _Image(self.grabs)
+        raise AssertionError("grabWindow blocks the GUI thread against the threaded render loop")
+
+
+class _Grabber:
+    """The render-thread read-back's stand-in: one call per still, each delivered its own frame. ``later`` holds the
+    deliveries until ``deliver`` (a real read-back arrives frames later)."""
+
+    def __init__(self, *, later=False, fail=None):
+        self.windows, self.later, self.fail, self.pending = [], later, fail, []
+
+    def __call__(self, window, on_done):
+        self.windows.append(window)
+        result = self.fail if self.fail is not None else _Image(len(self.windows))
+        grab = SimpleNamespace(render_thread_ms=0.5)
+        if self.later:
+            self.pending.append((on_done, result))
+        else:
+            on_done(result)
+        return grab
+
+    def deliver(self):
+        for on_done, result in self.pending:
+            on_done(result)
+        self.pending.clear()
+
+
+class _Writer:
+    def __init__(self):
+        self.drained = False
+
+    def submit(self, work, on_done):
+        try:
+            outcome = work()
+        except Exception as exc:  # noqa: BLE001 - as the real writer hands the error over
+            outcome = exc
+        on_done(outcome)
+
+    def drain(self):
+        self.drained = True
 
 
 def _engine(window):
@@ -55,24 +93,31 @@ def _engine(window):
                                                                                              runtime=runtime)]))
 
 
-def _driven(tmp_path, *, revealed=True):
+def _driven(tmp_path, *, revealed=True, grabber=None, backend="opengl"):
     window = _Window()
     engine = _engine(window)
-    driver = stills.StillsDriver([20.0], began=0.0, out_dir=tmp_path, frames=3, gap_ms=17)
+    grabber = grabber if grabber is not None else _Grabber()
+    driver = stills.StillsDriver([20.0], began=0.0, out_dir=tmp_path, frames=3, gap_ms=17, grabber=grabber,
+                                 writer=_Writer(), backend=lambda: backend)
     driver._engine_ref = lambda: engine
     driver._revealed = revealed
     scheduled = []
     driver.fire(20.0, schedule=lambda ms, call: scheduled.append((ms, call)))
     for _ms, call in scheduled:
         call()
-    return driver, window, scheduled
+    return driver, window, grabber, scheduled
 
 
-def test_each_time_grabs_the_shown_window_consecutively_and_saves_every_grab(tmp_path):
-    driver, window, scheduled = _driven(tmp_path)
+@pytest.mark.parametrize("backend", ["opengl", "vulkan"])
+def test_each_time_reads_the_shown_window_back_consecutively_on_either_backend_and_never_calls_grab_window(
+        tmp_path, backend):
+    """One grab path on both APIs: the render-thread read-back of the shown window, never ``grabWindow`` (the
+    window's ``grabWindow`` raises); the run's API is recorded with the stills."""
+    driver, window, grabber, scheduled = _driven(tmp_path, backend=backend)
     assert [ms for ms, _call in scheduled] == [0, 17, 34]
-    assert window.grabs == 3
+    assert grabber.windows == [window, window, window]
     state = json.loads((tmp_path / "stills.json").read_text(encoding="utf-8"))
+    assert state["backend"] == backend and state["grab"] == "render_thread_readback"
     paths = [s["path"] for s in state["stills"]]
     assert [open(p, encoding="utf-8").read() for p in paths] == ["1", "2", "3"]      # each grab its own file
     assert all(s["size"] == [2560, 1440] and s["saved"] for s in state["stills"])
@@ -80,10 +125,49 @@ def test_each_time_grabs_the_shown_window_consecutively_and_saves_every_grab(tmp
     assert summary["failures"] == [] and summary["times"][0]["saved"] == 3
 
 
+def test_a_read_back_waits_for_nothing_and_is_kept_until_it_arrives(tmp_path):
+    grabber = _Grabber(later=True)
+    driver, _window, _grabber, _scheduled = _driven(tmp_path, grabber=grabber)
+    assert len(driver._grabs) == 3 and driver.stills == []            # the GUI turn returned with all three pending
+    grabber.deliver()
+    assert driver._grabs == [] and [s["saved"] for s in driver.stills] == [True, True, True]
+    assert [s["render_thread_ms"] for s in driver.stills] == [0.5, 0.5, 0.5]     # the grab's own render-thread time
+
+
+def test_the_live_saver_reads_back_through_d1_runs_render_thread_grab_and_its_writer(tmp_path):
+    from tools import d1_run
+
+    driver = stills.StillsDriver([20.0], began=0.0, out_dir=tmp_path)
+    driver._live_defaults()
+    try:
+        assert driver._grabber is d1_run._FrameGrab
+        assert isinstance(driver._writer, d1_run._FrameWriter)
+        assert driver._backend is stills.graphics_api_name
+    finally:
+        driver._writer.pool.shutdown(wait=True)
+    assert "grabWindow()" not in open(stills.__file__, encoding="utf-8").read()
+
+
+def test_a_failed_or_timed_out_read_back_is_recorded_and_fails_the_time(tmp_path):
+    driver, _window, _grabber, _scheduled = _driven(
+        tmp_path, grabber=_Grabber(fail=TimeoutError("the window rendered no frame within the grab timeout")))
+    state = json.loads((tmp_path / "stills.json").read_text(encoding="utf-8"))
+    assert [s["saved"] for s in state["stills"]] == [False, False, False]
+    assert all("TimeoutError" in s["error"] for s in state["stills"])
+    assert stills.analyse_stills(state, frames=3)["failures"] == ["the stills at 20s saved 0 of 3"]
+
+
 def test_a_time_before_the_reveal_grabs_nothing_and_fails_the_run(tmp_path):
-    driver, window, scheduled = _driven(tmp_path, revealed=False)
-    assert window.grabs == 0 and scheduled == []
+    driver, window, grabber, scheduled = _driven(tmp_path, revealed=False)
+    assert grabber.windows == [] and scheduled == []
     state = json.loads((tmp_path / "stills.json").read_text(encoding="utf-8"))
     assert state["events"][-1]["event"] == "not_grabbed"
     assert stills.analyse_stills(state, frames=3)["failures"] == ["the stills at 20s saved 0 of 3"]
     assert stills.analyse_stills(None)["failures"]
+
+
+def test_the_runner_drains_pending_writes_at_exit(tmp_path):
+    writer = _Writer()
+    driver = stills.StillsDriver([20.0], began=0.0, out_dir=tmp_path, writer=writer)
+    driver.finish()
+    assert writer.drained
