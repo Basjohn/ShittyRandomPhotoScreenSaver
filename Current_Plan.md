@@ -972,8 +972,8 @@ removed.
     Windows' topology and rejoined 10 s later ("Screen removed/added: LG TV"), and `d1_run`'s guard killed the run at
     the rejoin (the window read as on another monitor), so wake recovery is unproven. First teach `d1_run` a declared
     sleep step that holds the guard across a screen removal and re-add of the chosen display, then one more round.
-    The tool is disruptive (operator, 29 Nov): its docstring's rules, the operator's yes on the day.
-  - [ ] The reveal gate's open defect (N5.7c leftovers).
+    The tool is disruptive (operator, 29 Nov): its docstring's rules, the operator's yes on the day. (The reveal
+    gate already waits for the first wallpaper frame on Vulkan: `[STARTUP_REVEAL] Display ready ... backend=vulkan`.)
 - [ ] The flip gate of D10, item by item, as a record in the decisions document (done 29 Nov; refresh it at the
   load session); then the backend setting in
   Settings (Vulkan by default; OpenGL the fallback, with the automatic start on OpenGL and its stated reason).
@@ -3232,13 +3232,6 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
   - [ ] The first frame's pipeline build cost when a run switches program, and the 4K cost (not measured).
   - [ ] Side defect (C++): the core refusing a still for "no card" draws black silently and `content_status`
     reports no failure, so the layer's fade-out on failure would not trigger; report it and fail closed.
-- [ ] N5.7c leftovers (the D1 rehearsal on Vulkan):
-  - [ ] Sleep and wake through Windows' console display state (`[DISPLAY_POWER]` off, then on): a real monitor sleep
-    is unexercised (a TV power cycle raises no display-power event).
-  - [ ] `[STARTUP_REVEAL]` still says "the vulkan backend has no background renderer, so no wallpaper frame is awaited
-    (D10)". Vulkan draws the native wallpaper, so the reveal should wait for its first wallpaper frame as OpenGL
-    does. Fix the reveal gate, or show that the first presented frame already holds the wallpaper.
-
 ### Test-failure triage (19 Nov)
 
 Investigate on real Qt before changing anything; none is proof of a production defect or licence to retune visuals,
