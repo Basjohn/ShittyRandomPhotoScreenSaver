@@ -75,7 +75,7 @@ def test_the_schema_is_a_runtime_schema_of_its_mode_and_round_trips():
     count = min(values.max_bars(), snapshot.logical.common.bar_count)
     assert decoded["bars"][:len(projected["bars"])] == projected["bars"]
     assert decoded["bars_floats"] == 3 * count and decoded["bars_u_bar_count"] == count
-    assert decoded["drawn"] == 1
+    assert decoded["drawn"] == 1 and decoded["bar_instances"] == count
     with pytest.raises(Exception):
         schema.encode(snapshot.logical)            # the bar field is the card's
 
@@ -108,6 +108,22 @@ def test_nothing_is_drawn_when_the_content_has_faded_out_or_there_are_no_bars():
     common = dataclasses.replace(snapshot.logical.common, bar_count=0)
     none = dataclasses.replace(snapshot, logical=dataclasses.replace(snapshot.logical, common=common))
     assert schema.decode(schema.encode_drawn(none))["drawn"] == 0
+
+
+def test_nothing_is_drawn_and_no_instance_counted_when_nothing_of_a_bar_shows():
+    """Python's frame reaches its draws but makes none (no fill, no edges, no reflection, no ghost): the record skips
+    every pass and counts no instance; the wallpaper is still stepped there, as Python's is."""
+    from tests.test_qtquick_extruded_spectrum import _with_bar_alpha
+
+    invisible = _with_bar_alpha(_snapshot(extruded_spectrum_colouring="Bar Colours", extruded_spectrum_reflection=0.0,
+                                          spectrum_ghosting_enabled=False), fill_alpha=0, border_alpha=0)
+    decoded = schema.decode(schema.encode_drawn(invisible))
+    assert (decoded["drawn"], decoded["bar_instances"]) == (0, 0)
+    # Control: the same bars with an opaque fill are drawn, every bar an instance.
+    shown = _with_bar_alpha(_snapshot(extruded_spectrum_colouring="Bar Colours", extruded_spectrum_reflection=0.0,
+                                      spectrum_ghosting_enabled=False), fill_alpha=255, border_alpha=0)
+    decoded = schema.decode(schema.encode_drawn(shown))
+    assert decoded["drawn"] == 1 and decoded["bar_instances"] == decoded["bars_u_bar_count"] > 0
 
 
 # ------------------------------------------------------------------------------- against the Python renderer

@@ -56,8 +56,10 @@ def _bar_capacity() -> int:
 MEMBER_ENTRIES = _member_entries()
 #: The bars' rows at their most (``extruded_bar_records`` of ``SPECTRUM_MAX_BARS`` bars).
 BAR_CAPACITY = _bar_capacity()
+#: The bars, their used length, the instances each pass draws (its own field: the core gives a record field one
+#: owner, and ``bars_u_bar_count`` is a block member) and the skip.
 RECORD_ENTRIES: tuple[tuple[str, str, int], ...] = (
-    ("bars", "f32", BAR_CAPACITY), ("bars_floats", "u32", 1), ("drawn", "u32", 1),
+    ("bars", "f32", BAR_CAPACITY), ("bars_floats", "u32", 1), ("bar_instances", "u32", 1), ("drawn", "u32", 1),
 )
 _ENTRIES = MEMBER_ENTRIES + RECORD_ENTRIES
 LAYOUT = NativeLayout.build(_ENTRIES)
@@ -66,6 +68,7 @@ _BAR_COUNT = "bars_u_bar_count"
 FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
     *((name, "at_most", INT_LIMIT) for name, kind, _count in MEMBER_ENTRIES if kind == "u32" and name != _BAR_COUNT),
     (_BAR_COUNT, "at_most", BAR_CAPACITY // 3),
+    ("bar_instances", "at_most", BAR_CAPACITY // 3),
     ("bars_floats", "at_most", BAR_CAPACITY),
     ("drawn", "at_most", 1),
 )
@@ -106,6 +109,7 @@ def project(frame: Any, presentation: Any, geometry: dict, reflection: Any = Non
         raise NativeSchemaError(f"Extruded Spectrum's bars hold {len(bars)} bytes, past {LAYOUT.field('bars').size} "
                                 "or not whole floats")
     values["bars"], values["bars_floats"] = bars, len(bars) // 4
+    values["bar_instances"] = _numbers("bar_instances", "u32", 1, fields["bar_instances"])
     values["drawn"] = _numbers("drawn", "u32", 1, fields["drawn"])
     return values
 

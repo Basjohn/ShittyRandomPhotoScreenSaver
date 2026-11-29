@@ -534,6 +534,130 @@ class ExtrudedBubblePython(WaveformPython):
         return {"blocks": blocks, "uploads": streams, "values": values}
 
 
+@contextlib.contextmanager
+def _es_registered():
+    """The route draws Extruded Spectrum for this run only (its port registers it on the route at its last step):
+    its settings, its program by variant, its box and wallpaper textures, and its drawn item's Mirror Faces history."""
+    from rendering.native import extruded_spectrum_program as es, extruded_spectrum_values as es_values
+    from rendering.quick.visualizer import native_route as route
+
+    saved = (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_RESOURCES,
+             route.GENERIC_MODE_HELD, route.NATIVE_MODE_IDS)
+    route.GENERIC_MODE_SETTINGS = {**saved[0], "extruded_spectrum": es_values.settings}
+    route.GENERIC_MODE_PROGRAM_VARIANTS = {**saved[1], "extruded_spectrum": (es.variant_of, es.program)}
+    route.GENERIC_MODE_RESOURCES = {**saved[2], "extruded_spectrum": es.resources_held}
+    route.GENERIC_MODE_HELD = {**saved[3], "extruded_spectrum": es_values.Reflection}
+    route.NATIVE_MODE_IDS = saved[4] | {"extruded_spectrum"}
+    try:
+        yield
+    finally:
+        (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_RESOURCES,
+         route.GENERIC_MODE_HELD, route.NATIVE_MODE_IDS) = saved
+
+
+def _es_layouts() -> dict:
+    """Every pass's block: the one program's, as the core packs it (``extruded_spectrum_shaders.native_block_layout``)."""
+    from rendering.native.extruded_spectrum_shaders import PASSES, native_block_layout
+
+    layout = native_block_layout()
+    return {name: layout for name in PASSES}
+
+
+def _es_spans(pass_name, member, size, record, logical):
+    """Mirror Faces' crossfade blend is read only while Mirror Faces shows (``if (uMirror > 0.0)``); Python's block
+    keeps the last value it set there, the native record holds 1.0 (``extruded_spectrum_values.state_values``)."""
+    if member == "uBackdropBlend" and float(record["bars_u_mirror"]) <= 0.0:
+        return []
+    return None
+
+
+#: Extruded Spectrum's stream ring (``QuickExtrudedSpectrumRenderer._stream``), by the record's stream.
+_ES_RING = "Quick Extruded Spectrum"
+
+
+class ExtrudedSpectrumPython(WaveformPython):
+    """Extruded Spectrum's Python side of layer L: its real renderer drawing the frame on a real offscreen OpenGL 4.6
+    context (its scene target, mesh and wallpaper environment run as in the product; nothing is read back), with what
+    that draw used captured: the values each draw packed (``pack_block`` of ``EXTRUDED_BLOCK``), the pass named by its
+    ``uPass`` (``extruded_spectrum_shaders.PASSES``) and packed again into the core's block, the bars' stream upload,
+    the setting-decided members it drew with, and its record (the state members it drew with, its bars and drawn 1).
+
+    One named liberty in that record: while Mirror Faces is off (``uMirror`` 0) Python's ``uBackdropBlend`` keeps its
+    last value, which no shader reads then; the record holds the native 1.0 (and the block's span is not read)."""
+
+    def draw(self, frame) -> dict:
+        from OpenGL import GL as gl
+
+        from core.visualizer_engine import extruded_spectrum_native_schema as ess
+        from rendering.gl_programs.extruded_spectrum_program import EXTRUDED_BLOCK
+        from rendering.gl_programs.portable import pack_block
+        from rendering.native.extruded_spectrum_shaders import PASSES, native_block_layout
+        from rendering.native.extruded_spectrum_values import (
+            STATE_MEMBERS, _plain, block_members, member_name, member_type)
+        from rendering.quick.scene3d import stream
+        from rendering.quick.visualizer.implementations import extruded_spectrum as python_es
+
+        width, height = int(frame.viewport[2]), int(frame.viewport[3])
+        self._current(width, height)
+        gl.glViewport(0, 0, width, height)
+        gl.glClearColor(0.0, 0.0, 0.0, 0.0)
+        gl.glClear(gl.GL_COLOR_BUFFER_BIT)
+        draws: list[dict] = []
+        uploads: dict = {}
+        packer, bound = python_es.pack_block, stream.StreamRing.bound
+
+        def packing(layout, values):
+            if layout is EXTRUDED_BLOCK:
+                draws.append(dict(values))
+            return packer(layout, values)
+
+        def binding(ring, target, index, data, **kwargs):
+            if ring.label == _ES_RING:
+                uploads["bars"] = bytes(data)
+            return bound(ring, target, index, data, **kwargs)
+
+        python_es.pack_block, stream.StreamRing.bound = packing, binding
+        try:
+            self._host.render(snapshot=frame.snapshot, viewport=tuple(frame.viewport),
+                              logical_size=tuple(frame.logical_size), matrix_values=tuple(frame.matrix_values))
+        finally:
+            python_es.pack_block, stream.StreamRing.bound = packer, bound
+        if not draws:
+            return {"blocks": {}, "uploads": {}, "values": {}}
+        names = {index: name for name, index in PASSES.items()}
+        native = native_block_layout()
+        blocks: dict[str, bytes] = {}
+        for held in draws:
+            pass_index = int(held["uPass"])
+            if pass_index not in names or names[pass_index] in blocks:
+                raise RuntimeError(f"Extruded Spectrum's Python renderer drew pass {pass_index} unexpectedly "
+                                   f"({[d['uPass'] for d in draws]})")
+            blocks[names[pass_index]] = bytes(pack_block(native, held))
+        held = draws[-1]
+        values: dict = {}
+        for member, glsl_type in block_members().items():
+            if member in STATE_MEMBERS:
+                continue
+            value = held.get(member)
+            if value is None:                    # never set (the cast shadow's): the block's zero
+                base, _count = member_type(glsl_type)
+                width_ = {"vec2": 2, "vec3": 3, "vec4": 4, "mat4": 16}.get(base, 1)
+                zero = 0 if base in ("int", "uint", "bool") else 0.0
+                value = zero if width_ == 1 else (zero,) * width_
+            values[member_name(member)] = _plain(value)
+        bars = uploads.get("bars", b"")
+        mirror = float(held.get("uMirror", 0.0))
+        state = {"uBarCount": held["uBarCount"], "uHueShift": held["uHueShift"], "uMirror": mirror,
+                 "uBackdropBlend": float(held.get("uBackdropBlend", 1.0)) if mirror > 0.0 else 1.0}
+        fields: dict = {}
+        for name, kind, count in ess.MEMBER_ENTRIES:
+            member = next(m for m in STATE_MEMBERS if member_name(m) == name)
+            fields[name] = ess._numbers(name, kind, count, state[member])
+        fields.update({"bars": bars, "bars_floats": len(bars) // 4, "bar_instances": int(held["uBarCount"]), "drawn": 1})
+        record = ess.LAYOUT.pack(ess.SCHEMA_ID, fields)
+        return {"blocks": blocks, "uploads": uploads, "values": values, "record": record}
+
+
 MODES: dict[str, LMode] = {
     "spectrum": LMode(
         "spectrum", (f"{_IMPL}.spectrum",), {"Quick Spectrum pass blocks": "spectrum"}, _spectrum_layouts,
@@ -593,6 +717,20 @@ MODES: dict[str, LMode] = {
         positional={"u_target_px": "the core's target pixels: the pass's placement in its target (layer P)"},
         streams={stream: (f"{stream}_floats", (), "") for stream in _EB_INSTANCES.values()},
         ulp_field="backdrop_u_time", python=lambda d: ExtrudedBubblePython(d)),
+    # The bars' passes of the one program (``extruded_spectrum_program``: one bar pass by the fill, the reflection,
+    # the ghost), each its pack's ``uPass``. The box mesh, the wallpaper textures, the scene target and the composite
+    # are the core's own (layer P's pixels). Its Python side draws for real (``ExtrudedSpectrumPython``).
+    "extruded_spectrum": LMode(
+        "extruded_spectrum", (),
+        {"Extruded Spectrum pass blocks (pack_block of EXTRUDED_BLOCK, by uPass)": (
+            "bars_opaque", "bars_translucent", "reflection", "ghost")}, _es_layouts, read_spans=_es_spans,
+        # The core's placement members, and the wallpaper's map (Python's is its target's origin in the window, the
+        # core's the viewport its window map reads from): placement, proved by P's pixels.
+        positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW, "u_window_from_target_x": _WINDOW,
+                    "u_window_from_target_y": _WINDOW, "uBackdropMap": _WINDOW, "bars_u_backdrop_map": _WINDOW},
+        streams={"bars": ("bars_floats", (), "")}, ulp_field="bars_u_hue_shift",
+        drawn=lambda record: int(record["drawn"]) > 0, register=_es_registered,
+        python=lambda d: ExtrudedSpectrumPython(d)),
 }
 
 
@@ -1049,8 +1187,8 @@ class Comparator:
             geometry = getattr(ps, "geometry", None)
             stream_name = getattr(geometry, "instance_from", None) if geometry is not None else None
             drawn = True
-            if stream_name:
-                stream = next(s for s in program["streams"] if s.name == stream_name)
+            stream = next((s for s in program["streams"] if s.name == stream_name), None) if stream_name else None
+            if stream is not None:                    # else a mesh's own instances (Neon Lake's marks): always drawn
                 drawn = int(decoded.get(stream.used, 0)) > 0
             counts = [getattr(geometry, "vertices", None), getattr(geometry, "instances", None)]
             counts += list(getattr(ps, "groups", None) or ())     # a compute entry's groups
@@ -1059,6 +1197,9 @@ class Comparator:
                     # A count the record or the settings carry: 0 draws (or dispatches) nothing.
                     value = decoded[count] if count in decoded else settings.get(count, 0)
                     drawn = drawn and int(value) > 0
+            when = getattr(ps, "when", None)
+            if when:
+                drawn = drawn and int(decoded[when]) > 0      # ABI 42: a record u32 at 0 skips the pass
             blocks[ps.name] = bytes(block) if drawn else None
             for member, source in (facts["passes"][index].get("sources") or {}).items():
                 sources.setdefault(member, source)

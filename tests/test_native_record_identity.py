@@ -21,8 +21,11 @@ BUILT = (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
 SECONDS = 5.5
 #: Declared in layer L but not yet held to this test's bar (every delivered setting classified, every frame drawn):
 #: Waveform Ribbon's declaration leaves at least 31 delivered settings unclassified and 63 of a half's 168 frames undrawn
-#: (Current_Plan, "Milestone reds of 29 Nov", side defect). Every other declared mode is parametrized from ``MODES``.
-UNPROVEN_HERE = frozenset({"waveform_ribbon"})
+#: (Current_Plan, "Milestone reds of 29 Nov", side defect). Extruded Spectrum's two bar passes are each other's
+#: alternative (an opaque fill or not: ``extruded_spectrum_program.pass_names``), so no one run draws every declared
+#: pass; its port's L set runs each under its own Settings (N5.3). Every other declared mode is parametrized from
+#: ``MODES``.
+UNPROVEN_HERE = frozenset({"waveform_ribbon", "extruded_spectrum"})
 AT = 100
 
 needs_module = pytest.mark.skipif(

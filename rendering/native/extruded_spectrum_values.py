@@ -214,9 +214,12 @@ def _count(logical: Any) -> int:
 def state_values(logical: Any, presentation: Any, geometry: dict,
                  reflection: Reflection) -> tuple[dict[str, Any], dict[str, Any]]:
     """The frame's state members (by unprefixed name) and the record's own fields: the bars' rows in the painter's
-    order (one zero row while nothing is drawn) and ``drawn`` (bars to draw, the content fading in, a bar field
-    with an area: where the renderer returns before drawing). ``reflection`` is stepped on drawn frames only, as
-    the renderer's environment is (Mirror Faces off on a drawn frame resets it, as ``release`` does)."""
+    order (one zero row while nothing is drawn), ``bar_instances`` (the bars each pass draws: the count while drawn,
+    else 0) and ``drawn`` (the renderer draws a pass: bars to draw, the content fading in, a bar field with an area,
+    and something of a bar showing, ``extruded_spectrum_program.pass_names``). ``reflection`` is stepped on the frames
+    the renderer reaches its wallpaper on (the first three of those), as its environment is (Mirror Faces off there
+    resets it, as ``release`` does), whether or not a pass then draws."""
+    from rendering.native.extruded_spectrum_program import pass_names, variant_of_values
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.extruded_spectrum import (
         extruded_bar_records, extruded_hue_shift, extruded_quality)
@@ -226,10 +229,14 @@ def state_values(logical: Any, presentation: Any, geometry: dict,
     parameters = state.parameters
     count = _count(logical)
     terms = _terms(parameters, _geometry_key(geometry), count) if count > 0 else None
-    drawn = int(count > 0 and float(presentation.content_fade) > 0.0 and terms is not None
-                and terms["scene"] is not None)
+    reached = bool(count > 0 and float(presentation.content_fade) > 0.0 and terms is not None
+                   and terms["scene"] is not None)
+    drawn = 0
+    if reached:
+        fill, border = style_colours(logical)
+        drawn = int(bool(pass_names(variant_of_values(parameters, count, fill, border))))
     mirror, blend_member = 0.0, 1.0
-    if drawn:
+    if reached:
         _samples, mirror = extruded_quality(parameters)
         if mirror > 0.0:
             blend, previous = reflection.step(parameter(parameters, "backdrop"), logical.logical_timestamp,
@@ -251,7 +258,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict,
         "uMirror": float(mirror),
         "uBackdropBlend": float(blend_member),
     }
-    return members, {"bars": bars, "drawn": drawn}
+    return members, {"bars": bars, "bar_instances": count if drawn else 0, "drawn": drawn}
 
 
 # ----------------------------------------------------------------------------------------------- the settings

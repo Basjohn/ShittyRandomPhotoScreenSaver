@@ -546,6 +546,11 @@ GENERIC_MODE_RESOURCES: dict[str, Callable[[Any], tuple[Any, Callable[[Any], Non
 #: whether the frame may be published for the card it is drawn on; a frame that may not is held (the previous one
 #: stays drawn), never encoded.
 GENERIC_MODE_FRAME_GATES: dict[str, Callable[[Any], bool]] = {}
+#: A generic mode whose record and resources follow a state its drawn item holds between frames (N5.3, Extruded
+#: Spectrum's Mirror Faces wallpaper history, per drawn item: two displays may show two wallpapers): mode id -> its
+#: factory. The item holds one, made afresh when it draws another mode; the mode's schema encodes with it
+#: (``encode_held(snapshot, held)``) and its resources function takes it (``(snapshot, held) -> (key, sender)``).
+GENERIC_MODE_HELD: dict[str, Callable[[], Any]] = {}
 
 
 def waveform_frame_ready(snapshot: Any) -> bool:
@@ -1055,6 +1060,9 @@ class NativeVisualizerRoute:
             if content.target_sizes(drawn, settings):
                 sent = True
                 sent_bits |= 4
+            if content.resources(drawn):
+                sent = True
+                sent_bits |= 16
             gate = GENERIC_MODE_FRAME_GATES.get(identity.mode_id)
             published_now = snapshot is not None and (gate is None or gate(snapshot))
             if published_now:
@@ -1219,6 +1227,9 @@ class _SpectrumContent:
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         return False
 
+    def resources(self, snapshot: Any) -> bool:
+        return False
+
     def encode(self, snapshot: Any) -> tuple[bytes, int]:
         from core.visualizer_engine import spectrum_native_schema
 
@@ -1249,6 +1260,7 @@ class _ModeContent:
         self._sizes: dict | None = None                     # the explicit targets' sizes sent since the program
         self._images: frozenset = frozenset()               # the program's storage images (sized as its targets are)
         self._resources: tuple | None = None                # (mode, key, sender) of the meshes and textures sent
+        self._held: tuple[str, Any] | None = None            # (mode, its held state: GENERIC_MODE_HELD)
 
     def load(self, mode_id: str) -> None:
         if self._pack is None or self._pack[0] != mode_id:
@@ -1324,18 +1336,39 @@ class _ModeContent:
             raise _ProgramRefused(exc) from exc
         self._program_mode, self._program_variant = mode_id, variant
 
-    def _resources_for(self, mode_id: str, snapshot: Any) -> None:
+    def _resources_for(self, mode_id: str, snapshot: Any) -> bool:
         """The mode's meshes and textures (``GENERIC_MODE_RESOURCES``) when their key changed; a texture the core finds
-        lost is sent again (its lost edge)."""
+        lost is sent again (its lost edge). True when they were sent."""
         resources = GENERIC_MODE_RESOURCES.get(mode_id)
         if resources is None or snapshot is None:
-            return
-        key, send = resources(snapshot)
+            return False
+        held = self._held_for(mode_id)
+        key, send = resources(snapshot) if held is None else resources(snapshot, held)
         if self._resources is not None and self._resources[:2] == (mode_id, key):
-            return
+            return False
         send(self.item)
         self._resources = (mode_id, key, send)
         self.item.on_textures_lost(self._textures_lost)
+        return True
+
+    def resources(self, snapshot: Any) -> bool:
+        """The bound program's meshes and textures follow the drawn snapshot between programs too (Neon Lake's terrain:
+        a tier change, a painted tile, a brush stroke, none of which changes its program): sent when their key changes
+        (the mode's resources function keeps its key cheap, never rebuilt per frame). True when they were sent."""
+        if self._pending is not None or self._program_mode is None:
+            return False
+        return self._resources_for(str(self._program_mode), snapshot)
+
+    def _held_for(self, mode_id: str) -> Any:
+        """The drawn item's held state of ``mode_id`` (``GENERIC_MODE_HELD``; None for a mode without one): one slot,
+        made afresh when the item draws another mode, so a mode drawn again starts from nothing, as the Python
+        renderer's resources start when the mode is retargeted to."""
+        factory = GENERIC_MODE_HELD.get(mode_id)
+        if factory is None:
+            return None
+        if self._held is None or self._held[0] != mode_id:
+            self._held = (mode_id, factory())
+        return self._held[1]
 
     def _textures_lost(self, _names: list[str]) -> None:
         if self._resources is not None:
@@ -1389,7 +1422,12 @@ class _ModeContent:
     def encode(self, snapshot: Any) -> tuple[bytes, int]:
         from core.visualizer_engine.native_schema import schema_for_mode
 
-        schema = schema_for_mode(getattr(snapshot.logical, "mode_id", None))
+        mode_id = getattr(snapshot.logical, "mode_id", None)
+        schema = schema_for_mode(mode_id)
+        held = self._held_for(str(mode_id))
+        if held is not None:
+            # A mode whose record follows its drawn item's history (GENERIC_MODE_HELD), stepped by this record.
+            return schema.encode_held(snapshot, held), schema.schema_id
         return schema.encode_drawn(snapshot), schema.schema_id
 
     def drop(self) -> None:
