@@ -57,7 +57,7 @@ tools are named in each mode's own guide.
 flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
 Before the flip:
-5. **NF in its order**: Waveform's row order back to the core's, D10's gate record (translucent windows settled 29 Nov) and
+5. **NF in its order**: D10's gate record (translucent windows settled 29 Nov) and
    the backend setting, then the frozen GitHub build and the load session (Vulkan against OpenGL, rerunning the
    pre-flip pack). The load session also reads the Vulkan path's CPU cost (the Performance box: 28-36 % of a core
    inside transition runs): if Vulkan is worse than OpenGL there, its root cause is fixed before the default changes;
@@ -94,7 +94,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): one (Opus, worktree): NF's Waveform row order (ABI 51 built, running its native re-baselines on Display 1). Next: the lead's one sleep and wake round (d1_run AT:sleep:N, merged) once Display 1 is free, then merge ABI 51, the frozen GitHub build on Vulkan, then the load session (operator's yes).
+- [ ] Live agents (keep current): one (Opus, worktree): the stray start record fix (bootstrap). Next: the lead's sleep and wake round (d1_run AT:sleep:N), the frozen GitHub build on Vulkan, then the load session (operator's yes).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -937,11 +937,11 @@ removed.
 
 **NF. The flip (P3.5): Vulkan the default, OpenGL selectable**
 
-- [ ] One row-order convention again (lead, 22 Nov): N5.4 draws Waveform in Python's row order through the composite's
-  `scene_rows: "up"` so its 4x edges match Python exactly; every other program draws top row first. Once the Python
-  renderers are retired (N5.2h and the modes' flip), return Waveform to the core's row order, delete `scene_rows` and
-  `u_scene_rows_up`, and re-baseline Waveform native-only (rule (b) and its reaction check); a test that no program
-  declares another row order.
+- [ ] Extruded Bubble's rule (b) (Vulkan against native OpenGL) has no measured bound: on human_heavy1 variant b
+  2,585 of 2,586 frames fail the one-level rule (max 186 levels, ~65,000 ties and flips, scattered single pixels on
+  the particle field; the pictures match), identically on ABI 50 and ABI 51, so not the row order. Measure a
+  statistical bound as Waveform's was, or name the cause if it is a structural class. Evidence
+  `native_core/row_order/20261129_eb_rule_b_human_heavy1_b` and `..._before_eb_rule_b_human_heavy1_b`.
 - [ ] N5.8 residuals (the Studio, release media and `NativeFrameCapture` draw through the screensaver's route on both
   APIs; evidence `visualizers/shared/studio_native/20261129_*`):
   - [ ] Capture tools still on the GL offscreen surface: `studio_drag_profile` (measures the Python cost),
@@ -976,12 +976,11 @@ removed.
   Quality, "Graphics Backend"; Vulkan by default on the operator's call, OpenGL the fallback; pre-row profiles move to
   Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check) now run Vulkan with no flag; pass
   `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins OpenGL where a row names none).
-- [ ] Side defect (29 Nov): a process (pid 21164, 19:14:10) wrote a "pending" Vulkan start record into the operator's
-  real state folder (`%APPDATA%\SRPSS\state\graphics_backend\`) and ended before its first frame; not the operator's
-  session (pid 13252) and not a live check (those keep records in their run folder). It made the next starts run on
-  OpenGL once (one stills proof run fell back). The lead deleted the record. Find the writer (a test or tool starting
-  the product or `start_quick_backend` without an isolated state folder) and isolate it, with a test that no test run
-  writes there.
+- [ ] Side defect (29 Nov): a pending Vulkan start record (pid 21164, 19:14:10) in the operator's real state folder
+  made the next starts run on OpenGL once. Not the row-order agent's runs. Lead's diagnosis: ~40 tools and checks call
+  `configure_quick_graphics` with no `start_state_dir`, so with `--vulkan` they read and write the product's records;
+  and a process that ends without Qt's aboutToQuit (PREVIEW `/p`, the invalid `--exit-after` exit, a tool's
+  `sys.exit`) leaves its record pending though nothing crashed. Fix at the bootstrap (agent, worktree).
 - [ ] A frozen GitHub build on Vulkan on Display 1; one load session after the operator's yes, Vulkan against
   OpenGL.
 
