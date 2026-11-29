@@ -22,7 +22,7 @@ from rendering.gl_programs.neon_lake_basin_mesh import (
 from rendering.gl_programs.neon_starscape import starscape_beat_cells
 from rendering.quick import gl_query
 from rendering.gl_programs.neon_lake_basin_program import (
-    NEON_BLOCK, NEON_DEFAULTS, NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_SAMPLERS, NEON_SKY_BLOCK, NEON_SKYLINE_BLOCK,
+    NEON_BLOCK, NEON_DEFAULTS, NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_SKY_BLOCK, NEON_SKYLINE_BLOCK,
     basin_pixel_scale, basin_view, neon_program,
 )
 from rendering.gl_programs.neon_celestial import basin_body_position, celestial_placement
@@ -50,11 +50,6 @@ _EVENT_BINDING, _HEIGHT_UNIT, _OVERLAY_UNIT = 3, NEON_HEIGHT_UNIT, NEON_OVERLAY_
 # Each program's values are its pass block (N1.6): kept by name between draws as its uniforms held them
 # (``MeshResources.values``), packed for each draw.
 _BLOCKS = {"basin": NEON_BLOCK, "skyline": NEON_SKYLINE_BLOCK, "sky": NEON_SKY_BLOCK}
-# The programs that keep their loose uniforms until their port (see ``neon_lake_basin_program``): their values are
-# uploaded by name, by the layout they will pack then (and their samplers' units).
-_LOOSE = {"basin": tuple(name for name, _kind in NEON_BLOCK.fields) + tuple(NEON_SAMPLERS)}
-_VECTOR_SETTERS = {"vec2": lambda *a: gl.glUniform2f(*a), "vec3": lambda *a: gl.glUniform3f(*a),
-                   "vec4": lambda *a: gl.glUniform4f(*a)}
 
 
 def _program_values(resources, key: str) -> dict:
@@ -192,11 +187,6 @@ class QuickShockwaveGridRenderer:
             self._overlay.ensure(terrain["size"], delta)
         elif self._overlay.has_resources:
             self._overlay.release()
-
-    @staticmethod
-    def _overlay_unit(terrain) -> int:
-        # An ungrown grid never reads the overlay: the basin's loose sampler rests on the stored cells' unit.
-        return _OVERLAY_UNIT if terrain.get("delta") is not None else _HEIGHT_UNIT
 
     @contextmanager
     def _overlay_bound(self, terrain):
@@ -341,45 +331,9 @@ class QuickShockwaveGridRenderer:
         return position,size
 
     def _draw(self, key: str, values: dict, mode, first: int, count: int) -> None:
-        """One draw of program ``key`` (current) with its values packed into its pass block, or for a program that
-        keeps its loose uniforms (the basin) with its changed values uploaded as them."""
-        if key in _LOOSE:
-            self._upload_loose(key, values)
-            gl.glDrawArrays(mode, first, count)
-            return
+        """One draw of program ``key`` (current) with its values packed into its pass block."""
         with self._resources.pass_blocks.bound(pack_block(_BLOCKS[key], values)):
             gl.glDrawArrays(mode, first, count)
-
-    def _upload_loose(self, key: str, values: dict) -> None:
-        """Program ``key``'s values (by its block layout's names and types, and its samplers' units) set as its loose
-        uniforms, each only when it changed since the current build's last upload (a uniform is its program's);
-        a value never given keeps the uniform's own."""
-        layout = _BLOCKS[key]
-        build = self._key(key)
-        locations = self._resources.uniforms(build, _LOOSE[key], required=False)
-        uploaded = values.setdefault("#uploaded", {}).setdefault(build, {})
-        for name, kind in layout.fields + tuple((name, "sampler") for name in NEON_SAMPLERS):
-            value = values.get(name)
-            if value is None or uploaded.get(name) == value:
-                continue
-            location = locations[name]
-            if kind in ("int", "sampler"):
-                gl.glUniform1i(location, int(value))
-            elif kind == "float":
-                gl.glUniform1f(location, value)
-            elif kind in _VECTOR_SETTERS:
-                _VECTOR_SETTERS[kind](location, *value)
-            elif kind == "mat4":
-                gl.glUniformMatrix4fv(location, 1, gl.GL_FALSE, value)
-            elif kind.startswith("float["):
-                floats = np.frombuffer(value, np.float32)[0::4].copy()
-                gl.glUniform1fv(location, len(floats), floats)
-            elif kind.startswith("vec4["):
-                floats = np.frombuffer(value, np.float32).copy()
-                gl.glUniform4fv(location, len(floats) // 4, floats)
-            else:
-                raise TypeError(f"Neon Lake {key}: no loose upload for {name} ({kind})")
-            uploaded[name] = value
 
     def render(self, frame: QuickVisualizerRenderFrame) -> None:
         frame = orient_visualizer_scene_frame(frame)
@@ -511,8 +465,6 @@ class QuickShockwaveGridRenderer:
             light_strength=float(parameter(parameters,"shockwave_grid_sun_rays_strength")) if _rays_admitted(parameters) else 0.0
             values["uLightStrength"] = light_strength
             self._bind_reaction(values, parameters, mode_state, terrain)
-            values["uTerrain"] = _HEIGHT_UNIT                     # the basin's samplers (loose until its port)
-            values["uTerrainDelta"] = self._overlay_unit(terrain)
             values["uTerrainSize"] = int(terrain["size"])
             values["uLand"] = (float(parameter(parameters, "shockwave_grid_terrain_height")),
                                float(parameter(parameters, "shockwave_grid_terrain_detail")))

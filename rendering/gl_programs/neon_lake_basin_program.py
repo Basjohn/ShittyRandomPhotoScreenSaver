@@ -122,7 +122,9 @@ def basin_view(parameters, field, *, aperture_scale: float = 1.) -> BasinView:
 # authored origin: the square the grid had before the terrain brush grew it (uTerrainOrigin, in grid uv; the whole
 # grid otherwise). Stored cells past the origin lie over that landscape, so growing the grid moves nothing.
 # A program compiled with NEON_LAKE_UNGROWN (``neon_program``, for a grid the brush never grew) takes the whole grid
-# as its origin: every grown-grid branch is a constant and compiles away, so an ungrown grid pays nothing for them.
+# as its origin: every grown-grid branch is a constant and compiles away, so an ungrown grid pays nothing for them;
+# its overlay sampler (uTerrainDelta) is not declared at all, so a build that binds every declared sampler (the
+# native core's) binds none for it.
 _GRID_GLSL = """
 uniform vec3 uTerrainGrid = vec3(0.0, 0.0, 1.0);
 uniform vec4 uTerrainOrigin = vec4(0.0, 0.0, 1.0, 1.0);
@@ -232,7 +234,9 @@ _SHORE_HEIGHT_GLSL = """
 
 _TERRAIN = _SHORE_HEIGHT_GLSL + REACTION_GLSL + """
 uniform sampler2D uTerrain;
+#ifndef NEON_LAKE_UNGROWN
 uniform sampler2D uTerrainDelta; // a grown grid's overlay (read only while basinGrown())
+#endif
 uniform int uTerrainSize;
 uniform vec2 uLand; // height, static detail
 uniform float uTime;
@@ -334,6 +338,9 @@ float basinBase(vec2 uv) {
     // On the origin: its stored cells. Past it: the generated land, under the grown cells' overlay.
     if (basinOutside(uv)<1e-6) return sceneHeightfield(uTerrain,uTerrainSize,basinGrid(uv));
     float generated=basinContinuation(uv);
+#ifdef NEON_LAKE_UNGROWN
+    return generated;
+#else
     if (!basinGrown()) return generated;
     // Water is the stored cells' own (bilinear zero) on the grid and the generated land's past it.
     if (basinPastGrid(uv)<1e-6) {
@@ -343,15 +350,20 @@ float basinBase(vec2 uv) {
     float overlay=basinOverlay(uv,edge);
     if (overlay<=0.0) return max(generated,1e-6);
     return max(1e-6,generated+overlay*sceneHeightfield(uTerrainDelta,uTerrainSize,edge));
+#endif
 }
 float basinCurve(vec2 uv) {
     float generated=basinGeneratedCurve(uv);
+#ifdef NEON_LAKE_UNGROWN
+    return generated;
+#else
     if (!basinGrown()) return generated;
     vec2 edge;
     float overlay=basinOverlay(uv,edge);
     if (overlay<=0.0) return generated;
     if (basinPastGrid(uv)>=1e-6 && sceneHeightfieldWater(basinContinuation(uv))) return generated;
     return max(0.0,generated+overlay*sceneHeightfieldCurve(uTerrainDelta,uTerrainSize,edge));
+#endif
 }
 float basinDetailFade(vec2 uv) {
     // Detail and glow carry well out over the land toward the horizon before settling into its haze.
@@ -1370,13 +1382,15 @@ def _without_initialisers(source: str) -> str:
     return _INITIALISED.sub(lambda match: match.group(1) + ";", source)
 
 
-# The basin (terrain and water) keeps its loose uniforms: on its pass block the Glass surfaces drew a few pixels one
-# 8-bit level apart in OpenGL on 19-215 of 549 recorded frames per run (the 2026-11-14 identity record; every other
-# program bit-identical), so N1.6 does not convert it here; it converts at its port. ``NEON_BLOCK`` is the layout it
-# will pack then: the renderer keeps the basin's values by the same names and uploads them as its uniforms.
-NEON_BLOCK = portable_program(
+# The basin (terrain and water) draws its pass block since its port (N5.5, 29 Nov): on the block the Glass surfaces
+# draw a few pixels one 8-bit level apart from the loose form in OpenGL (19-215 of 549 recorded frames, the
+# 2026-11-14 identity record), ruled an accepted likeness under the port's lower strictness. ``NEON_VERTEX_SOURCE``
+# and ``NEON_FRAGMENT_SOURCE`` stay the loose texts the GPU probes compile around ``basinSurface``
+# (``tests/test_neon_lake_reaction.py``, ``tools/visualizer_replay/neon_lake_music_response.py``); the product and the
+# native core draw the converted ``NEON_BASIN_*`` texts.
+NEON_BASIN_VERTEX_SOURCE, (NEON_BASIN_FRAGMENT_SOURCE,), NEON_BLOCK = portable_program(
     _without_initialisers(NEON_VERTEX_SOURCE), (_without_initialisers(NEON_FRAGMENT_SOURCE),), block="NeonBasin",
-    samplers=NEON_SAMPLERS)[2]
+    samplers=NEON_SAMPLERS)
 NEON_SKYLINE_VERTEX_SOURCE, (NEON_SKYLINE_FRAGMENT_SOURCE,), NEON_SKYLINE_BLOCK = portable_program(
     _without_initialisers(NEON_SKYLINE_VERTEX_SOURCE), (_without_initialisers(NEON_SKYLINE_FRAGMENT_SOURCE),),
     block="NeonSkyline", samplers=NEON_SAMPLERS)
@@ -1384,7 +1398,7 @@ NEON_SKY_VERTEX_SOURCE, (NEON_SKY_FRAGMENT_SOURCE,), NEON_SKY_BLOCK = portable_p
     _without_initialisers(NEON_SKY_VERTEX_SOURCE), (_without_initialisers(NEON_SKY_FRAGMENT_SOURCE),),
     block="NeonSky", samplers=NEON_SAMPLERS)
 
-_PROGRAM_SOURCES = {"basin": (NEON_VERTEX_SOURCE, NEON_FRAGMENT_SOURCE),
+_PROGRAM_SOURCES = {"basin": (NEON_BASIN_VERTEX_SOURCE, NEON_BASIN_FRAGMENT_SOURCE),
                     "skyline": (NEON_SKYLINE_VERTEX_SOURCE, NEON_SKYLINE_FRAGMENT_SOURCE),
                     "sky": (NEON_SKY_VERTEX_SOURCE, NEON_SKY_FRAGMENT_SOURCE)}
 _UNGROWN_SUFFIX = " ungrown"
@@ -1413,6 +1427,7 @@ def neon_program(name: str, grown: bool) -> tuple[str, str, str]:
 
 
 __all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_FRAGMENT_SOURCE",
+           "NEON_BASIN_VERTEX_SOURCE", "NEON_BASIN_FRAGMENT_SOURCE",
            "NEON_SKY_VERTEX_SOURCE", "NEON_SKY_FRAGMENT_SOURCE", "NEON_SKYLINE_VERTEX_SOURCE", "NEON_SKYLINE_FRAGMENT_SOURCE",
            "NEON_BLOCK", "NEON_SKYLINE_BLOCK", "NEON_SKY_BLOCK", "NEON_DEFAULTS", "NEON_HEIGHT_UNIT", "NEON_OVERLAY_UNIT",
            "NEON_SAMPLERS", "neon_program"]

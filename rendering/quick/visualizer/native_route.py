@@ -1055,6 +1055,9 @@ class NativeVisualizerRoute:
             if content.target_sizes(drawn, settings):
                 sent = True
                 sent_bits |= 4
+            if content.resources(drawn):
+                sent = True
+                sent_bits |= 16
             gate = GENERIC_MODE_FRAME_GATES.get(identity.mode_id)
             published_now = snapshot is not None and (gate is None or gate(snapshot))
             if published_now:
@@ -1219,6 +1222,9 @@ class _SpectrumContent:
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         return False
 
+    def resources(self, snapshot: Any) -> bool:
+        return False
+
     def encode(self, snapshot: Any) -> tuple[bytes, int]:
         from core.visualizer_engine import spectrum_native_schema
 
@@ -1324,18 +1330,27 @@ class _ModeContent:
             raise _ProgramRefused(exc) from exc
         self._program_mode, self._program_variant = mode_id, variant
 
-    def _resources_for(self, mode_id: str, snapshot: Any) -> None:
+    def _resources_for(self, mode_id: str, snapshot: Any) -> bool:
         """The mode's meshes and textures (``GENERIC_MODE_RESOURCES``) when their key changed; a texture the core finds
-        lost is sent again (its lost edge)."""
+        lost is sent again (its lost edge). True when they were sent."""
         resources = GENERIC_MODE_RESOURCES.get(mode_id)
         if resources is None or snapshot is None:
-            return
+            return False
         key, send = resources(snapshot)
         if self._resources is not None and self._resources[:2] == (mode_id, key):
-            return
+            return False
         send(self.item)
         self._resources = (mode_id, key, send)
         self.item.on_textures_lost(self._textures_lost)
+        return True
+
+    def resources(self, snapshot: Any) -> bool:
+        """The bound program's meshes and textures follow the drawn snapshot between programs too (Neon Lake's terrain:
+        a tier change, a painted tile, a brush stroke, none of which changes its program): sent when their key changes
+        (the mode's resources function keeps its key cheap, never rebuilt per frame). True when they were sent."""
+        if self._pending is not None or self._program_mode is None:
+            return False
+        return self._resources_for(str(self._program_mode), snapshot)
 
     def _textures_lost(self, _names: list[str]) -> None:
         if self._resources is not None:

@@ -1,0 +1,398 @@
+"""Neon Lake's native program (Current_Plan.md N5.5, "The port": the mode program; ``shockwave_grid_program``) as the
+built native core admits it with a frame's record and the route's settings (``mode_blocks``), in the variants the
+Settings choose between, and the program's own structure against the Python renderer's frame.
+
+Negative controls: a setting left out is refused unfilled; a setting of a program the variant does not draw is
+refused (so the route's settings are the variant's); a record field the variant reads nowhere, not declared unread, is
+refused; a pass order other than the renderer's is seen.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from rendering.native import loader
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE_DIR = ROOT / "release" / "native_module"
+BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+WINDOW = (1920.0, 1080.0)
+
+_MINIMAL = {"shockwave_grid_sky_enabled": False, "shockwave_grid_sun_enabled": False, "shockwave_grid_glow": 0.0,
+            "shockwave_grid_wire_display": "Glass", "shockwave_grid_water_lines": 0.0,
+            "shockwave_grid_water_reflection": 0.0}
+#: Scenes by name: their parameters over the preview's and whether the grid is grown.
+_SCENES = {
+    "minimal": (_MINIMAL, False),
+    "everything": ({"shockwave_grid_sky_enabled": True, "shockwave_grid_sun_enabled": True,
+                    "shockwave_grid_sun_rays_enabled": True, "shockwave_grid_sun_rays_strength": 0.8,
+                    "shockwave_grid_glow": 0.8, "shockwave_grid_wire_display": "Glass + Vertices",
+                    "shockwave_grid_water_lines": 0.5, "shockwave_grid_water_reflection": 0.5}, True),
+    "rays without glow": ({**_MINIMAL, "shockwave_grid_sun_enabled": True, "shockwave_grid_sun_rays_enabled": True,
+                           "shockwave_grid_sun_rays_strength": 0.8, "shockwave_grid_wire_display": "Vertices",
+                           "shockwave_grid_water_reflection": 0.5}, False),
+    "glow without rays": ({**_MINIMAL, "shockwave_grid_sky_enabled": True, "shockwave_grid_glow": 0.8,
+                           "shockwave_grid_water_lines": 0.5, "shockwave_grid_water_reflection": 0.5}, True),
+}
+#: What each scene is meant to draw (``variant_of``'s fields), so a scene that stops drawing it is seen.
+_MEANT = {"minimal": set(),"everything": {"glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown"},
+          "rays without glow": {"sun", "rays", "marks", "reflection"},
+          "glow without rays": {"glow", "sky", "lines", "reflection", "grown"}}
+
+
+def _presentation(extent=(640.0, 360.0)):
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+    from tests._visualizer_presentation import resolve_presentation
+
+    return resolve_presentation(policy=get_visualizer_presentation_policy("shockwave_grid"), display_size=WINDOW,
+                                viewport_extent=extent, outer_origin=(803.0, 517.0), dpr=1.5, border_width=2.0,
+                                corner_radius=8.0)
+
+
+def _snapshot(scene: str):
+    from dataclasses import replace
+
+    from tests.test_neon_lake_renderer import _snapshot as preview
+
+    parameters, grown = _SCENES[scene]
+    snapshot = preview(**parameters)
+    state = snapshot.logical.mode_state
+    if grown:
+        terrain = dict(state.parameters["shockwave_grid_terrain"])
+        size = int(terrain["size"])
+        terrain.update(origin_rect=[0.2, 0.2, 0.8, 0.8], painted=None,
+                       delta=np.zeros(size * size, dtype="<f4").tobytes())
+        state = replace(state, parameters={**dict(state.parameters), "shockwave_grid_terrain": terrain})
+    return replace(snapshot, logical=replace(snapshot.logical, mode_state=state), presentation=_presentation())
+
+
+def _card(presentation) -> dict:
+    from rendering.native.composite import composite_geometry, window_pixel_ratio
+    from rendering.quick.visualizer.native_route import NativeVisualizerRoute
+
+    pixels = (int(round(WINDOW[0] * 1.5)), int(round(WINDOW[1] * 1.5)))
+    geometry = composite_geometry(presentation, quad_aligned=True, pixel_ratio=window_pixel_ratio(WINDOW, pixels))
+    route = NativeVisualizerRoute(None, SimpleNamespace())
+    return route.card(presentation, SimpleNamespace(presentation=presentation), geometry, (WINDOW, pixels))
+
+
+def _drawn(variant) -> set[str]:
+    from rendering.native.shockwave_grid_program import _VARIANT_FIELDS
+
+    return {name for name, value in zip(_VARIANT_FIELDS[1:], variant[1:]) if value}
+
+
+# ------------------------------------------------------------------------------------------- the structure
+
+@pytest.mark.parametrize("scene", sorted(_SCENES))
+def test_each_scene_draws_its_variant(scene):
+    from rendering.native.shockwave_grid_program import variant_of
+
+    assert _drawn(variant_of(_snapshot(scene))) == _MEANT[scene]
+
+
+#: The renderer's order of a frame's passes (``render`` and ``_draw_scene``) and its post steps.
+_ORDER = ("sky_background", "basin_prepass", "basin_mirror_lines", "basin_mirror_marks", "basin_surface",
+          "basin_marks", "skyline", "sky_body", "sky_shaft_source", "rays_down", "rays_wide", "rays_fine", "bloom",
+          "composite")
+
+
+def _check_order(names) -> None:
+    positions = [_ORDER.index(name) for name in names]
+    assert positions == sorted(positions), f"the passes are out of the renderer's order: {names}"
+
+
+@pytest.mark.parametrize("scene", sorted(_SCENES))
+def test_the_passes_are_the_renderers_in_its_order(scene):
+    from rendering.native.shockwave_grid_program import program, variant_of
+
+    variant = variant_of(_snapshot(scene))
+    names = [p.name for p in program(variant)["passes"]]
+    _check_order(names)
+    drawn = _drawn(variant)
+    assert ("sky_background" in names) == ("sky" in drawn)
+    assert ("basin_prepass" in names) == bool({"sky", "sun"} & drawn)
+    assert ("rays_fine" in names) == ("rays" in drawn) == ("sky_shaft_source" in names)
+    assert ("bloom" in names) == ("glow" in drawn)
+    assert {"basin_surface", "skyline", "composite"} <= set(names)
+
+
+def test_control_a_pass_out_of_order_is_seen():
+    with pytest.raises(AssertionError, match="out of the renderer's order"):
+        _check_order(["basin_surface", "basin_prepass", "composite"])
+
+
+def _max_unread() -> int:
+    """The core's limit (``kMaxModeUnread`` in ``mode_content.h``), read from its header."""
+    import re
+
+    text = (ROOT / "native" / "core" / "src" / "mode_content.h").read_text(encoding="utf-8")
+    return int(re.search(r"constexpr int kMaxModeUnread = (\d+);", text).group(1))
+
+
+def _check_unread_fit(unread) -> None:
+    import itertools
+
+    widest = max(len(unread((4, *flags))) for flags in itertools.product((False, True), repeat=8))
+    assert widest <= _max_unread(), f"a variant leaves {widest} record fields unread, past the core's limit"
+
+
+def test_the_unread_fields_fit_the_cores_limit_in_every_variant():
+    """The record's fields a variant reads nowhere fit the core's limit, the widest case being no sky, no rays and no
+    mirrors (the sky's state, the shaft light and the reflections' skip)."""
+    from rendering.native.shockwave_grid_program import unread
+
+    _check_unread_fit(unread)
+
+
+def test_control_one_more_unread_field_is_past_the_limit():
+    from rendering.native.shockwave_grid_program import unread
+
+    with pytest.raises(AssertionError, match="past the core's limit"):
+        _check_unread_fit(lambda variant: unread(variant) + ["one_more"])
+
+
+# ------------------------------------------------------------------------------------ the route's resources
+
+class _Item:
+    """The native item's resource calls, recorded."""
+
+    def __init__(self) -> None:
+        self.meshes: dict = {}
+        self.textures: dict = {}
+
+    def mesh(self, name, vertices, layout, *, instances=None, instance_layout=None):
+        self.meshes[name] = (len(vertices) // layout.stride, None if instances is None
+                             else len(instances) // instance_layout.stride)
+
+    def texture(self, name, pixels, size, *, format):
+        self.textures[name] = (tuple(size), format, len(pixels))
+
+    def on_textures_lost(self, callback):
+        self.lost = callback
+
+
+def _with_terrain(snapshot, **changes):
+    from dataclasses import replace
+
+    state = snapshot.logical.mode_state
+    terrain = {**dict(state.parameters["shockwave_grid_terrain"]), **changes}
+    return replace(snapshot, logical=replace(snapshot.logical, mode_state=replace(
+        state, parameters={**dict(state.parameters), "shockwave_grid_terrain": terrain})))
+
+
+def _with(snapshot, **parameters):
+    from dataclasses import replace
+
+    state = snapshot.logical.mode_state
+    return replace(snapshot, logical=replace(snapshot.logical, mode_state=replace(
+        state, parameters={**dict(state.parameters), **parameters})))
+
+
+def test_the_resources_are_the_variants_meshes_and_terrain_textures():
+    from rendering.native.shockwave_grid_program import (
+        BASIN_MESH, MARKS_MESH, SKY_MESH, TEXTURES, program, resources, variant_of)
+
+    for scene in ("minimal", "everything"):
+        snapshot = _snapshot(scene)
+        item = _Item()
+        resources(snapshot)[1](item)
+        passes = program(variant_of(snapshot))["passes"]
+        read_meshes = {p.geometry.mesh for p in passes if getattr(p, "geometry", None) is not None} - {None}
+        read_textures = {s.texture for p in passes for s in getattr(p, "samplers", ()) if s.texture in
+                         TEXTURES.values()}
+        assert set(item.meshes) == read_meshes, scene        # every mesh a pass draws, no other
+        assert set(item.textures) == read_textures, scene
+        size = int(snapshot.logical.mode_state.parameters["shockwave_grid_terrain"]["size"])
+        assert item.textures["terrain"] == ((size, size), "rgba32f", size * size * 16)
+        assert item.meshes[BASIN_MESH][0] > 0
+    assert item.meshes[SKY_MESH] == (6, None)
+    assert item.meshes[MARKS_MESH][0] == 4 and item.meshes[MARKS_MESH][1] > 0     # instanced quads
+    assert item.textures["terrain_delta"][1] == "r32f"
+
+
+def test_the_resources_key_follows_a_tier_a_painted_tile_and_a_stroke_and_nothing_else():
+    from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
+    from rendering.native.shockwave_grid_program import resources
+
+    snapshot = _snapshot("everything")
+    key = resources(snapshot)[0]
+    assert resources(snapshot)[0] is key                        # kept while the Settings are the same
+    terrain = snapshot.logical.mode_state.parameters["shockwave_grid_terrain"]
+    # The same terrain in new objects (another Settings revision) is the same key: nothing is sent again.
+    assert resources(_with_terrain(snapshot, data=bytes(bytearray(terrain["data"]))))[0] == key
+    assert resources(_with(snapshot, shockwave_grid_glow=0.3))[0] == key
+    # Controls: a stroke (the overlay grows), a painted tile and another tier's lattice each change it.
+    stroke = bytearray(terrain["delta"])
+    stroke[:4] = b"\x00\x00\x80\x3f"
+    assert resources(_with_terrain(snapshot, delta=bytes(stroke)))[0] != key
+    assert resources(_with_terrain(snapshot, painted=[[0.0, 0.0, 0.25, 0.25]]))[0] != key
+    tiers = {}
+    for name, detail in SCENE3D_DETAIL_TIERS.items():
+        tiers.setdefault(detail.grid_cells, name)
+    assert len(tiers) > 1
+    keys = {resources(_with(snapshot, scene3d_detail=name))[0][0] for name in tiers.values()}
+    assert len(keys) == len(tiers)
+
+
+def test_the_route_sends_the_resources_between_programs_when_their_key_changes(monkeypatch):
+    import rendering.quick.visualizer.native_route as route
+    from rendering.native.shockwave_grid_program import resources
+
+    monkeypatch.setattr(route, "GENERIC_MODE_RESOURCES", {"shockwave_grid": resources})
+    content = route._ModeContent.__new__(route._ModeContent)
+    content.item = _Item()
+    content._resources, content._pending, content._program_mode = None, None, "shockwave_grid"
+    snapshot = _snapshot("everything")
+    assert content.resources(snapshot) and not content.resources(snapshot)      # once per key
+    terrain = snapshot.logical.mode_state.parameters["shockwave_grid_terrain"]
+    content.item.textures.clear()
+    stroke = bytearray(terrain["delta"])
+    stroke[:4] = b"\x00\x00\x80\x3f"
+    assert content.resources(_with_terrain(snapshot, delta=bytes(stroke)))      # a stroke, its program unchanged
+    assert set(content.item.textures) == {"terrain", "terrain_delta"}
+    # Control: while the route waits for its bind (its program not built), nothing is sent.
+    content._pending = ("shockwave_grid", "mapping", {})
+    assert not content.resources(_with_terrain(snapshot, delta=bytes(terrain["delta"][:-4] + b"\x00\x00\x00\x40")))
+
+
+# ------------------------------------------------------------------------------------ the core's admission
+
+def _core():
+    if not BUILT:
+        pytest.skip("the native core is not built in this checkout")
+    from rendering import native
+
+    try:
+        core = native.load(MODULE_DIR)
+    except native.NativeCoreUnavailable as exc:
+        pytest.skip(f"the built module is not this commit's ABI ({exc.reason})")
+    if int(core.abi) < 48:
+        pytest.skip("the module predates ABI 48 (Neon Lake's float textures and shafts composite)")
+    return core
+
+
+def _admit(scene: str, mutate=None):
+    """The built core's admission of the scene's program with its record and settings (``mode_blocks``)."""
+    from core.visualizer_engine import shockwave_grid_native_schema as schema
+    from rendering.native import shockwave_grid_program as program_module
+    from rendering.native.mode import _card as card_json, _settings as settings_json, program_json, schema_table_entry
+    from rendering.native.shockwave_grid_values import settings
+    from rendering.quick.visualizer.native_route import _ModeContent
+
+    core = _core()
+    snapshot = _snapshot(scene)
+    card = _card(snapshot.presentation)
+    values = settings(snapshot, card)
+    program = program_module.program(program_module.variant_of(snapshot))
+    if mutate is not None:
+        program, values = mutate(program, dict(values))
+    declared, packs = program_json(program["passes"], program["targets"], program["streams"], program["buffers"],
+                                   unread=program["unread"])
+    shown = card_json(_ModeContent.shown_card(None, card, snapshot))
+    blocks, facts = core.module.mode_blocks(json.dumps(dict(schema_table_entry(schema.SCHEMA))), declared, packs,
+                                            settings_json(values), schema.SCHEMA.encode_drawn(snapshot), shown,
+                                            tuple(int(v) for v in card["target_size"]))
+    return program, blocks, json.loads(facts)
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
+@pytest.mark.parametrize("scene", sorted(_SCENES))
+def test_the_built_core_admits_each_variant_with_its_record_and_settings(qt_app, scene):
+    program, blocks, _facts = _admit(scene)
+    assert len(blocks) == len(program["passes"])
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
+def test_control_a_setting_left_out_is_refused_unfilled(qt_app):
+    def drop(program, values):
+        values.pop("basin_u_water_shine")
+        return program, values
+    with pytest.raises(ValueError, match="unfilled"):
+        _admit("minimal", drop)
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
+def test_control_a_setting_of_an_undrawn_program_is_refused(qt_app):
+    from rendering.native.shockwave_grid_values import drawn_geometry, settings_values
+
+    def every(program, values):
+        snapshot = _snapshot("minimal")
+        full = settings_values(snapshot.logical.mode_state.parameters, drawn_geometry(snapshot.presentation))
+        return program, {**values, "sky_u_star_glow": full["sky_u_star_glow"]}
+    with pytest.raises(ValueError, match="'sky_u_star_glow' is no pass's member"):
+        _admit("minimal", every)
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
+def test_control_a_field_read_nowhere_and_not_declared_unread_is_refused(qt_app):
+    def undeclared(program, values):
+        return {**program, "unread": [name for name in program["unread"] if name != "reflections"]}, values
+    with pytest.raises(ValueError, match="reflections"):
+        _admit("minimal", undeclared)
+
+
+# ------------------------------------------------------------------------------- layer L's pass skips (ModePass.when)
+
+def _judged_passes(shaft_on: int) -> dict:
+    """Layer L's view of the built core's blocks for the "everything" scene, its record's shaft flag set to
+    ``shaft_on``: pass name -> drawn (``Comparator.native_blocks``, which honours each pass's ``when``)."""
+    import struct
+
+    from core.visualizer_engine import shockwave_grid_native_schema as schema
+    from rendering.native import shockwave_grid_program as program_module
+    from rendering.native.shockwave_grid_values import settings
+    from rendering.quick.visualizer.native_route import _ModeContent
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    core = _core()
+    snapshot = _snapshot("everything")
+    card = _card(snapshot.presentation)
+    values = settings(snapshot, card)
+    record = bytearray(schema.SCHEMA.encode_drawn(snapshot))
+    field = schema.SCHEMA.layout.field("shaft_on")
+    struct.pack_into("<I", record, field.offset, shaft_on)
+    with layer_l._neon_registered():
+        comparator = layer_l.Comparator(layer_l.MODES["shockwave_grid"], core)
+        blocks, _sources = comparator.native_blocks(
+            bytes(record), values, _ModeContent.shown_card(None, card, snapshot),
+            program_module.target_sizes(snapshot, values), program_module.variant_of(snapshot))
+    return {name: block is not None for name, block in blocks.items()}
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
+def test_layer_l_skips_the_passes_a_record_flag_turns_off(qt_app):
+    shafts = {"sky_shaft_source", "rays_down", "rays_wide", "rays_fine"}
+    off = _judged_passes(0)
+    assert shafts <= set(off) and not any(off[name] for name in shafts)
+    assert [name for name, drawn in off.items() if name not in shafts and not drawn] == []
+    # Control: the same record with the flag on draws them.
+    on = _judged_passes(1)
+    assert all(on.values()), on
+
+
+def test_layer_l_reads_a_counted_array_only_to_its_live_count():
+    # The Python renderer leaves a counted array's tail as an earlier frame left it and the native side holds zeros;
+    # the shaders loop to the count, so L reads the live elements only.
+    from rendering.native.shockwave_grid_values import member_name
+    from tools.visualizer_replay.native_record_identity import _neon_spans
+
+    stars, bars = member_name("sky", "uBeatStarCount"), member_name("basin", "uBarCount")
+    record = {stars: 2, bars: 5}
+    assert _neon_spans("sky_background", "uBeatStarCells", 16 * 24, record, None) == [(0, 32)]
+    assert _neon_spans("sky_body", "uBeatStarCells", 16 * 24, {stars: 0}, None) == [(0, 0)]
+    assert _neon_spans("basin_surface", "uBars", 16 * 64, record, None) == [(0, 80)]
+    # A program the renderer never fills the array for holds zeros on both sides: all of it is read.
+    assert _neon_spans("basin_surface", "uBeatStarCells", 16 * 24, record, None) is None
+    # Control: an uncounted member is read whole.
+    assert _neon_spans("sky_background", "uMidband", 4, record, None) is None
