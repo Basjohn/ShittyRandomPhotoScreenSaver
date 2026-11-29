@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` takes the isolation, P, T and C as ruled in its box (the old worktree is kept, since its branch is pushed and inside the successor's, and is retired with the successor's at merge). ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` on the face-colour difference; coverage, P and route wait for Neon's branch on main. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` (the isolation, the skyline bias, P lean set; stopped at 221k), then an Opus Medium successor takes b's two items, T and C as ruled in its box (the earlier worktrees are kept, since their branches are pushed and inside the successor's, and are retired with the successor's at merge). ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` fixed the face colour (`98f0e6d8c`, idle); coverage, P and route wait for Neon's branch on main. N3.6 pipeline-cache defect merged 29 Nov (`4de1f1e45`, R-268), `af6b596a17f014631` retired. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -1029,35 +1029,12 @@ service) is built in N2b, where its first job (a photo's upload) is needed.
     vendor, device, cache UUID). A mismatch is a silent recompile. It is loaded at creation and saved at orderly
     shutdown, written to a temporary file and renamed, so two windows or processes never leave a torn file. The last
     writer wins, as with Qt's.
-  - [ ] Defect (lead, 22 Nov, operator asked "No Vulkan pipeline cache?"): Qt Quick's Vulkan cache file is never
-    written for SRPSS (`%LOCALAPPDATA%/ShittyRandomPhotoScreenSaver/SRPSS/cache/qtpipelinecache-*/` holds `qqpc_opengl`
-    and the core's job-thread `srpss_core_vulkan`, no `qqpc_vulkan`), so every pipeline the core builds on Qt's QRhi
-    (nearly all mode and transition pipelines) compiles from scratch on each Vulkan launch, a likely share of first-use
-    stalls. Find why (Qt's automatic cache off for an adopted device, `QQuickGraphicsConfiguration` settings, or the
-    exit path skipping `finalizePipelineCache`) and fix at the owner: either Qt's file is written, or the core's file
-    also carries Qt's QRhi's `pipelineCacheData()` (load at creation, save at orderly shutdown, same header check).
-    Proof: a second Vulkan launch's pipeline creation times (first frame of each mode and transition) against the
-    first, file present and absent; a control with the file deleted.
-    - **Codex-ready brief (operator, 29 Nov).** This is an optional way to get it done, not a gate. Whoever reaches the
-      box first does it, the lead's own agents included. To hand it to Codex, point it at this box and at
-      `Docs/Guardrails/Agent_Worktree_Rules.md`. The bounds:
-      - Work on its own branch from main.
-      - Touch only `native/core/src/vulkan_context.cpp`/`.h`, `host_adapter.cpp`/`.h`, `pipeline_cache.cpp`/`.h`,
-        `job_service.cpp` (only the cache save at stop), and the Python shutdown path that ends the Quick window,
-        plus their tests.
-      - Change no module exports, so no ABI bump. If a new export turns out to be needed, stop and report.
-      - First, diagnose from Qt 6.12's source and the core, with no GPU run. Find which of these is the cause: Qt's
-        automatic cache is off for an adopted device; a `QQuickGraphicsConfiguration` setting
-        (`setPipelineCacheSaveFile`/`LoadFile`, `setAutomaticPipelineCache`) is missing; or the exit path never
-        reaches `finalizePipelineCache`.
-      - Fix at that owner. Either Qt writes `qqpc_vulkan`, or the core's file also carries Qt's
-        `pipelineCacheData()`, with the same header check and a write to a temporary file then a rename.
-      - Add a GPU-free test of the save and load wiring, with a control. The existing cache tests must still pass.
-      - Stop at "ready for build" and report the cause with its file and line. Builds and the launch-time proof above
-        belong to the lead, on GitHub and Display 1.
-      - Out of bounds: device loss (M1-M3, L1-L2), lazy creation and warm-up (L6), anything in `rendering/` mode
-        or transition code, and any retuning.
-      - Pre-mortem: the likeliest waste is a GPU run or a full suite before the diagnosis names the cause.
+  - [x] Defect (22 Nov, no `qqpc_vulkan`): fixed and merged 29 Nov (`4de1f1e45`, R-268, no ABI change). Qt skips its
+    automatic file for windows with Dialog bits (every SRPSS window has SplashScreen or Tool), so the core names
+    `qqpc_vulkan` on each hosted window's configuration. Cold, warm and control launches write and reload it
+    (557,824 bytes); no launch-time gain at 1 s resolution (the driver cache). Audit folded into Neon's merge audit.
+    Side findings: OpenGL windows also get no automatic `qqpc_opengl` (left: OpenGL goes at NF); several displays
+    share one file, last writer wins (as Qt's).
   - [ ] Device loss: the core owns the `VkDevice` Qt adopts, and Qt's recovery re-adopts the same device. So on
     `sceneGraphInvalidated` after a loss (`FrameOpDeviceLost` or `VK_ERROR_DEVICE_LOST`), the core destroys its dead
     device and hands the window a new one before Qt's next frame. Then it rebuilds every core object from the last
@@ -1402,6 +1379,42 @@ the feature (D3D11 is not stated).
 - [ ] N5.5 Neon Lake (N4.e, N4.k, instanced quads for its marks, its own analytic water reflection; its reaction
   and growth are uniform arrays).
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken.
+  - **P lean set judged (29 Nov, `a7ec8863395ed1796`, branch head `581c975be`):** the skyline depth bias 5e-5 shipped as a named
+    fidelity gain (lobe cluster 380 to 214 px). Base, coverage and overscan are clean (holes 0, clusters 21-36 px of thin
+    line shimmer). b is not clean. Lead's rulings: (1) one still pair of both sides at inputs 1246 and 1389 judges b's
+    one-frame brighter blobs (about 10x10, fixed spots); a real mark or timing mismatch is fixed, otherwise it is named. (2) b's steady
+    4-8 level difference appears only with Glow on (bg0 at Glow 0 stays at 4 px or less), so it is attributed to the bloom; if the
+    same stills look alike it is a named liberty, with no more P runs. T: the invisible live check, 90 s on both APIs, without
+    `--display`; C from T. Vulkan stills need Display 1. If it is still absent when T and C pass, Neon merges and the
+    stills stay an open box for the first Display 1 session (Vulkan is not the default before NF).
+  - **b's two items, T and C (29 Nov, `a55abbd1aacd261d0`):**
+    - Liberty, b's one-frame brighter blobs (inputs 1246, 1389; max 102): precision ties at a hard threshold in
+      `basin_surface`, spread to about 10x10 by the bloom. Pixel (256,291) goes [82,255,255] to [46,153,204] one frame
+      after Python at 1246 and 1389, one frame BEFORE it at 1612, and as a one-frame bump on a moving ring crest at 2749
+      and 3816. Every other pixel is frame-synchronous (N(j) vs P(j) max 35; against P(j+-1), 20-25k px past 8), so
+      there is no timing mismatch. Dropping `basin_surface` removes the step; dropping the mirror lines, mirror marks or
+      marks leaves it. Stills: `.artifacts/evidence/native_core/n5_5/20261129_n55_b_blob_stills/` (full-res Python,
+      native and diff x16 at 1246 and 1389; `sheets/` rows j-1, j, j+1 at all five inputs; `pass_drops.txt`).
+    - Liberty, b's steady 4-8 levels with Glow on (the bloom): the same stills look alike. Per frame 700-1080 px past
+      3 of 264,508 lit, 97 % of them in 4-8, 99 % native-brighter, card light native/Python 1.0011-1.0015.
+    - T, 90 s, no `--display`, `--load none`, orbit 40 s and reset 60 s, returncode 0 on both APIs. OpenGL draws Neon
+      through Python by design (`native_visualizer_route_wanted` answers Vulkan only, `rendering/quick/bootstrap.py:489`).
+      OpenGL (Python): fps 89.9, render_mode 4.84/5.71, quick_render 7.46/8.73, swap 11.09/12.86, late 0.1 %, CPU
+      114.9 %, GPU 2.49 ms/frame at 2070 MHz. Vulkan (native, draws 6823 = swaps 6823): fps 89.5, quick_render
+      1.35/4.49, swap 10.89/15.95, late 0.1 %, CPU 80.9 %, GPU 5.08 ms/frame at 1080 MHz (2.65 at the OpenGL row's clock).
+      Hitches 2.91 and 2.36/min: the orbit and the reset, one at the Steam followed refresh on both APIs (73.6 and 55.3
+      ms, no GC; `core/steam/games_followed_source.py`, not Neon), and one startup settle on OpenGL.
+    - C against the pre-flip idle row (Python GL: fps 91.6, render 2.33/3.23, swap 11.02): no native regression.
+      Native quick_render is 1.35 against Python's 7.46 in the same session, its CPU is 81 % against 115 %, and the swap
+      matches. The GPU looks equal once clock-normalised; the driver picked 1080 MHz, so this is not settled.
+      Evidence: `.artifacts/evidence/native_core/n5_5/20261129_n55_t_{opengl,vulkan}/` (`c_figures.json`).
+      Open, not attributed: today's Python GL render_mode is 4.84 against the baseline's 2.33. Conditions differ
+      (Display 0 not 1, cpu_others 17 against 8.5, clock 2070 against 2775). This is the Python renderer, not the
+      native route.
+    - Side defect fixed (`b456f61c9`): `tools/live_check_view_orbit.py` `trace_swaps` read only `FRAME_SWAP`, so the
+      native route's Vulkan T judged neither write (worst None, never over budget). A write that no swap interval
+      surrounds now fails the run.
+    - [ ] Vulkan stills: still one display (Display 0 only) on 29 Nov; open for the first Display 1 session.
   - Landed before the references (28 Nov, `a995f4038ee28021d`, merged `bc11fe55d`): the terrain judder (R-263: waves
     were cut at 3.2 s with the ground roll still at 13 % under the camera; now they fade 3.2-3.8 s, cap 43; heavy1
     Preset 1 largest step 0.0418 -> 0.0074, jumps 66 -> 0, peaks unchanged); the ungrown-grid dormancy (R-264: ungrown
@@ -1638,6 +1651,19 @@ the feature (D3D11 is not stated).
           OpenGL and Vulkan. Native must not flicker where Python is stable, and must not draw what Python never shows.
           A depth bias that removes native's own ties is allowed as a fidelity gain, named.
         - If the rest fails: stop and report the next pass in the same way. No further experiments without a ruling.
+      - Isolation redone (29 Nov, `a7ec8863395ed1796`). With the skyline off on both sides it still fails rule (a): g0 6.18M px,
+        max 91, about 81-114 ties a frame; bg0 37.1M px, max 138, about 2,200-2,500 ties a frame. Removing the skyline
+        takes away most of the >3-level pixels and flips. What's left: native land holes in g0 (backdrop where Python
+        draws land, 10-30 px clusters), b's water and lines brighter by 1-2 levels, one line-coverage flip at 138, and
+        fade frames at max 54. The orbit and reset T driver is committed (`f5458827e`).
+      - Lead's ruling (29 Nov):
+        - First measure the two-run floors (Python against Python, native against native), the gate's unrun check.
+        - Then find the land holes' cause, the one structural class, and fix it at its owner.
+        - Under the lower strictness, 1-3 level shading and isolated anti-aliasing coverage flips are accepted as likeness.
+          Neon's P passes when no structural class is left (holes, missing or extra geometry, flicker), judged on
+          full-resolution diffmaps and stills on both APIs.
+        - The fade frames need a cause named.
+        - Side defect: `owner_render_parity` waits 900 s after the core refuses a program. Fix it to fail fast.
     - [ ] Coverage of the switches: fade in and out, eye below and above the water, body in front and behind, grown and
       ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
     - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
@@ -1648,6 +1674,19 @@ the feature (D3D11 is not stated).
         T, then read the `[VIS_ORBIT] Saved` and `Camera reset` frames from the trace. If a frame goes over budget,
         attribute the cost (commit, handlers, menus) and move it off the frame path at its owner
         (`engine/display_manager.py` `_commit_quick_view_persist`, `core/settings/settings_manager.py`), with a control.
+        - Read (29 Nov, `a55abbd1aacd261d0`): OVER BUDGET on both APIs. The swap gaps are: orbit 123.4 ms OpenGL and
+          113.7 ms Vulkan; reset 143.2 ms and 131.7 ms. Attribution from the trace (`p_orbit_gap`, orbit on Vulkan):
+          - 0-75 ms: no GUI frame turn at all while the COMPUTE prepare runs
+            (`settings_manager.py:1410` `prepare_visualizer_runtime_preset_state`, submitted at
+            `display_manager.py:1428`). Inferred: it holds the GIL, so the GUI turn is starved even though the prepare
+            is off the GUI.
+          - 75-105 ms: the GUI commit (`display_manager.py:1445`), 29.8 ms Vulkan and 38.1 ms OpenGL. The menu refresh
+            inside it costs 0.8-1.4 ms, so the rest is the store write and the change handlers
+            (`settings_manager.py:1448` `commit_prepared_visualizer_runtime_preset_state`, `_publish_store_change`).
+          - The reset adds its own handler before the prepare: 16.6-18.0 ms (`display_manager.py:1277`).
+          No fix in this stretch. Moving work to COMPUTE does not take it off the frame path while it holds the GIL.
+          Next: shrink the prepare (or yield the GIL inside it), and split the commit's store write from its handlers
+          with a per-call timing run. This applies to every framed-camera mode, not only Neon.
     - [ ] Route: the mode on the native route by default, as Extruded Bubble's; the Python renderer stays until the
       modes' flip deletes it.
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
@@ -1859,6 +1898,14 @@ the feature (D3D11 is not stated).
         `single_sample_scene_targets` does not hold Extruded Spectrum's native program to one sample. Reuse Neon's
         native-side `native_single_sampled` once it is on main. The agent was at 213k, so a fresh successor diagnoses the
         colour.
+      - Face colour fixed 29 Nov (`98f0e6d8c`, successor `ac23b2de74b2525b2`). Mirror Faces' map used the card's
+        smallest viewport (about 675x465) instead of the window (2880x1620), so it swept the wallpaper about 4x too fast.
+        The card now carries `window_pixels` (Python-only), and `extruded_spectrum_values.settings` builds the map from
+        the window's viewport. Worst still 90 to 3 levels; mean under 0.8 of a level over lit pixels. Smoke IDENTICAL.
+        Lead checked the before/after still.
+        - Side defects for the coverage and P agent: `OwnerRig.reflect` forces Mirror Faces to 0.6. The identity tool
+          skips `uBackdropMap`, whose width and height can now be compared. The quarter-turned map is proven by
+          arithmetic only, so P proves it with pixels.
     - [ ] Route: on the native route by default; the Python renderer stays until the modes' flip deletes it.
 - [ ] Spectrum and Spline Curve long-take residuals (ACCEPTED by the operator, 17 Nov, with Bubble; non-blocking).
   Rerun 21 Nov after the scene-fade fix (R-242) on all four 60 s takes, both variants, display placement: full

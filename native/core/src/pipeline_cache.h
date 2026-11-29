@@ -2,7 +2,9 @@
 // Docs/Future_Work/Native_Core_QRhi_Research_N3.md section 10).
 //
 // Pipelines the core builds on Qt Quick's QRhi go into that QRhi's one pipeline cache and Qt Quick saves them in its own
-// file (<CacheLocation>/qtpipelinecache-<abi>/qqpc_<backend>): they need nothing here. What Qt never saves is the job
+// file (<CacheLocation>/qtpipelinecache-<abi>/qqpc_<backend>), named explicitly for each window the core hosts
+// (useQtQuickPipelineCacheFile below): Qt's automatic file is skipped for every SRPSS window, whose flags carry
+// Qt::Dialog's bits (Qt::SplashScreen, Qt::Tool). The core keeps no copy of those pipelines. What Qt never saves is the job
 // thread's QRhi (job_service.h: a second QRhi on the module's device) and any raw Vulkan pipeline; they get one file of
 // the core's beside Qt's, <CacheLocation>/qtpipelinecache-<QSysInfo::buildAbi()>/srpss_core_<backend>:
 // - a header with the same checks as Qt's own (the core's ABI, the backend, the driver version, the vendor, the device
@@ -24,6 +26,8 @@
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
+
+class QQuickGraphicsConfiguration;
 
 namespace srpss_core {
 
@@ -62,8 +66,31 @@ PipelineCacheSections loadPipelineCache(const QString &file, const PipelineCache
 bool savePipelineCache(const QString &file, const PipelineCacheIdentity &identity, const PipelineCacheSections &sections,
                        QJsonObject *report);
 
+// N3.6 defect (lead, 22 Nov: no qqpc_vulkan was ever written). Qt Quick skips its AUTOMATIC pipeline cache for a window
+// whose flags contain Qt::Dialog or Qt::Popup (Qt 6.12 qsgrhisupport.cpp:991-995; loading also for Qt::SplashScreen,
+// :986-989). Every SRPSS window has them (rendering/quick/state.py QuickWindowPolicy: Qt::SplashScreen, or Qt::Tool), so
+// its QRhi was made without QRhi::EnablePipelineCacheDataSave (:1137-1161), its pipelineCacheData() was empty
+// (qrhivulkan.cpp:5757) and Qt's teardown removed the automatic file instead of writing it (:1064-1078). Explicit file
+// names are not subject to the window's flags (:1009, :1054, :1137), so the core names Qt's own file for each window it
+// hosts: <directory>/qqpc_<backend>, the name Qt's automatic cache uses (:977-984). Qt still does every check and the
+// write: it loads the file when it creates the window's QRhi, and its QRhi refuses a blob made on another driver,
+// vendor, device or pipeline cache UUID (qrhivulkan.cpp:5790-5843). It saves at the QRhi's orderly destruction, never
+// after a device loss (:1306-1315), through QSaveFile: a temporary file renamed over the old one (:1083, :1107). The
+// last writer wins, as with the automatic file.
+// <directory>/qqpc_<backend> (the backend as Qt names it in lower case: "vulkan").
+QString qtQuickPipelineCacheFile(const QString &directory, const QString &backend);
+// Before the window's QRhi exists (GUI thread): `config` saves to that file, and loads from it. The directory is made
+// first, and an absent file is created empty (never truncated: QIODevice::NewOnly). Qt reads nothing from an empty file
+// and warns about a missing explicit load file, so this avoids that warning; a QRhi made again later in the run (a hidden
+// window shown again, a device loss) loads what the last one saved. `config` is left alone when the directory cannot be
+// made. The report: file, save, load (the names set, empty when not), result ("named", or why not).
+QJsonObject useQtQuickPipelineCacheFile(QQuickGraphicsConfiguration *config, const QString &directory,
+                                        const QString &backend);
+
 // GPU-free (tests/test_native_core_pipeline_cache.py): the format's accept and every refusal, the file's round trip, and
-// two writer threads replacing the file while a reader reads it (never a torn read), in `directory`. One JSON object.
+// two writer threads replacing the file while a reader reads it (never a torn read), in `directory`; then Qt Quick's
+// file named on a fresh QQuickGraphicsConfiguration ("qt_quick": absent, then present, then an unusable directory, each
+// against a configuration left as Qt makes it). One JSON object.
 QByteArray pipelineCacheSelfTestJson(const QString &directory);
 
 } // namespace srpss_core

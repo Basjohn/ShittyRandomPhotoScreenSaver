@@ -163,6 +163,54 @@ def parity_script(clip_frames, mode: str) -> list:
     return out
 
 
+def scripted_runs(mode: str) -> dict:
+    """``mode``'s scripted runs (``native_record_identity.SCRIPTED_RUNS``: run suffix -> script maker), each on the base
+    run's Settings and drawn only when its key is named (``--runs``)."""
+    from tools.visualizer_replay import native_record_identity
+
+    return dict(native_record_identity.SCRIPTED_RUNS.get(mode, {}))
+
+
+def run_script(clip_frames, mode: str, suffix: str, settings: dict) -> list:
+    """The run's script: a scripted run's own (``scripted_runs``), else ``parity_script``."""
+    scripted = scripted_runs(mode).get(suffix)
+    return parity_script(clip_frames, mode) if scripted is None else scripted(clip_frames, mode, settings)
+
+
+def reference_suffix(mode: str, suffix: str) -> str:
+    """The run name a Python reference is keyed by: a scripted run's carries its script's digest (its code and data,
+    ``native_record_identity._module_closure``), so an edit to the script draws its reference again and no other
+    run's key changes."""
+    scripted = scripted_runs(mode).get(suffix)
+    if scripted is None:
+        return suffix
+    from tools.visualizer_replay import native_record_identity
+    from tools.visualizer_replay import reactivity_store as rs
+
+    closure = native_record_identity._module_closure([scripted])
+    return f"{suffix}#{rs.digest(*(part for pair in closure for part in pair))[:16]}"
+
+
+@contextlib.contextmanager
+def native_single_sampled(mode: str):
+    """The native program variant single-sampled for the block where the mode's program reads its tier's samples on the
+    native side (Neon Lake's and Extruded Spectrum's ``single_sampled``); entered around the native run alone, so no
+    Python reference's key or drawing changes."""
+    import importlib
+
+    owner = _NATIVE_SAMPLES.get(mode)
+    if owner is None:
+        yield
+        return
+    with importlib.import_module(owner).single_sampled():
+        yield
+
+
+#: The native program modules whose variant reads the tier's samples (each with its ``single_sampled``).
+_NATIVE_SAMPLES = {"shockwave_grid": "rendering.native.shockwave_grid_program",
+                   "extruded_spectrum": "rendering.native.extruded_spectrum_program"}
+
+
 @contextlib.contextmanager
 def single_sample_scene_targets():
     """Every scene target opened single-sampled, for the block: ``SceneTarget.begin`` takes one sample whatever its
@@ -477,14 +525,21 @@ def placement_quarters(name: str) -> int:
 
 
 def _placed_runs(mode, runs, placements, only):
-    """Resolve explicit run keys while keeping the default overscan set bounded."""
+    """Resolve explicit run keys while keeping the default overscan set bounded. A scripted run (``scripted_runs``, on
+    the base run's Settings) is planned only where its key is named."""
     requested = set(only)
+    scripted = scripted_runs(mode)
+    base = dict(runs).get("")
+    if base is not None:
+        runs = list(runs) + [(suffix, base) for suffix in scripted if suffix not in dict(runs)]
     planned = []
     for placement in PLACEMENTS + EXTRA_PLACEMENTS:
         if placement not in placements:
             continue
         for suffix, settings in runs:
             key = f"{mode}{suffix}" if placement == "display" else f"{mode}{suffix}@{placement}"
+            if suffix in scripted and key not in requested:
+                continue
             if requested:
                 if key not in requested:
                     continue
@@ -765,9 +820,28 @@ NATIVE_STAGE_CONTROL: str | None = None
 NATIVE_UNPRIMED = False
 
 
+class NativeRouteRefused(RuntimeError):
+    """The parity run's native route failed its setup (the core refused the program, the bind or the window's map)
+    with the window's metrics in hand: the route holds it until an input changes, which a parity run's fixed window
+    never does, so the native item draws nothing for the rest of the run. Raised at the next frame
+    (``refused_setup``): before, the run went on and judged every frame of a faded-out card, which took until the
+    900 s timeout (N5.5, a program past the core's 16 unread record fields)."""
+
+
+def refused_setup(route) -> BaseException | None:
+    """The setup failure ``route`` (a ``_ParityRoute``) holds now, or None: a failure after the window's metrics were
+    read (a window not there yet is not one), still latched (one the route recovered from is not one)."""
+    refused = getattr(route, "refused", None)
+    failure = getattr(route, "_failure", None)
+    if refused is None or failure is None or failure[1] != "setup":
+        return None
+    return refused
+
+
 class _ParityRoute:
     """``NativeVisualizerRoute`` for the parity runs. With the mapping check, each card's window map is compared with
-    the Python renderer's own rows of the same frame (``_python_mappings_run``), as float32 (what the GPU reads)."""
+    the Python renderer's own rows of the same frame (``_python_mappings_run``), as float32 (what the GPU reads). A
+    setup failure with the window's metrics in hand is kept (``refused``) for ``refused_setup``."""
 
     @staticmethod
     def make(core, content_host, mirror):
@@ -779,6 +853,15 @@ class _ParityRoute:
             return struct.pack(f"<{len(values)}f", *values)
 
         class Route(NativeVisualizerRoute):
+            refused: BaseException | None = None
+
+            def _fail(self, inputs, exc, *, stage):
+                from rendering.native.spectrum import WindowNotReady
+
+                if stage == "setup" and inputs[1] is not None and not isinstance(exc, WindowNotReady):
+                    self.refused = exc
+                return super()._fail(inputs, exc, stage=stage)
+
             def card(self, presentation, snapshot, geometry, metrics=None):
                 card = super().card(presentation, snapshot, geometry, metrics)
                 mappings = mirror.python_mappings
@@ -851,6 +934,10 @@ class NativeSceneMirror(SceneMirror):
         if self.route is not None and self.route.identity is not None:
             self.native_frames += 1
         record = super().frame(index)
+        refused = refused_setup(self.route)
+        if refused is not None:
+            raise NativeRouteRefused(f"input {index}: the native route's setup failed ({refused}); its item draws "
+                                     "nothing until an input changes, so the run stops here") from refused
         if NATIVE_CONTROL == "shift" and not record.get("skipped"):
             # The method proof's control: every native frame one level up on its colour channels.
             import numpy
@@ -1482,13 +1569,14 @@ def references_only(out: Path, *, mode: str, offers: bool, seconds: float, recor
     dpr = float(QGuiApplication.primaryScreen().devicePixelRatio())
     for key_name, suffix, settings, placement in planned:
         engine_worker_link.reset_run_state_for_testing()
-        key, made_of = python_references.reference_key(mode, suffix, settings, clip.name, clip.frames, placement, dpr)
+        key, made_of = python_references.reference_key(mode, reference_suffix(mode, suffix), settings, clip.name,
+                                                       clip.frames, placement, dpr)
         folder = Path(references) / key
         started = time.perf_counter()
         if python_references.load(folder, made_of) is not None:
             state, frames = "kept (already stored)", None
         else:
-            script = parity_script(clip.frames, mode)
+            script = run_script(clip.frames, mode, suffix, settings)
             with single_sample_scene_targets(), card_placement(placement):
                 python, mappings, masks, backdrop_frames, drawing = _recorded_python_reference(mode, script,
                                                                                                settings)
@@ -1507,7 +1595,7 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
     alone, each frame's hash written to the run's progress file as it is drawn, against ``against`` (an accepted run's
     entry with ``native_hashes``) when given: no Python render and no tolerance, every frame whose hash changed is
     listed, and a different frame count fails."""
-    script = parity_script(clip_frames, mode)
+    script = run_script(clip_frames, mode, suffix, settings)
     switch_at = next(i for i, (kind, _v) in enumerate(script) if kind == "mode")
     switch_input = sum(1 for kind, _value in script[:switch_at] if kind == "input")
     run = f"{mode}{suffix}" if placement == "display" else f"{mode}{suffix}@{placement}"
@@ -1525,7 +1613,7 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
         with progress.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(line) + "\n")
 
-    with single_sample_scene_targets(), card_placement(placement):
+    with single_sample_scene_targets(), card_placement(placement), native_single_sampled(mode):
         native = native_drawn_run(mode, script, settings=settings, core=core, on_frame=hashed, keep_frames=False)
     hashes = [entry["hash"] for entry in native["pixels"]]
     verdict = {"mode": mode, "run": run, "placement": placement, "native_only": True, "inputs": native["inputs"],
@@ -1605,15 +1693,15 @@ def native_parity(core, mode: str, suffix: str, settings: dict, clip_frames, out
     (``owner_worker_gate.TransitionDeadlineFired``)."""
     from tools.visualizer_replay import python_references
 
-    script = parity_script(clip_frames, mode)
+    script = run_script(clip_frames, mode, suffix, settings)
     cached = folder = made_of = None
     reference_state = "not used"
     if references is not None:
         from PySide6.QtGui import QGuiApplication
 
         dpr_now = float(QGuiApplication.primaryScreen().devicePixelRatio())
-        key, made_of = python_references.reference_key(mode, suffix, settings, clip_name, clip_frames, placement,
-                                                       dpr_now)
+        key, made_of = python_references.reference_key(mode, reference_suffix(mode, suffix), settings, clip_name,
+                                                       clip_frames, placement, dpr_now)
         folder = Path(references) / key
         cached = python_references.load(folder, made_of)
         reference_state = "read" if cached is not None else "drawn and stored"
@@ -1646,7 +1734,7 @@ def native_parity(core, mode: str, suffix: str, settings: dict, clip_frames, out
             with progress.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(line) + "\n")
 
-        with native_shader_control(mode, NATIVE_SHADER_CONTROL, Path(out)):
+        with native_shader_control(mode, NATIVE_SHADER_CONTROL, Path(out)), native_single_sampled(mode):
             native = native_drawn_run(mode, script, settings=settings, core=core,
                                       python_mappings=mappings if mode == "spectrum" else None, on_frame=drawn,
                                       draw_inputs=draw_inputs)

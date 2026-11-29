@@ -121,7 +121,7 @@ build selection; current host and composite proof lives here.
     by the job thread once Qt's frames that sampled them completed (`surfaces.*`' window retire list, stamped with frame
     edges); teardown abandoning the job in flight. A scripted backend runs it GPU-free (`job_service_self_test`).
   - `pipeline_cache.*` (N3.6): the core's own pipeline cache file, `<CacheLocation>/qtpipelinecache-<abi>/srpss_core_<backend>`
-    beside Qt Quick's `qqpc_<backend>` (pipelines built on Qt Quick's QRhi are in Qt's file and need nothing here): the
+    beside Qt Quick's `qqpc_<backend>` (pipelines built on Qt Quick's QRhi are in Qt's file and need nothing here; Qt skips its automatic file for SRPSS windows' SplashScreen and Tool flags, so `useQtQuickPipelineCacheFile` names it as the save and load file on every hosted window's configuration, R-268): the
     job thread's QRhi (created with `EnablePipelineCacheDataSave`) loads it at its creation and saves it at its orderly
     teardown, never after a loss; Qt's header checks (the core's ABI, the backend, driver version, vendor, device,
     pipeline cache UUID) plus the payload's size and MD5, a mismatch a silent recompile; written through `QSaveFile`

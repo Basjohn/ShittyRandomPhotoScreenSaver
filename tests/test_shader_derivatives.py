@@ -309,6 +309,11 @@ def _mode_sources() -> list[tuple[str, str]]:
 
     sources += [("extruded_spectrum", text) for name, text in sorted(es_shader_files().items())
                 if name.endswith(".frag")]
+    # Neon Lake's native packs are baked from its own texts too (shockwave_grid_shaders.shader_files).
+    from rendering.native.shockwave_grid_shaders import shader_files as neon_shader_files
+
+    sources += [("shockwave_grid", text) for name, text in sorted(neon_shader_files().items())
+                if name.endswith(".frag")]
     return sources
 
 

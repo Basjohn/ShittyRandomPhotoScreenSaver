@@ -232,15 +232,19 @@ class OwnerRig:
         written through the presentation config (as Home or a live tweak writes the presentation state), and a small
         synthetic photograph displayed on the unshown scene (the owner's backdrop listener makes the wallpaper).
         ``photo``: which synthetic photograph (1 the rig's own; another number a different picture of its own
-        identity, so a later ``("reflect", n)`` step is a wallpaper change, as a slideshow's next image is)."""
+        identity, so a later ``("reflect", n)`` step is a wallpaper change, as a slideshow's next image is). The
+        mirror keeps the strength the run's Settings give it; 0.6 when they leave it off."""
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         from rendering.quick.image_state import PresentationImage
         from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
 
         owner = self.owner
         setting = get_visualizer_mode_descriptor(owner.controller.mode_id).backdrop_setting
+        # The run's own mirror strength when its Settings give one (a port's swept Reflection, a coverage edit);
+        # 0.6 only when the mirror is off (its default), so the mode reflects at all.
+        current = float(getattr(owner.controller.presentation_state, f"_{setting}", 0.0) or 0.0)
         apply_presentation_vis_mode_kwargs(owner.controller.presentation_state,
-                                           {setting: 0.6, "scene3d_detail": "High"})
+                                           {setting: current if current > 0.0 else 0.6, "scene3d_detail": "High"})
         photo = int(photo)
         if photo < 1:
             raise ValueError(f"the rig's photographs are numbered from 1, not {photo}")
@@ -441,9 +445,20 @@ class OwnerRig:
             raise RuntimeError("the in-process analysis never settled")
 
 
+def rig_reflect_source(mode: str) -> str | None:
+    """``OwnerRig.reflect``'s source for a reflecting mode (what its mirror strength and photographs are made of), None
+    for any other: a stored Python reference of a reflecting mode (P's, L's) is keyed on it, so a change to how the rig
+    reflects draws it again and leaves every other mode's cache as it is."""
+    import inspect
+
+    return inspect.getsource(OwnerRig.reflect) if mode in REFLECTING_MODES else None
+
+
 def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = None,
                  namespace: int | None = None, settings: Any = None, scene_mirror: Any = None) -> dict:
-    """One owner through ``script``; the digests of the logical frames it published to its render bridge. ``worker``
+    """One owner through ``script`` (``("input", frame)``, ``("display", on)``, ``("mode", target)``, ``("preset",
+    mode)``, ``("orbit", (turn, tilt) | None)``, ``("reflect", True)``, ``("present", presentation kwargs)``); the
+    digests of the logical frames it published to its render bridge. ``worker``
     as ``OwnerRig`` states it (None: the product's default path, as the platform resolves it). ``settings`` and
     ``scene_mirror`` as ``OwnerRig`` takes them; with a mirror the report also carries ``pixels``, the mirror's
     record of the frame drawn after each input's presentation."""
@@ -512,11 +527,18 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                 elif kind == "preset":
                     if not owner.request_preset_change(value, **activation_inputs(rig.widgets, value)):
                         raise RuntimeError(f"the owner refused the preset activation of {value}")
-                elif kind in ("orbit", "reflect"):
+                elif kind in ("orbit", "reflect", "present"):
                     # Presentation inputs, written on the GUI thread between two ticks; on the worker they are
                     # forwarded at once (the presentation boundary that follows such an edge in production).
                     if kind == "reflect":
                         rig.reflect(1 if value is True else int(value))
+                    elif kind == "present":
+                        # A live Settings edit of presentation controls (a slider, the 3D Detail tier, a Studio
+                        # brush stroke's terrain), written as Settings writes the presentation state.
+                        from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
+
+                        apply_presentation_vis_mode_kwargs(controller.presentation_state, dict(value))
+                        owner._refresh_backdrop()
                     else:
                         from widgets.spotify_visualizer.view_orbit import set_view_orbit_rates, stop_view_orbit_motion
 

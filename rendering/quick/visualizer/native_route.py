@@ -610,6 +610,92 @@ def _extruded_bubble_target_sizes(snapshot: Any, settings: dict | None = None) -
 GENERIC_MODE_SETTINGS["extruded_bubble"] = _extruded_bubble_settings
 GENERIC_MODE_PROGRAM_VARIANTS["extruded_bubble"] = (_extruded_bubble_variant, _extruded_bubble_program)
 GENERIC_MODE_TARGET_SIZES["extruded_bubble"] = _extruded_bubble_target_sizes
+
+
+def _neon_lake_settings(snapshot: Any, card: dict) -> dict:
+    from rendering.native.shockwave_grid_values import settings
+
+    return settings(snapshot, card)
+
+
+def _neon_lake_variant(snapshot: Any) -> tuple:
+    from rendering.native.shockwave_grid_program import variant_of
+
+    return variant_of(snapshot)
+
+
+def _neon_lake_program(variant: tuple) -> dict:
+    from rendering.native.shockwave_grid_program import program
+
+    return program(variant)
+
+
+def _neon_lake_target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
+    from rendering.native.shockwave_grid_program import target_sizes
+
+    return target_sizes(snapshot, settings)
+
+
+def _neon_lake_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:
+    from rendering.native.shockwave_grid_program import resources
+
+    return resources(snapshot)
+
+
+#: Neon Lake's route entries (N5.5; registered at the port's last step, playbook checklist 18): its settings, its
+#: program by Settings variant (``shockwave_grid_program.variant_of``), its exact target sizes (the scene and the two
+#: shaft levels) and its meshes and terrain textures (``shockwave_grid_program.resources``).
+GENERIC_MODE_SETTINGS["shockwave_grid"] = _neon_lake_settings
+GENERIC_MODE_PROGRAM_VARIANTS["shockwave_grid"] = (_neon_lake_variant, _neon_lake_program)
+GENERIC_MODE_TARGET_SIZES["shockwave_grid"] = _neon_lake_target_sizes
+GENERIC_MODE_RESOURCES["shockwave_grid"] = _neon_lake_resources
+
+
+def _extruded_spectrum_settings(snapshot: Any, card: dict) -> dict:
+    from rendering.native.extruded_spectrum_values import settings
+
+    return settings(snapshot, card)
+
+
+def _extruded_spectrum_variant(snapshot: Any) -> tuple:
+    from rendering.native.extruded_spectrum_program import variant_of
+
+    return variant_of(snapshot)
+
+
+def _extruded_spectrum_program(variant: tuple) -> dict:
+    from rendering.native.extruded_spectrum_program import program
+
+    return program(variant)
+
+
+def _extruded_spectrum_resources(snapshot: Any, held: Any) -> tuple[Any, Callable[[Any], None]]:
+    from rendering.native.extruded_spectrum_program import resources_held
+
+    return resources_held(snapshot, held)
+
+
+def _extruded_spectrum_held() -> Any:
+    from rendering.native.extruded_spectrum_values import Reflection
+
+    return Reflection()
+
+
+def _extruded_spectrum_overflow(frame: Any) -> Any:
+    from rendering.native.extruded_spectrum_program import overflow_frame
+
+    return overflow_frame(frame)
+
+
+#: Extruded Spectrum's route entries (N5.3; registered at the port's last step, playbook checklist 18): its settings,
+#: its program by Settings variant (``extruded_spectrum_program.variant_of``), its box and wallpaper textures by the
+#: drawn item's Mirror Faces history (``resources_held`` of ``extruded_spectrum_values.Reflection``), and its reach
+#: past the card (Allow Overflow, ``extruded_spectrum_program.overflow_frame``).
+GENERIC_MODE_SETTINGS["extruded_spectrum"] = _extruded_spectrum_settings
+GENERIC_MODE_PROGRAM_VARIANTS["extruded_spectrum"] = (_extruded_spectrum_variant, _extruded_spectrum_program)
+GENERIC_MODE_RESOURCES["extruded_spectrum"] = _extruded_spectrum_resources
+GENERIC_MODE_HELD["extruded_spectrum"] = _extruded_spectrum_held
+GENERIC_MODE_OVERFLOW["extruded_spectrum"] = _extruded_spectrum_overflow
 #: The modes the native core draws (D10: a mode offers ``vulkan`` once its port passes; see
 #: ``visualizer_mode_registry`` ``renderer_backends``): Spectrum's hand-written item (N2.5) and the generic modes.
 NATIVE_MODE_IDS = frozenset({"spectrum", *GENERIC_MODE_SETTINGS})

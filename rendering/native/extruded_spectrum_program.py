@@ -28,6 +28,7 @@ sender (``resources_held``) follows the drawn item's ``extruded_spectrum_values.
 """
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 #: The scene target and the item's mesh.
@@ -39,16 +40,36 @@ BARS = (("ExtrudedBars", "bars"),)
 #: The placeholder both textures hold before a first wallpaper (one transparent texel).
 PLACEHOLDER = (bytes(4), (1, 1))
 _VARIANT_FIELDS = ("samples", "bars", "reflection", "ghost")
+#: The samples ``single_sampled`` holds (None: the tier's).
+_SAMPLES_HELD: int | None = None
+
+
+@contextlib.contextmanager
+def single_sampled():
+    """The scene target declared single-sampled for the block, whatever the 3D Detail tier asks for: rule (a) judges a
+    multisampled scene by its single-sampled form (D8 point 1; the proof guide, section 3), as the Python scene target
+    then takes (``owner_render_parity.single_sample_scene_targets``). The harness enters it around the native run
+    alone (``owner_render_parity.native_single_sampled``); the product never does."""
+    global _SAMPLES_HELD
+    before = _SAMPLES_HELD
+    _SAMPLES_HELD = 1
+    try:
+        yield
+    finally:
+        _SAMPLES_HELD = before
 
 
 def variant_of_values(parameters, count: int, fill: tuple, border: tuple) -> tuple:
     """The program variant of the Settings, the bar count and the style's colours: (samples, the bar pass
-    ``"opaque"``, ``"translucent"`` or None, Reflection above 0, the ghost drawn). No bars: no pass."""
+    ``"opaque"``, ``"translucent"`` or None, Reflection above 0, the ghost drawn). No bars: no pass. The samples are
+    one while ``single_sampled`` holds."""
     from rendering.gl_programs.extruded_spectrum_options import EXTRUDED_COLOURINGS
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_quality
 
     samples, _mirror = extruded_quality(parameters)
+    if _SAMPLES_HELD is not None:
+        samples = _SAMPLES_HELD
     if int(count) <= 0:
         return int(samples), None, False, False
     colouring = EXTRUDED_COLOURINGS.index(str(parameter(parameters, "extruded_spectrum_colouring")))

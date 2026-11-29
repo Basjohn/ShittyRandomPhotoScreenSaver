@@ -99,6 +99,25 @@ def program_samples(variant) -> int:
     return int(target.samples)
 
 
+def test_rule_a_single_samples_the_native_scene_on_the_native_side():
+    # P judges the multisampled scene by its single-sampled form (the proof guide, section 3): the owner's
+    # ``native_single_sampled`` holds the native variant at one sample around the native run alone. Control: after
+    # the block, and inside the Python side's ``single_sample_scene_targets`` alone, the tier's samples hold.
+    from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    tier = next(name for name, detail in SCENE3D_DETAIL_TIERS.items() if detail.overlay_samples > 1)
+    snapshot = _snapshot(scene3d_detail=tier)
+    product = es.variant_of(snapshot)
+    assert product[0] > 1
+    with parity.native_single_sampled("extruded_spectrum"):
+        single = es.variant_of(snapshot)
+        assert single == (1,) + tuple(product[1:]) and program_samples(single) == 1
+    assert es.variant_of(snapshot) == product
+    with parity.single_sample_scene_targets():
+        assert es.variant_of(snapshot) == product
+
+
 def test_control_a_pass_out_of_order_is_seen():
     with pytest.raises(AssertionError, match="out of the renderer's order"):
         _check_order(["reflection", "bars_opaque", "composite"])

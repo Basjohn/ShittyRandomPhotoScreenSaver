@@ -600,6 +600,36 @@ def test_the_parity_tools_route_takes_the_routes_own_card_call(route_world):
         route.close()
 
 
+def test_the_parity_tools_route_names_a_latched_setup_failure_at_once(route_world):
+    # N5.5: the core refusing the program latched the route's setup failure and the parity run judged every frame of
+    # the faded-out card until the 900 s timeout. The parity route keeps the failure; ``refused_setup`` names it while
+    # it is latched (the run raises at the next frame), and not once the route recovered.
+    from tools.visualizer_replay.owner_render_parity import _ParityRoute, refused_setup
+
+    probe, _core = route_world.make()
+    mirror = SimpleNamespace(python_mappings=None, mapping_compared=0, mapping_identical=0)
+    refusing = _ParityRoute.make(_Core(fail_bind=1), probe._content_host, mirror)
+    healthy = _ParityRoute.make(_Core(), probe._content_host, mirror)
+    try:
+        bridge = _Bridge()
+        bridge.snapshots = [_snapshot(route_world.presentation, 1)]
+        assert _sync(refusing, bridge, _identity("spectrum"), route_world.presentation) is False
+        refused = refused_setup(refusing)
+        assert isinstance(refused, ValueError) and "refused the mapping" in str(refused)
+        # Control: a route that draws holds nothing.
+        bridge.snapshots = [_snapshot(route_world.presentation, 2)]
+        assert _sync(healthy, bridge, _identity("spectrum"), route_world.presentation) is True
+        assert refused_setup(healthy) is None
+        # Control: the refusing route recovers when an input changes (another identity): nothing held any more.
+        bridge.snapshots = [_snapshot(route_world.presentation, 3)]
+        again = SimpleNamespace(**dict(vars(_identity("spectrum")), activation_id=2))
+        assert _sync(refusing, bridge, again, route_world.presentation) is True
+        assert refused_setup(refusing) is None
+    finally:
+        refusing.close()
+        healthy.close()
+
+
 # ------------------------------------------------------------------- N2.9 round 2's audit (M1 to M5, L3, L5)
 
 def _places(core) -> list:
