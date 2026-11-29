@@ -13,7 +13,10 @@ kind and time but not its pass. Runner side only (no product code changes), this
   the whole-surface figure, after it the units, so one run gives both;
   On Vulkan a scene run (consecutive passes into one target, one render pass) is one unit named by its first pass;
   on OpenGL ``time_scene_run_parts`` is switched on with it, so a run is its opening, each pass and its resolves;
-- keeps each program a native mode item is given (its pass names, in the order the samples index them).
+- keeps each program a native mode item is given (its pass names, in the order the samples index them);
+- creates each hosted window's QRhi with EnableTimestamps, so the timer also reports the whole window frame's GPU time
+  (kind 0, ``frame``: Qt Quick's scene graph and every native pass in that frame's command buffer); the frame minus
+  the surfaces, backdrops and probe is what Qt Quick itself drew.
 
 At the runner's exit everything goes to ``gpu_samples.jsonl`` in the run's folder. ``summarise(out)`` (also
 ``python tools/live_check_gpu_units.py <run folder>``) reads it with the run's ``summary.json`` steady window and
@@ -68,6 +71,16 @@ def install(out: Path, units_at: float) -> None:
     admit = bootstrap._admit_gpu_pass_timing
 
     def admitting(window, host) -> None:
+        # The whole window frame's GPU time (kind 0, QRhi's lastCompletedGpuTime): the window's QRhi created with
+        # EnableTimestamps. Admission runs as the window is hosted, before its scene graph creates the QRhi, so the
+        # configuration still applies; everything else in it (the core's device extensions) is kept.
+        config = window.graphicsConfiguration()
+        if not config.timestampsEnabled():
+            config.setTimestamps(True)
+            window.setGraphicsConfiguration(config)
+        rows.append({"ns": time.perf_counter_ns(), "event": "timestamps",
+                     "enabled": bool(window.graphicsConfiguration().timestampsEnabled()),
+                     "screen": int(getattr(window, "screen_index", -1))})
         admit(window, host)
         if not state["scheduled"]:
             state["scheduled"] = True
