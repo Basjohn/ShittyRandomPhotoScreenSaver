@@ -45,31 +45,63 @@ Live checklist: every open step is its own box; landed boxes are deleted at merg
 validation steps and open side defects. **Load runs:** game60 at most 10 minutes in total, started by the lead only
 after the operator's yes on a question card; agents never start load (invisible checks without load, at most 3 min); the operator's own running load is not a load run and is measured under (`Agent_Worktree_Rules.md`).
 
-**State (17 Nov):** Spectrum, Spline Curve and Bubble are native and accepted (operator), and Bubble is offered on
-Vulkan. ABI 25; N3.4 audited, its defocus investigation non-blocking. Every port and optimisation is proved by one
-method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L logic, P pixels, T timing, C cost); per-mode tools
-are named in each mode's own guide (Bubble: `Docs/Guides/Native_Bubble_Diagnostics.md`).
+**State (29 Nov):** native and registered on Vulkan: Spectrum, Spline Curve, Bubble, the Oscilloscope, Waveform,
+Extruded Bubble, Neon Lake and Extruded Spectrum; the background family (presenter, backdrop, all 28 transitions) is
+native on both APIs and its Python route is deleted (N5.2h). Sphere, the last port, is running. Every port and
+optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L, P, T, C); per-mode
+tools are named in each mode's own guide.
 
-**Operator priority (23 Nov):** take the Qt 6.12.1 patch when its four matching Python wheels are published
-(checked 27 Nov: the 6.12.1 SDK is staged and verified; all four PyPI wheels still return 404, latest 6.12.0).
-Continue the native sequence below with the repaired timing receipts. The reported EB response delay is in the Watchlist.
+**Order (lead, 29 Nov; the only global order in this plan; each step says why it sits there).** Operator, 29 Nov:
+flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
-**Order (lead and operator, 17 Nov):**
-1. Close Bubble (the N5.1 Bubble box, in its order): checkpoint audit 8's fixes; build the fast long-clip proof's layer L and
-   layer P tools (the "Build the fast long-clip proof" box); then Bubble's layer L directly, layer T on both backends,
-   rule (b) over the four takes, the 2560 x 1440 cost, and the D1 rehearsal.
-2. Attribute Bubble's remaining switch-frame tie at input 337 under the current D12 rule (a). Use the post-fix
-   Spectrum and Spline Curve long-take controls in the residuals section.
-3. Bubble GPU optimisation under the guide (its box), alongside step 4.
-4. Ports, each under the guide from its first brief: the Oscilloscope (N5.1), then Waveform (N5.4) under the fast
-   proof's split (the guide's section 7: full-take native-only runs against cached references; windows only for
-   record and settings classes), then Extruded Bubble (N5.6), Neon Lake (N5.5),
-   Extruded Spectrum and Sphere (N5.3).
+Before the flip:
+1. **Sphere** (N5.3's second half): L, P and the route, then the lead's T and C, an Opus Medium audit, merge, build.
+   The last port: without it Sphere has no Vulkan route to flip to.
+2. **One C++ round: one ABI, one build, one validation round**: the mesh-shader readiness probe (the D6 / N6.7 box;
+   operator, 23 Nov: before the flip) with the N3.6 lifetime boxes that touch device creation (M1, M2, L2). Together
+   because they share `vulkan_context.cpp` and device creation; after Sphere so no agent's C++ overlaps a port's; before
+   the flip so the default's device path is proved once, in the gate.
+3. **N5.8**: the Studio's preview host and window and the remaining capture tools on the core, and with it, at the
+   same owner, the 38 card-material pixel tests retargeted to the hidden native host (the milestone reds), Spline
+   Curve's Studio on Vulkan (N5.1 leftover) and N2.5's Studio-on-Vulkan leftover. NF needs it: no Python OpenGL node
+   may be left in the process. Runs alongside step 2 (no shared files).
+4. **One Display 1 session** (lead, no load): Vulkan stills for Neon Lake, Extruded Spectrum and Sphere, N5.2h's
+   hitch rows on both APIs, N5.4's deferred T, the GL warning recheck, the `--perf` overlay on Vulkan (its box below;
+   the 23:40 pass's HUD feed likely closed it). Batched because each needs the same visible
+   session; these are the gate's receipts. The translucent-window check joins whenever two displays are connected.
+5. **NF in its order**: Waveform's row order back to the core's, the translucent-window ruling, D10's gate record and
+   the backend setting, then the frozen GitHub build and the load session (Vulkan against OpenGL, rerunning the
+   pre-flip pack). The load session also reads the Vulkan path's CPU cost (the Performance box: 28-36 % of a core
+   inside transition runs): if Vulkan is worse than OpenGL there, its root cause is fixed before the default changes;
+   otherwise it moves to step 8. A pre-flip pack row still missing is captured before the Python Visualizer renderers
+   are deleted: after that the "before" side cannot be measured.
 
-5. Everything else in this plan is backlog: operator defects (Item 1, sections 1B, 1C, 1D, 1A), hygiene, Studio and
-   later mode work. A slot takes from it only when no native step above can use that slot (operator, 15 Nov:
-   native core first in every slot). Within a backlog section, its own internal order holds. No other heading in
-   this plan sets a global order.
+The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its four wheels publish (still 404 on
+29 Nov). If that falls before step 5's frozen build, the flip ships on it; never during step 2's C++ round.
+
+After the flip, improvements first:
+6. **The 3D swap fade** (operator, 22 Nov; its box in item 8b's P2 remainders), then in the same slot the first
+   activation's stall (Waveform held the render thread 3.9 s, the 23:40 box under N5.2h): the fade is the symptom side,
+   the gradual warm-up the cause side, and one route change serves both. All five 3D modes are native by then, so one
+   proof covers them.
+7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
+   the Studio). First change after the flip that touches every profile, so it gets its own frozen build and session.
+8. **The deferred performance work**: the Vulkan path's CPU cost if step 5 left it, Bubble GPU step 3, the general
+   optimisation gates, the json and per-key settings residuals step 7 does not remove.
+9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
+   Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
+   Studio, which is then only its bucket map and extras.
+10. **N5.9 true glass over the Visualizer** (D8 plus 5: a plus, not parity).
+11. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), each preceded by its own
+    primitives (Melt Pool: N6.7 mesh shaders, N6.1 surface field).
+12. **The approved primitive integrations** (item 8b's N4 / N6 list) once each host mode's native parity and Studio
+    are accepted; they never displace step 11.
+13. **The post-Concrete-Rain QoL round** (item 9), then the operator decides when SMP is considered.
+
+Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High
+slot and never holds the flip. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes
+from it only when no step above can use that slot (operator, 15 Nov: native core first in every slot); within a
+backlog section its own internal order holds.
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
@@ -471,8 +503,7 @@ Continue the native sequence below with the repaired timing receipts. The report
   work to the agent that holds it, unrelated to a fresh one; regression guards only after acceptance; unattended runs
   at once; briefs name the owning checklists, merges check the report bullet by bullet against the cited evidence;
   ABI numbers reserved at dispatch; main built once per batch of C++ merges.
-- [ ] Continue [N5.6 Extruded Bubble](#n5-6-extruded-bubble) from the first open box and its linked receipts.
-  Start the next implementation branch from main. The retained worktree at
+- Evidence kept from N5.6 (merged 28 Nov): the retainedThe retained worktree at
   `C:/Users/Basjohn/.codex/worktrees/eb-compute-binding-limit/ShittyRandomPhotoScreenSaver` holds evidence.
   Keep the previous Claude worktree and journal
   (`.claude/worktrees/agent-ac5f7832a73527151/.artifacts/handover/JOURNAL.md`) for the earlier core and drift
@@ -489,14 +520,14 @@ Continue the native sequence below with the repaired timing receipts. The report
     change. The port order and the post-port optimization sequence govern this follow-up. Evidence is indexed in
     `Docs/Reference/Benchmarks.md`.
 - [ ] Background track: N5.2f landed 22 Nov (registered on Vulkan, 26 of 28 transitions native; agent retired). Its
-  box keeps the D1 hitch rows (a game held the machine) and the non-indirect fallback form; then N5.2g.
+  box keeps the D1 hitch rows (a game held the machine; section 1 Order step 4) and the non-indirect fallback form.
 - [ ] Performance, parked until every port has landed (operator, 21 Nov: no optimising before then unless a port
   performs so poorly it cannot be considered stable, i.e. gaps over 33 ms inside runs, stalls or growth). Found 21 Nov (Jigsaw's GUI tick also about 1.25 ms against 0.5, its piece table packed every frame): inside a run, the saver's CPU on native Vulkan transitions is
   28-36 % of a core (Beam 32.9 %, the four 3D scenes 28-36 %, Jigsaw highest), while GPU render time halves against
   Python OpenGL. The earlier whole-row figures (Beam 16.5 % against 9.9, Crossfade 19.9 %) included idle time between
   runs; the first step is the same inside-run figure for Python OpenGL, so the ratio is like for like.
   Not one transition's own: it is the Vulkan path. Root cause (the present path, the frame driver, the trace and sampler on
-  that path) before NF; evidence `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
+  that path): read in NF's load session, fixed before the default only if Vulkan is worse there (section 1 Order steps 5 and 8); evidence `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
 - [ ] `--perf` overlay on Vulkan (operator, 21 Nov): the Visualizer's overlay shows no fps, rev or age when the saver
   runs on Vulkan (`--vulkan`). Root-cause where the native path stops feeding the overlay's figures; fix at the owner
   so both backends feed it the same way, with a test. Before NF.
@@ -506,14 +537,13 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 Follow the operator's current roster and weekly cutoff. Call the visual judge only when the comparison leaves
 an uncertain uplift or degradation.
-- [ ] Resume [N5.6 Extruded Bubble](#n5-6-extruded-bubble) from its first open reference-conversion box.
 - [ ] Bubble GPU optimisation step 3: the offline work is done (the hero and wake rejects halve the bubble pass at 4K);
   the lead's live Display 1 baseline remains.
 - [ ] Audit (Opus Medium; Opus High only for core C++ with real risk): each merge (the Bubble landing is audit 8).
 - [ ] Sonnet Medium: profile the owner replay (the fast proof's first box), then cheap audits and docs of open avenues,
   and hygiene (item 6).
 
-### Item 0. Operator defects of 11 Nov: section 1B (backlog; its own internal order; see Order point 5)
+### Item 0. Operator defects of 11 Nov: section 1B (backlog; its own internal order; see section 1's Order)
 
 ### Item 1. Operator-reported defects first
 
@@ -796,14 +826,9 @@ repository: `D:\Temp\Scratch\SRPSS\research\20261112\native_core_capability_matr
   the Python substrate and is therefore a port is listed in `Docs/Reference/Scene3D_Resources.md` ("Shared
   Scene3D capability inventory").
 
-**Order.** N0 and N1 now. Then N2 (the substrate and Spectrum), N2b (the background layer and the first full
-rehearsal), N3 (the 3D substrate). From there two ordered tracks, one High slot each: the **modes track** (N5.1,
-N5.4, N5.6, N5.5, N5.3) and the **background track** (N5.2 a to h). Waveform Ribbon and Extruded Bubble go before
-the modes with no measured need: they are the triggers, and Expanded Visualizer M6 waits on Extruded Bubble. The
-**primitives track** (N4's unconsumed items, N6) runs whenever a High slot is free and never holds the flip. NF
-(the flip) follows both tracks. After NF: the new-mode track, **Reactive Liquid / Audio Melt Pool first, then
-Concrete Rain**, followed by substantial QoL work and operator review. SMP remains in `Future_Work.md`, not an
-automatic successor to NF, item 9 or the first new Visualizer.
+**Order.** Section 1's Order is the only global order. N0 to N3 are done but for their leftovers; the boxes below
+sit in their tracks (modes, background, primitives), and a track's own listing is not a schedule. SMP remains in
+`Future_Work.md`, not an automatic successor to NF, item 9 or the first new Visualizer.
 
 **P2 remainders (the worker is the default; none of these holds N0 to N2 open)**
 
@@ -2346,8 +2371,8 @@ native goes to Opus Medium, under the same parity proof and audit as the modes t
     1254² floor PNGs and the slope map). Belongs to N3.6's pipeline cache and gradual warm-up (the qqpc_vulkan cache is
     never written); the Python decode part may move to a warm unit earlier. Not dispatched before N3.6.
 
-- [ ] N5.9 True glass over the Visualizer (D7 point 7; D8 plus 5): after the Visualizer layer and the backdrop
-  are both native; `Docs/Architecture/Card_Surface_Materials.md` section 2 invariant 6 amended for the native
+- [ ] N5.9 True glass over the Visualizer (D7 point 7; D8 plus 5, a plus, not parity: after the flip, section 1
+  Order step 10): the Visualizer layer and the backdrop are both native; `Docs/Architecture/Card_Surface_Materials.md` section 2 invariant 6 amended for the native
   core in the same change.
 
 **NF. The flip (P3.5): Vulkan the default, OpenGL selectable**
