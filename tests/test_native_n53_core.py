@@ -270,6 +270,44 @@ def test_the_core_parses_records_and_describes_the_depth_clear():
     assert _clear_problems(cpp, header.replace("return depthClear ", "return false "), targets)
 
 
+def _clear_prime_problems(cpp: str, targets: str) -> list[str]:
+    """Vulkan's defect B on the depth-clearing target: its depth begins from UNDEFINED with no external dependency, so
+    the run's begin must follow an always-recorded ALL_COMMANDS barrier (the depth_clear round's WRITE_AFTER_WRITE)."""
+    problems = []
+    prime = _block(targets, "bool primeDepthForClear(", "\n}\n")
+    if "depthBarrier(rhi, cb, depth, true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT," not in prime:
+        problems.append("the clear's barrier is not recorded every time into every later stage")
+    if "VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT" not in prime:
+        problems.append("the clear's barrier does not make the depth visible to every later access")
+    if "if (!always && native.layout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)" not in targets:
+        problems.append("the barrier is skipped when the depth is already in its attachment layout")
+    begin = _block(cpp, "const bool depthClears = ", "else\n")
+    call = "if (depthClears && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))"
+    if call not in begin:
+        problems.append("the run on the depth-clearing target is not primed")
+    elif begin.index(call) > begin.index("cb->beginPass(t.depthClearTarget.get()"):
+        problems.append("the prime comes after the pass's begin")
+    return problems
+
+
+def test_the_depth_clearing_run_is_primed_against_defect_b():
+    cpp, targets = _source("mode_content.cpp"), _source("targets.cpp")
+    assert _clear_prime_problems(cpp, targets) == []
+    # Controls: the barrier only when the layout differs (the old primeDepthForLoad's rule), into the fragment tests
+    # alone, the call dropped, the call moved after the begin.
+    assert _clear_prime_problems(cpp, targets.replace("depthBarrier(rhi, cb, depth, true,", "depthBarrier(rhi, cb, depth, false,"))
+    assert _clear_prime_problems(cpp, targets.replace(
+        "true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,", "true, VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,"))
+    assert _clear_prime_problems(cpp.replace("primeDepthForClear(rhi, cb, t.depthTexture())", "false"), targets)
+    call = ("            if (depthClears && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))\n"
+            "                countDepthPrime();\n")
+    assert call in cpp
+    moved = cpp.replace(call, "").replace(
+        "cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);",
+        "cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);\n" + call)
+    assert _clear_prime_problems(moved, targets)
+
+
 def test_the_abi_49_entry_names_the_depth_clear():
     entry = _abi_49_entry(_source("abi.h"))
     for phrase in ('"clear_depth"', "PreserveColorContents", "never a cube or transparency target", "never \"when\""):

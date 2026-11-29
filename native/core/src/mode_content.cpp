@@ -8295,6 +8295,11 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             const bool depthClears = !passClears && !cube && cleared[runTarget] && depthClearPending[runTarget]
                 && t.depthClearTarget;
             depthClearPending[runTarget] = false;
+            // Its depth is not preserved, so QRhi begins the pass from UNDEFINED with no external dependency (defect B,
+            // N3.1 audit 2 H1's resolves): on Vulkan an always-recorded barrier orders that transition after the last
+            // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
+            if (depthClears && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
+                countDepthPrime();
             if (passClears)
                 cb->beginPass(t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending);
             else if (depthClears)

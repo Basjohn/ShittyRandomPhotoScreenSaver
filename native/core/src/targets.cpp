@@ -285,12 +285,17 @@ int primeResolvesForPass(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *t
     return primed;
 }
 
-bool primeDepthForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth)
+namespace {
+
+// One depth barrier into DEPTH_STENCIL_ATTACHMENT_OPTIMAL from every earlier write: when the texture is not in that
+// layout, or every time (`always`).
+bool depthBarrier(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth, bool always, VkPipelineStageFlags dstStage,
+                  VkAccessFlags dstAccess)
 {
     if (!rhi || !cb || !depth || rhi->backend() != QRhi::Vulkan)
         return false;
     const QRhiTexture::NativeTexture native = depth->nativeTexture();
-    if (native.layout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
+    if (!always && native.layout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
         return false;
     const auto *handles = static_cast<const QRhiVulkanNativeHandles *>(rhi->nativeHandles());
     if (!handles || !handles->inst || !handles->dev)
@@ -305,8 +310,7 @@ bool primeDepthForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth)
         VkImageMemoryBarrier barrier = {};
         barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         barrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
-        barrier.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT
-            | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        barrier.dstAccessMask = dstAccess;
         barrier.oldLayout = VkImageLayout(native.layout);
         barrier.newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
         barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -315,15 +319,31 @@ bool primeDepthForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth)
         barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT; // D32F: depth only
         barrier.subresourceRange.levelCount = 1;
         barrier.subresourceRange.layerCount = 1;
-        df->vkCmdPipelineBarrier(cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                 VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
-                                 0, 0, nullptr, 0, nullptr, 1, &barrier);
+        df->vkCmdPipelineBarrier(cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, dstStage, 0, 0, nullptr,
+                                 0, nullptr, 1, &barrier);
     }
     cb->endExternal();
     if (!recorded)
         return false;
     depth->setNativeLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
     return true;
+}
+
+} // namespace
+
+bool primeDepthForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth)
+{
+    return depthBarrier(rhi, cb, depth, false,
+                        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+                        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+}
+
+bool primeDepthForClear(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth)
+{
+    // ALL_COMMANDS in the second scope: synchronisation validation's own rule for a barrier that must order the render
+    // pass's layout transition (from UNDEFINED, defect B) after it, as primeResolvesForPass's.
+    return depthBarrier(rhi, cb, depth, true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                        VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
 }
 
 bool chainShaderReads(QRhi *rhi, QRhiCommandBuffer *cb)
