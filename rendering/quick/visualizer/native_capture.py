@@ -204,6 +204,64 @@ def _set_host_ratio(host: Any, ratio: float, base: float) -> None:
     _ratios[id(host)] = float(ratio)
 
 
+# ------------------------------------------------------------------------------------------- the drawn record
+
+def _source_counts(composite: Any) -> tuple[int, int]:
+    """(frames accepted, frames the admission rule rejected) of the composite's stream source: its state report, a
+    JSON read (milliseconds for a mode with large facts), so read at a capture's edges, never per frame."""
+    state = composite.state()
+    source = state.get("mode") if isinstance(state.get("mode"), dict) else state.get("spectrum")
+    if not isinstance(source, dict):
+        return 0, 0
+    return int(source.get("accepted", 0)), int(source.get("admission_rejected", 0))
+
+
+class DrawWatch:
+    """Whether the core drew the record of a frame published after :meth:`arm`. The core's draw count
+    (``content_status().draws``) rises at every drawn record of the source's current record, and that is a retained
+    older frame when the surface is dirtied (a card, settings or texture) before the new frame is accepted, or when
+    the admission rule rejected it. So a draw counts only when it rose over a frame at whose end the source had
+    accepted a frame since the arm (a frame's record follows its sync, where the accept happens). Observed once per
+    frame by its owner."""
+
+    def __init__(self) -> None:
+        self._composite: Any = None
+        self._draws = self._accepted = self._rejected = 0
+        self.armed = False
+
+    def arm(self, route: Any) -> None:
+        """Before the publish: the composite's counts as they are (zero for a composite not made yet)."""
+        composite = route.trace_composite
+        status = composite.content_status() if composite is not None else None
+        self._composite = composite
+        self._draws = int(status.draws) if status is not None else 0
+        self._accepted, self._rejected = _source_counts(composite) if composite is not None else (0, 0)
+        self.armed = True
+
+    def drew(self, route: Any) -> bool:
+        """True once a frame drew the record of a frame accepted since the arm; raises when the admission rule
+        rejected it (it never draws)."""
+        if not self.armed:
+            return False
+        composite = route.trace_composite
+        if composite is None:
+            return False
+        if composite is not self._composite:            # made since the arm: everything it drew is new
+            self._composite, self._draws, self._accepted, self._rejected = composite, 0, 0, 0
+        status = composite.content_status()
+        if status is None or int(status.draws) <= self._draws:
+            return False
+        accepted, rejected = _source_counts(composite)
+        if accepted > self._accepted:
+            self.armed = False
+            return True
+        self._draws = int(status.draws)                  # a retained older record drew: wait for the new one
+        if rejected > self._rejected:
+            self.armed = False
+            raise RuntimeError("the core's admission rule rejected the published frame")
+        return False
+
+
 # ------------------------------------------------------------------------------------------------ the capture
 
 _CAPTURE_ROUTE: list = []
@@ -238,6 +296,7 @@ class NativeFrameCapture:
         self._content: Any = None
         self._route: Any = None
         self._frames = _Frames()
+        self._watch = DrawWatch()
         self._job: tuple | None = None
         self.closed = False
         _captures.add(self)
@@ -327,40 +386,38 @@ class NativeFrameCapture:
         if _resident is None:
             _set_host_ratio(self._host, ratio, self._base_ratio)
         self._root.setVisible(True)
-        self._job = (snapshot, identity, width, height, authority, self._route.published, None, 0)
+        self._job = (snapshot, identity, width, height, authority, self._route.published, False, 0)
 
     @property
     def busy(self) -> bool:
         return self._job is not None
 
     def step(self) -> Any:
-        """One hidden frame of the started capture: the frame's top-down RGBA rows once its record drew, else None.
-        Raises when the route fails or the record never draws; the host's ratio is restored on every way out."""
+        """One hidden frame of the started capture: the frame's top-down RGBA rows once the record of its own frame
+        drew (``DrawWatch``), else None. Raises when the route fails or the record never draws; the host's ratio is
+        restored on every way out."""
         job = self._job
         if job is None:
             raise RuntimeError("no capture started")
-        snapshot, identity, width, height, authority, published, drawn_at, frames = job
+        snapshot, identity, width, height, authority, published, offered, frames = job
         route = self._route
         try:
-            if drawn_at is None:
+            if not offered:
                 if route.published == published:
+                    self._watch.arm(route)                # before the publish: the counts its draw is judged by
                     self._frames.pending = snapshot       # offered until the route publishes it
                     route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
                                authority=authority)
-                if route.published != published:
-                    status = route.trace_composite.content_status() if route.trace_composite is not None else None
-                    drawn_at = -1 if status is None else int(status.draws)
-            elif route.trace_composite is not None:
-                status = route.trace_composite.content_status()
-                if status is not None and int(status.draws) > drawn_at:
-                    return self._finish(width, height)
+                offered = route.published != published
+            elif self._watch.drew(route):
+                return self._finish(width, height)
             if route.failed:
                 raise RuntimeError(f"the native route failed drawing {identity.mode_id}")
             frames += 1
             if frames > CAPTURE_FRAMES:
                 raise RuntimeError(f"{identity.mode_id}: the native record did not draw within {CAPTURE_FRAMES} "
                                    f"frames")
-            self._job = (snapshot, identity, width, height, authority, published, drawn_at, frames)
+            self._job = (snapshot, identity, width, height, authority, published, offered, frames)
             self._host.frames(1)
         except BaseException:
             self._end()
@@ -379,6 +436,7 @@ class NativeFrameCapture:
 
     def _end(self) -> None:
         self._job = None
+        self._watch.armed = False
         if self._root is not None:
             self._root.setVisible(False)                  # a resident scene shows again at its next frame
         self._restore_ratio()
@@ -414,5 +472,5 @@ class NativeFrameCapture:
             host.frames(1)
 
 
-__all__ = ["CAPTURE_FRAMES", "CaptureIdentity", "NativeFrameCapture", "claim_hidden_host", "hidden_window",
-           "product_capture_extent", "release_hidden_host", "reserve_hidden_host"]
+__all__ = ["CAPTURE_FRAMES", "CaptureIdentity", "DrawWatch", "NativeFrameCapture", "claim_hidden_host",
+           "hidden_window", "product_capture_extent", "release_hidden_host", "reserve_hidden_host"]

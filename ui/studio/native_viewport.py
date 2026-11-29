@@ -31,7 +31,7 @@ from PySide6.QtQuick import QQuickItem, QQuickWindow, QSGNode, QSGSimpleRectNode
 
 from core.logging.logger import get_logger
 from rendering.native.extruded_spectrum_values import Reflection, backdrop_identity
-from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+from rendering.quick.visualizer.native_capture import CaptureIdentity, DrawWatch, NativeFrameCapture
 from rendering.quick.visualizer.native_route import GENERIC_MODE_HELD, NativeVisualizerRoute
 from ui.studio.viewport import SCENE_BACKING
 
@@ -148,7 +148,9 @@ class NativeStudioViewport(QQuickItem):
         self._published_serial = 0
         self._rendered_serial = 0
         self._published_count = 0
-        self._drawn_at = -1
+        self._drawn_at = 0
+        self._watch = DrawWatch()
+        self._confirmed = False
         self._error = ""
         self._detached = False
         super().__init__(parent)
@@ -281,6 +283,16 @@ class NativeStudioViewport(QQuickItem):
                 return
             self._offered = key
         before = self._route.published
+        idle = self._published_serial <= self._rendered_serial
+        if idle:
+            # The draw count before this publish: a frame drawn after it is the publish's (never a placeholder that a
+            # first count of 0 passes). Until the preview is confirmed live, the source's accepted frames are watched
+            # too (``DrawWatch``: a retained older record also counts as a draw); a JSON read, so not every frame.
+            composite = self._route.trace_composite
+            status = composite.content_status() if composite is not None else None
+            self._drawn_at = int(status.draws) if status is not None else 0
+        if not self._confirmed and not self._watch.armed:
+            self._watch.arm(self._route)
         self._route.sync(bridge=self._frames, identity=self._identity, presentation=self._presentation,
                          authority=True)
         if self._route.published != before:
@@ -292,6 +304,7 @@ class NativeStudioViewport(QQuickItem):
             self._error = ""
 
     def _note_error(self, signature: str) -> None:
+        self._confirmed = False
         if signature != self._error:
             self._error = signature
             logger.error("[STUDIO] Native viewport: %s", signature)
@@ -312,6 +325,8 @@ class NativeStudioViewport(QQuickItem):
             except (RuntimeError, TypeError):
                 pass
         self._bound_window = window
+        self._confirmed = False                 # a new window's first frame is watched again
+        self._watch.armed = False
         if window is not None:
             window.afterRendering.connect(self._after_rendering, Qt.ConnectionType.QueuedConnection)
             self._route.prepare()
@@ -323,18 +338,22 @@ class NativeStudioViewport(QQuickItem):
         the next snapshot step runs."""
         if self._detached:
             return
-        composite = self._route.trace_composite
-        status = composite.content_status() if composite is not None else None
-        if status is not None and self._published_serial > self._rendered_serial:
-            draws = int(status.draws)
-            if self._drawn_at < 0:
-                self._drawn_at = draws
-            elif draws > self._drawn_at:
-                self._drawn_at = draws
+        if self._published_serial > self._rendered_serial:
+            if self._confirmed:
+                composite = self._route.trace_composite
+                status = composite.content_status() if composite is not None else None
+                drew = status is not None and int(status.draws) > self._drawn_at
+            else:
+                try:
+                    drew = self._watch.drew(self._route)
+                except RuntimeError as exc:
+                    drew = False
+                    self._note_error(str(exc))
+                self._confirmed = drew
+            if drew:
                 self._rendered_serial = self._published_serial
                 self.rendered.emit(int(self._rendered_serial))
-                self._drawn_at = -1
-            if self._published_serial > self._rendered_serial:
+            else:
                 self._request_window_frame()
         self._snapshot_step()
 

@@ -313,6 +313,47 @@ def test_closing_a_capture_runs_one_host_frame_once_its_scene_is_gone(native_cor
     assert calls == [True]
 
 
+class _Composite:
+    def __init__(self):
+        self.draws, self.accepted, self.rejected = 0, 0, 0
+
+    def content_status(self):
+        return SimpleNamespace(draws=self.draws)
+
+    def state(self):
+        return {"mode": {"accepted": self.accepted, "admission_rejected": self.rejected}, "spectrum": None}
+
+
+def test_a_draw_counts_only_once_the_published_frame_was_accepted():
+    from rendering.quick.visualizer.native_capture import DrawWatch
+
+    composite = _Composite()
+    composite.draws, composite.accepted = 5, 3
+    route = SimpleNamespace(trace_composite=composite)
+    watch = DrawWatch()
+    watch.arm(route)
+    composite.draws = 6                       # a retained older record drew (a card change before the accept)
+    naive = composite.content_status().draws > 5
+    assert naive and not watch.drew(route)    # control: the draw count alone takes the older frame
+    composite.accepted = 4                    # accepted with no draw yet
+    assert not watch.drew(route)
+    composite.draws = 7                       # the accepted frame's record drew
+    assert watch.drew(route)
+    # A composite made after the arm (no status at the publish) never takes a first count of 0 as a draw.
+    route.trace_composite = None
+    watch.arm(route)
+    fresh = _Composite()
+    route.trace_composite = fresh
+    assert not watch.drew(route)
+    fresh.draws, fresh.accepted = 1, 1
+    assert watch.drew(route)
+    # A frame the admission rule rejected is reported, never waited on as if it might draw.
+    watch.arm(route)
+    fresh.draws, fresh.rejected = 2, 1
+    with pytest.raises(RuntimeError, match="admission"):
+        watch.drew(route)
+
+
 @pytest.mark.parametrize("mode", ["waveform_ribbon", "extruded_bubble"])
 def test_the_native_studio_preview_publishes_every_ported_modes_frame(native_core, mode):
     # Waveform's frame carries the Studio card's framed view (the route holds a frame without it) and Extruded
