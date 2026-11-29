@@ -1210,7 +1210,10 @@ class NativeVisualizerRoute:
             published_now = snapshot is not None and (gate is None or gate(snapshot))
             if published_now:
                 logical = snapshot.logical
-                payload, payload_schema = content.encode(snapshot)
+                # Encoded from the scene-folded snapshot, as the Python node folds it before its host gates the draw
+                # (render_host: prepare, not render, at a folded content fade of 0): a record's drawn frame and its
+                # held history (Sphere's drawn, Extruded Spectrum's reached) follow the fade Python draws at.
+                payload, payload_schema = content.encode(scene_faded_snapshot(snapshot, scene_opacity))
                 self._writer.publish(payload, payload_schema=payload_schema,
                                      logical_timestamp=float(logical.logical_timestamp or 0.0),
                                      flags=_admission_flags(logical), mode_code=self._code,

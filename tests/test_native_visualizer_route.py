@@ -377,6 +377,38 @@ def _mapping_opens(name: str) -> bool:
     return True
 
 
+def test_the_record_is_encoded_from_the_scene_folded_content_fade(route_world, monkeypatch):
+    # Sphere audit F3: the Python node folds the scene's opacity into the content fade before its host gates the draw
+    # (prepare, not render, at a folded fade of 0), so the record (Sphere's drawn, Extruded Spectrum's reached and the
+    # held history they step) is encoded from the folded snapshot: scene opacity 0 over a content fade above 0 encodes
+    # a hidden frame.
+    import dataclasses
+
+    from rendering.quick.visualizer import native_route
+
+    @dataclasses.dataclass(frozen=True)
+    class _Drawn:
+        logical: object
+        presentation: object
+
+    encoded: list = []
+    monkeypatch.setattr(native_route._SpectrumContent, "encode",
+                        lambda self, snapshot: (encoded.append(snapshot.presentation.content_fade) or b"r", 1))
+    route, _core = route_world.make()
+    bridge = _Bridge()
+    identity = _identity("spectrum")
+    presentation = route_world.presentation
+    assert presentation.content_fade > 0.0
+    logical = SimpleNamespace(value=1, logical_timestamp=1.0, present_frame=True)
+    bridge.snapshots = [_Drawn(logical, presentation)]
+    route.sync(bridge=bridge, identity=identity, presentation=presentation, authority=True, scene_opacity=0.0)
+    assert encoded == [0.0]
+    # Control: a shown scene encodes the content fade itself.
+    bridge.snapshots = [_Drawn(SimpleNamespace(value=2, logical_timestamp=2.0, present_frame=True), presentation)]
+    route.sync(bridge=bridge, identity=identity, presentation=presentation, authority=True, scene_opacity=1.0)
+    assert encoded == [0.0, presentation.content_fade]
+
+
 def test_the_route_publishes_new_snapshots_and_sends_an_unchanged_card_once(route_world):
     route, core = route_world.make()
     bridge = _Bridge()
@@ -993,3 +1025,20 @@ def test_control_a_same_mode_reactivation_keeps_the_wallpaper_history(mode):
     content._pending = None                                     # bound with its first settings
     assert _mirror_after(content, mode, 3.5, wallpaper) == 1.0
     assert not content.item.textures
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_a_scene_faded_out_over_a_shown_content_steps_no_history(mode):
+    # Sphere audit F3: scene opacity 0 over a content fade above 0, folded as the route encodes it: no history step.
+    from rendering.quick.visualizer.render_contract import scene_faded_snapshot
+    from tests.test_qtquick_extruded_spectrum import _snapshot, _wallpaper
+
+    switch, _field, _schema = _MIRRORS[mode]
+    _route, content = _held_content(mode)
+    snapshot = _snapshot(mode=mode, at=0.5, backdrop=_wallpaper("first", (255, 128, 0)), **{switch: 1.0})
+    assert snapshot.presentation.content_fade > 0.0
+    content.encode(scene_faded_snapshot(snapshot, 0.0))
+    assert content._held[1].current is None
+    # Control: the shown scene steps it.
+    content.encode(scene_faded_snapshot(snapshot, 1.0))
+    assert content._held[1].current is not None
