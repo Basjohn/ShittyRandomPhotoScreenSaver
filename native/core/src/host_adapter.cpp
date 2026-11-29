@@ -234,6 +234,8 @@ QJsonObject deviceFactsJson(const VulkanDevice &device)
     facts.insert(QStringLiteral("job_service"), device.jobService() != nullptr);
     facts.insert(QStringLiteral("device_fault"), device.deviceFaultEnabled());
     facts.insert(QStringLiteral("name"), device.deviceName());
+    // ABI 50 (D6 / N6.7 readiness): the device's own mesh-shader probe, so a replacement after a loss shows its reprobe.
+    facts.insert(QStringLiteral("mesh_shader"), vulkanDeviceFacts(device.device()).value(QStringLiteral("mesh_shader")));
     return facts;
 }
 
@@ -361,6 +363,8 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
                 return;
             QJsonObject loss;
             loss.insert(QStringLiteral("reason"), QStringLiteral("lost"));
+            loss.insert(QStringLiteral("qrhi_lost"), true); // the slot's gate: Qt's own QRhi reported the loss
+            loss.insert(QStringLiteral("qrhi_device_before"), QString::number(qrhiDevice(rhi)));
             loss.insert(QStringLiteral("backend"), QString::fromLatin1(rhi->backendName()));
             loss.insert(QStringLiteral("invalidated_thread"), QString::number(currentThreadNumber()));
             loss.insert(QStringLiteral("invalidated_on_gui_thread"), onGuiThread());
@@ -450,10 +454,33 @@ QJsonObject WindowHost::stateJson() const
         o.insert(QStringLiteral("lost_device_alive"), m_record->lostDevice != nullptr);
         o.insert(QStringLiteral("device_teardown"), stringsJson(m_record->deviceTeardown));
         o.insert(QStringLiteral("device_losses"), m_record->deviceLosses);
+        o.insert(QStringLiteral("device_lost_marked"), m_record->device ? m_record->device->lost() : false);
     }
+    o.insert(QStringLiteral("vulkan_live_devices"), vulkanLiveDevices()); // ABI 50: the window loss rounds' reading
     if (!m_record->destroyed && m_record->window)
         o.insert(QStringLiteral("scene_graph_initialized"), m_record->window->isSceneGraphInitialized());
     return o;
+}
+
+bool WindowHost::injectDeviceLoss(bool sticky, QString *error)
+{
+    if (m_record->destroyed || !m_record->window) {
+        *error = QStringLiteral("the window was destroyed");
+        return false;
+    }
+    {
+        // The record's lock, then the injection's (the render thread's device destruction takes them in that order).
+        QMutexLocker lock(&m_record->mutex);
+        if (!m_record->device) {
+            *error = QStringLiteral("a submit that reports the device lost is Vulkan's: this window has no device of the "
+                                    "module's");
+            return false;
+        }
+        if (!injectSubmitLoss(m_record->device->device(), m_record->device->family(), sticky, error))
+            return false;
+    }
+    m_record->window->update(); // a frame whose submit meets the loss
+    return true;
 }
 
 // ------------------------------------------------------------------------------------------------- HiddenHost

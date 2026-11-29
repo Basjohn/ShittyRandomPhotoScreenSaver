@@ -324,4 +324,12 @@
 // pass on it; never a cube or transparency target, never "when", and refused between a transparency target's first
 // pass and its resolve when it clears the owner. The descriptions name it (the pass's "clear_depth": true, the target's
 // "depth_clear"). Backward compatible: a program without one makes no depth-clearing target.
-#define SRPSS_NATIVE_CORE_ABI 49
+// 50 (Order step 2's one C++ round: D6 / N6.7 mesh-shader readiness, N3.6 audit 11 M1 and M2 on Qt's threaded loop):
+// every Vulkan device probes VK_EXT_mesh_shader (its features and properties) and is created with it and its supported
+// meshShader and taskShader bits when meshShader is supported; vulkan_device_facts and a host's device facts carry
+// "mesh_shader" (supported and enabled apart, the output and workgroup limits, why_unavailable). No mesh-shader pipeline.
+// stage_control takes device_without_mesh_shader (harness only: the next devices made as if the extension were not
+// offered). host_inject_device_lost also takes a window host (harness only: Qt's render loop meets the injected loss on
+// the window's device), and a window's loss record carries qrhi_lost and qrhi_device_before. Backward compatible: no
+// call changes for an earlier caller; a device without the extension is created exactly as before.
+#define SRPSS_NATIVE_CORE_ABI 50

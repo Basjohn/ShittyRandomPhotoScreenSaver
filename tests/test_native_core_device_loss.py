@@ -397,3 +397,239 @@ def test_the_face_sends_the_injected_loss_the_create_failures_and_the_wrapper_co
     text = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
     for name in ("host_inject_device_lost", "vulkan_device_create_failures", "rhi_owned_counts"):
         assert f'{{ "{name}", {name}, ' in text, name
+
+
+# ----------------------------------------------------------- ABI 50: M1 and M2 on Qt's threaded loop, the window face
+
+
+def test_the_window_face_sends_the_injected_loss_to_the_module():
+    """ABI 50: a window host takes the injected loss too (the window rounds of device_loss_check)."""
+    from rendering.native import hosts
+
+    calls: list = []
+    module = SimpleNamespace(host_inject_device_lost=lambda *args: calls.append(args))
+    host = hosts.WindowHost(module, 9)
+    host.inject_device_loss()
+    host.inject_device_loss(sticky=True)
+    assert calls == [(9, False), (9, True)]
+    # Negative control: a closed host refuses the call before the module sees it.
+    host._closed = {}
+    with pytest.raises(RuntimeError):
+        host.inject_device_loss()
+    assert len(calls) == 2
+
+
+def window_injection_problems(module_cpp: str, host_cpp: str) -> list[str]:
+    """The module's injection reaches a window host (not only a hidden one), and the window's injection swaps the
+    submit of the window's own device and asks Qt's loop for the frame that meets it."""
+    problems = []
+    entry = _body(module_cpp, "PyObject *host_inject_device_lost(PyObject *, PyObject *args)")
+    if "dynamic_cast<srpss_core::WindowHost *>" not in entry and "dynamic_cast<WindowHost *>" not in entry:
+        problems.append("a window host takes no injected loss")
+    window = _body(host_cpp, "bool WindowHost::injectDeviceLoss(bool sticky, QString *error)")
+    if "injectSubmitLoss(m_record->device->device()" not in window:
+        problems.append("the window's injection does not reach its device's submit")
+    if "m_record->window->update();" not in window:
+        problems.append("no frame is asked for, so Qt's loop never meets the loss")
+    return problems
+
+
+def test_a_window_host_takes_the_injected_loss_on_its_own_device():
+    module_cpp = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    host_cpp = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    assert window_injection_problems(module_cpp, host_cpp) == []
+    hidden_only = re.sub(r"dynamic_cast<(srpss_core::)?WindowHost \*>", "dynamic_cast<HiddenOnly *>", module_cpp)
+    assert hidden_only != module_cpp and window_injection_problems(hidden_only, host_cpp)
+    window = _body(host_cpp, "bool WindowHost::injectDeviceLoss(bool sticky, QString *error)")
+    no_frame = host_cpp.replace(window, window.replace("m_record->window->update();", ""), 1)
+    assert no_frame != host_cpp and window_injection_problems(module_cpp, no_frame)
+
+
+MESH_BEFORE = {"extension_advertised": True, "artificially_absent": False, "extension_supported": True,
+               "device_api_1_2": True, "mesh_shader_supported": True, "task_shader_supported": True,
+               "multiview_mesh_shader_supported": True, "primitive_fragment_shading_rate_mesh_shader_supported": True,
+               "mesh_shader_queries_supported": True, "extension_enabled": True, "mesh_shader_enabled": True,
+               "task_shader_enabled": True, "draw_command_resolves": True, "available": True, "why_unavailable": "",
+               "limits": {"max_mesh_output_vertices": 256, "max_mesh_output_primitives": 256,
+                          "max_mesh_work_group_invocations": 128, "max_mesh_work_group_total_count": 4194304,
+                          "max_task_work_group_invocations": 128, "max_task_payload_size": 16384,
+                          "max_mesh_work_group_size": [128, 128, 128]}}
+
+
+def _window_losses(failures: int):
+    """A window's loss records as Qt's loop leaves them: ``failures`` invalidations that kept the lost device, then
+    the one that replaced it (its lost device destroyed at the next initialisation)."""
+    first = {"reason": "lost", "qrhi_lost": True, "invalidated_on_gui_thread": False, "old_device": OLD,
+             "qrhi_device_before": OLD, "fault": {"queried": True}, "replacement_attempts": 1}
+    losses = []
+    for index in range(failures + 1):
+        loss = dict(first) if index == 0 else {k: v for k, v in first.items() if k != "fault"}
+        if index:
+            loss["device_already_lost"] = True
+        if index < failures:
+            loss.update(device_swapped=False, error="no new device: forced failure (device_create_failures)",
+                        replacement_failures=["forced failure (device_create_failures)"])
+        else:
+            loss.update(device_swapped=True, new_device=NEW, qrhi_device=NEW, rebuilt_on_new_device=True,
+                        lost_device_teardown=list(LOST_TEARDOWN))
+        losses.append(loss)
+    state = {"lost_device_alive": False, "vulkan_live_devices": 1, "device_alive": True, "device_lost_marked": False,
+             "device": {"vk_device": NEW, "device_fault": True, "mesh_shader": dict(MESH_BEFORE)}}
+    before = {"device": {"vk_device": OLD, "mesh_shader": dict(MESH_BEFORE)}}
+    return losses, state, before
+
+
+def _window_case(name: str, change, failures: int = 0):
+    return pytest.param(name, change, failures, id=f"{name}-{failures}")
+
+
+WINDOW_CASES = [
+    _window_case("one_invalidation_per_attempt", lambda l, s, b: l.append(dict(l[-1]))),
+    _window_case("one_invalidation_per_attempt", lambda l, s, b: l.pop(0), 2),
+    _window_case("each_reported_lost_by_qrhi", lambda l, s, b: l[0].update(qrhi_lost=False)),
+    _window_case("each_reported_lost_by_qrhi", lambda l, s, b: l[1].update(reason="forced"), 2),
+    _window_case("each_on_qts_render_thread", lambda l, s, b: l[-1].update(invalidated_on_gui_thread=True), 2),
+    _window_case("each_met_on_the_lost_device", lambda l, s, b: l[-1].update(qrhi_device_before=NEW), 2),
+    _window_case("fault_reported_once", lambda l, s, b: l[0].pop("fault")),
+    _window_case("fault_reported_once", lambda l, s, b: l[2].update(fault={"queried": True}), 2),
+    _window_case("fault_reported_once", lambda l, s, b: l[1].pop("device_already_lost"), 2),
+    _window_case("failures_kept_the_lost_device", lambda l, s, b: l[0].update(new_device=NEW), 2),
+    _window_case("failures_kept_the_lost_device", lambda l, s, b: l[1].update(error="no new device: out of memory"), 2),
+    _window_case("replacement_made", lambda l, s, b: l[-1].update(device_swapped=False)),
+    _window_case("replacement_made", lambda l, s, b: l[-1].update(new_device=OLD)),
+    _window_case("scene_graph_initialised_after_the_swap", lambda l, s, b: l[-1].pop("qrhi_device")),
+    _window_case("scene_graph_initialised_after_the_swap", lambda l, s, b: l[-1].pop("rebuilt_on_new_device"), 2),
+    _window_case("lost_device_destroyed", lambda l, s, b: l[-1].pop("lost_device_teardown")),
+    _window_case("job_service_told_the_device_was_lost",
+                 lambda l, s, b: l[-1].update(lost_device_teardown=list(TEARDOWN))),
+    _window_case("job_service_told_the_device_was_lost",
+                 lambda l, s, b: l[-1].update(lost_device_teardown=[_stop(True, "saved 4096 bytes")] + TEARDOWN[1:])),
+    _window_case("no_lost_device_left", lambda l, s, b: s.update(lost_device_alive=True)),
+    _window_case("one_device_live", lambda l, s, b: s.update(vulkan_live_devices=2)),
+    _window_case("host_reports_the_new_device", lambda l, s, b: s["device"].update(vk_device=OLD)),
+    _window_case("host_reports_the_new_device", lambda l, s, b: s.update(device_lost_marked=True)),
+    _window_case("mesh_facts_reprobed", lambda l, s, b: s["device"].pop("mesh_shader")),
+    _window_case("mesh_facts_reprobed", lambda l, s, b: s["device"]["mesh_shader"].update(available=False)),
+]
+
+
+@pytest.mark.parametrize("failures", [0, dlc.RETRY_FAILURES])
+def test_a_window_loss_on_qts_loop_passes_when_replaced_once_after_its_failures(failures):
+    losses, state, before = _window_losses(failures)
+    checks = dlc.judge_window_losses(losses, state, before, failures=failures)
+    assert checks and all(checks.values()), checks
+
+
+@pytest.mark.parametrize("name, change, failures", WINDOW_CASES)
+def test_each_changed_window_loss_fact_fails_its_own_check(name, change, failures):
+    losses, state, before = _window_losses(failures)
+    change(losses, state, before)
+    checks = dlc.judge_window_losses(losses, state, before, failures=failures)
+    assert checks[name] is False, (name, checks)
+
+
+# ------------------------------------------------------------------------------- D6 / N6.7 mesh-shader readiness
+
+MESH_ABSENT = {"extension_advertised": True, "artificially_absent": True, "extension_supported": False,
+               "device_api_1_2": True, "mesh_shader_supported": False, "task_shader_supported": False,
+               "multiview_mesh_shader_supported": False,
+               "primitive_fragment_shading_rate_mesh_shader_supported": False, "mesh_shader_queries_supported": False,
+               "extension_enabled": False, "mesh_shader_enabled": False, "task_shader_enabled": False,
+               "draw_command_resolves": False, "available": False,
+               "why_unavailable": "VK_EXT_mesh_shader treated as absent (the harness's control, "
+                                  "device_without_mesh_shader)"}
+#: A device that offers the extension without meshShader: probed (limits read), not enabled, with its reason.
+MESH_UNSUPPORTED = dict(MESH_BEFORE, mesh_shader_supported=False, task_shader_supported=False, extension_enabled=False,
+                        mesh_shader_enabled=False, task_shader_enabled=False, draw_command_resolves=False,
+                        available=False, why_unavailable="VK_EXT_mesh_shader is offered but its meshShader feature is "
+                                                         "not supported")
+
+
+def test_mesh_facts_pass_where_supported_where_unsupported_and_where_treated_absent():
+    for mesh, absent in ((MESH_BEFORE, False), (MESH_UNSUPPORTED, False), (MESH_ABSENT, True)):
+        checks = dlc.judge_mesh(copy.deepcopy(mesh), absent=absent)
+        assert checks and all(checks.values()), checks
+
+
+MESH_CASES = [
+    ("facts_reported", False, lambda m: m.pop("draw_command_resolves")),
+    ("available_only_enabled_and_resolving", False, lambda m: m.update(draw_command_resolves=False)),
+    ("reason_only_when_unavailable", False, lambda m: m.update(why_unavailable="a stale reason")),
+    ("not_artificially_absent", False, lambda m: m.update(artificially_absent=True)),
+    ("supported_only_where_offered", False, lambda m: m.update(extension_advertised=False)),
+    ("enabled_exactly_where_supported", False, lambda m: m.update(extension_enabled=False, available=False,
+                                                                  why_unavailable="x", draw_command_resolves=False)),
+    ("task_shader_enabled_where_supported", False, lambda m: m.update(task_shader_enabled=False)),
+    ("draw_command_resolves_only_when_enabled", False, lambda m: m.update(draw_command_resolves=False,
+                                                                          available=False, why_unavailable="x")),
+    ("limits_read", False, lambda m: m.pop("limits")),
+    ("limits_read", False, lambda m: m["limits"].update(max_mesh_output_vertices=0)),
+    ("artificially_absent", True, lambda m: m.update(artificially_absent=False)),
+    ("not_supported_not_enabled", True, lambda m: m.update(extension_enabled=True)),
+    ("draw_command_does_not_resolve", True, lambda m: m.update(draw_command_resolves=True)),
+    ("unavailable_with_its_reason", True, lambda m: m.update(why_unavailable="")),
+    ("no_limits_read", True, lambda m: m.update(limits={"max_mesh_output_vertices": 256})),
+]
+
+
+@pytest.mark.parametrize("name, absent, change", MESH_CASES, ids=[f"{c[0]}-{c[1]}" for c in MESH_CASES])
+def test_each_changed_mesh_fact_fails_its_own_check(name, absent, change):
+    mesh = copy.deepcopy(MESH_ABSENT if absent else MESH_BEFORE)
+    change(mesh)
+    assert dlc.judge_mesh(mesh, absent=absent)[name] is False
+
+
+def mesh_probe_problems(source: str) -> list[str]:
+    """D6 / N6.7: the extension enabled only with meshShader supported, its feature structure unhooked otherwise (the
+    device still starts), the extra bits off, the draw command resolved on the created device, the facts reported,
+    and the harness's control read at creation."""
+    problems = []
+    create = _body(source, "std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)")
+    enable = re.search(r"if \(meshEnable\) \{(.*?)\} else if \(meshLink\) \{(.*?)\}", create, re.S)
+    if not enable or "extensions.append(meshName);" not in enable.group(1):
+        problems.append("the extension is not enabled where it is supported")
+    else:
+        if "*meshLink = mesh.pNext;" not in enable.group(2):
+            problems.append("a feature structure of an extension the device is not created with stays chained")
+        for bit in ("multiviewMeshShader", "primitiveFragmentShadingRateMeshShader", "meshShaderQueries"):
+            if f"mesh.{bit} = VK_FALSE;" not in enable.group(1):
+                problems.append(f"{bit} is enabled")
+    if "meshProbed && meshQueried.meshShader == VK_TRUE" not in create.split("if (meshEnable)")[0]:
+        problems.append("the extension is enabled without meshShader")
+    if 'getDeviceProcAddr(device, "vkCmdDrawMeshTasksEXT")' not in create:
+        problems.append("enablement is inferred, not read from the created device")
+    if 'facts.insert(QStringLiteral("mesh_shader"), meshFacts);' not in create:
+        problems.append("the device facts carry no mesh_shader")
+    if "g_withoutMeshShader.loadAcquire()" not in create:
+        problems.append("the negative control is not read at creation")
+    return problems
+
+
+def test_the_device_probes_and_enables_the_mesh_shader_extension_only_where_supported():
+    source = (CORE / "src" / "vulkan_context.cpp").read_text(encoding="utf-8")
+    assert mesh_probe_problems(source) == []
+    # Negative controls: enabled whenever offered, left chained when not enabled, the facts inferred, a bit left on.
+    always = source.replace("const bool meshEnable = meshProbed && meshQueried.meshShader == VK_TRUE;",
+                            "const bool meshEnable = meshProbed;", 1)
+    chained = source.replace("        *meshLink = mesh.pNext; //", "        (void)mesh.pNext; //", 1)
+    inferred = source.replace('getDeviceProcAddr(device, "vkCmdDrawMeshTasksEXT") != nullptr', "meshEnable", 1)
+    queries = source.replace("        mesh.meshShaderQueries = VK_FALSE;\n", "", 1)
+    for changed in (always, chained, inferred, queries):
+        assert changed != source and mesh_probe_problems(changed)
+    facts = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    assert 'facts.insert(QStringLiteral("mesh_shader"), vulkanDeviceFacts(device.device()).value(' in facts
+    module = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    assert 'control == "device_without_mesh_shader"' in module
+
+
+def test_the_round_is_abi_50_and_every_injected_phase_is_excused_by_exact_name():
+    import vk_validation
+
+    from rendering.native import loader
+
+    abi = (CORE / "src" / "abi.h").read_text(encoding="utf-8")
+    assert loader.EXPECTED_ABI == 50 and "#define SRPSS_NATIVE_CORE_ABI 50" in abi and "\n// 50 (" in abi
+    injecting = {f"n36 {name}" for name in ("lost", "retry", "mesh", "window_lost", "window_retry")}
+    assert set(vk_validation.HARNESS_ARTEFACT_PHASES["E"]) == injecting
+    assert set(dlc.ROUNDS) >= {"mesh", "window_lost", "window_retry"}
+    assert set(dlc.VULKAN_ONLY) >= {"mesh", "window_lost", "window_retry"}

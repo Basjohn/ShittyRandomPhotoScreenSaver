@@ -81,6 +81,13 @@ public:
     bool attach(QString *error) override;
     bool detach(QString *error) override;
     QJsonObject stateJson() const override;
+    // N3.6, checkpoint audit 11 M1 and M2 on Qt's threaded render loop (ABI 50; harness only, no environment flag;
+    // Vulkan): the window's device answers Qt's next vkQueueSubmit (`sticky`: every one until the device goes) with
+    // VK_ERROR_DEVICE_LOST (vulkan_context.h injectSubmitLoss), and a frame is requested. Qt's render loop meets the loss
+    // itself: its graphics torn down, the record's sceneGraphInvalidated slot replacing the device (a failed creation
+    // retried from the next invalidation: Qt makes its next QRhi on the device it holds, whose first frame meets the
+    // loss again), the lost device destroyed at the next sceneGraphInitialized with its job service told first.
+    bool injectDeviceLoss(bool sticky, QString *error);
 
     struct WindowRecord;
 

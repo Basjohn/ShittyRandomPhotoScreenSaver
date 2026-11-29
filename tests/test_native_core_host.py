@@ -194,9 +194,11 @@ def facts_for(backend: str, *, corrected: bool = True) -> dict:
             "gl_form": _column_major(_ortho()), "uploaded": _column_major(uploaded), "corrected": corrected,
             "double_correction_refused": True if corrected else None, "front_face": rule,
             "front_face_rule_on_uploaded": rule,
-            # z (N3.2, D15 point 5): 1 where the OpenGL-form top lands at clip -Y after the correction.
+            # z (N3.2, D15 point 5): 1 where the OpenGL-form top lands at clip -Y after the correction; w (N5.4): 1
+            # where the clip depth runs 0 to 1 (Vulkan, D3D), as conventions.cpp writes it.
             "conventions_block": [0.0, 1.0 if (ndc_up and not fb_up) else 0.0,
-                                  1.0 if float((correction @ np.array([0.0, 1.0, 0.0, 1.0]))[1]) < 0.0 else 0.0, 0.0]}
+                                  1.0 if float((correction @ np.array([0.0, 1.0, 0.0, 1.0]))[1]) < 0.0 else 0.0,
+                                  0.0 if backend == "opengl" else 1.0]}
 
 
 def _readback(facts: dict, image: np.ndarray) -> dict:
@@ -242,6 +244,14 @@ def test_the_facts_checks_refuse_an_uncorrected_upload_and_a_wrong_block():
     assert checks["corrected_once"] is False and checks["uploaded_is_correction_times_gl_form"] is False
     block = dict(facts_for("d3d"), conventions_block=[0.0, 0.0, 0.0, 0.0])
     assert pa.fact_checks(block)["conventions_block_decided"] is False
+    # The depth range (w, N5.4): Vulkan's 0..1 depth reported as OpenGL's, and OpenGL's reported as 0..1, both refused.
+    vulkan = facts_for("vulkan")
+    assert pa.fact_checks(vulkan)["conventions_block_decided"] is True
+    assert pa.fact_checks(dict(vulkan, conventions_block=vulkan["conventions_block"][:3] + [0.0]))[
+        "conventions_block_decided"] is False
+    opengl = facts_for("opengl")
+    assert pa.fact_checks(dict(opengl, conventions_block=opengl["conventions_block"][:3] + [1.0]))[
+        "conventions_block_decided"] is False
 
 
 def test_a_negative_control_must_fail_where_it_changes_the_rasterizers_input():
@@ -612,13 +622,14 @@ def test_the_injected_losss_fault_query_is_excused_only_in_the_lost_and_retry_ph
                                               "count": count,
                                               "stack": ["VkLayer_khronos_validation.dll+0x10", f"{caller}+0x20"]}]}
 
-    for phase in ("n36 lost", "n36 retry"):
+    for phase in ("n36 lost", "n36 retry", "n36 mesh", "n36 window_lost", "n36 window_retry"):
         summary = validation.validation_summary(messages(phase))
         assert summary["clean"] is True and summary["recorded_qt_defects_excused"] == {"E": 2}
         assert summary["groups"][0]["excuse_reason"] == validation.HARNESS_ARTEFACTS["E"]
     # Counted everywhere else: the forced rounds, a real loss, a phase that merely contains the words, and from any
     # other caller (Qt's own query) even in the injected phases.
-    for phase in ("n36 rebuild", "n36 scenes", "create", "hidden", "n36 lost again", "lost"):
+    for phase in ("n36 rebuild", "n36 scenes", "create", "hidden", "n36 lost again", "lost", "n36 window",
+                  "window_lost", "n36 meshes"):
         assert validation.validation_summary(messages(phase))["unexplained_errors"] == 2, phase
     assert validation.validation_summary(messages("n36 lost", caller="Qt6Gui.dll"))["unexplained_errors"] == 2
 
