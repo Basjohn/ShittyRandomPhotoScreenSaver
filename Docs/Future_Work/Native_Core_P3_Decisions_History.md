@@ -212,7 +212,8 @@ everything else at the flip.
 - *Covered-display admission.* Upstream of the presenter: `image_pipeline._leave_out_covered_destinations` reads
   `DisplayManager.covered_image_destination_screens()` inside the batch admission; a covered display that shows an image
   is left out of the batch through its omission receipt and keeps its image (history keeps its meta). The presenter is
-  simply not called for it.
+  simply not called for it. (Replaced 30 Nov: the covered display stays a destination and runs the batch as
+  Crossfade, plan 01 E0 option C.)
 - *The timing and its edges.* `QuickDisplayRuntime.set_presentation_image` (refused during a run) publishes a new base;
   a run starts against the current base (`start_transition` refuses another source) and announces the incoming image at
   its start (`announce_incoming_image`); its finalization publishes the destination as the base, then
