@@ -229,8 +229,56 @@ def test_a_cache_whose_recorded_python_sources_changed_is_refused(bubble_cache, 
     monkeypatch.setattr(python_references, "ROOT", tree)
     common = dict(mode="bubble", seconds=SECONDS, module_dir=MODULE_DIR, cache_dir=folder)
     # Unchanged: the key holds (the run is not started; the open alone is checked).
-    assert rs.check(document, side="python", source_key=layer_l.l_source_key(files)) is document
+    assert rs.check(document, side="python", source_key=layer_l.l_source_key(files, "bubble")) is document
     changed = tree / next(name for name in files if name.endswith("implementations/bubble.py"))
     changed.write_bytes(changed.read_bytes() + b"\n# changed\n")
     with pytest.raises(rs.StaleStore):
         layer_l.run(cache="warm", **common)
+
+
+#: A repository file the Python draws read (the key's drawing set; any present file serves).
+_NEON_FILES = ("rendering/quick/visualizer/implementations/shockwave_grid.py",)
+
+
+def _neon_key(layer_l) -> str:
+    return layer_l.l_source_key(_NEON_FILES, "shockwave_grid")
+
+
+def test_the_l_cache_key_holds_the_read_spans(monkeypatch):
+    # The read spans decide which bytes of each block a cached digest holds, so a span edit (``_NEON_COUNTED`` here,
+    # which ``_neon_spans`` reads) makes the cache stale (a warm run is refused, auto goes cold) instead of stopping at
+    # its first frame; data the harness's drawing names (``_NEON_DRAW_SCOPED``) likewise. A module value no digest is
+    # made of keeps it.
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import reactivity_store as rs
+
+    base = _neon_key(layer_l)
+    assert base is not None and base == _neon_key(layer_l)
+    document = {"side": "python", "source_key": base}
+    assert rs.check(document, side="python", source_key=base) is document
+    monkeypatch.setattr(layer_l, "_NEON_COUNTED", {**layer_l._NEON_COUNTED, "uBars": "uBeatStarCount"})
+    with pytest.raises(rs.StaleStore):
+        rs.check(document, side="python", source_key=_neon_key(layer_l))
+    monkeypatch.undo()
+    assert _neon_key(layer_l) == base
+    monkeypatch.setattr(layer_l, "_NEON_DRAW_SCOPED", {("sky", "uShaftSpread"): ("sky_body",)})
+    assert _neon_key(layer_l) != base
+    monkeypatch.undo()
+    monkeypatch.setattr(layer_l, "PROGRESS_EVERY", layer_l.PROGRESS_EVERY + 1)
+    assert _neon_key(layer_l) == base
+    # Per mode: Neon's spans are not another mode's key.
+    monkeypatch.undo()
+    bubble = layer_l.l_source_key(_NEON_FILES, "bubble")
+    monkeypatch.setattr(layer_l, "_NEON_COUNTED", {})
+    assert layer_l.l_source_key(_NEON_FILES, "bubble") == bubble
+
+
+def test_control_a_key_without_the_digest_view_misses_a_span_edit(monkeypatch):
+    # The defect as it was: the key left the mode's digest view out, so the span edit kept it (a warm run would have
+    # read the old digests and stopped at its first frame).
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    monkeypatch.setattr(layer_l, "_digest_view", lambda mode: [])
+    base = _neon_key(layer_l)
+    monkeypatch.setattr(layer_l, "_NEON_COUNTED", {**layer_l._NEON_COUNTED, "uBars": "uBeatStarCount"})
+    assert _neon_key(layer_l) == base

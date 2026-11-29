@@ -1538,22 +1538,108 @@ class CacheMiss(ValueError):
     """``cache="warm"`` with no cached Python reference of this run (none stored, or made of other run inputs)."""
 
 
-def _harness_drawing() -> list[tuple[str, str]]:
-    """The harness code that draws the Python side (how its frame is made, its recording GL and stand-ins), by source:
-    part of what draws the reference, unlike the judge (``Comparator``, ``PythonReference``), whose change keeps it."""
-    import inspect
+#: The judge: its code shapes no cached digest's input (a change to it keeps the cache), so the closure stops there.
+_JUDGE = ("Comparator", "PythonReference")
+_PLAIN = (str, int, float, bool, type(None))
 
+
+def _plain_view(value) -> str | None:
+    """A module value as a stable text (sets sorted), or None for anything but plain data (a path, a declaration,
+    a module): those are not what a digest is made of."""
+    if isinstance(value, _PLAIN):
+        return repr(value)
+    if isinstance(value, (tuple, list)):
+        items = [_plain_view(item) for item in value]
+        return None if None in items else "[" + ", ".join(items) + "]"
+    if isinstance(value, (set, frozenset)):
+        items = [_plain_view(item) for item in value]
+        return None if None in items else "{" + ", ".join(sorted(items)) + "}"
+    if isinstance(value, dict):
+        items = [(_plain_view(k), _plain_view(v)) for k, v in value.items()]
+        return None if any(None in pair for pair in items) else "{" + ", ".join(f"{k}: {v}" for k, v in items) + "}"
+    return None
+
+
+def _module_closure(pieces) -> list[tuple[str, str]]:
+    """Each piece's source and, transitively, this module's globals it names: a function or class by its source, plain
+    data by its value (``_plain_view``: ``_NEON_COUNTED``, ``_NEON_DRAW_SCOPED``). Another module's objects are not
+    followed (a repository file the Python draws read is in the drawing set), nor the judge (``_JUDGE``)."""
+    import inspect
+    import types
+
+    namespace = sys.modules[__name__].__dict__
+
+    def codes_of(obj) -> list:
+        if isinstance(obj, types.FunctionType):
+            return [obj.__code__]
+        found = []
+        for member in vars(obj).values():
+            member = getattr(member, "__func__", None) or getattr(member, "fget", None) or member
+            if isinstance(member, types.FunctionType):
+                found.append(member.__code__)
+        return found
+
+    def names_of(code) -> set[str]:
+        found = set(code.co_names)
+        for const in code.co_consts:
+            if isinstance(const, types.CodeType):
+                found |= names_of(const)
+        return found
+
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    todo = [(piece.__qualname__ + (f"#{index}" if piece.__name__ == "<lambda>" else ""), piece)
+            for index, piece in enumerate(pieces)]
+    while todo:
+        name, obj = todo.pop(0)
+        if name in seen:
+            continue
+        seen.add(name)
+        out.append((name, inspect.getsource(obj)))
+        referenced: set[str] = set()
+        for code in codes_of(obj):
+            referenced |= names_of(code)
+        for other in sorted(referenced - seen):
+            value = namespace.get(other)
+            if isinstance(value, (types.FunctionType, type)):
+                if value.__module__ == __name__ and other not in _JUDGE:
+                    todo.append((other, value))
+            elif other in namespace:
+                text = _plain_view(value)
+                if text is not None:
+                    seen.add(other)
+                    out.append((other, text))
+    return out
+
+
+def _harness_drawing() -> list[tuple[str, str]]:
+    """The harness code that draws the Python side (how its frame is made, its recording GL and stand-ins), by source,
+    with what it names in this module (``_module_closure``): part of what draws the reference, unlike the judge
+    (``Comparator``, ``PythonReference``), whose change keeps it."""
     pieces = [IdentityMirror._python, IdentityMirror._reference_record, RecordingPython, _NullGL, _NullQuery,
               WaveformPython, ExtrudedBubblePython, NeonLakePython, _neon_native_layout, _neon_setting,
               _NullSceneTarget, _RecordingStreamRing, _oscilloscope_stand_ins]
-    return [(piece.__qualname__, inspect.getsource(piece)) for piece in pieces]
+    return _module_closure(pieces)
 
 
-def l_source_key(files) -> str | None:
-    """The key a cached Python reference is read under: the bytes of the repository files its Python draws used
-    (``python_references.recording``, the drawing set of the runs it holds), the composed text of every shader the
-    Python renderers compile, the harness's drawing code (``_harness_drawing``) and the cache's format. Never the
-    judge's code. None: no recorded file, or one is gone (the cache is stale)."""
+def _digest_view(mode: str) -> list[tuple[str, str]]:
+    """What the mode's declaration makes the cached digests of (``PythonReference``): its read spans (which bytes of
+    each block are digested), its positional members (left out), its f32 settings (the precision a setting is digested
+    at), its streams and its drawn test, each with what it names in this module (``_module_closure``)."""
+    declaration = MODES[mode]
+    out = [("positional", _plain_view(sorted(declaration.positional))),
+           ("streams", _plain_view({k: list(v) for k, v in sorted(declaration.streams.items())})),
+           ("f32_settings", _plain_view(sorted(declaration.f32_settings())) if declaration.f32_settings else "None")]
+    functions = [f for f in (declaration.read_spans, declaration.f32_settings, declaration.drawn) if f is not None]
+    return out + [(f"{mode}.{name}", text) for name, text in _module_closure(functions)]
+
+
+def l_source_key(files, mode: str) -> str | None:
+    """The key a cached Python reference of ``mode`` is read under: the bytes of the repository files its Python draws
+    used (``python_references.recording``, the drawing set of the runs it holds), the composed text of every shader the
+    Python renderers compile, the harness's drawing code (``_harness_drawing``), the mode's digest view
+    (``_digest_view``: its read spans and the like change the digests stored) and the cache's format. Never the judge's
+    code. None: no recorded file, or one is gone (the cache is stale)."""
     import hashlib
 
     from tools.visualizer_replay import python_references
@@ -1563,7 +1649,7 @@ def l_source_key(files) -> str | None:
     if drawn is None:
         return None
     key = hashlib.sha256(f"layer L python reference {L_CACHE_FORMAT}\0{drawn}\0".encode())
-    for name, text in python_references._composed_shaders() + _harness_drawing():
+    for name, text in python_references._composed_shaders() + _harness_drawing() + _digest_view(mode):
         key.update(name.encode() + b"\0" + text.encode() + b"\0")
     return key.hexdigest()
 
@@ -1586,7 +1672,7 @@ def _open_cache(cache: str, mode: str, clip: Any, settings: dict, seconds: float
         document = rs.load(file)
         try:
             rs.check(document, side="python",
-                     source_key=l_source_key((document.get("drawing") or {}).get("files") or ()))
+                     source_key=l_source_key((document.get("drawing") or {}).get("files") or (), mode))
         except rs.StaleStore as error:
             if cache == "warm":
                 raise rs.StaleStore(f"{file}: the cached Python reference is stale (a recorded drawing source or "
@@ -1613,7 +1699,7 @@ def _store_cache(cached: dict, entry: dict, files) -> int:
                     "side": "python", "digest_bytes": rs.DIGEST_BYTES, "runs": {}}
     union = sorted(set((document.get("drawing") or {}).get("files") or ()) | set(files))
     document["drawing"] = {"files": union}
-    document["source_key"] = l_source_key(union)
+    document["source_key"] = l_source_key(union, cached["mode"])
     document["runs"][cached["key"]] = dict(entry, stored=time.strftime("%Y-%m-%d %H:%M:%S"))
     return rs.save(cached["file"], document)
 
