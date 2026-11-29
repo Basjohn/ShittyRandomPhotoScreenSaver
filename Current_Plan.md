@@ -105,7 +105,8 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): none. Next dispatch: step 2 (the C++ round) and step 3 (N5.8) in parallel.
+- [ ] Live agents (keep current): step 2's C++ round, Opus Medium `a5e9720c7858c2f83` (mesh-shader readiness, N3.6
+  M1, M2, L2; the lead builds); step 3's N5.8, Opus Medium `a27f4b1b1b5280444` (no C++). Own worktrees, journals in them.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
