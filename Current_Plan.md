@@ -94,7 +94,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): three (Opus, worktrees): NF's Waveform row order (C++ round, ABI 51); the backend setting in Settings; the stills read-back cost on Vulkan. Next: the rehearsal's gaps (lead).
+- [ ] Live agents (keep current): two (Opus, worktrees): NF's Waveform row order (C++ round, ABI 51); the stills read-back cost on Vulkan. Next: build ABI 51, then the frozen GitHub build on Vulkan, then the load session (operator's yes).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
