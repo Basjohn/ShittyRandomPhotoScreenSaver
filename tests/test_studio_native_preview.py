@@ -186,3 +186,46 @@ def test_the_native_studio_preview_draws_what_the_python_preview_draws(native_co
                                and not verdict["ties"]), repr(verdict)
     blank = rule_a_frame(np.zeros_like(python), python, None, mode)                       # control: blank fails
     assert not blank["pass"] and blank["max_level"] > TRANSLUCENT_LEVEL
+
+
+def test_a_smaller_capture_draws_in_the_kept_bigger_hidden_host(native_core):
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer.native_capture import _canvas_host
+
+    bootstrap.close_native_hidden_host()
+    big, _ = _canvas_host(640, 360)
+    small, ratio = _canvas_host(320, 180)                                 # pre-fix: the host refused the size
+    assert small is big and ratio == 1.0
+    assert bootstrap.native_hidden_host_size()[:2] == (640, 360)
+    grown, _ = _canvas_host(800, 360)                                     # control: a bigger capture grows it
+    assert grown is not big and bootstrap.native_hidden_host_size()[:2] == (800, 360)
+
+
+@pytest.mark.parametrize("mode", ["waveform_ribbon", "extruded_bubble"])
+def test_the_native_studio_preview_publishes_every_ported_modes_frame(native_core, mode):
+    # Waveform's frame carries the Studio card's framed view (the route holds a frame without it) and Extruded
+    # Bubble's drift families their source-free descriptors (the core refuses a live source): both drawn, none failed.
+    from ui.studio.surface import HiddenStudioSurface
+
+    controller, surface = _open(mode, HiddenStudioSurface)
+    try:
+        end, live = time.perf_counter() + 15.0, None
+        route = surface.viewport.route
+        while time.perf_counter() < end:
+            surface.pump()
+            if live is None and route.published:
+                live = time.perf_counter()
+            if live is not None and time.perf_counter() - live > 0.5:
+                break
+            time.sleep(0.005)
+        assert type(surface.viewport).__name__ == "NativeStudioViewport"
+        assert route.published and not route.failed, (route.published, route.failed, route.failures)
+        pixels = surface.grab()
+        viewport = surface.viewport
+        origin = viewport.mapToScene(viewport.boundingRect().topLeft())
+        x, y = int(round(origin.x())), int(round(origin.y()))
+        crop = pixels[y:y + int(viewport.height()), x:x + int(viewport.width()), :3]
+        assert (crop.max(axis=2) > 8).sum() > 1000
+    finally:
+        controller.close()
+        surface.retire()
