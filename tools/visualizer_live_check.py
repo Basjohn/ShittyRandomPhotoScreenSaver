@@ -712,7 +712,8 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
             app_args: tuple[str, ...] = (), mode_switch: list[float] | None = None, display: int | None = None,
             settings: tuple[tuple[str, object], ...] = (), no_updates: bool = False,
             transition_session: list[str] | None = None, no_perf_hud_text: bool = False,
-            orbit_reset: list[float] | None = None, stills: list[float] | None = None) -> None:
+            orbit_reset: list[float] | None = None, stills: list[float] | None = None,
+            gpu_units: float | None = None) -> None:
     import contextlib
 
     began = time.monotonic()
@@ -731,6 +732,10 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
                 *(["--noupdates"] if no_updates else []), *(["--only-display", str(display)] if display is not None
                                                            else []), *app_args, "/s"]
     phases.production_startup()
+    if gpu_units is not None:
+        from tools import live_check_gpu_units
+
+        live_check_gpu_units.install(out, gpu_units)
     if settings:
         # Written through the real SettingsManager of the copied profile and read back, as ``tools/d1_run.py`` does.
         from tools.d1_run import apply_settings
@@ -1078,6 +1083,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "reveal / completed mode switch; growth fails the run (resource_summary.json)")
     parser.add_argument("--settle", type=float, default=live_check_resources.DEFAULT_SETTLE_S,
                         help="seconds after a lifecycle edge before its resource reading (default %(default)s)")
+    parser.add_argument("--gpu-units", type=float, default=None, metavar="AT",
+                        help="the native core's GPU timer in the saver (adds --app-arg=--gpu-pass-timing), every "
+                             "sample kept with its pass, and AT s after start its per-unit form "
+                             "(tools/live_check_gpu_units.py: gpu_samples.jsonl, gpu_units_summary.json)")
     parser.add_argument("--runner", action="store_true", help=argparse.SUPPRESS)
     return parser
 
@@ -1126,6 +1135,7 @@ def runner_command(args, out: Path, clip: Path | None) -> list[str]:
             + (["--transition-session", ",".join(args.transition_session)] if args.transition_session else [])
             + (["--orbit-reset", ",".join(f"{at:g}" for at in args.orbit_reset)] if args.orbit_reset else [])
             + (["--stills", ",".join(f"{at:g}" for at in args.stills)] if args.stills else [])
+            + (["--gpu-units", f"{args.gpu_units:g}"] if args.gpu_units is not None else [])
             + [f"--app-arg={token}" for token in args.app_arg])
 
 
@@ -1162,12 +1172,15 @@ def displays_off_reason() -> str | None:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     clip = None if args.clip == "none" else Path(args.clip).resolve()
+    if args.gpu_units is not None and "--gpu-pass-timing" not in args.app_arg:
+        args.app_arg.append("--gpu-pass-timing")
     if args.runner:
         _runner(args.out, args.seconds, args.visible, clip, args.clip_start, args.mode,
                 parse_display_off(args.display_off) if args.display_off else None, args.settings_roundtrip,
                 args.roundtrip_memory if (args.settings_roundtrip or args.mode_switch) else (), tuple(args.app_arg),
                 args.mode_switch, args.display, tuple(args.setting), args.no_updates, args.transition_session,
-                no_perf_hud_text=args.no_perf_hud_text, orbit_reset=args.orbit_reset, stills=args.stills)
+                no_perf_hud_text=args.no_perf_hud_text, orbit_reset=args.orbit_reset, stills=args.stills,
+                gpu_units=args.gpu_units)
         return 0
     out = artifact_paths.checked_output(args.out) if args.out is not None else default_out(args)
     if clip is not None and not clip.exists():
