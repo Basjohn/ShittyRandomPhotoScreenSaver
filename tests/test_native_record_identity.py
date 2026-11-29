@@ -282,3 +282,107 @@ def test_control_a_key_without_the_digest_view_misses_a_span_edit(monkeypatch):
     base = _neon_key(layer_l)
     monkeypatch.setattr(layer_l, "_NEON_COUNTED", {**layer_l._NEON_COUNTED, "uBars": "uBeatStarCount"})
     assert _neon_key(layer_l) == base
+
+
+# ------------------------------------------------------------------------------------------- scripted runs
+#: The coverage edits moved into the shipped clip's 5.5 s (after the park, before the 4.2 s switch).
+SHORT_COVERAGE_AT = {"orbit": 3.6, "orbit_end": 3.75, "tier": 3.85, "stroke": 3.95, "reflection": 4.05}
+
+
+@pytest.fixture(scope="module")
+def coverage_clip(qt_app):
+    import tools.expanded_visualizer_evidence as evidence
+
+    return evidence.shipped_clip(SECONDS)
+
+
+def _edits(script) -> list:
+    return [(kind, value) for kind, value in script if kind not in ("input", "display", "mode")]
+
+
+def test_neon_lakes_coverage_run_is_a_named_script_on_the_parity_scripts_inputs(coverage_clip, monkeypatch):
+    # The coverage run (``:coverage``) is the parity script's inputs with its live edits in order (a full-circle orbit,
+    # High to Balanced, a stroke that grows the grid, Water Reflection 0); the parity script itself, hashed into every
+    # P key, carries none of them.
+    from rendering.gl_programs.heightfield import heightfield_basin
+    from rendering.gl_programs.neon_terrain_extent import overlay_fields
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    monkeypatch.setattr(layer_l, "NEON_COVERAGE_AT", SHORT_COVERAGE_AT)
+    mode = "shockwave_grid"
+    settings = parity.section_settings(mode, "a")
+    script = layer_l.SCRIPTED_RUNS[mode][":coverage"](coverage_clip.frames, mode, settings)
+    base = parity.parity_script(coverage_clip.frames, mode)
+    assert [v for k, v in script if k == "input"] == [v for k, v in base if k == "input"]
+    assert not any(kind == "present" for kind, _v in base)
+    added = _edits(script)[len(_edits(base)):]
+    assert _edits(script)[:len(_edits(base))] == _edits(base)
+    assert [kind for kind, _v in added] == ["orbit", "orbit", "present", "present", "present"]
+    assert added[0][1] == (1.0, 0.0) and added[1][1] is None
+    assert added[2][1] == {"scene3d_detail": "Balanced"} and added[4][1] == {"shockwave_grid_water_reflection": 0.0}
+    terrain = added[3][1]["shockwave_grid_terrain"]
+    _x0, _y0, cells = heightfield_basin(terrain)
+    assert int(terrain["size"]) > cells + 1 and overlay_fields(terrain).get("painted")      # grown and painted
+    # Each edit sits before the first input at or past its time.
+    start = next(v for k, v in script if k == "input").timestamp_us
+    times = sorted(layer_l.NEON_COVERAGE_AT.values())
+    positions = [i for i, (kind, _v) in enumerate(script) if kind in ("orbit", "present", "reflect", "preset")]
+    for at, index in zip(times, positions[len(_edits(base)):]):
+        after = [(v.timestamp_us - start) / 1e6 for k, v in script[index:] if k == "input"]
+        before = [(v.timestamp_us - start) / 1e6 for k, v in script[:index] if k == "input"]
+        assert after[0] >= at > before[-1]
+
+
+def test_control_a_run_name_no_script_declares_is_refused_and_the_coverage_run_keys_its_own_cache():
+    # A run name neither the Settings offers nor SCRIPTED_RUNS declare is refused; the coverage run's cache entry is
+    # its own (its key and its script's digest), so it never reads the base run's digests.
+    import types
+
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    with pytest.raises(ValueError, match=":coverage"):
+        layer_l.run("shockwave_grid", seconds=SECONDS, run_key=":no_such_run")
+    clip = types.SimpleNamespace(name="take", frames=[])
+    common = dict(clip=clip, settings={}, seconds=30.0, switch_input=1, placement="display", cache_dir=Path("_none_"))
+    import tools.visualizer_replay.python_references as python_references
+
+    digest = python_references.clip_digest
+    try:
+        python_references.clip_digest = lambda frames: "clip"
+        base = layer_l._open_cache("auto", "shockwave_grid", run="", **common)
+        coverage = layer_l._open_cache("auto", "shockwave_grid", run=":coverage", **common)
+        original = dict(layer_l.NEON_COVERAGE_AT)
+        layer_l.NEON_COVERAGE_AT["tier"] += 1.0
+        moved = layer_l._open_cache("auto", "shockwave_grid", run=":coverage", **common)
+    finally:
+        python_references.clip_digest = digest
+        layer_l.NEON_COVERAGE_AT.clear()
+        layer_l.NEON_COVERAGE_AT.update(original)
+    assert base["key"] != coverage["key"] and "script" not in base["made_of"]
+    assert coverage["made_of"]["script"] != moved["made_of"]["script"]
+
+
+def test_a_present_step_reaches_the_frames_the_owner_publishes(coverage_clip):
+    # ``identity_run``'s ``("present", kwargs)`` is a live Settings edit: the published frames match the plain run's
+    # up to it and differ after it. Control: the same step with no kwargs changes no frame.
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    mode = "shockwave_grid"
+    frames = list(coverage_clip.frames)
+    base = parity.parity_script(frames, mode)
+    at = next(i for i, (k, v) in enumerate(base) if k == "input" and (v.timestamp_us - frames[0].timestamp_us) >= 4.0e6)
+    settings = parity.section_settings(mode, "a")
+
+    def digests(step):
+        script = base[:at] + ([step] if step else []) + base[at:]
+        return gate.identity_run(mode, script, worker=False, settings=settings)["digests"]
+
+    plain = digests(None)
+    edited = digests(("present", {"shockwave_grid_water_reflection": 0.0}))
+    control = digests(("present", {}))
+    assert len(plain) == len(edited) == len(control)
+    first = next(i for i, (a, b) in enumerate(zip(plain, edited)) if a != b)
+    assert first > 0 and all(a != b for a, b in zip(plain[first:first + 5], edited[first:first + 5]))
+    assert control == plain

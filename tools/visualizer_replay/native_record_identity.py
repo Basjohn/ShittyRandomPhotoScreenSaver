@@ -627,6 +627,64 @@ def _neon_registered():
          route.GENERIC_MODE_RESOURCES, route.NATIVE_MODE_IDS) = saved
 
 
+#: Neon Lake's coverage run's live edits, by seconds into the take (on the parity script's own inputs): a full-circle
+#: orbit (6 s at turn rate 1.0, 2 degrees a step at 30 steps a second), the 3D Detail tier High to Balanced, a brush
+#: stroke past the grid's far edge that grows it and paints one new cell (its overlay appears), and Water Reflection 0.
+NEON_COVERAGE_AT = {"orbit": 5.0, "orbit_end": 11.0, "tier": 13.0, "stroke": 16.0, "reflection": 20.0}
+
+
+def _neon_stroke(terrain) -> dict:
+    """A Studio brush stroke just past the grid's far edge: the grid grown to fit it (``growth_cells``,
+    ``grow_heightfield``), then one new cell at its far edge raised by 0.2 (the paint), so the grid is grown."""
+    import numpy as np
+
+    from rendering.gl_programs.heightfield import normalize_heightfield
+    from rendering.gl_programs.neon_terrain_extent import grow_heightfield, growth_cells
+
+    record = normalize_heightfield(terrain)
+    cells = growth_cells(record, 0.5, 1.02, 0.03)
+    if not cells or not any(cells):
+        raise RuntimeError(f"the coverage stroke did not grow the grid ({cells})")
+    grown = grow_heightfield(record, *cells)
+    size = int(grown["size"])
+    heights = np.asarray(grown["heights"], dtype=float).reshape(size, size).copy()
+    heights[size - 1, size // 2] += 0.2
+    return normalize_heightfield({**grown, "heights": heights.ravel().tolist()})
+
+
+def neon_coverage_script(clip_frames, mode: str, settings: dict) -> list:
+    """The parity script (``owner_render_parity.parity_script``, unchanged: it is in every P reference's key) with Neon
+    Lake's coverage edits (``NEON_COVERAGE_AT``) inserted before the input at each time. The stroke paints the
+    terrain the run's own activation resolves (the rig's Settings section with ``settings`` laid over it)."""
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    rig = gate.OwnerRig(mode, worker=False, settings=settings)
+    terrain = gate.activation_inputs(rig.widgets, mode)["presentation_kwargs"]["shockwave_grid_terrain"]
+    edits = {"orbit": ("orbit", (1.0, 0.0)), "orbit_end": ("orbit", None),
+             "tier": ("present", {"scene3d_detail": "Balanced"}),
+             "stroke": ("present", {"shockwave_grid_terrain": _neon_stroke(terrain)}),
+             "reflection": ("present", {"shockwave_grid_water_reflection": 0.0})}
+    pending = sorted(NEON_COVERAGE_AT.items(), key=lambda item: item[1])
+    script = parity.parity_script(clip_frames, mode)
+    start = next(value for kind, value in script if kind == "input").timestamp_us
+    out: list = []
+    for kind, value in script:
+        if kind == "input":
+            while pending and (value.timestamp_us - start) / 1e6 >= pending[0][1]:
+                out.append(edits[pending.pop(0)[0]])
+        out.append((kind, value))
+    if pending:
+        raise ValueError(f"the take is too short for the coverage edits at {[at for _n, at in pending]} s")
+    return out
+
+
+#: Runs of a mode that change its script, not its Settings (a run name of their own, never ``parity_script``: it is
+#: hashed into every P reference's key): run key -> (clip frames, mode, settings) -> script. Their Settings are the
+#: base run's (variant a).
+SCRIPTED_RUNS: dict[str, dict[str, Callable[..., list]]] = {"shockwave_grid": {":coverage": neon_coverage_script}}
+
+
 def _neon_setting(kind: str, value):
     """A held block value in the route's settings form (``shockwave_grid_values._plain``): numbers by the member's type,
     an array (std140 bytes or flat) as its flat numbers."""
@@ -1667,6 +1725,10 @@ def _open_cache(cache: str, mode: str, clip: Any, settings: dict, seconds: float
     made_of = {"format": L_CACHE_FORMAT, "clip_digest": python_references.clip_digest(clip.frames),
                "settings": rs.digest(json.dumps(settings, sort_keys=True, default=str)),
                "seconds": float(seconds), "switch_input": int(switch_input)}
+    scripted = SCRIPTED_RUNS.get(mode, {}).get(run)
+    if scripted is not None:
+        # A scripted run's edits are its inputs too: the script's code and data (``_module_closure``).
+        made_of["script"] = rs.digest(*(part for pair in _module_closure([scripted]) for part in pair))
     document, stale = None, None
     if file.is_file():
         document = rs.load(file)
@@ -2282,7 +2344,18 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
 
         core = load(Path(module_dir))
     clip = evidence.load_recording(recording, seconds) if recording else evidence.shipped_clip(seconds)
-    script = parity.parity_script(clip.frames, mode)
+    scripted = SCRIPTED_RUNS.get(mode, {}).get(run_key) if run_key is not None else None
+    if run_key is None or scripted is not None:
+        settings = parity.section_settings(mode, variant if run_key is None else "a")
+    else:
+        from tools import conventions_identity
+
+        runs = dict(conventions_identity.mode_runs(mode, True))
+        if run_key not in runs:
+            raise ValueError(f"{mode} has the runs {sorted(runs) + sorted(SCRIPTED_RUNS.get(mode, {}))}, "
+                             f"not {run_key!r}")
+        settings = runs[run_key]
+    script = scripted(clip.frames, mode, settings) if scripted is not None else parity.parity_script(clip.frames, mode)
     keep = None
     if window is not None:
         start, end = (int(v) for v in window)
@@ -2300,15 +2373,6 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         (out / PROGRESS_NAME).write_text("", encoding="utf-8")
     if native_only and core is None:
         raise ValueError("a native-only run digests the module's packed blocks: it needs the native module")
-    if run_key is None:
-        settings = parity.section_settings(mode, variant)
-    else:
-        from tools import conventions_identity
-
-        runs = dict(conventions_identity.mode_runs(mode, True))
-        if run_key not in runs:
-            raise ValueError(f"{mode} has the runs {sorted(runs)}, not {run_key!r}")
-        settings = runs[run_key]
     cached = None
     if cache is not None:
         if cache not in CACHE_MODES:
@@ -2585,7 +2649,8 @@ def main(argv=None) -> int:
     parser.add_argument("--variant", default="a", choices=("a", "b"))
     parser.add_argument("--run", default=None,
                         help="one run of the mode's widened set instead of --variant: its key suffix in "
-                             "tools/conventions_identity.mode_runs(mode, offers=True), e.g. ':osc_display=0'")
+                             "tools/conventions_identity.mode_runs(mode, offers=True), e.g. ':osc_display=0', or a "
+                             "scripted run of SCRIPTED_RUNS (live edits on the base Settings), e.g. ':coverage'")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--module-dir", type=Path, default=Path("release/native_module"))
     parser.add_argument("--no-blocks", action="store_true", help="skip the block level (no native module needed)")
