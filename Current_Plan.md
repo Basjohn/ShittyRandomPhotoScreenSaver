@@ -1886,8 +1886,8 @@ the feature (D3D11 is not stated).
     idle row 90.4 fps, swap 11.08, late 0.1. Its only hitches are the two driven orbit and reset saves (the orbit-save
     residual, being fixed at its owner). Named liberties: 1-level face banding; edge ties one row off at the turn and tilt
     extremes; Neon's turned glow speckle. R-269 (the oriented scene card's item map, which also hid Neon's terrain when
-    turned) fixed in the core with this merge. Checkpoint audit 14: safe after F1 (fixed with F2, `6596e08e2`); its F3 is
-    this merge's build.
+    turned) fixed in the core with this merge. Checkpoint audit 14: safe after F1 (fixed with F2, `6596e08e2`); its F3 (the
+    build) done: GitHub build of `37576609` on main, a 30 s Vulkan smoke on it draws natively (2121 draws).
     - [ ] Vulkan full-resolution stills of Extruded Spectrum and Neon Lake at the first Display 1 session.
   - [ ] **Sphere's port** (Opus Medium successor on Extruded Spectrum's pattern, own worktree; ABI 50 reserved only if the
     C++ grows). Reuse what Extruded Spectrum built: the wallpaper binding in `native_record_identity`, `GENERIC_MODE_HELD`,
