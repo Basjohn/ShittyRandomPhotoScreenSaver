@@ -329,8 +329,12 @@ def _shaft(parameters, terms: dict, geometry: dict) -> dict[str, Any]:
     place in the scene's uv (``rays_u_light``: the item point through the frame's matrix into the content's pixels,
     over the scene target's bucketed allocation, as ``SceneTarget._apply_shafts``; the content at its bottom rows,
     the uv's rows top-down) and
-    its colour times strength (the composite's ``u_shaft_colour``; zero while off, so a level left from an earlier
-    frame adds nothing)."""
+    its colour times strength (the composite's ``u_shaft_colour``; zero while off). While off the rays' passes draw
+    nothing, but each still opens its run, and a target's first run of every record clears it (``ModeContent::recordPasses``
+    in ``native/core/src/mode_content.cpp``: the clear draw on Vulkan, the pass's clear on OpenGL; ``drawPass`` alone
+    honours ``when``), so the composite
+    reads a zeroed ``shafts_a``, never memory nothing wrote, even on a level made this record (checkpoint audit 13 F1,
+    29 Nov: no NaN × 0)."""
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
     light = ng._shaft_light(parameters, terms["view"], terms["body"][0]) if ng._rays_admitted(parameters) else None
