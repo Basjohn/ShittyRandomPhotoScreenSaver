@@ -1,0 +1,1208 @@
+{
+  "apis": [
+    "opengl",
+    "vulkan"
+  ],
+  "rounds": [
+    "pixels"
+  ],
+  "environment": {
+    "recorded": {
+      "VK_ADD_LAYER_PATH": "D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted"
+    },
+    "contaminating_set": [],
+    "allowed_set_by_argument": [
+      "VK_ADD_LAYER_PATH"
+    ],
+    "clean": true
+  },
+  "control": null,
+  "control_breaks": null,
+  "require_validation": true,
+  "vulkan_against_opengl": {
+    "pass": true,
+    "compared": 176,
+    "differing": 176,
+    "missing": 0,
+    "max_level": 1,
+    "tolerance": {
+      "pass": true,
+      "frames": 176,
+      "frames_failed": 0,
+      "max_level": 1,
+      "masked_differing_worst_frame": 2303,
+      "mask_pixels_largest_frame": 264600,
+      "scatter_worst_frame": 8308,
+      "scatter_group_worst_frame": 0,
+      "scatter_window_worst_frame": 0,
+      "ties_worst_frame": 0,
+      "flips_worst_frame": 0,
+      "mean_abs_worst_frame": 0.014078798185941044,
+      "mean_signed_worst_frame": 0.013942743764172335,
+      "tie_share_worst_frame": 0.0,
+      "flip_share_worst_frame": 0.0,
+      "first_reasons": []
+    },
+    "bound": {
+      "name": "waveform ribbon, Vulkan against OpenGL (rule b, statistical)",
+      "masked_level": 1,
+      "scatter_pixels": 1000000000,
+      "tie_pixels": 1000000000,
+      "tie_level": 2,
+      "flip_pixels": 1000000000,
+      "edge_contrast": 32,
+      "statistics": {
+        "mean_abs": 0.16,
+        "mean_signed": 0.1,
+        "tie_share": 0.03,
+        "flip_share": 0.006
+      }
+    }
+  },
+  "verdicts": {
+    "opengl": {
+      "pass": false,
+      "failed": [
+        "opengl pixels: rule_a_within_the_composite_tolerance_dpr1.0, rule_a_within_the_composite_tolerance_dpr1.5"
+      ]
+    },
+    "vulkan": {
+      "pass": true,
+      "failed": []
+    }
+  },
+  "results": {
+    "opengl": {
+      "api": "opengl",
+      "rounds": [
+        "pixels"
+      ],
+      "module_loaded": true,
+      "instance_created": false,
+      "control": null,
+      "runtime": {
+        "module": "_srpss_native_core",
+        "version": "0.1.0",
+        "abi": 51,
+        "qt_compiled": "6.12.0",
+        "qt_runtime": "6.12.0",
+        "msc_full_ver": 194435230,
+        "py_limited_api": 50987008,
+        "with_quick": true,
+        "module_path": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\release\\native_module\\_srpss_native_core.pyd",
+        "loaded_modules": {
+          "Qt6Core.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Core.dll",
+          "Qt6Gui.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Gui.dll",
+          "Qt6Qml.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Qml.dll",
+          "Qt6Quick.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Quick.dll",
+          "msvcp140.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\shiboken6\\MSVCP140.dll",
+          "msvcp140_1.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\MSVCP140_1.dll",
+          "msvcp140_2.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\MSVCP140_2.dll",
+          "vcruntime140.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\VCRUNTIME140.dll",
+          "vcruntime140_1.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\VCRUNTIME140_1.dll",
+          "python3.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\python3.DLL",
+          "vulkan-1.dll": null
+        }
+      },
+      "captured": {
+        "frames": 3256,
+        "samples": 88
+      },
+      "pixels": {
+        "pass": false,
+        "checks": {
+          "samples_compared_dpr1.0": true,
+          "samples_compared_dpr1.5": true,
+          "rule_a_within_the_composite_tolerance_dpr1.0": false,
+          "rule_a_within_the_composite_tolerance_dpr1.5": false
+        },
+        "by_dpr": {
+          "1.0": {
+            "compared": 88,
+            "differing": 88,
+            "max_level": 60,
+            "worst": {
+              "index": 752,
+              "key": "waveform_ribbon:waveform_ribbon_reaction_mode=0",
+              "frame": 160,
+              "level": 60,
+              "pixels": 20662
+            },
+            "gpu": {
+              "surface_passes": 87,
+              "median_ms": 1.5053,
+              "p90_ms": 1.9958
+            },
+            "rule_a": {
+              "bound": {
+                "name": "composite (rule a, waveform_ribbon, statistical)",
+                "masked_level": 1,
+                "scatter_pixels": 1000000000,
+                "tie_pixels": 1000000000,
+                "tie_level": 3,
+                "flip_pixels": 1000000000,
+                "edge_contrast": 32,
+                "scatter_cluster_pixels": 1000000000,
+                "scatter_window_pixels": 1000000000,
+                "scatter_window": 16,
+                "statistics": {
+                  "mean_abs": 0.063,
+                  "mean_signed": 0.062,
+                  "tie_share": 0.0052,
+                  "flip_share": 0.006
+                }
+              },
+              "pass": false,
+              "frames": 88,
+              "frames_failed": 63,
+              "max_level": 60,
+              "masked_differing_worst_frame": 16510,
+              "mask_pixels_largest_frame": 117600,
+              "scatter_worst_frame": 24464,
+              "scatter_group_worst_frame": 13669,
+              "scatter_window_worst_frame": 256,
+              "ties_worst_frame": 5565,
+              "flips_worst_frame": 1108,
+              "mean_abs_worst_frame": 0.20415532879818593,
+              "mean_signed_worst_frame": 0.09118197278911565,
+              "tie_share_worst_frame": 0.04732142857142857,
+              "flip_share_worst_frame": 0.009421768707482993,
+              "first_reasons": [
+                "mean difference 0.0666 levels (at most 0.063)",
+                "0.566% of pixels 2 to 3 levels off (at most 0.520%)",
+                "mean difference 0.0838 levels (at most 0.063)",
+                "1.141% of pixels 2 to 3 levels off (at most 0.520%)",
+                "mean difference 0.0869 levels (at most 0.063)",
+                "0.816% of pixels 2 to 3 levels off (at most 0.520%)"
+              ],
+              "edge_pixels_worst_frame": 5565
+            }
+          },
+          "1.5": {
+            "compared": 88,
+            "differing": 88,
+            "max_level": 42,
+            "worst": {
+              "index": 752,
+              "key": "waveform_ribbon:waveform_ribbon_reaction_mode=0",
+              "frame": 160,
+              "level": 42,
+              "pixels": 32196
+            },
+            "gpu": {
+              "surface_passes": 88,
+              "median_ms": 1.8565,
+              "p90_ms": 2.0029
+            },
+            "rule_a": {
+              "bound": {
+                "name": "composite (rule a, waveform_ribbon, statistical)",
+                "masked_level": 1,
+                "scatter_pixels": 1000000000,
+                "tie_pixels": 1000000000,
+                "tie_level": 3,
+                "flip_pixels": 1000000000,
+                "edge_contrast": 32,
+                "scatter_cluster_pixels": 1000000000,
+                "scatter_window_pixels": 1000000000,
+                "scatter_window": 16,
+                "statistics": {
+                  "mean_abs": 0.063,
+                  "mean_signed": 0.062,
+                  "tie_share": 0.0052,
+                  "flip_share": 0.006
+                }
+              },
+              "pass": false,
+              "frames": 88,
+              "frames_failed": 41,
+              "max_level": 42,
+              "masked_differing_worst_frame": 23199,
+              "mask_pixels_largest_frame": 264600,
+              "scatter_worst_frame": 31722,
+              "scatter_group_worst_frame": 11914,
+              "scatter_window_worst_frame": 256,
+              "ties_worst_frame": 6237,
+              "flips_worst_frame": 1278,
+              "mean_abs_worst_frame": 0.09769085411942555,
+              "mean_signed_worst_frame": 0.07144116906021668,
+              "tie_share_worst_frame": 0.023571428571428573,
+              "flip_share_worst_frame": 0.004829931972789116,
+              "first_reasons": [
+                "mean difference 0.0656 levels (at most 0.063)",
+                "1.203% of pixels 2 to 3 levels off (at most 0.520%)",
+                "0.889% of pixels 2 to 3 levels off (at most 0.520%)",
+                "mean difference 0.0939 levels (at most 0.063)",
+                "2.168% of pixels 2 to 3 levels off (at most 0.520%)"
+              ],
+              "edge_pixels_worst_frame": 6237
+            }
+          }
+        }
+      },
+      "host_close": {
+        "core_wrappers_live_after_invalidation": 0,
+        "device_teardown": [],
+        "state": {
+          "attached": false,
+          "attachments": 1,
+          "backend": "OpenGL",
+          "close": {
+            "core_wrappers_live_after_invalidation": 0,
+            "device_teardown": [],
+            "steps": [
+              "driver released and scene graph invalidated on the render thread",
+              "render thread quit",
+              "render control deleted (Qt's QRhi)",
+              "window deleted"
+            ]
+          },
+          "closed": true,
+          "core_wrappers_live": 0,
+          "device": {},
+          "device_alive": false,
+          "device_losses": [],
+          "device_lost_marked": false,
+          "device_name": "NVIDIA Corporation NVIDIA GeForce RTX 4090/PCIe/SSE2 4.6.0 NVIDIA 621.01",
+          "dpr": 1.5,
+          "driver": null,
+          "effective_dpr": 0,
+          "frames": 182,
+          "graphics_api": "opengl",
+          "gui_thread": "39328",
+          "has_content": false,
+          "host_gui_thread": "39328",
+          "initialized": true,
+          "kind": "hidden",
+          "logical_size": [
+            1936,
+            1096
+          ],
+          "loss_forced_pending": false,
+          "lost_device_alive": false,
+          "previous_driver": {
+            "backdrop_builds": 0,
+            "detach_requested": true,
+            "disconnected": true,
+            "edge_thread": "14944",
+            "edges": 182,
+            "edges_after_detach": 0,
+            "edges_on_gui_thread": 0,
+            "edges_with_python_thread_state": 0,
+            "edges_without_command_buffer": 0,
+            "error": "",
+            "frames_recorded": 176,
+            "gpu_samples_appended": 176,
+            "gpu_samples_dropped": 0,
+            "gpu_timer": null,
+            "gpu_timer_config": {
+              "enabled": false,
+              "keep_when_off": false,
+              "wait_for_results": false
+            },
+            "gpu_timer_edges": 182,
+            "gpu_timer_last": {
+              "abandoned_slots": 0,
+              "backend": "OpenGL",
+              "blocking_reads": 0,
+              "config": {
+                "enabled": true,
+                "keep_when_off": false,
+                "wait_for_results": false
+              },
+              "created": true,
+              "deferred_releases": 0,
+              "error": "",
+              "frame_figures": 0,
+              "frames": 91,
+              "frames_in_flight": 1,
+              "latency_histogram": [
+                88,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "latency_max": 1,
+              "latency_min": 1,
+              "max_scopes": 256,
+              "not_ready_reads": 0,
+              "over_capacity": 0,
+              "per_pass": "opengl GL_TIME_ELAPSED",
+              "queries": 0,
+              "query_pools": 0,
+              "release_waits": 0,
+              "resolve_ns_max": 12100,
+              "resolve_ns_total": 599600,
+              "results": 88,
+              "ring_frames": 8,
+              "slot_busy_frames": 0,
+              "stopped": true,
+              "timed_passes": 88,
+              "timestamp_period_ns": 1,
+              "timestamp_valid_bits": 64
+            },
+            "live_resources_before_release": 0,
+            "load": null,
+            "load_live_resources": 0,
+            "load_passes_recorded": 0,
+            "no_frame_finishes": 0,
+            "passes_recorded": 0,
+            "probe": null,
+            "probe_live_resources": 0,
+            "raw_vulkan_released": 0,
+            "readbacks_started": 0,
+            "release_reason": "hidden host closed",
+            "release_thread": "14944",
+            "released": true,
+            "released_on_gui_thread": false,
+            "retired_outputs_released": 0,
+            "surface_passes_recorded": 176,
+            "window_backdrops": 0,
+            "window_edges": 182,
+            "window_retire_frame_requests": 0,
+            "window_retiring": false,
+            "window_surfaces": 0
+          },
+          "qrhi_timestamps": false,
+          "quick_readbacks": 176,
+          "quick_target_prime": "not Vulkan",
+          "render_thread": "14944",
+          "replacement_pending": false,
+          "size": [
+            2904,
+            1644
+          ],
+          "threaded": false,
+          "vulkan_live_devices": 0
+        },
+        "steps": [
+          "driver released and scene graph invalidated on the render thread",
+          "render thread quit",
+          "render control deleted (Qt's QRhi)",
+          "window deleted"
+        ]
+      },
+      "live_hosts_at_end": 0,
+      "composites_at_end": {
+        "backdrop_builds": 0,
+        "backdrop_handles": 0,
+        "backdrop_items": 0,
+        "backdrop_pyramids": 0,
+        "backdrop_resources": 0,
+        "check_readback_bytes": 0,
+        "check_readbacks": 0,
+        "check_reports": 0,
+        "compute_buffer_bytes": 0,
+        "compute_buffers": 0,
+        "compute_clears": 0,
+        "compute_copies": 0,
+        "compute_dispatches": 1152,
+        "compute_geometry_holds": 0,
+        "compute_image_bytes": 0,
+        "compute_image_zero_uploads": 58,
+        "compute_images": 0,
+        "compute_objects_created": 58,
+        "compute_passes": 1152,
+        "compute_readbacks": 0,
+        "compute_skipped": 0,
+        "compute_states_lost": 0,
+        "geometry_arenas": 0,
+        "geometry_failed": 0,
+        "geometry_reads_found": 0,
+        "geometry_reads_torn": 0,
+        "geometry_released": 0,
+        "geometry_resident": 0,
+        "geometry_uploads": 0,
+        "geometry_waits": 0,
+        "handles": 0,
+        "items": 0,
+        "mesh_buffers_arena_bytes": 0,
+        "mesh_buffers_arena_writes": 176,
+        "mesh_buffers_arenas": 0,
+        "mesh_buffers_batched_indirect": 0,
+        "mesh_buffers_batched_loop": 0,
+        "mesh_buffers_buffers_created": 14,
+        "mesh_buffers_draws_refused": 0,
+        "mesh_buffers_indirect_draws": 0,
+        "mesh_buffers_mesh_bytes": 0,
+        "mesh_buffers_mesh_image_bytes": 0,
+        "mesh_buffers_mesh_images": 0,
+        "mesh_buffers_mesh_uploads": 4,
+        "mesh_buffers_meshes": 0,
+        "mesh_buffers_record_ns": 124839800,
+        "mesh_buffers_records_timed": 176,
+        "mesh_buffers_stream_bytes": 0,
+        "mesh_buffers_stream_bytes_written": 60609216,
+        "mesh_buffers_stream_write_ns": 5790100,
+        "mesh_buffers_stream_writes": 632,
+        "mesh_buffers_streams": 0,
+        "mode_entries_skipped": 0,
+        "mode_resources": 0,
+        "mode_scene_draw_clears": 352,
+        "mode_scene_pass_clears": 352,
+        "mode_sources": 0,
+        "mode_surface_draw_clears": 0,
+        "mode_surface_pass_clears": 176,
+        "mode_texture_bytes": 0,
+        "mode_texture_chains": 6,
+        "mode_texture_image_bytes": 0,
+        "mode_texture_images": 0,
+        "mode_texture_uploads": 6,
+        "mode_textures": 0,
+        "scene_cube_face_runs": 0,
+        "scene_cube_level_copies": 0,
+        "scene_cube_prefilters": 0,
+        "scene_target_allocations": 8,
+        "scene_target_bytes": 0,
+        "scene_target_depth_primes": 0,
+        "scene_target_mips": 176,
+        "scene_target_nearest_resolves": 0,
+        "scene_target_readbacks": 0,
+        "scene_target_resolve_primes": 0,
+        "scene_target_steps": 26,
+        "scene_target_textures": 0,
+        "scene_targets": 0,
+        "spectrum_resources": 0,
+        "spectrum_sources": 0,
+        "stage_bloom_chains": 0,
+        "stage_bloom_records": 176,
+        "stage_build_failures": 0,
+        "stage_bytes": 0,
+        "stage_defocus_external_passes": 0,
+        "stage_defocus_flushes": 0,
+        "stage_defocus_records": 0,
+        "stage_defocus_steps": 0,
+        "stage_defocus_time_skipped": 0,
+        "stage_defocus_timed": 0,
+        "stage_defocus_untracked_passes": 0,
+        "stage_environment_copies": 0,
+        "stage_environments": 0,
+        "stage_fallbacks": 0,
+        "stage_gather_gpu_ns": 0,
+        "stage_generated_mips": 0,
+        "stage_left_behind": 0,
+        "stage_objects_created": 46,
+        "stage_pipelines": 0,
+        "stage_rebind_failures": 0,
+        "stage_record_ns": 124846400,
+        "stage_records_timed": 176,
+        "stage_sprites_gpu_ns": 0,
+        "stage_textures": 0,
+        "stage_transparency_resolves": 176,
+        "surface_resources": 0,
+        "surfaces": 0
+      },
+      "readers_at_end": {
+        "closing": 0,
+        "handles": 0,
+        "readers": 0,
+        "state_json_off_gui_thread": 2,
+        "views": 0
+      },
+      "exit_code": 0,
+      "seconds": 170.0
+    },
+    "vulkan": {
+      "api": "vulkan",
+      "rounds": [
+        "pixels"
+      ],
+      "module_loaded": true,
+      "instance_created": true,
+      "control": null,
+      "runtime": {
+        "module": "_srpss_native_core",
+        "version": "0.1.0",
+        "abi": 51,
+        "qt_compiled": "6.12.0",
+        "qt_runtime": "6.12.0",
+        "msc_full_ver": 194435230,
+        "py_limited_api": 50987008,
+        "with_quick": true,
+        "module_path": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\release\\native_module\\_srpss_native_core.pyd",
+        "loaded_modules": {
+          "Qt6Core.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Core.dll",
+          "Qt6Gui.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Gui.dll",
+          "Qt6Qml.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Qml.dll",
+          "Qt6Quick.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Quick.dll",
+          "msvcp140.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\shiboken6\\MSVCP140.dll",
+          "msvcp140_1.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\MSVCP140_1.dll",
+          "msvcp140_2.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\MSVCP140_2.dll",
+          "vcruntime140.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\VCRUNTIME140.dll",
+          "vcruntime140_1.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\VCRUNTIME140_1.dll",
+          "python3.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\python3.DLL",
+          "vulkan-1.dll": null
+        }
+      },
+      "instance": {
+        "instance": {
+          "adopted": {
+            "api_version": "1.2",
+            "layers": [
+              "VK_LAYER_KHRONOS_validation"
+            ],
+            "same_vk_instance": true
+          },
+          "api_version": "1.2",
+          "extensions": [
+            "VK_KHR_surface",
+            "VK_KHR_win32_surface",
+            "VK_KHR_get_physical_device_properties2",
+            "VK_EXT_swapchain_colorspace",
+            "VK_EXT_debug_utils",
+            "VK_EXT_validation_features"
+          ],
+          "extensions_missing": [],
+          "layers": [
+            "VK_LAYER_KHRONOS_validation"
+          ],
+          "messenger": true,
+          "synchronisation_shader_accesses": false,
+          "synchronisation_shader_accesses_note": "not requested",
+          "synchronisation_validation": true,
+          "validation": "enabled with synchronisation validation",
+          "validation_layer_loaded": true
+        },
+        "ok": true,
+        "validation_layer_loaded": true
+      },
+      "pixels": {
+        "pass": true,
+        "checks": {
+          "samples_compared_dpr1.0": true,
+          "samples_compared_dpr1.5": true
+        },
+        "by_dpr": {
+          "1.0": {
+            "compared": 88,
+            "differing": 88,
+            "max_level": 60,
+            "worst": {
+              "index": 752,
+              "key": "waveform_ribbon:waveform_ribbon_reaction_mode=0",
+              "frame": 160,
+              "level": 60,
+              "pixels": 21149
+            },
+            "gpu": {
+              "surface_passes": 88,
+              "median_ms": 1.3566,
+              "p90_ms": 1.4015
+            },
+            "rule_a": {
+              "bound": {
+                "name": "composite (rule a, waveform_ribbon, statistical)",
+                "masked_level": 1,
+                "scatter_pixels": 1000000000,
+                "tie_pixels": 1000000000,
+                "tie_level": 3,
+                "flip_pixels": 1000000000,
+                "edge_contrast": 32,
+                "scatter_cluster_pixels": 1000000000,
+                "scatter_window_pixels": 1000000000,
+                "scatter_window": 16,
+                "statistics": {
+                  "mean_abs": 0.063,
+                  "mean_signed": 0.062,
+                  "tie_share": 0.0052,
+                  "flip_share": 0.006
+                }
+              },
+              "pass": false,
+              "frames": 88,
+              "frames_failed": 68,
+              "max_level": 60,
+              "masked_differing_worst_frame": 16719,
+              "mask_pixels_largest_frame": 117600,
+              "scatter_worst_frame": 25675,
+              "scatter_group_worst_frame": 13654,
+              "scatter_window_worst_frame": 256,
+              "ties_worst_frame": 5580,
+              "flips_worst_frame": 1108,
+              "mean_abs_worst_frame": 0.20785147392290249,
+              "mean_signed_worst_frame": 0.09172052154195011,
+              "tie_share_worst_frame": 0.047448979591836735,
+              "flip_share_worst_frame": 0.009421768707482993,
+              "first_reasons": [
+                "mean difference 0.0674 levels (at most 0.063)",
+                "0.565% of pixels 2 to 3 levels off (at most 0.520%)",
+                "mean difference 0.0858 levels (at most 0.063)",
+                "1.135% of pixels 2 to 3 levels off (at most 0.520%)",
+                "mean difference 0.0876 levels (at most 0.063)",
+                "0.816% of pixels 2 to 3 levels off (at most 0.520%)"
+              ],
+              "edge_pixels_worst_frame": 5580
+            }
+          },
+          "1.5": {
+            "compared": 88,
+            "differing": 88,
+            "max_level": 42,
+            "worst": {
+              "index": 752,
+              "key": "waveform_ribbon:waveform_ribbon_reaction_mode=0",
+              "frame": 160,
+              "level": 42,
+              "pixels": 34494
+            },
+            "gpu": {
+              "surface_passes": 89,
+              "median_ms": 1.6002,
+              "p90_ms": 1.6341
+            },
+            "rule_a": {
+              "bound": {
+                "name": "composite (rule a, waveform_ribbon, statistical)",
+                "masked_level": 1,
+                "scatter_pixels": 1000000000,
+                "tie_pixels": 1000000000,
+                "tie_level": 3,
+                "flip_pixels": 1000000000,
+                "edge_contrast": 32,
+                "scatter_cluster_pixels": 1000000000,
+                "scatter_window_pixels": 1000000000,
+                "scatter_window": 16,
+                "statistics": {
+                  "mean_abs": 0.063,
+                  "mean_signed": 0.062,
+                  "tie_share": 0.0052,
+                  "flip_share": 0.006
+                }
+              },
+              "pass": false,
+              "frames": 88,
+              "frames_failed": 42,
+              "max_level": 42,
+              "masked_differing_worst_frame": 23791,
+              "mask_pixels_largest_frame": 264600,
+              "scatter_worst_frame": 32988,
+              "scatter_group_worst_frame": 12031,
+              "scatter_window_worst_frame": 256,
+              "ties_worst_frame": 6196,
+              "flips_worst_frame": 1279,
+              "mean_abs_worst_frame": 0.09896573444192491,
+              "mean_signed_worst_frame": 0.07157344419249181,
+              "tie_share_worst_frame": 0.023416477702191987,
+              "flip_share_worst_frame": 0.0048337112622826904,
+              "first_reasons": [
+                "mean difference 0.0675 levels (at most 0.063)",
+                "1.203% of pixels 2 to 3 levels off (at most 0.520%)",
+                "0.887% of pixels 2 to 3 levels off (at most 0.520%)",
+                "mean difference 0.0952 levels (at most 0.063)",
+                "2.170% of pixels 2 to 3 levels off (at most 0.520%)"
+              ],
+              "edge_pixels_worst_frame": 6196
+            }
+          }
+        }
+      },
+      "host_close": {
+        "core_wrappers_live_after_invalidation": 0,
+        "device_teardown": [
+          "job service stopped: {\"abandoned\":0,\"cancelled\":0,\"destroyed\":6,\"device_lost\":false,\"failed\":0,\"images_left\":0,\"pipeline_cache_load\":{\"bytes\":103693,\"file\":\"C:/Users/Basjohn/AppData/Local/python/cache/qtpipelinecache-x86_64-little_endian-llp64/srpss_core_vulkan\",\"qrhi_blob_loaded_bytes\":0,\"result\":\"rejected: abi\"},\"pipeline_cache_save\":{\"save\":\"nothing to save: the job QRhi built no pipeline\"},\"published\":6,\"queued_at_stop\":0,\"quiesce_ms\":7.6691,\"running_at_stop\":null,\"thread_started\":true,\"told_device_lost\":false,\"wakeups\":4}",
+          "vkDeviceWaitIdle: VK_SUCCESS",
+          "vkDestroyDevice",
+          "resetDeviceFunctions"
+        ],
+        "state": {
+          "attached": false,
+          "attachments": 1,
+          "backend": "Vulkan",
+          "close": {
+            "core_wrappers_live_after_invalidation": 0,
+            "device_teardown": [
+              "job service stopped: {\"abandoned\":0,\"cancelled\":0,\"destroyed\":6,\"device_lost\":false,\"failed\":0,\"images_left\":0,\"pipeline_cache_load\":{\"bytes\":103693,\"file\":\"C:/Users/Basjohn/AppData/Local/python/cache/qtpipelinecache-x86_64-little_endian-llp64/srpss_core_vulkan\",\"qrhi_blob_loaded_bytes\":0,\"result\":\"rejected: abi\"},\"pipeline_cache_save\":{\"save\":\"nothing to save: the job QRhi built no pipeline\"},\"published\":6,\"queued_at_stop\":0,\"quiesce_ms\":7.6691,\"running_at_stop\":null,\"thread_started\":true,\"told_device_lost\":false,\"wakeups\":4}",
+              "vkDeviceWaitIdle: VK_SUCCESS",
+              "vkDestroyDevice",
+              "resetDeviceFunctions"
+            ],
+            "steps": [
+              "driver released and scene graph invalidated on the render thread",
+              "render thread quit",
+              "render control deleted (Qt's QRhi)",
+              "window deleted",
+              "device destroyed"
+            ]
+          },
+          "closed": true,
+          "core_wrappers_live": 0,
+          "device": {
+            "device_fault": true,
+            "job_service": true,
+            "mesh_shader": {
+              "artificially_absent": false,
+              "available": true,
+              "device_api_1_2": true,
+              "draw_command_resolves": true,
+              "extension_advertised": true,
+              "extension_enabled": true,
+              "extension_supported": true,
+              "limits": {
+                "max_mesh_output_components": 128,
+                "max_mesh_output_layers": 2048,
+                "max_mesh_output_memory_size": 32768,
+                "max_mesh_output_primitives": 256,
+                "max_mesh_output_vertices": 256,
+                "max_mesh_shared_memory_size": 28672,
+                "max_mesh_work_group_count": [
+                  4194304,
+                  65535,
+                  65535
+                ],
+                "max_mesh_work_group_invocations": 128,
+                "max_mesh_work_group_size": [
+                  128,
+                  128,
+                  128
+                ],
+                "max_mesh_work_group_total_count": 4194304,
+                "max_preferred_mesh_work_group_invocations": 32,
+                "max_preferred_task_work_group_invocations": 32,
+                "max_task_payload_size": 16384,
+                "max_task_work_group_count": [
+                  4194304,
+                  65535,
+                  65535
+                ],
+                "max_task_work_group_invocations": 128,
+                "max_task_work_group_size": [
+                  128,
+                  128,
+                  128
+                ],
+                "max_task_work_group_total_count": 4194304,
+                "prefers_local_invocation_primitive_output": false,
+                "prefers_local_invocation_vertex_output": false
+              },
+              "mesh_shader_enabled": true,
+              "mesh_shader_queries_supported": true,
+              "mesh_shader_supported": true,
+              "multiview_mesh_shader_supported": true,
+              "primitive_fragment_shading_rate_mesh_shader_supported": true,
+              "task_shader_enabled": true,
+              "task_shader_supported": true,
+              "why_unavailable": ""
+            },
+            "name": "NVIDIA GeForce RTX 4090",
+            "queue_family": 0,
+            "queues": 2,
+            "vk_device": "2586473857232"
+          },
+          "device_alive": false,
+          "device_losses": [],
+          "device_lost_marked": false,
+          "device_name": "NVIDIA GeForce RTX 4090",
+          "dpr": 1.5,
+          "driver": null,
+          "effective_dpr": 0,
+          "frames": 184,
+          "graphics_api": "vulkan",
+          "gui_thread": "16204",
+          "has_content": false,
+          "host_gui_thread": "16204",
+          "initialized": true,
+          "kind": "hidden",
+          "logical_size": [
+            1936,
+            1096
+          ],
+          "loss_forced_pending": false,
+          "lost_device_alive": false,
+          "previous_driver": {
+            "backdrop_builds": 0,
+            "detach_requested": true,
+            "disconnected": true,
+            "edge_thread": "30736",
+            "edges": 184,
+            "edges_after_detach": 0,
+            "edges_on_gui_thread": 0,
+            "edges_with_python_thread_state": 0,
+            "edges_without_command_buffer": 0,
+            "error": "",
+            "frames_recorded": 178,
+            "gpu_samples_appended": 178,
+            "gpu_samples_dropped": 0,
+            "gpu_timer": null,
+            "gpu_timer_config": {
+              "enabled": false,
+              "keep_when_off": false,
+              "wait_for_results": false
+            },
+            "gpu_timer_edges": 184,
+            "gpu_timer_last": {
+              "abandoned_slots": 0,
+              "backend": "Vulkan",
+              "blocking_reads": 0,
+              "config": {
+                "enabled": true,
+                "keep_when_off": false,
+                "wait_for_results": false
+              },
+              "created": true,
+              "deferred_releases": 0,
+              "error": "",
+              "frame_figures": 0,
+              "frames": 92,
+              "frames_in_flight": 2,
+              "latency_histogram": [
+                89,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "latency_max": 1,
+              "latency_min": 1,
+              "max_scopes": 256,
+              "not_ready_reads": 0,
+              "over_capacity": 0,
+              "per_pass": "vulkan timestamps",
+              "queries": 0,
+              "query_pools": 0,
+              "release_waits": 0,
+              "resolve_ns_max": 23400,
+              "resolve_ns_total": 948900,
+              "results": 89,
+              "ring_frames": 8,
+              "slot_busy_frames": 0,
+              "stopped": true,
+              "timed_passes": 89,
+              "timestamp_period_ns": 1,
+              "timestamp_valid_bits": 64
+            },
+            "live_resources_before_release": 0,
+            "load": null,
+            "load_live_resources": 0,
+            "load_passes_recorded": 0,
+            "no_frame_finishes": 0,
+            "passes_recorded": 0,
+            "probe": null,
+            "probe_live_resources": 0,
+            "raw_vulkan_released": 1,
+            "readbacks_started": 0,
+            "release_reason": "hidden host closed",
+            "release_thread": "30736",
+            "released": true,
+            "released_on_gui_thread": false,
+            "retired_outputs_released": 6,
+            "surface_passes_recorded": 178,
+            "window_backdrops": 0,
+            "window_edges": 184,
+            "window_retire_frame_requests": 8,
+            "window_retiring": false,
+            "window_surfaces": 0
+          },
+          "qrhi_timestamps": false,
+          "quick_readbacks": 176,
+          "quick_target_prime": "primed from layout 8",
+          "render_thread": "30736",
+          "replacement_pending": false,
+          "size": [
+            2904,
+            1644
+          ],
+          "threaded": false,
+          "vulkan_live_devices": 0
+        },
+        "steps": [
+          "driver released and scene graph invalidated on the render thread",
+          "render thread quit",
+          "render control deleted (Qt's QRhi)",
+          "window deleted",
+          "device destroyed"
+        ]
+      },
+      "live_hosts_at_end": 0,
+      "composites_at_end": {
+        "backdrop_builds": 0,
+        "backdrop_handles": 0,
+        "backdrop_items": 0,
+        "backdrop_pyramids": 0,
+        "backdrop_resources": 0,
+        "check_readback_bytes": 0,
+        "check_readbacks": 0,
+        "check_reports": 0,
+        "compute_buffer_bytes": 0,
+        "compute_buffers": 0,
+        "compute_clears": 0,
+        "compute_copies": 0,
+        "compute_dispatches": 1152,
+        "compute_geometry_holds": 0,
+        "compute_image_bytes": 0,
+        "compute_image_zero_uploads": 58,
+        "compute_images": 0,
+        "compute_objects_created": 58,
+        "compute_passes": 1152,
+        "compute_readbacks": 0,
+        "compute_skipped": 0,
+        "compute_states_lost": 0,
+        "geometry_arenas": 0,
+        "geometry_failed": 0,
+        "geometry_reads_found": 0,
+        "geometry_reads_torn": 0,
+        "geometry_released": 0,
+        "geometry_resident": 0,
+        "geometry_uploads": 0,
+        "geometry_waits": 0,
+        "handles": 0,
+        "items": 0,
+        "mesh_buffers_arena_bytes": 0,
+        "mesh_buffers_arena_writes": 176,
+        "mesh_buffers_arenas": 0,
+        "mesh_buffers_batched_indirect": 0,
+        "mesh_buffers_batched_loop": 0,
+        "mesh_buffers_buffers_created": 24,
+        "mesh_buffers_draws_refused": 0,
+        "mesh_buffers_indirect_draws": 0,
+        "mesh_buffers_mesh_bytes": 0,
+        "mesh_buffers_mesh_image_bytes": 0,
+        "mesh_buffers_mesh_images": 0,
+        "mesh_buffers_mesh_uploads": 4,
+        "mesh_buffers_meshes": 0,
+        "mesh_buffers_record_ns": 2924525600,
+        "mesh_buffers_records_timed": 176,
+        "mesh_buffers_stream_bytes": 0,
+        "mesh_buffers_stream_bytes_written": 60609216,
+        "mesh_buffers_stream_write_ns": 6223100,
+        "mesh_buffers_stream_writes": 632,
+        "mesh_buffers_streams": 0,
+        "mode_entries_skipped": 0,
+        "mode_resources": 0,
+        "mode_scene_draw_clears": 704,
+        "mode_scene_pass_clears": 0,
+        "mode_sources": 0,
+        "mode_surface_draw_clears": 178,
+        "mode_surface_pass_clears": 0,
+        "mode_texture_bytes": 0,
+        "mode_texture_chains": 6,
+        "mode_texture_image_bytes": 0,
+        "mode_texture_images": 0,
+        "mode_texture_uploads": 6,
+        "mode_textures": 0,
+        "scene_cube_face_runs": 0,
+        "scene_cube_level_copies": 0,
+        "scene_cube_prefilters": 0,
+        "scene_target_allocations": 8,
+        "scene_target_bytes": 0,
+        "scene_target_depth_primes": 4,
+        "scene_target_mips": 176,
+        "scene_target_nearest_resolves": 0,
+        "scene_target_readbacks": 0,
+        "scene_target_resolve_primes": 1056,
+        "scene_target_steps": 26,
+        "scene_target_textures": 0,
+        "scene_targets": 0,
+        "spectrum_resources": 0,
+        "spectrum_sources": 0,
+        "stage_bloom_chains": 0,
+        "stage_bloom_records": 176,
+        "stage_build_failures": 0,
+        "stage_bytes": 0,
+        "stage_defocus_external_passes": 0,
+        "stage_defocus_flushes": 0,
+        "stage_defocus_records": 0,
+        "stage_defocus_steps": 0,
+        "stage_defocus_time_skipped": 0,
+        "stage_defocus_timed": 0,
+        "stage_defocus_untracked_passes": 0,
+        "stage_environment_copies": 0,
+        "stage_environments": 0,
+        "stage_fallbacks": 0,
+        "stage_gather_gpu_ns": 0,
+        "stage_generated_mips": 0,
+        "stage_left_behind": 0,
+        "stage_objects_created": 46,
+        "stage_pipelines": 0,
+        "stage_rebind_failures": 0,
+        "stage_record_ns": 2924537000,
+        "stage_records_timed": 176,
+        "stage_sprites_gpu_ns": 0,
+        "stage_textures": 0,
+        "stage_transparency_resolves": 176,
+        "surface_resources": 0,
+        "surfaces": 0
+      },
+      "readers_at_end": {
+        "closing": 0,
+        "handles": 0,
+        "readers": 0,
+        "state_json_off_gui_thread": 2,
+        "views": 0
+      },
+      "instance_teardown": {
+        "ok": true,
+        "steps": [
+          "adopting QVulkanInstance destroyed",
+          "vkDestroyDebugUtilsMessengerEXT",
+          "vkDestroyInstance"
+        ]
+      },
+      "validation": {
+        "layer_loaded": true,
+        "per_phase": {
+          "create": {
+            "errors": 1,
+            "info": 121,
+            "qt_known_false_positives": 0,
+            "warnings": 1
+          },
+          "instance teardown": {
+            "errors": 0,
+            "info": 0,
+            "qt_known_false_positives": 0,
+            "warnings": 0
+          },
+          "n51 close": {
+            "errors": 0,
+            "info": 0,
+            "qt_known_false_positives": 0,
+            "warnings": 0
+          },
+          "n51 pixels": {
+            "errors": 9,
+            "info": 0,
+            "qt_known_false_positives": 0,
+            "warnings": 0
+          }
+        },
+        "errors_total": 10,
+        "warnings_total": 0,
+        "recorded_qt_defects_excused": {
+          "A": 10
+        },
+        "unexplained_errors": 0,
+        "unexplained_warnings": 0,
+        "clean": true,
+        "attribution": [
+          {
+            "id": "Loader Message",
+            "phase": "create",
+            "source": "our_instance",
+            "severity": "warning",
+            "count": 1,
+            "threads": [
+              "unnamed (tid 16204)"
+            ],
+            "caller_modules": [
+              "_srpss_native_core.pyd",
+              "python314.dll",
+              "python.exe",
+              "KERNEL32.DLL",
+              "ntdll.dll"
+            ],
+            "caller_frames": [
+              "_srpss_native_core.pyd+0x1444ec",
+              "_srpss_native_core.pyd+0x14d3e4",
+              "_srpss_native_core.pyd+0x42fb",
+              "python314.dll+0x17742",
+              "python314.dll+0x505ef",
+              "python314.dll+0x4fe89",
+              "python314.dll+0x53c37",
+              "python314.dll+0xe989f",
+              "python314.dll+0xe9f28",
+              "python314.dll+0xebefc",
+              "python314.dll+0xeac9c",
+              "python314.dll+0x162c3b"
+            ],
+            "objects": [
+              {
+                "handle": "0x25a32cbc7d0",
+                "type": 1
+              }
+            ],
+            "message": "windows_read_data_files_in_registry: Registry lookup failed to get layer manifest files.",
+            "qt_defect": null
+          },
+          {
+            "id": "VUID-VkImageCreateInfo-initialLayout-12478",
+            "phase": "create",
+            "source": "our_instance",
+            "severity": "error",
+            "count": 1,
+            "threads": [
+              "srpss-core-hidden-render (tid 30736)"
+            ],
+            "caller_modules": [
+              "Qt6Gui.dll",
+              "_srpss_native_core.pyd",
+              "Qt6Core.dll",
+              "QtGui.pyd",
+              "Qt6Core.dll",
+              "KERNEL32.DLL",
+              "ntdll.dll"
+            ],
+            "caller_frames": [
+              "Qt6Gui.dll+0x52d3f1",
+              "Qt6Gui.dll+0x5147a6",
+              "_srpss_native_core.pyd+0x1367f6",
+              "_srpss_native_core.pyd+0x213ae",
+              "Qt6Core.dll+0xf66cb",
+              "Qt6Core.dll+0xf4055",
+              "QtGui.pyd+0x23fe27",
+              "Qt6Core.dll+0xa6e61",
+              "Qt6Core.dll+0xa9729",
+              "Qt6Core.dll+0x24d77e",
+              "Qt6Core.dll+0xad5a4",
+              "Qt6Core.dll+0x199c67"
+            ],
+            "objects": [],
+            "message": "vkCreateImage(): pCreateInfo->initialLayout is VK_IMAGE_LAYOUT_PREINITIALIZED but tiling is VK_IMAGE_TILING_OPTIMAL (not LINEAR).\nThe Vulkan spec states: If initialLayout is VK_IMAGE_LAYOUT_PREINITIALIZED, tiling must be VK_IMAGE_TILING_LINEAR (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkImageCreateInfo-initialLayout-12478)",
+            "qt_defect": "A",
+            "excused": true,
+            "excuse_reason": "VUID-VkImageCreateInfo-initialLayout-12478: QVkTexture::create (qtbase v6.12.0, src/gui/rhi/qrhivulkan.cpp) creates every texture image with initialLayout PREINITIALIZED and tiling OPTIMAL (prepareCreate tracks PREINITIALIZED); the 6.12 branch head has UNDEFINED. Every QRhi texture on Vulkan; excused everywhere."
+          },
+          {
+            "id": "VUID-VkImageCreateInfo-initialLayout-12478",
+            "phase": "n51 pixels",
+            "source": "our_instance",
+            "severity": "error",
+            "count": 9,
+            "threads": [
+              "srpss-core-hidden-render (tid 30736)"
+            ],
+            "caller_modules": [
+              "Qt6Gui.dll",
+              "_srpss_native_core.pyd",
+              "Qt6Quick.dll",
+              "_srpss_native_core.pyd",
+              "Qt6Core.dll",
+              "QtGui.pyd",
+              "Qt6Core.dll",
+              "KERNEL32.DLL",
+              "ntdll.dll"
+            ],
+            "caller_frames": [
+              "Qt6Gui.dll+0x52d3f1",
+              "Qt6Gui.dll+0x5147a6",
+              "_srpss_native_core.pyd+0x1367f6",
+              "_srpss_native_core.pyd+0x3ecf5",
+              "_srpss_native_core.pyd+0x49722",
+              "Qt6Quick.dll+0x10e49c",
+              "Qt6Quick.dll+0x10e856",
+              "Qt6Quick.dll+0x10c96b",
+              "Qt6Quick.dll+0x9ade5",
+              "_srpss_native_core.pyd+0x20dbb",
+              "Qt6Core.dll+0xf66cb",
+              "Qt6Core.dll+0xf4055"
+            ],
+            "objects": [],
+            "message": "vkCreateImage(): pCreateInfo->initialLayout is VK_IMAGE_LAYOUT_PREINITIALIZED but tiling is VK_IMAGE_TILING_OPTIMAL (not LINEAR).\nThe Vulkan spec states: If initialLayout is VK_IMAGE_LAYOUT_PREINITIALIZED, tiling must be VK_IMAGE_TILING_LINEAR (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkImageCreateInfo-initialLayout-12478)",
+            "qt_defect": "A",
+            "excused": true,
+            "excuse_reason": "VUID-VkImageCreateInfo-initialLayout-12478: QVkTexture::create (qtbase v6.12.0, src/gui/rhi/qrhivulkan.cpp) creates every texture image with initialLayout PREINITIALIZED and tiling OPTIMAL (prepareCreate tracks PREINITIALIZED); the 6.12 branch head has UNDEFINED. Every QRhi texture on Vulkan; excused everywhere."
+          }
+        ]
+      },
+      "exit_code": 0,
+      "seconds": 17.5
+    }
+  },
+  "pass": false
+}

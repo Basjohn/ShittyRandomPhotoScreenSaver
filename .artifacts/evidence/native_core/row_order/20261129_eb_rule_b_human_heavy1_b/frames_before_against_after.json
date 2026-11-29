@@ -1,0 +1,402 @@
+{
+ "summary": {
+  "opengl": {
+   "frames": 24,
+   "max_level": 11,
+   "worst_differing": 345,
+   "worst_past_1": 26
+  },
+  "vulkan": {
+   "frames": 24,
+   "max_level": 11,
+   "worst_differing": 330,
+   "worst_past_1": 23
+  }
+ },
+ "frames": {
+  "input10_opengl": {
+   "differing": 101,
+   "max_level": 4,
+   "past_1": 6,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.7044
+  },
+  "input10_vulkan": {
+   "differing": 99,
+   "max_level": 4,
+   "past_1": 6,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.7043
+  },
+  "input11_opengl": {
+   "differing": 112,
+   "max_level": 4,
+   "past_1": 8,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.7376
+  },
+  "input11_vulkan": {
+   "differing": 99,
+   "max_level": 4,
+   "past_1": 8,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.7377
+  },
+  "input12_opengl": {
+   "differing": 103,
+   "max_level": 3,
+   "past_1": 6,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8966
+  },
+  "input12_vulkan": {
+   "differing": 117,
+   "max_level": 3,
+   "past_1": 6,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8966
+  },
+  "input13_opengl": {
+   "differing": 136,
+   "max_level": 4,
+   "past_1": 11,
+   "mean": 0.0006,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8025
+  },
+  "input13_vulkan": {
+   "differing": 138,
+   "max_level": 4,
+   "past_1": 11,
+   "mean": 0.0006,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8024
+  },
+  "input14_opengl": {
+   "differing": 151,
+   "max_level": 11,
+   "past_1": 12,
+   "mean": 0.0007,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8599
+  },
+  "input14_vulkan": {
+   "differing": 158,
+   "max_level": 11,
+   "past_1": 12,
+   "mean": 0.0007,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8597
+  },
+  "input15_opengl": {
+   "differing": 160,
+   "max_level": 3,
+   "past_1": 9,
+   "mean": 0.0007,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8719
+  },
+  "input15_vulkan": {
+   "differing": 146,
+   "max_level": 3,
+   "past_1": 9,
+   "mean": 0.0006,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8718
+  },
+  "input16_opengl": {
+   "differing": 218,
+   "max_level": 4,
+   "past_1": 10,
+   "mean": 0.0009,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8546
+  },
+  "input16_vulkan": {
+   "differing": 203,
+   "max_level": 4,
+   "past_1": 10,
+   "mean": 0.0008,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8547
+  },
+  "input17_opengl": {
+   "differing": 199,
+   "max_level": 3,
+   "past_1": 5,
+   "mean": 0.0008,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8372
+  },
+  "input17_vulkan": {
+   "differing": 192,
+   "max_level": 3,
+   "past_1": 5,
+   "mean": 0.0007,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8374
+  },
+  "input18_opengl": {
+   "differing": 236,
+   "max_level": 7,
+   "past_1": 12,
+   "mean": 0.001,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.9359
+  },
+  "input18_vulkan": {
+   "differing": 245,
+   "max_level": 7,
+   "past_1": 12,
+   "mean": 0.001,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.9362
+  },
+  "input19_opengl": {
+   "differing": 264,
+   "max_level": 9,
+   "past_1": 18,
+   "mean": 0.0012,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.0185
+  },
+  "input19_vulkan": {
+   "differing": 257,
+   "max_level": 9,
+   "past_1": 16,
+   "mean": 0.0011,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.0186
+  },
+  "input1_opengl": {
+   "differing": 88,
+   "max_level": 3,
+   "past_1": 2,
+   "mean": 0.0003,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.1896
+  },
+  "input1_vulkan": {
+   "differing": 81,
+   "max_level": 3,
+   "past_1": 2,
+   "mean": 0.0003,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.1897
+  },
+  "input20_opengl": {
+   "differing": 330,
+   "max_level": 7,
+   "past_1": 26,
+   "mean": 0.0014,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.0501
+  },
+  "input20_vulkan": {
+   "differing": 321,
+   "max_level": 7,
+   "past_1": 23,
+   "mean": 0.0013,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.0502
+  },
+  "input21_opengl": {
+   "differing": 301,
+   "max_level": 10,
+   "past_1": 22,
+   "mean": 0.0013,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8966
+  },
+  "input21_vulkan": {
+   "differing": 294,
+   "max_level": 10,
+   "past_1": 22,
+   "mean": 0.0013,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.8965
+  },
+  "input22_opengl": {
+   "differing": 327,
+   "max_level": 5,
+   "past_1": 21,
+   "mean": 0.0013,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.2256
+  },
+  "input22_vulkan": {
+   "differing": 320,
+   "max_level": 5,
+   "past_1": 19,
+   "mean": 0.0013,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.2259
+  },
+  "input23_opengl": {
+   "differing": 341,
+   "max_level": 5,
+   "past_1": 21,
+   "mean": 0.0014,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.28
+  },
+  "input23_vulkan": {
+   "differing": 321,
+   "max_level": 5,
+   "past_1": 16,
+   "mean": 0.0013,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.2803
+  },
+  "input24_opengl": {
+   "differing": 345,
+   "max_level": 5,
+   "past_1": 20,
+   "mean": 0.0014,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.3393
+  },
+  "input24_vulkan": {
+   "differing": 330,
+   "max_level": 5,
+   "past_1": 20,
+   "mean": 0.0014,
+   "pixels": 264600,
+   "against_flipped_before_mean": 24.3395
+  },
+  "input2_opengl": {
+   "differing": 112,
+   "max_level": 10,
+   "past_1": 11,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.4679
+  },
+  "input2_vulkan": {
+   "differing": 122,
+   "max_level": 10,
+   "past_1": 12,
+   "mean": 0.0006,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.4679
+  },
+  "input3_opengl": {
+   "differing": 114,
+   "max_level": 5,
+   "past_1": 6,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.5455
+  },
+  "input3_vulkan": {
+   "differing": 118,
+   "max_level": 5,
+   "past_1": 6,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.5454
+  },
+  "input4_opengl": {
+   "differing": 100,
+   "max_level": 10,
+   "past_1": 8,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.5894
+  },
+  "input4_vulkan": {
+   "differing": 93,
+   "max_level": 10,
+   "past_1": 8,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.5894
+  },
+  "input5_opengl": {
+   "differing": 102,
+   "max_level": 3,
+   "past_1": 6,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.557
+  },
+  "input5_vulkan": {
+   "differing": 101,
+   "max_level": 3,
+   "past_1": 6,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.5571
+  },
+  "input6_opengl": {
+   "differing": 96,
+   "max_level": 2,
+   "past_1": 7,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.5842
+  },
+  "input6_vulkan": {
+   "differing": 84,
+   "max_level": 2,
+   "past_1": 7,
+   "mean": 0.0003,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.5842
+  },
+  "input7_opengl": {
+   "differing": 108,
+   "max_level": 4,
+   "past_1": 6,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.6505
+  },
+  "input7_vulkan": {
+   "differing": 111,
+   "max_level": 4,
+   "past_1": 6,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.6506
+  },
+  "input8_opengl": {
+   "differing": 101,
+   "max_level": 7,
+   "past_1": 8,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.6689
+  },
+  "input8_vulkan": {
+   "differing": 99,
+   "max_level": 7,
+   "past_1": 8,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.669
+  },
+  "input9_opengl": {
+   "differing": 97,
+   "max_level": 4,
+   "past_1": 11,
+   "mean": 0.0004,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.6091
+  },
+  "input9_vulkan": {
+   "differing": 109,
+   "max_level": 4,
+   "past_1": 11,
+   "mean": 0.0005,
+   "pixels": 264600,
+   "against_flipped_before_mean": 23.6091
+  }
+ }
+}

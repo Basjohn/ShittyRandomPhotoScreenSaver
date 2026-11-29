@@ -1,0 +1,90 @@
+{
+ "mode": "extruded_bubble",
+ "action": "compare",
+ "layers": [
+  "L"
+ ],
+ "apis": [
+  "vulkan"
+ ],
+ "estimated_s": 253.5,
+ "controls": [],
+ "shader_control": null,
+ "runs": {
+  "human_heavy1|b|display": {
+   "take": "human_heavy1",
+   "run": ":b",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 4.8,
+    "inputs": [
+     1,
+     1
+    ],
+    "complete": false,
+    "switch_input": 2564,
+    "stopped_at": {
+     "input": 0,
+     "column": "blocks"
+    },
+    "halves": {
+     "first": {
+      "expected": 0,
+      "compared": 0,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 0,
+      "compared": 0,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 0,
+      "compared": 0,
+      "both_undrawn": 0
+     }
+    },
+    "columns": {
+     "record": {
+      "first": null,
+      "count": 0
+     },
+     "settings": {
+      "first": null,
+      "count": 0
+     },
+     "card": {
+      "first": null,
+      "count": 0
+     },
+     "blocks": {
+      "first": 0,
+      "count": 1
+     },
+     "geometry": {
+      "first": null,
+      "count": 0
+     }
+    },
+    "first_differing_input": 0,
+    "differing_inputs": 1,
+    "identical": false,
+    "stored_module": {
+     "abi": 47,
+     "commit": "c2fb55f6ac17a480c810e055c125775326af26f3",
+     "sha256": "6f8c0afd3aa44450dea0821e37e907fbe2210cd56bdc7eba1803db5ed560c010"
+    },
+    "pass": false
+   }
+  }
+ },
+ "elapsed_s": 4.8,
+ "pass": false,
+ "sizes": {
+  "bubble_L.json.xz": 355476,
+  "bubble_P_opengl.json.xz": 177312,
+  "bubble_P_vulkan.json.xz": 177300,
+  "extruded_bubble_L.json.xz": 608728,
+  "extruded_bubble_P_vulkan.json.xz": 305004
+ }
+}

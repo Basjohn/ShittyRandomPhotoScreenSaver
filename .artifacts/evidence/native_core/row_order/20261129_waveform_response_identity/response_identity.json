@@ -1,0 +1,27 @@
+{
+ "chain": "D:\\Temp\\Scratch\\SRPSS\\evidence\\visualizers\\waveform_ribbon\\breathing\\20261105_breathing\\chain_a21a2b0c.npy",
+ "inputs": 16304,
+ "preset": "1",
+ "modes": {
+  "Travelling Pulse": {
+   "ticks": 16304,
+   "identical": true,
+   "max_abs": 0.0
+  },
+  "Frozen Past": {
+   "ticks": 16304,
+   "identical": true,
+   "max_abs": 0.0
+  },
+  "Whole Swell": {
+   "ticks": 16304,
+   "identical": true,
+   "max_abs": 0.0
+  },
+  "Group Wave": {
+   "ticks": 16304,
+   "identical": true,
+   "max_abs": 0.0
+  }
+ }
+}

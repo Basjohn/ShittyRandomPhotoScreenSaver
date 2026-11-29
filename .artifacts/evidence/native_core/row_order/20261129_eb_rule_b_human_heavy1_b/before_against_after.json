@@ -1,0 +1,56 @@
+{
+ "after": ".artifacts\\evidence\\native_core\\row_order\\20261129_eb_rule_b_human_heavy1_b",
+ "before": "D:\\Temp\\Scratch\\SRPSS\\row_order_before\\.artifacts\\evidence\\native_core\\row_order\\20261129_before_eb_rule_b_human_heavy1_b",
+ "apis": {
+  "opengl": {
+   "frames_after": 2776,
+   "frames_before": 2776,
+   "differing": 2586,
+   "first_differing": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "vulkan": {
+   "frames_after": 2776,
+   "frames_before": 2776,
+   "differing": 2586,
+   "first_differing": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ },
+ "rule_b_after": {
+  "pass": false,
+  "frames": 2586,
+  "frames_failed": 2585,
+  "max_level": 186,
+  "masked_differing_worst_frame": 168,
+  "mask_pixels_largest_frame": 264600,
+  "scatter_worst_frame": 0,
+  "scatter_group_worst_frame": 0,
+  "scatter_window_worst_frame": 0,
+  "ties_worst_frame": 64896,
+  "flips_worst_frame": 65437
+ },
+ "rule_b_before": {
+  "pass": false,
+  "frames": 2586,
+  "frames_failed": 2585,
+  "max_level": 186,
+  "masked_differing_worst_frame": 162,
+  "mask_pixels_largest_frame": 264600,
+  "scatter_worst_frame": 0,
+  "scatter_group_worst_frame": 0,
+  "scatter_window_worst_frame": 0,
+  "ties_worst_frame": 64875,
+  "flips_worst_frame": 65439
+ }
+}

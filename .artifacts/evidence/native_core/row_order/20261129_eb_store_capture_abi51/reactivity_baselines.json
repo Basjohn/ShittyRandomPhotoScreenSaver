@@ -1,0 +1,520 @@
+{
+ "mode": "extruded_bubble",
+ "action": "capture",
+ "layers": [
+  "L",
+  "P"
+ ],
+ "apis": [
+  "vulkan"
+ ],
+ "estimated_s": 3894.8,
+ "controls": [],
+ "shader_control": null,
+ "runs": {
+  "human_heavy1|a|display": {
+   "take": "human_heavy1",
+   "run": "",
+   "seconds": 60.0,
+   "L": {
+    "wall_s": 411.3,
+    "inputs": 5503,
+    "complete": true,
+    "switch_input": 5291,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 2645,
+      "compared": 2645,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 2646,
+      "compared": 2646,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609160
+   },
+   "P": {
+    "wall_s": 132.2,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 5503,
+      "drawn": 5313,
+      "seconds": 127.7,
+      "wall_s": 130.0,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305300
+     }
+    },
+    "errors": {}
+   }
+  },
+  "nightsolong_acousticsoft1|a|display": {
+   "take": "nightsolong_acousticsoft1",
+   "run": "",
+   "seconds": 60.0,
+   "L": {
+    "wall_s": 401.0,
+    "inputs": 5503,
+    "complete": true,
+    "switch_input": 5291,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 2645,
+      "compared": 2645,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 2646,
+      "compared": 2646,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609108
+   },
+   "P": {
+    "wall_s": 123.0,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 5503,
+      "drawn": 5313,
+      "seconds": 117.5,
+      "wall_s": 120.0,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305324
+     }
+    },
+    "errors": {}
+   }
+  },
+  "ragdoll_quiet_intro_loud_end1|a|display": {
+   "take": "ragdoll_quiet_intro_loud_end1",
+   "run": "",
+   "seconds": 60.0,
+   "L": {
+    "wall_s": 356.4,
+    "inputs": 5503,
+    "complete": true,
+    "switch_input": 5291,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 2645,
+      "compared": 2645,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 2646,
+      "compared": 2646,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609196
+   },
+   "P": {
+    "wall_s": 103.3,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 5503,
+      "drawn": 5313,
+      "seconds": 99.2,
+      "wall_s": 101.3,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305388
+     }
+    },
+    "errors": {}
+   }
+  },
+  "human_heavy1|b|display": {
+   "take": "human_heavy1",
+   "run": ":b",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 238.7,
+    "inputs": 2776,
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609048
+   },
+   "P": {
+    "wall_s": 53.0,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 2776,
+      "drawn": 2586,
+      "seconds": 48.9,
+      "wall_s": 51.0,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305848
+     }
+    },
+    "errors": {}
+   }
+  },
+  "human_heavy1|extruded_bubble_light_type=0|display": {
+   "take": "human_heavy1",
+   "run": ":extruded_bubble_light_type=0",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 156.5,
+    "inputs": 2776,
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609084
+   },
+   "P": {
+    "wall_s": 52.0,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 2776,
+      "drawn": 2586,
+      "seconds": 48.0,
+      "wall_s": 50.1,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 306068
+     }
+    },
+    "errors": {}
+   }
+  },
+  "human_heavy1|extruded_bubble_emission_geometry=0|display": {
+   "take": "human_heavy1",
+   "run": ":extruded_bubble_emission_geometry=0",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 155.2,
+    "inputs": 2776,
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609140
+   },
+   "P": {
+    "wall_s": 52.1,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 2776,
+      "drawn": 2586,
+      "seconds": 48.0,
+      "wall_s": 50.2,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305620
+     }
+    },
+    "errors": {}
+   }
+  },
+  "human_heavy1|extruded_bubble_lighting_coverage=0|display": {
+   "take": "human_heavy1",
+   "run": ":extruded_bubble_lighting_coverage=0",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 155.0,
+    "inputs": 2776,
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609200
+   },
+   "P": {
+    "wall_s": 52.3,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 2776,
+      "drawn": 2586,
+      "seconds": 48.3,
+      "wall_s": 50.4,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305372
+     }
+    },
+    "errors": {}
+   }
+  },
+  "nightsolong_acousticsoft1|b|display": {
+   "take": "nightsolong_acousticsoft1",
+   "run": ":b",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 239.7,
+    "inputs": 2776,
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609072
+   },
+   "P": {
+    "wall_s": 53.1,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 2776,
+      "drawn": 2586,
+      "seconds": 49.1,
+      "wall_s": 51.2,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305260
+     }
+    },
+    "errors": {}
+   }
+  },
+  "nightsolong_acousticsoft1|extruded_bubble_light_type=0|display": {
+   "take": "nightsolong_acousticsoft1",
+   "run": ":extruded_bubble_light_type=0",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 156.2,
+    "inputs": 2776,
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609080
+   },
+   "P": {
+    "wall_s": 52.3,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 2776,
+      "drawn": 2586,
+      "seconds": 48.2,
+      "wall_s": 50.3,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305276
+     }
+    },
+    "errors": {}
+   }
+  },
+  "nightsolong_acousticsoft1|extruded_bubble_emission_geometry=0|display": {
+   "take": "nightsolong_acousticsoft1",
+   "run": ":extruded_bubble_emission_geometry=0",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 155.9,
+    "inputs": 2776,
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 609120
+   },
+   "P": {
+    "wall_s": 52.0,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 2776,
+      "drawn": 2586,
+      "seconds": 48.0,
+      "wall_s": 50.1,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305236
+     }
+    },
+    "errors": {}
+   }
+  },
+  "nightsolong_acousticsoft1|extruded_bubble_lighting_coverage=0|display": {
+   "take": "nightsolong_acousticsoft1",
+   "run": ":extruded_bubble_lighting_coverage=0",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 154.8,
+    "inputs": 2776,
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "stored_bytes": 608884
+   },
+   "P": {
+    "wall_s": 52.0,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": 2776,
+      "drawn": 2586,
+      "seconds": 48.0,
+      "wall_s": 50.1,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "stored_bytes": 305020
+     }
+    },
+    "errors": {}
+   }
+  }
+ },
+ "elapsed_s": 3364.0,
+ "pass": true,
+ "sizes": {
+  "bubble_L.json.xz": 355476,
+  "bubble_P_opengl.json.xz": 177312,
+  "bubble_P_vulkan.json.xz": 177300,
+  "extruded_bubble_L.json.xz": 608884,
+  "extruded_bubble_P_vulkan.json.xz": 305020
+ }
+}
