@@ -14,6 +14,24 @@ import time
 import uuid
 from pathlib import Path
 
+# The data roots are the tests' own before anything can resolve them (the Quick bootstrap below included): no test
+# run reads or writes the operator's %APPDATA%\SRPSS (its settings, caches or state, e.g. the Vulkan start records).
+ROOT = Path(__file__).resolve().parents[1]
+TEST_APPDATA = ROOT / "tests_tmp_appdata"
+TEST_LOCALAPPDATA = ROOT / "tests_tmp_localappdata"
+TEST_APPDATA.mkdir(parents=True, exist_ok=True)
+TEST_LOCALAPPDATA.mkdir(parents=True, exist_ok=True)
+os.environ["APPDATA"] = str(TEST_APPDATA)
+os.environ["LOCALAPPDATA"] = str(TEST_LOCALAPPDATA)
+# Linux resolves the same roots from XDG base directories (core/platform_paths.py);
+# isolate them identically so no test run touches the real ~/.config or ~/.local.
+if not sys.platform.startswith("win"):
+    TEST_SHARED_DATA = ROOT / "tests_tmp_shareddata"
+    TEST_SHARED_DATA.mkdir(parents=True, exist_ok=True)
+    os.environ["XDG_CONFIG_HOME"] = str(TEST_APPDATA)
+    os.environ["XDG_STATE_HOME"] = str(TEST_LOCALAPPDATA)
+    os.environ["XDG_DATA_HOME"] = str(TEST_SHARED_DATA)
+
 # Production-shaped Qt tests must establish the sole Quick graphics contract
 # before the first QApplication exists.  In particular, native render owners
 # require an actual current OpenGL 4.6 Core scene-graph context; accepting
@@ -32,23 +50,6 @@ from PySide6.QtWidgets import QApplication
 # killed the process with no traceback (exit 127 in Git Bash, 0xC0000409 natively; 1D.13, 14 Nov). A QApplication is
 # a QGuiApplication, so those tests run unchanged on this one.
 _PROCESS_QT_APPLICATION = QApplication.instance() or QApplication(sys.argv[:1])
-
-
-ROOT = Path(__file__).resolve().parents[1]
-TEST_APPDATA = ROOT / "tests_tmp_appdata"
-TEST_LOCALAPPDATA = ROOT / "tests_tmp_localappdata"
-TEST_APPDATA.mkdir(parents=True, exist_ok=True)
-TEST_LOCALAPPDATA.mkdir(parents=True, exist_ok=True)
-os.environ["APPDATA"] = str(TEST_APPDATA)
-os.environ["LOCALAPPDATA"] = str(TEST_LOCALAPPDATA)
-# Linux resolves the same roots from XDG base directories (core/platform_paths.py);
-# isolate them identically so no test run touches the real ~/.config or ~/.local.
-if not sys.platform.startswith("win"):
-    TEST_SHARED_DATA = ROOT / "tests_tmp_shareddata"
-    TEST_SHARED_DATA.mkdir(parents=True, exist_ok=True)
-    os.environ["XDG_CONFIG_HOME"] = str(TEST_APPDATA)
-    os.environ["XDG_STATE_HOME"] = str(TEST_LOCALAPPDATA)
-    os.environ["XDG_DATA_HOME"] = str(TEST_SHARED_DATA)
 
 
 # ---------------------------------------------------------------------------

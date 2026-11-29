@@ -154,9 +154,13 @@ def test_callers_other_than_the_product_start_never_read_the_setting(tmp_path, m
 
 def test_the_product_start_asks_the_bootstrap_for_the_setting_once_before_the_application():
     source = (ROOT / "main.py").read_text(encoding="utf-8")
-    assert source.count("from_setting=True") == 1
-    call = source.index('configure_quick_graphics(reason="startup", from_setting=True)')
-    assert call < source.index("app = QApplication(sys.argv)")
+    assert source.count("from_setting=") == 1
+    # PREVIEW (/p) shows nothing and is not a product start: it reads no setting and no Vulkan start record.
+    call = source.index('configure_quick_graphics(reason="startup",\n'
+                        '                                                   from_setting=mode is not '
+                        'ScreensaverMode.PREVIEW)')
+    assert source.index("mode, preview_hwnd = parse_screensaver_args()") < call < source.index(
+        "app = QApplication(sys.argv)")
 
 
 def test_a_fallback_keeps_who_asked(tmp_path):

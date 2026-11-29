@@ -1130,7 +1130,10 @@ def main(*, entrypoint: str = "main"):
     # Configure Qt Quick/OpenGL globally BEFORE creating QApplication.
     try:
         # The Graphics Backend setting, read once here (the --vulkan / --graphics-backend= switch overrides it).
-        quick_bootstrap = configure_quick_graphics(reason="startup", from_setting=True)
+        # PREVIEW (/p, Windows' Screen Saver dialog) shows nothing: it is not a product start, so it neither reads
+        # the setting nor reads or keeps the Vulkan start records (it would eat a real start's crash record).
+        quick_bootstrap = configure_quick_graphics(reason="startup",
+                                                   from_setting=mode is not ScreensaverMode.PREVIEW)
         fmt = quick_bootstrap.surface_format
         logger.info(
             "Qt Quick bootstrap configured (loop=%s, api=%s, gl=%s.%s, "
