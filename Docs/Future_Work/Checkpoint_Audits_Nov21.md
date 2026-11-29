@@ -344,3 +344,30 @@ consumes it), the Python and C++ agreement, and the ABI checks all read correct.
   - `n53_core_check.py:151`: `overlay_glow` at `fade: "none"` is accepted but never drawn on hardware. The Sphere port
     proves the glow and shafts paths at fade none itself.
   - Resize and device loss with a depth-clearing target are covered by no hardware round (read correct).
+
+## Checkpoint audit 13 (N5.5 Neon Lake's port, N3.6's pipeline-cache fix)
+
+Scope: main at `c06a2ff2c` (Neon Lake's merge; the product path: `rendering/native/shockwave_grid_*`, the native
+schema, `native_route.py`, the Python renderer's `shockwave_grid.py`, `neon_lake_basin_program.py`,
+`heightfield_glsl.py`, `neon_celestial.py`, `shafts.py`) and `4de1f1e45` (N3.6, `useQtQuickPipelineCacheFile`). Opus
+Medium, read-only, 29 Nov. The plan's named liberties were excluded.
+
+Verdict: both safe. Neon's port gets F1 fixed. The Python GL changes reproduce the old output (the hoisted derivatives
+use the same operands under a superset of the gates; only helper lanes change, the ruled R-210 fix). The native pass
+order and depth state equal Python's `_draw_scene`. `STATE_MEMBERS` covers every state-dependent write. The route never
+calls another mode's resources while a program is pending. N3.6: `NewOnly` never truncates, `QSaveFile` keeps the old
+file on a full disk, a blocked directory names nothing, and nothing is saved after a loss.
+
+- F1 (low, real scenario, to fix): `shockwave_grid_values.py:332-338` relies on `u_shaft_colour = 0` while
+  `shaft_on = 0`, but the rays variant's composite always samples `shafts_a`. On a fresh shaft level (rays toggled on, a
+  tier or variant rebuild, a resize) with the body behind the camera, the composite reads a Vulkan image nothing wrote.
+  NaN × 0 is NaN, and the `< 1/512` discard test is false for NaN. Fix: clear the level when it is made, or never sample it
+  when `u_shaft_colour` is 0.
+- F2 (low, perf, unmeasured): the Python GL basin now packs its whole 88-field block on every draw (`shockwave_grid.py:
+  333-337`, about 170 µs a pack, up to five a frame), and the hoisted derivatives run before the `distanceFade` and
+  mirror discards (`neon_lake_basin_program.py:705-807`). It may be part of the open Python GL `render_mode` figure (4.84
+  against 2.33 ms). Next: an A/B of `c06a2ff2c^1` against `c06a2ff2c` in one session, by the lead, on a quiet GPU. If it
+  is confirmed, pack once a frame and patch `uPass`/`uMarks`/`uDepthOnly` at their offsets.
+- F3 (low, bounded): leaving Neon keeps its meshes and textures on the shared generic item (`native_route.py`
+  `_resources_for`, about line 1369; `shockwave_grid_program.py:268-270`). That is about 4.8 MB on High for the session,
+  under the slot limits. Fix: at a resources mode change, remove the previous mode's meshes and textures.
