@@ -81,8 +81,10 @@ After the flip, improvements first:
    (`usage_sampler`'s engine counters, as `preflip_pack` does) next to fps, and each mode gets a GPU budget box with
    its own root cause (Bubble's 88 % first: it is the least expected). Operator, 29 Nov: no live or load session now ("pageantry",
    optimisations are known to be needed); first a targeted 4K measurement of every mode through the scripts, then the
-   optimisation plan. Each optimisation passes its fidelity check (parity) and a reactivity check; the extensive
-   reactivity judging runs once per mode, after all of that mode's optimisations pass.
+   optimisation plan. Each optimisation passes fast checks: its fidelity (native before against after by stored
+   digests, touched layers only) and reactivity; the full reactivity check runs once per mode, after all of its
+   optimisations pass, as the reactivity store compare against stored hashes (operator, 29 Nov: fast checks, never
+   several 60 s songs redrawn pixel by pixel and inspected).
 9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
    Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
    Studio, which is then only its bucket map and extras.
