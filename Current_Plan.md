@@ -75,7 +75,11 @@ After the flip, improvements first:
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
    the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. First change after the flip that touches every profile, so it gets its own frozen build and session.
 8. **The deferred performance work**: the Vulkan path's CPU cost if step 5 left it, Bubble GPU step 3, the general
-   optimisation gates, the json and per-key settings residuals step 7 does not remove.
+   optimisation gates, the json and per-key settings residuals step 7 does not remove. GPU use per mode at 4K fullscreen is a
+   headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90 %, Bubble 88 %, Extruded Bubble 95 %,
+   Waveform 30-60 %, "absolutely mammoth figures for a 4090". Every take records the saver's GPU % and GPU ms per frame
+   (`usage_sampler`'s engine counters, as `preflip_pack` does) next to fps, and each mode gets a GPU budget box with
+   its own root cause (Bubble's 88 % first: it is the least expected).
 9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
    Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
    Studio, which is then only its bucket map and extras.
