@@ -213,14 +213,25 @@ def _block(text: str, start: str, end: str) -> str:
     return body[:body.index(end)]
 
 
+def _plain(text: str, token: str) -> bool:
+    """``token`` is in ``text`` and never negated there (no ``!`` before any occurrence): a substring check that an
+    inversion breaks."""
+    return token in text and re.search(r"!\s*" + re.escape(token), text) is None
+
+
 def _clear_problems(cpp: str, header: str, targets: str) -> list[str]:
     problems = []
     parse = _block(cpp, 'o.contains(QStringLiteral("clear_depth"))', 'o.contains(QStringLiteral("prefilter"))')
-    for wanted in ("pass.depthClear = true;", "!fragmentPack.isEmpty()", "!program.targets.at(pass.target).depth",
-                   "program.targets.at(pass.target).cube", "program.targets.at(pass.target).transparency()",
+    for wanted in ("pass.depthClear = true;", "!fragmentPack.isEmpty()", "|| !program.targets.at(pass.target).depth ||",
                    "if (!drawn[pass.target])", "program.targets[pass.target].depthClear = true;"):
         if wanted not in parse:
             problems.append(f"parse: {wanted}")
+    for refused in ("program.targets.at(pass.target).cube", "program.targets.at(pass.target).transparency()"):
+        if not _plain(parse, refused):
+            problems.append(f"parse: {refused} (not negated)")
+    for refusal in ("if (o.size() != 2", "if (!drawn[pass.target]) {"):
+        if refusal not in parse or "return false;" not in _block(parse, refusal, "\n            }"):
+            problems.append(f"parse: the refusal {refusal!r} does not return")
     if "!pass.prefilter && !pass.depthClear" not in cpp:
         problems.append("a depth clear loads a fragment")
     when = _block(cpp, "if (!pass.when.isEmpty() && (", "*error")
@@ -234,13 +245,15 @@ def _clear_problems(cpp: str, header: str, targets: str) -> list[str]:
     if 'p.insert(QStringLiteral("clear_depth"), true);' not in cpp:
         problems.append("the description does not name the clear")
     record = _block(cpp, "if (pass.depthClear) {\n            // ABI 49", "continue;")
-    if "depthClearPending[pass.target] = true;" not in record or "cleared[pass.target]" not in record:
+    if "depthClearPending[pass.target] = true;" not in record or not _plain(record, "cleared[pass.target]"):
         problems.append("the entry does not mark its target's next run")
     begin = _block(cpp, "const bool depthClears = ", "else\n")
-    for wanted in ("!passClears", "cleared[runTarget]", "depthClearPending[runTarget]", "depthClearPending[runTarget] = false;",
-                   "cb->beginPass(t.depthClearTarget.get()"):
+    for wanted in ("!passClears", "depthClearPending[runTarget] = false;", "cb->beginPass(t.depthClearTarget.get()"):
         if wanted not in begin:
             problems.append(f"record: {wanted}")
+    for wanted in ("cleared[runTarget]", "depthClearPending[runTarget]"):
+        if not _plain(begin.split(";", 1)[0], wanted):
+            problems.append(f"record: {wanted} (not negated)")
     own = _block(header, "bool stepOfItsOwn() const", "}")
     if "depthClear" not in own:
         problems.append("a depth clear joins a run")
@@ -268,6 +281,171 @@ def test_the_core_parses_records_and_describes_the_depth_clear():
         "QRhiTextureRenderTarget::PreserveColorContents))",
         "QRhiTextureRenderTarget::PreserveColorContents | QRhiTextureRenderTarget::PreserveDepthStencilContents))"))
     assert _clear_problems(cpp, header.replace("return depthClear ", "return false "), targets)
+
+
+def test_the_audits_four_mutations_are_caught():
+    """The N5.3 audit's mutations (each in memory, on the source text): the record's two ``cleared`` guards inverted,
+    the return after the undrawn-target refusal dropped, the cube refusal inverted."""
+    cpp, header, targets = _source("mode_content.cpp"), _source("mode_content.h"), _source("scene_targets.cpp")
+    mutations = {
+        "the entry's guard": ("&& cleared[pass.target])", "&& !cleared[pass.target])"),
+        "the begin's guard": ("&& cleared[runTarget] && depthClearPending", "&& !cleared[runTarget] && depthClearPending"),
+        "the undrawn refusal's return": (
+            "(its first run \"\n                                        \"clears it)\")\n"
+            "                             .arg(QString::fromLatin1(pass.name), QString::fromLatin1(program.targets.at("
+            "pass.target).name));\n                return false;\n",
+            "(its first run \"\n                                        \"clears it)\")\n"
+            "                             .arg(QString::fromLatin1(pass.name), QString::fromLatin1(program.targets.at("
+            "pass.target).name));\n"),
+        "the cube refusal": ("|| program.targets.at(pass.target).cube\n", "|| !program.targets.at(pass.target).cube\n"),
+    }
+    for name, (before, after) in mutations.items():
+        assert cpp.count(before) == 1, name
+        assert _clear_problems(cpp.replace(before, after), header, targets), name
+
+
+@pytest.fixture(scope="module")
+def core():
+    from rendering import native
+
+    if not (ROOT / "release" / "native_module" / f"{loader.MODULE_NAME}.pyd").is_file():
+        pytest.skip("the native core is not built in this checkout")
+    loaded = native.load(ROOT / "release" / "native_module")
+    if loaded.abi < 49:
+        pytest.skip(f"the built module speaks ABI {loaded.abi}; the depth clear and declared fade are ABI 49")
+    return loaded
+
+
+@pytest.fixture(scope="module")
+def baked(tmp_path_factory):
+    import post_stages
+
+    return {**_n53().bake(tmp_path_factory.mktemp("n53")), **post_stages.bake_all(tmp_path_factory.mktemp("stages"))}
+
+
+def _layout(core, passes, targets, patch=None):
+    """The core's admission of the program (GPU-free); ``patch(entries)`` edits the declared passes first (what the
+    Python face cannot declare)."""
+    import json
+
+    from rendering.native.mode import program_json
+
+    declared, packs = program_json(passes, targets)
+    if patch is not None:
+        program = json.loads(declared)
+        patch(program["passes"])
+        declared = json.dumps(program)
+    return json.loads(core.module.mode_program_layout(declared, packs))
+
+
+def _refused_with(core, fragment, passes, targets, patch=None):
+    with pytest.raises(ValueError) as caught:
+        _layout(core, passes, targets, patch)
+    assert fragment in str(caught.value), str(caught.value)
+
+
+def _clear_case(baked, *, depth=True, clear_at=1, after="hero"):
+    """A scene target drawn, cleared and drawn again (``after`` "other": a draw on a second target follows the clear
+    instead), then composited."""
+    from rendering.native.mode import CompositeStep, DepthClearStep, ModePass, ModeTarget, TargetAttachment
+
+    fade = baked["n53_fade_scene"]
+
+    def draw(name, target):
+        state = dict(depth_test="less", depth_write=True) if depth else {}
+        return ModePass(name, fade, "replace", target=target, **state)
+
+    targets = [ModeTarget("scene", (TargetAttachment("colour", "rgba8"),), depth=depth)]
+    passes = [draw("shadow", "scene"), draw("hero", "scene")]
+    if after == "other":
+        targets.append(ModeTarget("other", (TargetAttachment("colour", "rgba8"),), depth=True))
+        passes.insert(1, draw("other_far", "other"))
+    passes.insert(clear_at, DepthClearStep("clear", "scene"))
+    passes.append(CompositeStep("show", "overlay", "scene.colour"))
+    return tuple(passes), tuple(targets)
+
+
+def _probe_case(baked, cube: bool):
+    """The clear on a probe target with depth between two of its draws: a cube (its faces) or, the control, the same
+    target plain."""
+    from rendering.native.mode import CUBE_FACES, CompositeStep, DepthClearStep, ModePass, ModeTarget, TargetAttachment
+
+    fade = baked["n53_fade_scene"]
+    probe = ModeTarget("probe", (TargetAttachment("colour", "rgba16f"),), size=(64, 64), allocation="exact",
+                       depth=True, cube=cube)
+    scene = ModeTarget("scene", (TargetAttachment("colour", "rgba8"),), depth=True)
+    faces = range(CUBE_FACES) if cube else (None,)
+
+    def draw(name, face):
+        return ModePass(name if face is None else f"{name}_f{face}", fade, "replace", target="probe", face=face,
+                        depth_test="less", depth_write=True)
+
+    passes = [draw("probe", f) for f in faces] + [DepthClearStep("clear", "probe")]
+    passes += [draw("probe_again", f) for f in faces]
+    passes += [ModePass("scene", fade, "replace", target="scene"), CompositeStep("show", "overlay", "scene.colour")]
+    return tuple(passes), (probe, scene)
+
+
+def _glass_case(baked, clear_on: str, between: bool):
+    """Extruded Bubble's transparency shape (post_stages' solo program): the owner drawn, the clear and a second owner
+    draw before the glass layers (or, ``between``, after the first layer), the layers, the resolve, the composite."""
+    from rendering.native.mode import (CompositeStep, DepthClearStep, ModePass, ModeTarget, TargetAttachment,
+                                       TransparencyResolve, TransparencyTarget)
+
+    owner = ModeTarget("solo", (TargetAttachment("colour", "rgba8"),), depth=True)
+    back = [ModePass("solo_back", baked["solo_back"], "replace", target="solo", depth_test="always", depth_write=True)]
+    again = [DepthClearStep("clear", clear_on),
+             ModePass("solo_again", baked["solo_back"], "replace", target="solo", depth_test="always", depth_write=True)]
+    layers = [ModePass(f"solo_layer{n}", baked[f"solo_layer{n}"], "replace", target="solo_glass",
+                       sorted_pack=baked[f"solo_layer{n}_sorted"]) for n in (1, 2, 3)]
+    ordered = back + (layers[:1] + again + layers[1:] if between else again + layers)
+    passes = (*ordered, TransparencyResolve("resolve", "solo_glass"), CompositeStep("show", "overlay", "solo.colour"))
+    return passes, (owner, TransparencyTarget("solo_glass", "solo"))
+
+
+@pytest.mark.qt
+def test_the_built_core_admits_the_depth_clear_where_it_applies(core, baked, qt_app):
+    n53 = _n53()
+    for samples in n53.SAMPLES:
+        layout = _layout(core, *n53.clear_program("clear", samples, baked)[:2])
+        assert [p.get("clear_depth") for p in layout["passes"] if p["name"] == "clear"] == [True]
+    _layout(core, *_clear_case(baked))                                       # every refusal's shared control
+    _layout(core, *_probe_case(baked, cube=False))                           # the cube's control: the target plain
+    _layout(core, *_glass_case(baked, "solo", between=False))                # the transparency controls
+
+
+ENTRY = "depth-clear entry"
+
+
+@pytest.mark.qt
+def test_the_built_core_refuses_each_misplaced_depth_clear(core, baked, qt_app):
+    # Each beside its admitted control (the test above): the one thing changed.
+    _refused_with(core, ENTRY, *_clear_case(baked, depth=False))                         # a target without depth
+    _refused_with(core, ENTRY, *_probe_case(baked, cube=True))                           # a cube
+    _refused_with(core, ENTRY, *_glass_case(baked, "solo_glass", between=False))         # a transparency target
+    _refused_with(core, "before any pass drew into it", *_clear_case(baked, clear_at=0))  # before any draw
+
+    def when(entries):
+        next(e for e in entries if e.get("clear_depth"))["when"] = "u_dc_gate"
+
+    _refused_with(core, '"when" is a draw pass', *_clear_case(baked), patch=when)        # "when"
+    _refused_with(core, "the entry after it is a draw pass", *_clear_case(baked, after="other"))
+    _refused_with(core, "between its transparency target's first pass",
+                  *_glass_case(baked, "solo", between=True))
+
+
+@pytest.mark.qt
+def test_the_built_core_refuses_the_declared_fade_on_an_opaque_form(core, baked, qt_app):
+    n53 = _n53()
+    passes, targets, _values = n53.fade_program("declared", 1, baked)
+    layout = _layout(core, passes, targets)                                  # control: the overlay form admits it
+    assert [p.get("fade") for p in layout["passes"] if p["name"] == "show"] == ["none"]
+
+    def opaque(entries):
+        entries[-1]["composite"] = "opaque"
+
+    _layout(core, *n53.fade_program("plain", 1, baked)[:2], patch=opaque)    # control: opaque without the option
+    _refused_with(core, '"fade"?: "none" (overlay and overlay_glow only)', passes, targets, patch=opaque)
 
 
 def _clear_prime_problems(cpp: str, targets: str) -> list[str]:
