@@ -671,6 +671,16 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   unclassified (e.g. `*_u_viewport`, `floor_prepass_draws`) and 63 of a half's 168 frames undrawn. It is excluded by
   `UNPROVEN_HERE` until fixed. Classify every delivered setting in its `MODES` declaration, find why frames go undrawn
   (warm-up or a real gap), then delete `UNPROVEN_HERE`. Cheap or Medium; no long takes.
+- [ ] Spline Curve switch-in fails once on the native route (N5.5 agent, 29 Nov; seen on every Neon Lake L run, Spline
+  Curve being its switch partner). The first frame after a switch into `devcurve` carries only the rainbow settings:
+  `resolved.parameters` is empty in `widgets/spotify_visualizer/logical_frame_capture.py` (about line 782). Then
+  `rendering/quick/visualizer/native_route.py` `_devcurve_settings` raises `KeyError devcurve_sample_count` once, the
+  item fades and recovers, and the route counts one failure. An Oscilloscope to Bubble switch shows none. Find why the
+  first frame's parameters are empty and fix it at that owner: the frame carries the resolved parameters, or the route
+  holds the item until it has them, never a default filled in. Add a test that switches into Spline Curve and sees no
+  route failure, with a control on the old code.
+  Gate: GPU-free tests and one hidden switch smoke only (minutes); nothing reused later; no debt (no fallback
+  parameters); pre-mortem: patching the KeyError in the route instead of the empty frame.
 - [ ] Studio failing-teardown abort (29 Nov): `test_studio_exit_every_mode[waveform_ribbon]` aborted once under load
   ("Cannot make QOpenGLContext current in a different thread"). The test now releases the surface and evaluator on the
   GUI thread (`b154c485c`). Cause unproved: the next full isolated suite confirms or reopens it.
