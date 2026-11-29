@@ -90,7 +90,10 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | native Bubble replay, fade and component diagnostics / optimization evidence limits | `Docs/Guides/Native_Bubble_Diagnostics.md`; `Docs/Guardrails/Bubble_Temporal_Fidelity.md` §24 |
 | native Bubble owner parity: reproduced residual, component controls, statistics and eliminated explanations | `Docs/Future_Work/Native_Bubble_Parity_Investigation.md` |
 | native core P3 decisions, history (drafts, superseded text, round-by-round evidence, answered questions; not instructions) | `Docs/Future_Work/Native_Core_P3_Decisions_History.md` |
-| the native core module `_srpss_native_core` (what it holds, its ABI, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer); `Current_Plan.md` item 8b |
+| the native core module `_srpss_native_core` (what it holds, its ABI (50), mesh-shader readiness in the device facts, device-loss recovery and its rounds in `native/core/python/device_loss_check.py`, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer, plus each ported mode's program, shader and value modules); `Current_Plan.md` item 8b |
+| the Visualizer's native route (every mode draws through it: per-mode settings, program variants, resources, held history and overflow), and its offscreen capture (`NativeFrameCapture`) | `rendering/quick/visualizer/native_route.py`; `rendering/quick/visualizer/native_capture.py`; `Docs/Guides/Native_Port_Playbook.md` |
+| per-mode native record schemas and shader packs (Extruded Bubble, Extruded Spectrum, Neon Lake, Sphere; bake or check the packs) | `core/visualizer_engine/*_native_schema.py`; `tools/eb_native_shaders.py`, `tools/es_native_shaders.py`, `tools/neon_native_shaders.py`, `tools/sphere_native_shaders.py`; `Docs/Reference/Tooling.md` |
+| graphics backend: the start-up fallback (Vulkan start fails, OpenGL next start, never mid-run), the planned Settings → Display → Graphics Backend row on `display.render_backend_mode` | `rendering/quick/bootstrap.py`; `Spec.md` → Accepted runtime presentation; `Current_Plan.md` item N5 |
 | presentation/cadence renderer preflight | `Docs/Guardrails/Presentation_Change_Preflight.md` |
 | Visualizer presentation invariants | `Docs/Guardrails/Visualizer_Presentation.md` |
 | Fullscreen controls, return placement, metadata fitting and overlay editing | `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` M3c and §G; `core/settings/fullscreen_overlays.py` |
@@ -120,7 +123,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | Waveform Ribbon recorded-audio motion bake-off and full Visualizer controls/migration | `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` §5.1; `tools/labs/waveform_ribbon_music_bakeoff.py`; `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` |
 | Shared retained Waveform scene, neutral appearance inputs and shaders | `rendering/quick/scene3d/waveform.py`; `core/waveform_ribbon_scene.py`; `core/ribbon_style.py`; `rendering/gl_programs/waveform_ribbon.py` |
 | Waveform reaction model: travelling energy pulse, Reaction Modes, flow rule, fixed response (Adaptive Response opt-in), Kick Accent, whole-ribbon floor lift (floor first), no-twitch rules, Dynamic Zoom | `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model; `core/waveform_ribbon_dynamics.py`; `Docs/TestSuite.md` → Waveform reaction gates |
-| Visualizer Studio: adapter contract, framings, preview Rotate, Save / Save Camera, canonical preset writes and restore guarantee | `Docs/Reference/Visualizer_Studio.md`; `ui/studio/registry.py`; `ui/studio/adapter.py` |
+| Visualizer Studio: adapter contract, framings, preview Rotate, Save / Save Camera, canonical preset writes and restore guarantee; the preview and window drawn through the native route on OpenGL and Vulkan (the Python viewport only where the core refuses a window) | `Docs/Reference/Visualizer_Studio.md`; `ui/studio/registry.py`; `ui/studio/adapter.py`; `ui/studio/native_viewport.py` |
 | Waveform production mode, canonical controls/editors, event sparks and recorded PCM capture | `core/waveform_ribbon_dynamics.py`; `core/ribbon_bursts.py`; `core/ribbon_strand_cohorts.py`; `widgets/spotify_visualizer/waveform_ribbon_parameters.py`; `ui/widgets/waveform_ribbon_editors.py`; `tools/waveform_ribbon_capture.py` |
 | Visualizer current reference | `Docs/Reference/Visualizer_Reference.md` |
 | Visualizer engine worker: the default on every platform (Linux source-level only, never run: `Linux_Plan.md` Phase 4), explicit process choices, frame capacity/ABI, child diagnostic log and final STOP reports | `Docs/Future_Work/Native_Core_P2_Engine_Design.md`; `Docs/Future_Work/Native_Core_P2_Phase_Boundary_Audit.md` → resolution; `Current_Plan.md` §1 |
@@ -165,7 +168,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | test inventory / acceptance authority | `Docs/TestSuite.md` |
 | durable test authoring / mutable-authority hygiene | `Docs/Guides/Test_Durability.md` |
 | harness commands | `Docs/Reference/Harness_Index.md` |
-| release/README animated media (`tools/release_media.py`, ignored output) | `Docs/Reference/Release_Media.md` |
+| release/README animated media (`tools/release_media.py`, ignored output; drawn through the native route by `NativeFrameCapture`) | `Docs/Reference/Release_Media.md`; `rendering/quick/visualizer/native_capture.py` |
 | ordinary widget resize/stack capture harness (maintained tooling, never imported by production) | `Docs/Guides/Ordinary_Widget_Resize_Capture.md` |
 | Theme Sorter Foundry (optional standalone theme triage tool) | `Docs/Guides/Theme_Sorter_Foundry.md` |
 | delegating work to Codex and auditing it | `Docs/Guides/Codex_Delegation.md` |
@@ -177,7 +180,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | Steam source/auth/privacy contract | `Docs/Reference/Steam_Source_Contracts.md` |
 | Friend Pulse current contract | `Docs/Reference/Steam_Friend_Pulse.md` |
 | System Stats current contract | `Docs/Reference/System_Stats_Widget.md` |
-| Voxel Sphere (`sphere`) standard-mode contract, analysis-only DSP and accepted horizon shaped like Neon Lake's (`shockwave_grid`) | `Docs/Reference/Sphere_Visualizer.md`; `Docs/Historical_Bugs/R-150_Sphere_Analysis_Only_Shockwave_Shaper_Audit.md` |
+| Voxel Sphere (`sphere`) standard-mode contract, analysis-only DSP and accepted horizon shaped like Neon Lake's (`shockwave_grid`); its native route, packs and settings | `Docs/Reference/Sphere_Visualizer.md`; `Docs/Historical_Bugs/R-150_Sphere_Analysis_Only_Shockwave_Shaper_Audit.md`; `rendering/native/sphere_program.py`, `rendering/native/sphere_values.py`, `core/visualizer_engine/sphere_native_schema.py`, `widgets/spotify_visualizer/shaders/sphere/` |
 | historical bug / rejected-method routing | `Docs/Historical_Bugs.md` (sole index) |
 | compatibility / schema-migration bridges | `Docs/Architecture/Persisted_Input_Compatibility.md` |
 | deferred features / long-horizon graphics and Visualizer ideas | `Future_Work.md` |

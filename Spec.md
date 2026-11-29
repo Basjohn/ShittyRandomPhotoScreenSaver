@@ -73,6 +73,17 @@ context lifetime, with no steady-frame driver queries. The accepted swap interva
 Maintained render/capture diagnostics reuse `rendering.quick.bootstrap`; owned offscreen shader contexts request
 and validate the same floor.
 
+Graphics backend selection happens once, at start-up, in `rendering/quick/bootstrap.py`, before any window exists.
+A Vulkan start that cannot load the native core or create its instance runs on OpenGL at once and logs CRITICAL; the
+next start runs on OpenGL and logs ERROR with the reason, and the start after that tries Vulkan again. There is never a
+fallback in a running process: a failure of the running backend logs critical and quits. The planned Settings →
+Display → "Graphics Backend" row (Vulkan, OpenGL) on `display.render_backend_mode` is not built yet; until it is, the
+key is repaired to `opengl` and the diagnostic switch is the only way to ask for Vulkan. A change will apply at the
+next start, never in a running process.
+
+The native core's ABI is 50. It probes `VK_EXT_mesh_shader` and reports it in the device facts (readiness only; no
+mesh pipeline exists), and it recovers from device loss on Qt's threaded render loop.
+
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
 `Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Current_Plan.md` item 8b owns their remaining admission,
 performance and rollout gates; the decisions document routes the retained proof and research.
@@ -934,6 +945,12 @@ first frame; every exit path reveals and refreshes the same Settings window. The
 contributes only an adapter. A mode whose controls are all Studio-edited shows only its preset row and the Studio
 launcher in Settings. `Docs/Reference/Visualizer_Studio.md` owns the contract.
 
+The Studio preview, its window and the release media draw through the screensaver's own native route
+(`rendering/quick/visualizer/native_route.py`) on both OpenGL and Vulkan: the preview is `ui/studio/native_viewport.py`
+and offscreen snapshots and media frames are drawn by `NativeFrameCapture`
+(`rendering/quick/visualizer/native_capture.py`). The Studio is offered on Vulkan for every ported mode. The Python
+viewport (`ui/studio/viewport.py`) is used only when the core refuses to host a window, and that logs ERROR.
+
 Studio Rotate follows production capability admission (all current modes except Sphere). It turns the preview and
 its editing coordinates through the shared render contract, independently of camera/artwork and desktop CUSTOM
 state; reopening starts at zero. Copy Frame includes the preview orientation.
@@ -944,6 +961,18 @@ Per-mode visualizer preset JSON files are **user-authored state**. Users may add
 
 A shipped catalog expansion that moves the trailing Custom position must migrate historical persisted selection before default, lender or preset overlays can reinterpret it as newly authored art. Preserve live artistic values and the independent Custom snapshot; a versioned input migration must not become a runtime selection heuristic.
 Frozen Screensaver, Dashboard **and Diagnostic** share the **same** `%ProgramData%\SRPSS\presets\visualizer_modes` curated directory and `%ProgramData%\SRPSS\presets\visualizer_mode_overrides` explicit-override directory. Diagnostic is a logging/build profile, never a separate curated-preset authority; it must not select or migrate old `diagnostic-onefile` preset copies. Source/dev mode retains repository preset resolution. Do not alter, normalize or silently replace operator-authored JSON when enforcing path parity.
+
+## Visualizer native route
+
+Every Visualizer mode has a native route (`rendering/quick/visualizer/native_route.py`): the mode's settings, program
+variant, resources, held history and overflow are registered there, and the native core draws it on OpenGL and Vulkan.
+Voxel Sphere (`sphere`) is on this route and registered on Vulkan. Its record schema is `sphere_native_schema`
+(`core/visualizer_engine/sphere_native_schema.py`), its settings are `sphere_values` (`rendering/native/sphere_values.py`)
+and its program is `rendering/native/sphere_program.py`. Its shader packs are `widgets/spotify_visualizer/shaders/sphere/`,
+baked or checked by `tools/sphere_native_shaders.py` from the Python renderer's shader texts.
+
+No frosted or glass material is drawn over the live Visualizer. The Context Menu keeps its current material and Now
+Playing stays Normal; frosted and glass materials are for ShittyMusicPlayer (SMP), where they sample the desktop.
 
 ## Visualizer interactions
 
