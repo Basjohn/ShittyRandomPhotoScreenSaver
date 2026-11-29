@@ -1130,6 +1130,30 @@ def parse_setting(text: str) -> tuple[str, object]:
         raise argparse.ArgumentTypeError(f"{key}: the value must be JSON (e.g. 5, true, \"text\"), got {raw!r}") from None
 
 
+VISUALIZER_SECTION = "widgets.spotify_visualizer."
+
+
+def split_mode_settings(mode: str, settings, overrides: dict) -> tuple[list[tuple[str, object]], dict]:
+    """Route ``--setting`` keys that are a Visualizer mode's spec'd settings into the Custom-slot overrides.
+
+    A key written beside a curated preset slot is replaced by the slot's values when the mode activates (the same
+    reason ``--set`` goes through the Custom authority), so the log said "applied" while the preset drew. Both the
+    bare spec key and its ``widgets.spotify_visualizer.`` form reach the real owner this way; everything else stays
+    a plain persisted setting.
+    """
+    from core.settings.visualizer_mode_settings import spec_control
+
+    rest: list[tuple[str, object]] = []
+    merged = dict(overrides)
+    for key, value in settings:
+        bare = key[len(VISUALIZER_SECTION):] if key.startswith(VISUALIZER_SECTION) else key
+        if mode != "none" and "." not in bare and spec_control(bare) is not None:
+            merged[bare] = value
+        else:
+            rest.append((key, value))
+    return rest, merged
+
+
 def parse_app_arg(text: str) -> str:
     """An experiment admission for the saver's argv (``core.diagnostics.experiment_flags``); nothing else reaches it
     (a mode, display or log-root token could make the run visible or move its logs away from the report)."""
@@ -1230,7 +1254,10 @@ def _measure(args, out: Path, clip: Path | None) -> int:
     from tools.bench_stability import SystemSampler, summarise_environment
 
     overrides = {key: json.loads(value) for key, value in (item.split("=", 1) for item in args.set)}
+    args.setting, overrides = split_mode_settings(args.mode, args.setting, overrides)
     _prepare_profile(out, None if args.mode == "none" else args.mode, args.preset, overrides)
+    if overrides:
+        (out / "applied_overrides.json").write_text(json.dumps(overrides, indent=1), encoding="utf-8")
     load =None if args.load == "none" else _start_load(args.load, args.seconds + 60, out)
     command = runner_command(args, out, clip)
     if args.display_off:

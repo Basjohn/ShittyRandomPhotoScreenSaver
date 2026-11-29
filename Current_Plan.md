@@ -167,12 +167,28 @@ runs. Order by reward:
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and
   depth): split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost).
   With it the 63 fps draw rate (N5.5's box).
+  - [x] Round 1 (agent a3c51ee8fc6467a08, merged 29 Nov; evidence `visualizers/shockwave_grid/live_check/20261129_*`,
+    journal in its handover folder): at 2767 MHz expanded, basin_surface 4.70 ms (4x) / 4.12 (2x), sky_background 1.35,
+    the rest under 0.35 each. Inside the surface the glass block is ~3.7 ms (every glass fragment reflects the full
+    sky: a 14-step horizon march, the nebula, the beat stars), water shine ~1.7. Landed exact: no depth write after
+    the prepass (0761b4167; OpenGL native frames identical, within noise). 63 fps did not reproduce (88-89 swaps/s).
+  - [ ] Round 2 (fresh Opus Medium successor from the journal): the reflected sky is a function of direction, so
+    evaluate it once a frame into a direction-parameterised sky map the glass and water sample (and the sky
+    background pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching
+    within reason is the lead's call (stills at full resolution against before, crops of glass, water, horizon).
+    Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69.
 - [ ] 8.5 Waveform: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; its 63 fps draw rate (CPU bound).
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
 - [ ] 8.7 Tools the boxes need: the recorded delivery streams match the current schema and cover all nine modes
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
   GPU clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
+  - [x] From 8.3 round 1 (Sonnet a964557eb5cb43d0e, merged 29 Nov): `--setting` routes a mode's spec keys into the
+    Custom overrides as `--set` does; the Vulkan red/blue swap did not reproduce (stills record `read_back_format`).
+    A fresh worktree needs `release/native_module` copied in, or `--app-arg=--vulkan` runs on OpenGL (the stills record
+    the backend), and `--clip` pointed at the main checkout's recordings.
+  - [ ] The exact-optimisation proof on Vulkan (Sonnet a66b012d1d3e18969): `owner_render_parity --native --api vulkan`
+    refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
 - [ ] 8.9 Lossy levers last, each with stills for the operator: the heavy scenes below full 4K when expanded (N4.f2's
   reduced-resolution layers), fewer samples.
@@ -180,7 +196,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.0 the broad per-frame fault (Opus Medium, worktree agent-a5574405d4ba1c409; ablation series on Devcurve expanded 4K against an interleaved control under the operator's rising load; its 8.2 Bubble findings parked in its journal); 8.3 Neon Lake's scene run with 2x against 4x for 8.10 (Opus Medium, worktree agent-a3c51ee8fc6467a08); step 6 scout (Sonnet, read-only: where pipelines are built, the swap fade's route, the warm-up gap). Next Opus slot: step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines) from the scout's map. The wide test run finished 29 Nov (17,234 passed; its six failures fixed in 22528d37f and cf15d7b31). The frozen build was stopped by the operator (not needed at this stage).
+- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.0 round 2 (Opus Medium, worktree agent-a5574405d4ba1c409, 8.6 folded in; C++ at ABI 52); step 6, the warm-up and the swap fade (Opus Medium, worktree agent-a6703e3e610d75385; C++ at ABI 53); the Vulkan digest proof (Sonnet, worktree agent-a66b012d1d3e18969; 8.7); Next Opus slot: 8.3 round 2 (Neon Lake's sky map, fresh successor from the retired worktree's journal, now in the main checkout's evidence). Done 29 Nov: the wide test run (fixed in 22528d37f, cf15d7b31); 8.3 round 1 merged and retired; the frozen build stopped by the operator.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
