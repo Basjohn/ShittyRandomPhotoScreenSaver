@@ -1153,6 +1153,13 @@ shell renders through `OffscreenStudioSurface` and Settings dialogs are never sh
   display's refresh-edge clock (the production `RefreshStateGlyph.qml` settles at once, no phase callback) and
   animates again after uncover. Negative controls: no host call at the cover edge (3 red), the Clock not bound to
   the cover (2 red), refresh edges animating while covered (1 red), a transfer ignoring the target's cover (1 red).
+- `tests/test_expanded_visualizer_covered_crossfade.py` — plan 01 E0 option C: the display under the Expanded
+  Visualizer runs each batch as Crossfade with the batch's own duration (stagger included), requested name, Random
+  record and images, compared with the same seed's uncovered run; the other display keeps the authored run unchanged;
+  coverage is frozen as the batch opens (both directions); idle preparation warms Crossfade there and builds no run
+  geometry for it; through the real image pipeline the covered display stays an ordinary destination (work, queue,
+  publication, history, batch close). Negative controls: no cover, a cover on an unselected display, idle preparation
+  without a cover, the pipeline uncovered. Disabling the Crossfade branch turns 4 of 11 red.
 - `tests/test_qrhi_texture_formats.py` — N1.7: no texture, render target or storage image under `rendering/` uses a
   format QRhi lacks (RG16F, RG32F, R11G11B10F, as a GL enum or a GLSL image layout), except the targets D5.3's
   formats service takes (the scene target's multisampled velocity attachment); a stale service entry fails too. A

@@ -43,6 +43,10 @@ transition, the upload and the material refresh together. A static wallpaper und
 fullscreen view wants anyway. B is rejected (a visible cut), C is kept only as the documented fallback should D fail
 its gate.
 
+**30 Nov, operator: C replaces D.** A static wallpaper under a translucent card (glass, Devcurve and Spectrum's
+varying transparency) is not what the operator wants: the backdrop should change, gently. See "Built (30 Nov)". The
+D rules below (admission snapshot, zero targets, resume) are history; rules 2, 5 and 8 carry over to C.
+
 ## The policy: one admission set at the existing seam
 
 `DisplayManager` owns one per-display admission state, read at the two places that today enumerate every display:
@@ -100,7 +104,65 @@ Rules:
 (c) The last uncovered screen becomes covered mid-batch: its running transition completes, the batch closes, later
 edges are no-ops until a collapse commits.
 
-## Built (8 Nov)
+## Built (30 Nov): option C, the covered display crossfades
+
+- The covered display is an ordinary destination of every batch again: the same rotation edge, claim, queue
+  (`queue.next()` per display in independent-image mode), decode, stagger, batch accounting, history and prefetch.
+  Nothing is left out, so there is no zero-target edge, no omission receipt and no resume rule: on collapse the next
+  batch simply runs the authored effect there.
+- Its effect only: `DisplayManager._display_transition_spec` returns `ResolvedQuickTransitionSpec.as_crossfade()` for
+  a screen in `_crossfade_only_screens()`. That keeps the batch spec's own `duration_ms` (the stagger extension
+  included), `requested_name` and Random record, and drops direction and effect parameters, the D10 precedent (a
+  transition without a renderer runs as Crossfade with its own duration). Same request path, same
+  `start_transition`, same finalization.
+- Coverage: `covered_crossfade_screens()` reads `ExpandedDisplayCoordinator.covered_unit` (rule 2, one owner). It is
+  frozen into `_quick_batch_crossfade_screens` when `_begin_quick_transition_batch` opens a batch, so a cover edge never
+  changes a running batch (rule 5: a run started before the cover finishes intact under the card).
+- Idle preparation: `_admit_idle_warm_step` warms Crossfade on the covered display and
+  `_prepare_transition_run_geometry` builds no authored run geometry for it; other displays warm and build as before.
+- Logged once per batch per covered screen: `[EXPANDED_VIS][BATCH] covered screen=N runs Crossfade duration_ms=D
+  (batch effect X)`.
+- Why it stays within the contract: D existed to keep authored transition work (3D scenes, multipass effects, run
+  geometry, the warm-up of those) off the display whose frame the Visualizer owns, without breaking the batch
+  invariants. C keeps every authored effect off it and keeps the invariants by construction, because the display never
+  leaves the batch. What it adds is one two-texture blend per frame and the card's backdrop pyramid rebuilding for the
+  crossfade's duration (the pyramid follows every new background frame). Other displays keep the authored effect.
+  Crossfade here is a documented, logged presentation policy (like the startup desktop crossfade), not a silent
+  fallback for a deactivated choice: the batch's own choice, timing and record are kept.
+- Tests: `tests/test_expanded_visualizer_covered_crossfade.py` (real DisplayManager over hidden units, real pipeline
+  over a stand-in owner; every duration compared with the same batch's uncovered run; disabling the Crossfade branch
+  turns 4 of 11 red, the rest are negative controls and the ordinary-destination checks).
+- Measurement: see "Cost (30 Nov)" below.
+
+## Cost (30 Nov)
+
+Interleaved live A/B, Display 1 alone (3840x2160, expanded, covered), invisible, no load, recorded music
+(`nightsolong_acousticsoft1`), the operator's profile with two photos. Control: interval 3600, so no change in the
+take. Case: interval 12, so four 7.0 s Crossfades per 54 s steady window (the batch's Volumetric Dissolve 7000 ms).
+2 pairs per mode, 60 s each, QRhi frame timestamps plus per-pid PDH 3D % per second; a second is "clean" when every
+other process's 3D (all minus saver tree minus DWM) is under 1 %. Other agents' GPU runs were live: clean seconds
+Devcurve 14/46, 46/46, 45/46, 25/45; Spectrum 0/45, 2/45, 0/45, 9/46.
+
+- **The Visualizer is untouched:** 90.0 revisions/s and 89.7 fps in every take; Visualizer swaps 4821 (case) vs
+  4826 (control) on Devcurve; late 0.0 to 0.2 %.
+- **What a Crossfade costs is the window's frame rate while it runs.** A background run drives the scene at the
+  display's refresh: about 163 window frames/s inside a Crossfade vs about 93 at rest (the existing transition
+  presentation, not changed here). The blend and the card's backdrop rebuild are small. The backdrop is 0.05 to 0.09 ms
+  per frame (median).
+- Cleanest take (Devcurve case 01, 46/46 clean), within the take: GPU busy 212 ms/s inside the Crossfades vs 152 ms/s
+  outside. The saver tree's 3D was 20.3 % vs 16.8 %, with the governor at 1650 vs 435 MHz. Devcurve case 03: 3D 25.2 %
+  vs 17.4 %. Spectrum (mostly contaminated): 3D 16.8 % vs 8.0 % and 18.6 % vs 10.5 %. Cross-take figures follow the
+  clock, which other processes set (Spectrum's controls sat at 2775 MHz under another process's load), so only the
+  within-take split is read.
+- Over the operator's interval (140 s, 7 s Crossfade) that is about 5 % of the time at +4 to +8 points of 3D.
+- **Blanket, not backdrop-only.** A backdrop-only rule would need a new owner of "is the wallpaper visible through the
+  card" (card opacity, material, coverage), and would replace the change with no change, i.e. option D, where it is
+  hidden. It would save at most that 5 % duty, so the blanket version stays.
+
+Evidence: `.artifacts/evidence/performance/expanded_crossfade/20261130_ab/` (`ab.py`, `split.py`, `xf_ab.json`,
+`xf_smi.csv`), takes under `.artifacts/evidence/visualizers/{devcurve,spectrum}/live_check/20261130_xf_*`.
+
+## Built (8 Nov, replaced 30 Nov)
 
 - `ExpandedDisplayCoordinator.covered_unit` (M3's cover edges) -> `DisplayManager.covered_image_destination_screens()`
   and `has_admitted_image_destination()`.
@@ -110,8 +172,7 @@ edges are no-ops until a collapse commits.
   meta. Prefetch and monitor replay still see every display.
 - `engine/screensaver_engine.py` `image_destination_admitted`: `_show_next_image` and `_on_previous_requested` return
   before the claim, the queue and the history when every display is covered.
-- Tests: `tests/test_expanded_visualizer_covered_batch.py` (real batch accounting + real pipeline; disabling the
-  exclusion turns 5 of 8 red, the other 3 are the uncovered controls).
+- Tests: `tests/test_expanded_visualizer_covered_batch.py` (removed 30 Nov with the exclusion).
 - Known limit: a Previous while covered rewinds the covered display's history entry although its image stays (it
   shows the pre-cover image either way, and the next edge after a collapse rewrites it).
 

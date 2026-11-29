@@ -84,6 +84,14 @@ class ResolvedQuickTransitionSpec:
             return self
         return replace(self, parameters=freeze_transition_parameters(redrawn))
 
+    def as_crossfade(self) -> "ResolvedQuickTransitionSpec":
+        """This batch's run as a Crossfade: the batch's own duration, requested name and Random record, no direction
+        or effect parameters. The run of the display under the Expanded Visualizer (plan 01 E0, option C)."""
+
+        if self.transition_id == "crossfade" and self.direction is None and not self.parameters:
+            return self
+        return replace(self, transition_id="crossfade", direction=None, parameters=())
+
     def build_request(
         self,
         *,
