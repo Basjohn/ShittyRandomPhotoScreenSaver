@@ -154,7 +154,14 @@ Devcurve 14/46, 46/46, 45/46, 25/45; Spectrum 0/45, 2/45, 0/45, 9/46.
   vs 17.4 %. Spectrum (mostly contaminated): 3D 16.8 % vs 8.0 % and 18.6 % vs 10.5 %. Cross-take figures follow the
   clock, which other processes set (Spectrum's controls sat at 2775 MHz under another process's load), so only the
   within-take split is read.
-- Over the operator's interval (140 s, 7 s Crossfade) that is about 5 % of the time at +4 to +8 points of 3D.
+- **Spectrum retake (lead, 30 Nov, quiet GPU, same script; `xs_*`):** clean seconds 11/46, 24/47, 22/46, 10/45.
+  Clean GPU busy inside the Crossfades 156.7 and 163.9 ms/s vs 97.9 and 66.6 ms/s in the controls, the governor at
+  850-980 MHz inside vs 360-390 at rest; 3D 32.2 % vs 10.4 % and 28.9 % vs 8.9 % within the case takes. The window
+  frame itself is unchanged (median 0.98 ms in vs 0.96 out): the extra is the transition's ~163 frames/s and the clock
+  it raises, which is the existing transition path (off limits), not the Crossfade. Spectrum is light, so the relative
+  rise is large: +18 to +22 points of 3D for 7 s.
+- Over the operator's interval (140 s, 7 s Crossfade) that is about 5 % of the time at +4 to +8 points of 3D
+  (Devcurve), +18 to +22 (Spectrum): about +0.3 to +1.1 points averaged.
 - **Blanket, not backdrop-only.** A backdrop-only rule would need a new owner of "is the wallpaper visible through the
   card" (card opacity, material, coverage), and would replace the change with no change, i.e. option D, where it is
   hidden. It would save at most that 5 % duty, so the blanket version stays.
