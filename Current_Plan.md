@@ -47,8 +47,9 @@ validation steps and open side defects. **Load runs:** game60 at most 10 minutes
 after the operator's yes on a question card; agents never start load (invisible checks without load, at most 3 min); the operator's own running load is not a load run and is measured under (`Agent_Worktree_Rules.md`).
 
 **State (29 Nov):** native and registered on Vulkan: Spectrum, Spline Curve, Bubble, the Oscilloscope, Waveform,
-Extruded Bubble, Neon Lake and Extruded Spectrum; the background family (presenter, backdrop, all 28 transitions) is
-native on both APIs and its Python route is deleted (N5.2h). Sphere, the last port, is running. Every port and
+Extruded Bubble, Neon Lake, Extruded Spectrum and Sphere; the background family (presenter, backdrop, all 28 transitions) is
+native on both APIs and its Python route is deleted (N5.2h). Sphere, the last port, is native and registered (T and
+C pass on both APIs). Every port and
 optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L, P, T, C); per-mode
 tools are named in each mode's own guide.
 
@@ -56,8 +57,6 @@ tools are named in each mode's own guide.
 flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
 Before the flip:
-1. **Sphere** (N5.3's second half): L, P and the route, then the lead's T and C, an Opus Medium audit, merge, build.
-   The last port: without it Sphere has no Vulkan route to flip to.
 2. **One C++ round: one ABI, one build, one validation round**: the mesh-shader readiness probe (the D6 / N6.7 box;
    operator, 23 Nov: before the flip) with the N3.6 lifetime boxes that touch device creation (M1, M2, L2). Together
    because they share `vulkan_context.cpp` and device creation; after Sphere so no agent's C++ overlaps a port's; before
@@ -106,8 +105,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): Sphere port successor, Opus Medium `a6cd7ec0b5bc2505a`, running L, P and the route
-  (after `a145845cc275d1922` stopped at 245k). `tools/agent_handover.py` lists its worktree and journal.
+- [ ] Live agents (keep current): none. Next dispatch: step 2 (the C++ round) and step 3 (N5.8) in parallel.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -862,30 +860,18 @@ the feature (D3D11 is not stated).
     `json.dumps` holds the GIL about 6 ms after any settings write; while a Settings dialog is open a view write
     reaches its handler once per changed key (up to 6, about 2 ms each). Evidence
     `extruded_spectrum/orbit_save/20261129_after_*`.
-- [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
-  shadows; neither uses bloom; no compute). Extruded Spectrum is native and registered on Vulkan ("The port, Extruded
-  Spectrum first": program; worker record and settings); the Python renderer stays until the modes' flip.
+- [ ] N5.3 Extruded Spectrum and Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
+  shadows; neither uses bloom; no compute). Both are native and registered on Vulkan; the Python renderers stay until the modes' flip. Open: Sphere's native
+  route publishes 2713 of 2776 frames in T (likely its undrawn frames); confirm at step 4's session.
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
   - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port".
   - N4.l as written (one primitive for both modes) is needed by neither: Extruded Spectrum's cast shadow is never
     admitted (`EXTRUDED_CAST_SHADOW_AVAILABLE = False`, R-128) and Sphere's silhouette is ordinary passes of one
     program with the depth clears. N4.j for both is the two-slot `BackdropEnvironment` on two mode textures.
-  - [ ] **Sphere's port** (live: Opus Medium `a6cd7ec0b5bc2505a`, own worktree, journal in it; ABI 50 reserved only if
-    the C++ grows). Record, settings and program are on its branch. Reuse what Extruded Spectrum built: the wallpaper
-    binding in `native_record_identity`, `GENERIC_MODE_HELD`, `GENERIC_MODE_OVERFLOW`, the L cache and P references
-    where keys match. Same gate (handbook 3a) and proof economy. Lead's L ruling: coverage (variant a, live edits),
-    variants b and c, turned1, controls ulp and drop on the coverage run; then P with turned1, then the route, then
-    the lead's T and C.
-    - [ ] P covers: Sphere's frames with the core's `clear_depth` entries against Python's `glClear` frames (shadow on,
-      with and without Soft Shadow); its overlay composite at `fade="none"` against Python's `overlay=1.0` frames
-      (Sphere fades each fragment before blending); culling and the front-face selector on each backend's winding,
-      with the flipped winding as negative control (Sphere is their first consumer); wallpaper mip levels 0 to 4
-      against `glGenerateTextureMipmap` at even and odd sizes (QRhi's Vulkan blit differs on odd levels, D17 G), the
-      reflection inside rule (a) of D12 on the frames that read them (lod 1.8 to 3.6, `sv.py:664`).
-    - [ ] The glow and shafts composite paths at `fade="none"` have never been drawn on hardware; prove them at their
-      first consumer.
-    - [ ] Sphere's three outtake overlay draws run every frame with every fragment discarded unless the record u32
-      that skips an entry (Extruded Bubble's box) is used: cost only; if the lead drops that box, record Sphere's cost.
+  - [ ] The glow and shafts composite paths at `fade="none"` have never been drawn on hardware; prove them at their
+    first consumer.
+  - [ ] Sphere's three outtake overlay draws run every frame with every fragment discarded unless the record u32
+    that skips an entry (Extruded Bubble's box) is used: cost only; if the lead drops that box, record Sphere's cost.
   - [ ] Recorded lows of the ABI 49 depth-clear entry, fixed at the next C++ change to these files: a null
     `depthClearTarget` sets no reason; the clear's barrier shares the load prime's skip and count; a clear-only swap
     rebuilds the whole target.
