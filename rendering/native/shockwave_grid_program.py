@@ -25,6 +25,7 @@ bucketed allocation only pads the content with cleared pixels.
 """
 from __future__ import annotations
 
+import contextlib
 from array import array
 from typing import Any
 
@@ -39,15 +40,34 @@ MARK_CORNERS = (0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0)
 #: The events' storage block in the packs and the record's stream that fills it.
 EVENTS = (("ShockwaveEvents", "events"),)
 _VARIANT_FIELDS = ("samples", "glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown")
+#: The scene's samples whatever the tier asks for, while ``single_sampled`` holds (None: the tier's).
+_SAMPLES_HELD: int | None = None
+
+
+@contextlib.contextmanager
+def single_sampled():
+    """The scene target declared single-sampled for the block, whatever the 3D Detail tier asks for: rule (a) judges a
+    multisampled scene by its single-sampled form (D8 point 1; the proof guide, section 3), as the Python scene target
+    then takes (``owner_render_parity.single_sample_scene_targets``). The harness enters it around the native run
+    alone; the product never does."""
+    global _SAMPLES_HELD
+    before = _SAMPLES_HELD
+    _SAMPLES_HELD = 1
+    try:
+        yield
+    finally:
+        _SAMPLES_HELD = before
 
 
 def variant_of_parameters(parameters) -> tuple:
     """The program variant of the Settings: (samples, Glow above 0, Sky on, Sun on, the rays admitted, a marks style,
-    Water Lines above 0, Reflection above 0, a grown grid)."""
+    Water Lines above 0, Reflection above 0, a grown grid). The samples are one while ``single_sampled`` holds."""
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
     samples, glow, _cells = ng.shockwave_quality(parameters)
+    if _SAMPLES_HELD is not None:
+        samples = _SAMPLES_HELD
     return (int(samples), bool(glow > 0.0), bool(parameter(parameters, "shockwave_grid_sky_enabled")),
             bool(parameter(parameters, "shockwave_grid_sun_enabled")), bool(ng._rays_admitted(parameters)),
             bool(ng._wire_display(parameters) & 2), bool(ng.water_lines_amount(parameters) > 0.0),
