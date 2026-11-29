@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstring>
 #include <optional>
+#include <type_traits>
 
 namespace srpss_core {
 
@@ -6704,8 +6705,10 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
         pipeline->setRenderPassDescriptor(renderPass);
         // ABI 53 (step 6): configured here, created by a warm-up unit (warmStep), never all at the first record.
         QRhiGraphicsPipeline *const queued = pipeline.get();
-        m_warmUnits.push_back({ [queued] { return queued->create(); },
-                                QStringLiteral("pass '%1': its pipeline could not be created").arg(label) });
+        WarmUnit unit;
+        unit.graphics = queued;
+        unit.what = QStringLiteral("pass '%1': its pipeline could not be created").arg(label);
+        m_warmUnits.push_back(unit);
         ++*objects;
         (variant ? p.pipelineCw : p.pipeline) = std::move(pipeline);
     }
@@ -7419,7 +7422,13 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
     m_warmUnits.clear();
     m_warmNext = 0;
     const auto queued = [this](auto *pipeline, const QString &what) {
-        m_warmUnits.push_back({ [pipeline] { return pipeline->create(); }, what });
+        WarmUnit unit;
+        if constexpr (std::is_same_v<std::remove_pointer_t<decltype(pipeline)>, QRhiComputePipeline>)
+            unit.compute = pipeline;
+        else
+            unit.graphics = pipeline;
+        unit.what = what;
+        m_warmUnits.push_back(unit);
         return true;
     };
     // Counted as each is created, so a failure part-way releases (and uncounts) exactly what exists.

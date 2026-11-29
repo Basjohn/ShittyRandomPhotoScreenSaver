@@ -19,6 +19,13 @@
 
 namespace srpss_core {
 
+bool WarmUnit::create() const
+{
+    if (post)
+        return post->createWarmUnit(graphics);
+    return graphics ? graphics->create() : (compute && compute->create());
+}
+
 namespace {
 
 QShader shaderFrom(const unsigned char *data, unsigned int size)
