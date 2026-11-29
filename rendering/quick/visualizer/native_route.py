@@ -1,5 +1,5 @@
-"""The Visualizer's native route (Current_Plan.md item 8b, N2.5 box 7; D10 point 4): on the Vulkan backend the
-Visualizer item draws nothing itself; a native mode's frames are drawn by the native core's item in its content host.
+"""The Visualizer's native route (Current_Plan.md item 8b, N2.5 box 7; D10 point 4; NF): on either API the Visualizer
+item draws nothing itself; every mode's frames are drawn by the native core's item in its content host.
 
 Route (N2.5 box 1): ``VisualizerRenderItem`` keeps everything the scene and its owner read from it (the bound
 identity, the committed presentation record, the prewarm and drop edges); with a route attached it never creates a
@@ -759,15 +759,6 @@ FAILURE_FADE_MS = round(ACTIVATION_SCENE_FADE_DURATION_S * 1000.0)
 #: Frames the core may refuse in a row (each keeps the last drawn one) before the native item fades out (round 2, M5):
 #: half a second at 60 frames, so a lasting refusal never stands as a frozen card.
 REFUSED_RUN_FADE = 30
-
-
-def native_route_wanted(backend: str | None = None) -> bool:
-    """Whether the Visualizer draws through the native route on ``backend`` (the process's when None): Vulkan. The
-    owner is ``rendering.quick.bootstrap.native_visualizer_route_wanted``, which the scene asks before importing this
-    module."""
-    from rendering.quick.bootstrap import native_visualizer_route_wanted
-
-    return native_visualizer_route_wanted(backend)
 
 
 class NativeVisualizerRoute:
@@ -1780,25 +1771,20 @@ def _placement_key(presentation: Any) -> tuple:
         "outer_rect", "content_rect", "content_rotation_quarters", "dpr"))
 
 
-def attach_native_route(item: Any, content_host: Any, backend: str | None = None) -> NativeVisualizerRoute | None:
-    """On the native route's backend: the route of ``item`` (a ``VisualizerRenderItem``) in ``content_host``, from the
-    process's native core (``rendering.quick.bootstrap.native_core``). Elsewhere None, and nothing is created."""
-    if not native_route_wanted(backend):
-        return None
-    from rendering.quick.bootstrap import native_core
-
-    from rendering.quick.bootstrap import window_hosted
+def attach_native_route(item: Any, content_host: Any) -> NativeVisualizerRoute | None:
+    """The route of ``item`` (a ``VisualizerRenderItem``) in ``content_host``, from the process's native core
+    (``rendering.quick.bootstrap.native_core``), on either API. None, and nothing created, when no core is loaded or the
+    core did not host the window (the degraded display: no Visualizer is drawn there)."""
+    from rendering.quick.bootstrap import native_core, window_hosted
 
     core = native_core()
-    if core is None:
-        raise RuntimeError("the Visualizer's native route needs the native core (start_quick_backend on Vulkan)")
-    if not window_hosted(content_host.window()):
-        return None                    # a window the core did not host (its degraded display): nothing to draw on
+    if core is None or not window_hosted(content_host.window()):
+        return None
     route = NativeVisualizerRoute(core, content_host)
     item.attach_native_route(route)                # the item hands the route its update (round 2, M3, M4)
     route.prepare()
     return route
 
 
-__all__ = ["GENERIC_MODE_SETTINGS", "NATIVE_MODE_IDS", "NativeVisualizerRoute", "attach_native_route", "content_host_origin",
-           "native_route_wanted"]
+__all__ = ["GENERIC_MODE_SETTINGS", "NATIVE_MODE_IDS", "NativeVisualizerRoute", "attach_native_route",
+           "content_host_origin"]

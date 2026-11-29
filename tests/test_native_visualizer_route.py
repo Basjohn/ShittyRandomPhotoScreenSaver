@@ -1,10 +1,9 @@
 """N2.5 box 7: the Visualizer's native route (``rendering.quick.visualizer.native_route``, D10 point 4).
 
-On Vulkan the Visualizer item never makes a Python render node; each of its update requests is the route's GUI-thread
-take. These tests hold the item's side of that seam with a recording route (no native module): the backend decides
-whether a route is attached at all, a native mode's update is the route's sync (never Qt's), another mode's activation
-draws through the item's own node again (the mixed window) and retires the route's stream, and the preparation and
-retained-snapshot queries answer for the route. The route's own drawing is proved on the module by
+On either API the Visualizer item never draws itself; each of its update requests is the route's GUI-thread take (NF:
+one renderer). These tests hold the item's side of that seam with a recording route (no native module): a route is
+attached whenever a core hosts the window, every mode's update is the route's sync (never Qt's), and the preparation
+and retained-snapshot queries answer for the route. The route's own drawing is proved on the module by
 ``tools/visualizer_replay/owner_render_parity.py --native`` (its hidden production scene attaches this route).
 """
 from __future__ import annotations
@@ -42,18 +41,34 @@ def _identity(mode_id: str):
     return SimpleNamespace(mode_id=mode_id, runtime_generation=1, engine_generation=1, activation_id=1)
 
 
-@pytest.mark.parametrize("backend,wanted", (("vulkan", True), ("opengl", False)))
-def test_the_route_is_the_vulkan_backends_only(backend, wanted):
+@pytest.mark.parametrize("api", ("vulkan", "opengl"))
+def test_the_route_is_attached_on_either_api_and_never_without_a_core(api, monkeypatch):
+    """NF: one renderer. The route draws the Visualizer on both APIs; a process without a native core (the degraded
+    display) gets no route and creates nothing."""
     from rendering.quick import bootstrap
     from rendering.quick.visualizer import native_route
 
-    assert native_route.native_route_wanted(backend) is wanted
-    # The scene asks the bootstrap's owner before importing the route (an OpenGL scene never loads it, N5.6).
-    assert bootstrap.native_visualizer_route_wanted(backend) is wanted
+    made: list = []
+
+    class _Route:
+        def __init__(self, core, host):
+            made.append(core)
+
+        def prepare(self):
+            pass
+
+    window = object()
+    host = SimpleNamespace(window=lambda: window)
+    monkeypatch.setattr(native_route, "NativeVisualizerRoute", _Route)
+    monkeypatch.setattr(bootstrap._owner, "backend", bootstrap.QuickBackend(api, api))
     attached: list = []
     item = SimpleNamespace(attach_native_route=attached.append)
-    if not wanted:
-        assert native_route.attach_native_route(item, object(), backend) is None and attached == []
+    monkeypatch.setattr(bootstrap._owner, "core", None)
+    assert native_route.attach_native_route(item, host) is None and attached == [] and made == []
+    core = object()
+    monkeypatch.setattr(bootstrap._owner, "core", core)
+    assert native_route.attach_native_route(item, host) is not None
+    assert made == [core] and len(attached) == 1
 
 
 def test_a_window_the_core_did_not_host_gets_no_route(monkeypatch):
@@ -89,9 +104,9 @@ def test_a_window_the_core_did_not_host_gets_no_route(monkeypatch):
     attached: list = []
     item = SimpleNamespace(attach_native_route=attached.append)
     try:
-        assert native_route.attach_native_route(item, _Host(refused), "vulkan") is None
+        assert native_route.attach_native_route(item, _Host(refused)) is None
         assert made == [] and attached == []
-        assert native_route.attach_native_route(item, _Host(hosted), "vulkan") is not None   # control
+        assert native_route.attach_native_route(item, _Host(hosted)) is not None   # control
         assert len(made) == 1 and len(attached) == 1
     finally:
         bootstrap._owner.unhosted_windows.discard(refused)
@@ -151,36 +166,38 @@ def test_vulkan_offers_exactly_the_modes_the_route_draws(monkeypatch):
 
 
 @pytest.mark.qt
-def test_a_native_modes_update_is_the_routes_take_and_another_mode_draws_through_the_item(qt_app, monkeypatch):
+def test_every_update_is_the_routes_take_and_the_item_never_draws(qt_app, monkeypatch):
     from PySide6.QtQuick import QQuickItem
 
+    from core.settings import visualizer_mode_registry as modes
     from rendering.quick.visualizer.item import VisualizerRenderItem
 
     qt_updates: list = []
     monkeypatch.setattr(QQuickItem, "update", lambda self: qt_updates.append(self))
     item = VisualizerRenderItem()
-    route = _RecordingRoute()
-    item.attach_native_route(route)
     has_contents = lambda: bool(item.flags() & QQuickItem.Flag.ItemHasContents)   # noqa: E731
     assert not has_contents()
+    item.update()                                                           # no route (degraded): nothing at all
+    assert qt_updates == []
+    route = _RecordingRoute()
+    item.attach_native_route(route)
+    assert not has_contents()
 
+    for descriptor in modes.iter_all_visualizer_mode_descriptors():         # every registered mode, one renderer
+        identity = _identity(descriptor.mode_id)
+        item._identity = identity
+        route.calls.clear()
+        item.update()
+        assert route.calls == [("sync", identity)] and qt_updates == []    # the route's take, never a Qt sync
+        assert not has_contents()                                           # never a Python render node
+        assert item.renderer_prepared(descriptor.mode_id, 1) is True
     spectrum = _identity("spectrum")
     item._identity = spectrum
-    item.update()
-    assert route.calls == [("sync", spectrum)] and qt_updates == []         # the route's take, never a Qt sync
-    assert item.updatePaintNode(None, None) is None                         # never a Python render node
-    assert item.renderer_prepared("spectrum", 1) is True
     item._presentation = object()
     assert item.retained_snapshot(spectrum) == ("retained", spectrum)
     item._drop_retained = True
     item.update()
     assert route.calls[-2:] == [("drop", None), ("sync", spectrum)] and not item._drop_retained
-
-    # The mixed window: another mode's activation draws through the item's own node; the native stream retires.
-    route.calls.clear()
-    item._identity = _identity(_not_drawn_natively(monkeypatch))
-    item.update()
-    assert route.calls == [("unbind", None)] and qt_updates == [item] and has_contents()
 
     item.close_native_route()
     assert route.calls[-1] == ("close", None)
@@ -930,21 +947,6 @@ def test_the_item_hands_the_route_its_update(qt_app):
     item = VisualizerRenderItem()
     item.attach_native_route(route)
     assert handed == [item.update]
-
-
-@pytest.mark.qt
-def test_control_an_item_without_a_route_takes_qts_sync(qt_app, monkeypatch):
-    # Negative control: the same update with no route attached is Qt's own request (the Python node's sync).
-    from PySide6.QtQuick import QQuickItem
-
-    from rendering.quick.visualizer.item import VisualizerRenderItem
-
-    qt_updates: list = []
-    monkeypatch.setattr(QQuickItem, "update", lambda self: qt_updates.append(self))
-    item = VisualizerRenderItem()
-    item._identity = _identity("spectrum")
-    item.update()
-    assert qt_updates == [item] and bool(item.flags() & QQuickItem.Flag.ItemHasContents)
 
 
 # ----------------------------------------------- a cleared source releases the held history (Sphere audit F2)

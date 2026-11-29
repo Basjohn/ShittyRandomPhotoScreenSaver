@@ -1102,10 +1102,6 @@ class QuickDisplayVisualizerOwner:
             return 0.0
         if move.stage == "hold":
             takeover.drawn_expanded, takeover.drawn_target = takeover.target, True
-            scene = self._presentation_runtime.scene_controller
-            landed = bool(getattr(scene, "visualizer_arrival_settled", True))
-            if not landed and now - move.stage_at < _PREPARED_REVEAL_DEADLINE_S:
-                return 0.0
             move.stage, move.stage_at, move.fade_in_due = "in", now, True
         takeover.drawn_expanded, takeover.drawn_target = takeover.target, True
         elapsed = now - move.stage_at
