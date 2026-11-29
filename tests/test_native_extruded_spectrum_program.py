@@ -7,7 +7,9 @@ admission of each variant with its record and settings (skipped where the core i
 Negative controls: a pass out of the renderer's order is seen; one more unread field is past the core's limit; a block
 layout that keeps ``uTargetSize`` is not the packs'; the resources are not sent again while their key holds, nor while
 the route waits for its bind; a fresh history in place of the held one differs mid-crossfade; the core refuses the draw
-count on a block member and a setting the packs read that is not delivered.
+count on a block member and a setting the packs read that is not delivered. Allow Overflow: the composite and the
+card's scene_item cover the Python renderer's own scene target; with the setting off, a card that holds the overflow,
+or a mode the route does not register, the card stays clipped.
 """
 from __future__ import annotations
 
@@ -359,3 +361,172 @@ def test_control_a_setting_the_packs_read_and_not_delivered_is_refused(qt_app):
         return program, values
     with pytest.raises(ValueError, match="bars_u_gloss"):
         _admit("bars alone", unread_dropped)
+
+
+# ------------------------------------------------------------------------------------------- the overflow
+#
+# Allow Overflow (the route's ``GENERIC_MODE_OVERFLOW``): the composite covers what the Python renderer's scene target
+# covers (``_target_frame``: everything the bars can draw, up to the window), and the card's ``scene_item`` is that
+# rect in the target's pixels. Controls: the setting off, and a card that holds the overflow, keep the clipped card.
+
+_WINDOW, _PIXELS = (1920.0, 1080.0), (1920, 1080)
+#: Where the display (and so the card's content host) lies in the window: room on every side for the reach.
+_ITEM_ORIGIN = (600.0, 300.0)
+_PAST_THE_EDGE = dict(extruded_spectrum_turn=1.0, extruded_spectrum_tilt=1.0, extruded_spectrum_depth=1.0)
+
+
+def _node_frame(snapshot):
+    """The Python render node's frame of the card in the window (Qt's float32 item matrix)."""
+    from rendering.native.spectrum import _ortho_item_matrix
+    from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
+
+    outer = snapshot.presentation.outer_rect
+    return QuickVisualizerRenderFrame(snapshot=snapshot, viewport=(0, 0, *_PIXELS),
+                                      logical_size=(float(outer[2]), float(outer[3])),
+                                      matrix_values=_ortho_item_matrix(_WINDOW, _ITEM_ORIGIN, single=True), quad_vao=1)
+
+
+def _python_scene_target(snapshot):
+    """The Python renderer's own SceneTarget rect for the node's frame (whole window pixels, y up)."""
+    from rendering.quick.scene3d.frame import item_pixel_rect, orient_visualizer_scene_frame
+    from rendering.quick.visualizer.implementations.extruded_spectrum import QuickExtrudedSpectrumRenderer
+
+    renderer = QuickExtrudedSpectrumRenderer()
+    frame = orient_visualizer_scene_frame(_node_frame(snapshot))
+    return tuple(float(v) for v in item_pixel_rect(renderer._target_frame(frame, renderer._scene(frame))))
+
+
+def _overflow_card(snapshot):
+    from rendering.native.spectrum import overflow_geometry, spectrum_presentation
+
+    presentation = snapshot.presentation
+    geometry, covers = overflow_geometry(presentation, snapshot, es.overflow_frame, window_size=_WINDOW,
+                                         window_pixels=_PIXELS, host_origin=(0.0, 0.0), item_origin=_ITEM_ORIGIN)
+    card = spectrum_presentation(presentation, geometry, window_size=_WINDOW, window_pixels=_PIXELS,
+                                 host_origin=(0.0, 0.0), item_origin=_ITEM_ORIGIN, scene_item=True, reach=covers)
+    return geometry, covers, card
+
+
+def _window_rect(card, rect):
+    """A target rect (left, top, width, height) back in window pixels (left, bottom, width, height; y up)."""
+    a, b, c, d, e, f = card["window_from_target"]
+    xs, ys = [], []
+    for x, y in ((rect[0], rect[1]), (rect[0] + rect[2], rect[1] + rect[3])):
+        xs.append(a * x + b * y + c)
+        ys.append(d * x + e * y + f)
+    return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+
+
+def _card_window_rect(presentation):
+    x, y, width, height = presentation.outer_rect
+    left, top = _ITEM_ORIGIN[0] + x, _ITEM_ORIGIN[1] + y
+    return (left, _PIXELS[1] - top - height, width, height)
+
+
+@pytest.mark.parametrize("parameters", [{}, _PAST_THE_EDGE], ids=["default view", "turned, tilted, deep"])
+def test_allow_overflow_covers_the_python_renderers_scene_target(parameters):
+    snapshot = _snapshot(**parameters)
+    python = _python_scene_target(snapshot)
+    geometry, covers, card = _overflow_card(snapshot)
+    assert geometry.overflow_admitted and geometry.coverage is None
+    assert covers["window"] == python
+    # The card's scene_item is Python's SceneTarget rect, read back through the card's own window map.
+    assert _window_rect(card, card["scene_item"]) == python
+    # The reach goes past the card's edge, and the composite's rect (display-logical) covers all of it.
+    card_rect = _card_window_rect(snapshot.presentation)
+    assert python[2] * python[3] > card_rect[2] * card_rect[3]
+    left = geometry.rect[0] + _ITEM_ORIGIN[0]
+    bottom = _PIXELS[1] - (geometry.rect[1] + _ITEM_ORIGIN[1]) - geometry.rect[3]
+    assert left <= python[0] and python[0] + python[2] <= left + geometry.rect[2]
+    assert bottom <= python[1] and python[1] + python[3] <= bottom + geometry.rect[3]
+    # The card's target follows the rect.
+    assert tuple(card["target_size"]) == tuple(geometry.pixel_size)
+
+
+def test_control_overflow_off_keeps_the_clipped_card():
+    from rendering.native.composite import composite_geometry, window_pixel_ratio
+
+    snapshot = _snapshot(extruded_spectrum_allow_overflow=False)
+    assert es.overflow_frame(_node_frame(snapshot)) is None
+    geometry, covers, card = _overflow_card(snapshot)
+    plain = composite_geometry(snapshot.presentation, quad_aligned=True,
+                               pixel_ratio=window_pixel_ratio(_WINDOW, _PIXELS))
+    assert covers is None and geometry == plain and geometry.coverage is not None
+    assert tuple(card["target_size"]) == tuple(plain.pixel_size)
+    # The Python renderer's target is the item then, and so is the card's scene_item.
+    assert _window_rect(card, card["scene_item"]) == _python_scene_target(snapshot)
+
+
+def test_control_a_card_that_holds_the_overflow_keeps_the_clipped_card(monkeypatch):
+    from rendering.native.composite import composite_geometry, window_pixel_ratio
+    from widgets.spotify_visualizer import presentation_geometry
+
+    snapshot = _snapshot()
+    monkeypatch.setattr(presentation_geometry, "renderer_overflow_held", lambda presentation: True)
+    geometry, covers, _card = _overflow_card(snapshot)
+    assert covers is None and not geometry.overflow_admitted
+    assert geometry == composite_geometry(snapshot.presentation, quad_aligned=True,
+                                          pixel_ratio=window_pixel_ratio(_WINDOW, _PIXELS))
+
+
+@pytest.mark.parametrize("quarters", [1, 2, 3])
+def test_a_turned_reachs_oriented_cover_is_its_window_cover_turned(quarters):
+    """Under a turned card the reach is the oriented frame's; its window cover is that rect through the exact
+    inverse of ``scene_from_window``, so turning it forward again gives Python's oriented rect back."""
+    from types import SimpleNamespace
+
+    from rendering.native.spectrum import _ortho_item_matrix, reach_covers
+    from rendering.quick.scene3d.frame import item_pixel_rect, scene_from_window
+
+    oriented = (_PIXELS[1], _PIXELS[0]) if quarters & 1 else _PIXELS
+    reached = SimpleNamespace(matrix_values=_ortho_item_matrix(tuple(map(float, oriented)), (90.0, 130.0), single=True),
+                              logical_size=(410.0, 700.0), viewport=(0, 0, *oriented))
+    covers = reach_covers(reached, quarters, _PIXELS)
+    assert covers["oriented"] == tuple(float(v) for v in item_pixel_rect(reached))
+    s0, s1, s2, s3, s4, s5 = scene_from_window(quarters, (0, 0, *_PIXELS))
+    left, bottom, width, height = covers["window"]
+    xs, ys = [], []
+    for x, y in ((left, bottom), (left + width, bottom + height)):
+        xs.append(s0 * x + s1 * y + s2)
+        ys.append(s3 * x + s4 * y + s5)
+    assert (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)) == covers["oriented"]
+
+
+def _route(monkeypatch, registered: bool):
+    from types import SimpleNamespace
+
+    from PySide6.QtCore import QPointF
+
+    from rendering.quick.visualizer import native_route as route
+
+    monkeypatch.setattr(route, "GENERIC_MODE_OVERFLOW",
+                        {"extruded_spectrum": es.overflow_frame} if registered else {})
+    host = SimpleNamespace(mapToScene=lambda point: QPointF(*_ITEM_ORIGIN))
+    made = route.NativeVisualizerRoute(None, host)
+    made._identity = SimpleNamespace(mode_id="extruded_spectrum")
+    return made
+
+
+def test_the_route_cards_the_reach_for_a_registered_mode(monkeypatch):
+    snapshot = _snapshot()
+    made = _route(monkeypatch, True)
+    geometry, covers = made._overflow(snapshot.presentation, snapshot, (_WINDOW, _PIXELS))
+    assert geometry.overflow_admitted and covers["window"] == _python_scene_target(snapshot)
+    assert made._overflow(snapshot.presentation, snapshot, (_WINDOW, _PIXELS))[0] is geometry   # the sync's, held
+    card = made.card(snapshot.presentation, snapshot, geometry, (_WINDOW, _PIXELS))
+    assert tuple(card["target_size"]) == tuple(geometry.pixel_size)
+    assert _window_rect(card, card["scene_item"]) == covers["window"]
+
+
+def test_control_the_route_keeps_an_unregistered_mode_to_its_card(monkeypatch):
+    """The product's route (no mode registered yet: the port registers Extruded Spectrum at its last step)."""
+    from rendering.native.composite import composite_geometry, window_pixel_ratio
+
+    snapshot = _snapshot()
+    made = _route(monkeypatch, False)
+    assert made._overflow(snapshot.presentation, snapshot, (_WINDOW, _PIXELS)) is None
+    plain = composite_geometry(snapshot.presentation, quad_aligned=True,
+                               pixel_ratio=window_pixel_ratio(_WINDOW, _PIXELS))
+    card = made.card(snapshot.presentation, snapshot, plain, (_WINDOW, _PIXELS))
+    assert tuple(card["target_size"]) == tuple(plain.pixel_size)
+    assert _window_rect(card, card["scene_item"]) != _python_scene_target(snapshot)

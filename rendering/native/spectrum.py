@@ -88,7 +88,13 @@ def item_target_rect(matrix: tuple, item_size: tuple[float, float], window_pixel
     frame = SimpleNamespace(matrix_values=tuple(float(v) for v in matrix),
                             logical_size=(float(item_size[0]), float(item_size[1])),
                             viewport=(0, 0, int(window_pixels[0]), int(window_pixels[1])))
-    left, bottom, width, height = item_pixel_rect(frame)
+    return window_rect_in_target(item_pixel_rect(frame), window_from_target)
+
+
+def window_rect_in_target(rect, window_from_target) -> list[float]:
+    """A rect of whole window pixels (left, bottom, width, height; y up: ``item_pixel_rect``'s) in the target's pixels
+    (left, top, width, height; top-first rows), through the exact inverse of ``window_from_target``."""
+    left, bottom, width, height = (float(v) for v in rect)
     a, b, c, d, e, f = (float(v) for v in window_from_target)
     det = a * e - b * d
     xs, ys = [], []
@@ -118,9 +124,63 @@ def oriented_scene_card(matrix: tuple, item_size: tuple[float, float], oriented_
     return {"scene_oriented": [float(v) for v in rect], "scene_from_window": scene_from_window(quarters, viewport)}
 
 
+def reach_covers(reached: Any, quarters: int, window_pixels: tuple[int, int]) -> dict:
+    """The covers of a renderer's reached scene target frame (``reached``: its ``SceneTarget`` frame, in the oriented
+    frame under a turned card, ``orient_visualizer_scene_frame``): ``window``, its whole window pixels (left, bottom,
+    width, height; y up), and under a turned card ``oriented``, Python's own ``item_pixel_rect`` of it in the oriented
+    viewport (the card's ``scene_oriented``), the window's rect its image through the exact inverse of
+    ``scene_from_window`` (a signed permutation)."""
+    from rendering.quick.scene3d.frame import item_pixel_rect, scene_from_window
+
+    rect = tuple(float(v) for v in item_pixel_rect(reached))
+    if not quarters % 4:
+        return {"window": rect, "oriented": None}
+    s0, s1, s2, s3, s4, s5 = scene_from_window(quarters, (0, 0, int(window_pixels[0]), int(window_pixels[1])))
+    det = s0 * s4 - s1 * s3
+    xs, ys = [], []
+    for sx, sy in ((rect[0], rect[1]), (rect[0] + rect[2], rect[1] + rect[3])):
+        u, v = sx - s2, sy - s5
+        xs.append(round((s4 * u - s1 * v) / det))
+        ys.append(round((s0 * v - s3 * u) / det))
+    return {"window": (float(min(xs)), float(min(ys)), float(max(xs) - min(xs)), float(max(ys) - min(ys))),
+            "oriented": rect}
+
+
+def overflow_geometry(presentation: Any, snapshot: Any, reach: Any, *, window_size: tuple[float, float],
+                      window_pixels: tuple[int, int], host_origin: tuple[float, float],
+                      item_origin: tuple[float, float] | None, quad_aligned: bool = True) -> tuple[Any, dict | None]:
+    """The composite of a mode whose content may reach past its card (``reach``: the render node's frame -> the
+    renderer's reached scene target frame, or None to keep it to the card), and the reach's covers (``reach_covers``;
+    None when the card keeps it: no reach, or a record that holds the overflow, ``renderer_overflow_held``). The node's
+    frame is the card's own (Qt's float32 item matrix in the window, the snapshot drawn on it); the target covers the
+    reach's window pixels, display-logical."""
+    from rendering.native.composite import composite_geometry, window_pixel_ratio
+    from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
+
+    ratio = window_pixel_ratio(window_size, window_pixels)
+    host_x, host_y = (float(v) for v in host_origin)
+    window_x, window_y = (host_x, host_y) if item_origin is None else (float(item_origin[0]), float(item_origin[1]))
+    frame = QuickVisualizerRenderFrame(
+        snapshot=snapshot, viewport=(0, 0, int(window_pixels[0]), int(window_pixels[1])),
+        logical_size=(float(presentation.outer_rect[2]), float(presentation.outer_rect[3])),
+        matrix_values=_ortho_item_matrix(window_size, (window_x, window_y), single=True), quad_vao=1)
+    reached = reach(frame)
+    if reached is None:
+        return composite_geometry(presentation, quad_aligned=quad_aligned, pixel_ratio=ratio), None
+    covers = reach_covers(reached, int(presentation.content_rotation_quarters) % 4, window_pixels)
+    left, bottom, width, height = covers["window"]
+    top = float(window_pixels[1]) - bottom - height
+    rect = (left / ratio[0] - (window_x - host_x), top / ratio[1] - (window_y - host_y), width / ratio[0],
+            height / ratio[1])
+    geometry = composite_geometry(presentation, overflow_requested=True, overflow_rect=rect,
+                                  quad_aligned=quad_aligned, pixel_ratio=ratio)
+    return geometry, (covers if geometry.overflow_admitted else None)
+
+
 def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, window_size: tuple[float, float],
                           window_pixels: tuple[int, int], host_origin: tuple[float, float] | None = None,
-                          item_origin: tuple[float, float] | None = None, scene_item: bool = False) -> dict:
+                          item_origin: tuple[float, float] | None = None, scene_item: bool = False,
+                          reach: dict | None = None) -> dict:
     """The card as the native Spectrum draws it: ``presentation`` (a ``ResolvedVisualizerPresentation``) through its
     composite ``geometry``, in a window of ``window_size`` (logical) and ``window_pixels`` (its framebuffer). The item
     is the Python renderer's: the card's outer size, its content placed against the outer rect, the item itself lying
@@ -133,7 +193,9 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
     The pixel arithmetic is the Python renderer's own (N2.5 rule (a), lead 14 Nov): ``window_from_target`` rebuilds the
     window's pixel (x right, y up from the window's bottom: the Python renderer's ``gl_FragCoord``) from the target's
     (top-left origin, the content's orientation) by whole-pixel offsets and signs, exactly; ``item_from_window`` is
-    the Python renderer's ``item_from_fragment`` of Qt's float32 item matrix, row for row."""
+    the Python renderer's ``item_from_fragment`` of Qt's float32 item matrix, row for row. ``reach``: an admitted
+    overflow's covers (``overflow_geometry``): Python's SceneTarget is then the reached frame's, so ``scene_item`` (and
+    a turned card's ``scene_oriented``) are its covers, not the item's."""
     from rendering.quick.visualizer.implementations.spectrum import item_from_fragment
     from widgets.spotify_visualizer.presentation_orientation import logical_rect_from_physical_rect
 
@@ -176,6 +238,10 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
         if quarters:
             extra.update(oriented_scene_card(_ortho_item_matrix(window_size, (window_x, window_y), single=True),
                                              item_size, oriented_size, viewport, quarters))
+        if reach is not None:
+            extra["scene_item"] = window_rect_in_target(reach["window"], window_from_target)
+            if quarters:
+                extra["scene_oriented"] = [float(v) for v in reach["oriented"]]
     return extra | {
         "quarters": quarters,
         "item_size": [outer_width, outer_height],

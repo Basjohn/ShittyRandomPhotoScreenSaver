@@ -551,6 +551,10 @@ GENERIC_MODE_FRAME_GATES: dict[str, Callable[[Any], bool]] = {}
 #: factory. The item holds one, made afresh when it draws another mode; the mode's schema encodes with it
 #: (``encode_held(snapshot, held)``) and its resources function takes it (``(snapshot, held) -> (key, sender)``).
 GENERIC_MODE_HELD: dict[str, Callable[[], Any]] = {}
+#: A generic mode whose drawn content may reach past its card (N5.3, Extruded Spectrum's Allow Overflow): mode id ->
+#: ``render node frame -> the renderer's reached scene target frame, or None`` (kept to the card). The composite then
+#: covers the reach (``composite.composite_geometry``'s admitted overflow) and the card's scene_item is the reach's.
+GENERIC_MODE_OVERFLOW: dict[str, Callable[[Any], Any]] = {}
 
 
 def waveform_frame_ready(snapshot: Any) -> bool:
@@ -669,6 +673,7 @@ class NativeVisualizerRoute:
         self._core_failure: str | None = None   # the core's content failing (M4, M5): the item faded out until it draws
         self._core_draws = 0          # the core's draws when it failed: recovered once they move
         self._recheck = False         # an edge fired: the next sync reads the core's status even at rest
+        self._reach_held: tuple | None = None    # the sync's overflow answer, for its card (``_overflow``)
         self._request_update: Callable[[], Any] | None = None
         self._edges: dict[str, _WindowEdge] = {}
         self._frame_trace = current_frame_trace()   # --frame-trace only (None otherwise): the route's update requests
@@ -1042,6 +1047,10 @@ class NativeVisualizerRoute:
                 return False
             # The scene's opacity folded into the drawn content fade, as the Python node folds it (one rounding).
             drawn = scene_faded_snapshot(drawn, scene_opacity)
+            overflow = self._overflow(presentation, drawn, metrics)
+            if overflow is not None:                      # the drawn content's reach (GENERIC_MODE_OVERFLOW)
+                geometry = overflow[0]
+                placed = (geometry, origin)
             full = self.card(presentation, drawn, geometry, metrics)
             card = content.shown_card(full, drawn)
             if snapshot is None and card == self._card and placed == self._placed and not recheck:
@@ -1116,14 +1125,35 @@ class NativeVisualizerRoute:
         # The Python renderer's item lies in the content host (R-NEW): at the drawn card on the display, and wherever
         # the display lies in the window (an R-63 overscan above it).
         placement = {"host_origin": content_host_origin(presentation), "item_origin": self._host_window_origin()}
-        # ABI 28: the card carries Python's SceneTarget rect (scene_item; the generic item reads it, Spectrum's ignores it).
+        overflow = self._overflow(presentation, snapshot, (window_size, window_pixels)) \
+            if geometry.overflow_admitted else None
+        # ABI 28: the card carries Python's SceneTarget rect (scene_item; the generic item reads it, Spectrum's ignores it):
+        # an admitted overflow's reach (GENERIC_MODE_OVERFLOW), else the item's.
         card = spectrum_presentation(presentation, geometry, window_size=window_size, window_pixels=window_pixels,
-                                     scene_item=True, **placement)
+                                     scene_item=True, reach=None if overflow is None else overflow[1], **placement)
         drawn = spectrum_presentation(snapshot.presentation, geometry, window_size=window_size,
                                       window_pixels=window_pixels, **placement)
         for key in ("content_rect", "viewport_extent", "visual_scale", "dpr", "content_fade", "expanded"):
             card[key] = drawn[key]
         return card
+
+    def _overflow(self, presentation: Any, snapshot: Any, metrics: tuple) -> tuple | None:
+        """(composite geometry, reach covers or None) of ``snapshot`` drawn on ``presentation``'s card for a mode of
+        ``GENERIC_MODE_OVERFLOW`` (``spectrum.overflow_geometry``); None for another mode. The sync's answer is kept for
+        its card (one slot, the same snapshot object)."""
+        reach = None if self._identity is None else GENERIC_MODE_OVERFLOW.get(str(self._identity.mode_id))
+        if reach is None:
+            return None
+        key = (presentation, tuple(metrics[0]), tuple(metrics[1]), self._host_window_origin())
+        held = self._reach_held
+        if held is not None and held[0] is snapshot and held[1] == key:
+            return held[2]
+        from rendering.native.spectrum import overflow_geometry
+
+        result = overflow_geometry(presentation, snapshot, reach, window_size=metrics[0], window_pixels=metrics[1],
+                                   host_origin=content_host_origin(presentation), item_origin=key[3])
+        self._reach_held = (snapshot, key, result)
+        return result
 
     def _host_window_origin(self) -> tuple[float, float] | None:
         """The content host's top-left in its window, logical (Qt's own scene mapping); None for a host that is not a

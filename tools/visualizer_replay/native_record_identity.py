@@ -537,22 +537,24 @@ class ExtrudedBubblePython(WaveformPython):
 @contextlib.contextmanager
 def _es_registered():
     """The route draws Extruded Spectrum for this run only (its port registers it on the route at its last step):
-    its settings, its program by variant, its box and wallpaper textures, and its drawn item's Mirror Faces history."""
+    its settings, its program by variant, its box and wallpaper textures, its drawn item's Mirror Faces history, and its
+    reach past the card (Allow Overflow, ``extruded_spectrum_program.overflow_frame``)."""
     from rendering.native import extruded_spectrum_program as es, extruded_spectrum_values as es_values
     from rendering.quick.visualizer import native_route as route
 
     saved = (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_RESOURCES,
-             route.GENERIC_MODE_HELD, route.NATIVE_MODE_IDS)
+             route.GENERIC_MODE_HELD, route.NATIVE_MODE_IDS, route.GENERIC_MODE_OVERFLOW)
     route.GENERIC_MODE_SETTINGS = {**saved[0], "extruded_spectrum": es_values.settings}
     route.GENERIC_MODE_PROGRAM_VARIANTS = {**saved[1], "extruded_spectrum": (es.variant_of, es.program)}
     route.GENERIC_MODE_RESOURCES = {**saved[2], "extruded_spectrum": es.resources_held}
     route.GENERIC_MODE_HELD = {**saved[3], "extruded_spectrum": es_values.Reflection}
     route.NATIVE_MODE_IDS = saved[4] | {"extruded_spectrum"}
+    route.GENERIC_MODE_OVERFLOW = {**saved[5], "extruded_spectrum": es.overflow_frame}
     try:
         yield
     finally:
         (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_RESOURCES,
-         route.GENERIC_MODE_HELD, route.NATIVE_MODE_IDS) = saved
+         route.GENERIC_MODE_HELD, route.NATIVE_MODE_IDS, route.GENERIC_MODE_OVERFLOW) = saved
 
 
 def _es_layouts() -> dict:

@@ -140,6 +140,38 @@ def program(variant: tuple) -> dict:
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": [], "unread": unread(variant)}
 
 
+# ------------------------------------------------------------------------------------------- the overflow
+
+#: The renderer's fit memo (``QuickExtrudedSpectrumRenderer._fit_key``/``_fit``), the route's own: recomputed only when
+#: the view or the card's shape changes, as the renderer's is.
+_REACH_FIT = None
+
+
+def overflow_frame(frame: Any) -> Any:
+    """Allow Overflow (the route's ``GENERIC_MODE_OVERFLOW``): the Python renderer's scene target frame for the render
+    node's ``frame`` (``QuickExtrudedSpectrumRenderer._target_frame`` of the oriented frame: everything the bars can
+    draw for the view, up to the window, in ``REACH_STEP`` steps), or None where the bars are kept to the card: the
+    setting off (the render node's reading, ``requests_unclipped_renderer_overflow``), or a card that is not 3D and
+    frameless (the descriptor's)."""
+    from types import SimpleNamespace
+
+    from core.settings.visualizer_mode_registry import VisualizerShellPolicy, get_visualizer_mode_descriptor
+    from rendering.quick.scene3d.frame import orient_visualizer_scene_frame
+    from rendering.quick.visualizer.implementations.extruded_spectrum import QuickExtrudedSpectrumRenderer
+    from widgets.spotify_visualizer.mode_capabilities import requests_unclipped_renderer_overflow
+
+    global _REACH_FIT
+    descriptor = get_visualizer_mode_descriptor("extruded_spectrum")
+    if (descriptor.presentation_policy.shell_policy != VisualizerShellPolicy.FRAMELESS
+            or descriptor.geometry_kind != "freeform_3d" or not requests_unclipped_renderer_overflow(frame.snapshot)):
+        return None
+    if _REACH_FIT is None:
+        _REACH_FIT = SimpleNamespace(_fit_key=None, _fit=(1.0, 0.0))
+    oriented = orient_visualizer_scene_frame(frame)
+    renderer = QuickExtrudedSpectrumRenderer
+    return renderer._target_frame(_REACH_FIT, oriented, renderer._scene(_REACH_FIT, oriented))
+
+
 # ------------------------------------------------------------------------------------------- the resources
 
 def box_mesh() -> tuple[bytes, Any]:
@@ -184,6 +216,6 @@ def resources(snapshot: Any) -> tuple[Any, Any]:
     return resources_held(snapshot, None)
 
 
-__all__ = ["BARS", "BOX_MESH", "PLACEHOLDER", "SCENE", "TEXTURES", "box_mesh", "declared_passes", "pass_names",
-           "program", "reads",
+__all__ = ["BARS", "BOX_MESH", "PLACEHOLDER", "SCENE", "TEXTURES", "box_mesh", "declared_passes", "overflow_frame",
+           "pass_names", "program", "reads",
            "resources", "resources_held", "unread", "variant_of", "variant_of_values"]
