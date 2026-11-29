@@ -6,7 +6,8 @@ Display 0 is rare: the lead only, through ``--allow-primary``, never in a test, 
 
 * **frames**: at the requested times after the first reveal, the saver window's own content on that display (the
   next frame it renders, read back from its swap chain through QRhi on its render thread at the window's device
-  pixels, on OpenGL and Vulkan; the image is made and encoded on a writer thread, PNG;
+  pixels, on OpenGL and Vulkan; held during the run and made and encoded at the runner's exit, PNG, so the run's
+  timing outside the grabbed frames is its own (``_FrameWriter``);
   ``QQuickWindow.grabWindow`` deadlocks against the saver's Python render nodes), cropped around named points of a
   named scene item (default the Visualizer card's frame) and zoomed nearest-neighbour; ``screen`` steps also grab the
   composited desktop of that display (what DWM shows), visible runs only;
@@ -663,46 +664,81 @@ class _FrameGrab:
 
 
 class _FrameWriter:
-    """PNG encodes on one worker thread; each completion is handed back to the GUI thread.
+    """Grabbed frames are held during the run and encoded only by ``drain``, at the runner's exit, on worker threads;
+    each completion is delivered on the thread that drains, in submission order.
 
-    Encoding on the saver's GUI thread stalled the run it measured (1C.2, 12 Nov): a 3840x2160 frame takes 2.0-2.3 s to
-    encode, no window renders while the GUI thread is busy (the threaded render loop renders after a GUI sync), and
-    the product's own edges (a display move's bound, fade and hop) were sampled seconds late, so a 1.85 s move took 7 s.
-    ``QImage.save`` releases the GIL (measured), so a worker thread leaves the GUI thread and the render threads free.
-    Created on the GUI thread (the relay's affinity); ``drain`` (at exit) waits for and delivers what is still pending.
+    Never while the saver runs. On its GUI thread an encode stalled the run it measured (1C.2, 12 Nov): a 3840x2160
+    PNG takes 2.0-2.7 s, no window renders while the GUI thread is busy, and a 1.85 s display move took 7 s. On a
+    worker thread during the run it still costs the whole run (29 Nov): ``QImage.save`` releases the GIL (longest
+    Python-thread gap 0.7 ms in a 2.7 s save) but the encodes are serial CPU work, eight 4K stills kept the writer busy
+    for about 24 s from the first grab to past the steady window, and Neon Lake on Vulkan (the CPU-heaviest native
+    route) fell from 84 to 62 fps (8-31 fps on a busier machine), so its read-backs, which wait for frames, took
+    271-369 ms. Held, a frame costs its memory until the exit (a 4K read-back is 33 MB) and the run's timing outside
+    the grabbed frames is the run's own. ``workers`` encodes run at once in the drain (the run is over by then).
+
+    The workers are started at the first ``submit``, during the run, and wait on a queue until the drain (no cost
+    meanwhile): the drain runs in an ``atexit`` callback, where Python 3.14 starts no thread (a pool made there raised
+    "cannot schedule new futures after interpreter shutdown" and no still was saved, 29 Nov). Daemon threads, so an
+    idle worker never holds the interpreter's exit; if none could start, the drain encodes on its own thread.
     """
 
-    def __init__(self) -> None:
-        from concurrent.futures import ThreadPoolExecutor
-
-        from PySide6.QtCore import QObject, Qt, Signal
-
-        class Relay(QObject):
-            ready = Signal(object)
-
-        self.relay = Relay()
-        self.relay.ready.connect(self._deliver, Qt.ConnectionType.QueuedConnection)
-        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="d1-frame-writer")
-        self.pending: list = []
+    def __init__(self, workers: int = 4) -> None:
+        self.workers = max(1, int(workers))
+        self.pending: list = []                          # (work, on_done), in submission order
+        self._queue = None
+        self._threads: list = []
 
     def submit(self, work, on_done) -> None:
-        future = self.pool.submit(work)
-        entry = (future, on_done)
-        self.pending.append(entry)
-        future.add_done_callback(lambda _future, e=entry: self.relay.ready.emit(e))
+        self._start_workers()
+        self.pending.append((work, on_done))
 
-    def _deliver(self, entry) -> None:                # GUI thread (or the exit drain)
-        if entry not in self.pending:
+    def _start_workers(self) -> None:
+        import queue
+        import threading
+
+        if self._threads:
             return
-        self.pending.remove(entry)
-        future, on_done = entry
-        error = future.exception()
-        on_done(error if error is not None else future.result())
+        self._queue = queue.SimpleQueue()
+        for n in range(self.workers):
+            thread = threading.Thread(target=self._serve, args=(self._queue,), name=f"d1-frame-writer-{n}", daemon=True)
+            try:
+                thread.start()
+            except RuntimeError:                         # at interpreter shutdown: the drain encodes itself
+                break
+            self._threads.append(thread)
+
+    @staticmethod
+    def _serve(jobs) -> None:                            # writer thread
+        while (job := jobs.get()) is not None:
+            future, work = job
+            try:
+                future.set_result(work())
+            except BaseException as exc:                 # handed over as the work's outcome
+                future.set_exception(exc)
 
     def drain(self) -> None:
-        self.pool.shutdown(wait=True)
-        for entry in list(self.pending):
-            self._deliver(entry)
+        """At exit: encode everything held and deliver each outcome (its result, or the exception it raised), in
+        submission order on this thread; the workers end with it."""
+        from concurrent.futures import Future
+
+        entries, self.pending = self.pending, []
+        futures = []
+        for work, _on_done in entries:
+            future = Future()
+            if self._threads:
+                self._queue.put((future, work))
+            else:
+                try:
+                    future.set_result(work())
+                except BaseException as exc:
+                    future.set_exception(exc)
+            futures.append(future)
+        for future, (_work, on_done) in zip(futures, entries):
+            error = future.exception()
+            on_done(error if error is not None else future.result())
+        for _thread in self._threads:
+            self._queue.put(None)
+        self._threads = []
 
 
 class D1Driver:
@@ -825,7 +861,8 @@ class D1Driver:
                 screen = window.screen()
                 dpr = record["window_dpr"]
                 offset = ((window.x() - screen.geometry().x()) * dpr, (window.y() - screen.geometry().y()) * dpr)
-                self._write_frame(screen.grabWindow(0), step, record, offset)
+                # A QImage now, on the GUI thread: a QPixmap must not be used off it (the encode is at exit).
+                self._write_frame(screen.grabWindow(0).toImage(), step, record, offset)
                 return
             elif step.kind == "key":
                 record.update(self._post_key(window, virtual_key(step.arg)))
@@ -847,7 +884,8 @@ class D1Driver:
         self._write_frame(result, step, record, (0.0, 0.0))
 
     def _write_frame(self, image, step: Step, record: dict, offset: tuple[float, float]) -> None:
-        """Encode on the writer thread (never the saver's GUI thread: ``_FrameWriter``); complete on the GUI thread."""
+        """Held and encoded at the runner's exit (``_FrameWriter``: never while the saver runs); the record is
+        completed then, on the thread that drains."""
         if self._writer is None:
             self._writer = _FrameWriter()
 

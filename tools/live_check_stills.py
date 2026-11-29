@@ -3,7 +3,8 @@
 At each requested time the runner grabs the first live Quick display's window ``FRAMES`` times, ``GAP_MS`` apart, so
 a frame-to-frame flicker shows between consecutive stills: the frame the window presents anyway, read back from its
 swap chain on the render thread (``tools/d1_run.py`` ``_FrameGrab``: QRhi, the same path on OpenGL and Vulkan, at
-the window's device pixels) and encoded on a writer thread (``_FrameWriter``). Each still is saved as
+the window's device pixels), held, and encoded at the runner's exit on writer threads (``_FrameWriter``: an encode
+during the run cost the whole run, 29 Nov). Each still is saved as
 ``stills/still_<at>s_<k>.png`` and listed in ``stills.json`` (written after every grab, with the run's graphics API)
 with its size, the wall time from request to read-back and the render thread's share. Lower strictness's Vulkan
 judge for a port with no stream harness (N5.5): the native program on Vulkan seen at full resolution, beside the same
@@ -12,7 +13,8 @@ run's stills on OpenGL.
 Never ``QQuickWindow.grabWindow``: it blocks the GUI thread, holding the GIL, while the threaded render loop syncs
 and renders a grab frame, and the frame trace's Python slots (``DirectConnection`` on the render thread) need the GIL
 there, so the saver deadlocked at 0 % CPU on the first grab (Vulkan, 29 Nov). The read-back waits for nothing.
-A grab still adds a frame's read-back: a stills run is its own run, never T's.
+A grab still adds its frames' read-backs (and holds 33 MB a 4K still until the exit): a stills run is its own run,
+never T's, but its timing outside the grabbed frames is the run's own.
 **Fails the run:** a time that grabbed nothing (no shown display, or before the reveal), or a grab that failed or
 timed out (``_FrameGrab``'s timeout).
 """
@@ -125,7 +127,7 @@ class StillsDriver:
             schedule(k * self.gap_ms, partial(self.grab, window, at, k))
 
     def _live_defaults(self) -> None:
-        """The live saver's grabber, writer and backend (made on the GUI thread: the relays' affinity)."""
+        """The live saver's grabber, writer and backend (made on the GUI thread: the grab relay's affinity)."""
         from tools import d1_run          # lazily: d1_run imports the live check, which imports this module
 
         if self._grabber is None:
@@ -148,13 +150,16 @@ class StillsDriver:
             self._grabs.append(grab)
 
     def _grabbed(self, at: float, k: int, begin: int, slot: dict, result) -> None:
-        """GUI thread: the read-back (a frame, or the grab's error); encoded and saved on the writer thread."""
+        """GUI thread: the read-back (a frame, or the grab's error); held, encoded and saved at the exit drain."""
         slot["done"] = True
         grab = slot["grab"]
         if grab is not None and grab in self._grabs:
             self._grabs.remove(grab)
+        delivered = time.perf_counter_ns()
+        # ``*_ns`` on the frame trace's clock (``perf_counter_ns``): a reader cuts the grabbed frames out of the trace.
         record = {"at": at, "k": k, "grabbed_at": self._now(), "saved": False,
-                  "grab_ms": round((time.perf_counter_ns() - begin) / 1e6, 2),
+                  "requested_ns": begin, "delivered_ns": delivered,
+                  "grab_ms": round((delivered - begin) / 1e6, 2),
                   "render_thread_ms": (None if getattr(grab, "render_thread_ms", None) is None
                                        else round(grab.render_thread_ms, 2))}
         self.stills.append(record)

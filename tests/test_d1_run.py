@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sys
+from functools import partial
 from pathlib import Path
 
 import psutil
@@ -331,9 +332,11 @@ def test_a_zoomed_crop_is_the_source_pixels_in_exact_blocks(qt_app):
 
 def test_a_grabbed_frame_is_encoded_off_the_gui_thread_and_recorded_on_it(qt_app, tmp_path):
     """A grab's PNG encode never runs on the saver's GUI thread (1C.2: a 4K encode there took 2.0-2.3 s, no window
-    rendered meanwhile, and a 1.85 s display move took 7 s). The grab returns at once with its record still open; the
-    encode runs on another thread; the record is completed on the GUI thread; an exit drain writes what is pending.
-    Control: on the pre-fix harness the record was complete, and the file written by the GUI thread, on return."""
+    rendered meanwhile, and a 1.85 s display move took 7 s), nor while the saver runs (29 Nov: on a worker thread the
+    serial encodes cost the whole run). The grab returns at once with its record still open; nothing is written while
+    the event loop runs; the exit drain encodes on other threads and completes the records on the draining thread.
+    Controls: on the 1C.2 harness the record was complete, and the file written by the GUI thread, on return; on the
+    29 Nov harness the first frame was written and recorded while the loop ran (seen failing)."""
     import threading
     import time
 
@@ -359,16 +362,111 @@ def test_a_grabbed_frame_is_encoded_off_the_gui_thread_and_recorded_on_it(qt_app
         records.append(record)
         driver._grabbed(None, d1_run.Step(1.0, "grab", name), record, image)
         assert driver.results == [] and "ok" not in record          # nothing written or recorded on the GUI thread
-    deadline = time.monotonic() + 10.0
-    while len(driver.results) < 1 and time.monotonic() < deadline:
+    deadline = time.monotonic() + 0.5                                # the run goes on: nothing is encoded meanwhile
+    while time.monotonic() < deadline:
         qt_app.processEvents()
         time.sleep(0.005)
-    driver.finish()                                                  # the exit drain: whatever is still pending
+    assert driver.results == [] and not (tmp_path / "frames").exists() and encoded_on == []
+    driver.finish()                                                  # the exit drain: everything held
     assert [r["frame"] for r in driver.results] == ["a.png", "b.png"]
     assert all(r["ok"] for r in driver.results)
     assert all((tmp_path / "frames" / r["frame"]).is_file() for r in driver.results)
     assert encoded_on and all(t is not threading.main_thread() for t in encoded_on)
     assert completed_on == [threading.main_thread()] * 2
+
+
+def test_the_writer_holds_every_frame_until_the_exit_drain_then_encodes_them_together(tmp_path):
+    """29 Nov: eight 4K stills encoded one after another on the writer thread (2.7 s each, GIL released) kept it busy
+    from the first grab to past the steady window and took Neon Lake on Vulkan from 84 to 62 fps. The writer runs no
+    work until ``drain`` (the runner's exit), then runs ``workers`` encodes at once and delivers every outcome, a
+    raised error included, in submission order on the draining thread.
+    Control: the 29 Nov writer fails it (seen: it has no held queue and no worker count, TypeError; the test above
+    and the stills one show its works ran on submit)."""
+    import threading
+    import time
+
+    writer = d1_run._FrameWriter(workers=3)
+    barrier = threading.Barrier(3, timeout=5.0)
+    started, delivered = [], []
+
+    def work(n):
+        started.append(threading.current_thread())
+        barrier.wait()                                   # passes only if the three encodes run at the same time
+        if n == 1:
+            raise RuntimeError("could not write frame 1")
+        return n
+
+    for n in range(3):
+        writer.submit(partial(work, n), lambda outcome: delivered.append((threading.current_thread(), outcome)))
+    time.sleep(0.2)
+    assert started == [] and delivered == []             # submitted during the run: nothing runs
+    writer.drain()
+    assert len(started) == 3 and all(t is not threading.main_thread() for t in started)
+    assert [t for t, _ in delivered] == [threading.main_thread()] * 3
+    outcomes = [o for _, o in delivered]
+    assert outcomes[0] == 0 and outcomes[2] == 2
+    assert isinstance(outcomes[1], RuntimeError) and "frame 1" in str(outcomes[1])
+    writer.drain()                                       # a second drain has nothing left to deliver
+    assert len(delivered) == 3
+
+
+_EXIT_DRAIN_SCRIPT = r'''
+import atexit
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from tools import d1_run
+
+out = Path(sys.argv[2])
+try:
+    writer = d1_run._FrameWriter(workers=2)
+except TypeError:                                        # a writer without a worker count (the controls)
+    writer = d1_run._FrameWriter()
+
+
+def work(n):
+    (out / f"frame_{n}.txt").write_text(str(n), encoding="utf-8")
+    return n
+
+
+def done(outcome):
+    with open(out / "delivered.txt", "a", encoding="utf-8") as stream:
+        stream.write(repr(outcome) + "\n")
+
+
+def exit_drain():
+    (out / "before_exit.txt").write_text(" ".join(sorted(p.name for p in out.glob("frame_*"))), encoding="utf-8")
+    writer.drain()
+
+
+atexit.register(exit_drain)                              # as the runners register their finish
+for n in range(3):
+    writer.submit(lambda n=n: work(n), done)
+time.sleep(0.3)                                          # the run goes on
+'''
+
+
+def test_the_exit_drain_writes_every_held_frame_from_an_atexit_callback(tmp_path):
+    """The runners drain in ``atexit``, where Python 3.14 starts no thread: a pool made there raised "cannot schedule
+    new futures after interpreter shutdown" and the 29 Nov proof run saved none of its 8 stills. A child process holds
+    three frames through a short run and exits: nothing was written before the exit, every frame is written and
+    delivered by the exit drain.
+    Controls: the first deferred writer (a pool made in the drain) delivered nothing and printed that error; the
+    pre-deferral writer had written every frame before the exit (both seen failing)."""
+    import subprocess
+
+    script = tmp_path / "exit_drain_child.py"
+    script.write_text(_EXIT_DRAIN_SCRIPT, encoding="utf-8")
+    out = tmp_path / "out"
+    out.mkdir()
+    completed = subprocess.run([sys.executable, str(script), str(Path(__file__).resolve().parents[1]), str(out)],
+                               capture_output=True, text=True, timeout=60)
+    assert completed.returncode == 0, completed.stderr
+    assert (out / "before_exit.txt").read_text(encoding="utf-8") == ""
+    assert sorted(p.name for p in out.glob("frame_*")) == ["frame_0.txt", "frame_1.txt", "frame_2.txt"]
+    assert (out / "delivered.txt").read_text(encoding="utf-8").split() == ["0", "1", "2"], completed.stderr
 
 
 _GRAB_SCRIPT = r'''
