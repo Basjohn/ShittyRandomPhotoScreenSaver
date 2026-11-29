@@ -563,6 +563,20 @@ class PrefilterStep:
         return {"name": self.name, "prefilter": self.cube}
 
 
+@dataclass(frozen=True)
+class DepthClearStep:
+    """ABI 49 (N5.3): the scene target ``target``'s depth cleared to the far value (every sample, the whole texture)
+    with its colour kept, as Python's ``glClear(GL_DEPTH_BUFFER_BIT)`` between layers (Sphere's silhouette masks). It
+    follows a pass that drew into the target and precedes a draw pass on it; never a cube or transparency target, never
+    ``when``. No pack."""
+
+    name: str
+    target: str
+
+    def declaration(self) -> dict:
+        return {"name": self.name, "clear_depth": self.target}
+
+
 #: N3.3 (D16): a compute binding's access and resource kinds, a storage image's formats and dimensions.
 STORAGE_ACCESS = ("read", "write", "read_write")
 #: A compute entry's named triggers (any other trigger is a record u32 field's name). ABI 37 (N4.i): ``"draw"``,
@@ -889,7 +903,8 @@ class EnvironmentStep:
         return {"name": self.name, "environment": self.source, "size": [int(self.size[0]), int(self.size[1])]}
 
 
-_STEPS = (CapturePass, TransparencyResolve, BloomStep, CompositeStep, DefocusStep, EnvironmentStep, PrefilterStep)
+_STEPS = (CapturePass, TransparencyResolve, BloomStep, CompositeStep, DefocusStep, EnvironmentStep, PrefilterStep,
+          DepthClearStep)
 
 
 def program_json(passes: Sequence[Any], targets: Sequence[ModeTarget | TransparencyTarget] = (),

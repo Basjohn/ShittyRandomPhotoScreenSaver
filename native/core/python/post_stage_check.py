@@ -54,6 +54,9 @@ Run alone:
            program's description; rule (a) native OpenGL against Python, rule (b) Vulkan against OpenGL.
   declared_fade (each API) N5.3's overlay composite at "fade": "none" (n53_core_check.py): the declared, plain and
            doubled-fade (control) programs at 1, 2 and 4 samples and fades 1, 0.5, 0, judged analytically.
+  depth_clear (each API) N5.3's depth-clear entry (n53_core_check.py): the clear, the frag-depth wipe and the clear
+           left out (control) at 1, 2 and 4 samples, the frame and the other target's colour judged by quarters; then
+           each form's GPU time at 4K.
   python_cost, python_defocus_cost (the reference child, OpenGL) the Python stages on the same loads; the Python
            defocus steps each timed by GL timestamps, and glGenerateTextureMipmap on immutable and mutable storage.
 
@@ -92,7 +95,7 @@ from tools import pixel_tolerance as pt  # noqa: E402
 APIS = ("opengl", "vulkan")
 ROUNDS = ("parity", "gate", "rest", "steady", "retire", "barriers", "cost")
 ALONE_ROUNDS = ("defocus_cost", "showcase", "big_frames", "defocus_draws", "defocus_boundaries", "accounting",
-                "gl_errors", "shafts", "declared_fade")
+                "gl_errors", "shafts", "declared_fade", "depth_clear")
 #: Rounds the reference child (offscreen OpenGL, Python's renderer) also runs: N5.5's shafts composite
 #: (shafts_composite_check: Python's frames and the core text's emulation, then rules (a) and (b)).
 REFERENCE_ROUNDS = ("parity", "shafts")
@@ -2490,7 +2493,8 @@ def child(args) -> dict:
                           "defocus_boundaries": lambda: round_defocus_boundaries(core, engine, app, args.api, packs),
                           "gl_errors": lambda: round_gl_errors(core, engine, app, args.api, packs),
                           "shafts": lambda: sc.round_native(core, engine, app, args.api, packs, out),
-                          "declared_fade": lambda: n53.round_declared_fade(core, engine, app, args.api, packs)}
+                          "declared_fade": lambda: n53.round_declared_fade(core, engine, app, args.api, packs),
+                          "depth_clear": lambda: n53.round_depth_clear(core, engine, app, args.api, packs)}
                 for name in args.rounds:
                     if vulkan:
                         core.set_vulkan_phase(f"n34 {name}")

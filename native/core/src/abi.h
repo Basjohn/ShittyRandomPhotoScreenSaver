@@ -316,4 +316,12 @@
 // shells, which a composite fade would apply twice); on an opaque form (which reads no u_fade) it is refused, as is
 // any other value. The program's description names it ("fade": "none"). Backward compatible: a composite without
 // "fade" applies the content fade as before, and every existing program's frames are unchanged.
+// Also in 49: a depth-clear entry {"name", "clear_depth": <target>} with an empty pack (mode.py DepthClearStep) clears a
+// scene target's depth to 1 (every sample, the whole texture) with its colour kept, between runs of draws on it
+// (Sphere's silhouette masks, Python's glClear(GL_DEPTH_BUFFER_BIT)): the target's next run begins on its
+// depth-clearing render target (PreserveColorContents alone: Vulkan's depth load op CLEAR, OpenGL's glClear of the
+// depth), so no pass, pipeline or fragment is added. It follows a pass that drew into the target and precedes a draw
+// pass on it; never a cube or transparency target, never "when", and refused between a transparency target's first
+// pass and its resolve when it clears the owner. The descriptions name it (the pass's "clear_depth": true, the target's
+// "depth_clear"). Backward compatible: a program without one makes no depth-clearing target.
 #define SRPSS_NATIVE_CORE_ABI 49

@@ -4,6 +4,11 @@
 The declared fade: an overlay or overlay_glow composite step's ``"fade": "none"`` draws at a constant ``u_fade`` of 1
 (the program's own passes carry the content fade). The face's ``CompositeStep``, the core's parse, pack and
 description, the forms that read ``u_fade``, and the harness's pure judgement. Each test holds its negative control.
+
+The depth clear: a ``{"name", "clear_depth": <target>}`` entry (``DepthClearStep``) clears a scene target's depth with
+its colour kept, the target's next run begun on its depth-clearing render target. The face, the core's parse, record
+and description (source shapes with mutation controls; the drawn proof is ``--rounds depth_clear``), the harness rule
+with its controls (the clear left out, the clear writing colour, the clear reaching another target) and the cost rule.
 """
 from __future__ import annotations
 
@@ -182,11 +187,185 @@ def test_the_rounds_are_wired_into_post_stage_check():
     import post_stage_check
 
     n53 = _n53()
+    assert set(n53.ROUNDS) == {"declared_fade", "depth_clear"}
     for name in n53.ROUNDS:
         assert name in post_stage_check.ALONE_ROUNDS
     text = (HARNESS / "post_stage_check.py").read_text(encoding="utf-8")
     assert "packs.update(n53.bake(Path(scratch)))" in text
     assert '"declared_fade": lambda: n53.round_declared_fade(core, engine, app, args.api, packs)' in text
+    assert '"depth_clear": lambda: n53.round_depth_clear(core, engine, app, args.api, packs)' in text
+
+
+# ------------------------------------------------------------------------------------------------ the depth clear
+
+def test_the_face_declares_the_depth_clear_step_without_a_pack():
+    from rendering.native.mode import DepthClearStep, ModePass, program_json
+
+    step = DepthClearStep("clear", "scene")
+    assert step.declaration() == {"name": "clear", "clear_depth": "scene"}
+    declared, packs = program_json((ModePass("draw", b"frag", "replace", target="scene"), step))
+    assert packs == [b"frag", b""]                               # control: the draw keeps its pack, the step has none
+    assert '"clear_depth": "scene"' in declared
+
+
+def _block(text: str, start: str, end: str) -> str:
+    body = text[text.index(start):]
+    return body[:body.index(end)]
+
+
+def _clear_problems(cpp: str, header: str, targets: str) -> list[str]:
+    problems = []
+    parse = _block(cpp, 'o.contains(QStringLiteral("clear_depth"))', 'o.contains(QStringLiteral("prefilter"))')
+    for wanted in ("pass.depthClear = true;", "!fragmentPack.isEmpty()", "!program.targets.at(pass.target).depth",
+                   "program.targets.at(pass.target).cube", "program.targets.at(pass.target).transparency()",
+                   "if (!drawn[pass.target])", "program.targets[pass.target].depthClear = true;"):
+        if wanted not in parse:
+            problems.append(f"parse: {wanted}")
+    if "!pass.prefilter && !pass.depthClear" not in cpp:
+        problems.append("a depth clear loads a fragment")
+    when = _block(cpp, "if (!pass.when.isEmpty() && (", "*error")
+    if "pass.depthClear" not in when:
+        problems.append("a depth clear takes \"when\"")
+    follows = _block(cpp, "if (!pass.depthClear)\n            continue;", "return false;")
+    if "next->target != pass.target" not in follows or "next->stepOfItsOwn()" not in follows:
+        problems.append("the entry after a clear is not held to a draw on its target")
+    if "(pass.depthClear && pass.target == target.owner)" not in _block(cpp, "bool checkTransparencyOrder(", "\n}\n"):
+        problems.append("a clear of a transparency owner is admitted before its resolve")
+    if 'p.insert(QStringLiteral("clear_depth"), true);' not in cpp:
+        problems.append("the description does not name the clear")
+    record = _block(cpp, "if (pass.depthClear) {\n            // ABI 49", "continue;")
+    if "depthClearPending[pass.target] = true;" not in record or "cleared[pass.target]" not in record:
+        problems.append("the entry does not mark its target's next run")
+    begin = _block(cpp, "const bool depthClears = ", "else\n")
+    for wanted in ("!passClears", "cleared[runTarget]", "depthClearPending[runTarget]", "depthClearPending[runTarget] = false;",
+                   "cb->beginPass(t.depthClearTarget.get()"):
+        if wanted not in begin:
+            problems.append(f"record: {wanted}")
+    own = _block(header, "bool stepOfItsOwn() const", "}")
+    if "depthClear" not in own:
+        problems.append("a depth clear joins a run")
+    made = re.search(r"t\.depthClearTarget\.reset\(rhi->newTextureRenderTarget\(description,\s*"
+                     r"QRhiTextureRenderTarget::([A-Za-z|: ]+)\)", targets)
+    if not made or made.group(1).strip() != "PreserveColorContents":
+        problems.append("the depth-clearing target does not keep colour alone")
+    if "t.decl.depthClear && t.depthTexture()" not in targets:
+        problems.append("the depth-clearing target is not made for a cleared target with depth")
+    if "|| depthClear != o.depthClear" not in targets:
+        problems.append("a new clear does not make new objects")
+    return problems
+
+
+def test_the_core_parses_records_and_describes_the_depth_clear():
+    cpp, header, targets = _source("mode_content.cpp"), _source("mode_content.h"), _source("scene_targets.cpp")
+    assert _clear_problems(cpp, header, targets) == []
+    # Controls: the clear admitted on a transparency target, its pending mark dropped, its run begun on the plain render
+    # target, the clearing target made with the depth preserved (no clear), the step joining a run.
+    assert _clear_problems(cpp.replace("|| program.targets.at(pass.target).transparency()) {", ") {"), header, targets)
+    assert _clear_problems(cpp.replace("depthClearPending[pass.target] = true;", ";"), header, targets)
+    assert _clear_problems(cpp.replace("cb->beginPass(t.depthClearTarget.get()", "cb->beginPass(t.renderTarget.get()"),
+                           header, targets)
+    assert _clear_problems(cpp, header, targets.replace(
+        "QRhiTextureRenderTarget::PreserveColorContents))",
+        "QRhiTextureRenderTarget::PreserveColorContents | QRhiTextureRenderTarget::PreserveDepthStencilContents))"))
+    assert _clear_problems(cpp, header.replace("return depthClear ", "return false "), targets)
+
+
+def test_the_abi_49_entry_names_the_depth_clear():
+    entry = _abi_49_entry(_source("abi.h"))
+    for phrase in ('"clear_depth"', "PreserveColorContents", "never a cube or transparency target", "never \"when\""):
+        assert phrase in entry
+    assert "depth_clear" in entry and "Backward compatible: a program without one" in entry
+
+
+def _clear_images(form: str, card=None):
+    """The frame and ``other`` as the rule names them (what the hidden host should read back)."""
+    import numpy as np
+
+    n53 = _n53()
+    w, h = card or n53.CARD
+    expected = n53.clear_expected(form)
+    images = []
+    for key in ("frame", "other"):
+        image = np.zeros((h, w, 4), np.uint8)
+        image[..., 3] = 255
+        for q in range(4):
+            image[:, q * w // 4:(q + 1) * w // 4, :3] = expected[key][q]
+        images.append(image)
+    return images
+
+
+def test_the_clear_rule_holds_the_clear_and_catches_each_control():
+    n53 = _n53()
+    frame, other = _clear_images("clear")
+    assert n53.judge_clear(frame, other, "clear")["pass"]
+    assert n53.clear_expected("wipe") == n53.clear_expected("clear")
+    # The clear left out: the hero loses Q2 to the shadow's depth.
+    left_out, _ = _clear_images("none")
+    assert n53.judge_clear(left_out, other, "none")["pass"]
+    assert not n53.judge_clear(left_out, other, "clear")["pass"]
+    # The clear writing colour: the shadow's own quarter (Q1) cleared to black.
+    painted = frame.copy()
+    painted[:, :n53.CARD[0] // 4, :3] = n53.BLACK
+    assert not n53.judge_clear(painted, other, "clear")["pass"]
+    # The clear reaching the other target: its far pass wins everywhere.
+    reached = other.copy()
+    reached[..., :3] = n53.YELLOW
+    assert not n53.judge_clear(frame, reached, "clear")["pass"]
+    # No other target read: never a pass.
+    assert not n53.judge_clear(frame, None, "clear")["pass"]
+
+
+def test_the_clear_verdict_needs_the_control_caught_and_the_description():
+    n53 = _n53()
+    frames, others, described = {}, {}, {}
+    for form in n53.CLEAR_FORMS:
+        for s in n53.SAMPLES:
+            frames[(form, s)], others[(form, s)] = _clear_images(form)
+            described[(form, s)] = {"clear_passes": ["clear"] if form == "clear" else [],
+                                    "targets": {"scene": form == "clear", "other": False}}
+    verdict = n53.clear_verdict(frames, others, described)
+    assert verdict["pass"], verdict["failed"]
+    assert len(verdict["control_caught"]) == len(n53.SAMPLES)
+    # Controls: the left-out program drawing as the clear (the clear never needed) fails; a clear undescribed fails.
+    unneeded = {**frames, ("none", 4): _clear_images("clear")[0]}
+    assert not n53.clear_verdict(unneeded, others, described)["pass"]
+    undescribed = {**described, ("clear", 2): {"clear_passes": [], "targets": {"scene": False, "other": False}}}
+    assert not n53.clear_verdict(frames, others, undescribed)["pass"]
+    assert not n53.clear_verdict({**frames, ("clear", 1): _clear_images("none")[0]}, others, described)["pass"]
+
+
+def test_the_cost_verdict_holds_the_entry_to_the_wipes_time():
+    n53 = _n53()
+    costs = {(form, s): {"median_ms": base} for s in n53.SAMPLES
+             for form, base in (("none", 1.0), ("clear", 1.01), ("wipe", 1.2))}
+    verdict = n53.cost_verdict(costs)
+    assert verdict["pass"], verdict["failed"]
+    assert verdict["added_median_ms"]["4x"] == {"clear": 0.01, "wipe": 0.2}
+    assert not n53.cost_verdict({**costs, ("clear", 2): {"median_ms": 1.3}})["pass"]   # control: dearer than the wipe
+    assert not n53.cost_verdict({**costs, ("wipe", 1): {"median_ms": None}})["pass"]   # control: no time read
+
+
+def test_the_clear_programs_place_the_clear_between_the_shadow_and_the_hero():
+    from rendering.native.mode import DepthClearStep, ModePass, program_json
+
+    n53 = _n53()
+    packs = {name: b"pack" for name in n53.texts()}
+    for form in n53.CLEAR_FORMS:
+        passes, targets, values = n53.clear_program(form, 4, packs)
+        names = [p.name for p in passes]
+        between = names[names.index("shadow") + 1:names.index("hero")]
+        assert between == {"clear": ["clear"], "wipe": ["wipe"], "none": []}[form], form
+        assert [t.name for t in targets] == ["scene", "other"] and targets[0].samples == 4 and targets[1].samples == 1
+        assert all(t.depth for t in targets) and "u_dc_tick" in values
+        if form == "clear":
+            assert isinstance(passes[names.index("clear")], DepthClearStep)
+        if form == "wipe":
+            wipe = passes[names.index("wipe")]
+            assert isinstance(wipe, ModePass) and wipe.depth_test == "always" and wipe.depth_write
+            assert [o.write for o in wipe.outputs] == [False]
+        program_json(passes, targets)
+    with pytest.raises(ValueError):
+        n53.clear_program("other", 1, packs)
 
 
 def test_the_harness_shaders_bake_for_every_shipped_target(tmp_path):
