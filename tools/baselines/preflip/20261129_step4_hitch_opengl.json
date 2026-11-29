@@ -1,0 +1,4407 @@
+{
+ "schema": 1,
+ "name": "20261129_step4_hitch_opengl",
+ "commit": "0c786dd2d",
+ "created": "2026-11-29T18:23:45",
+ "updated": "2026-11-29T18:32:29",
+ "backend": "native-opengl",
+ "clip": "anything_mixed2.jsonl",
+ "wallpaper": "D:\\Temp\\Scratch\\SRPSS\\wallpaper_usu",
+ "load": null,
+ "controls": {
+  "2160p": {
+   "size": "3840x2160",
+   "renderer": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+   "commit": "0c786dd2d",
+   "control_gpu_quiet_ms": null,
+   "control_gpu_min_ms": null,
+   "control_gpu_max_ms": null,
+   "admitted": null,
+   "controls": null,
+   "cpu_others_median": null,
+   "gpu_clock_mhz_median": null
+  }
+ },
+ "rows": {
+  "transition/ripple/2160p/idle": {
+   "key": "transition/ripple/2160p/idle",
+   "kind": "transition",
+   "id": "ripple",
+   "label": "Ripple",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.8,
+    "render_median_ms": 0.79,
+    "render_p90_ms": 0.98,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.37,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 71.3,
+    "gpu_pct": 3.77,
+    "gpu_ms_per_frame": 0.229,
+    "rss_mb": 925.3,
+    "private_mb": 1164.2,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.2,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1185,
+    "run_id": 2,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.37,
+     "max": 15.7,
+     "count": 1185
+    },
+    "first_frame_ms": 11.89,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/wipe/2160p/idle": {
+   "key": "transition/wipe/2160p/idle",
+   "kind": "transition",
+   "id": "wipe",
+   "label": "Wipe",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.7,
+    "render_median_ms": 0.78,
+    "render_p90_ms": 0.95,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.37,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 72.35,
+    "gpu_pct": 3.2,
+    "gpu_ms_per_frame": 0.194,
+    "rss_mb": 965.7,
+    "private_mb": 1203.2,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 4.5,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 739,
+    "run_id": 3,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.37,
+     "max": 16.9,
+     "count": 739
+    },
+    "first_frame_ms": 12.85,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/block_spins/2160p/idle": {
+   "key": "transition/block_spins/2160p/idle",
+   "kind": "transition",
+   "id": "block_spins",
+   "label": "3D Block Spins",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.3,
+    "render_median_ms": 0.77,
+    "render_p90_ms": 0.97,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.41,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.1,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 75.7,
+    "gpu_pct": 7.28,
+    "gpu_ms_per_frame": 0.443,
+    "rss_mb": 1128.6,
+    "private_mb": 1675.1,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 8.99,
+    "late_frames": 1,
+    "hitches": 0,
+    "frames": 1473,
+    "run_id": 4,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.41,
+     "max": 36.13,
+     "count": 1473
+    },
+    "first_frame_ms": 23.63,
+    "gaps_over_limit": 1,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "fail: 1 gap(s) over 33 ms ([36.13])"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/slide/2160p/idle": {
+   "key": "transition/slide/2160p/idle",
+   "kind": "transition",
+   "id": "slide",
+   "label": "Slide",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.7,
+    "render_median_ms": 0.65,
+    "render_p90_ms": 0.83,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.37,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 62.0,
+    "gpu_pct": 3.36,
+    "gpu_ms_per_frame": 0.204,
+    "rss_mb": 1120.6,
+    "private_mb": 1283.8,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 5.5,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 904,
+    "run_id": 5,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.37,
+     "max": 17.09,
+     "count": 904
+    },
+    "first_frame_ms": 11.37,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/glass_shatter/2160p/idle": {
+   "key": "transition/glass_shatter/2160p/idle",
+   "kind": "transition",
+   "id": "glass_shatter",
+   "label": "Glass Shatter",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.4,
+    "render_median_ms": 0.69,
+    "render_p90_ms": 0.88,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.41,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.1,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 71.5,
+    "gpu_pct": 11.72,
+    "gpu_ms_per_frame": 0.713,
+    "rss_mb": 1128.3,
+    "private_mb": 1937.2,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.99,
+    "late_frames": 1,
+    "hitches": 0,
+    "frames": 1313,
+    "run_id": 6,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.41,
+     "max": 34.8,
+     "count": 1313
+    },
+    "first_frame_ms": 9.47,
+    "gaps_over_limit": 1,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "fail: 1 gap(s) over 33 ms ([34.8])"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/exploding_tiles/2160p/idle": {
+   "key": "transition/exploding_tiles/2160p/idle",
+   "kind": "transition",
+   "id": "exploding_tiles",
+   "label": "Exploding Tiles",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.3,
+    "render_median_ms": 0.67,
+    "render_p90_ms": 0.91,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.5,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 70.6,
+    "gpu_pct": 9.16,
+    "gpu_ms_per_frame": 0.558,
+    "rss_mb": 1137.0,
+    "private_mb": 2005.8,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.99,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1305,
+    "run_id": 7,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.5,
+     "max": 51.51,
+     "count": 1305
+    },
+    "first_frame_ms": 51.51,
+    "gaps_over_limit": 1,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "fail: 1 gap(s) over 33 ms ([51.51])"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/pixel_accretion/2160p/idle": {
+   "key": "transition/pixel_accretion/2160p/idle",
+   "kind": "transition",
+   "id": "pixel_accretion",
+   "label": "Directional Pixel Accretion",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.5,
+    "render_median_ms": 0.7,
+    "render_p90_ms": 0.88,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.41,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.1,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 70.0,
+    "gpu_pct": 10.09,
+    "gpu_ms_per_frame": 0.613,
+    "rss_mb": 1137.2,
+    "private_mb": 2024.8,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 8.79,
+    "late_frames": 1,
+    "hitches": 0,
+    "frames": 1445,
+    "run_id": 8,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.41,
+     "max": 25.78,
+     "count": 1445
+    },
+    "first_frame_ms": 8.38,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/melt_drip/2160p/idle": {
+   "key": "transition/melt_drip/2160p/idle",
+   "kind": "transition",
+   "id": "melt_drip",
+   "label": "Melt Drip",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.8,
+    "render_median_ms": 0.68,
+    "render_p90_ms": 0.89,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.42,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 65.1,
+    "gpu_pct": 8.55,
+    "gpu_ms_per_frame": 0.519,
+    "rss_mb": 1129.7,
+    "private_mb": 1345.0,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 8.5,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1398,
+    "run_id": 9,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.43,
+     "max": 17.0,
+     "count": 1398
+    },
+    "first_frame_ms": 14.14,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/beam/2160p/idle": {
+   "key": "transition/beam/2160p/idle",
+   "kind": "transition",
+   "id": "beam",
+   "label": "Beam",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.7,
+    "render_median_ms": 0.7,
+    "render_p90_ms": 0.88,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.36,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 63.3,
+    "gpu_pct": 3.02,
+    "gpu_ms_per_frame": 0.183,
+    "rss_mb": 1137.7,
+    "private_mb": 1353.0,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 3.5,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 573,
+    "run_id": 10,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.36,
+     "max": 17.52,
+     "count": 573
+    },
+    "first_frame_ms": 17.52,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/volumetric_dissolve/2160p/idle": {
+   "key": "transition/volumetric_dissolve/2160p/idle",
+   "kind": "transition",
+   "id": "volumetric_dissolve",
+   "label": "Volumetric Dissolve",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.7,
+    "render_median_ms": 0.68,
+    "render_p90_ms": 0.9,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.43,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 71.65,
+    "gpu_pct": 8.8,
+    "gpu_ms_per_frame": 0.534,
+    "rss_mb": 1114.0,
+    "private_mb": 1551.4,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1151,
+    "run_id": 11,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.43,
+     "max": 19.29,
+     "count": 1151
+    },
+    "first_frame_ms": 8.63,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/vhs/2160p/idle": {
+   "key": "transition/vhs/2160p/idle",
+   "kind": "transition",
+   "id": "vhs",
+   "label": "VHS Distortion",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.6,
+    "render_median_ms": 0.69,
+    "render_p90_ms": 0.86,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.35,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 53.9,
+    "gpu_pct": 3.96,
+    "gpu_ms_per_frame": 0.241,
+    "rss_mb": 1098.3,
+    "private_mb": 1265.7,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 3.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 491,
+    "run_id": 12,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.35,
+     "max": 16.11,
+     "count": 491
+    },
+    "first_frame_ms": 13.8,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/edge_bloom/2160p/idle": {
+   "key": "transition/edge_bloom/2160p/idle",
+   "kind": "transition",
+   "id": "edge_bloom",
+   "label": "Edge Bloom Reveal",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.6,
+    "render_median_ms": 0.75,
+    "render_p90_ms": 0.97,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.41,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 67.8,
+    "gpu_pct": 4.61,
+    "gpu_ms_per_frame": 0.28,
+    "rss_mb": 1090.3,
+    "private_mb": 1292.4,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 4.99,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 819,
+    "run_id": 13,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.41,
+     "max": 22.93,
+     "count": 819
+    },
+    "first_frame_ms": 8.69,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/liquid_lens/2160p/idle": {
+   "key": "transition/liquid_lens/2160p/idle",
+   "kind": "transition",
+   "id": "liquid_lens",
+   "label": "Liquid Lens",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.4,
+    "render_median_ms": 0.71,
+    "render_p90_ms": 0.91,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.4,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.1,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 64.8,
+    "gpu_pct": 4.28,
+    "gpu_ms_per_frame": 0.26,
+    "rss_mb": 1106.3,
+    "private_mb": 1289.4,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 8.0,
+    "late_frames": 1,
+    "hitches": 0,
+    "frames": 1314,
+    "run_id": 14,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.4,
+     "max": 27.49,
+     "count": 1314
+    },
+    "first_frame_ms": 7.54,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/membrane/2160p/idle": {
+   "key": "transition/membrane/2160p/idle",
+   "kind": "transition",
+   "id": "membrane",
+   "label": "Membrane Turnover",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.7,
+    "render_median_ms": 0.73,
+    "render_p90_ms": 0.94,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.41,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 72.9,
+    "gpu_pct": 8.12,
+    "gpu_ms_per_frame": 0.493,
+    "rss_mb": 1115.6,
+    "private_mb": 1615.8,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 5.48,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 900,
+    "run_id": 15,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.41,
+     "max": 18.4,
+     "count": 900
+    },
+    "first_frame_ms": 13.57,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/surface_tension/2160p/idle": {
+   "key": "transition/surface_tension/2160p/idle",
+   "kind": "transition",
+   "id": "surface_tension",
+   "label": "Surface Tension Merge",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.6,
+    "render_median_ms": 0.77,
+    "render_p90_ms": 0.95,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.41,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 68.6,
+    "gpu_pct": 8.1,
+    "gpu_ms_per_frame": 0.492,
+    "rss_mb": 1097.6,
+    "private_mb": 1254.0,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 6.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 985,
+    "run_id": 16,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.41,
+     "max": 18.9,
+     "count": 985
+    },
+    "first_frame_ms": 12.23,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/chromatic_shear/2160p/idle": {
+   "key": "transition/chromatic_shear/2160p/idle",
+   "kind": "transition",
+   "id": "chromatic_shear",
+   "label": "Chromatic Shear",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.5,
+    "render_median_ms": 0.72,
+    "render_p90_ms": 0.91,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.39,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 61.3,
+    "gpu_pct": 4.58,
+    "gpu_ms_per_frame": 0.278,
+    "rss_mb": 1105.6,
+    "private_mb": 1234.1,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 4.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 656,
+    "run_id": 17,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.39,
+     "max": 19.09,
+     "count": 656
+    },
+    "first_frame_ms": 10.97,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/depth_cascade/2160p/idle": {
+   "key": "transition/depth_cascade/2160p/idle",
+   "kind": "transition",
+   "id": "depth_cascade",
+   "label": "Depth Card Cascade",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.7,
+    "render_median_ms": 0.68,
+    "render_p90_ms": 0.9,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.38,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 67.8,
+    "gpu_pct": 7.02,
+    "gpu_ms_per_frame": 0.426,
+    "rss_mb": 1095.0,
+    "private_mb": 1532.0,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 6.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 984,
+    "run_id": 18,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.38,
+     "max": 20.69,
+     "count": 984
+    },
+    "first_frame_ms": 20.69,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/capillary_bloom/2160p/idle": {
+   "key": "transition/capillary_bloom/2160p/idle",
+   "kind": "transition",
+   "id": "capillary_bloom",
+   "label": "Capillary Bloom",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.6,
+    "render_median_ms": 0.7,
+    "render_p90_ms": 0.91,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.38,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 70.4,
+    "gpu_pct": 3.71,
+    "gpu_ms_per_frame": 0.225,
+    "rss_mb": 1099.4,
+    "private_mb": 1248.9,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 6.99,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1146,
+    "run_id": 19,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.38,
+     "max": 28.62,
+     "count": 1146
+    },
+    "first_frame_ms": 28.62,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/jigsaw/2160p/idle": {
+   "key": "transition/jigsaw/2160p/idle",
+   "kind": "transition",
+   "id": "jigsaw",
+   "label": "Jigsaw Piece Flip",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.5,
+    "render_median_ms": 0.96,
+    "render_p90_ms": 1.22,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.42,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.1,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 75.6,
+    "gpu_pct": 6.73,
+    "gpu_ms_per_frame": 0.409,
+    "rss_mb": 1100.9,
+    "private_mb": 1541.9,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.0,
+    "late_frames": 1,
+    "hitches": 0,
+    "frames": 1150,
+    "run_id": 20,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.42,
+     "max": 25.63,
+     "count": 1150
+    },
+    "first_frame_ms": 7.51,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/cube_turn/2160p/idle": {
+   "key": "transition/cube_turn/2160p/idle",
+   "kind": "transition",
+   "id": "cube_turn",
+   "label": "Cube Turn",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.7,
+    "render_median_ms": 0.64,
+    "render_p90_ms": 0.82,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.38,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 60.2,
+    "gpu_pct": 7.99,
+    "gpu_ms_per_frame": 0.485,
+    "rss_mb": 1105.1,
+    "private_mb": 1546.0,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 4.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 655,
+    "run_id": 21,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.38,
+     "max": 19.56,
+     "count": 655
+    },
+    "first_frame_ms": 19.56,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/disintegrate/2160p/idle": {
+   "key": "transition/disintegrate/2160p/idle",
+   "kind": "transition",
+   "id": "disintegrate",
+   "label": "Disintegrate",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.6,
+    "render_median_ms": 0.71,
+    "render_p90_ms": 0.89,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.4,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 68.95,
+    "gpu_pct": 8.25,
+    "gpu_ms_per_frame": 0.501,
+    "rss_mb": 1097.4,
+    "private_mb": 1555.6,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 6.49,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1068,
+    "run_id": 22,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.4,
+     "max": 18.53,
+     "count": 1068
+    },
+    "first_frame_ms": 7.05,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/page_curl/2160p/idle": {
+   "key": "transition/page_curl/2160p/idle",
+   "kind": "transition",
+   "id": "page_curl",
+   "label": "Page Curl",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 163.7,
+    "render_median_ms": 0.74,
+    "render_p90_ms": 0.91,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.42,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.1,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 66.75,
+    "gpu_pct": 7.37,
+    "gpu_ms_per_frame": 0.45,
+    "rss_mb": 1103.5,
+    "private_mb": 1564.6,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 4.99,
+    "late_frames": 1,
+    "hitches": 0,
+    "frames": 814,
+    "run_id": 23,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.43,
+     "max": 39.68,
+     "count": 814
+    },
+    "first_frame_ms": 18.06,
+    "gaps_over_limit": 1,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "fail: 1 gap(s) over 33 ms ([39.68])"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/crossfade/2160p/idle": {
+   "key": "transition/crossfade/2160p/idle",
+   "kind": "transition",
+   "id": "crossfade",
+   "label": "Crossfade",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.8,
+    "render_median_ms": 0.71,
+    "render_p90_ms": 0.91,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.39,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 63.8,
+    "gpu_pct": 3.35,
+    "gpu_ms_per_frame": 0.203,
+    "rss_mb": 1107.5,
+    "private_mb": 1248.1,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 8.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1317,
+    "run_id": 24,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.39,
+     "max": 17.35,
+     "count": 1317
+    },
+    "first_frame_ms": 6.27,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/warp_dissolve/2160p/idle": {
+   "key": "transition/warp_dissolve/2160p/idle",
+   "kind": "transition",
+   "id": "warp_dissolve",
+   "label": "Warp Dissolve",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.8,
+    "render_median_ms": 0.72,
+    "render_p90_ms": 0.92,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.39,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 62.7,
+    "gpu_pct": 3.26,
+    "gpu_ms_per_frame": 0.198,
+    "rss_mb": 1107.5,
+    "private_mb": 1248.1,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 7.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1151,
+    "run_id": 25,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.39,
+     "max": 15.95,
+     "count": 1151
+    },
+    "first_frame_ms": 12.87,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/blinds/2160p/idle": {
+   "key": "transition/blinds/2160p/idle",
+   "kind": "transition",
+   "id": "blinds",
+   "label": "Blinds",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.6,
+    "render_median_ms": 0.69,
+    "render_p90_ms": 0.88,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.06,
+    "swap_gap_p90_ms": 6.41,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 60.0,
+    "gpu_pct": 3.65,
+    "gpu_ms_per_frame": 0.222,
+    "rss_mb": 1112.2,
+    "private_mb": 1348.5,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 4.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 656,
+    "run_id": 26,
+    "gap_ms": {
+     "median": 6.06,
+     "p90": 6.41,
+     "max": 16.0,
+     "count": 656
+    },
+    "first_frame_ms": 12.57,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/crumble/2160p/idle": {
+   "key": "transition/crumble/2160p/idle",
+   "kind": "transition",
+   "id": "crumble",
+   "label": "Crumble",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.7,
+    "render_median_ms": 0.72,
+    "render_p90_ms": 0.91,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.04,
+    "swap_gap_p90_ms": 6.42,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 71.7,
+    "gpu_pct": 10.29,
+    "gpu_ms_per_frame": 0.625,
+    "rss_mb": 1115.0,
+    "private_mb": 1941.2,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 12.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1974,
+    "run_id": 27,
+    "gap_ms": {
+     "median": 6.04,
+     "p90": 6.42,
+     "max": 24.39,
+     "count": 1974
+    },
+    "first_frame_ms": 8.16,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/particle/2160p/idle": {
+   "key": "transition/particle/2160p/idle",
+   "kind": "transition",
+   "id": "particle",
+   "label": "Particle",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 123.6,
+    "render_median_ms": 0.76,
+    "render_p90_ms": 0.94,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.4,
+    "swap_gap_p90_ms": 12.02,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.5,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 36.3,
+    "gpu_pct": 33.11,
+    "gpu_ms_per_frame": 2.679,
+    "rss_mb": 1116.2,
+    "private_mb": 1368.7,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 10.52,
+    "late_frames": 6,
+    "hitches": 0,
+    "frames": 1300,
+    "run_id": 28,
+    "gap_ms": {
+     "median": 6.4,
+     "p90": 12.02,
+     "max": 46.93,
+     "count": 1300
+    },
+    "first_frame_ms": 6.18,
+    "gaps_over_limit": 3,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "fail: 3 gap(s) over 33 ms ([46.93, 43.99, 40.61])"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  },
+  "transition/burn/2160p/idle": {
+   "key": "transition/burn/2160p/idle",
+   "kind": "transition",
+   "id": "burn",
+   "label": "Burn",
+   "size": "2160p",
+   "state": "idle",
+   "seconds": 75.0,
+   "exit_code": 0,
+   "evidence": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\evidence\\performance\\preflip_pack\\20261129_20261129_step4_hitch_opengl_session_2160p_idle",
+   "measured_in_s": 508.1,
+   "conditions_before": {
+    "captured_at": "2026-11-29T18:23:58",
+    "displays": {
+     "displays_on": true,
+     "missing": {},
+     "present": [
+      {
+       "index": 0,
+       "width": 2560,
+       "height": 1440,
+       "primary": true,
+       "dpr": 1.5,
+       "name": "MSI G321Q"
+      },
+      {
+       "index": 1,
+       "width": 3840,
+       "height": 2160,
+       "primary": false,
+       "dpr": 1.5,
+       "name": "LG TV"
+      }
+     ]
+    },
+    "other_processes_cpu": [
+     {
+      "pid": 0,
+      "name": "System Idle Process",
+      "cpu_core_pct": 1857.3
+     },
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "cpu_core_pct": 349.1
+     },
+     {
+      "pid": 2220,
+      "name": "firefox.exe",
+      "cpu_core_pct": 15.0
+     },
+     {
+      "pid": 19924,
+      "name": "cam_helper.exe",
+      "cpu_core_pct": 12.1
+     },
+     {
+      "pid": 35360,
+      "name": "firefox.exe",
+      "cpu_core_pct": 9.1
+     }
+    ],
+    "other_processes_gpu": [
+     {
+      "pid": 38964,
+      "name": "Fortune's Eden.exe",
+      "gpu_pct": 36.41
+     },
+     {
+      "pid": 4,
+      "name": "System",
+      "gpu_pct": 0.32
+     },
+     {
+      "pid": 2064,
+      "name": "dwm.exe",
+      "gpu_pct": 0.06
+     },
+     {
+      "pid": 33492,
+      "name": "claude.exe",
+      "gpu_pct": 0.03
+     },
+     {
+      "pid": 1712,
+      "name": "csrss.exe",
+      "gpu_pct": 0.01
+     }
+    ],
+    "nvidia_smi": {
+     "available": true,
+     "name": "NVIDIA GeForce RTX 4090",
+     "driver": "621.01",
+     "pstate": "P0",
+     "util_pct": 36.0,
+     "clocks_gr_mhz": 2190.0,
+     "clocks_mem_mhz": 10501.0,
+     "temp_c": 47.68,
+     "power_w": 104.28,
+     "memory_used_mb": 11639.0,
+     "throttle_reasons": "0x0000000000000001"
+    },
+    "gpu_clock_mhz": 2190.0
+   },
+   "session": true,
+   "conditions_during": {
+    "cpu_others_median": 24.2,
+    "cpu_others_max": 35.4,
+    "cpu_system_median": 24.7,
+    "cpu_system_max": 35.8,
+    "gpu_clock_mhz_median": 2775.0,
+    "gpu_clock_mhz_max": 2790.0,
+    "gpu_temp_c_median": 49.5,
+    "gpu_temp_c_max": 73.1,
+    "gpu_util_median": 45.0,
+    "gpu_util_max": 93.0,
+    "memory_used_median": 82.8,
+    "memory_used_max": 84.5
+   },
+   "status": "ok",
+   "figures": {
+    "fps": 164.5,
+    "render_median_ms": 0.77,
+    "render_p90_ms": 0.95,
+    "render_source": "quick_render_ms",
+    "swap_gap_median_ms": 6.05,
+    "swap_gap_p90_ms": 6.39,
+    "frame_source": "quick_after_rendering",
+    "late_pct": 0.0,
+    "hitches_per_min": 0.0,
+    "cpu_core_pct": 70.35,
+    "gpu_pct": 9.12,
+    "gpu_ms_per_frame": 0.554,
+    "rss_mb": 1111.95,
+    "private_mb": 1364.7,
+    "first2s_frames": null,
+    "first2s_late_pct": null,
+    "steady_seconds": 8.0,
+    "late_frames": 0,
+    "hitches": 0,
+    "frames": 1314,
+    "run_id": 29,
+    "gap_ms": {
+     "median": 6.05,
+     "p90": 6.4,
+     "max": 21.51,
+     "count": 1314
+    },
+    "first_frame_ms": 13.04,
+    "gaps_over_limit": 0,
+    "gap_limit_ms": 33.0,
+    "hitch_verdict": "pass"
+   },
+   "commit": "0c786dd2d",
+   "backend": "native-opengl"
+  }
+ },
+ "settings": {
+  "viz_seconds": 45.0,
+  "transition_seconds": 75.0,
+  "transition_interval_s": 8,
+  "session_transitions": [
+   "exploding_tiles",
+   "volumetric_dissolve",
+   "disintegrate",
+   "jigsaw",
+   "crossfade"
+  ]
+ }
+}
