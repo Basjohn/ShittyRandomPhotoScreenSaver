@@ -21,24 +21,25 @@ BUILT = (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
 SECONDS = 5.5
 #: Declared in layer L but not yet held to this test's bar (every delivered setting classified, every frame drawn):
 #: Waveform Ribbon's declaration leaves at least 31 delivered settings unclassified and 63 of a half's 168 frames undrawn
-#: (Current_Plan, "Milestone reds of 29 Nov", side defect). Extruded Spectrum's two bar passes are each other's
-#: alternative (an opaque fill or not: ``extruded_spectrum_program.pass_names``), so no one run draws every declared
-#: pass; its port's L set runs each under its own Settings (N5.3). Every other declared mode is parametrized from
-#: ``MODES``.
-UNPROVEN_HERE = frozenset({"waveform_ribbon", "extruded_spectrum"})
-#: A mode whose passes split across the rig's two Settings variants runs both (Neon Lake: the sky, sun and rays in
-#: ``a``; the marks in ``b``); its declared passes are judged over their union.
-VARIANTS = {"shockwave_grid": ("a", "b")}
+#: (Current_Plan, "Milestone reds of 29 Nov", side defect). Every other declared mode is parametrized from ``MODES``.
+UNPROVEN_HERE = frozenset({"waveform_ribbon"})
+#: A mode whose passes split across runs runs each (variant, run key); its declared passes are judged over their union.
+#: Neon Lake's split across the rig's two Settings variants (the sky, sun and rays in ``a``; the marks in ``b``).
+#: Extruded Spectrum's two bar passes are each other's alternative (an opaque fill or not:
+#: ``extruded_spectrum_program.pass_names``): its coverage run (``:coverage``, its edits moved into the shipped clip,
+#: ``SHORT_ES_COVERAGE_AT``) draws both, the translucent one once its fill alpha is below 1.
+VARIANTS = {"shockwave_grid": (("a", None), ("b", None)), "extruded_spectrum": (("a", ":coverage"),)}
 AT = 100
 
 needs_module = pytest.mark.skipif(
     not BUILT, reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd")
 
 
-def _run(mode: str, controls=(), variant: str = "a"):
+def _run(mode: str, controls=(), variant: str = "a", run_key: str | None = None):
     from tools.visualizer_replay import native_record_identity as layer_l
 
-    return layer_l.run(mode, seconds=SECONDS, module_dir=MODULE_DIR, controls=tuple(controls), variant=variant)
+    return layer_l.run(mode, seconds=SECONDS, module_dir=MODULE_DIR, controls=tuple(controls), variant=variant,
+                       run_key=run_key)
 
 
 def test_every_native_mode_is_declared():
@@ -60,10 +61,13 @@ def _pass_names(declaration) -> set:
 
 @needs_module
 @pytest.mark.parametrize("mode", sorted(set(MODES) - UNPROVEN_HERE))
-def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode):
+def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    monkeypatch.setattr(layer_l, "ES_COVERAGE_AT", SHORT_ES_COVERAGE_AT)
     passes, streams = set(), set()
-    for variant in VARIANTS.get(mode, ("a",)):
-        report = _run(mode, variant=variant)
+    for variant, run_key in VARIANTS.get(mode, (("a", None),)):
+        report = _run(mode, variant=variant, run_key=run_key)
         halves = report["halves"]
         for name in ("first", "second"):
             assert halves[name]["expected"] > 0
