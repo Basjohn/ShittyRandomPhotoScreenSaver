@@ -724,3 +724,30 @@ def test_a_settings_step_carries_a_logical_control_a_present_step_cannot(coverag
     first = next(i for i, (a, b) in enumerate(zip(unchanged, edited)) if a != b)
     assert first > 0 and unchanged[:first] == edited[:first]
     assert control == plain
+
+
+def test_control_a_settings_edit_a_preset_holds_is_refused(coverage_clip, monkeypatch):
+    # Sphere audit F4: an edit the resolved config does not carry (a curated preset holding the key) would draw nothing
+    # new, so the step refuses it. The preset is stood in by a resolution that drops the edited key (presets are
+    # mutable: their values are never read here).
+    import dataclasses
+
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    mode = "sphere"
+    frames = list(coverage_clip.frames)
+    base = parity.parity_script(frames, mode)
+    at = next(i for i, (k, v) in enumerate(base) if k == "input" and (v.timestamp_us - frames[0].timestamp_us) >= 0.3e6)
+    real = gate.activation_inputs
+
+    def held_by_a_preset(widgets, target):
+        found = real(widgets, target)
+        activation = found["resolved_activation"]
+        config = {k: v for k, v in activation.resolved_config.items() if k != "sphere_shadow_softness"}
+        return {**found, "resolved_activation": dataclasses.replace(activation, resolved_config=config)}
+
+    monkeypatch.setattr(gate, "activation_inputs", held_by_a_preset)
+    script = base[:at] + [("settings", {"sphere_shadow_softness": 0.0})] + base[at:at + 4]
+    with pytest.raises(RuntimeError, match="does not reach the resolved config"):
+        gate.identity_run(mode, script, worker=False, settings=parity.section_settings(mode, "a"))

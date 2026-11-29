@@ -533,7 +533,16 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     # preset activation the product runs for a changed section (DisplayManager's preset cycle).
                     rig.widgets["spotify_visualizer"].update(dict(value))
                     current = controller.mode_id
-                    if not owner.request_preset_change(current, **activation_inputs(rig.widgets, current)):
+                    inputs_now = activation_inputs(rig.widgets, current)
+                    # A curated preset overrides the section: the edit must reach the resolved config, or the step
+                    # would draw nothing new (Sphere audit F4).
+                    resolved = inputs_now["resolved_activation"].resolved_config
+                    lost = {key: (edited, resolved.get(key)) for key, edited in dict(value).items()
+                            if resolved.get(key) != edited}
+                    if lost:
+                        raise RuntimeError(f"the Settings edit does not reach the resolved config (a preset holds "
+                                           f"it): {lost}")
+                    if not owner.request_preset_change(current, **inputs_now):
                         raise RuntimeError(f"the owner refused the Settings edit {value}")
                 elif kind in ("orbit", "reflect", "present"):
                     # Presentation inputs, written on the GUI thread between two ticks; on the worker they are
