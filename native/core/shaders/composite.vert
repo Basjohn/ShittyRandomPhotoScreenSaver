@@ -25,6 +25,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 coverageRect;     // device pixels, item-local: x, y, width, height
     vec4 sizes;            // the item's device pixels (x, y), the texture's (z, w)
     vec4 viewport;         // the render target's viewport in its pixels: x, y, width, height (Qt's viewportRect)
+    float clearDiscard;    // 1: a blended draw (the fragment stage discards a texel of zero: source-over leaves dst)
 };
 
 void main()
