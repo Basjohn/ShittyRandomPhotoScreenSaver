@@ -116,18 +116,21 @@ def _array_numbers(program: str, member: str) -> int:
 def card_geometry(presentation: Any) -> dict:
     """What the card decides of the frame (the renderer's ``_view`` and its marks): the oriented content's logical
     rect (the field), the framed aperture, its device pixels and their origin, the item's physical pixels per unit
-    (``basin_pixel_scale``), and the frame's matrix and viewport (the shaft light's place: ``_apply_shafts``), from
-    the render node's frame for ``presentation`` (``drawn_card_frame``)."""
+    (``basin_pixel_scale``), the frame's matrix and viewport (the shaft light's place: ``_apply_shafts``) and the scene
+    target's bucketed allocation (``SceneTarget.allocation``), from the render node's frame for ``presentation``
+    (``drawn_card_frame``)."""
     from rendering.gl_programs.neon_lake_basin_program import basin_pixel_scale
     from rendering.quick.scene3d.frame import item_pixel_rect, orient_visualizer_scene_frame
+    from rendering.quick.scene3d.target import _bucket
     from rendering.quick.visualizer.framed_view import drawn_card_frame
     from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
 
     frame = orient_visualizer_scene_frame(drawn_card_frame(presentation))
     x, y, width, height = item_pixel_rect(frame)
+    size = (max(1, int(width)), max(1, int(height)))
     return {"field": tuple(float(v) for v in frame.logical_content_rect),
             "aperture": float(framed_aperture_scale(frame.snapshot.presentation, content=True)),
-            "size": (max(1, int(width)), max(1, int(height))), "origin": (int(x), int(y)),
+            "size": size, "allocation": (_bucket(size[0]), _bucket(size[1])), "origin": (int(x), int(y)),
             "pixel_scale": float(basin_pixel_scale(frame.matrix_values, frame.viewport)),
             "matrix": tuple(float(v) for v in frame.matrix_values),
             "viewport": tuple(int(v) for v in frame.viewport)}
@@ -324,7 +327,8 @@ EVENT_FLOATS = 4
 def _shaft(parameters, terms: dict, geometry: dict) -> dict[str, Any]:
     """The shaft light (``_shaft_light``): on while the rays are admitted and the body in front of the camera; its
     place in the scene's uv (``rays_u_light``: the item point through the frame's matrix into the content's pixels,
-    as ``SceneTarget._apply_shafts``, over the content the native scene's exact allocation is, its rows top-down) and
+    over the scene target's bucketed allocation, as ``SceneTarget._apply_shafts``; the content at its bottom rows,
+    the uv's rows top-down) and
     its colour times strength (the composite's ``u_shaft_colour``; zero while off, so a level left from an earlier
     frame adds nothing)."""
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
@@ -338,7 +342,7 @@ def _shaft(parameters, terms: dict, geometry: dict) -> dict[str, Any]:
     w = clip[3] if clip[3] else 1.0
     vx, vy, vw, vh = geometry["viewport"]
     x, y = geometry["origin"]
-    width, height = geometry["size"]
+    width, height = geometry["allocation"]
     px = vx - x + (clip[0] / w + 1.0) * 0.5 * vw
     py = vy - y + (clip[1] / w + 1.0) * 0.5 * vh
     return {"shaft_on": 1, "rays_u_light": (float(px / width), float(1.0 - py / height)),

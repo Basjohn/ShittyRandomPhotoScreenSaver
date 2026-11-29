@@ -19,9 +19,11 @@ the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Py
 8. The emission's **bloom** and the **composite** (the overlay, with the glow and the rays when either is drawn), in
    the content's orientation.
 
-The scene target is allocated at the content's exact size, so the rays' light (``rays_u_light``, in the scene's uv,
-its rows top-down) and the shaft levels (half the content: ``target_sizes``) follow the card alone; Python's
-bucketed allocation only pads the content with cleared pixels.
+The scene target takes Python's 64 px bucketed allocation (``SceneTarget.allocation``; the content at its bottom
+rows), as the bloom chain's levels (half the allocation, then halved again) and the shaft levels (half the allocation:
+``target_sizes``) are sized from it, and the rays' light (``rays_u_light``) is in the allocation's uv, its rows
+top-down. At the content's exact size the glow's levels fell on another grid than Python's: every glowing pixel a
+few percent off (P's first run, N5.5).
 """
 from __future__ import annotations
 
@@ -205,7 +207,7 @@ def program(variant: tuple) -> dict:
         colour += (TargetAttachment("emission", "rgba16f"),)
     if rays:
         colour += (TargetAttachment("shafts", "r16f"),)
-    targets = [ModeTarget(SCENE, colour, depth=True, samples=int(v["samples"]), allocation="exact")]
+    targets = [ModeTarget(SCENE, colour, depth=True, samples=int(v["samples"]))]
     if rays:
         targets += [ModeTarget(name, (TargetAttachment("colour", "r16f"),), size=(1, 1), allocation="exact")
                     for name in (SHAFTS_A, SHAFTS_B)]
@@ -215,13 +217,13 @@ def program(variant: tuple) -> dict:
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
-    """The explicit sizes: the shaft levels at half the content (``LightShafts.warm`` halves the allocation, which
-    here is the content's own), while the variant draws rays."""
+    """The explicit sizes: the shaft levels at half the scene target's bucketed allocation (``LightShafts.warm``
+    halves the allocation), while the variant draws rays."""
     from rendering.native.shockwave_grid_values import drawn_geometry
 
     if not _named(variant_of(snapshot))["rays"]:
         return {}
-    width, height = drawn_geometry(snapshot.presentation)["size"]
+    width, height = drawn_geometry(snapshot.presentation)["allocation"]
     half = (max(1, int(width) // 2), max(1, int(height) // 2))
     return {SHAFTS_A: half, SHAFTS_B: half}
 
