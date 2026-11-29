@@ -1801,6 +1801,11 @@ the feature (D3D11 is not stated).
       (`PreserveColorContents` alone), so no draw is added. Round `--rounds depth_clear` (`n53_core_check.py`): the clear, the
       frag-depth wipe and the clear left out (control) at 1, 2, 4 samples, the frame and a second target's colour by quarters,
       then each form's GPU time at 4K. Not run (no build). Sphere's frames against Python's `glClear` frames are the port's.
+    - Run on the ABI 49 module (534c42ff5, hidden): OpenGL passes (frames, control caught at 1, 2, 4x, cost in the slack);
+      Vulkan's frames and control pass but its validation caught Qt's defect B on the depth-clearing target (UNDEFINED
+      depth transition unordered after the last store), and its 2x cost was 0.0013 ms over the slack (rule kept). Fixed
+      in c7d9a3d5f (`primeDepthForClear`, an always-recorded ALL_COMMANDS barrier before that begin), ready for build;
+      the rerun of `--rounds depth_clear` per API decides both.
   - [ ] C++: the overlay composite at a declared fade. The composite step's fade is the card's `u_fade` only
     (`composite_overlay.frag:16,39`; `mc.h:147-155`). Needed: a composite option whose fade is a constant 1 (or a named member the
     record or settings fill), valid for the overlay and glow forms, leaving every existing program's frames unchanged. Proof, both
