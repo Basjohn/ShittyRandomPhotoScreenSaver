@@ -108,410 +108,19 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` (the isolation, the skyline bias, P lean set; stopped at 221k), then Opus Medium `a55abbd1aacd261d0` (b's two items named, T and C passed). Merged 29 Nov `c06a2ff2c`, audit 13 safe, all four Neon worktrees retired. ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` (face colour, coverage, P, the R-269 core fix); audit 14 safe after F1 (fixed); lead's T and C passed; merged 29 Nov, worktree retired. Orbit-save root fix merged 29 Nov, worktree retired. Live: Sphere, Opus Medium `a145845cc275d1922` (record, program, two 30 s smokes IDENTICAL; stopped at 245k), then Opus Medium successor (L, P, route). N3.6 pipeline-cache defect merged 29 Nov (`4de1f1e45`, R-268), `af6b596a17f014631` retired. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
-    Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
-    `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
-    Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
-  - **Opus High `a7a8666a093ef7d48`**: N5.6 "Native record and route", **ABI 46**. Worktree
-    `.claude/worktrees/agent-a7a8666a093ef7d48`, branch `worktree-agent-a7a8666a093ef7d48`, journal
-    `<worktree>/.artifacts/handover/JOURNAL.md`, evidence `<worktree>/.artifacts/evidence/native_core/n5_6/`. Stops at
-    "ready for build". 28 Nov: sub-boxes 1 and 2 done on the branch (`e7c0764b3` ABI 46 hold, `8d635e313`
-    arena, seqlock, drift-window stream); built from `8d635e31`, resumed. Second stop 28 Nov: `29cb8317c` (program,
-    worker record, route settings), `950465ab3` (arena close), `3fd93cc3a` (ABI 46 hold round), `24893c036` (C++,
-    **ABI 47 reserved for N5.6**: a glass pass may sample the owner's capture, live attachments still refused). The
-    lead built `24893c03` (module in that worktree's `release/native_module/`); successor **Opus High
-    `a29135bafeaab65bb`** (28 Nov), worktree `.claude/worktrees/agent-a29135bafeaab65bb`, branch
-    `worktree-agent-a29135bafeaab65bb` (merges the first branch) retired from use at 213k; `14d763931` built on GitHub
-    (module in its `release/native_module/`). Third **Opus High `ae9dbc46b60681ac3`** (28 Nov), worktree
-    `.claude/worktrees/agent-ae9dbc46b60681ac3`, branch `worktree-agent-ae9dbc46b60681ac3` (merges the second), ABI 47,
-    retired from use at 230k after L subset and coverage. Fourth **Opus High `ac0cda3c82727c8cd`** (28 Nov), worktree
-    `.claude/worktrees/agent-ac0cda3c82727c8cd`, branch `worktree-agent-ac0cda3c82727c8cd` (merges the third), ABI 47:
-    reference key, native player, P/T/C; signed-zero entry numbered R-254. Reference key `77ca27c7e`; defocus taps
-    `89c3ceca8` (built); input-0 empty-geometry placeholder + mixed-blend refusal `29a844943` (C++), lens shift
-    `5feae1bc0`, in-process drift arena `8bf270aa7`; tip `8bf270aa7` built 28 Nov. Retired from use at 244k.
-    Fifth **Opus Medium `a45099502ac294d6b`** (28 Nov), worktree `.claude/worktrees/agent-a45099502ac294d6b`, branch
-    `worktree-agent-a45099502ac294d6b` (merges the fourth), ABI 47: rule (a) on the build, R-258, rule (b) noise
-    floor, deliveries and references, the rest of P/T/C, the two side defects below.
-    Open side defects for the successor: `schema.DRIFT` is one per process (two EB displays reset each other's
-    projector, worker path too); raw `threading.Thread` at `packet_mailbox.py:491` from this branch's `8d635e313`
-    fails `test_policy_compliance`. Retire the earlier worktrees only after the merge.
-    Fifth agent's result (28 Nov, retired at 218k; commits `9f08b7df8` listener thread, `e01f125b9` drift projector
-    per stream, `4b5025f64` arena once per run, `212964995` R-258/R-256, journal `82064c643`, pushed; no C++).
-    Evidence is under its `.artifacts/evidence/native_core/n5_6/`.
-    Done:
-    - input 0 draws on all four runs;
-    - 7 deliveries regenerated (identical at L);
-    - 30 references stored in `fast_proof/eb_n56_r251`;
-    - scene depth kept (glass needs it);
-    - lens shift adds no difference;
-    - both side defects fixed.
-    Failing, these are the three defects for the sixth agent, in this order:
-    1. **Vulkan does not render the same EB frame twice.** FIXED by the sixth agent, `7a089950b` (no C++): the glass
-       shader's marine-snow exit left `gl_FragDepth` undefined, so the depth test rejected snow at random. It now writes
-       `sceneSphereDepth`; the `.qsb` files are rebaked, with an every-exit test. Two Vulkan runs are byte-identical on
-       400 inputs. R-259.
-       R-259 entry `c22cdaac2`. OpenGL after the fix: 324/400 frames still differ run to run (p50 254 px, mostly 1–7
-       levels, two frames at 30/38) on speck glints. This is OpenGL-only and has a separate cause. Side defect for this agent after defect 3.
-       Defect 2 FIXED `5396351bb` (C++, ABI stays 47): the cap is now the layer's whole chain less two (4K: 4→9), matching
-       Python's full mip chain. The 15 Nov core-downsample line is superseded. Building 28 Nov.
-       Built `85f1baf9`: forced level 5 and level 7 draw on Vulkan, where the old module drew black (no zoomed-in card
-       or Python comparison yet). The sixth agent was retired at 197k (journal `582fc37fd`). References made before the snow
-       fix carry the same random snow depth (Python draws the same shader), so **Sonnet `afdd41cbae2c31521`** is
-       regenerating all 30 and rerunning P (human_heavy1 60 s, plus the smoke), measurement only. Then defect 3 proper
-       and the OpenGL speck residual go to a fresh Opus Medium.
-       afdd4 result (28 Nov, branch `worktree-agent-afdd41cbae2c31521` at `808184e80`, pushed, measurement only): on
-       `85f1baf9` with 30 references regenerated, rule (a) still fails on human_heavy1 60 s (5,275 of 5,313 judged; max
-       level 168 → 52; fails are ties, e.g. 4,425 px in frame 2498 against a bound of 10). The lead's look at frame 2498:
-       native and Python are visually identical at x4; the x64 difference is fine speckle confined to the large glass
-       bubbles' interiors (inner specks / refracted background), not the card at large. The 8 s smoke fails on all four
-       runs (overscan outliers up to 247 levels). OpenGL run-to-run spike: frame 4373 was 14 then 179 levels.
-       Evidence `<afdd4>/.artifacts/evidence/native_core/n5_6/20261128_p_hh1_60s_{after_snow,maps}/`, `20261128_smoke_hh1_8s/`.
-       Side defects: two `owner_render_parity` processes race creating the `.artifacts/webp` junction; `--windows`
-       raises `KeyError: 'reasons'` unless each window has a `reasons` list.
-       **Opus Medium `a361796892595810b`** (own worktree, merges afdd4's): attribute the glass-interior speckle (inner-speck hash precision, refracted
-       background sample or mip chain), fix at the owner, then the OpenGL speck run-to-run residual if it shares the
-       cause; plus the two side defects.
-       Operator, 28 Nov: "Alright let EB try and find/fix this shortfall so we hopefully get parity but it honestly
-       sounds close to acceptance or acceptable. If we can get that closer but still fall a tiny bit short with correct
-       reactivity hashes then it should be accepted." So: one bounded attempt; if layer L (the reactivity hashes) is
-       correct and P is closer but still a little short, N5.6's P is accepted with the residual recorded in D12.
-       a3617 result (28 Nov, branch `worktree-agent-a361796892595810b` at `587dfde6d`, pushed, no C++): no fix inside
-       the bound. Controls on both renderers (8 s, OpenGL; pixels > 3 levels): baseline 4,849; background view constant
-       713; no specks 440; no drift 449; displacement zeroed 534; probe/mip constant 2,887 (ruled out). Drift output
-       buffers bit-identical at steps 61 and 137; no one-frame lag (frame i draws step i+1 on both). Left: the same
-       per-mote displacements land as different speck positions in the draw (Python's GLSL text vs the GLSL 460 baked
-       pack; a uniform offset does not differ), i.e. compiler float evaluation, not logic. If reopened: compare
-       `driftWallFade` and the scene-inlet fade paths. Side defects fixed: `5b211c81e` junction race (test seen
-       failing), `587dfde6d` optional `reasons`. Evidence `<a3617>/.artifacts/evidence/native_core/n5_6/20261128_glass_speckle_controls/`.
-       Lead: per the operator's rule this is the D12 residual (record it there at merge), accepted once the 15-run L set
-       on the merging module confirms the reactivity hashes. The OpenGL run-to-run speck residual is recorded with it.
-       **Opus Medium `aae4c37c4b8d07f5d`** (close-out, own worktree, merges a3617's): reconcile this box, do the open code
-       sub-boxes, hand the L set, stream-speed trace and T to the lead's runs.
-       aae4c result (28 Nov, retired at 233k, branch `worktree-agent-aae4c37c4b8d07f5d` at `e1370f4c5`, pushed, no C++):
-       reconciliation: record-and-route sub-boxes 1-3, arena, buffers, coverage windows and every P/T/C fix listed above
-       have landed (commits in its journal). Approximations ruled: four accepted by reading; **held key was a real
-       defect**, fixed `8ac331cc0` (a kept family carried the new descriptor's capacity; control fails). **Late
-       derivatives** (R-210 class, R-NEW at merge): 14 EB shader texts took derivatives after a discard, a return or in
-       a loop; fixed in the shared texts `193422c00` (packs rebaked, 38/38 current), not yet pixel-verified; may explain
-       part of defect 3 and the rule (b) residual, so references are redrawn before P. Registration `e1370f4c5` held
-       out until T passes (playbook 18).
-    - **Defect 3 speckle ACCEPTED (operator, 28 Nov).** The speckle and the rule (b) residual gate nothing unless they
-      lower fidelity: no more redraws or reruns for them. Vulkan is the target and its visual differences may be an
-      uplift. P below only checks that the derivative fix lost no fidelity. If the speckle ever needs work, it gets one
-      targeted box with its own narrow proof, never a full rerun.
-    - [x] P DONE 28 Nov (afdd4, branch at `e1370f4c5`, 6 of 12 references redrawn, then stopped by the acceptance):
-      human_heavy1 60 s fails rule (a) as before (5,294 of 5,313 frames, the accepted speckle class); the derivative fix
-      moved nothing measurable; 8 s smoke display and b runs pixel-identical to before, overscan runs noise. **No fidelity
-      loss** (agent and lead, frame 549 full card side by side): same light, geometry and detail; the 254-level pixel is
-      a dark purple speck on the Python frame (top-right bubble rim) that native does not draw. Evidence
-      `<worktree>/.artifacts/evidence/native_core/n5_6/20261128_aae4c_p_hh1_60s/` and `_smoke_hh1_8s/`.
-    - [x] L set DONE 28 Nov (Haiku `a100d59dfcbb52c00`, branch `worktree-agent-a100d59dfcbb52c00` merges aae4c): all 15
-      IDENTICAL, 0 mismatching frames (396-1074 s each); evidence `<worktree>/.artifacts/evidence/native_core/n5_6/20261128_l_*`.
-    - [x] The 15-run L set on the aae4c branch (Haiku High, cheap slot): takes human_heavy1, nightsolong_acousticsoft1,
-      ragdoll_quiet_intro_loud_end1 x keys `""` (60 s), `:b`, `:extruded_bubble_light_type=0`,
-      `:extruded_bubble_lighting_coverage=0`, `:extruded_bubble_emission_geometry=0` (30 s).
-    - [ ] Then (lead, Display 1, after the cheap runs end): T with `--usage` (read `compute_geometry_holds` for the ABI 46
-      hold on long takes) and the stream-speed trace on both routes against the 22 Nov archive.
-    - Turned cards (operator, 28 Nov): rotation is a minor side feature. Turned cards get a visual look for gross
-      defects (placement, rotation, missing content, broken geometry), not parity scrutiny; the speckle-class residual
-      is accepted there too. af5486 found and fixed a real turned-card defect (turned1 106.9M px / max 201 -> 6.08M / 38).
-    - Open code DONE (af5486, 28 Nov, pushed to its branch; minimum proof per the operator). Python fixes `6832605a2` +
-      `d5822db14` (turned card's oriented frame was dropped twice, so the core refused every turned EB and Waveform
-      frame) and `9e5253b2d` (turned aperture took the physical viewport: turned1's 1.5x zoom). Turned1/2/3, odd
-      633x423 and odd + lens shift: speckle only. C whole-surface GPU median/p90 ms: card 3.50/4.25 GL, 2.32/2.65 VK;
-      1440p 9.54/10.38 GL, 9.22/10.26 VK; 4K 17.23/20.28 GL, 18.43/20.45 VK. Defocus cap at 4K: margin 5 levels at
-      aperture 1, 4 at ~0.5. C++ `b3412ebe1` (GPU timer 32 -> 256 units, tooling only, nothing at rest) rides the
-      next build batch; per-pass split is not on the critical path.
-    - [ ] **BLOCKER (af5486 T, 28 Nov): native EB is 7 fps live** on Vulkan (D1, preset 1, anything_mixed2, --load
-      none, card not expanded): frame gap median/p90 149/223 ms, render 66/73 ms, 100 % late, usage collect_ms 230
-      (8x). Python route OpenGL: 82 fps, gap 11.7/15.0, 0.2 % late. Waveform native Vulkan control is normal (49 fps),
-      offline C is ~18 ms at 4K, so the stall is in EB's live route. Counters: ~1.36 ms CPU per mesh-buffer record,
-      48 scene cube level copies per frame, 198 backdrop builds; compute_geometry_holds 9 of 5,508. Attribution: af5486.
-      Attributed (af5486, `--profile-cpu`): Auto Rotate makes the camera settings change every frame; the route sends
-      settings on 1,144/1,145 syncs and `composite_mode_settings` takes ~47 ms each under the GIL (40.5 s of 65.7 s),
-      because check/pack scan 1,776 block members linearly per setting. The render thread's 66 ms is GIL waiting.
-      Fix `586d2f50f` (hashed member index, record names read once, unchanged settings skip the check; cached
-      `member_name`) building with `b3412ebe1`. Native OpenGL T does not apply (native route is Vulkan-only). Next:
-      re-time offline (`.artifacts/scratch/af548/blocks_cost.py`) and the 90 s native Vulkan T. If still costly: camera
-      values move from settings to the per-frame record.
-      Built `586d2f50` (lead, 28 Nov): L IDENTICAL; settings call 80 -> 32.7 ms median offline; live native Vulkan
-      ~28 fps (swap gap 35/50 ms, 76 % late, 189 hitches/min). Part 2: fresh Opus Medium `abb1b3e88f06da86e` (own
-      worktree, merges af5486's) makes the per-frame camera change cheap; af5486 retired from use (over 200k).
-      Done (abb1b, 28 Nov): Python `e0b3bae56` pose rides the per-frame record (schema v2), settings cached on the 43
-      parameters they read: settings sent once in 587 syncs, L IDENTICAL (studio_growing_pains). C++ `f8f05d4f3`
-      name index for check/pack (9.03 ms per real change before) building. Bug entry `d8395428c` took R-260, which
-      the switch branch's exit-crash entry already holds: renumber to the next free number at merge. Flaky:
-      `test_the_real_link_owns_the_arena_and_the_worker_writes_it[mode_change]` failed once in a full file run.
-      **Blocker cleared** (lead, 28 Nov, built `ddc78d2a`, quiet machine): native Vulkan live 88.8 fps, swap gap
-      11.1/14.6 ms, 0.2 % late, 2.1 hitches/min, usage collect 20 ms (Python route 82 fps, 0.2 %). Next for N5.6:
-      the Opus High branch audit, then the merge (registration `e1370f4c5` with it).
-      Audit done (Opus High `ae7afd68ac8c208d4`, 28 Nov): core sound (seqlock, teardown, ABI gating, guardrails).
-      Fixing on abb1b: R-261 renumber, untrack JOURNAL.md, per-geometry settings memo (two displays thrash it),
-      in-process arena close vs GUI reader race, the flake's missing commit wait and loose control; cheap lows (bank
-      sizing ~41 MB per arena, `m_hasSettings` reset paths, drift fade on a failed key, listener thread vs ThreadManager).
-      **Merged** to main `464a55485` (lead, 28 Nov; 150 focused tests pass, module ddc78d2a). The order flipped:
-      N5.6 went first while the switch waited on the GL gap fix; the switch merges main with the conflicts below.
-      Deferred lows: Backlog "N5.6 audit lows".
-      Former merge order: switch branch first; then N5.6 on top: resolve `abi.h` at 47 keeping both notes, hand-merge
-      `tests/test_native_scene_targets.py:331`, both rows in `Docs/Historical_Bugs.md`, append both in
-      `tests/test_native_post_stages.py:428`, `rendering/quick/bootstrap.py` ~484; one GitHub build of the merged
-      tip; rerun the switch's multisample-sampler source scan on it.
-    - Stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn corr 0.91 -> 0.73,
-      older 0.81 -> 0.71), likely `76babf089` (authored stream speed range, after the archive). Not chased unless
-      the operator sees it.
-    - [x] Side defect fixed in `19d0adce0` (af5486, 28 Nov): `test_visualizer_owner_render_parity.py::test_judging_never_holds_the_owners_
-      frame_loop_past_its_wall_clock_deadline` fails `549 < 549`; its partner mode is now native EB, so the route never
-      unbinds at the switch (likely from aae4c's registration). Fix or re-pick the partner before the N5.6 merge.
-    - Open code: done by af5486 (see above; defocus cap `5396351bb`, turned card `6832605a2`/`d5822db14`/`9e5253b2d`,
-      odd targets `76caa0757`, C round recorded); re-checked 28 Nov by `aeb9f5486b818ab31`. History below:
-      the turned-card run (harness and native player
-      need card rotation), odd and padded targets beyond the lens-shift run, C's 1440p/4K deliveries and cost round,
-      and the defocus cap margin on a real 4K expanded card (the `5396351bb` proof used 1920 x 1080).
-       Before the fix: On a 30 s delivery, 2,576 of 2,586 frames differ across two
-       runs (median 68 px, up to 149 levels, isolated pixels on specks/snow). The OpenGL floor is median 0, max 3 px.
-       Ruled out by reading: unzeroed compute storage and atomic append order. Untested: per-frame-slot Dynamic buffers
-       in offscreen frames, and target padding read but never written. This breaks rule (b) and the proof guide's
-       Vulkan byte-identity basis, so it comes first.
-    2. **Read-level cap without margin.** At aperture 1 on the 4K expanded card (3840×2112, cap 4), the read level is
-       exactly 4. A zoomed-in world reaches level 5 at about aperture ≤0.54, where native refuses and fades the mode out
-       while Python keeps drawing (`20261128_scripts/aperture_cap.py`).
-    3. **Rule (a) on the long take.** human_heavy1 60 s: 5,500/5,503 frames, max 168 levels, on bright speck glints
-       and highlight discs; the smoke still shows 2–3 level ties in the near layer's blurred bubbles.
-    Not done:
-    - turned card (needs a card-rotation harness feature);
-    - ABI 46 hold firing and the five approximations (coverage selections must be regenerated);
-    - C (1440p/4K deliveries plus a cost round);
-    - T (Display 1, the lead's, after the C++ settles);
-    - the 15-run L set;
-    - music response: human_heavy1 preset 1 youngest bubbles fell 0.91→0.73 against 22 Nov. Check after fix 3.
-    N3.9 drift history was checked by reading only: nothing registers `on_state_lost` for EB.
-    Sixth **Opus Medium `a5f086921473dd17e`** (28 Nov, own worktree, merges the fifth's branch): defects 1–3 above, then the not-done
-    items in order.
-  - **N5.2h Gate merged** 28 Nov (`f12427a2e`; Opus Medium audit, should-fixes done in `a49087e7c`, harness reds in
-    `ce80c0eeb`); main built on GitHub at `421a16bd` (ABI 45). Its four worktrees retired; evidence in
-    `.artifacts/evidence/native_core/n5_2h/`, journal `.artifacts/handover/n5_2h/JOURNAL.md`.
-  - **Opus Medium `acd9164542fb33bfc`**: N5.2h "The switch" (28 Nov), worktree `.claude/worktrees/agent-acd9164542fb33bfc`,
-    branch `worktree-agent-acd9164542fb33bfc`, ABI 45, journal `<worktree>/.artifacts/handover/JOURNAL.md`; caller
-    list + production route `5c81280f4` (no C++), retired from use at 231k. Successor **Opus Medium
-    `a5767acce80d30d07`** (28 Nov), worktree `.claude/worktrees/agent-a5767acce80d30d07`, branch
-    `worktree-agent-a5767acce80d30d07` (merges the first): finish the route (9 red tests, window-free
-    `test_quick_backend_owner`, degraded-display negative control, a failed live layer fades to the degraded display),
-    then the backdrop against the blit. Done through the reference cache (`a7c321e82`: Python frames cached in
-    `D:/Temp/Scratch/SRPSS/fast_proof/transition_references/`, cost baselines `tools/baselines/preflip/python_cost_*`,
-    proof guide section 3 rule). Membrane/Volumetric Dissolve run-to-run difference traced to the NVIDIA GL driver's
-    multisampled blending (≤1 level; raw-GL repro, Python too, 1-sample and Vulkan identical); lead decided the
-    proof-guide rule (OpenGL MSAA frames judged against a two-run noise floor, byte identity on Vulkan/1-sample).
-    Media tools capture natively (`e1dcbc83a`, `tools/native_transition_capture.py`; scratch strips match shipped,
-    burn's shipped strip predates the current burn). Retired from use at 190k. Third **Opus Medium
-    `ac5eb8a969947d272`** (28 Nov), worktree `.claude/worktrees/agent-ac5eb8a969947d272`, branch
-    `worktree-agent-ac5eb8a969947d272` (merges a5767's and ac12d's): GL_INVALID_ENUM fix (C++), then the delete
-    sub-box. N5.6's `89c3ceca8` built on GitHub 28 Nov (module in the ac0cda worktree). Done: GL_INVALID_ENUM
-    (`e06691e3e`, C++: Qt 6.12.0 writes sampler state to multisampled textures on first bind; `gl_sampler_state.cpp`;
-    building 28 Nov), delete slice 1 (presenter, bridge, blit backdrop, selectors; import guard
-    `tests/test_python_route_deleted.py`); retired at 183k. **Sonnet Medium `a6b16aeef142dc895`** (28 Nov), worktree
-    `.claude/worktrees/agent-a6b16aeef142dc895`, branch `worktree-agent-a6b16aeef142dc895` (merges ac5eb's): the
-    remaining ~54 `TransitionCapture` callers → `NativeTransitionCapture`, delete `render_host.py` and the transitions'
-    GL draw code, bench/overhead/conventions retargets, public bootstrap close, smoke tests, Docs/Reference, and the
-    pre-existing red `afterRendering.connect` in `background_item.py`. Done 28 Nov (`90aea5034`, `e7cafe96b`,
-    `0d7b757bc`, `30c44c194`, journal `48658e507`): all of the above. The four reference checks pass from the cache on
-    both APIs, and the media, onboarding, overhead and conventions smokes ran. Lead merged ac5eb's sampler follow-up as
-    `9caada852`. Side defects: `tests/test_native_scene_targets.py::test_the_admission_refuses_with_its_reasons` wording vs
-    the f475358aa module (goes to the GL fix agent); `rendering/quick/scene3d` PhotoEnvironment/MotionTrails/trails may
-    now be dead for transitions (the visualizers still use them; check before any deletion). Retired at 231k.
-    **Opus Medium `ad3b55fdd7e2d3dcd`** (28 Nov, own worktree, merges a6b16's): GL_INVALID_ENUM fix (diagnosis in the switch box)
-    and the admission wording red. Done, built `f9d4399e`, verified. **Sonnet Medium `aa7af460a1382fb30`** (28 Nov, own
-    worktree, merges ad3b5's): the switch's Proof box minus D1 (only Display 0 on): route + `--cost` both APIs, hitch
-    rows, isolated suite.
-    Done 28 Nov (retired at 221k, branch pushed): route + cost PASS both APIs, hitch rows wait for Display 1, suite
-    reds sorted (see the Proof box). **Opus Medium `aa3b364fd31f5d860`** (own worktree, merges aa7af's): the three
-    switch-caused retargets + the exit-crash attribution. First pass 28 Nov: card-material tests on the hidden native host
-    (`9f4a5b731`, 54+57 pass), composer discovery (`87c0063f5`), exit crash attributed (`418d137ce`: the deleted
-    background slot ran on the render thread in PySide's exit sweep; R-260). Sent back for: merging main, the
-    `qtquick_render_node_smoke` rewrite, the composite handle table's null entry, R-260.
-    Second and third passes done (retired at 195k): discovery reconciled (`0ced3d9aa`), smoke rewritten on native
-    layer state (`87c4a2c86`, `RenderNodeTelemetry` and phase-C smokes deleted), composite + backdrop handle tables
-    (`67b9aa995`, `c6895519c`, C++), dead readiness flags (`0d71788b6`), docs, R-260 (`c7f13e229`). Lead: smoke
-    retired-item read fixed (`0faaf09c0`). Built `c9b9f0a6`: native core module 9/9, gl_errors PASS, `test_qtquick_runtime`
-    isolated PASS. **Opus High audit `a68c6dfb962986ed2`** (read-only) of `main...worktree-agent-aa3b364fd31f5d860`. Then
-    merge; D1 run + hitch rows when Display 1 is on.
-    Audit result (Opus High, 28 Nov). Paths are on the aa3b branch. Fix 1-6 before merge, and the lows too unless noted:
-    1. HIGH: the reveal no longer waits for the first wallpaper (`engine/display_manager.py:5347-5370`, `ce0dc8f83`).
-       `frame_presented` is set on the first frameSwapped on every backend, so the widgets fade in over black or the
-       desktop. Restore the `_authoritative_first_frame_screens` check, fed by the native layer's or the degraded
-       node's first drawn image on both backends. Restore the negative control in
-       `test_startup_reveal_stalled_display.py`, retarget the deleted `test_qtquick_black_flash_contract.py`, and
-       reconcile `Docs/Contracts.md:412`.
-    2. The hidden-host owner guard is red: `tools/surface_material_capture.py:84-85` bypasses the owner for a timed
-       host, which leaks without `close()`. `eb_core_check.py`/`waveform_check.py` were allowlisted in
-       `test_quick_backend_owner.py`. Route all three through the owner.
-    3. `fullscreen_pass_check.py:590` `round_shape` imports the deleted `TransitionCapture`, so the default GL shape
-       round always fails. Add the name to `test_python_route_deleted.py`. Decide on the record-only Python GL code
-       still kept (`fullscreen_pass_check.py:504`, `transition_route_check.py:462/529/1314`).
-    4. Owner tests weakened (`test_quick_backend_owner.py`): restore the `old_stop` negative control and a real
-       driver-edge frame, and add a test for the core-loads-Vulkan-fails-native-OpenGL path (`bootstrap.py:702-703`).
-    5. R-209/R-260 exit routes are run only on Vulkan. Add OpenGL. Retarget the deleted
-       `test_quit_request_render_thread_gil.py` to a hidden-host form. Fix the bare-variant docstring.
-    6. One window's attach failure degrades the whole process (`bootstrap.py:653-660/791-795`), and
-       `native_hidden_host` lazily reloads the core (`~866-871`). Degrade per window, or make the degrade one-way
-       with no reload.
-    Lows:
-    - The degraded flag clears during the layer's fade-in, and the degraded node lingers.
-    - `_native_background_wanted()` raising draws nothing; it should fall to degraded.
-    - `DegradedBackgroundNode` is a Python QSGNode subclass (the R-260 class): use a plain QSGImageNode or note it in
-      R-260.
-    - Retarget the deleted premultiplied-format test in `test_wallpaper_opaque_pixels.py` to the degraded node.
-    - Stale docstrings: `close_native_hidden_host`, and `scene_controller.py:~3784` ("Vulkan only").
-    - Readiness no longer gets background errors; this is covered by fix 1's signal.
-    - The GL modules in `SHARED_RENDERER_MODULES` (`implementation_registry.py`): drop them if not needed.
-    - The dead PhotoEnvironment/MotionTrails/trails code needs a deletion box: Backlog.
-    - The `qtquick_render_node_smoke` assertions have never been seen failing: run one inverted control. **Sonnet Medium `a47d806ed60c9ed51`** (own worktree from
-    **Opus Medium `aeba3f08a60b6a572`** (28 Nov, own worktree, merges aa3b's): this fix list. **Sonnet `ac55fd94250f2d20c`**:
-    D1 runs (GL, Vulkan) + hitch rows on `c9b9f0a6`; the reveal part is rerun by the lead after fix 1.
-    Result (lead, 28 Nov): D1 PASS on both APIs (wallpaper drawn, mid-transition frames, no GL errors, no vUv warning).
-    Hitch rows FAIL under the operator's game (~400 % CPU); evidence `native_core/n5_2h/20261128_n52h_switch_hitch/` in
-    the aa3b worktree. OpenGL: every over-limit gap is the FIRST frame (Exploding Tiles 204.4, Jigsaw 63.3, Volumetric
-    62.3, Disintegrate 39.9 ms) against loaded Python-GL maxima of 35-62 ms: a switch regression, the native GL
-    pipelines compile at first use and are not warmed (R-252's units warmed the deleted Python renderers). Fix 7 for
-    aeba3: warm each next transition's native GL pipelines gradually (warm-up rule), negative control, retake the GL
-    rows. Vulkan: mid-run gaps (Exploding Tiles 79.2, Crossfade control 76.8 ms) with the control failing too = load,
-    not the switch; retaken with the GL rows. Store the retaken rows in `tools/baselines/preflip/`.
-    aeba3 result (28 Nov, retired at 243k, branch `worktree-agent-aeba3f08a60b6a572` at `642847a5a`, pushed, no C++):
-    fixes 1-6 done, one commit each (`cc8464553` reveal, `14bc05af9` owner guard, `e2c386a79` capture import,
-    `1c775673d` owner tests + Vulkan-fails-to-OpenGL test, `614b784b9` exit routes on OpenGL, `8d455fecf` per-window
-    degrade, one-way); each control fails on the old code, except the retargeted quit test, which has no failing control
-    on Windows (the wedge was Linux/Xvfb only). `eb_core_check`/`waveform_check` stay allowlisted (each needs its own
-    validated Vulkan instance and sizes the owner's host cannot give; reason in the test). Evidence
-    `<aeba3 worktree>/.artifacts/evidence/native_core/n5_2h/20261128_audit_item{1..6}_*`.
-    - Superseded by the attribution below: fix 7, in-process pipeline warm-up (**Opus Medium `a37b0453cae98f514`**, own worktree, merges aeba3's; C++, ABI bump if the module API grows). Root cause:
-      N3.6's "built ahead and warmed gradually" was never built in-process. The only gradual warm-up is the display
-      manager's idle warm (`display_manager.py` ~4985 → `BackgroundRenderItem.schedule_warm_step` →
-      `NativeBackgroundLayer.next_warm_unit`, `native_background.py:573`), whose units are Python only; pipelines are
-      built only in `ModeContent::ensure` → `build` (`mode_content.cpp:5918`) at the run's first record
-      (`mode_content.cpp:7751` still says "N3.6 will schedule the product's warm-up units"). Design: a core entry
-      (`NativeMode.warm(passes, settings)` or equal) builds one pass's pipelines per call without drawing; the run's
-      later `program(...)` reuses them; the layer's last warm units call it for the next likely transition, one unit
-      per already-rendered frame. Backend-neutral (OpenGL and Vulkan). First attribute how much of the 204 ms is
-      pipeline building against meshes, fields and targets. Control: a first-run child test where the warmed run's first
-      record builds 0 pipelines and the unwarmed one builds some.
-      a37b0 result (28 Nov, retired at 246k, branch `worktree-agent-a37b0453cae98f514` at `6b7e6fb02`, pushed): the
-      stall is NOT pipeline building. Render thread first effect frame 15-27 ms on every run (Crossfade alone 10-18 ms,
-      shared first-record work); pipelines + meshes + fields + targets about 5-10 ms, in the noise; unchanged with Qt's
-      and NVIDIA's disk caches empty. GUI thread run start without warm-up: Exploding Tiles 80, Jigsaw 166-174,
-      Volumetric 52, Disintegrate 45 ms, later runs ~6 ms; with the product's warm units first ~6 ms (Jigsaw 94 ms:
-      `build_jigsaw_geometry` on the GUI thread in the probe, product path unchecked). So no core warm entry. Low done:
-      `6419b4d4c` (`mip_chain`, `environment` out of `SHARED_RENDERER_MODULES`, fresh-process check + control).
-      Evidence `<a37b0>/.artifacts/evidence/native_core/n5_2h/20261128_fix7_attribution/`.
-      Lead, 28 Nov, bytecode cached (`-X importtime`, fresh process): one warm unit, the transition's own module
-      import, costs Exploding Tiles 174-180 ms (133 ms of it PyOpenGL: `implementations.exploding_tiles` →
-      `scene3d.particles` → `OpenGL.GL`), Jigsaw 35, Volumetric Dissolve and Disintegrate 11 ms. Every `scene3d/*.py`
-      imports `OpenGL.GL` at module level (the unported Python 3D modes still draw with it).
-    - [ ] Fix 7 (replaces the core warm entry; **Opus Medium `a753cf2202b0e8cde`**, merges a37b0's and a528d's): no transition module's import closure loads `OpenGL` (move the value
-      code transitions use out of the GL modules, or import GL lazily inside the GL-only functions); every warm unit at
-      most 8 ms on the GUI thread with bytecode cached (split what is not); Jigsaw's `build_jigsaw_geometry` off the GUI
-      thread or into small units if the product path runs it there. Guard: a fresh-process test importing every
-      transition module never loads `OpenGL`, with its control. Then the D1 hitch rows retaken.
-      Done 28 Nov (a753c, branch `worktree-agent-a753cf2202b0e8cde` at `c546fd6e3`, pushed, contains aeba3, a528d
-      and a37b0; **no C++ since c9b9f0a6**, so no build): lazy PyOpenGL `57408bd8c` with fresh-process guard, portable
-      conversion 12 -> 4 ms `90cb72cd7`, Jigsaw COMPUTE pieces test `8da337cf1`, `warm_modules` units `a2394c0ef`,
-      lazy programs one piece per unit `877f857ac` (116 texts byte-identical). Largest warm unit per transition was
-      100-122 ms (the `scene3d.stream` import), now <= 6.1 ms for all 28. Evidence
-      `<worktree>/.artifacts/evidence/native_core/n5_2h/20261128_fix7_warm_units/`.
-      - [x] Native capture tests with the module: 362 + 79 pass on c9b9f0a6 (lead; the 18 failed + 8 errors were all
-        `NativeCoreUnavailable`).
-      - [ ] D1 on fix 7's branch (lead, 28 Nov evening, c9b9f0a6 module): reveal PASS on both APIs (wallpaper, widgets,
-        mid-transition frames, no faults). Hitch rows (`tools/baselines/preflip/n52h_switch_fix7_{opengl,vulkan}.json`
-        in a753c's worktree): **Vulkan 5/5 pass** (max 15-28 ms, first 8-15 ms). **OpenGL first frame still over**:
-        Exploding Tiles 204 -> 118 (+34), Volumetric 62 -> 67 (+38), Disintegrate 40 -> 39; Jigsaw 63 -> 30 passes.
-        Imports are gone; what is left is on the GL path. Attribution and fix: a753c resumed. Then retake the GL row only.
-      - [ ] Side defect (lead, 28 Nov): `tools/qtquick_render_node_smoke.py` opens its windows on `screens()[0..n)` = the
-        operator's primary (Display 0), and `tests/test_qtquick_runtime.py` runs it so. Screen selection that never
-        takes the primary (a753c, queued after the GL fix); then the lead's inverted control on Display 1.
-      - [ ] GL first frame (a753c, 28 Nov): cold compile+link of the transition's own programs on the render thread at
-        the run's first frame (one link up to ~150 ms, so not splittable). Fix `2c1acbbb1` (C++, ABI 45 additive):
-        core warmer thread with its own GL context on an offscreen surface links each queued pair once so Qt's program
-        binary cache holds it; one warm unit per transition queues its files (<= 4.1 ms). Guard
-        `tests/test_native_gl_warm.py` (96 pass, controls seen failing). Warm-cache target: worst first frame 162 -> 14 ms.
-        Lead: building; then `gl_shader_warm_state()` links/no failures, a cleared-cache GL session, the GL row retaken.
-        Smoke screens fixed `6325396de` (`--screens`, never the primary). Lead 28 Nov: smoke valid on D1 (screen 1); inverted
-        control (`_layer_draws` negated) exits 1, valid false; smoke tests 6 pass, 2 skip (topology needs 2 non-primary).
-        Built `2d8ac594` (lead, 28 Nov; 144 module/warm tests pass). Cold-cache GL session (cache moved aside, 10 rows):
-        pass liquid_lens 162 -> 22, crumble 22, pixel_accretion 21, jigsaw 21, crossfade 23; **still over** glass_shatter
-        56 (row 1), exploding_tiles 138, volumetric 42 + 239 mid-run, edge_bloom 39, disintegrate 47 (load ~140 % CPU).
-        Partial: a753c attributing why those rows were not covered.
-        Attributed (a753c): cache keys match; misses were (1) the core's 26 on-demand programs (scene clears, composite,
-        environment, bloom, defocus, mips, storage) never queued, and (2) the session harness naming each row ~30 ms
-        before its image change, so the idle warm-up always warmed the previous row. Fixes `bc1e6bfda` (C++, building)
-        and `961355fe1` (session order). Volumetric's 239 ms gap did not reproduce warm (max 18.9) and stays
-        unattributed (no trace; ~140 % CPU). Next: cold GL session rerun on the built module. Side: 16 startup cache
-        entries match no core program (likely Qt Quick's own).
-        Rerun on `2c39bf62` (a753c, enshrouded ~380 % CPU): 7/10 rows still over (glass 81.6, exploding 70.5, volumetric
-        63.7, edge_bloom 50.9, jigsaw 39.5, disintegrate 46.1, crumble 48.8). Every program was warmed in time; the time
-        is now in the native first record with no cache write, and is slower than an earlier render-written cache under
-        the same load (glass 14.3). Suspect: warmer-context binaries finish on first use. A/B (warmer cache vs render
-        cache) done (`ac1ad3ee0`): with either cache every row is 15-35 ms (crumble 34.5 at ~140 % CPU), no mid-run gaps.
-        The cold-only stall has no Qt cache write and does not repeat: most likely the driver's own first-use shader
-        cache, paid once per machine or driver update. **Lead decision:** the warmer stands; the driver first-use cost
-        is backlog (warmer draws once per pipeline with matching state would cover it; needs a cleared driver cache to
-        prove). Vulkan hitch rows on `2c39bf62`: 5/5 pass (first 16.9-25.2 ms; baseline `n52h_switch_builtins_vulkan`).
-        Fix 7 audit (Opus Medium `a8e72815e19cb4265`, 28 Nov): MUST the warmer's GL context likely joins the shared
-        group (`AA_ShareOpenGLContexts`), so a cold warmer link can stall the render thread (plausibly the 239 ms
-        volumetric gap); SHOULD no real-module warmer tests or vertex-pairing guard; the session's early name write
-        now lands in the measured first frame; the smoke's primary check fails open. Lows: unbounded stop wait,
-        no device-loss stop, exit without aboutToQuit, first-submit cost unmeasured, stop thread unchecked.
-        Fixing: Opus Medium `a9c5899cd6a518b91` (own worktree, merges a753c's), stops at ready for build; then merge.
-        Built `f15eb25c` (lead): 135 tests pass incl. the 3 module checks (warmer context unshared); child first_submit
-        73 ms, stop 14 ms. D1 (enshrouded ~389 % CPU / 38 % GPU + a pytest): first frames all 6-22 ms, but single
-        mid-run gaps fail GL glass_shatter 70.8, GL volumetric 305.8, VK disintegrate 255.7 (+37.4). Vulkan has no
-        warmer. a9c5 attributing from the kept GL trace.
-        Quiet rerun with GUI stall stacks (lead): Vulkan 5/5 pass; GL volumetric 260 ms again (3rd time). Worst stack:
-        GUI thread in `feeds.py` `commitPendingContent` -> `replace_rows` (sampler late 32.7 ms). The hook itself cut GL
-        to 64 fps. a9c5 (operator: extra context room) fixing the feeds commit cost.
-      - [ ] Side defect: OpenGL loaded at saver start (2547 OpenGL constant objects at reveal), owner not a transition.
-        Find the importer; drop it if the product does not need PyOpenGL there.
-      - [ ] Side defects: Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`;
-        kept out of the strict warm-unit test); run starts ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
-    - [ ] The audit's lows below (**Sonnet Medium `a528d802aa63fd169`**, own worktree, merges aeba3's), minus the PhotoEnvironment box (Backlog), plus the two side defects:
-      the owner exit probe's lifecycle barrier timeout (one QuickDisplayRuntime still live, probably the probe's own
-      global), and the backdrop and Visualizer taking the core on an unhosted window (no window check; they draw
-      nothing). Leave the warm-up code to fix 7.
-      Done 28 Nov (a528d, branch `worktree-agent-a528d802aa63fd169`, pushed, no C++; 142 tests pass): `436f8ba3c` exit
-      probe barrier, `c87b25e22` unhosted window refused, `6d7251eb7` degraded flag through the fade, `8a4c11c91`
-      wanted() raising → degraded, `1b37e7d8b` premultiplied test retargeted, `6bd598587` docstrings, `d9ee34f38` R-260
-      note (node overrides no virtual, connects no signal; no swap without a GPU test). Each behaviour control fails on
-      the old code. Left: the `qtquick_render_node_smoke` inverted control opens real windows, so the lead runs it at
-      the D1 stage; `SHARED_RENDERER_MODULES` GL modules go to fix 7 (warm-up code).
-    - [ ] Then: one build, D1 reveal rerun, GL and Vulkan hitch rows retaken and stored in `tools/baselines/preflip/`,
-      merge, retire worktrees a5767, ac12d, ac5eb, a6b16, acd91, ad3b5, aa7af, aa3b, aeba3.
-    main): the 9 reds that predate the switch. Done and merged to main `86b9faa4e` (8 fixed; policy_compliance comes
-    with N5.6's merge); 109 pass on main; worktree retired.
-  - **Sonnet Medium `ac12d10542a75cc4a`** (28 Nov): switch point 4, `TransitionCapture` → `OffscreenRenderTarget`,
-    worktree `.claude/worktrees/agent-ac12d10542a75cc4a`, branch `worktree-agent-ac12d10542a75cc4a` (merges a5767's).
-    Done 28 Nov (`d2c26bcb6` tests + `OffscreenRenderTarget.upload_image`, `d84ee39ae` tools; 40 test files, 7 tools,
-    outputs compared old vs new); stopped at 195k, merges with the switch. Left for the delete box: `bench_stability.
-    crossfade_control` (used by `visualizer_cost_probe.py`, `bubble_particle_glow.py` perf) goes to a native crossfade
-    control; `overhead_baseline.py`, `conventions_identity.py` and the transition-drawing `test_qtquick_*`/
-    `test_transition_*`/mixed scene3d cases retarget to the native route or go. Side defects (pre-existing, both fail
-    identically on old code), both fixed and merged 28 Nov (`e895f7680` stale assertion after `994beba7f`; `2472a342d` probe never fed `aLensRadius`): `tests/test_extruded_bubble_trails_background_gpu.py` (`eb._glass(...)` has no
-    `uBackground`); `tools/visualizer_replay/extruded_bubble_coverage_probe.py:103` `min()` of an empty array.
-  - Qt 6.12.1 wheels: all four still 404 on PyPI (checked 27 Nov, this session).
-
-  All six retained worktrees are clean, detached and merged into main:
-  - `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence, 1.5 MB),
-    `eb-optical-reference`, `native-mat3-packing` and `native-viz-timing`;
-  - `.claude/worktrees/agent-ac5f7832a73527151` (earlier N5.6 core and drift journal).
-
-  Copy any cited evidence they hold into the main checkout's `.artifacts/` before removing them. The N5.6 Python
-  references are in `D:/Temp/Scratch/SRPSS/fast_proof/eb_n56_r251/` (18 of 18 runs done).
+- [ ] Live agents (keep current): Sphere port successor, Opus Medium `a6cd7ec0b5bc2505a`, running L, P and the route
+  (after `a145845cc275d1922` stopped at 245k). `tools/agent_handover.py` lists its worktree and journal.
+- [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
+  `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
+  1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
+  `.claude/worktrees/agent-ac5f7832a73527151` (earlier N5.6 core and drift journal; its scratch is under
+  `D:/Temp/Scratch/SRPSS/worktrees/agent-ac5f7832a73527151/`). All are clean, detached and merged into main.
 - [ ] Working rules (operator, 21 Nov; handbook 7a and section 3-4, proof guide section 3): critical path only; related
   work to the agent that holds it, unrelated to a fresh one; regression guards only after acceptance; unattended runs
   at once; briefs name the owning checklists, merges check the report bullet by bullet against the cited evidence;
-  ABI numbers reserved at dispatch; main built once per batch of C++ merges.
-- Evidence kept from N5.6 (merged 28 Nov): the retainedThe retained worktree at
-  `C:/Users/Basjohn/.codex/worktrees/eb-compute-binding-limit/ShittyRandomPhotoScreenSaver` holds evidence.
-  Keep the previous Claude worktree and journal
-  (`.claude/worktrees/agent-ac5f7832a73527151/.artifacts/handover/JOURNAL.md`) for the earlier core and drift
-  evidence. Its scratch and evidence are under `D:/Temp/Scratch/SRPSS/worktrees/agent-ac5f7832a73527151/`.
+  ABI numbers reserved at dispatch; main built once per batch of C++ merges. Turned cards (operator, 28 Nov): rotation
+  is a minor side feature; turned cards get a visual look for gross defects (placement, rotation, missing content,
+  broken geometry), not parity scrutiny.
 - [ ] Waveform follow-ups:
   - [ ] Watch: one GL_INVALID_ENUM on the route's first 4x frame on OpenGL (none single-sampled; a debug context caught no
     message); not the Group Wave squares (numeric overflow, fixed). Attribute with the next OpenGL route work.
@@ -523,19 +132,32 @@ backlog section its own internal order holds.
     the native item's request, swap and next Qt frame-begin. Use the split to attribute the wait before any scheduling
     change. The port order and the post-port optimization sequence govern this follow-up. Evidence is indexed in
     `Docs/Reference/Benchmarks.md`.
-- [ ] Background track: N5.2f landed 22 Nov (registered on Vulkan, 26 of 28 transitions native; agent retired). Its
-  box keeps the D1 hitch rows (a game held the machine; section 1 Order step 4) and the non-indirect fallback form.
+- [ ] Background track: N5.2f's box keeps the D1 hitch rows (section 1 Order step 4) and the non-indirect fallback form.
+- [ ] Transition warm-up side defects (N5.2h fix 7):
+  - [ ] OpenGL is loaded at saver start (2547 OpenGL constant objects at reveal) by an owner that is not a transition.
+    Find the importer; drop it if the product does not need PyOpenGL there.
+  - [ ] Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`; kept out of the
+    strict warm-unit test); run starts are ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
+  - [ ] Decide on the record-only Python GL code still kept in `fullscreen_pass_check.py:504` and
+    `transition_route_check.py:462/529/1314` (keep as record, or delete).
+  - [ ] The GL warmer's audit lows, if its fix round left any: unbounded stop wait, no device-loss stop, exit without
+    `aboutToQuit`, stop thread unchecked.
+  - [ ] Watch: 16 startup GL program-cache entries match no core program (likely Qt Quick's own).
+  - [ ] Burn's shipped media strip predates the current Burn transition: regenerate it with
+    `tools/native_transition_capture.py`.
 - [ ] Performance, parked until every port has landed (operator, 21 Nov: no optimising before then unless a port
-  performs so poorly it cannot be considered stable, i.e. gaps over 33 ms inside runs, stalls or growth). Found 21 Nov (Jigsaw's GUI tick also about 1.25 ms against 0.5, its piece table packed every frame): inside a run, the saver's CPU on native Vulkan transitions is
-  28-36 % of a core (Beam 32.9 %, the four 3D scenes 28-36 %, Jigsaw highest), while GPU render time halves against
-  Python OpenGL. The earlier whole-row figures (Beam 16.5 % against 9.9, Crossfade 19.9 %) included idle time between
-  runs; the first step is the same inside-run figure for Python OpenGL, so the ratio is like for like.
-  Not one transition's own: it is the Vulkan path. Root cause (the present path, the frame driver, the trace and sampler on
-  that path): read in NF's load session, fixed before the default only if Vulkan is worse there (section 1 Order steps 5 and 8); evidence `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
+  performs so poorly it cannot be considered stable, i.e. gaps over 33 ms inside runs, stalls or growth). Inside a run,
+  the saver's CPU on native Vulkan transitions is 28-36 % of a core (Beam 32.9 %, the four 3D scenes 28-36 %, Jigsaw
+  highest; Jigsaw's GUI tick also about 1.25 ms against 0.5, its piece table packed every frame), while GPU render time
+  halves against Python OpenGL. The first step is the same inside-run figure for Python OpenGL, so the ratio is like
+  for like (the earlier whole-row figures included idle time between runs). Not one transition's own: it is the Vulkan
+  path. Root cause (the present path, the frame driver, the trace and sampler on that path): read in NF's load
+  session, fixed before the default only if Vulkan is worse there (section 1 Order steps 5 and 8); evidence
+  `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
 - [ ] `--perf` overlay on Vulkan (operator, 21 Nov): the Visualizer's overlay shows no fps, rev or age when the saver
   runs on Vulkan (`--vulkan`). Root-cause where the native path stops feeding the overlay's figures; fix at the owner
   so both backends feed it the same way, with a test. Before NF.
-- [ ] The Oscilloscope: registered and documented; left only its two side defects and its backlog line.
+- [ ] The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
 
 **Open work by slot**
 
@@ -543,7 +165,7 @@ Follow the operator's current roster and weekly cutoff. Call the visual judge on
 an uncertain uplift or degradation.
 - [ ] Bubble GPU optimisation step 3: the offline work is done (the hero and wake rejects halve the bubble pass at 4K);
   the lead's live Display 1 baseline remains.
-- [ ] Audit (Opus Medium; Opus High only for core C++ with real risk): each merge (the Bubble landing is audit 8).
+- [ ] Audit (Opus Medium; Opus High only for core C++ with real risk): each merge.
 - [ ] Sonnet Medium: profile the owner replay (the fast proof's first box), then cheap audits and docs of open avenues,
   and hygiene (item 6).
 
@@ -556,14 +178,14 @@ an uncertain uplift or degradation.
 - [~] Defect (operator, 14 Nov): a Studio window's taskbar icon in frozen builds is Windows' default box. The static
   cause is unproven (likely an icon Qt could not decode). Lead: check the next GitHub frozen build's `[ICON]` startup
   line, any no-icon warning for a shown Studio window, and the taskbar.
-- [ ] Lean guard output landed 27 Nov (merge of `worktree-agent-a75a706dc286f6d1a`; unit tests only). Lead: confirm on
-  the first real run of each after it: `native_stream_player.py` leaves only `work/index_<api>.json`, the report and
-  `failing_frames/` in the evidence (no `frames_*.bin`), `owner_render_parity.py --native-only` completes with
-  `_LastFrame`, and `bubble_display_wide_response.py` / `extruded_bubble_music_response.py` publish through
-  `evidence_media`. The judged `--native` run still spills the whole take to owner scratch until it exits (transient).
+- [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each:
+  `native_stream_player.py` leaves only `work/index_<api>.json`, the report and `failing_frames/` in the evidence (no
+  `frames_*.bin`), `owner_render_parity.py --native-only` completes with `_LastFrame`, and
+  `bubble_display_wide_response.py` / `extruded_bubble_music_response.py` publish through `evidence_media`. The judged
+  `--native` run still spills the whole take to owner scratch until it exits (transient).
 - [ ] Bubble's fast-proof baseline and record check (found by the C guard, 22 Nov):
   - [ ] The accepted `native_render_parity.json` used by `--accepted` predates the card quad (ABI 31/32), so no frame
-    keeps its verdict and every guard judges all frames; take a fresh accepted Bubble baseline on main (ABI 39), with
+    keeps its verdict and every guard judges all frames; take a fresh accepted Bubble baseline on main, with
     input 22's tracked exception, and point the guide's Bubble guard command at it.
 - [ ] Defect (operator): in the Dashboard profile, clicking a link kills the cursor halo completely. Root-cause and fix at
   the halo's owner, with a test.
@@ -616,9 +238,9 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   switch to black over a bright Visualizer area; cheap means no per-frame CPU readback (a `ShaderEffect` on the text
   sampling the already-rendered frame, or a tiny luminance probe only while an overlay shows). Not built.
 - [ ] Now Playing on D1 (1B.14 harness), drag and hover driven by messages, lead review of the frame trace and
-  grabbed frames: Show On Hover (`now_playing.hover_reveal`, on main since 0eda39c4) and Now Playing's parts as the
-  block's children in Fullscreen Edit (`now_playing.child_geometry`, 2100fdc2): the child lock, a part drag and the
-  hover re-fade on the real display.
+  grabbed frames: Show On Hover (`now_playing.hover_reveal`) and Now Playing's parts as the block's children in
+  Fullscreen Edit (`now_playing.child_geometry`): the child lock, a part drag and the hover re-fade on the real
+  display.
 - [ ] Side defect (8 Nov): `tests/test_qtquick_system_audio_osd.py::test_osd_colour_inheritance_respects_active_widget_
   theme_and_authored_overrides` fails when run after `tests/test_visualizers_fullscreen_mode_pill.py` in one
   process (passes alone; reproduced on the base): Widget Theme state leaks between the files.
@@ -668,12 +290,10 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
 - [ ] Reconcile the raw-thread policy check with the existing PacketMailbox wake thread and its lifecycle
   owner. `tests/unit/test_policy_compliance.py` flags `core/visualizer_engine/packet_mailbox.py:472`.
 
-- [ ] Re-baseline after Qt 6.12.0 (admitted: doc sweep decision 9, 12 Nov; moved here from the 7 Nov "not yet
-  admitted" list by the night audit's fix soon 6): `tools/overhead_baseline.py`'s stored baselines and the figures
-  in `Docs/Reference/Benchmarks.md` predate the bump. Run it once on main (lead or Medium slot; no load), record
-  new baselines with system usage before the next shared-path comparison. Today's merges (12 Nov: N2.3's changed
-  Spectrum per-frame reads, N1.6's GL-call cuts) were measured on branches without a 6.12 baseline: compare
-  Spectrum against the new one.
+- [ ] Re-baseline after Qt 6.12.0 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
+  baselines and the figures in `Docs/Reference/Benchmarks.md` predate the bump. Run it once on main (lead or Medium
+  slot; no load), record new baselines with system usage before the next shared-path comparison. N2.3's Spectrum
+  per-frame reads and N1.6's GL-call cuts were measured without a 6.12 baseline: compare Spectrum against the new one.
 - [ ] **Replace legacy preset-dependent tests with synthetic fixtures (operator, 23 Nov; cross-suite
   cleanup, independent of the artistic work):** audit existing `tests/`, harnesses and CI for
   any test that reads `presets/visualizer_modes/`, invokes `--preset N`, imports an operator
@@ -691,34 +311,12 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   fail; each passes with the default retention, so something process-scoped keeps a path into an earlier test's
   `tmp_path` (a cached preset tree or storage root). The setting was reverted. Find the cache and give each test its
   own root; this may also hide state leaking between tests.
-- [ ] Process-doc sweep (operator suggestion, 29 Nov; Sonnet Medium, cheap slot, no runs). Find staleness, conflicts,
-  contradictions and traps an agent or the lead could fall back into: a rule superseded but still stated, two docs
-  owning one rule, a stated default that invites waste (a full set where a scoped check answers), a reference to
-  deleted code, tools or flags, or a rule the lead's memory contradicts.
-  - Scope, in this order (about 3.5k lines plus plan slices): `Index.md`; `Docs/Guardrails.md`;
-    `Docs/Guardrails/Agent_Worktree_Rules.md`; `Docs/Guides/Orchestrator_Handbook.md`;
-    `Docs/Guides/Native_Parity_And_Timing_Proof.md`; `Docs/Guides/Native_Port_Playbook.md`;
-    `Docs/Guides/Test_Durability.md`; `Docs/Guides/Documentation_Maintenance.md`; `Docs/Reference/Tooling.md`;
-    `Docs/Guardrails/Performance_Optimization_Contract.md`; `Current_Plan.md` sections 0 and 1 and the open boxes of
-    item 8b. Read-only cross-check: the lead's memory files
-    (`C:/Users/Basjohn/.claude/projects/F--Programming-Apps-ShittyRandomPhotoScreenSaver/memory/*.md`); never edit them.
-    Out of scope: Historical_Bugs, Future_Work, Audits, Research, product reference docs, and `TestSuite.md` beyond its
-    first 100 lines.
-  - Fix in place only unambiguous staleness (dead paths, flags or tools; superseded numbers), each at its owning doc,
-    one commit per doc. List everything else (conflicts, contradictions, traps) in the report: file:line for each side,
-    which rule wins and why, and a proposed edit. The lead rules on them. No new doc files and no style rewrites.
-  - Gate (handbook 3a): no runs. Later use: one pass, with findings becoming edits or boxes. Cheapest: the scoped list
-    above. Debt: none. Likeliest waste: reading out of scope or rewording rules. Guard: the scope list, and at about
-    150k context stop and report what is done.
-- [ ] Layer L declaration for Waveform Ribbon (29 Nov, found by the milestone reds' agent): parametrized over every
-  declared mode, `tests/test_native_record_identity.py` fails on `waveform_ribbon`: at least 31 delivered settings
-  unclassified (e.g. `*_u_viewport`, `floor_prepass_draws`) and 63 of a half's 168 frames undrawn. It is excluded by
-  `UNPROVEN_HERE` until fixed. Classify every delivered setting in its `MODES` declaration, find why frames go undrawn
-  (warm-up or a real gap), then delete `UNPROVEN_HERE`. Cheap or Medium; no long takes.
+- [ ] Layer L declaration for Waveform Ribbon (`UNPROVEN_HERE`): its box is N5.2h's side defect "Milestone reds of
+  29 Nov" in item 8b. Cheap or Medium; no long takes.
 - [ ] Studio failing-teardown abort (29 Nov): `test_studio_exit_every_mode[waveform_ribbon]` aborted once under load
   ("Cannot make QOpenGLContext current in a different thread"). The test now releases the surface and evaluator on the
-  GUI thread (`b154c485c`). Cause unproved: the next full isolated suite confirms or reopens it.
-- [ ] Order-dependent failure (lead, 28 Nov; Borderless merge run): `test_qtquick_child_lock_scene.py::
+  GUI thread. Cause unproved: the next full isolated suite confirms or reopens it.
+- [ ] Order-dependent failure (lead, 28 Nov): `test_qtquick_child_lock_scene.py::
   test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometry` passes alone but fails after the 80
   files that name `themes_tab`/`widgets_tab_defaults`/`widget_descriptors` (twice): `customLayoutClose-clock` is
   visible but not enabled. Find the earlier test leaving process state (likely the same class as the `tmp_path` box
@@ -737,8 +335,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
     step each, the figures to their evidence document.
   - [ ] "Learned levels still in other modes" (section 3): per mode, the root-cause, contract, fix, guard and
     evidence steps.
-  - [ ] 1.7a's first two boxes against M1, M2 and M2b: delete what those landed (1.7b's `plateInset` box went
-    12 Nov).
+  - [ ] 1.7a's first two boxes against M1, M2 and M2b: delete what those landed.
 
 ### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
 
@@ -2883,6 +2480,9 @@ not establish installed ACLs; the frozen run of 1B.14 covers the artifact, not a
 - [ ] Original Bubble tiny-radius judder (R-105) needs a new reproduction.
 - [ ] Dual-display reboot recovery (R-134–R-145) needs a new reproduction.
 - [ ] The 90 Hz versus 60 Hz investigation stays off limits.
+- [ ] Extruded Bubble stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn
+  correlation 0.91 -> 0.73, older 0.81 -> 0.71), likely the authored stream-speed range (`76babf089`). Not chased
+  unless the operator sees it.
 
 ## 6. Shared 3D architecture: now inside section 1, item 8b
 
@@ -3512,6 +3112,11 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
   `native/core/src/geometry_arena.h` layout); release the arena on the worker path while EB isn't the active mode;
   fade the drift out on a failed compute key instead of holding it; name `core/threading/listener_threads.py` as a
   sanctioned ThreadManager exception in the threading guardrail, or fold it into ThreadManager.
+- [ ] Dead `rendering/quick/scene3d` code that transitions no longer use (PhotoEnvironment, MotionTrails, the trails
+  code; the visualizers still use them until their flip): check each use, then delete what nothing reads.
+- [ ] Cold OpenGL driver shader cache (lead, 28 Nov): the driver's own first-use compile, once per machine or driver
+  update, is not covered by the warmer; a warmer that draws once per pipeline with matching state would cover it.
+  Proof needs a cleared driver cache.
 
 ### Bubble conditional optimisation gate (the N5.1 Bubble box keeps a pointer)
 
