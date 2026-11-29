@@ -304,6 +304,11 @@ def _mode_sources() -> list[tuple[str, str]]:
     from rendering.native.extruded_bubble_shaders import shader_files
 
     sources += [("extruded_bubble", text) for name, text in sorted(shader_files().items()) if name.endswith(".frag")]
+    # Extruded Spectrum's native packs too (extruded_spectrum_shaders.shader_files: uPass a const of each pack).
+    from rendering.native.extruded_spectrum_shaders import shader_files as es_shader_files
+
+    sources += [("extruded_spectrum", text) for name, text in sorted(es_shader_files().items())
+                if name.endswith(".frag")]
     return sources
 
 
