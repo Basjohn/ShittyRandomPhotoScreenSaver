@@ -57,10 +57,10 @@ tools are named in each mode's own guide.
 flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
 Before the flip:
-4. **One Display 1 session** (lead, no load): Vulkan stills for Neon Lake, Extruded Spectrum and Sphere, N5.2h's
-   hitch rows on both APIs, N5.4's deferred T, the GL warning recheck, the `--perf` overlay on Vulkan (its box below;
-   the 23:40 pass's HUD feed likely closed it). Batched because each needs the same visible
-   session; these are the gate's receipts. The translucent-window check joins whenever two displays are connected.
+4. **One Display 1 session** (lead, no load; ran 29 Nov): hitch rows on both APIs, Waveform's and Sphere's T, the GL
+   warning recheck and the `--perf` HUD are recorded in their boxes. Left: Vulkan stills for Neon Lake, Extruded
+   Spectrum and Sphere, blocked by the `--stills` deadlock on Vulkan (its box under N5.5). The translucent-window check
+   joins whenever two displays are connected.
 5. **NF in its order**: Waveform's row order back to the core's, the translucent-window ruling, D10's gate record and
    the backend setting, then the frozen GitHub build and the load session (Vulkan against OpenGL, rerunning the
    pre-flip pack). The load session also reads the Vulkan path's CPU cost (the Performance box: 28-36 % of a core
@@ -98,7 +98,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): none. Next: step 4's Display 1 session (lead), then NF (step 5).
+- [ ] Live agents (keep current): none. Next: the `--stills` deadlock fix and step 4's Vulkan stills, then NF (step 5).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -121,6 +121,10 @@ backlog section its own internal order holds.
     the native item's request, swap and next Qt frame-begin. Use the split to attribute the wait before any scheduling
     change. The port order and the post-port optimization sequence govern this follow-up. Evidence is indexed in
     `Docs/Reference/Benchmarks.md`.
+    - Step 4 (29 Nov, Display 1, no load, `anything_mixed2`): Waveform draws 52.6 a second on Vulkan (swap gap 19.8 ms
+      median, 6.3 % late) against 83.6 on OpenGL (11.46 ms), both from 90 revisions a second. Sphere on the same
+      Vulkan loop draws 89.8 (4803 draws of 4805 publishes, 11.13 ms), so the wait is Waveform's route, not Vulkan's
+      frame driver. Evidence `visualizers/{waveform_ribbon,sphere}/step4_d1/20261129_t_*`.
 - [ ] Background track: N5.2f's box keeps the D1 hitch rows (section 1 Order step 4) and the non-indirect fallback form.
 - [ ] Transition warm-up side defects (N5.2h fix 7):
   - [ ] OpenGL is loaded at saver start (2547 OpenGL constant objects at reveal) by an owner that is not a transition.
@@ -143,9 +147,10 @@ backlog section its own internal order holds.
   path. Root cause (the present path, the frame driver, the trace and sampler on that path): read in NF's load
   session, fixed before the default only if Vulkan is worse there (section 1 Order steps 5 and 8); evidence
   `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
-- [ ] `--perf` overlay on Vulkan (operator, 21 Nov): the Visualizer's overlay shows no fps, rev or age when the saver
-  runs on Vulkan (`--vulkan`). Root-cause where the native path stops feeding the overlay's figures; fix at the owner
-  so both backends feed it the same way, with a test. Before NF.
+- [~] `--perf` overlay on Vulkan (operator, 21 Nov): the Visualizer's overlay showed no fps, rev or age when the saver
+  ran on Vulkan (`--vulkan`). Step 4 (29 Nov): the live check reads the HUD text on Vulkan for Waveform and Sphere
+  (`perf_hud_text`, HUD age 13.3 ms median; `[PERF_HUD]` lines in `screensaver_perf.log`). Left: the operator's look
+  at the overlay on Vulkan.
 - [ ] The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
 
 **Open work by slot**
@@ -855,8 +860,8 @@ the feature (D3D11 is not stated).
     reaches its handler once per changed key (up to 6, about 2 ms each). Evidence
     `extruded_spectrum/orbit_save/20261129_after_*`.
 - [ ] N5.3 Extruded Spectrum and Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
-  shadows; neither uses bloom; no compute). Both are native and registered on Vulkan; the Python renderers stay until the modes' flip. Open: Sphere's native
-  route publishes 2713 of 2776 frames in T (likely its undrawn frames); confirm at step 4's session.
+  shadows; neither uses bloom; no compute). Both are native and registered on Vulkan; the Python renderers stay until the modes' flip. Sphere's earlier 2713 of 2776
+  is gone on Display 1 (step 4: 4803 draws of 4805 publishes on Vulkan).
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
   - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port".
   - N4.l as written (one primitive for both modes) is needed by neither: Extruded Spectrum's cast shadow is never
@@ -920,10 +925,13 @@ removed.
     `Docs/Reference/Benchmarks.md`.
 - [ ] N5.2h The background family on OpenGL (D10 point 4; route cost at its owner): native in production, the Python
   route deleted. Left:
-  - [~] The GL `v_uv`/`vUv` varying-name warning is gone on a Display 1 run (fixed in the core; confirmed only
-    off-screen). Recheck at the Display 1 session.
-  - [ ] Hitch rows for the five-transition load set on both APIs on Display 1 (`preflip_pack.py` rows are Display 1
-    only).
+  - [ ] Hitch rows on Display 1 (step 4, 29 Nov, no load, all 28 at 2160p, `tools/baselines/preflip/20261129_step4_hitch_*`):
+    Vulkan 26 of 28 pass, OpenGL 23 of 28. Neither is a flip blocker (Vulkan is no worse than OpenGL). Left:
+    - [ ] Particle gaps on both APIs: 5 gaps to 66 ms on Vulkan (144.5 fps), 3 on OpenGL (123.6 fps). Over the
+      33 ms stability line: root-cause at its owner.
+    - [ ] Single first-frame or one-off gaps: Blinds 43.65 ms (Vulkan, first frame); Block Spins, Glass Shatter,
+      Exploding Tiles and Page Curl 35-52 ms once each (OpenGL). Attribute (warm-up or run start) before fixing.
+    - [ ] The five-transition load set under load, in NF's load session (step 5).
   - [ ] Not proven: an article commit landing inside a transition run in an after-session (R-262's class). Watch.
   - [ ] Side defect ("Milestone reds of 29 Nov"): Waveform Ribbon's layer-L declaration leaves at least 31 delivered
     settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds it in
