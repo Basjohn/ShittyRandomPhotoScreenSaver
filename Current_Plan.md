@@ -980,6 +980,12 @@ removed.
   Quality, "Graphics Backend"; Vulkan by default on the operator's call, OpenGL the fallback; pre-row profiles move to
   Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check) now run Vulkan with no flag; pass
   `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins OpenGL where a row names none).
+- [ ] Side defect (29 Nov): a process (pid 21164, 19:14:10) wrote a "pending" Vulkan start record into the operator's
+  real state folder (`%APPDATA%\SRPSS\state\graphics_backend\`) and ended before its first frame; not the operator's
+  session (pid 13252) and not a live check (those keep records in their run folder). It made the next starts run on
+  OpenGL once (one stills proof run fell back). The lead deleted the record. Find the writer (a test or tool starting
+  the product or `start_quick_backend` without an isolated state folder) and isolate it, with a test that no test run
+  writes there.
 - [ ] A frozen GitHub build on Vulkan on Display 1; one load session after the operator's yes, Vulkan against
   OpenGL.
 
