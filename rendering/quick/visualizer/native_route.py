@@ -778,6 +778,13 @@ class NativeVisualizerRoute:
     #: composite keeps ``surface_format`` as a harness switch only (``spectrum_check`` / ``owner_render_parity``
     #: ``--surface-format``).
     surface_format = "rgba8"
+    #: The held state each drawn item keeps per mode (None: ``GENERIC_MODE_HELD``). A host that draws one instant of a
+    #: scene rather than a running show (the Studio, N5.8) gives its own factories here.
+    held_factories: dict[str, Callable[[], Any]] | None = None
+    #: Whether an activation whose first frame comes late (a wait for the window's framebuffer, a failure) fades in
+    #: (M2). A host whose every frame is one instant shown as it is (the Studio's preview and snapshots) shows it at
+    #: once; a failure's fade-out and its fade back in stay.
+    late_first_frame_fades = True
 
     def __init__(self, core: Any, content_host: Any) -> None:
         self._core = core
@@ -1038,7 +1045,7 @@ class NativeVisualizerRoute:
         content = self._contents.get(kind)
         if content is None:
             content = _SpectrumContent(self._core, self._content_host) if kind == "spectrum" else \
-                _ModeContent(self._core, self._content_host)
+                _ModeContent(self._core, self._content_host, self.held_factories)
             self._contents[kind] = content
             content.composite.set(surface_format=self.surface_format, visible=False)
         return content
@@ -1216,7 +1223,7 @@ class NativeVisualizerRoute:
                 payload, payload_schema = content.encode(scene_faded_snapshot(snapshot, scene_opacity))
                 self._writer.publish(payload, payload_schema=payload_schema,
                                      logical_timestamp=float(logical.logical_timestamp or 0.0),
-                                     flags=_admission_flags(logical), mode_code=self._code,
+                                     flags=self.admission_flags(logical), mode_code=self._code,
                                      runtime_generation=int(identity.runtime_generation),
                                      engine_generation=int(identity.engine_generation),
                                      activation_id=int(identity.activation_id))
@@ -1235,7 +1242,8 @@ class NativeVisualizerRoute:
             # fades back in, and so does an activation whose first frame came late (M2); a new activation's first
             # frame shows at once, its fade-in the card's own content fade (the Python renderer's: rule (a) holds
             # from the first frame).
-            fade = FAILURE_FADE_MS if self._faded_out or self._late == identity else 0
+            fade = FAILURE_FADE_MS if self._faded_out or (self._late == identity and self.late_first_frame_fades) \
+                else 0
             content.composite.place(geometry, origin, visible=True, fade_ms=fade)
             self._placed = placed
             self._faded_out = False
@@ -1323,6 +1331,10 @@ class NativeVisualizerRoute:
                                         content_rect=card["content_rect"], item_from_window=card["item_from_window"],
                                         window_from_target=card["window_from_target"],
                                         target_px=card["target_size"])
+
+    def admission_flags(self, logical: Any) -> int:
+        """The slot flags a published frame carries (``_admission_flags``: the core admits by them)."""
+        return _admission_flags(logical)
 
     def _hide(self, *, fade_back_in: bool = True) -> None:
         if self._content is not None and self._placed is not None:
@@ -1445,9 +1457,10 @@ class _ModeContent:
     first settings of an activation: the program first when the item draws another mode (with those settings), else
     the settings; then the stream with its runtime schema (``native_schema.schema_for_mode``)."""
 
-    def __init__(self, core: Any, host: Any) -> None:
+    def __init__(self, core: Any, host: Any, held_factories: dict[str, Callable[[], Any]] | None = None) -> None:
         self.item = core.mode(host)
         self.composite = self.item.composite
+        self._held_factories = held_factories           # None: GENERIC_MODE_HELD (read at each use)
         self._pack: tuple[str, bytes] | None = None       # the bound mode's fragment pack, read at its bind
         self._program_mode: str | None = None             # the mode whose program the item holds
         self._program_variant: Any = None                   # and its variant (GENERIC_MODE_PROGRAM_VARIANTS)
@@ -1588,7 +1601,8 @@ class _ModeContent:
         """The drawn item's held state of ``mode_id`` (``GENERIC_MODE_HELD``; None for a mode without one): one slot,
         made afresh when the item draws another mode, so a mode drawn again starts from nothing, as the Python
         renderer's resources start when the mode is retargeted to."""
-        factory = GENERIC_MODE_HELD.get(mode_id)
+        factories = getattr(self, "_held_factories", None)
+        factory = (GENERIC_MODE_HELD if factories is None else factories).get(mode_id)
         if factory is None:
             return None
         if self._held is None or self._held[0] != mode_id:

@@ -1,0 +1,476 @@
+"""One Visualizer frame drawn by the native core and read back (N5.8): the Studio's snapshots and the media tools.
+
+A ``NativeFrameCapture`` draws a snapshot through a native Visualizer route (``native_route.NativeVisualizerRoute``,
+or a host's own subclass: the Studio's) whose content host is an item in the process's hidden host
+(``bootstrap.native_hidden_host``), over a plain backing, and reads the frame back at its end. Nothing is shown; the
+hidden host is the process's one, kept. The capture's scene lies above whatever else the host shows (an offscreen
+Studio shell resident in it, ``claim_hidden_host``), so a capture never takes the host from its resident.
+
+``step`` is one hidden frame (a frame-paced owner, the Studio, calls it at its window's frame edges: no timer, no
+wait); ``capture`` runs the steps to the end and may wait for the core's jobs (a harness's call, never the product's).
+"""
+from __future__ import annotations
+
+import time
+import weakref
+from typing import Any, Callable, NamedTuple
+
+from core.logging.logger import get_logger
+
+logger = get_logger(__name__)
+
+#: The capture's backing scene (its colour set per capture).
+_SCENE_QML = b"""import QtQuick
+Rectangle {
+    color: "#000000"
+}
+"""
+#: Above any resident scene of the hidden host.
+_OVERLAY_Z = 1.0e6
+#: The hidden frames a capture is given at most for its record to draw (a program's first build included).
+CAPTURE_FRAMES = 600
+#: The longest a harness's ``capture`` runs before it fails.
+CAPTURE_SECONDS = 30.0
+
+
+class CaptureIdentity(NamedTuple):
+    """The stream identity a capture's route binds (the route compares identities by value)."""
+
+    mode_id: str
+    runtime_generation: int = 1
+    engine_generation: int = 1
+    activation_id: int = 1
+
+
+class _Frames:
+    """The capture's bridge: the offered snapshot, handed to the route's take once (the route's own edges then find
+    nothing new and rest)."""
+
+    def __init__(self) -> None:
+        self.pending: Any = None
+
+    def admit_at_sync(self) -> None:
+        return None
+
+    def take_for_render(self, **_kwargs: Any) -> Any:
+        snapshot, self.pending = self.pending, None
+        return snapshot
+
+
+# ------------------------------------------------------------------------------------------- the hidden host
+
+class _Resident(NamedTuple):
+    owner: Any
+    host: Any
+    dpr: float
+
+
+_resident: _Resident | None = None
+_windows: dict[int, Any] = {}
+#: The live captures: their scenes are dropped before any close of the host (never destroyed in a dead window).
+_captures: "weakref.WeakSet[NativeFrameCapture]" = weakref.WeakSet()
+#: The kept host's current device pixel ratio as a capture set it (the host reports none of its own).
+_ratios: dict[int, float] = {}
+
+
+def product_capture_extent() -> tuple[int, int]:
+    """The largest frame, in device pixels, the Studio asks a capture for: its copied frame is its viewport at the
+    window's ratio, so never more than the biggest screen at that screen's ratio (a preview tile is far smaller).
+    The product's host is made once at this size and never rebuilt (``bootstrap.native_hidden_host``, facts J1)."""
+    import math
+
+    from PySide6.QtGui import QGuiApplication
+
+    width = height = 1
+    for screen in QGuiApplication.screens():
+        geometry, ratio = screen.geometry(), float(screen.devicePixelRatio())
+        width = max(width, math.ceil(geometry.width() * ratio))
+        height = max(height, math.ceil(geometry.height() * ratio))
+    return width, height
+
+
+def _close_host() -> None:
+    """A tool's close of the kept host: every live capture's scene is dropped first (its composites destroyed while
+    the window lives, their nodes released by one more frame), then the host closed."""
+    from rendering.quick import bootstrap
+
+    held = bootstrap._owner.hidden_host
+    for capture in list(_captures):
+        capture._drop_scene()
+    if held is not None and not held.closed:
+        held.frames(1)
+    _forget_windows()
+    _ratios.clear()
+    bootstrap.close_native_hidden_host()
+
+
+def claim_hidden_host(owner: Any, width: int, height: int, *, dpr: float = 1.0) -> Any:
+    """The hidden host for ``owner``'s resident scene (an offscreen Studio shell): made at this size (closed and made
+    again when the kept one has another; a tool's choice, never the product's) and never resized while it is claimed."""
+    global _resident
+    from rendering.quick import bootstrap
+
+    if _resident is not None and _resident.owner is not owner:
+        raise RuntimeError("the hidden host already holds another resident scene")
+    try:
+        host = bootstrap.native_hidden_host(int(width), int(height), dpr=float(dpr))
+    except ValueError:
+        _close_host()
+        host = bootstrap.native_hidden_host(int(width), int(height), dpr=float(dpr))
+    _resident = _Resident(owner, host, float(dpr))
+    return host
+
+
+def reserve_hidden_host(width: int, height: int) -> Any:
+    """A tool's host of at least ``width`` x ``height`` device pixels before its captures (closed and made again when
+    the kept one is smaller: a tool's choice, never the product's)."""
+    from rendering.quick import bootstrap
+
+    if _resident is not None:
+        raise RuntimeError("the hidden host holds a resident scene")
+    size = bootstrap.native_hidden_host_size()
+    if size is not None and size[0] >= width and size[1] >= height and size[2] == 1.0 and len(size) == 3:
+        return bootstrap.native_hidden_host(*size[:2])
+    if size is not None:
+        _close_host()
+    return bootstrap.native_hidden_host(int(width), int(height))
+
+
+def release_hidden_host(owner: Any) -> None:
+    """``owner``'s resident scene is gone: captures may resize the host again."""
+    global _resident
+    if _resident is not None and _resident.owner is owner:
+        _resident = None
+
+
+def _forget_windows() -> None:
+    _windows.clear()
+
+
+def hidden_window(host: Any) -> Any:
+    """The hidden host's ``QQuickWindow`` (found once per host through a probe item: the host never hands it out)."""
+    import shiboken6
+
+    held = _windows.get(id(host))
+    if held is not None and shiboken6.isValid(held[0]):
+        return held[0]
+    from PySide6.QtQuick import QQuickItem
+
+    probe = QQuickItem()
+    host.set_content(probe)
+    window = probe.window()
+    host.set_content(None)
+    probe.setParentItem(None)
+    if window is None:
+        raise RuntimeError("the hidden host has no window")
+    _windows.clear()                        # one host at a time: an older one is closed
+    # The probe is kept with the window: PySide ties the ``window()`` wrapper to the item it came from, and the
+    # wrapper is invalidated (never the window) when that item goes.
+    _windows[id(host)] = (window, probe)
+    return window
+
+
+def _canvas_host(width: int, height: int) -> tuple[Any, float]:
+    """(host, the ratio it renders at between captures) with at least ``width`` x ``height`` device pixels. A
+    resident's host is used as it is; else the kept host, made at the first capture for the largest frame the
+    product asks (``product_capture_extent``). A frame larger than the kept host is refused: the product never closes
+    or rebuilds the host (``reserve_hidden_host`` is a tool's)."""
+    from rendering.quick import bootstrap
+
+    resident = _resident
+    size = bootstrap.native_hidden_host_size()
+    if resident is not None and not resident.host.closed:
+        if size is not None and (size[0] < width or size[1] < height):
+            raise RuntimeError(f"the resident hidden host ({size[0]}x{size[1]}) is smaller than the capture "
+                               f"({width}x{height})")
+        return resident.host, resident.dpr
+    if size is None:
+        extent = product_capture_extent()
+        return bootstrap.native_hidden_host(max(int(width), extent[0]), max(int(height), extent[1])), 1.0
+    if size[0] < width or size[1] < height:
+        raise RuntimeError(f"the hidden host ({size[0]}x{size[1]}) is smaller than the capture ({width}x{height}); "
+                           f"it is made once and never rebuilt by the product")
+    return bootstrap.native_hidden_host(*size[:2], dpr=size[2], timestamps=len(size) > 3), float(size[2])
+
+
+def _host_ratio(host: Any, base: float) -> float:
+    return _ratios.get(id(host), base)
+
+
+def _set_host_ratio(host: Any, ratio: float, base: float) -> None:
+    if host is None or host.closed or _host_ratio(host, base) == ratio:
+        return
+    host.set_device_pixel_ratio(float(ratio))
+    _ratios[id(host)] = float(ratio)
+
+
+# ------------------------------------------------------------------------------------------- the drawn record
+
+def _source_counts(composite: Any) -> tuple[int, int]:
+    """(frames accepted, frames the admission rule rejected) of the composite's stream source: its state report, a
+    JSON read (milliseconds for a mode with large facts), so read at a capture's edges, never per frame."""
+    state = composite.state()
+    source = state.get("mode") if isinstance(state.get("mode"), dict) else state.get("spectrum")
+    if not isinstance(source, dict):
+        return 0, 0
+    return int(source.get("accepted", 0)), int(source.get("admission_rejected", 0))
+
+
+class DrawWatch:
+    """Whether the core drew the record of a frame published after :meth:`arm`. The core's draw count
+    (``content_status().draws``) rises at every drawn record of the source's current record, and that is a retained
+    older frame when the surface is dirtied (a card, settings or texture) before the new frame is accepted, or when
+    the admission rule rejected it. So a draw counts only when it rose over a frame at whose end the source had
+    accepted a frame since the arm (a frame's record follows its sync, where the accept happens). Observed once per
+    frame by its owner."""
+
+    def __init__(self) -> None:
+        self._composite: Any = None
+        self._draws = self._accepted = self._rejected = 0
+        self.armed = False
+
+    def arm(self, route: Any) -> None:
+        """Before the publish: the composite's counts as they are (zero for a composite not made yet)."""
+        composite = route.trace_composite
+        status = composite.content_status() if composite is not None else None
+        self._composite = composite
+        self._draws = int(status.draws) if status is not None else 0
+        self._accepted, self._rejected = _source_counts(composite) if composite is not None else (0, 0)
+        self.armed = True
+
+    def drew(self, route: Any) -> bool:
+        """True once a frame drew the record of a frame accepted since the arm; raises when the admission rule
+        rejected it (it never draws)."""
+        if not self.armed:
+            return False
+        composite = route.trace_composite
+        if composite is None:
+            return False
+        if composite is not self._composite:            # made since the arm: everything it drew is new
+            self._composite, self._draws, self._accepted, self._rejected = composite, 0, 0, 0
+        status = composite.content_status()
+        if status is None or int(status.draws) <= self._draws:
+            return False
+        accepted, rejected = _source_counts(composite)
+        if accepted > self._accepted:
+            self.armed = False
+            return True
+        self._draws = int(status.draws)                  # a retained older record drew: wait for the new one
+        if rejected > self._rejected:
+            self.armed = False
+            raise RuntimeError("the core's admission rule rejected the published frame")
+        return False
+
+
+# ------------------------------------------------------------------------------------------------ the capture
+
+_CAPTURE_ROUTE: list = []
+
+
+def capture_route_type() -> type:
+    """The screensaver's route as a capture draws it: a captured frame is shown as it is, never faded in because the
+    hidden window's framebuffer came after it (``late_first_frame_fades``)."""
+    if not _CAPTURE_ROUTE:
+        from rendering.quick.visualizer.native_route import NativeVisualizerRoute
+
+        class CaptureRoute(NativeVisualizerRoute):
+            late_first_frame_fades = False
+
+        _CAPTURE_ROUTE.append(CaptureRoute)
+    return _CAPTURE_ROUTE[0]
+
+
+class NativeFrameCapture:
+    """Snapshots drawn by one native route kept across captures (its held state, a mode's program, as a renderer
+    instance keeps them), each read back as top-down RGBA rows."""
+
+    def __init__(self, route_type: Callable[[Any, Any], Any] | None = None, *,
+                 background: tuple[int, int, int] = (0, 0, 0)) -> None:
+        self._route_type = capture_route_type() if route_type is None else route_type
+        self._background = tuple(int(c) for c in background)
+        self._host: Any = None
+        self._base_ratio = 1.0                   # the ratio the host renders at between captures
+        self._window: Any = None
+        self._engine: Any = None
+        self._root: Any = None
+        self._content: Any = None
+        self._route: Any = None
+        self._frames = _Frames()
+        self._watch = DrawWatch()
+        self._job: tuple | None = None
+        self.closed = False
+        _captures.add(self)
+
+    @property
+    def route(self) -> Any:
+        return self._route
+
+    # --------------------------------------------------------------------------------------------- the scene
+
+    def _scene(self, width: int, height: int) -> float:
+        """The capture's scene in a host of at least ``width`` x ``height`` device pixels; returns the host's ratio."""
+        host, dpr = _canvas_host(width, height)
+        self._base_ratio = float(dpr)
+        if host is not self._host or self._root is None:
+            self._drop_scene()
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QColor
+            from PySide6.QtQml import QQmlComponent, QQmlEngine
+            from PySide6.QtQuick import QQuickItem
+
+            from rendering.quick import bootstrap
+
+            window = hidden_window(host)
+            engine = QQmlEngine()
+            component = QQmlComponent(engine)
+            component.setData(_SCENE_QML, QUrl())
+            root = component.create()
+            if root is None:
+                raise RuntimeError(f"the capture's scene did not load: {component.errorString()}")
+            root.setProperty("color", QColor(*self._background))
+            root.setParentItem(window.contentItem())
+            root.setZ(_OVERLAY_Z)
+            root.setVisible(False)
+            content = QQuickItem(root)
+            self._host, self._window, self._engine, self._root, self._content = host, window, engine, root, content
+            self._component = component
+            self._route = self._route_type(bootstrap.native_core(), content)
+            self._route.prepare()
+        return dpr
+
+    def _drop_scene(self) -> None:
+        """The scene's route (its composites) and items go, while the host still lives (``_close_host`` drops every
+        live capture's scene before it closes the host)."""
+        import shiboken6
+
+        self._job = None
+        self._restore_ratio()
+        route, self._route = self._route, None
+        if route is not None:
+            route.close()
+        root, self._root = self._root, None
+        self._content = None
+        if root is not None and shiboken6.isValid(root):
+            root.setParentItem(None)
+            root.deleteLater()
+        engine, self._engine = self._engine, None
+        if engine is not None:
+            engine.deleteLater()
+        self._host = self._window = None
+
+    def _restore_ratio(self) -> None:
+        """The host back at the ratio it renders at between captures (a capture's own is never left behind)."""
+        if _resident is None and self._host is not None:
+            _set_host_ratio(self._host, self._base_ratio, self._base_ratio)
+
+    # ------------------------------------------------------------------------------------------- the frames
+
+    def begin(self, snapshot: Any, identity: Any, size: tuple[int, int], *, item_rect: tuple | None = None,
+              dpr: float | None = None, authority: bool = True) -> None:
+        """Start drawing ``snapshot`` (its presentation the card's) into ``size`` device pixels. ``item_rect``: the
+        content host's logical rect in the frame (the whole frame when None); ``dpr``: the frame's pixel ratio (the
+        host's own when it holds a resident scene)."""
+        if self.closed:
+            raise RuntimeError("the capture is closed")
+        width, height = int(size[0]), int(size[1])
+        host_dpr = self._scene(width, height)
+        ratio = host_dpr if _resident is not None or dpr is None else float(dpr)
+        logical = (width / ratio, height / ratio)
+        x, y, w, h = item_rect if item_rect is not None else (0.0, 0.0, *logical)
+        self._root.setWidth(logical[0])
+        self._root.setHeight(logical[1])
+        self._content.setX(float(x))
+        self._content.setY(float(y))
+        self._content.setWidth(float(w))
+        self._content.setHeight(float(h))
+        if _resident is None:
+            _set_host_ratio(self._host, ratio, self._base_ratio)
+        self._root.setVisible(True)
+        self._job = (snapshot, identity, width, height, authority, self._route.published, False, 0)
+
+    @property
+    def busy(self) -> bool:
+        return self._job is not None
+
+    def step(self) -> Any:
+        """One hidden frame of the started capture: the frame's top-down RGBA rows once the record of its own frame
+        drew (``DrawWatch``), else None. Raises when the route fails or the record never draws; the host's ratio is
+        restored on every way out."""
+        job = self._job
+        if job is None:
+            raise RuntimeError("no capture started")
+        snapshot, identity, width, height, authority, published, offered, frames = job
+        route = self._route
+        try:
+            if not offered:
+                if route.published == published:
+                    self._watch.arm(route)                # before the publish: the counts its draw is judged by
+                    self._frames.pending = snapshot       # offered until the route publishes it
+                    route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
+                               authority=authority)
+                offered = route.published != published
+            elif self._watch.drew(route):
+                return self._finish(width, height)
+            if route.failed:
+                raise RuntimeError(f"the native route failed drawing {identity.mode_id}")
+            frames += 1
+            if frames > CAPTURE_FRAMES:
+                raise RuntimeError(f"{identity.mode_id}: the native record did not draw within {CAPTURE_FRAMES} "
+                                   f"frames")
+            self._job = (snapshot, identity, width, height, authority, published, offered, frames)
+            self._host.frames(1)
+        except BaseException:
+            self._end()
+            raise
+        return None
+
+    def _finish(self, width: int, height: int) -> Any:
+        import numpy
+
+        frame = self._host.read()
+        rows = numpy.frombuffer(frame.rgba, dtype=numpy.uint8).reshape(frame.height, frame.width, 4)
+        if frame.y_up_in_framebuffer:
+            rows = rows[::-1]
+        self._end()
+        return numpy.ascontiguousarray(rows[:height, :width])
+
+    def _end(self) -> None:
+        self._job = None
+        self._watch.armed = False
+        if self._root is not None:
+            self._root.setVisible(False)                  # a resident scene shows again at its next frame
+        self._restore_ratio()
+
+    def capture(self, snapshot: Any, identity: Any, size: tuple[int, int], **kwargs: Any) -> Any:
+        """A harness's whole capture (it waits for the core's jobs between frames; never the product's)."""
+        from rendering.quick import bootstrap
+
+        self.begin(snapshot, identity, size, **kwargs)
+        deadline = time.monotonic() + CAPTURE_SECONDS
+        core = bootstrap.native_core()
+        while True:
+            rows = self.step()
+            if rows is not None:
+                return rows
+            core.wait_jobs_idle(2000)
+            if time.monotonic() > deadline:
+                self._end()
+                raise RuntimeError(f"{identity.mode_id}: the capture did not finish within {CAPTURE_SECONDS} s")
+
+    def close(self) -> None:
+        """The capture ends: a pending capture's ratio restored, its scene dropped, and one host frame run so the
+        snapshot's native nodes (their textures and meshes) are released now, not at the next capture (as
+        ``HiddenStudioSurface.retire`` does)."""
+        if self.closed:
+            return
+        self.closed = True
+        _captures.discard(self)
+        host = self._host
+        self._end()
+        self._drop_scene()
+        if host is not None and not host.closed:
+            host.frames(1)
+
+
+__all__ = ["CAPTURE_FRAMES", "CaptureIdentity", "DrawWatch", "NativeFrameCapture", "claim_hidden_host",
+           "hidden_window", "product_capture_extent", "release_hidden_host", "reserve_hidden_host"]

@@ -354,17 +354,24 @@ def content_box(frames: list[Path], background: tuple[int, int, int], margin: fl
 
 def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                    duration_ms: int, clip=None, start_seconds: float = 0) -> list[Path]:
-    from tools.native_transition_capture import NativeTransitionCapture
-    from tools.labs.render_target import OffscreenRenderTarget
+    from tools.native_transition_capture import NativeTransitionCapture, _close_host_at_exit, ensure_application
     from tools.transition_contact_sheet import fixture_images
     from PIL import Image
 
     width, height = size
     directory.mkdir(parents=True, exist_ok=False)
-    # A transition is the native core's frame (as the product draws it); a Visualizer keeps its GL host's target.
-    capture = (NativeTransitionCapture if case.kind == "transition" else OffscreenRenderTarget)(width, height)
+    # Both are the native core's frames, as the product draws them (N5.8): a transition through the native background
+    # layer, a Visualizer through the screensaver's own native route (``native_capture.NativeFrameCapture``).
+    if case.kind == "transition":
+        capture = NativeTransitionCapture(width, height)
+    else:
+        from rendering.quick.visualizer.native_capture import NativeFrameCapture, reserve_hidden_host
+
+        ensure_application()
+        _close_host_at_exit()                   # the tool runs no event loop: its kept host would hold the exit
+        reserve_hidden_host(width, height)      # a tool's host at its size (the product's is never rebuilt)
+        capture = NativeFrameCapture(background=VISUALIZER_BACKGROUND)
     frames = []
-    host = None
     try:
         if case.kind == "transition":
             run = capture.production_run(case.identity, duration_ms, case.settings)
@@ -379,9 +386,8 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
                 image.save(path)
                 frames.append(path)
         else:
-            from OpenGL import GL as gl
-            from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
             from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+            from rendering.quick.visualizer.native_capture import CaptureIdentity
             from widgets.spotify_visualizer.backdrop import VisualizerBackdrop
             from tools.visualizer_replay.driver import replay_clip
 
@@ -389,36 +395,29 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
                 raise ValueError("recorded clip required for Visualizer capture")
             indices = sample_indices(clip, start_seconds, duration_ms / 1000, fps)
             result = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices)
-            host = QuickVisualizerRenderHost()
             descriptor = get_visualizer_mode_descriptor(case.identity)
             backdrop = VisualizerBackdrop(identity="release_transition_fixture", size=size,
                                           rgba=fixture_images(width, height)[0].convert("RGBA").resize(size).tobytes())
             # Room for 3D overflow around the card; the crop removes the rest.
             presentation = showcase_presentation(case.identity, size)
             item_width, item_height = presentation.outer_rect[2:]
-            matrix = (2 / width, 0, 0, 0, 0, -2 / height, 0, 0, 0, 0, 1, 0,
-                      -VISUALIZER_STAGE_FRACTION, VISUALIZER_STAGE_FRACTION, 0, 1)
+            # The card's item lies at the stage's top-left inset (the old GL matrix's offset), at the capture's size.
+            inset = (1.0 - VISUALIZER_STAGE_FRACTION) / 2.0
+            item_rect = (inset * width, inset * height, item_width, item_height)
             for ordinal, index in enumerate(indices):
                 snapshot = result["snapshots"].get(index)
                 if snapshot is None:
                     raise RuntimeError(f"production replay did not publish snapshot {index}")
                 snapshot = showcase_snapshot(snapshot, presentation,
                                              backdrop=backdrop if descriptor.backdrop_setting else None)
-                gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, capture.fbo)
-                gl.glViewport(0, 0, width, height)
-                gl.glDisable(gl.GL_SCISSOR_TEST)
-                gl.glDepthMask(gl.GL_TRUE)
-                gl.glClearColor(*(channel / 255 for channel in VISUALIZER_BACKGROUND), 1.0)
-                gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
-                host.render(snapshot=snapshot, viewport=(0, 0, width, height),
-                            logical_size=(item_width, item_height), matrix_values=matrix)
-                pixels = gl.glReadPixels(0, 0, width, height, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-                image = Image.frombytes("RGBA", size, bytes(pixels)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                logical = snapshot.logical
+                identity = CaptureIdentity(case.identity, int(logical.runtime_generation),
+                                           int(logical.engine_generation), int(logical.activation_id))
+                rows = capture.capture(snapshot, identity, size, item_rect=item_rect, dpr=1.0, authority=True)
+                image = Image.fromarray(rows, "RGBA")
                 path = directory / f"{ordinal:06d}.png"
                 image.save(path)
                 frames.append(path)
-                if gl.glGetError() != gl.GL_NO_ERROR:
-                    raise RuntimeError("Visualizer capture GL error")
             box = content_box(frames, VISUALIZER_BACKGROUND, VISUALIZER_CROP_MARGIN)
             if box is not None:
                 for path in frames:
@@ -426,8 +425,6 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
                         cropped = image.crop(box)
                     cropped.save(path)
     finally:
-        if host is not None:
-            host.release_resources()
         capture.close()
     return frames
 

@@ -787,14 +787,19 @@ def _close_window_host(handle: int) -> None:
         host.close()
 
 
-def host_quick_window(window: Any) -> Any:
+#: What a display window shows when the core refuses to host it (``host_quick_window``'s logged consequence).
+DISPLAY_WINDOW_DEGRADED = ("its photos show through Qt's own image node with hard cuts and no transitions, every "
+                           "other window stays native")
+
+
+def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -> Any:
     """Hand ``window`` (a product ``QQuickWindow``, before its first show) to the native core on either API (N5.2h:
     the core's frame driver records the background layer at the window's edge); returns its
     ``rendering.native.WindowHost``, closed when the window is destroyed. On Vulkan the window renders on the core's
     device (D6) and the first frame any hosted window presents completes the Vulkan start; a failure there is
     remembered (the next start runs OpenGL) and raised. On OpenGL a failure leaves that window alone on the degraded
-    display (None, ``window_hosted`` False, logged once per window), the core loaded for every other window; a process
-    without a core returns None."""
+    display (None, ``window_hosted`` False, logged once per window as an error naming ``degraded``: what that window
+    shows instead), the core loaded for every other window; a process without a core returns None."""
     core = _owner.core
     if _owner.backend.api != "vulkan":
         if core is None or window in _owner.unhosted_windows:
@@ -804,8 +809,7 @@ def host_quick_window(window: Any) -> Any:
         except Exception as exc:
             _owner.unhosted_windows.add(window)
             _logger().error("[QUICK_BACKEND] Degraded display on one window: the window could not be hosted on the "
-                            "native core (%s); its photos show through Qt's own image node with hard cuts and no "
-                            "transitions, every other window stays native", exc)
+                            "native core (%s); %s", exc, degraded)
             return None
         from functools import partial
 
@@ -861,11 +865,11 @@ def _admit_gpu_pass_timing(window: Any, host: Any) -> None:
     window.frameSwapped.connect(drain.drain, Qt.ConnectionType.QueuedConnection)
 
 
-def host_or_quit_quick_window(window: Any, *, reason: str) -> Any:
+def host_or_quit_quick_window(window: Any, *, reason: str, degraded: str = DISPLAY_WINDOW_DEGRADED) -> Any:
     """:func:`host_quick_window` failing closed through the established queued quit authority, as the OpenGL
     validation does: no window renders on a device that is not the module's."""
     try:
-        return host_quick_window(window)
+        return host_quick_window(window, degraded=degraded)
     except Exception:
         from engine.runtime_destruction import request_application_quit
 
@@ -873,6 +877,12 @@ def host_or_quit_quick_window(window: Any, *, reason: str) -> Any:
                            exc_info=True)
         request_application_quit("quick_backend_window_host_failed")
         raise
+
+
+def native_hidden_host_size() -> tuple | None:
+    """The kept hidden host's (width, height, dpr[, timestamps]) as it was made; None while there is none."""
+    host = _owner.hidden_host
+    return None if host is None or host.closed else _owner.hidden_host_size
 
 
 def native_hidden_host(width: int, height: int, *, dpr: float = 1.0, timestamps: bool = False) -> Any:

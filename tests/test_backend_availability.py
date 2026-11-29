@@ -144,11 +144,12 @@ def test_a_studio_is_offered_only_where_its_mode_has_a_renderer_and_its_preview_
     assert with_studio and all(has_studio(mode_id) for mode_id in with_studio)                 # control: OpenGL
     monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: "vulkan")
     _ported_modes(monkeypatch, {with_studio[0]})
-    # The Studio's preview is an OpenGL render node: a ported mode's Studio is not offered on Vulkan (N2.5 rule (d)).
-    assert [mode_id for mode_id in with_studio if has_studio(mode_id)] == []
-    # Once the preview draws on Vulkan, exactly the ported mode's Studio is.
-    monkeypatch.setattr(registry, "STUDIO_PREVIEW_BACKENDS", ("opengl", "vulkan"))
+    # The Studio's preview draws through the native core on Vulkan too (N5.8): exactly the ported mode's Studio is
+    # offered there, an unported mode's is not (D10).
     assert [mode_id for mode_id in with_studio if has_studio(mode_id)] == [with_studio[0]]
+    # Control: a preview that drew on OpenGL alone (the Python render node) offered none on Vulkan.
+    monkeypatch.setattr(registry, "STUDIO_PREVIEW_BACKENDS", ("opengl",))
+    assert [mode_id for mode_id in with_studio if has_studio(mode_id)] == []
 
 
 # ----------------------------------------------------------------------------------------------------- transitions
