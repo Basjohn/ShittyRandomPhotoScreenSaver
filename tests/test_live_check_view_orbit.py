@@ -55,7 +55,8 @@ def test_each_commit_is_read_against_the_swap_intervals_that_overlap_it():
 
 
 def test_a_write_that_never_commits_or_a_missing_state_fails_the_run():
-    summary = view_orbit.analyse_view_orbit(_state(3.0, reset_commits=False), {}, late_ms=25.0, returncode=0)
+    swaps = {0: [t * 1_000_000 for t in (91, 102, 113)]}
+    summary = view_orbit.analyse_view_orbit(_state(3.0, reset_commits=False), swaps, late_ms=25.0, returncode=0)
     assert summary["failures"] == ["the reset's view write never committed"]
     assert view_orbit.analyse_view_orbit(None, {}, late_ms=25.0, returncode=0)["failures"]
 
@@ -128,8 +129,32 @@ def test_the_orbit_and_the_reset_go_through_the_runtime_signals_and_time_each_wr
                                    ("_persist_quick_visualizer_view", 0)]
     assert by_gesture["reset"] == [("_refresh_all_quick_context_menus", 2), ("_write_quick_view_persist_now", 1),
                                    ("_reset_quick_visualizer_camera", 0)]
-    summary = view_orbit.analyse_view_orbit(state, {}, late_ms=25.0, returncode=0)
+    around = [min(c["begin_ns"] for c in state["calls"]) - 1, max(c["end_ns"] for c in state["calls"]) + 1]
+    summary = view_orbit.analyse_view_orbit(state, {0: around}, late_ms=25.0, returncode=0)
     assert summary["failures"] == []
     # A write made at once inside the gesture's handler is read as that handler's GUI turn.
     assert [w["call"] for row in summary["gestures"] for w in row["writes"]] == [
         "_persist_quick_visualizer_view", "_reset_quick_visualizer_camera"]
+
+
+def test_the_native_routes_swaps_are_read_and_a_commit_without_swaps_around_it_fails(tmp_path):
+    """On Vulkan the native route draws the Visualizer: its swaps are ``NATIVE_VISUALIZER_SWAP`` (after the matching
+    ``NATIVE_VISUALIZER_DRAW``), never ``FRAME_SWAP``. Reading only ``FRAME_SWAP`` left every commit with no interval
+    (worst None, never over budget: N5.5's Vulkan T). A commit no swap interval surrounds is never a pass."""
+    from core.performance.frame_trace import FrameTraceEvent
+    from tools.frame_trace_report import HEADER, MAGIC, RECORD
+
+    ms, draw, swap = 1_000_000, int(FrameTraceEvent.NATIVE_VISUALIZER_DRAW), int(FrameTraceEvent.NATIVE_VISUALIZER_SWAP)
+    rows = []
+    for revision, t in enumerate((80, 91, 135, 146, 290, 301, 312), start=1):
+        rows += [(t * ms - ms, draw, 0, revision, 0, 7), (t * ms, swap, 0, revision, 0, 7)]
+    rows.append((200 * ms, swap, 0, 99, 0, 7))           # a swap with no draw of its own is not a Visualizer frame
+    path = tmp_path / "native.bin"
+    path.write_bytes(HEADER.pack(MAGIC, 1, RECORD.size, 0) + b"".join(RECORD.pack(*row) for row in rows))
+    swaps = view_orbit.trace_swaps(path)
+    assert swaps == {0: [t * ms for t in (80, 91, 135, 146, 290, 301, 312)]}
+    slow = view_orbit.analyse_view_orbit(_state(40.0), swaps, late_ms=25.0, returncode=0)
+    assert slow["gestures"][0]["writes"][0]["worst_swap_interval_ms"] == 44.0 and slow["failures"] == []
+    blind = view_orbit.analyse_view_orbit(_state(40.0), {}, late_ms=25.0, returncode=0)
+    assert blind["failures"] == ["the orbit's view write has no swap interval around it",
+                                 "the reset's view write has no swap interval around it"]

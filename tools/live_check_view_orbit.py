@@ -14,8 +14,8 @@ makes the camera reset (``view_camera_reset_requested``: the R key and the card 
   context-menu refresh inside them.
 * **Read from the trace** (``analyse_view_orbit``): for each commit, the swap intervals on the GUI's screens that
   overlap it, the largest one, and whether it is past the budget (``LATE_MS`` of the live check).
-* **Fails the run:** a gesture that never fired, a write that never committed, or the process ending before the
-  ``--exit-after`` deadline.
+* **Fails the run:** a gesture that never fired, a write that never committed, a write no swap interval surrounds
+  (nothing judged it), or the process ending before the ``--exit-after`` deadline.
 """
 from __future__ import annotations
 
@@ -186,17 +186,29 @@ class ViewOrbitDriver:
 
 
 def trace_swaps(path: Path) -> dict[int, list[int]]:
-    """The frame trace's window swaps (``frame_swap``) by screen, perf_counter ns."""
+    """The frame trace's Visualizer swaps by screen, perf_counter ns: the Python node's (``FRAME_SWAP``) and the native
+    route's (``NATIVE_VISUALIZER_SWAP`` after its own ``NATIVE_VISUALIZER_DRAW``, as the live check pairs them). On
+    Vulkan the native route draws and only the second kind is recorded, so reading the first alone judged nothing."""
     from core.performance.frame_trace import FrameTraceEvent
     from tools.frame_trace_report import HEADER, RECORD, _read_trace_chain
 
     raw, _segments = _read_trace_chain(path)
     out: dict[int, list[int]] = {}
+    native_draws: dict[tuple, int] = {}
+    native_swaps: dict[tuple, int] = {}
     for i in range((len(raw) - HEADER.size) // RECORD.size):
-        ts, event, screen, _revision, _logical, _aux = RECORD.unpack_from(raw, HEADER.size + i * RECORD.size)
+        ts, event, screen, revision, _logical, aux = RECORD.unpack_from(raw, HEADER.size + i * RECORD.size)
         if event == FrameTraceEvent.FRAME_SWAP:
             out.setdefault(int(screen), []).append(int(ts))
-    return out
+        elif event == FrameTraceEvent.NATIVE_VISUALIZER_DRAW:
+            native_draws[(screen, aux, revision)] = int(ts)
+        elif event == FrameTraceEvent.NATIVE_VISUALIZER_SWAP:
+            key = (screen, aux, revision)
+            if key in native_draws and native_draws[key] <= ts:
+                native_swaps.setdefault(key, int(ts))
+    for (screen, _aux, _revision), ts in native_swaps.items():
+        out.setdefault(int(screen), []).append(ts)
+    return {screen: sorted(swaps) for screen, swaps in out.items()}
 
 
 def analyse_view_orbit(state: dict | None, swaps_by_screen: dict[int, list[int]], *, late_ms: float,
@@ -229,6 +241,8 @@ def analyse_view_orbit(state: dict | None, swaps_by_screen: dict[int, list[int]]
             # The interval that holds the commit's end, and every interval that overlaps the commit.
             overlapping = sorted((a, b) for a, b in intervals if b >= write["begin_ns"] and a <= write["end_ns"])
             worst = max(((b - a) / 1e6 for a, b in overlapping), default=None)
+            if worst is None:
+                failures.append(f"the {kind}'s view write has no swap interval around it")
             row.setdefault("writes", []).append({
                 "call": write["call"], "ms": write["ms"],
                 "overlapping_swap_intervals_ms": [round((b - a) / 1e6, 2) for a, b in overlapping],
