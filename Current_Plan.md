@@ -578,7 +578,7 @@ N2.8. Each leftover's full text is in the Backlog section.
 Each leftover's full text is in the Backlog section.
 
 - [ ] N3.8 leftovers (D9 "As built (N3.8)"): D8 row 3's contention gate and the warm-up job class.
-- [ ] N5.7b leftovers (D7 "as built (N5.7b)"): the slower-device fallback and glass over the live Visualizer.
+- [ ] N5.7b leftovers (D7 "as built (N5.7b)"): the slower-device fallback (glass over the live Visualizer is rejected, D7 point 7).
 - [ ] N5.2a leftovers: first-frame pipeline and 4K cost, and a C++ side defect (a refused still draws black silently).
 - [ ] N5.7c leftovers: real monitor sleep and wake, and the `[STARTUP_REVEAL]` gate for the native wallpaper.
 
