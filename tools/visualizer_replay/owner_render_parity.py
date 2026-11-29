@@ -814,9 +814,28 @@ NATIVE_STAGE_CONTROL: str | None = None
 NATIVE_UNPRIMED = False
 
 
+class NativeRouteRefused(RuntimeError):
+    """The parity run's native route failed its setup (the core refused the program, the bind or the window's map)
+    with the window's metrics in hand: the route holds it until an input changes, which a parity run's fixed window
+    never does, so the native item draws nothing for the rest of the run. Raised at the next frame
+    (``refused_setup``): before, the run went on and judged every frame of a faded-out card, which took until the
+    900 s timeout (N5.5, a program past the core's 16 unread record fields)."""
+
+
+def refused_setup(route) -> BaseException | None:
+    """The setup failure ``route`` (a ``_ParityRoute``) holds now, or None: a failure after the window's metrics were
+    read (a window not there yet is not one), still latched (one the route recovered from is not one)."""
+    refused = getattr(route, "refused", None)
+    failure = getattr(route, "_failure", None)
+    if refused is None or failure is None or failure[1] != "setup":
+        return None
+    return refused
+
+
 class _ParityRoute:
     """``NativeVisualizerRoute`` for the parity runs. With the mapping check, each card's window map is compared with
-    the Python renderer's own rows of the same frame (``_python_mappings_run``), as float32 (what the GPU reads)."""
+    the Python renderer's own rows of the same frame (``_python_mappings_run``), as float32 (what the GPU reads). A
+    setup failure with the window's metrics in hand is kept (``refused``) for ``refused_setup``."""
 
     @staticmethod
     def make(core, content_host, mirror):
@@ -828,6 +847,15 @@ class _ParityRoute:
             return struct.pack(f"<{len(values)}f", *values)
 
         class Route(NativeVisualizerRoute):
+            refused: BaseException | None = None
+
+            def _fail(self, inputs, exc, *, stage):
+                from rendering.native.spectrum import WindowNotReady
+
+                if stage == "setup" and inputs[1] is not None and not isinstance(exc, WindowNotReady):
+                    self.refused = exc
+                return super()._fail(inputs, exc, stage=stage)
+
             def card(self, presentation, snapshot, geometry, metrics=None):
                 card = super().card(presentation, snapshot, geometry, metrics)
                 mappings = mirror.python_mappings
@@ -900,6 +928,10 @@ class NativeSceneMirror(SceneMirror):
         if self.route is not None and self.route.identity is not None:
             self.native_frames += 1
         record = super().frame(index)
+        refused = refused_setup(self.route)
+        if refused is not None:
+            raise NativeRouteRefused(f"input {index}: the native route's setup failed ({refused}); its item draws "
+                                     "nothing until an input changes, so the run stops here") from refused
         if NATIVE_CONTROL == "shift" and not record.get("skipped"):
             # The method proof's control: every native frame one level up on its colour channels.
             import numpy
