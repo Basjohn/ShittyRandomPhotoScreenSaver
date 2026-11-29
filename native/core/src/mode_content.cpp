@@ -8217,8 +8217,9 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
         }
         if (pass.depthClear) {
             // ABI 49 (N5.3): no render pass of its own: the target's next run begins on its depth-clearing render target
-            // (the depth's load op a clear to 1, its colour loaded). Before the target's first run the first run clears
-            // the depth anyway (the parse refuses a clear there; a "when"-skipped draw can still leave one).
+            // (the depth's load op a clear to 1, its colour loaded). The parse admits a clear only after a pass drew into
+            // the target, whose run has begun (and cleared it) even when its "when" skips that pass's draw, so the target
+            // is always cleared here; the guard only keeps a clear from ever standing in for that first clear.
             if (pass.target >= 0 && pass.target < kMaxSceneTargets && cleared[pass.target])
                 depthClearPending[pass.target] = true;
             ++i;
