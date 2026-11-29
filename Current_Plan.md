@@ -94,7 +94,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): one (Opus, worktree): the stray start record fix (bootstrap). Next: the lead's sleep and wake round (d1_run AT:sleep:N), the frozen GitHub build on Vulkan, then the load session (operator's yes).
+- [ ] Live agents (keep current): one (Opus, worktree): the stray start record fix (bootstrap). Next: the frozen GitHub build on Vulkan on Display 1, then the load session (operator's yes).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -579,7 +579,7 @@ Each leftover's full text is in the Backlog section.
 - [ ] N3.8 leftovers (D9 "As built (N3.8)"): D8 row 3's contention gate and the warm-up job class.
 - [ ] N5.7b leftovers (D7 "as built (N5.7b)"): the slower-device fallback (glass over the live Visualizer is rejected, D7 point 7).
 - [ ] N5.2a leftovers: first-frame pipeline and 4K cost, and a C++ side defect (a refused still draws black silently).
-- [ ] N5.7c leftovers: real monitor sleep and wake, and the `[STARTUP_REVEAL]` gate for the native wallpaper.
+- [ ] N5.7c leftovers: the `[STARTUP_REVEAL]` gate for the native wallpaper.
 
 **N3. The 3D substrate core (C++; harness scenes, no mode yet)**
 
@@ -959,19 +959,6 @@ removed.
     drift beads differ native against Python on a still (up to 240 levels, 34k pixels); Spline Curve's Studio differs
     from the Python Studio by 18 levels on thin edges (the route by 1); the first Studio in a process shows
     "Analysing..." until its analysis lands.
-- [ ] The rehearsal's gaps from D10's gate record (29 Nov), on Vulkan on Display 1. DPI change passed on 29 Nov (one
-  combined round, `tools/display_control.py`, operator's yes): 150 % to 125 % and back, the window rebuilt each time
-  (generations 1 and 2) and drew native frames; the 125 % layout is right. Evidence
-  `display/d1_run/20261129_rehearsal_dpi_sleep_vulkan/`. The operator's Vulkan session (29 Nov 19:12-19:16, `logs/`) ran two
-  Settings round trips (each runtime recreated and revealed with its wallpaper, generations 1 and 2), the expanded
-  Visualizer, orbit and camera reset on Neon Lake and Extruded Bubble, and a clean exit: no native fault, no render
-  warning. Left:
-  - [ ] Sleep and wake: `[DISPLAY_POWER]` off was handled (rotation paused, the Visualizer parked), then the LG TV left
-    Windows' topology and rejoined 10 s later ("Screen removed/added: LG TV"), and `d1_run`'s guard killed the run at
-    the rejoin (the window read as on another monitor), so wake recovery is unproven. First teach `d1_run` a declared
-    sleep step that holds the guard across a screen removal and re-add of the chosen display, then one more round.
-    The tool is disruptive (operator, 29 Nov): its docstring's rules, the operator's yes on the day. (The reveal
-    gate already waits for the first wallpaper frame on Vulkan: `[STARTUP_REVEAL] Display ready ... backend=vulkan`.)
 - [ ] Refresh D10's gate record at the load session. The backend setting landed 29 Nov (Settings -> Display ->
   Quality, "Graphics Backend"; Vulkan by default on the operator's call, OpenGL the fallback; pre-row profiles move to
   Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check) now run Vulkan with no flag; pass
