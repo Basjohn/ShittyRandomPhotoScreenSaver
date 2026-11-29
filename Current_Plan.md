@@ -98,7 +98,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): none. Next: the `--stills` deadlock fix and step 4's Vulkan stills, then NF (step 5).
+- [ ] Live agents (keep current): one, the `--stills` deadlock fix on Vulkan (Opus, worktree). Next: step 4's Vulkan stills, then NF (step 5).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
