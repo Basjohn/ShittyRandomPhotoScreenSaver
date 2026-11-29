@@ -17,6 +17,7 @@
 #include <QtCore/QSysInfo>
 #include <QtCore/QThread>
 #include <QtCore/QtEndian>
+#include <QtQuick/QQuickGraphicsConfiguration>
 
 #include <algorithm>
 #include <cstring>
@@ -232,6 +233,40 @@ bool savePipelineCache(const QString &path, const PipelineCacheIdentity &identit
     return true;
 }
 
+QString qtQuickPipelineCacheFile(const QString &directory, const QString &backend)
+{
+    // Qt Quick's automatic name (qsgrhisupport.cpp automaticPipelineCacheFileName: "qqpc_" + the backend in lower case).
+    return QDir(directory).filePath(QStringLiteral("qqpc_") + backend.toLower());
+}
+
+QJsonObject useQtQuickPipelineCacheFile(QQuickGraphicsConfiguration *config, const QString &directory,
+                                        const QString &backend)
+{
+    QJsonObject report;
+    const QString path = qtQuickPipelineCacheFile(directory, backend);
+    report.insert(QStringLiteral("file"), path);
+    report.insert(QStringLiteral("save"), QString());
+    report.insert(QStringLiteral("load"), QString());
+    if (directory.isEmpty() || !QDir().mkpath(directory) || !QFileInfo(directory).isDir()) {
+        report.insert(QStringLiteral("result"), QStringLiteral("the directory could not be made"));
+        return report;
+    }
+    // Qt's save goes through QSaveFile, which makes no directory: the one made above.
+    config->setPipelineCacheSaveFile(path);
+    report.insert(QStringLiteral("save"), path);
+    QFile file(path);
+    if (file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) // fails, and touches nothing, when the file exists
+        file.close();
+    if (QFileInfo(path).isFile()) {
+        config->setPipelineCacheLoadFile(path);
+        report.insert(QStringLiteral("load"), path);
+        report.insert(QStringLiteral("result"), QStringLiteral("named"));
+    } else {
+        report.insert(QStringLiteral("result"), QStringLiteral("named for saving only: the file could not be made"));
+    }
+    return report;
+}
+
 // ------------------------------------------------------------------------------------------------- the self-test
 
 namespace {
@@ -411,6 +446,63 @@ QByteArray pipelineCacheSelfTestJson(const QString &directory)
     concurrency.insert(QStringLiteral("files_left"), QJsonArray::fromStringList(left));
     o.insert(QStringLiteral("concurrency"), concurrency);
     QFile::remove(path);
+
+    // Qt Quick's own file named on a window's configuration (useQtQuickPipelineCacheFile), in a directory of its own.
+    // The control is a configuration as Qt makes it: no file named, so Qt's automatic cache, which an SRPSS window skips.
+    {
+        QJsonObject q;
+        const QString dir = QDir(directory).filePath(QStringLiteral("qt_quick"));
+        QDir(dir).removeRecursively();
+        const QString file = qtQuickPipelineCacheFile(dir, QStringLiteral("Vulkan"));
+        q.insert(QStringLiteral("file_name"), QFileInfo(file).fileName());
+        const QQuickGraphicsConfiguration untouched;
+        q.insert(QStringLiteral("control_save"), untouched.pipelineCacheSaveFile());
+        q.insert(QStringLiteral("control_load"), untouched.pipelineCacheLoadFile());
+        q.insert(QStringLiteral("control_automatic"), untouched.isAutomaticPipelineCacheEnabled());
+        // Absent: the directory made and an empty file in it, both names set.
+        QQuickGraphicsConfiguration absent;
+        q.insert(QStringLiteral("absent"), useQtQuickPipelineCacheFile(&absent, dir, QStringLiteral("vulkan")));
+        q.insert(QStringLiteral("absent_save_is_file"), absent.pipelineCacheSaveFile() == file);
+        q.insert(QStringLiteral("absent_load_is_file"), absent.pipelineCacheLoadFile() == file);
+        q.insert(QStringLiteral("absent_file_bytes"), QFileInfo(file).isFile() ? double(QFileInfo(file).size()) : -1.0);
+        // Present: the blob an earlier teardown of Qt's wrote is loaded, never truncated.
+        const QByteArray blob = QByteArrayLiteral("the blob Qt saved at an earlier teardown");
+        {
+            QSaveFile earlier(file);
+            if (earlier.open(QIODevice::WriteOnly) && earlier.write(blob) == qint64(blob.size()))
+                earlier.commit();
+        }
+        QQuickGraphicsConfiguration present;
+        q.insert(QStringLiteral("present"), useQtQuickPipelineCacheFile(&present, dir, QStringLiteral("vulkan")));
+        q.insert(QStringLiteral("present_save_is_file"), present.pipelineCacheSaveFile() == file);
+        q.insert(QStringLiteral("present_load_is_file"), present.pipelineCacheLoadFile() == file);
+        QFile kept(file);
+        q.insert(QStringLiteral("present_blob_kept"), kept.open(QIODevice::ReadOnly) && kept.readAll() == blob);
+        kept.close();
+        // A configuration's other settings stay (the window's debug markers, a hidden host's timestamps).
+        QQuickGraphicsConfiguration other;
+        other.setDebugMarkers(true);
+        other.setTimestamps(true);
+        useQtQuickPipelineCacheFile(&other, dir, QStringLiteral("vulkan"));
+        q.insert(QStringLiteral("other_settings_kept"), other.isDebugMarkersEnabled() && other.timestampsEnabled()
+                                                            && other.pipelineCacheSaveFile() == file);
+        // Unusable: the directory's place holds a file, so nothing is named (Qt's own behaviour is left as it was).
+        const QString blocked = QDir(dir).filePath(QStringLiteral("blocked"));
+        {
+            QFile block(blocked);
+            if (block.open(QIODevice::WriteOnly))
+                block.write("x");
+        }
+        QQuickGraphicsConfiguration unusable;
+        q.insert(QStringLiteral("unusable"), useQtQuickPipelineCacheFile(&unusable, blocked, QStringLiteral("vulkan")));
+        q.insert(QStringLiteral("unusable_save"), unusable.pipelineCacheSaveFile());
+        q.insert(QStringLiteral("unusable_load"), unusable.pipelineCacheLoadFile());
+        QStringList left = QDir(dir).entryList(QDir::Files);
+        left.sort();
+        q.insert(QStringLiteral("files_left"), QJsonArray::fromStringList(left)); // no temporary file of a write
+        QDir(dir).removeRecursively();
+        o.insert(QStringLiteral("qt_quick"), q);
+    }
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
