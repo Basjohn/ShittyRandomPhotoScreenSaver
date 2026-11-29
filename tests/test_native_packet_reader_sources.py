@@ -183,7 +183,14 @@ def test_the_mode_without_a_schema_case_is_derived_from_the_registries_and_a_pin
     from core.visualizer_engine.packet_abi import MODE_CODES
     covered = {schema.mode_code for schema in native_schema.native_schemas().values()}
     chosen = adversary.mode_code_without_schema()
-    assert chosen in MODE_CODES.values() and chosen not in covered
+    names = {case.name for case in adversary.cases()}
+    case = f"refused at the head: {adversary.WITHOUT_SCHEMA}"
+    if set(MODE_CODES.values()) <= covered:
+        # Every known mode has a schema (N5.3, Sphere's the last): the case has no subject and leaves the table.
+        assert chosen is None and case not in names
+        assert adversary.WITHOUT_SCHEMA not in adversary.head_refusals()
+    else:
+        assert chosen in MODE_CODES.values() and chosen not in covered and case in names
     # Negative control: a mode that has a schema is not a subject for the case (its refusal is by size, not schema),
     # which is what the old pinned name became when that mode gained one.
     with_schema = next(iter(covered))

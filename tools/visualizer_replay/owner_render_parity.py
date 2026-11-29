@@ -208,7 +208,8 @@ def native_single_sampled(mode: str):
 
 #: The native program modules whose variant reads the tier's samples (each with its ``single_sampled``).
 _NATIVE_SAMPLES = {"shockwave_grid": "rendering.native.shockwave_grid_program",
-                   "extruded_spectrum": "rendering.native.extruded_spectrum_program"}
+                   "extruded_spectrum": "rendering.native.extruded_spectrum_program",
+                   "sphere": "rendering.native.sphere_program"}
 
 
 @contextlib.contextmanager
