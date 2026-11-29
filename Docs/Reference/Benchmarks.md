@@ -265,3 +265,15 @@ canonical durations pinned. Baseline `tools/baselines/preflip/20261115_transitio
 
 All rows held about 61 fps with 0 % late frames. The flip's acceptance reruns `tools/preflip_pack.py --compare`
 against both baselines on Vulkan and on native OpenGL.
+
+**N5.2h native transitions against Python, OpenGL (28 Nov).** `--cost` over 89 variants at 1440p and 4K on the same
+frames (evidence `n5_2h/20261128_n52h_box6_*`): 70 rows at or under Python; the rest over by at most the composite's
+fixed share (0.0154 ms at 1440p, 0.0297 ms at 4K) plus noise; one named beyond, 1440p `crumble_both_4x` +0.043 ms (the
+RGBA16F velocity share).
+
+**Extruded Bubble native C round (28 Nov).** Whole-surface GPU median/p90 ms: card 3.50/4.25 OpenGL, 2.32/2.65
+Vulkan; 1440p 9.54/10.38 OpenGL, 9.22/10.26 Vulkan; 4K 17.23/20.28 OpenGL, 18.43/20.45 Vulkan. Live native Vulkan
+after the settings-cost fix: 88.8 fps (swap gap 11.1/14.6 ms, 0.2 % late) against the Python route's 82 fps.
+
+**Extruded Spectrum native T (29 Nov, displays on, `20261129_t_{opengl,vulkan}`).** Vulkan native 89.7 fps, swap
+11.12 ms, 0.1 % late, render 0.98/1.33 ms, GPU 1.87 ms a frame, CPU 46 % of a core; OpenGL (Python) 92.1 fps.
