@@ -1814,30 +1814,18 @@ the feature (D3D11 is not stated).
       before-and-after hash identity cannot be taken from one checkout (the loader refuses the ABI 48 module): the plain
       program's analytic rule holds the existing form, and its hashes are recorded for a later rerun. Sphere's frames against
       Python's are the port's.
-  - [ ] C++: a mode texture's commit as something the record can read. The wallpaper crossfade starts when the new image is what the
-    slot draws (Python: at its first `textures` call, `env.py:260-271`); here the owner's edge precedes the texture's commit,
-    which is one record later in place on OpenGL and a job's completion on Vulkan (`mc.h:46-53`), and the state keeps only
-    counts (`TextureReport`, `mc.h:514-530`). Needed: each texture's committed generation as a core member of the pass block
-    (or an edge to the owner, as a lost texture is, `item_notifier.h`), so the worker's blend begins at the commit and the shader
-    never mixes toward a slot still holding an older image. Proof, both backends: a wallpaper change at a known record, the blend's
-    first frame and the weights across the change against `BackdropEnvironment.textures` frame for frame with the job route
-    forced slow (the in_frame control) and not; mip levels 0 to 4 read back against `glGenerateTextureMipmap` for even sizes
-    and for the odd sizes real wallpapers give (QRhi's Vulkan blit differs on odd levels, D17 G), the reflection inside rule (a)
-    of D12 on the frames that read them (lod 0.4 to 3.6, `esp.py:420`; 1.8 to 3.6, `sv.py:664`). Negative controls: the blend
-    started at the owner's edge (a few percent of a stale reflection in the first frames), the mips of the Vulkan blit on an odd
-    size without the bound. If the measured commit lag is a frame or less on both routes the lead may judge this immaterial and
-    drop the box; the evidence is the proof's first row.
-    - Measured, not built (N5.3 dispatch, 29 Nov, ABI 48 module, 512 x 288 RGBA8 with mips, job_service_check's swap round):
-      OpenGL 0 frames (the handover record draws the new image, 13 of 13); Vulkan's job route exactly 1 record after the
-      handover (13 of 13), job latency median 0.82 ms, max 1.29 ms after a cold first job of 27.4 ms; the in_frame control 0.
-      A frame or less on both routes: the rule's drop is the lead's to take. Evidence
-      `.artifacts/evidence/native_core/n5_3/20261129_commit_lag/`.
+  - Mode-texture commit box: dropped by the lead (29 Nov) on its measured lag, a frame or less on both routes (OpenGL 0,
+    Vulkan's job route exactly 1 record after the handover, 13 of 13; job median 0.82 ms; evidence
+    `.artifacts/evidence/native_core/n5_3/20261129_commit_lag/`). A one-record start of the wallpaper crossfade is immaterial.
+    Kept for the port's P proof, not this box: mip levels 0 to 4 against `glGenerateTextureMipmap` at even and odd wallpaper
+    sizes (QRhi's Vulkan blit differs on odd levels, D17 G), with the reflection inside rule (a) of D12 on the frames that read
+    them (lod 0.4 to 3.6, `esp.py:420`; 1.8 to 3.6, `sv.py:664`).
   - Shared with the earlier boxes (not repeated): the turned-card anchoring box (Extruded Spectrum only, fifth consumer, with its
     overflow rect in the proof); the record u32 that skips an entry (Extruded Bubble's box, for Sphere's three outtake overlay
     draws, which otherwise run every frame with every fragment discarded, `sv.py:537,1020-1032`: cost only, so if the lead drops
     that box Sphere pays and records it); the fragment and vertex `#define` variant rule (Extruded Bubble's and Neon Lake's); N3.6's
     warm-up for the variants. The wallpaper environment, the silhouette pass and the depth are N4.j's and N4.l's whole content:
-    N4.j is two mode textures plus the Python plumbing above and the commit box; N4.l's Extruded half is dead code
+    N4.j is two mode textures plus the Python plumbing above (its commit box dropped); N4.l's Extruded half is dead code
     (R-128) and its Sphere half is ordinary passes of one program (the depth clear above), not a shared primitive, so N4.l as
     written (one primitive for both) is not needed by either mode. Not needed here: the pass, target, stream and storage limits
     (every one within the ABI 29 values), per-attachment blending, anisotropy, half-float or 32-bit float textures, the exact-size
