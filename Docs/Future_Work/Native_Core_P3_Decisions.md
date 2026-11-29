@@ -805,6 +805,18 @@ by a forced device failure; translucent windows are settled (D7 point 8); a froz
 Vulkan on Display 1; and one load session after the operator's yes shows Vulkan no worse than OpenGL. OpenGL then
 stays selectable in Settings as the fallback.
 
+**The gate record (NF, 29 Nov 2026; the lead).** Item by item, at main 49b57cf55:
+
+| Gate item | State | Receipt or what is left |
+|---|---|---|
+| No Python OpenGL node in any Qt Quick surface of the process on Vulkan | Met for the product | Every Visualizer mode and the whole background family draw natively on Vulkan; the Studio, release media and `NativeFrameCapture` draw through the native route on both APIs (N5.8). Three capture tools (`studio_drag_profile`, `studio_shape_capture`, `waveform_studio_capture`) still draw on a GL offscreen surface in their own processes; they run on OpenGL only and move before the Python renderers are deleted (N5.8 residuals). |
+| Every port has both records | Met, one qualification | T and C pass on both APIs for every port (Sphere last, 29 Nov). Waveform Ribbon's layer-L declaration is held in `UNPROVEN_HERE` (the "Milestone reds of 29 Nov" side defect under N5.2h). |
+| The rehearsal across the lead's checklist, no Vulkan-only defect open | Partly | Exercised on Display 1 on Vulkan: start, wallpaper, all 28 transitions (step 4's hitch rows), material cards, each Visualizer at its port plus step 4's T and stills, a Studio session (N5.8), exit. Left: a Settings round trip, resize and DPI change, a real display sleep and wake (N5.7c leftovers), and the open Vulkan-only defect of the reveal gate not waiting for the first wallpaper frame (N5.7c). Waveform's 52.6 fps and Neon Lake's 63 fps on Vulkan are performance items for the load session, not defects. |
+| Start-up fallback proved by a forced device failure | Met | N2.7's controls (module that cannot load, device failure in the module, death before the first frame; `tests/test_quick_backend_owner.py`) and the 29 Nov start-up-only rule with its ERROR/CRITICAL logs (`bootstrap.py`, with a test). |
+| Translucent windows settled (D7 point 8) | Open | Needs two connected displays; until then the Studio's fallback (an opaque window with the system's rounded corners) stands ready. |
+| A frozen GitHub build runs on Vulkan on Display 1 | Open | After the backend setting lands (NF). |
+| One load session after the operator's yes, Vulkan no worse than OpenGL | Open | After the frozen build; reruns the pre-flip pack and reads the Vulkan path's CPU cost. |
+
 **As built (N2.7, 13 Nov 2026; Python only, on the module of 2bec597a).**
 - The owner is `rendering/quick/bootstrap.py`: `configure_quick_graphics` chooses once (the request, else
   `--graphics-backend=vulkan|opengl` from `core.diagnostics.experiment_flags`, else OpenGL) and every backend gets the

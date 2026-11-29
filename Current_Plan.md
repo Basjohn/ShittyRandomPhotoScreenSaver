@@ -968,7 +968,10 @@ removed.
 - [ ] The translucent-window question settled from N0.6 (the Studio's window: see-through if Vulkan can, else an
   opaque window with the system's rounded corners; the SMP build's window by D7 point 8's route, the artwork
   backdrop only where no route works).
-- [ ] The flip gate of D10, item by item, as a record in the decisions document; then the backend setting in
+- [ ] The rehearsal's gaps from D10's gate record (29 Nov), on Vulkan on Display 1: a Settings round trip, resize and DPI
+  change, a real display sleep and wake, and the reveal gate's open defect (both in the N5.7c leftovers).
+- [ ] The flip gate of D10, item by item, as a record in the decisions document (done 29 Nov; refresh it at the
+  load session); then the backend setting in
   Settings (Vulkan by default; OpenGL the fallback, with the automatic start on OpenGL and its stated reason).
   Where: Settings → Display, a "Graphics Backend" combo (Vulkan, OpenGL) on the existing `display.render_backend_mode`
   key (today repaired to `opengl`; the flip changes its default and admits `vulkan`), read once by the bootstrap
