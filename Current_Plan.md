@@ -1783,6 +1783,12 @@ the feature (D3D11 is not stated).
       snapshot, 0.5)`, and read `values["uFade"]` at `sv.py:955` (0.25, where one application gives 0.5); then a hidden render at
       scene fade 0.5 against an Extruded Spectrum frame at the same fade shows Sphere's alpha squared. Settle in Python (one term,
       with the fade-in curve judged on the activation reveal) before the port, since the native route would copy it.
+      - Found already fixed (N5.3 dispatch, 29 Nov): main fixed it as a846c8ce2 (R-246, 21 Nov), and
+        `test_visualizer_scene_fade_once` exists; this text predates that fix. Re-verified: the test passes, and its control
+        (the old line restored) fails at 0.25 against 0.5. A hidden pair at scene fade 0.5 gives Sphere's alpha 0.80 of
+        full, the squared control 0.54, and Extruded Spectrum 0.498. Sphere's figure is above 0.5 because each fragment is
+        faded over overlapping translucent shells. Evidence:
+        `.artifacts/evidence/visualizers/sphere/scene_fade/20261129_pair_n53/`.
   - **C++ boxes dispatch (lead, 29 Nov; Opus Medium, own worktree, ABI 49: N5.5 needed none).**
     Order: the Sphere double-fade suspicion above first (Python, settled before any port), then the three C++ boxes
     below. Stop at "ready for build". Audit at merge: Opus Medium, or High for the commit box if it changes job-completion
@@ -1809,6 +1815,16 @@ the feature (D3D11 is not stated).
     with the clears taken against Python's `glClear` frames (shadow on with and without Soft Shadow; the hero not occluded by
     shadow depth), the clear leaving colour and the other target alone, GPU time of the entry at 4K against the frag-depth
     pass. Negative controls: the clear left out (the hero loses the pixels the shadow's depth covers), the clear writing colour.
+    - Built, ready for build (N5.3 dispatch, 0447c6853, ABI 49; the entry, not the frag-depth pass): `DepthClearStep(name,
+      target)` (`{"name", "clear_depth": <target>}`, no pack); the target's next run begins on its depth-clearing render target
+      (`PreserveColorContents` alone), so no draw is added. Round `--rounds depth_clear` (`n53_core_check.py`): the clear, the
+      frag-depth wipe and the clear left out (control) at 1, 2, 4 samples, the frame and a second target's colour by quarters,
+      then each form's GPU time at 4K. Not run (no build). Sphere's frames against Python's `glClear` frames are the port's.
+    - Run on the ABI 49 module (534c42ff5, hidden): OpenGL passes (frames, control caught at 1, 2, 4x, cost in the slack);
+      Vulkan's frames and control pass but its validation caught Qt's defect B on the depth-clearing target (UNDEFINED
+      depth transition unordered after the last store), and its 2x cost was 0.0013 ms over the slack (rule kept). Fixed
+      in c7d9a3d5f (`primeDepthForClear`, an always-recorded ALL_COMMANDS barrier before that begin), ready for build;
+      the rerun of `--rounds depth_clear` per API decides both.
   - [ ] C++: the overlay composite at a declared fade. The composite step's fade is the card's `u_fade` only
     (`composite_overlay.frag:16,39`; `mc.h:147-155`). Needed: a composite option whose fade is a constant 1 (or a named member the
     record or settings fill), valid for the overlay and glow forms, leaving every existing program's frames unchanged. Proof, both
@@ -1816,25 +1832,24 @@ the feature (D3D11 is not stated).
     at 1, 0.5 and 0 (a content fade that does not reach the composite), and an existing overlay program (Oscilloscope or Neon
     Lake) hash-identical before and after. Negative control: the card's `u_fade` at the composite and the shader fade both applied
     (the half-fade frames leave the bound).
-  - [ ] C++: a mode texture's commit as something the record can read. The wallpaper crossfade starts when the new image is what the
-    slot draws (Python: at its first `textures` call, `env.py:260-271`); here the owner's edge precedes the texture's commit,
-    which is one record later in place on OpenGL and a job's completion on Vulkan (`mc.h:46-53`), and the state keeps only
-    counts (`TextureReport`, `mc.h:514-530`). Needed: each texture's committed generation as a core member of the pass block
-    (or an edge to the owner, as a lost texture is, `item_notifier.h`), so the worker's blend begins at the commit and the shader
-    never mixes toward a slot still holding an older image. Proof, both backends: a wallpaper change at a known record, the blend's
-    first frame and the weights across the change against `BackdropEnvironment.textures` frame for frame with the job route
-    forced slow (the in_frame control) and not; mip levels 0 to 4 read back against `glGenerateTextureMipmap` for even sizes
-    and for the odd sizes real wallpapers give (QRhi's Vulkan blit differs on odd levels, D17 G), the reflection inside rule (a)
-    of D12 on the frames that read them (lod 0.4 to 3.6, `esp.py:420`; 1.8 to 3.6, `sv.py:664`). Negative controls: the blend
-    started at the owner's edge (a few percent of a stale reflection in the first frames), the mips of the Vulkan blit on an odd
-    size without the bound. If the measured commit lag is a frame or less on both routes the lead may judge this immaterial and
-    drop the box; the evidence is the proof's first row.
+    - Built, ready for build (N5.3 dispatch, 6d927cd4f, ABI 49): `CompositeStep(fade="none")` (overlay and overlay_glow only)
+      packs the composite's `u_fade` as 1; round `post_stage_check.py --rounds declared_fade` (`n53_core_check.py`): declared,
+      plain and doubled (control) at 1, 2, 4 samples and fades 1, 0.5, 0, judged analytically. Not run (no build). The
+      before-and-after hash identity cannot be taken from one checkout (the loader refuses the ABI 48 module): the plain
+      program's analytic rule holds the existing form, and its hashes are recorded for a later rerun. Sphere's frames against
+      Python's are the port's.
+  - Mode-texture commit box: dropped by the lead (29 Nov) on its measured lag, a frame or less on both routes (OpenGL 0,
+    Vulkan's job route exactly 1 record after the handover, 13 of 13; job median 0.82 ms; evidence
+    `.artifacts/evidence/native_core/n5_3/20261129_commit_lag/`). A one-record start of the wallpaper crossfade is immaterial.
+    Kept for the port's P proof, not this box: mip levels 0 to 4 against `glGenerateTextureMipmap` at even and odd wallpaper
+    sizes (QRhi's Vulkan blit differs on odd levels, D17 G), with the reflection inside rule (a) of D12 on the frames that read
+    them (lod 0.4 to 3.6, `esp.py:420`; 1.8 to 3.6, `sv.py:664`).
   - Shared with the earlier boxes (not repeated): the turned-card anchoring box (Extruded Spectrum only, fifth consumer, with its
     overflow rect in the proof); the record u32 that skips an entry (Extruded Bubble's box, for Sphere's three outtake overlay
     draws, which otherwise run every frame with every fragment discarded, `sv.py:537,1020-1032`: cost only, so if the lead drops
     that box Sphere pays and records it); the fragment and vertex `#define` variant rule (Extruded Bubble's and Neon Lake's); N3.6's
     warm-up for the variants. The wallpaper environment, the silhouette pass and the depth are N4.j's and N4.l's whole content:
-    N4.j is two mode textures plus the Python plumbing above and the commit box; N4.l's Extruded half is dead code
+    N4.j is two mode textures plus the Python plumbing above (its commit box dropped); N4.l's Extruded half is dead code
     (R-128) and its Sphere half is ordinary passes of one program (the depth clear above), not a shared primitive, so N4.l as
     written (one primitive for both) is not needed by either mode. Not needed here: the pass, target, stream and storage limits
     (every one within the ABI 29 values), per-attachment blending, anisotropy, half-float or 32-bit float textures, the exact-size

@@ -563,6 +563,20 @@ class PrefilterStep:
         return {"name": self.name, "prefilter": self.cube}
 
 
+@dataclass(frozen=True)
+class DepthClearStep:
+    """ABI 49 (N5.3): the scene target ``target``'s depth cleared to the far value (every sample, the whole texture)
+    with its colour kept, as Python's ``glClear(GL_DEPTH_BUFFER_BIT)`` between layers (Sphere's silhouette masks). It
+    follows a pass that drew into the target and precedes a draw pass on it; never a cube or transparency target, never
+    ``when``. No pack."""
+
+    name: str
+    target: str
+
+    def declaration(self) -> dict:
+        return {"name": self.name, "clear_depth": self.target}
+
+
 #: N3.3 (D16): a compute binding's access and resource kinds, a storage image's formats and dimensions.
 STORAGE_ACCESS = ("read", "write", "read_write")
 #: A compute entry's named triggers (any other trigger is a record u32 field's name). ABI 37 (N4.i): ``"draw"``,
@@ -798,7 +812,10 @@ class CompositeStep:
     (``"<target>.<attachment>"``, its red the rays' light, covering the allocation like the glow), read at the glow's
     uv, times the block's ``u_shaft_colour`` (vec3, a setting or record field by the one rule) and the scene's
     coverage, added into the glow before the discard, tone map and dither test (``target.py`` ``_with_shafts``); with
-    it ``glow`` may be None: the shafts alone (Python's composite where Glow is 0)."""
+    it ``glow`` may be None: the shafts alone (Python's composite where Glow is 0). ABI 49 (N5.3): ``fade="none"``
+    (overlay and overlay_glow only, the forms that apply the fade) draws the composite at a constant ``u_fade`` of 1,
+    for a program whose own passes already carry the content fade (Sphere's per-fragment fade over its translucent
+    shells); without it the composite applies the content fade as before."""
 
     name: str
     form: str
@@ -807,6 +824,7 @@ class CompositeStep:
     scene_frame: str | None = None
     scene_rows: str | None = None
     shafts: str | None = None
+    fade: str | None = None
 
     def __post_init__(self) -> None:
         if self.form not in COMPOSITE_FORMS:
@@ -821,6 +839,8 @@ class CompositeStep:
             raise ValueError(f"unknown scene frame {self.scene_frame!r} (\"window\", \"oriented\", or none)")
         if self.scene_rows not in (None, "up") or (self.scene_rows is not None and self.form != "overlay_glow"):
             raise ValueError("scene_rows is \"up\" (an overlay_glow composite's scene in OpenGL's rows) or none")
+        if self.fade not in (None, "none") or (self.fade is not None and self.form not in ("overlay", "overlay_glow")):
+            raise ValueError("fade is \"none\" (an overlay or overlay_glow composite drawn at u_fade 1) or None")
 
     def declaration(self) -> dict:
         entry: dict[str, Any] = {"name": self.name, "composite": self.form, "scene": self.scene}
@@ -832,6 +852,8 @@ class CompositeStep:
             entry["scene_rows"] = self.scene_rows
         if self.shafts is not None:
             entry["shafts"] = self.shafts
+        if self.fade is not None:
+            entry["fade"] = self.fade
         return entry
 
 
@@ -881,7 +903,8 @@ class EnvironmentStep:
         return {"name": self.name, "environment": self.source, "size": [int(self.size[0]), int(self.size[1])]}
 
 
-_STEPS = (CapturePass, TransparencyResolve, BloomStep, CompositeStep, DefocusStep, EnvironmentStep, PrefilterStep)
+_STEPS = (CapturePass, TransparencyResolve, BloomStep, CompositeStep, DefocusStep, EnvironmentStep, PrefilterStep,
+          DepthClearStep)
 
 
 def program_json(passes: Sequence[Any], targets: Sequence[ModeTarget | TransparencyTarget] = (),

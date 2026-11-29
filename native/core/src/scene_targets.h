@@ -170,6 +170,9 @@ struct TargetDeclaration
     // ABI 42 (N5.6): a cube target (the header): an explicit square size, one RGBA16F attachment, single-sampled, its
     // allocation exact; its levels are the full chain of its side (mipChainLevels), made by its prefilter step.
     bool cube = false;
+    // ABI 49 (N5.3): derived: a depth-clear entry clears this target's depth between runs ({"name", "clear_depth":
+    // <target>}), so its objects hold a depth-clearing render target beside the render target (Target's).
+    bool depthClear = false;
 
     bool surfaceSized() const { return size.isEmpty(); }
     bool transparency() const { return !transparencyOf.isEmpty(); }
@@ -334,6 +337,13 @@ public:
         RhiOwned<QRhiRenderPassDescriptor> clearingRenderPass;
         RhiOwned<QRhiTextureRenderTarget> clearingTarget;
         QColor clearingColour;                // the colour a pass begun on clearingTarget clears to
+        // ABI 49 (N5.3), both backends, a target a depth-clear entry clears (decl.depthClear): renderTarget's
+        // attachments with PreserveColorContents alone, so a pass begun on it loads every colour attachment and clears
+        // the depth (every sample, the whole texture) to 1: Vulkan's depth load op CLEAR, OpenGL's glClear of the
+        // depth. Its own descriptor (from itself), compatible with renderPass's (the load op is the only difference),
+        // so the passes' pipelines draw into it. Null for every other target.
+        RhiOwned<QRhiRenderPassDescriptor> depthClearRenderPass;
+        RhiOwned<QRhiTextureRenderTarget> depthClearTarget;
         // The nearest resolves' render targets (slot: a colour attachment, or kNearestDepthSlot).
         RhiOwned<QRhiRenderPassDescriptor> nearestRenderPass[kNearestSlots];
         RhiOwned<QRhiTextureRenderTarget> nearestTarget[kNearestSlots];

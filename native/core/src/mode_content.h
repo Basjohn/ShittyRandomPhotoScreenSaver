@@ -456,13 +456,21 @@ struct ModePass
     // (cube_prefilter.h), its `target` the cube.
     int face = -1;
     bool prefilter = false;
+    // ABI 49 (N5.3): a depth-clear entry ({"name", "clear_depth": <target>}, an empty pack) clears its target's depth to
+    // the far value (every sample, the whole texture) with colour kept: the next run on the target (the draw pass the
+    // parse requires right after it) begins on the target's depth-clearing render target. Its `target` the target.
+    bool depthClear = false;
+    // ABI 49 (N5.3): an overlay or overlay_glow composite's "fade": "none": its u_fade is a constant 1 (the program's
+    // own passes carry the content fade, so the composite does not apply it again).
+    bool compositeFadeNone = false;
 
     bool ownVertex() const { return vertex.isValid(); }
     bool batched() const { return !batches.isEmpty(); }
     // A bloom, defocus or (N5.2c) environment step: recorded outside the runs of passes, with render passes of its own.
     bool stepOfItsOwn() const
     {
-        return stage == StageKind::Bloom || stage == StageKind::Defocus || stage == StageKind::Environment
+        return depthClear                     // ABI 49: no render pass of its own; it marks the next run's begin
+            || stage == StageKind::Bloom || stage == StageKind::Defocus || stage == StageKind::Environment
             || prefilter;                     // ABI 42
     }
 };

@@ -230,7 +230,8 @@ bool TargetDeclaration::sameLayout(const TargetDeclaration &o) const
         || surfaceSized() != o.surfaceSized()
         || transparencyOf != o.transparencyOf || owner != o.owner || borrow != o.borrow || mips != o.mips // N3.4
         || exact != o.exact || selfMips != o.selfMips // ABI 33
-        || cube != o.cube)                    // ABI 42
+        || cube != o.cube                     // ABI 42
+        || depthClear != o.depthClear)        // ABI 49
         return false;
     for (qsizetype i = 0; i < colour.size(); ++i) {
         const TargetAttachment &a = colour.at(i);
@@ -293,6 +294,7 @@ QJsonObject TargetDeclaration::toJson() const
     o.insert(QStringLiteral("self_mips"), selfMips);                                   // ABI 33
     o.insert(QStringLiteral("allocation"), exact ? QStringLiteral("exact") : QStringLiteral("bucket"));
     o.insert(QStringLiteral("cube"), cube);                                            // ABI 42
+    o.insert(QStringLiteral("depth_clear"), depthClear);                               // ABI 49
     return o;
 }
 
@@ -936,6 +938,8 @@ void SceneTargets::releaseTarget(Target &t)
     }
     t.clearingTarget.reset();                 // N5.2h: names the same textures as renderTarget
     t.clearingRenderPass.reset();
+    t.depthClearTarget.reset();               // ABI 49: likewise
+    t.depthClearRenderPass.reset();
     t.renderTarget.reset();
     t.renderPass.reset();
     t.depthNearest.reset();
@@ -1233,6 +1237,8 @@ bool SceneTargets::step(Target &t, int index, QString *error)
                 flags |= QRhiTextureRenderTarget::PreserveDepthStencilContents;
             t.clearingTarget.reset();         // N5.2h: before the objects it names go
             t.clearingRenderPass.reset();
+            t.depthClearTarget.reset();       // ABI 49: likewise
+            t.depthClearRenderPass.reset();
             t.renderTarget.reset(rhi->newTextureRenderTarget(description, flags));
             t.renderTarget->setName(label);
             t.renderPass.reset(t.renderTarget->newCompatibleRenderPassDescriptor());
@@ -1247,6 +1253,15 @@ bool SceneTargets::step(Target &t, int index, QString *error)
                 t.clearingTarget->setRenderPassDescriptor(t.clearingRenderPass.get());
                 t.clearingColour = passColour;
             }
+            // ABI 49 (N5.3): a depth-cleared target's colour kept and its depth cleared at the pass's begin (both
+            // backends; the target struct's note).
+            if (t.decl.depthClear && t.depthTexture() && !t.decl.cube && !t.decl.transparency()) {
+                t.depthClearTarget.reset(rhi->newTextureRenderTarget(description,
+                                                                     QRhiTextureRenderTarget::PreserveColorContents));
+                t.depthClearTarget->setName(label + QByteArrayLiteral(" depth clearing"));
+                t.depthClearRenderPass.reset(t.depthClearTarget->newCompatibleRenderPassDescriptor());
+                t.depthClearTarget->setRenderPassDescriptor(t.depthClearRenderPass.get());
+            }
             ++m_layoutGeneration;
         }
         m_objectGeneration += 1;
@@ -1260,6 +1275,12 @@ bool SceneTargets::step(Target &t, int index, QString *error)
         if (t.clearingTarget && !t.clearingTarget->create()) {
             t.clearingTarget.reset();
             t.clearingRenderPass.reset();
+        }
+        // ABI 49: re-created with renderTarget; a failure is the target's (its depth clears would be lost otherwise).
+        if (t.depthClearTarget && !t.depthClearTarget->create()) {
+            *error = QStringLiteral("target '%1': its depth-clearing render target could not be created at %2 x %3")
+                         .arg(QString::fromLatin1(t.decl.name)).arg(t.allocation.width()).arg(t.allocation.height());
+            return false;
         }
         if (t.decl.cube) {
             // ABI 42 (N4.d, the lead's decision: six passes, one render target per face): faces 1..5 of level 0, each
