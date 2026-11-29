@@ -155,8 +155,11 @@ class StillsDriver:
         grab = slot["grab"]
         if grab is not None and grab in self._grabs:
             self._grabs.remove(grab)
+        delivered = time.perf_counter_ns()
+        # ``*_ns`` on the frame trace's clock (``perf_counter_ns``): a reader cuts the grabbed frames out of the trace.
         record = {"at": at, "k": k, "grabbed_at": self._now(), "saved": False,
-                  "grab_ms": round((time.perf_counter_ns() - begin) / 1e6, 2),
+                  "requested_ns": begin, "delivered_ns": delivered,
+                  "grab_ms": round((delivered - begin) / 1e6, 2),
                   "render_thread_ms": (None if getattr(grab, "render_thread_ms", None) is None
                                        else round(grab.render_thread_ms, 2))}
         self.stills.append(record)

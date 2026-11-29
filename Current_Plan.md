@@ -842,6 +842,11 @@ the feature (D3D11 is not stated).
     1365 MHz (the render-thread 4K read-back's cost, 271-369 ms a grab against 28-71 ms on OpenGL); Extruded Spectrum
     and Sphere keep 89 fps. A tool cost, not the product's: judge Neon Lake's Vulkan timing only from runs without
     stills. Evidence `visualizers/shockwave_grid/step4_d1/20261129_stills_vulkan_main`.
+    Built (29 Nov): the cause was the stills' PNG encodes (2.7 s a 4K still, serial, GIL released) on the writer
+    thread during the run, not the read-back (0.07-4.9 ms of render thread); `_FrameWriter` now holds frames and
+    encodes them in the exit drain. Vulkan, Display 1, 25 s: before 84.1 fps without stills, 61.6 with; after 87.3
+    without, 86.9 with (swap gap 11.01/16.41 against 11.04/16.42 ms; outside the grabbed frames 11.01/16.43 against
+    11.03/16.40), grabs 25-39 ms. Evidence `visualizers/shockwave_grid/stills_cost/20261129_after2_{stills,nostills}`.
   - [ ] Name the cause of the fade frames (max 54 levels in the 29 Nov isolation, skyline off on both sides); fix at
     the owner only if it is a structural class (flicker, missing or extra geometry).
   - [ ] F2, the lead's A/B of the Python GL basin cost (`c06a2ff2c^1` against `c06a2ff2c`), once no agent holds the

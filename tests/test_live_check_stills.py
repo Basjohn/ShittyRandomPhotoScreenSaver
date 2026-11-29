@@ -133,6 +133,8 @@ def test_a_read_back_waits_for_nothing_and_is_kept_until_it_arrives(tmp_path):
     grabber.deliver()
     assert driver._grabs == [] and [s["saved"] for s in driver.stills] == [True, True, True]
     assert [s["render_thread_ms"] for s in driver.stills] == [0.5, 0.5, 0.5]     # the grab's own render-thread time
+    # On the frame trace's clock, so the grabbed frames can be cut out of the run's timing.
+    assert all(0 < s["requested_ns"] <= s["delivered_ns"] for s in driver.stills)
 
 
 def test_the_live_saver_reads_back_through_d1_runs_render_thread_grab_and_its_writer(tmp_path):
