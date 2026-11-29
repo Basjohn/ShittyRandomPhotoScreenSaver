@@ -55,6 +55,36 @@ struct ContentStatus
     qint64 failures = 0;    // build failures
     qint64 refusedRun = 0;  // frames refused since the last drawn one
     bool failing = false;   // a build failed and nothing has recorded since
+    // ABI 53 (step 6, N3.6 Lifetime and the 3D swap fade): the drawn edge, as two numbers. `binds` counts the streams
+    // bound so far (bind), `drawnBind` is the bind whose frame the last drawn record drew (0: none yet): the current
+    // stream's first frame is drawn when they are equal, the completion edge the route's prepared reveal waits for
+    // (its card's fade starts on the first drawn frame, never at the swap).
+    qint64 binds = 0;
+    qint64 drawnBind = 0;
+    // ABI 53: the build's warm-up (WarmUnit, post_stages.h): units run so far and still held by the current build,
+    // and the pipeline creates' cost on the render thread: count, total, the longest, and how many took under
+    // kFastPipelineCreateNs (served by a pipeline cache: Qt's, saved with the window, or the driver's own).
+    qint64 warmDone = 0;
+    qint64 warmPending = 0;
+    qint64 pipelinesCreated = 0;
+    qint64 createNs = 0;
+    qint64 maxCreateNs = 0;
+    qint64 fastCreates = 0;
+};
+
+// ABI 53: a pipeline create under this is counted as served from a cache (a cold compile of this program set takes
+// tens to hundreds of milliseconds; a cache's hit well under one).
+constexpr qint64 kFastPipelineCreateNs = 2000000;
+
+// ABI 53: the warm-up's counters a content notes on its source (render thread) when a unit ran or a build queued some.
+struct WarmCounts
+{
+    qint64 done = 0;
+    qint64 pending = 0;
+    qint64 created = 0;
+    qint64 createNs = 0;
+    qint64 maxCreateNs = 0;
+    qint64 fast = 0;
 };
 
 class StreamSource
@@ -94,6 +124,7 @@ public:
     void noteRecorded(bool drawn, const QString &reason, const QJsonObject &facts);
     void noteRefused(const QString &reason);
     void noteFailure(const QString &reason, qint64 failures);
+    void noteWarm(const WarmCounts &counts); // ABI 53: only when a unit ran or a build queued units, never at rest
 
     QJsonObject stateJson() const;
     ContentStatus status() const;           // any thread
@@ -137,6 +168,8 @@ private:
     bool m_reportedFrame = false;
     qint64 m_records = 0;
     qint64 m_draws = 0;
+    qint64 m_drawnBind = 0;                 // ABI 53: the bind whose frame the last drawn record drew
+    WarmCounts m_warm;                      // ABI 53
     qint64 m_refusedFrames = 0;
     bool m_refusing = false;
     qint64 m_refusedRun = 0;                // refused since the last drawn frame (M5)

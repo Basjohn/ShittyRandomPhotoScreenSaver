@@ -51,9 +51,22 @@
 #include <rhi/qrhi.h>
 #include <rhi/qshader.h>
 
+#include <functional>
 #include <memory>
 
 namespace srpss_core {
+
+// ABI 53 (step 6, N3.6 Lifetime): one pipeline's create held as a warm-up unit. A build configures every pipeline and
+// queues its create here; the content runs the units at its later records, which draw nothing while any remain
+// (ModeContent::warmStep; Native_Core_P3_Decisions point 5: never inside a frame that draws), so a program's first
+// record no longer compiles them all at once on the render thread (Waveform's first activation held it 3.9 s, the
+// operator's run of 28 Nov 23:40). `what` names the pipeline in the build failure's reason.
+struct WarmUnit
+{
+    std::function<bool()> create;
+    QString what;
+};
+using WarmUnits = QList<WarmUnit>;
 
 constexpr int kBloomLevels = 4;            // post.py BLOOM_LEVELS
 constexpr int kMaxBloomStages = 2;
@@ -263,8 +276,16 @@ public:
 
     // Build: every chain's pipelines and bindings (`vs` the core's triangle, `layout` its vertex input with vUv), and
     // each defocus step's over the onto target's render pass (the clip's over its own). False with the reason.
+    // ABI 53: with `warm`, each pipeline is configured and its create queued there (run by the content's warm-up, the
+    // harness's fail_build ordinal kept: warmFailureNote names it); without, created here.
     bool build(QRhi *rhi, const SceneTargets &targets, const QShader &vs, const QRhiVertexInputLayout &layout,
-               QRhiBuffer *arena, quint32 conventionsBytes, quint32 defocusBlockBytes, QString *reason, int *objects);
+               QRhiBuffer *arena, quint32 conventionsBytes, quint32 defocusBlockBytes, QString *reason, int *objects,
+               WarmUnits *warm = nullptr);
+    // ABI 53: the harness fault's note for a queued create that failed (empty unless fail_build injected it).
+    QString warmFailureNote() const;
+    // ABI 53: a new number whenever a stage's pipelines were released (a sync that made a stage again, a release): the
+    // content's queued creates of an earlier number name objects that went, and its build is made again instead.
+    quint64 pipelineReleases() const { return m_pipelineReleases; }
     // The bindings made again over the textures' current objects (a resize); false: build again.
     bool rebind(const SceneTargets &targets);
     void releasePipelines();
@@ -388,6 +409,19 @@ private:
         }
         return resource->create();
     }
+    // ABI 53: a pipeline's create now (no `warm`), or queued on `warm` as one warm-up unit (the same fault ordinal,
+    // counted as a build's failure whatever rebind ran between).
+    template<typename Pipeline> bool createOrQueue(Pipeline *pipeline, WarmUnits *warm, const QByteArray &what)
+    {
+        if (!warm)
+            return createBuildResource(pipeline);
+        warm->push_back({ [this, pipeline] {
+                              m_rebinding = false;
+                              return createBuildResource(pipeline);
+                          },
+                          QStringLiteral("%1: its pipeline could not be created").arg(QString::fromLatin1(what)) });
+        return true;
+    }
     // The harness's allocation fault (fail_allocation): one count across a record's sync and syncEnvironments (each
     // create or bind attempt an ordinal; the snapshot taken and the count reset at sync). False: the injected failure.
     bool allocationAllowed()
@@ -437,6 +471,7 @@ private:
     int m_buildAttempt = 0;
     bool m_buildInjected = false;
     bool m_rebinding = false;
+    quint64 m_pipelineReleases = 0;   // ABI 53 (pipelineReleases)
     quint64 m_objectGeneration = 1;
 };
 

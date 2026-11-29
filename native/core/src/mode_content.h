@@ -638,6 +638,7 @@ struct TextureReport
     qint64 builds = 0;           // ABI 48 (N5.5): the content's successful builds (pipelines made); a rebind is not one
     qint64 stillKept = 0;        // N5.7a: a still's records that kept the target (what it draws had not changed)
     qint64 waitingKept = 0;      // records that kept the target's frame while the content waited for textures or meshes
+    qint64 warmingKept = 0;      // ABI 53: records that kept the target's frame while the build's pipelines warmed
     // ABI 43 (N5.2g): field recipes handed to jobs, their outputs committed from a job, recipes recorded in the frame
     // (OpenGL, no service, a failed job, the deadline), jobs given way to the in-frame form at their deadline, and
     // recipes the frame could not record (each named lost with its reason).
@@ -911,6 +912,16 @@ private:
     };
 
     bool ensure(QRhi *rhi, ColorTarget &target, bool withPasses, QString *error);
+    // ABI 53 (step 6, N3.6 Lifetime): the build's queued pipeline creates (WarmUnit), run at the records after it: at
+    // least one a record, more while the record's units stay under kWarmRecordBudgetNs (a cache's hits), so a cold
+    // compile runs one a record and a warm cache's program draws within a frame or two. A record that ran a unit draws
+    // nothing (Native_Core_P3_Decisions point 5: never inside a frame that draws): it keeps the target's frame, as a
+    // waiting content does, or clears it when it holds none. A unit that fails is the build's failure (released and
+    // latched as one). The harness's target readback finishes them in its record, which then draws. Stale: a stage's
+    // pipelines went under the queue (PostStages::pipelineReleases), the build released for the record to make again.
+    enum class Warm { Idle, Ran, Failed, Stale };
+    Warm warmStep(QRhi *rhi, const ColorTarget &target, bool all, QString *error);
+    void noteWarm();
     // The passes' bindings over current objects, the pipelines kept; false: build everything again. A mesh-only edge
     // retargets only compute SRBs that read meshes; graphics binds its current vertex buffers per draw.
     bool rebindResources(bool meshesOnly);
@@ -1063,6 +1074,10 @@ private:
     QSize m_drawnSize;
     QByteArray m_stillSignature;             // N5.7a: what the still last drew (empty: nothing of a still's)
     bool m_keptTarget = false;               // the last record kept the target (a still's unchanged frame)
+    WarmUnits m_warmUnits;                   // ABI 53: the current build's pipeline creates (render thread)
+    qsizetype m_warmNext = 0;                // the next one to run
+    quint64 m_warmPostReleases = 0;          // the stages' pipelineReleases when they were queued
+    WarmCounts m_warm;                       // ABI 53: the content's totals, noted on the source when they move
     bool m_cardQuad = false;                 // ABI 32: this record's vertices hold the card's own quad (cardQuad)
     SceneTargets m_targets;                  // N3.1 (D14 choice B: the content owns its targets)
     ModeMeshes m_meshes;                     // N3.2 (D15 choice A: the content owns its meshes)

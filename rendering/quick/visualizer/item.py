@@ -317,17 +317,28 @@ class VisualizerRenderItem(QQuickItem):
         return self._retirement.render_host_lifecycle_snapshot()
 
     def renderer_prepared(self, mode_id: str, activation_id: int) -> bool:
-        """GUI thread: whether the render thread has prepared this activation's renderer. The native route has no
-        Python preparation units: its renderer is the core's, built at its first draw."""
+        """GUI thread: whether the render thread has prepared this activation's renderer. On the native route it is the
+        core's drawn edge for the bound activation (step 6: a frame drawn with every pipeline of its build made); an
+        activation the route has not bound (a prewarm: nothing native is made ahead) reports prepared, as before."""
         if self._native_route is not None and self._native_drawn():
-            return True
+            identity = self._native_activation(mode_id, activation_id)
+            return True if identity is None else self._native_route.renderer_prepared(identity)
         return self._retirement.renderer_prepared(mode_id, activation_id)
 
     def renderer_preparation_progress(self, mode_id: str, activation_id: int) -> int:
-        """GUI thread: how many preparation units the render thread has completed for this activation."""
+        """GUI thread: how many preparation units the render thread has completed for this activation (the native
+        core's warm units for the bound one)."""
         if self._native_route is not None and self._native_drawn():
-            return 0
+            identity = self._native_activation(mode_id, activation_id)
+            return 0 if identity is None else self._native_route.renderer_preparation_progress(identity)
         return self._retirement.renderer_preparation_progress(mode_id, activation_id)
+
+    def _native_activation(self, mode_id: str, activation_id: int) -> VisualizerRenderIdentity | None:
+        """The item's render identity when it is (mode_id, activation_id): what the native route binds and draws."""
+        identity = self._identity
+        if identity is None or str(identity.mode_id) != str(mode_id) or int(identity.activation_id) != int(activation_id):
+            return None
+        return identity
 
     @property
     def render_identity(self) -> VisualizerRenderIdentity | None:

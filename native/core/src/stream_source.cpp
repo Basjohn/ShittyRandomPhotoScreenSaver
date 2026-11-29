@@ -230,6 +230,8 @@ void StreamSource::noteRecorded(bool drawn, const QString &reason, const QJsonOb
         ++m_draws;
         m_refusing = false; // a run of refusals ends with a drawn frame
         m_refusedRun = 0;
+        if (m_hasFrame)
+            m_drawnBind = m_frameBind; // ABI 53: the drawn edge (this render thread wrote both at the accept)
     }
     m_lastReason = reason;
     m_lastFacts = facts;
@@ -260,14 +262,31 @@ void StreamSource::noteFailure(const QString &reason, qint64 failures)
     m_lastFacts = facts;
 }
 
-ContentStatus StreamSource::status() const
+void StreamSource::noteWarm(const WarmCounts &counts)
 {
     QMutexLocker lock(&m_reportMutex);
+    m_warm = counts;
+}
+
+ContentStatus StreamSource::status() const
+{
     ContentStatus s;
+    {
+        QMutexLocker lock(&m_mutex);        // stateJson's order: the stream's lock, then the report's
+        s.binds = m_binds;
+    }
+    QMutexLocker lock(&m_reportMutex);
     s.draws = m_draws;
     s.failures = m_contentFailures;
     s.refusedRun = m_refusedRun;
     s.failing = m_failing;
+    s.drawnBind = m_drawnBind;              // ABI 53
+    s.warmDone = m_warm.done;
+    s.warmPending = m_warm.pending;
+    s.pipelinesCreated = m_warm.created;
+    s.createNs = m_warm.createNs;
+    s.maxCreateNs = m_warm.maxCreateNs;
+    s.fastCreates = m_warm.fast;
     return s;
 }
 
@@ -309,6 +328,16 @@ QJsonObject StreamSource::stateJson() const
     o.insert(QStringLiteral("last_read"), m_lastResult);
     o.insert(QStringLiteral("records"), double(m_records));
     o.insert(QStringLiteral("draws"), double(m_draws));
+    o.insert(QStringLiteral("drawn_bind"), double(m_drawnBind)); // ABI 53: the drawn edge
+    QJsonObject warm;                       // ABI 53: the build's warm-up units and pipeline creates
+    warm.insert(QStringLiteral("units_done"), double(m_warm.done));
+    warm.insert(QStringLiteral("units_pending"), double(m_warm.pending));
+    warm.insert(QStringLiteral("pipelines_created"), double(m_warm.created));
+    warm.insert(QStringLiteral("create_ms"), double(m_warm.createNs) / 1e6);
+    warm.insert(QStringLiteral("max_create_ms"), double(m_warm.maxCreateNs) / 1e6);
+    warm.insert(QStringLiteral("fast_creates"), double(m_warm.fast));
+    warm.insert(QStringLiteral("fast_create_ms"), double(kFastPipelineCreateNs) / 1e6);
+    o.insert(QStringLiteral("warm"), warm);
     o.insert(QStringLiteral("refused_frames"), double(m_refusedFrames));
     o.insert(QStringLiteral("last_refusal"), m_lastRefusal);
     o.insert(QStringLiteral("content_failures"), double(m_contentFailures));

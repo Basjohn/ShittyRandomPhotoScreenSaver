@@ -339,4 +339,12 @@
 // program. Waveform and Extruded Bubble draw so (rendering/gl_programs/conventions.py srpssTargetClip, their own
 // passes' shader packs). Not backward compatible for a program declaring "scene_rows" (refused as an unknown key);
 // every other program's frames are unchanged.
-#define SRPSS_NATIVE_CORE_ABI 51
+// 53 (Order step 6, the 3D swap fade and N3.6 Lifetime): a mode's build no longer creates its pipelines at once. Each
+// pipeline's create is a warm unit, run at the records after the build (one or more a record, within 2 ms), and the
+// content draws nothing until the last one ran (it keeps its held frame, or clears its target); a harness readback
+// runs every unit at once. composite_content_status carries eight more values after the first four: binds, the bind
+// whose frame the last drawn record drew (the drawn edge: the fade of a prepared reveal starts at it), the warm units
+// done and pending, the pipelines created, their total and longest create time (ns) and the creates under 2 ms (the
+// cache-hit proxy). state_json carries "drawn_bind" and "warm". Backward compatible for every program; a caller of
+// composite_content_status reads a longer tuple.
+#define SRPSS_NATIVE_CORE_ABI 53

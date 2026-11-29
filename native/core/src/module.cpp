@@ -1918,8 +1918,11 @@ PyObject *composite_content_status(PyObject *, PyObject *args)
     if (!source)
         Py_RETURN_NONE;
     const srpss_core::ContentStatus s = source->status();
-    return Py_BuildValue("(LLLO)", (long long)s.draws, (long long)s.failures, (long long)s.refusedRun,
-                         s.failing ? Py_True : Py_False);
+    // ABI 53: the drawn edge (binds, the drawn frame's bind) and the warm-up's counters follow the first four.
+    return Py_BuildValue("(LLLOLLLLLLLL)", (long long)s.draws, (long long)s.failures, (long long)s.refusedRun,
+                         s.failing ? Py_True : Py_False, (long long)s.binds, (long long)s.drawnBind,
+                         (long long)s.warmDone, (long long)s.warmPending, (long long)s.pipelinesCreated,
+                         (long long)s.createNs, (long long)s.maxCreateNs, (long long)s.fastCreates);
 }
 
 PyObject *composite_mode_unbind(PyObject *, PyObject *args)

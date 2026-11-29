@@ -854,6 +854,29 @@ class NativeVisualizerRoute:
             revision=int(getattr(self._snapshot, "logical_revision", 0) or 0),
             logical_timestamp=float(getattr(logical, "logical_timestamp", 0.0) or 0.0))
 
+    def renderer_prepared(self, identity: Any) -> bool:
+        """GUI thread, the prepared reveal's edge (step 6, the 3D swap fade): whether the core has drawn a frame of
+        ``identity``'s stream, its build's pipelines all made (ABI 53: a record that still makes one draws nothing). The
+        owner reads it at its presents while it holds the target's fade at zero, so the fade starts on the first drawn
+        frame, never at the swap. False while another identity (or none) is bound; True once the content fails (the
+        route fades its card itself) or reports nothing."""
+        content = self._content
+        if self.closed or content is None or identity != self._identity:
+            return False
+        status = content.composite.content_status()
+        if status is None or status.failing:
+            return True
+        return status.binds > 0 and status.drawn_bind == status.binds
+
+    def renderer_preparation_progress(self, identity: Any) -> int:
+        """The warm units the bound content has run (ABI 53): the prepared reveal's bound runs from the last one, so a
+        warm-up that keeps going is never cut short by the deadline. 0 while ``identity`` is not the bound one."""
+        content = self._content
+        if self.closed or content is None or identity != self._identity:
+            return 0
+        status = content.composite.content_status()
+        return 0 if status is None else int(status.warm_done)
+
     def prepare(self) -> None:
         """At attach (long before an activation): each kind's native item made and its synchronisation asked for, so it
         has read its window's framebuffer by the first activation of any native mode (round 2, L1: only its own
