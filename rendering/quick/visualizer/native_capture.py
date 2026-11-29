@@ -12,6 +12,7 @@ wait); ``capture`` runs the steps to the end and may wait for the core's jobs (a
 from __future__ import annotations
 
 import time
+import weakref
 from typing import Any, Callable, NamedTuple
 
 from core.logging.logger import get_logger
@@ -66,6 +67,38 @@ class _Resident(NamedTuple):
 
 _resident: _Resident | None = None
 _windows: dict[int, Any] = {}
+#: The live captures: their scenes are dropped before any close of the host (never destroyed in a dead window).
+_captures: "weakref.WeakSet[NativeFrameCapture]" = weakref.WeakSet()
+
+
+def product_capture_extent() -> tuple[int, int]:
+    """The largest frame, in device pixels, the Studio asks a capture for: its copied frame is its viewport at the
+    window's ratio, so never more than the biggest screen at that screen's ratio (a preview tile is far smaller).
+    The product's host is made once at this size and never rebuilt (``bootstrap.native_hidden_host``, facts J1)."""
+    import math
+
+    from PySide6.QtGui import QGuiApplication
+
+    width = height = 1
+    for screen in QGuiApplication.screens():
+        geometry, ratio = screen.geometry(), float(screen.devicePixelRatio())
+        width = max(width, math.ceil(geometry.width() * ratio))
+        height = max(height, math.ceil(geometry.height() * ratio))
+    return width, height
+
+
+def _close_host() -> None:
+    """A tool's close of the kept host: every live capture's scene is dropped first (its composites destroyed while
+    the window lives, their nodes released by one more frame), then the host closed."""
+    from rendering.quick import bootstrap
+
+    held = bootstrap._owner.hidden_host
+    for capture in list(_captures):
+        capture._drop_scene()
+    if held is not None and not held.closed:
+        held.frames(1)
+    _forget_windows()
+    bootstrap.close_native_hidden_host()
 
 
 def claim_hidden_host(owner: Any, width: int, height: int, *, dpr: float = 1.0) -> Any:
@@ -79,11 +112,25 @@ def claim_hidden_host(owner: Any, width: int, height: int, *, dpr: float = 1.0) 
     try:
         host = bootstrap.native_hidden_host(int(width), int(height), dpr=float(dpr))
     except ValueError:
-        _forget_windows()
-        bootstrap.close_native_hidden_host()
+        _close_host()
         host = bootstrap.native_hidden_host(int(width), int(height), dpr=float(dpr))
     _resident = _Resident(owner, host, float(dpr))
     return host
+
+
+def reserve_hidden_host(width: int, height: int) -> Any:
+    """A tool's host of at least ``width`` x ``height`` device pixels before its captures (closed and made again when
+    the kept one is smaller: a tool's choice, never the product's)."""
+    from rendering.quick import bootstrap
+
+    if _resident is not None:
+        raise RuntimeError("the hidden host holds a resident scene")
+    size = bootstrap.native_hidden_host_size()
+    if size is not None and size[0] >= width and size[1] >= height and size[2] == 1.0 and len(size) == 3:
+        return bootstrap.native_hidden_host(*size[:2])
+    if size is not None:
+        _close_host()
+    return bootstrap.native_hidden_host(int(width), int(height))
 
 
 def release_hidden_host(owner: Any) -> None:
@@ -121,24 +168,26 @@ def hidden_window(host: Any) -> Any:
 
 
 def _canvas_host(width: int, height: int) -> tuple[Any, float]:
-    """(host, its own pixel ratio) with at least ``width`` x ``height`` device pixels. Without a resident the kept
-    host grows to fit (closed and made again); with one it is the resident's, as it is."""
+    """(host, the ratio it renders at between captures) with at least ``width`` x ``height`` device pixels. A
+    resident's host is used as it is; else the kept host, made at the first capture for the largest frame the
+    product asks (``product_capture_extent``). A frame larger than the kept host is refused: the product never closes
+    or rebuilds the host (``reserve_hidden_host`` is a tool's)."""
     from rendering.quick import bootstrap
 
     resident = _resident
+    size = bootstrap.native_hidden_host_size()
     if resident is not None and not resident.host.closed:
-        size = bootstrap.native_hidden_host_size()
         if size is not None and (size[0] < width or size[1] < height):
             raise RuntimeError(f"the resident hidden host ({size[0]}x{size[1]}) is smaller than the capture "
                                f"({width}x{height})")
         return resident.host, resident.dpr
-    size = bootstrap.native_hidden_host_size()
-    if size is not None:
-        width, height = max(width, size[0]), max(height, size[1])
-        if (width, height) != size[:2] or size[2] != 1.0 or len(size) > 3:
-            _forget_windows()
-            bootstrap.close_native_hidden_host()
-    return bootstrap.native_hidden_host(int(width), int(height)), 1.0
+    if size is None:
+        extent = product_capture_extent()
+        return bootstrap.native_hidden_host(max(int(width), extent[0]), max(int(height), extent[1])), 1.0
+    if size[0] < width or size[1] < height:
+        raise RuntimeError(f"the hidden host ({size[0]}x{size[1]}) is smaller than the capture ({width}x{height}); "
+                           f"it is made once and never rebuilt by the product")
+    return bootstrap.native_hidden_host(*size[:2], dpr=size[2], timestamps=len(size) > 3), float(size[2])
 
 
 # ------------------------------------------------------------------------------------------------ the capture
@@ -176,6 +225,7 @@ class NativeFrameCapture:
         self._frames = _Frames()
         self._job: tuple | None = None
         self.closed = False
+        _captures.add(self)
 
     @property
     def route(self) -> Any:
@@ -205,6 +255,7 @@ class NativeFrameCapture:
             root.setProperty("color", QColor(*self._background))
             root.setParentItem(window.contentItem())
             root.setZ(_OVERLAY_Z)
+            root.setVisible(False)
             content = QQuickItem(root)
             self._host, self._window, self._engine, self._root, self._content = host, window, engine, root, content
             self._component = component
@@ -213,6 +264,8 @@ class NativeFrameCapture:
         return dpr
 
     def _drop_scene(self) -> None:
+        """The scene's route (its composites) and items go, while the host still lives (``_close_host`` drops every
+        live capture's scene before it closes the host)."""
         import shiboken6
 
         route, self._route = self._route, None
@@ -325,9 +378,10 @@ class NativeFrameCapture:
         if self.closed:
             return
         self.closed = True
+        _captures.discard(self)
         self._job = None
         self._drop_scene()
 
 
 __all__ = ["CAPTURE_FRAMES", "CaptureIdentity", "NativeFrameCapture", "claim_hidden_host", "hidden_window",
-           "release_hidden_host"]
+           "product_capture_extent", "release_hidden_host", "reserve_hidden_host"]

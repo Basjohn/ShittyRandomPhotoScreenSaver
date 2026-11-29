@@ -188,17 +188,72 @@ def test_the_native_studio_preview_draws_what_the_python_preview_draws(native_co
     assert not blank["pass"] and blank["max_level"] > TRANSLUCENT_LEVEL
 
 
-def test_a_smaller_capture_draws_in_the_kept_bigger_hidden_host(native_core):
+@pytest.fixture(scope="module")
+def spectrum_frame(native_core):
+    """One real Studio frame of Spectrum (its adapter's evaluator on the mode's resolved values)."""
+    from core.settings.visualizer_presets import resolve_visualizer_activation_payload
+    from ui.studio.registry import create_adapter
+
+    values = dict(resolve_visualizer_activation_payload({"mode": "spectrum"}, mode="spectrum").resolved_config)
+    evaluator = create_adapter("spectrum").create_evaluator()
+    evaluator.select(evaluator.fixtures()[0].id)
+    yield evaluator.evaluate(1.0, values)
+    evaluator.release()
+
+
+def _snapshot(frame, dpr):
+    from ui.studio.native_viewport import studio_presentation, studio_snapshot
+
+    return studio_snapshot(frame, studio_presentation("spectrum", (200.0, 120.0), None, (), dpr=dpr), 1)
+
+
+def _capture(capture, frame, dpr):
+    from rendering.quick.visualizer.native_capture import CaptureIdentity
+
+    return capture.capture(_snapshot(frame, dpr), CaptureIdentity("spectrum"), (round(200 * dpr), round(120 * dpr)),
+                           dpr=dpr)
+
+
+def test_the_product_makes_the_hidden_host_once_and_never_rebuilds_it(native_core):
     from rendering.quick import bootstrap
-    from rendering.quick.visualizer.native_capture import _canvas_host
+    from rendering.quick.visualizer.native_capture import _canvas_host, product_capture_extent, reserve_hidden_host
 
     bootstrap.close_native_hidden_host()
-    big, _ = _canvas_host(640, 360)
-    small, ratio = _canvas_host(320, 180)                                 # pre-fix: the host refused the size
-    assert small is big and ratio == 1.0
-    assert bootstrap.native_hidden_host_size()[:2] == (640, 360)
-    grown, _ = _canvas_host(800, 360)                                     # control: a bigger capture grows it
-    assert grown is not big and bootstrap.native_hidden_host_size()[:2] == (800, 360)
+    extent = product_capture_extent()
+    host, ratio = _canvas_host(320, 180)
+    assert ratio == 1.0 and bootstrap.native_hidden_host_size()[:2] == extent     # sized once, for the largest ask
+    assert _canvas_host(64, 64)[0] is host
+    with pytest.raises(RuntimeError, match="never rebuilt"):                      # pre-fix: closed and made again
+        _canvas_host(extent[0] + 1, extent[1])
+    assert not host.closed and bootstrap.native_hidden_host_size()[:2] == extent
+    tool = reserve_hidden_host(extent[0] + 1, extent[1])                          # control: a tool's own resize
+    assert tool is not host and host.closed
+
+
+def test_a_tool_close_drops_every_capture_scene_before_the_host_goes(native_core, spectrum_frame, monkeypatch):
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer.native_capture import NativeFrameCapture, claim_hidden_host, release_hidden_host
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    capture = NativeFrameCapture(StudioVisualizerRoute)
+    owner = object()
+    try:
+        assert (_capture(capture, spectrum_frame, 1.0)[:, :, :3].max(axis=2) > 8).sum() > 500
+        route, seen = capture.route, []
+        close = bootstrap.close_native_hidden_host
+
+        def recording_close():
+            seen.append((capture.route is None, route.closed))
+            close()
+
+        monkeypatch.setattr(bootstrap, "close_native_hidden_host", recording_close)
+        size = bootstrap.native_hidden_host_size()
+        claim_hidden_host(owner, size[0] + 8, size[1])                            # a tool's other size: a close
+        # The scene's route (its composites) went while the host lived (pre-fix: closed with the host, then dropped).
+        assert seen == [(True, True)]
+    finally:
+        release_hidden_host(owner)
+        capture.close()
 
 
 @pytest.mark.parametrize("mode", ["waveform_ribbon", "extruded_bubble"])

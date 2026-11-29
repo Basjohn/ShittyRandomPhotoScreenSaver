@@ -365,10 +365,11 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
     if case.kind == "transition":
         capture = NativeTransitionCapture(width, height)
     else:
-        from rendering.quick.visualizer.native_capture import NativeFrameCapture
+        from rendering.quick.visualizer.native_capture import NativeFrameCapture, reserve_hidden_host
 
         ensure_application()
         _close_host_at_exit()                   # the tool runs no event loop: its kept host would hold the exit
+        reserve_hidden_host(width, height)      # a tool's host at its size (the product's is never rebuilt)
         capture = NativeFrameCapture(background=VISUALIZER_BACKGROUND)
     frames = []
     try:
