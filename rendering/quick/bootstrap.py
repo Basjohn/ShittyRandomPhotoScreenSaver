@@ -875,6 +875,12 @@ def host_or_quit_quick_window(window: Any, *, reason: str) -> Any:
         raise
 
 
+def native_hidden_host_size() -> tuple | None:
+    """The kept hidden host's (width, height, dpr[, timestamps]) as it was made; None while there is none."""
+    host = _owner.hidden_host
+    return None if host is None or host.closed else _owner.hidden_host_size
+
+
 def native_hidden_host(width: int, height: int, *, dpr: float = 1.0, timestamps: bool = False) -> Any:
     """The process's one hidden host of the native core (``rendering.native.HiddenHost``), created at the first
     request and kept, never one per use (facts J1). It renders ``width`` x ``height`` device pixels at ``dpr``;
