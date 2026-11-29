@@ -70,6 +70,25 @@ The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its 
    activation's stall (Waveform held the render thread 3.9 s, the 23:40 box under N5.2h): the fade is the symptom side,
    the gradual warm-up the cause side, and one route change serves both. All five 3D modes are native by then, so one
    proof covers them.
+   - [ ] Step 6's map (Sonnet scout, 29 Nov; read-only, references to check, not a design):
+     - Build: `ModeContent::build` (`native/core/src/mode_content.cpp` ~7313-7790) makes a program's every pipeline (clear,
+       per-target clear, resolve, passes, compute, geometry via `buildGeometryPass` ~6656, `m_post.build`) in one call on
+       the render thread from `ensure` (~6103) at the first record; `releasePipelines` (~5253) on any change of QRhi,
+       render pass, program generation, layout, scissor, schema or meshes/textures. State per pipeline: target samples,
+       blend lists, topology, cull/depth, front-face pair. Python variants multiply them (`shockwave_grid_program.py:45`,
+       `extruded_spectrum_program.py:42`, `native_route.py` waveform/EB/sphere variants). Post stages in `post_stages.cpp`
+       ~1181-1315. Transitions: `backdrop.cpp` per effect key; idle warm-up `DisplayManager._admit_idle_warm_step`.
+     - Caches: Qt's `qqpc_vulkan` file is set per window (`host_adapter.cpp:332`); the core's own file is empty (the job
+       QRhi builds no pipeline, no raw `VkPipelineCache`); no hit counter exists, so whether the file hits is unproved.
+     - Gap: no Vulkan warm unit (build is all-or-nothing: Waveform's 3.9 s); scene-target `allocateStep` is stepped but
+       unscheduled (`mode_content.cpp:7988`); no drawn-frame edge from a mode to the route (`NativeMode.on_textures_ready`,
+       ABI 43, serves transitions only), so `native_route.bind` (~879-920) starts the card's content fade at the swap.
+       Waveform's floor PNG and slope decode (`waveform_resources`, `native_route.py:495`) is pure data on the GUI edge.
+     - Rules: Performance_Optimization_Contract ~150-175 (only the active mode and the one admitted replacement, behind
+       its hidden reveal, may prepare; inactive modes hold nothing after retirement): so warm-up covers the active and
+       the incoming mode's combinations, never every mode ahead. Spec.md ~1186 (the idle warm-up's one accepted timer:
+       `ThreadManager.single_shot`, NoStage jobs, no repaint-for-warmup); Agent_Worktree_Rules (no new timers or polling,
+       fades, retarget before rebuild, nothing per frame at rest); the core rule (cadence, pacer, swap interval untouched).
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
    the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
 8. **The optimisations (now, with step 6)**: the Vulkan path's CPU cost (the Performance box), Bubble GPU step 3, the general
