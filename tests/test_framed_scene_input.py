@@ -70,11 +70,11 @@ def card(qt_app, tmp_path, monkeypatch):
     unit.runtime.input_controller.set_view_orbit_enabled(True)
     unit.runtime.input_controller.set_scene_transform_enabled(True, mode_id=MODE)
     writes = []
-    original = settings.replace_visualizer_runtime_preset_state
-    def save(section, custom):
-        writes.append(deepcopy(section))
-        return original(section, custom)
-    monkeypatch.setattr(settings, 'replace_visualizer_runtime_preset_state', save)
+    original = settings.write_visualizer_view
+    def save(mode, values):
+        writes.append(deepcopy(dict(values)))
+        return original(mode, values)
+    monkeypatch.setattr(settings, 'write_visualizer_view', save)
     try:
         yield SimpleNamespace(unit=unit, window=unit.runtime.window, scene=unit.runtime.scene_controller,
                               visualizer=visualizer, manager=manager, settings=settings, layout=layout,
@@ -312,7 +312,7 @@ def test_saved_view_survives_reload_import_and_stays_outside_presets(card):
     imported = SettingsManager(application='FramedPoseImportTest', storage_base_dir=card.tmp_path)
     assert imported.import_from_sst(str(target))
     assert {key: imported.get('widgets.spotify_visualizer')[key] for key in live} == pytest.approx(live)
-    assert card.settings.get(VISUALIZER_CUSTOM_STORAGE_KEY) == {}
+    assert card.settings.get(VISUALIZER_CUSTOM_STORAGE_KEY, {}) == {}     # a view save writes no Custom snapshot
 
 
 def test_plain_edit_wheel_retains_outer_geometry_authoring(card):

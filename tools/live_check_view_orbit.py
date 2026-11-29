@@ -4,16 +4,16 @@ At the first requested time the runner makes the production orbit gesture on the
 drag (``view_orbit_requested`` steps, as ``RuntimeInputOwner`` emits them for a drag) and its release
 (``view_orbit_finished``), so ``DisplayManager._persist_quick_visualizer_view`` saves the view. At the second time it
 makes the camera reset (``view_camera_reset_requested``: the R key and the card glyph's one route,
-``DisplayManager._reset_quick_visualizer_camera``). Both writes go through
-``_persist_quick_visualizer_runtime_view``: prepared on COMPUTE, committed on the GUI by
-``_commit_quick_view_persist`` (or written there at once by ``_write_quick_view_persist_now``).
+``DisplayManager._reset_quick_visualizer_camera``). Both write the view inside their handler through
+``_write_quick_visualizer_view`` (``SettingsManager.write_visualizer_view``: only the view's keys, on the GUI).
 
 * **Recorded per gesture** (``view_orbit.json``, written after every edge): when it fired, and every GUI call of the
   write's path with its ``perf_counter_ns`` begin and end (the frame trace's clock): the gesture's own handler
-  (``_persist_quick_visualizer_view``, ``_reset_quick_visualizer_camera``), the commit, the synchronous write and the
-  context-menu refresh inside them.
-* **Read from the trace** (``analyse_view_orbit``): for each commit, the swap intervals on the GUI's screens that
-  overlap it, the largest one, and whether it is past the budget (``LATE_MS`` of the live check).
+  (``_persist_quick_visualizer_view``, ``_reset_quick_visualizer_camera``), the view write and the context-menu
+  refresh inside them.
+* **Read from the trace** (``analyse_view_orbit``): for each gesture's handler that holds a view write, the swap
+  intervals on the GUI's screens that overlap it, the largest one, and whether it is past the budget (``LATE_MS`` of
+  the live check).
 * **Fails the run:** a gesture that never fired, a write that never committed, a write no swap interval surrounds
   (nothing judged it), or the process ending before the ``--exit-after`` deadline.
 """
@@ -32,8 +32,10 @@ DRAG_STEPS = 12
 DRAG_STEP_MS = 16
 DRAG_STEP = (0.5, 0.0)
 #: The GUI calls timed on the write's path (DisplayManager methods).
-TIMED_CALLS = ("_persist_quick_visualizer_view", "_reset_quick_visualizer_camera", "_commit_quick_view_persist",
-               "_write_quick_view_persist_now", "_refresh_all_quick_context_menus")
+TIMED_CALLS = ("_persist_quick_visualizer_view", "_reset_quick_visualizer_camera", "_write_quick_visualizer_view",
+               "_refresh_all_quick_context_menus")
+#: The call that stores the view (inside the gesture's handler).
+WRITE_CALL = "_write_quick_visualizer_view"
 
 
 def parse_orbit_reset(text: str) -> list[float]:
@@ -228,9 +230,8 @@ def analyse_view_orbit(state: dict | None, swaps_by_screen: dict[int, list[int]]
             failures.append(f"the {kind} never fired")
             continue
         calls = [c for c in state.get("calls", ()) if c["gesture"] == kind]
-        # The GUI turn that holds a write: the outermost timed call around a commit or a synchronous write (the
-        # COMPUTE callback's commit itself, or the gesture's handler when it wrote at once).
-        committed = [c for c in calls if c["call"] in ("_commit_quick_view_persist", "_write_quick_view_persist_now")]
+        # The GUI turn that holds a write: the outermost timed call around the view write (the gesture's handler).
+        committed = [c for c in calls if c["call"] == WRITE_CALL]
         writes = [c for c in calls if c["depth"] == 0
                   and any(c["begin_ns"] <= w["begin_ns"] and w["end_ns"] <= c["end_ns"] for w in committed)]
         if not writes:

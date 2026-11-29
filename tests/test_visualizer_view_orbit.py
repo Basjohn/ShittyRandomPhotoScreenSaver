@@ -227,9 +227,13 @@ class _Settings:
     def get(self, key, default=None):
         return deepcopy(self.values.get(key, default))
 
-    def replace_visualizer_runtime_preset_state(self, section, custom):
-        self.writes.append((deepcopy(section), deepcopy(custom)))
-        self.values["widgets.spotify_visualizer"] = deepcopy(section)
+    def write_visualizer_view(self, mode, values):
+        """The live view's one write: only the view's keys, never the Custom cache."""
+        from core.settings.visualizer_view_orbit import canonical_visualizer_view
+        stored = canonical_visualizer_view(mode, values)
+        self.writes.append((mode, deepcopy(stored)))
+        self.values["widgets.spotify_visualizer"].update(deepcopy(stored))
+        return deepcopy(stored)
 
 
 def _manager(section, mode="extruded_spectrum"):
@@ -293,10 +297,10 @@ def test_the_view_is_saved_once_when_orbiting_stops_never_per_step():
     DisplayManager._persist_quick_visualizer_view(manager)
     DisplayManager._persist_quick_visualizer_view(manager)        # a second release saves nothing
     assert len(manager.settings_manager.writes) == 1
-    saved, _cache = manager.settings_manager.writes[0]
+    mode, saved = manager.settings_manager.writes[0]
     live = view_orbit_values(manager._quick_visualizer_owner.controller.presentation_state, "extruded_spectrum")
     assert {key: saved[key] for key in live} == pytest.approx(live)
-    assert saved["mode"] == "extruded_spectrum"
+    assert mode == "extruded_spectrum"
 
 
 def test_orbiting_a_curated_preset_preserves_preset_and_updates_only_persistent_view():
@@ -558,12 +562,12 @@ def test_framed_orbit_settlement_preserves_the_complete_internal_pose():
     })
     DisplayManager._orbit_quick_visualizer_view(manager, 1., .5)
     DisplayManager._persist_quick_visualizer_view(manager)
-    saved, custom = manager.settings_manager.writes[0]
+    written_mode, saved = manager.settings_manager.writes[0]
+    assert written_mode == mode
     assert saved['shockwave_grid_scene_scale'] == 1.7
     assert saved['shockwave_grid_scene_pan_x'] == .4
     assert saved['shockwave_grid_scene_pan_y'] == -.3
     assert set(get_visualizer_view_pose_keys(mode)) <= set(saved)
-    assert custom == {}
 
 
 # --- Auto Rotate (framed camera, FC) ---------------------------------------------------------------------------

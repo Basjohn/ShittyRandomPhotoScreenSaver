@@ -5,8 +5,6 @@ Owns one authoritative Quick display unit for each selected screen.
 """
 import random
 import weakref
-from collections import deque
-from functools import partial
 from copy import deepcopy
 from dataclasses import asdict, replace
 from types import MappingProxyType
@@ -402,9 +400,6 @@ class DisplayManager(QObject):
         # A live W/A/S/D view orbit not yet saved: (mode id, {setting: value}).
         self._quick_view_orbit_pending: tuple[str, dict[str, float]] | None = None
         self._quick_view_pose_owner = None
-        # Runtime view writes (orbit save, camera reset) in order: each is prepared on COMPUTE and committed on the
-        # GUI before the next starts. In flight: (ticket, build, finish).
-        self._quick_view_persist_queue: deque = deque()
         # Press-scoped internal pan baseline: owner, mode, generation, pan x/y.
         self._quick_scene_view_gesture = None
         self._quick_visualizer_edit_orbit_sample: tuple[object, ...] | None = None
@@ -1289,14 +1284,13 @@ class DisplayManager(QObject):
         from core.settings.visualizer_mode_registry import visualizer_camera_reset_offered
         if not visualizer_camera_reset_offered(mode):
             return
-        section = settings.get("widgets.spotify_visualizer")
-        if not isinstance(section, Mapping):
-            return
         from core.settings.framed_camera import home_view
         from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
         from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
         pres = owner.controller.presentation_state
-        preset_index = int(section.get(f"preset_{mode}", 0))
+        # One key, not the whole section: a section read copied it (9 ms of the reset's own 17 ms, 29 Nov).
+        from core.settings.visualizer_mode_registry import get_preset_key
+        preset_index = int(settings.get(f"widgets.spotify_visualizer.{get_preset_key(mode)}", 0))
         # The one home record (framed_camera.home_view): the pose AND the lens/eye offset the preset's save wrote.
         camera = home_view(mode, preset_index)
         pose_keys = frozenset(get_visualizer_view_pose_keys(mode))
@@ -1314,16 +1308,9 @@ class DisplayManager(QObject):
         apply_presentation_vis_mode_kwargs(pres, {**home, **lens})
         logger.info("[VIS_ORBIT] Camera reset to preset home mode=%s index=%s view=%s lens=%s", mode, preset_index, home, lens)
 
-        def build(section: Mapping[str, Any], custom: Mapping[str, Any]):  # the roots as the write finds them
-            from core.settings.visualizer_view_orbit import resolve_visualizer_view_orbit
-            return resolve_visualizer_view_orbit({**section, **lens}, custom, mode=mode, values=home)
-
-        def finish(saved: dict) -> None:
-            self._widgets_config_snapshot["spotify_visualizer"] = saved
-            self._refresh_quick_visualizer_edit_content_envelope()
-            self._refresh_all_quick_context_menus()
-
-        self._persist_quick_visualizer_runtime_view(build, finish)
+        self._write_quick_visualizer_view(mode, {**home, **lens})
+        self._refresh_quick_visualizer_edit_content_envelope()
+        self._refresh_all_quick_context_menus()
 
     def _persist_quick_visualizer_view(self, *, settle_motion: bool = True) -> None:
         """Settle and save a finished orbit once (no key held and no drag on any more)."""
@@ -1359,142 +1346,43 @@ class DisplayManager(QObject):
             return  # stale mode/generation gesture never writes another view
         from widgets.spotify_visualizer.view_orbit import view_pose_values
         current_pose = view_pose_values(owner.controller.presentation_state, mode_id, authored_now())
-        values = {**current_pose, **values} if settle_motion else current_pose
-        saved_view = dict(values)
+        saved_view = dict({**current_pose, **values} if settle_motion else current_pose)
         from core.settings.framed_camera import spec_for_mode
         spec = spec_for_mode(mode_id)
-        position: dict[str, list] = {}
         if spec is not None:
             # A gesture moves the pose and the eye offset (never the lens). They belong to the live view, never a
             # curated preset: only a preset save moves the home (framed_camera.home_view) that Reset returns to.
             position_key = spec.key('camera_position')
-            position[position_key] = list(getattr(owner.controller.presentation_state, '_' + position_key))
-            saved_view.update(position)
-
-        def build(section: Mapping[str, Any], custom_presets: Mapping[str, Any]):
-            from core.settings.visualizer_view_orbit import resolve_visualizer_view_orbit
-            config, cache = resolve_visualizer_view_orbit(section, custom_presets, mode=mode_id, values=values)
-            config.update(deepcopy(position))
-            return config, cache
-
-        def finish(config: dict) -> None:
-            self._widgets_config_snapshot["spotify_visualizer"] = config
+            saved_view[position_key] = list(getattr(owner.controller.presentation_state, '_' + position_key))
+        if self._write_quick_visualizer_view(mode_id, saved_view) is not None:
             self._refresh_all_quick_context_menus()
             logger.info("[VIS_ORBIT] Saved mode=%s view=%s", mode_id, saved_view)
 
-        self._persist_quick_visualizer_runtime_view(build, finish)
+    def _write_quick_visualizer_view(self, mode_id: str, values: Mapping[str, Any]) -> dict | None:
+        """Store a camera view (orbit save, camera reset) on the GUI, in proportion to its change.
 
-    _quick_view_persist_in_flight: tuple | None = None
-    _quick_view_persist_ticket = 0
-
-    def _persist_quick_visualizer_runtime_view(
-        self,
-        build: Callable[[Mapping[str, Any], Mapping[str, Any]], Any],
-        finish: Callable[[dict], None],
-    ) -> None:
-        """Persist one runtime view write (orbit save, camera reset) without its cost on the frame path.
-
-        ``build(section, custom_presets)`` makes the (section, Custom cache) to store from the current roots; it runs
-        on COMPUTE, with both roots' reads and normalisations (``prepare_visualizer_runtime_preset_state``: 50-70 ms
-        on a real profile, 131-136 ms GUI stalls in the operator's 28 Nov run). The GUI commits it and calls
-        ``finish(config)``. Writes run one at a time in request order; one the store moved past is rebuilt on the GUI
-        against the current store. The live view is already applied: only its persistence waits.
+        ``SettingsManager.write_visualizer_view`` patches only the view's keys into the stored section (no section or
+        Custom-cache read, copy or normalisation) and announces each changed key alone, so no whole-section listener
+        re-runs for a view the live presentation already shows. Measured on a copy of a real profile (29 Nov), it
+        replaces a 57-60 ms COMPUTE prepare that held the GIL and an 11 ms GUI commit (30-38 ms under load). The
+        write is in the store at once, so retirement and the Settings flush have nothing pending to drain. The
+        manager's own section copy (``_widgets_config_snapshot``) takes the stored values. None when nothing was
+        stored.
         """
-        self._view_persist_queue().append((build, finish))
-        if self._quick_view_persist_in_flight is None:
-            self._start_next_quick_view_persist()
-
-    def _view_persist_queue(self) -> deque:
-        queue = self.__dict__.get("_quick_view_persist_queue")
-        if queue is None:
-            queue = self._quick_view_persist_queue = deque()
-        return queue
-
-    def _start_next_quick_view_persist(self) -> None:
-        submit = getattr(getattr(self, "_thread_manager", None), "submit_compute_task", None)
-        queue = self._view_persist_queue()
-        while queue:
-            build, finish = queue.popleft()
-            settings = self.settings_manager
-            if settings is None:
-                queue.clear()
-                return
-            prepare = getattr(settings, "prepare_visualizer_runtime_preset_state", None)
-            if callable(submit) and callable(prepare):
-                self._quick_view_persist_ticket += 1
-                ticket = self._quick_view_persist_ticket
-                self._quick_view_persist_in_flight = (ticket, build, finish)
-                try:
-                    submit(prepare, build, callback=partial(self._quick_view_persist_prepared, ticket),
-                           category="visualizer_view_persist")
-                    return
-                except Exception:
-                    logger.debug("[VIS_ORBIT] View write not submitted; writing it now", exc_info=True)
-                    self._quick_view_persist_in_flight = None
-            self._write_quick_view_persist_now(settings, build, finish)
-
-    def _quick_view_persist_prepared(self, ticket: int, task_result: Any) -> None:
-        """COMPUTE callback: hand the prepared write to the GUI."""
-        from core.threading.manager import ThreadManager
-
-        ok = bool(getattr(task_result, "success", False))
-        ThreadManager.run_on_ui_thread(
-            self._commit_quick_view_persist, ticket, ok, getattr(task_result, "result", None) if ok else None,
-        )
-
-    def _commit_quick_view_persist(self, ticket: int, ok: bool, prepared: Any) -> None:
-        flight = self._quick_view_persist_in_flight
-        if flight is None or flight[0] != ticket:
-            return  # written already (retirement drained it)
-        self._quick_view_persist_in_flight = None
-        _ticket, build, finish = flight
         settings = self.settings_manager
-        if settings is not None:
-            if not ok:
-                self._write_quick_view_persist_now(settings, build, finish)
-            elif prepared is not None:
-                try:
-                    committed = settings.commit_prepared_visualizer_runtime_preset_state(prepared)
-                except Exception:
-                    logger.exception("[VIS_ORBIT] Prepared view write failed")
-                    committed = True
-                if committed:
-                    finish(prepared.config)
-                else:
-                    self._write_quick_view_persist_now(settings, build, finish)
-        self._start_next_quick_view_persist()
-
-    def _write_quick_view_persist_now(self, settings: Any, build: Callable, finish: Callable[[dict], None]) -> None:
-        """The synchronous write: no worker, a store that moved on, or retirement draining the queue."""
-        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
-
+        if settings is None:
+            return None
         try:
-            section = settings.get("widgets.spotify_visualizer")
-            custom_presets = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY, {})
-            if not isinstance(section, Mapping) or not isinstance(custom_presets, Mapping):
-                logger.warning("[VIS_ORBIT] View not saved: malformed settings roots")
-                return
-            built = build(section, custom_presets)
-            if built is None:
-                return
-            config, cache = built
-            settings.replace_visualizer_runtime_preset_state(config, cache)
+            stored = settings.write_visualizer_view(mode_id, values)
         except Exception:
             logger.exception("[VIS_ORBIT] View write failed")
-            return
-        finish(deepcopy(config))
-
-    def _drain_quick_view_persist(self) -> None:
-        """Write the in-flight and queued view writes now (retirement): a late worker result is then ignored."""
-        settings = getattr(self, "settings_manager", None)
-        queue = self._view_persist_queue()
-        flight, self._quick_view_persist_in_flight = self._quick_view_persist_in_flight, None
-        pending = ([flight[1:]] if flight is not None else []) + list(queue)
-        queue.clear()
-        if settings is None:
-            return
-        for build, finish in pending:
-            self._write_quick_view_persist_now(settings, build, finish)
+            return None
+        if not stored:
+            return None
+        snapshot = self._widgets_config_snapshot.get("spotify_visualizer")
+        if isinstance(snapshot, Mapping):
+            self._widgets_config_snapshot["spotify_visualizer"] = {**snapshot, **stored}
+        return stored
 
     def _quick_custom_layout_active(self) -> bool:
         # Edit's own keys (undo, lock, Save/Cancel) belong to Edit, never to a direct gesture.
@@ -6256,7 +6144,6 @@ class DisplayManager(QObject):
     def cleanup(self) -> None:
         """Retire every display generation through its authoritative owner."""
         self._cancel_idle_transition_warmup()
-        self._drain_quick_view_persist()  # a view write still on COMPUTE is written before the store is flushed
         self._cancel_quick_startup_reveal()
         self._display_startup_generation += 1
         self._display_startup_ready_expected = set()
@@ -6361,7 +6248,6 @@ class DisplayManager(QObject):
         self._image_accounting_publisher_ref = None
 
         self._quick_custom_layout_owner.retire()
-        self._drain_quick_view_persist()
         self.settings_manager = None
         self._thread_manager = None
         self._resource_manager = None
