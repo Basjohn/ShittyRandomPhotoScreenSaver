@@ -97,6 +97,30 @@ def test_the_marks_are_instanced_quads_and_no_stage_sizes_a_point():
     assert "gl_PointSize" in python_vertex and "gl_PointCoord" in python_fragment
 
 
+def test_the_skylines_lifted_copy_is_pushed_back_by_the_named_bias_after_the_texts_own_push():
+    """The named fidelity gain (``SKYLINE_DEPTH_BIAS``): every skyline vertex stage adds the swept bias to its clip
+    depth once, after the Python text's own push and right before the position is written; nothing else moves."""
+    from rendering.gl_programs.neon_lake_basin_program import neon_program
+    from rendering.native.shockwave_grid_shaders import SKYLINE_DEPTH_BIAS, shader_files
+
+    assert float(SKYLINE_DEPTH_BIAS) == 5e-5
+    push = "    clip.z=max(max(clip.z+0.0012*clip.w,farther),behind);\n"
+    biased = f"    clip.z+={SKYLINE_DEPTH_BIAS}*clip.w;\n    gl_Position=neonGlForm(clip);\n"
+    files = shader_files()
+    skylines = [name for name in files if name.startswith("neon_skyline") and name.endswith(".vert")]
+    assert len(skylines) == 2, skylines
+    for name in skylines:
+        text = files[name]
+        assert text.count(biased) == 1 and text.count("clip.z+=") == 1, name
+        assert text.index(push) < text.index(biased), name
+    for name in files:
+        if name.endswith(".vert") and name not in skylines:
+            assert SKYLINE_DEPTH_BIAS not in files[name], name
+    # Control: the Python text's skyline holds the push and no bias.
+    _key, python_vertex, _fragment = neon_program("skyline", True)
+    assert push in python_vertex and "clip.z+=" not in python_vertex
+
+
 def test_the_fine_gather_takes_a_sixteenth_of_the_reach_and_the_wide_one_all_of_it():
     from rendering.native.shockwave_grid_shaders import rays_pack_name, shader_files
     from rendering.quick.scene3d.shafts import SHAFT_TAPS

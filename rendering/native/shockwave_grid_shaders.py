@@ -218,12 +218,23 @@ def basin_vertex(text: str, variant: str) -> str:
     return _depth_wrapped(_replaced(text, point, "    gl_Position = clip;\n"), "")
 
 
+#: A named fidelity gain over the Python text (N5.5): the skyline's lifted copy pushed this much farther in OpenGL's
+#: clip depth (times w), after the text's own push. The copy decides on near ties against a near dune's face where it
+#: paints the "solid lobe" the text's comments name; native drew those lobes farther along the face than Python and
+#: their edges moved more frame to frame. Swept on g0 (skyline on, 4 s, OpenGL 1x; 0, 1e-5, 3e-5, 5e-5, 1e-4):
+#: 5e-5 gave the least lobe cluster (380 -> 214 px), the least flicker cluster (613 -> 360) and the fewest one-sided
+#: pixels (93,216 -> 74,239); 1e-4 overshot (Python then the brighter side, clusters 647). The horizon is unchanged.
+SKYLINE_DEPTH_BIAS = "0.00005"
+
+
 def skyline_vertex(text: str) -> str:
-    """The skyline's vertex stage: its lift and rise taken in OpenGL's clip form, the clip depth the target's."""
+    """The skyline's vertex stage: its lift and rise taken in OpenGL's clip form, its copy pushed back by
+    ``SKYLINE_DEPTH_BIAS``, the clip depth the target's."""
     text = _replaced(text, "    vec4 clip=basinClip(world);\n", "    vec4 clip=neonGlForm(basinClip(world));\n")
     text = _replaced(text, "    vec4 next=basinClip(basinSkylinePoint(aUv+toward));\n",
                      "    vec4 next=neonGlForm(basinClip(basinSkylinePoint(aUv+toward)));\n")
-    text = _replaced(text, "    gl_Position=clip;\n", "    gl_Position=neonGlForm(clip);\n")
+    text = _replaced(text, "    gl_Position=clip;\n",
+                     f"    clip.z+={SKYLINE_DEPTH_BIAS}*clip.w;\n    gl_Position=neonGlForm(clip);\n")
     return _depth_wrapped(text, _GL_FORM)
 
 
