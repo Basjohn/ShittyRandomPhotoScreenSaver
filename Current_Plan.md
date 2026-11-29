@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` (the isolation, the skyline bias, P lean set; stopped at 221k), then Opus Medium `a55abbd1aacd261d0` (b's two items named, T and C passed). Merged 29 Nov `c06a2ff2c`, audit 13 safe, all four Neon worktrees retired. ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` (face colour, coverage, P, the R-269 core fix); audit 14 safe after F1 (fixed); lead's T and C passed; merged 29 Nov, worktree retired. Live: Opus High on the orbit-save root fix (own worktree). Next: Sphere. N3.6 pipeline-cache defect merged 29 Nov (`4de1f1e45`, R-268), `af6b596a17f014631` retired. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` (the isolation, the skyline bias, P lean set; stopped at 221k), then Opus Medium `a55abbd1aacd261d0` (b's two items named, T and C passed). Merged 29 Nov `c06a2ff2c`, audit 13 safe, all four Neon worktrees retired. ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` (face colour, coverage, P, the R-269 core fix); audit 14 safe after F1 (fixed); lead's T and C passed; merged 29 Nov, worktree retired. Orbit-save root fix merged 29 Nov, worktree retired. Live: Sphere (Opus Medium, own worktree). N3.6 pipeline-cache defect merged 29 Nov (`4de1f1e45`, R-268), `af6b596a17f014631` retired. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -1678,30 +1678,16 @@ the feature (D3D11 is not stated).
       ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
     - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
       (wallpaper folder plus a recorded clip), C against Python's cost. Liberties named with a before/after look each.
-      - [ ] Orbit-save residual (lead, read from the same T run; no extra run). `9bd36b05c` moved the save's prepare
-        (50-70 ms) to COMPUTE for every framed-camera mode. The GUI still commits the write, runs its change handlers
-        and refreshes the context menus, and that cost was never measured. Orbit once and reset the camera once during
-        T, then read the `[VIS_ORBIT] Saved` and `Camera reset` frames from the trace. If a frame goes over budget,
-        attribute the cost (commit, handlers, menus) and move it off the frame path at its owner
-        (`engine/display_manager.py` `_commit_quick_view_persist`, `core/settings/settings_manager.py`), with a control.
-        - Read (29 Nov, `a55abbd1aacd261d0`): OVER BUDGET on both APIs. The swap gaps are: orbit 123.4 ms OpenGL and
-          113.7 ms Vulkan; reset 143.2 ms and 131.7 ms. Attribution from the trace (`p_orbit_gap`, orbit on Vulkan):
-          - 0-75 ms: no GUI frame turn at all while the COMPUTE prepare runs
-            (`settings_manager.py:1410` `prepare_visualizer_runtime_preset_state`, submitted at
-            `display_manager.py:1428`). Inferred: it holds the GIL, so the GUI turn is starved even though the prepare
-            is off the GUI.
-          - 75-105 ms: the GUI commit (`display_manager.py:1445`), 29.8 ms Vulkan and 38.1 ms OpenGL. The menu refresh
-            inside it costs 0.8-1.4 ms, so the rest is the store write and the change handlers
-            (`settings_manager.py:1448` `commit_prepared_visualizer_runtime_preset_state`, `_publish_store_change`).
-          - The reset adds its own handler before the prepare: 16.6-18.0 ms (`display_manager.py:1277`).
-          No fix in this stretch. Moving work to COMPUTE does not take it off the frame path while it holds the GIL.
-          Next: shrink the prepare (or yield the GIL inside it), and split the commit's store write from its handlers
-          with a per-call timing run. This applies to every framed-camera mode, not only Neon.
-        - Operator (29 Nov): fix it at the root for every orbiting mode, future ones included; neither of the two ideas above
-          "sounds ideal", so assess the truly best method. Dispatched to Opus High (own worktree): the save's work in
-          proportion to the few floats it changes (a narrow view write and a narrow change notice, disk persistence off
-          the frame), measured per call before and after, a registry-wide test of every orbit-admitted mode, then the
-          lead's live T with `--orbit-reset`. ES's T (29 Nov) read it again: orbit 108/97 ms, reset 113/71 ms (OpenGL/Vulkan).
+      - Orbit-save stall fixed at its owner 29 Nov (operator: at the root, every orbiting mode, future ones included;
+        merge of `worktree-agent-a258d94192d219bb0`, Opus High). `SettingsManager.write_visualizer_view` writes only the
+        view's keys (`visualizer_view_keys`, from the registry and the framed-camera spec) into the one stored section, one
+        notice per changed key; the COMPUTE prepare and its queue are deleted; orbit save, reset and the Studio's camera
+        save share it. GUI cost 11.5 ms plus a 58 ms GIL-holding prepare down to 0.45 ms (offline, real-sized store).
+        Registry-wide test of the Studio save, preset change, reload and a second manager. Live (lead, ES 90 s,
+        `extruded_spectrum/orbit_save/20261129_after_*`): orbit 108/97 to 25/21 ms, reset 113/71 to 27/21 ms
+        (OpenGL/Vulkan), hitches 0.72/0. Recorded, not chased: the store writer's `json.dumps` holds the GIL about 6 ms
+        after any settings write; while a Settings dialog is open a view write reaches its handler once per changed key
+        (up to 6, about 2 ms each).
     - [ ] Route: the mode on the native route by default, as Extruded Bubble's; the Python renderer stays until the
       modes' flip deletes it.
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette

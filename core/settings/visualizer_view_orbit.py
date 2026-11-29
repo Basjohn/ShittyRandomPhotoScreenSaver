@@ -70,6 +70,46 @@ def resolve_visualizer_view_orbit(
     return section, dict(custom_presets)
 
 
+def visualizer_view_keys(mode: str) -> tuple[str, ...]:
+    """Every live-view key of an orbiting mode a view write may store: its pose (``get_visualizer_view_pose_keys``)
+    and, for a framed camera, its lens and eye offset (``framed_camera.LENS_SUFFIXES``). Empty for a mode that does
+    not orbit. Derived from the registry and the framed-camera spec, so a new orbiting mode needs nothing here."""
+    from core.settings.framed_camera import LENS_SUFFIXES, spec_for_mode
+    mode_key = coerce_visualizer_mode_id(str(mode))
+    if not get_visualizer_mode_descriptor(mode_key).view_orbit_settings:
+        return ()
+    spec = spec_for_mode(mode_key)
+    lens = tuple(spec.key(suffix) for suffix in LENS_SUFFIXES) if spec is not None else ()
+    return (*get_visualizer_view_pose_keys(mode_key), *lens)
+
+
+def canonical_visualizer_view(mode: str, values: Mapping[str, Any]) -> Dict[str, Any]:
+    """The stored form of one camera view write (an orbit save, a camera reset), key by key.
+
+    ``values`` holds the mode's whole pose and, optionally, its lens/eye-offset keys (``visualizer_view_keys``).
+    Each value is admitted and serialized by its own spec control, exactly as the whole-section normaliser stores
+    that key: no view key reads another setting there, so a view write never needs the section normalised
+    (``tests/test_visualizer_view_persist_off_frame_path.py`` holds the two equal for every orbiting mode).
+    """
+    from core.settings.default_contract import require_canonical_default
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    if not isinstance(values, Mapping):
+        raise TypeError("values must be a mapping")
+    mode_key = coerce_visualizer_mode_id(str(mode))
+    allowed = visualizer_view_keys(mode_key)
+    pose = set(get_visualizer_view_pose_keys(mode_key))
+    if not allowed or not pose <= set(values) or not set(values) <= set(allowed):
+        raise ValueError(f"Unexpected view keys for {mode_key}: {sorted(set(values) ^ pose)}")
+    spec = require_mode_settings(mode_key)
+    stored: Dict[str, Any] = {}
+    for key in allowed:
+        if key in values:
+            control = spec.control(key)
+            stored[key] = control.coerce(control.admit(
+                values[key], require_canonical_default(f"widgets.spotify_visualizer.{key}")))
+    return stored
+
+
 def starting_camera_pose(mode: str, preset_index: int) -> Dict[str, float]:
     """Read one curated preset's authored starting view, or canonical camera home.
 

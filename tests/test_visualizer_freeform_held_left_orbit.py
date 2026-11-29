@@ -84,12 +84,12 @@ def stage(qt_app, tmp_path, monkeypatch, request):
             pass
     monkeypatch.setattr(window, '_new_plain_orbit_capture', Capture)
     writes = []
-    original = settings.replace_visualizer_runtime_preset_state
+    original = settings.write_visualizer_view
 
-    def save(section, custom):
-        writes.append(dict(section))
-        return original(section, custom)
-    monkeypatch.setattr(settings, 'replace_visualizer_runtime_preset_state', save)
+    def save(mode, values):
+        writes.append(dict(values))
+        return original(mode, values)
+    monkeypatch.setattr(settings, 'write_visualizer_view', save)
     try:
         yield SimpleNamespace(mode=mode, unit=unit, window=window, visualizer=visualizer, settings=settings,
                               controller=unit.runtime.input_controller, writes=writes, rates=rates, manager=manager)

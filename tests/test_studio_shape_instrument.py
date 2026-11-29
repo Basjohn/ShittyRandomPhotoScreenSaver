@@ -838,7 +838,7 @@ def test_the_keyboard_walks_steps_and_removes_the_selected_element(studio):
 
 # ------------------------------------------------------------- no I/O while a shape drag moves (plan 1B.3's rule)
 _MANAGER_WRITES = ("set", "set_many", "set_section", "set_widgets_map", "save", "flush", "remove",
-                   "replace_visualizer_runtime_preset_state")
+                   "replace_visualizer_runtime_preset_state", "write_visualizer_view")
 
 
 class _Writes:

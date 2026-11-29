@@ -27,12 +27,12 @@ def test_the_two_times_parse_in_order_and_are_forwarded_to_the_runner(tmp_path):
 
 def _state(commit_ms: float, *, reset_commits: bool = True) -> dict:
     ms = 1_000_000
-    calls = [{"call": "_commit_quick_view_persist", "gesture": "orbit", "depth": 0, "begin_ns": 100 * ms,
+    calls = [{"call": "_write_quick_visualizer_view", "gesture": "orbit", "depth": 0, "begin_ns": 100 * ms,
               "end_ns": int((100 + commit_ms) * ms), "ms": commit_ms},
              {"call": "_refresh_all_quick_context_menus", "gesture": "orbit", "depth": 1, "begin_ns": 101 * ms,
               "end_ns": 102 * ms, "ms": 1.0}]
     if reset_commits:
-        calls.append({"call": "_write_quick_view_persist_now", "gesture": "reset", "depth": 0, "begin_ns": 300 * ms,
+        calls.append({"call": "_write_quick_visualizer_view", "gesture": "reset", "depth": 0, "begin_ns": 300 * ms,
                       "end_ns": 302 * ms, "ms": 2.0})
     return {"gestures": [{"kind": "orbit", "fired_at": 1.0}, {"kind": "reset", "fired_at": 3.0}], "calls": calls,
             "events": [{"event": "exit_after_stop"}]}
@@ -79,16 +79,16 @@ def _fakes():
             self.runtime.view_camera_reset_requested.connect(lambda: self._reset_quick_visualizer_camera())
 
         def _persist_quick_visualizer_view(self, *, settle_motion=True):
-            self._commit_quick_view_persist(1, True, None)
+            self._write_quick_visualizer_view("mode", {})
+            self._refresh_all_quick_context_menus()
 
         def _reset_quick_visualizer_camera(self):
-            self._write_quick_view_persist_now(None, None, None)
-
-        def _commit_quick_view_persist(self, ticket, ok, prepared):
+            self._write_quick_visualizer_view("mode", {})
             self._refresh_all_quick_context_menus()
 
-        def _write_quick_view_persist_now(self, settings, build, finish):
-            self._refresh_all_quick_context_menus()
+        def _write_quick_visualizer_view(self, mode_id, values):
+            time.sleep(0.001)
+            return {}
 
         def _refresh_all_quick_context_menus(self):
             time.sleep(0.002)
@@ -122,20 +122,20 @@ def test_the_orbit_and_the_reset_go_through_the_runtime_signals_and_time_each_wr
     assert engine.initialize()
     engine._freeze_revealed_generation()
     qtbot.waitUntil(lambda: len(engine.display_manager.steps) == view_orbit.DRAG_STEPS and any(
-        c["call"] == "_write_quick_view_persist_now" for c in driver.calls), timeout=8000)
+        c["call"] == "_write_quick_visualizer_view" and c["gesture"] == "reset" for c in driver.calls), timeout=8000)
     assert engine.display_manager.steps == [view_orbit.DRAG_STEP] * view_orbit.DRAG_STEPS
     engine.stop(reason="cli_exit_after")
     state = json.loads((tmp_path / "view_orbit.json").read_text("utf-8"))
     by_gesture = {kind: [(c["call"], c["depth"]) for c in state["calls"] if c["gesture"] == kind]
                   for kind in ("orbit", "reset")}
-    assert by_gesture["orbit"] == [("_refresh_all_quick_context_menus", 2), ("_commit_quick_view_persist", 1),
+    assert by_gesture["orbit"] == [("_write_quick_visualizer_view", 1), ("_refresh_all_quick_context_menus", 1),
                                    ("_persist_quick_visualizer_view", 0)]
-    assert by_gesture["reset"] == [("_refresh_all_quick_context_menus", 2), ("_write_quick_view_persist_now", 1),
+    assert by_gesture["reset"] == [("_write_quick_visualizer_view", 1), ("_refresh_all_quick_context_menus", 1),
                                    ("_reset_quick_visualizer_camera", 0)]
     around = [min(c["begin_ns"] for c in state["calls"]) - 1, max(c["end_ns"] for c in state["calls"]) + 1]
     summary = view_orbit.analyse_view_orbit(state, {0: around}, late_ms=25.0, returncode=0)
     assert summary["failures"] == []
-    # A write made at once inside the gesture's handler is read as that handler's GUI turn.
+    # The view write inside the gesture's handler is read as that handler's GUI turn.
     assert [w["call"] for row in summary["gestures"] for w in row["writes"]] == [
         "_persist_quick_visualizer_view", "_reset_quick_visualizer_camera"]
 

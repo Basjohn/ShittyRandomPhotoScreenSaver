@@ -28,7 +28,7 @@ from ui.studio.registry import studio_modes
 
 MODES = sorted(entry.mode_id for entry in studio_modes())
 _MANAGER_WRITES = ("set", "set_many", "set_section", "set_widgets_map", "save", "flush", "remove",
-                   "replace_visualizer_runtime_preset_state")
+                   "replace_visualizer_runtime_preset_state", "write_visualizer_view")
 
 
 class _QuietRenderer:
