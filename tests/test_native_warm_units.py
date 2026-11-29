@@ -86,21 +86,112 @@ def test_a_record_runs_the_warm_units_before_it_decides_to_draw_and_never_draws_
         record.replace("const bool draw = m_draw && withPasses && !warming;", "const bool draw = m_draw && withPasses;"))
 
 
-def _a_warming_still_asks_for_its_next_record(record: str) -> bool:
-    asked = record[record.find("if (warming && m_source->drawnStill()) {"):]
-    return asked != record and "m_source->notifier()->requestFrame();" in asked[:asked.find("}")]
+_RECORD = "bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, QString *error)"
+_ASK = "constexpr bool warmAsksNextRecord(bool still, bool freshFrame, bool playing)"
+_RULE = "return still || !freshFrame || !playing;"
 
 
-def test_a_warming_still_asks_for_its_next_record_and_a_stream_never_does():
-    # A still (the background's photo, an Edit still) has no next frame to bring the warm-up's next record; a stream's
-    # records come with its frames, so the Visualizer's cadence is untouched (the CORE RULE).
-    record = _function(_source("mode_content.cpp"),
-                       "bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, QString *error)")
-    assert _a_warming_still_asks_for_its_next_record(record)
-    assert record.count("requestFrame()") == 1
-    # Negative control: the request for every warming content (a stream's too).
-    assert not _a_warming_still_asks_for_its_next_record(
-        record.replace("if (warming && m_source->drawnStill()) {", "if (warming) {"))
+def _ask_rule(cpp: str):
+    """``warmAsksNextRecord`` as a Python predicate (its one return expression, translated)."""
+    body = cpp[cpp.index(_ASK):]
+    expression = body[body.index("return ") + len("return "):body.index(";")]
+    python = re.sub(r"!\s*(\w+)", r"not \1", expression).replace("||", " or ").replace("&&", " and ")
+    python = python.replace("true", "True").replace("false", "False")
+    if not re.fullmatch(r"[\w\s()]+", python):
+        raise ValueError(expression)
+    code = compile(python, "warmAsksNextRecord", "eval")
+    return lambda still, freshFrame, playing: bool(eval(code, {"__builtins__": {}},  # noqa: S307 - our own C++
+                                                        {"still": still, "freshFrame": freshFrame,
+                                                         "playing": playing}))
+
+
+def _warm_up(asks, *, units: int, publications, playing: bool = True, first_fresh: bool = False,
+             still: bool = False, slots: int = 200) -> dict:
+    """A warming build over display slots, in the worst case for the ask (each record runs one unit, a cold
+    compile over the 2 ms budget, and an asked record renders at the next slot, before any publication).
+
+    A record happens at slot 0 (the build's) and then at a slot with a publication (its update()) or after an ask
+    (askWarmRecord's). ``first_fresh``: the build's record brings a frame accepted since the previous record (a
+    bind's). Returns every ask, the asks made while a publication was coming anyway, the records, whether it drew."""
+    left, pending, fresh, records, asked, beside, drew = units, False, first_fresh, 0, 0, 0, False
+    for slot in range(slots):
+        published = slot in publications and slot > 0
+        if not (slot == 0 or published or pending):
+            continue
+        fresh = fresh or published
+        pending, records = False, records + 1
+        ran = left > 0
+        left -= 1 if ran else 0
+        if not (left > 0 or ran):              # the record after the last unit draws
+            drew = True
+            break
+        if asks(still, fresh, playing):
+            pending, asked = True, asked + 1
+            beside += 1 if (slot + 1) in publications else 0
+        fresh = False
+    return {"asks": asked, "asks_beside_publications": beside, "records": records, "drew": drew}
+
+
+def _rule_keeps_cadence_and_drains_at_rest(asks) -> bool:
+    music = _warm_up(asks, units=12, publications=set(range(1000)), first_fresh=True)
+    # At rest: a rebuild under a held frame (a settings edit, a relayout, a device change), nothing published.
+    rest = _warm_up(asks, units=12, publications=set())
+    # A paused bind: its one frame (not a playing one), then nothing.
+    paused = _warm_up(asks, units=12, publications=set(), playing=False, first_fresh=True)
+    still = _warm_up(asks, units=12, publications=set(), still=True)
+    return (music == {"asks": 0, "asks_beside_publications": 0, "records": 13, "drew": True}
+            and rest == {"asks": 12, "asks_beside_publications": 0, "records": 13, "drew": True}
+            and paused["drew"] and paused["asks"] == 12 and still["drew"] and still["asks"] == 12)
+
+
+def test_a_warming_stream_asks_for_its_next_record_only_when_no_frame_is_coming():
+    # Audit H1: a stream at rest (no publication) must drain its warm units, and a playing stream (a fresh frame every
+    # record) must ask for nothing: its records come with its publications (the CORE RULE: the cadence is its own).
+    # A still (the background's photo, an Edit still) has no next frame: it asks at each warming record (ruling L1).
+    cpp = _source("mode_content.cpp")
+    assert _rule_keeps_cadence_and_drains_at_rest(_ask_rule(cpp))
+    # Negative controls: an ask at every warming record (twelve requests beside the music's publications), and the
+    # pre-H1 rule (a still only: a stream at rest never drains, so its fade never starts).
+    always, still_only = cpp.replace(_RULE, "return true;", 1), cpp.replace(_RULE, "return still;", 1)
+    assert always != cpp and still_only != cpp
+    assert not _rule_keeps_cadence_and_drains_at_rest(_ask_rule(always))
+    assert _warm_up(_ask_rule(always), units=12, publications=set(range(1000)),
+                    first_fresh=True)["asks_beside_publications"] == 12
+    assert not _rule_keeps_cadence_and_drains_at_rest(_ask_rule(still_only))
+    assert not _warm_up(_ask_rule(still_only), units=12, publications=set())["drew"]
+
+
+def _record_asks_through_the_source(record: str, header: str, sync: str, stream: str) -> bool:
+    serial = record.find("const quint64 frameSerial = m_source->frameSerial();")
+    kept = record.find("m_recordedSerial = frameSerial;")
+    rule = record.find("if (warming && warmAsksNextRecord(m_source->drawnStill(), freshFrame, "
+                       "m_source->framePlaying())) {")
+    asked = record[rule:] if rule >= 0 else ""
+    ask = header[header.find("void askWarmRecord()"):]
+    ask = ask[:ask.find("}")]
+    taken = sync.find("if (m_warmRecordAsked) {")
+    return (0 <= serial < kept < rule and "m_source->askWarmRecord();" in asked[:asked.find("}")]
+            and record.count("askWarmRecord()") == 1 and "requestFrame()" not in record
+            and "m_warmRecordAsked = true;" in ask and "m_notifier->requestFrame();" in ask
+            and taken >= 0 and "m_warmRecordAsked = false;\n        changed = true;" in sync[taken:]
+            and "m_framePlaying = (head.flags & fa::kFlagPlaying) != 0;" in stream)
+
+
+def test_a_warming_records_ask_is_a_coalesced_update_that_its_sync_records():
+    # The ask is ItemNotifier::requestFrame (the item's coalesced update(), the wake a publication makes) plus a flag
+    # the next sync takes: without it the surface's dirty gate drops the update (nothing else changed) and the
+    # warm-up's next record never comes (the pre-H1 still request's latent fault).
+    cpp, header, stream = _source("mode_content.cpp"), _source("mode_content.h"), _source("stream_source.cpp")
+    record, sync = _function(cpp, _RECORD), _function(cpp, "bool ModeSource::sync()")
+    assert _record_asks_through_the_source(record, header, sync, stream)
+    # Negative controls: a sync that ignores the ask, a bare requestFrame, a serial never kept (every record fresh).
+    ignored = sync.replace("    if (m_warmRecordAsked) {\n        m_warmRecordAsked = false;\n        changed = true;\n"
+                           "    }\n", "")
+    assert ignored != sync and not _record_asks_through_the_source(record, header, ignored, stream)
+    bare = record.replace("m_source->askWarmRecord();", "m_source->notifier()->requestFrame();")
+    assert bare != record and not _record_asks_through_the_source(bare, header, sync, stream)
+    unkept = record.replace("m_recordedSerial = frameSerial;", "")
+    assert unkept != record and not _record_asks_through_the_source(unkept, header, sync, stream)
 
 
 def _warm_step_is_bounded_and_latches(step: str, cpp: str) -> bool:
@@ -165,20 +256,59 @@ def test_the_drawn_edge_is_the_bind_of_the_frame_a_drawn_record_drew():
     assert moved != stream and not _drawn_edge_follows_the_drawn_frame(moved)
 
 
-def test_content_status_reads_the_cores_twelve_values_in_order():
+_BUILD_RESETS = ("m_warm.buildUnits = 0;", "m_warm.records = 0;", "m_warm.created = 0;", "m_warm.createNs = 0;",
+                 "m_warm.maxCreateNs = 0;", "m_warm.fast = 0;")
+
+
+def _warm_reading_is_per_build(build: str, step: str) -> bool:
+    begun = build.find("++m_warm.builds;")
+    resets = build[begun:build.find("const auto queued")]
+    queued = build.rfind("m_warm.buildUnits = qint64(m_warmUnits.size());")
+    counted = step.find("++m_warm.records;")
+    return (begun >= 0 and all(reset in resets for reset in _BUILD_RESETS)
+            and "totalCreated" not in build and "totalCreateNs" not in build and "m_warm.done" not in build
+            and begun < queued < build.rfind("return finish(ok);") and 0 <= counted < step.find("do {")
+            and all(add in step for add in ("++m_warm.created;", "m_warm.createNs += ns;", "++m_warm.totalCreated;",
+                                            "m_warm.totalCreateNs += ns;")))
+
+
+def test_the_warm_creates_are_the_current_builds_and_the_totals_the_contents():
+    # Audit M2: a mode's reading names its own build (the units it queued, the records it spent, its creates), never
+    # the sum over every rebuild; the lifetime totals are kept beside it.
+    cpp = _source("mode_content.cpp")
+    build = _function(cpp, "bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString *error)")
+    step = _function(cpp, "ModeContent::Warm ModeContent::warmStep(")
+    assert _warm_reading_is_per_build(build, step)
+    # Negative controls: cumulative creates (no reset), a reset that clears the lifetime totals too, uncounted records.
+    cumulative = build.replace("    m_warm.created = 0;\n", "", 1)
+    lifetime = build.replace("    m_warm.fast = 0;\n", "    m_warm.fast = 0;\n    m_warm.totalCreated = 0;\n", 1)
+    uncounted = step.replace("++m_warm.records;", "", 1)
+    assert cumulative != build and lifetime != build and uncounted != step
+    assert not _warm_reading_is_per_build(cumulative, step)
+    assert not _warm_reading_is_per_build(lifetime, step)
+    assert not _warm_reading_is_per_build(build, uncounted)
+
+
+def test_content_status_reads_the_cores_seventeen_values_in_order():
     from rendering.native.composite import CompositeItem, ContentStatus
 
     module = _source("module.cpp")
-    assert 'Py_BuildValue("(LLLOLLLLLLLL)"' in module
-    values = (5, 1, 0, False, 3, 2, 14, 6, 13, 90_000_000, 40_000_000, 9)
+    assert 'Py_BuildValue("(LLLOLLLLLLLLLLLLL)"' in module
+    values = (5, 1, 0, False, 3, 2, 14, 6, 13, 90_000_000, 40_000_000, 9, 4, 13, 7, 30, 250_000_000)
     core = SimpleNamespace(composite_content_status=lambda handle: values)
     status = CompositeItem(core, 7).content_status()
     assert status == ContentStatus(draws=5, failures=1, refused_run=0, failing=False, binds=3, drawn_bind=2,
                                    warm_done=14, warm_pending=6, pipelines_created=13, create_ns=90_000_000,
-                                   max_create_ns=40_000_000, fast_creates=9)
-    # The order the module builds: binds and the drawn bind first, the timings last.
+                                   max_create_ns=40_000_000, fast_creates=9, warm_build=4, build_units=13,
+                                   warm_records=7, total_created=30, total_create_ns=250_000_000)
+    # A module before M2 (twelve values): the build fields read 0.
+    old = CompositeItem(SimpleNamespace(composite_content_status=lambda handle: values[:12]), 7).content_status()
+    assert old == status._replace(warm_build=0, build_units=0, warm_records=0, total_created=0, total_create_ns=0)
+    # The order the module builds: binds and the drawn bind first, the build's timings, then M2's fields.
     order = re.search(r"\(long long\)s\.binds, \(long long\)s\.drawnBind,\s*\(long long\)s\.warmDone, "
                       r"\(long long\)s\.warmPending, \(long long\)s\.pipelinesCreated,\s*\(long long\)s\.createNs, "
-                      r"\(long long\)s\.maxCreateNs, \(long long\)s\.fastCreates\)", module)
+                      r"\(long long\)s\.maxCreateNs, \(long long\)s\.fastCreates,\s*\(long long\)s\.warmBuilds, "
+                      r"\(long long\)s\.buildUnits, \(long long\)s\.warmRecords,\s*\(long long\)s\.totalCreated, "
+                      r"\(long long\)s\.totalCreateNs\)", module)
     assert order is not None
     assert CompositeItem(SimpleNamespace(composite_content_status=lambda handle: None), 7).content_status() is None

@@ -61,15 +61,24 @@ struct ContentStatus
     // (its card's fade starts on the first drawn frame, never at the swap).
     qint64 binds = 0;
     qint64 drawnBind = 0;
-    // ABI 53: the build's warm-up (WarmUnit, post_stages.h): units run so far and still held by the current build,
-    // and the pipeline creates' cost on the render thread: count, total, the longest, and how many took under
-    // kFastPipelineCreateNs (served by a pipeline cache: Qt's, saved with the window, or the driver's own).
+    // ABI 53: the build's warm-up (WarmUnit, post_stages.h): the content's units run so far (its progress, lifetime)
+    // and those the current build still holds; then the CURRENT build's pipeline creates on the render thread (audit
+    // M2: per build, never cumulative, so one build's reading is its own and a Stale rebuild starts again): count,
+    // total, the longest, and how many took under kFastPipelineCreateNs (the cache-hit proxy: Qt's pipeline cache,
+    // saved with the window, or the driver's own).
     qint64 warmDone = 0;
     qint64 warmPending = 0;
     qint64 pipelinesCreated = 0;
     qint64 createNs = 0;
     qint64 maxCreateNs = 0;
     qint64 fastCreates = 0;
+    // ABI 53 (M2): the builds that queued units (the current one's ordinal), the units it queued, the records it spent
+    // warming (each ran one unit or more and drew nothing), and the content's lifetime creates and their total.
+    qint64 warmBuilds = 0;
+    qint64 buildUnits = 0;
+    qint64 warmRecords = 0;
+    qint64 totalCreated = 0;
+    qint64 totalCreateNs = 0;
 };
 
 // ABI 53: a pipeline create under this is counted as served from a cache (a cold compile of this program set takes
@@ -77,6 +86,7 @@ struct ContentStatus
 constexpr qint64 kFastPipelineCreateNs = 2000000;
 
 // ABI 53: the warm-up's counters a content notes on its source (render thread) when a unit ran or a build queued some.
+// done, totalCreated and totalCreateNs are the content's lifetime; the rest are the current build's (audit M2).
 struct WarmCounts
 {
     qint64 done = 0;
@@ -85,6 +95,11 @@ struct WarmCounts
     qint64 createNs = 0;
     qint64 maxCreateNs = 0;
     qint64 fast = 0;
+    qint64 builds = 0;
+    qint64 buildUnits = 0;
+    qint64 records = 0;
+    qint64 totalCreated = 0;
+    qint64 totalCreateNs = 0;
 };
 
 class StreamSource
@@ -118,6 +133,9 @@ public:
     // N3.3 (D16 point 7): the accepted frames so far (render thread): a compute entry's frame trigger. A re-record of
     // the same frame (the card, the settings, a texture) keeps it.
     quint64 frameSerial() const { return m_frameSerial; }
+    // ABI 53 (audit H1): whether the accepted frame is a playing one (its slot's kFlagPlaying): a playing stream
+    // publishes its next frame; a paused one's publication is its last until something changes.
+    bool framePlaying() const { return m_framePlaying; }
 
     // The content's report (render thread writes, any thread reads). `refused`: a frame the content could not pack (the
     // target kept); its reason is reported once per run of refusals.
@@ -157,6 +175,7 @@ private:
     // Render thread.
     QByteArray m_record;
     quint64 m_frameSerial = 0;              // N3.3
+    bool m_framePlaying = false;            // ABI 53 (H1): the accepted frame's playing bit
     bool m_hasFrame = false;
     qint64 m_frameBind = 0;                 // ABI 27: the bind (m_binds) whose stream the frame came from
     bool m_streamBound = false;

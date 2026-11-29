@@ -877,6 +877,15 @@ class NativeVisualizerRoute:
         status = content.composite.content_status()
         return 0 if status is None else int(status.warm_done)
 
+    def bound_content_status(self) -> tuple[str, Any] | None:
+        """GUI thread, a reading (the live check's per-switch warm report): (the bound mode's id, its content's
+        ``ContentStatus`` from ``rendering.native.composite``, None when the core reports none), or None with nothing
+        bound. Nothing is changed."""
+        content = self._content
+        if self.closed or content is None or self._identity is None:
+            return None
+        return str(self._identity.mode_id), content.composite.content_status()
+
     def prepare(self) -> None:
         """At attach (long before an activation): each kind's native item made and its synchronisation asked for, so it
         has read its window's framebuffer by the first activation of any native mode (round 2, L1: only its own

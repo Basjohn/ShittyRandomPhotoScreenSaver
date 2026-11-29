@@ -333,6 +333,17 @@ class VisualizerRenderItem(QQuickItem):
             return 0 if identity is None else self._native_route.renderer_preparation_progress(identity)
         return self._retirement.renderer_preparation_progress(mode_id, activation_id)
 
+    def renderer_reveals_on_drawn_frame(self, mode_id: str) -> bool:
+        """GUI thread (audit M1): whether ``mode_id`` draws through the native route here, so its reveal's fade waits
+        for the core's first drawn frame (``renderer_prepared``) whatever its descriptor says: the core's first records
+        after a build make its pipelines and draw nothing, and a fade started at the first published frame faded in an
+        empty card that the content then popped into (Bubble, Devcurve: no ``prepared_reveal``)."""
+        if self._native_route is None:
+            return False
+        from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
+
+        return str(mode_id) in NATIVE_MODE_IDS
+
     def _native_activation(self, mode_id: str, activation_id: int) -> VisualizerRenderIdentity | None:
         """The item's render identity when it is (mode_id, activation_id): what the native route binds and draws."""
         identity = self._identity

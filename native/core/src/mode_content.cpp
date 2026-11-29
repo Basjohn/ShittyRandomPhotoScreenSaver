@@ -5028,6 +5028,11 @@ bool ModeSource::sync()
     // the first frame past it (the owner asks a frame per tick while it waits; at rest nothing is in flight).
     if (m_fieldsWaiting.loadRelaxed())
         changed = true;
+    // ABI 53 (H1): a warming record asked for the next one (askWarmRecord): it records, once per ask.
+    if (m_warmRecordAsked) {
+        m_warmRecordAsked = false;
+        changed = true;
+    }
     if (syncStream())
         changed = true;
     return changed;
@@ -7421,6 +7426,14 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
     // (released with the build either way). The surface's clear is created here: a record that draws nothing uses it.
     m_warmUnits.clear();
     m_warmNext = 0;
+    // Audit M2: the warm reading is this build's own (a Stale rebuild's too); the lifetime totals stay.
+    ++m_warm.builds;
+    m_warm.buildUnits = 0;
+    m_warm.records = 0;
+    m_warm.created = 0;
+    m_warm.createNs = 0;
+    m_warm.maxCreateNs = 0;
+    m_warm.fast = 0;
     const auto queued = [this](auto *pipeline, const QString &what) {
         WarmUnit unit;
         if constexpr (std::is_same_v<std::remove_pointer_t<decltype(pipeline)>, QRhiComputePipeline>)
@@ -7823,6 +7836,7 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
         m_postObjectsSeen = m_post.objectGeneration();
     }
     m_warmPostReleases = m_post.pipelineReleases(); // ABI 53: the stages' objects the queued creates name
+    m_warm.buildUnits = qint64(m_warmUnits.size()); // M2
     return finish(ok);
 }
 
@@ -8416,6 +8430,15 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
 // (a cache's hits, well under a millisecond each), so a cold compile runs one a record.
 constexpr qint64 kWarmRecordBudgetNs = 2000000;
 
+// ABI 53 (audit H1): whether a warming record asks for the next one. A still has no next frame; a stream asks only when
+// no next frame is coming: this record brought none accepted since the previous record (the stream rests: paused, or a
+// rebuild under a held frame), or the frame it holds is not a playing one (a paused publication: none follows it). A
+// playing stream publishes every record (each brings a fresh playing frame): it never asks, its cadence is its own.
+constexpr bool warmAsksNextRecord(bool still, bool freshFrame, bool playing)
+{
+    return still || !freshFrame || !playing;
+}
+
 ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bool all, QString *error)
 {
     if (m_warmNext >= m_warmUnits.size())
@@ -8428,6 +8451,7 @@ ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bo
     }
     QElapsedTimer spent;
     spent.start();
+    ++m_warm.records;                         // M2: a record the build spent warming (it draws nothing)
     do {
         const WarmUnit &unit = m_warmUnits.at(m_warmNext++);
         QElapsedTimer one;
@@ -8445,10 +8469,12 @@ ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bo
             noteWarm();
             return Warm::Failed;
         }
-        ++m_warm.created;
+        ++m_warm.created;                     // the build's (M2)
         m_warm.createNs += ns;
         m_warm.maxCreateNs = qMax(m_warm.maxCreateNs, ns);
         m_warm.fast += ns < kFastPipelineCreateNs ? 1 : 0;
+        ++m_warm.totalCreated;                // the content's lifetime
+        m_warm.totalCreateNs += ns;
     } while (m_warmNext < m_warmUnits.size() && (all || spent.nsecsElapsed() < kWarmRecordBudgetNs));
     noteWarm();
     return Warm::Ran;
@@ -8468,6 +8494,10 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     }
     QElapsedTimer recordTimer;                // N3.8: the render thread's cost of a record that changes an image
     recordTimer.start();
+    // ABI 53 (H1): whether this record brings a frame the stream accepted since the previous record (a publication).
+    const quint64 frameSerial = m_source->frameSerial();
+    const bool freshFrame = frameSerial != m_recordedSerial;
+    m_recordedSerial = frameSerial;
     QRhiResourceUpdateBatch *updates = rhi->nextResourceUpdateBatch();
     qint64 imageBytes = 0;
     // N4.a, N3.8: each new image once, before the passes that sample it: handed to a job, or uploaded in the frame;
@@ -8542,10 +8572,15 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     // Never drawn with a create still queued; a record that ran one draws only for the harness's readback.
     const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !readbackAsked);
     const bool draw = m_draw && withPasses && !warming; // packed by keepsTarget for this record
-    if (warming && m_source->drawnStill()) {
-        // A still has no next frame of its own: the warm-up's next record is asked for, one edge per warming record
-        // (as a finished job asks, item_notifier.h). A stream's records come with its frames: its cadence is untouched.
-        m_source->notifier()->requestFrame();
+    if (warming && warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {
+        // Audit H1: a warming content with no next frame coming asks for the warm-up's next record, one edge per
+        // warming record (the coalesced update() a publication makes; its sync records: askWarmRecord). A still has no
+        // frames; a stream at rest (paused, a settings edit, a relayout or a device change under a held frame) brought
+        // none since the previous record, or its frame is not a playing one. A playing stream's records come with its
+        // frames and ask for nothing: the Visualizer's cadence is unchanged. Bounded by the build's units. A still's ask
+        // at each warming record is accepted (audit L1): it finishes an admitted build of the drawn layer, never R138's
+        // idle repaint-for-warm-up.
+        m_source->askWarmRecord();
     }
     if (m_draw && !withPasses) {
         // The waiting reason, made only at its edge (audit 4's side defect: a string and a mesh list every record while

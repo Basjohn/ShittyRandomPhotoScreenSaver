@@ -342,9 +342,13 @@
 // 53 (Order step 6, the 3D swap fade and N3.6 Lifetime): a mode's build no longer creates its pipelines at once. Each
 // pipeline's create is a warm unit, run at the records after the build (one or more a record, within 2 ms), and the
 // content draws nothing until the last one ran (it keeps its held frame, or clears its target); a harness readback
-// runs every unit at once. composite_content_status carries eight more values after the first four: binds, the bind
-// whose frame the last drawn record drew (the drawn edge: the fade of a prepared reveal starts at it), the warm units
-// done and pending, the pipelines created, their total and longest create time (ns) and the creates under 2 ms (the
-// cache-hit proxy). state_json carries "drawn_bind" and "warm". Backward compatible for every program; a caller of
-// composite_content_status reads a longer tuple.
+// runs every unit at once. A warming record with no next frame coming (a still; a stream whose record brought no new
+// frame, or whose frame is not a playing one) asks for the next record (the item's coalesced update(), as a finished job
+// does; its sync records), so a rebuild at rest drains; a playing stream never asks. composite_content_status carries
+// thirteen more values after the first four: binds, the bind whose frame the last drawn record drew (the drawn edge: a
+// native mode's reveal fade starts at it), the warm units done (lifetime) and pending, the current build's pipelines
+// created, their total and longest create time (ns) and its creates under 2 ms (the cache-hit proxy), the build's
+// ordinal, its units and the records it spent warming, and the lifetime creates and their total (ns). state_json
+// carries "drawn_bind" and "warm". Backward compatible for every program; a caller of composite_content_status reads a
+// longer tuple.
 #define SRPSS_NATIVE_CORE_ABI 53

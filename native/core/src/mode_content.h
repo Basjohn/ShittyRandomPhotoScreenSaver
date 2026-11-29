@@ -758,6 +758,15 @@ public:
     void texturesReady(const QStringList &names);
     // ABI 43, render thread: a field job with a deadline is in flight (sync then records at every frame, until it is not).
     void setFieldsWaiting(bool waiting) { m_fieldsWaiting.storeRelaxed(waiting ? 1 : 0); }
+    // ABI 53 (step 6, audit H1), render thread: a warming record asks for the warm-up's next record. The item's
+    // update() is queued (ItemNotifier::requestFrame, the coalesced wake a publication makes; never the frame pacer, the
+    // swap interval or vsync) and the next sync records (nothing else changed, so without the flag it would not). The
+    // record decides when it asks (ModeContent::record): never while a playing stream brings a new frame every record.
+    void askWarmRecord()
+    {
+        m_warmRecordAsked = true;
+        m_notifier->requestFrame();
+    }
     static constexpr int kImageChangeRecords = 64;
 
     // N3.1, GUI thread: an explicit-size target's size (Bubble's ambient target follows its card) with no new program:
@@ -849,6 +858,7 @@ private:
     quint64 m_takenJobsFinished = 0;            // N3.8: the notifier's count at the last sync
     QAtomicInteger<int> m_storageHeld { 0 };    // N3.3
     QAtomicInteger<int> m_fieldsWaiting { 0 };  // ABI 43
+    bool m_warmRecordAsked = false;             // ABI 53 (H1): render thread only (the record sets, the sync takes)
 
     const std::shared_ptr<ItemNotifier> m_notifier;
 
@@ -919,6 +929,10 @@ private:
     // waiting content does, or clears it when it holds none. A unit that fails is the build's failure (released and
     // latched as one). The harness's target readback finishes them in its record, which then draws. Stale: a stage's
     // pipelines went under the queue (PostStages::pipelineReleases), the build released for the record to make again.
+    // The next warming record (audit H1): a still, or a stream whose record brought no frame accepted since the previous
+    // record or whose frame is not a playing one (paused, at rest: none follows), asks for it (warmAsksNextRecord,
+    // ModeSource::askWarmRecord); a playing stream's records come with its frames and ask for nothing, so the
+    // Visualizer's cadence is untouched. The chain is bounded by the build's unit count.
     enum class Warm { Idle, Ran, Failed, Stale };
     Warm warmStep(QRhi *rhi, const ColorTarget &target, bool all, QString *error);
     void noteWarm();
@@ -1076,8 +1090,9 @@ private:
     bool m_keptTarget = false;               // the last record kept the target (a still's unchanged frame)
     WarmUnits m_warmUnits;                   // ABI 53: the current build's pipeline creates (render thread)
     qsizetype m_warmNext = 0;                // the next one to run
+    quint64 m_recordedSerial = 0;            // ABI 53 (H1): the source's frameSerial at the previous record
     quint64 m_warmPostReleases = 0;          // the stages' pipelineReleases when they were queued
-    WarmCounts m_warm;                       // ABI 53: the content's totals, noted on the source when they move
+    WarmCounts m_warm;                       // ABI 53: the current build's reading and the lifetime totals (M2)
     bool m_cardQuad = false;                 // ABI 32: this record's vertices hold the card's own quad (cardQuad)
     SceneTargets m_targets;                  // N3.1 (D14 choice B: the content owns its targets)
     ModeMeshes m_meshes;                     // N3.2 (D15 choice A: the content owns its meshes)
