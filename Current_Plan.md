@@ -91,18 +91,17 @@ After the flip, improvements first:
 9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
    Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
    Studio, which is then only its bucket map and extras.
-10. **N5.9 true glass over the Visualizer** (D8 plus 5: a plus, not parity).
-11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects and priorities, with 1B.8's
+10. **The QoL round** (item 9's QoL paragraph): the remaining operator defects and priorities, with 1B.8's
     cross-profile Live Settings milestone after M4 / Theme Studio. Operator, 29 Nov: as much as possible lands
     before the new modes, because each new mode holds whole cycles on its own.
-12. **The other new primitives and the approved integrations**, before or after step 11 as slots allow, always before
-    step 13: N6 and N4's unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1
+11. **The other new primitives and the approved integrations**, before or after step 10 as slots allow, always before
+    step 12: N6 and N4's unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1
     surface field), and item 8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted.
-13. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is
+12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is
     a large task. Then the operator decides when SMP is considered.
 
 Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High
-slot and never holds the flip; its new primitives all land before step 13. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes
+slot and never holds the flip; its new primitives all land before step 12. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes
 from it only when no step above can use that slot (operator, 15 Nov: native core first in every slot); within a
 backlog section its own internal order holds.
 
@@ -958,10 +957,6 @@ removed.
     shader cache compiles its pipeline on the render thread (one 39-41 ms gap a row, then clean), the same warm-up
     policy.
 
-- [ ] N5.9 True glass over the Visualizer (D7 point 7; D8 plus 5, a plus, not parity: after the flip, section 1
-  Order step 10): the Visualizer layer and the backdrop are both native; `Docs/Architecture/Card_Surface_Materials.md` section 2 invariant 6 amended for the native
-  core in the same change.
-
 **NF. The flip (P3.5): Vulkan the default, OpenGL selectable**
 
 - [ ] One row-order convention again (lead, 22 Nov): N5.4 draws Waveform in Python's row order through the composite's
@@ -1055,7 +1050,7 @@ primitives track; an approved optional integration is scheduled only **after its
 and native Studio have been accepted**, when its underlying native service is ready. An earlier core harness
 may be used to prove the primitive itself, but the new Studio integrations and new presets are NEVER
 new NF, Studio-flip, Waveform/EB/Neon Lake parity or existing preset migration gates. Work may proceed in
-parallel after those prerequisites if resources allow, in section 1's Order (step 12, before the new modes) or generating a second renderer. Each **approved integration** requires independent
+parallel after those prerequisites if resources allow, in section 1's Order (step 11, before the new modes), without generating a second renderer. Each **approved integration** requires independent
 review of its Studio implementation and an authored demonstration preset.
 
 **Common engineering, fidelity, Studio and reactivity admission contract (every integration):**
@@ -1277,17 +1272,23 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
   stay previews. Save Camera (`saveCameraButton`, `controller.saveCamera`) writes the preset's starting camera.
   Decide one model: either fold Keep View into Save Camera, or give it a name and tooltip that say what it keeps and
   how that differs. Then check every orbiting mode's round trip (`test_framed_camera_home_round_trip.py`).
-- [ ] New native-core modes in this order, after the QoL round and the new primitives (section 1's Order step 13):
+- [ ] New native-core modes in this order, after the QoL round and the new primitives (section 1's Order step 12):
   **Reactive Liquid / Audio Melt Pool, then Concrete Rain** (section 7,
   lab and mock-fidelity proof first). Usu Moonscape remains a later, separately admitted long-horizon concept;
   it does not block SMP re-evaluation just because it is listed after Concrete Rain.
+- [ ] QoL round, accepted suggestions (operator, 29 Nov; from `Docs/QoLSuggestions.md`):
+  - [ ] Bubble: outline thickness for the big and the small bubbles, each with a scaling control, in Bubble's Settings
+    and Studio (today only Outline Colour exists; the 22 Nov +0.25 px tweak is fixed in code).
+  - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
+  - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
+    Borders").
 - [ ] Very low priority, after the native core and its new primitives (operator, 14 Nov): Extruded Bubble's arctic
   look is flat, with "nothing icey about it": no ice, frost or anything inventive. Rework it once the native
   primitives give it real material tools (frost and ice surfaces, refraction, a sparkle field), not with today's
   parameters alone. Presets are authored content: the work is new EB capabilities, plus authoring that preset with
   them. The lead judges it on showcase WebPs over bright and dark wallpapers.
 
-**The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 11):** a
+**The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 10):** a
 substantial round of product QoL improvements from the remaining current-plan defects and operator priorities.
 **This phase includes the post-M4/Theme Studio cross-profile Live Settings milestone in 1B.8**, never ahead of
 native/Studio NF. The operator, not an automatically satisfied date, phase counter, or a generic "native flip
@@ -1383,12 +1384,14 @@ follow-ups with their evidence folders).
 - [ ] Mid-transition frames and a real display for M1, M2 and M2b: a D1 run (1B.14 harness), lead review.
 - [ ] M3. With the inner hairline gone, the border stays clearly distinct from the face on the three light
   themes over a busy bright wallpaper and over a dark one (3x edge zooms); no second line inside the card.
-- [ ] **Context Menu backdrop correctness (operator, 16 Nov; close before SMP):** its current `MaterialSurface` samples the shared wallpaper/dimming pyramid, even when right-clicked over another card or the fullscreen Visualizer. This distorts an image which is not actually behind the menu. The menu and its submenu must either sample the *real visible underlay* or render as straightforward theme-coloured translucent surfaces; never advertise a false glass result.
-  - [ ] **Investigate first, bounded to the existing material/native compositor:** assess native QRhi's retained layer textures and N5.9's proposed overlap-limited Visualizer glass (D7 point 7; ≤0.3 ms). That source alone omits ordinary cards. Check whether a colour-accurate, correctly ordered *local* composited-underlay texture for the menu's rectangle can be obtained without a new fullscreen capture, CPU/GPU readback, synchronous right-click frame fence, duplicate blur chain, Visualizer-frame work while no menu is shown, or compositor rearchitecture. Test both menu and submenu as they move and overlap other surfaces. No risky new capture owner just to simulate glass.
-  - [ ] **Decide by evidence, not the material label:** adopt true blurred/translucent glass only if its sampled colours and spatial details reflect the actually visible wallpaper/cards/Visualizer, its local cost is within N5.9's overlap budget where relevant, and opening, submenu reveal and frame p90 show no meaningful hitch or regression. **Otherwise choose Normal with theme-derived RGBA opacity/tint** (including existing ink-contrast, border, shadow, hover and opacity-adjust authority): a naturally transparent coloured menu with no special wallpaper sampling, fabricated distortion, capture or extra material pass. No new theme switch required.
-  - [ ] **Proof and ordering:** compare right-click over bright/dark wallpaper, opaque/translucent cards and active fullscreen Visualizer, including while a wallpaper transition runs; check submenus, clipping, colour/alpha, light/dark themes and mixed DPR on both native OpenGL and Vulkan where supported. Capture pixel evidence plus GPU cost, input-to-menu latency, frame p90 and dormancy, with the Visualizer uninterrupted. Place final material behaviour in `Docs/Architecture/Card_Surface_Materials.md`; use focused Context Menu regressions. This is pre-SMP surface work, shared across Screensaver, Dashboard and SMP, and must not create an SMP-only renderer.
+- [ ] **Context Menu material (operator, 16 Nov; ruled 29 Nov):** the menu and its submenu always draw the Normal
+  material, theme-derived RGBA translucency, whatever material the Widget Theme picks; they never sample a backdrop.
+  Today `scene_controller.apply_context_menu_surface_material` passes the theme's material through, so a Glass theme
+  frosts the shared wallpaper pyramid under the menu even over a card or the fullscreen Visualizer, which is not what
+  is behind it. Operator: frosted, glass, acrylic or mica belong only to SMP, where the surface samples the real
+  desktop (Now Playing there is toast-like). Fix at that owner, with a test over a Glass theme; keep ink contrast,
+  border, shadow, hover and opacity adjust as they are.
   - [ ] **Fullscreen Now Playing vs Context Menu underlays (operator, 19 Nov):** the shared wallpaper/dimming material backdrop cannot represent the foreground of an active fullscreen Visualizer. The ordinary Media Control Bar's theme material is accepted and must not regress. **Now Playing is resolved independently:** its optional card and its shared transport bar use semantic **Normal** colour fills with alpha blending directly over the live Visualizer, never false material sampling. Visualizers → Fullscreen Mode → Now Playing has independent **Media Bar Fill Opacity** and **Card Fill Opacity** adjustments (-1..+1, zero = the currently resolved Normal widget-card alpha); those controls affect fills only, leaving outline, separators, glyphs, text, artwork, shadow and timing unchanged. Ordinary Media still uses its own independent material and opacity Style Overrides, including the volume-track-inspired treatment. Validate both fullscreen card on/off, bar/floating, bright/dark and fast-changing Visualizers, Custom positioning, mixed DPI, reset/reload, transitions and original OSD priority; no extra shader/capture or new Media controller.
-  - [ ] **Context Menu retains its own evidence-based decision:** true composited-underlay material only if the preceding Context Menu gate proves correct pixels and its GPU/input budget; otherwise theme-semantic Normal RGBA transparency is the reliable fallback. It must not depend on Visualizer preset metadata, palette sampling, or Now Playing's local opacity adjustments. Keep the menu/submenu performance and appearance gates above unchanged.
   - [ ] **Seekbar track and progress-fill surface investigation (do not dismiss):** inspect the ordinary Media seekbar and fullscreen Now Playing seekbar separately for their semantic RGBA fill, alpha/composition and existing material-source availability. Compare a subtle inherited material where the true underlay is available with semantic Normal translucency where it is not; preserve separate track/fill roles, progress legibility, scrubbing hit targets and controls. Decide by screenshots and GPU timing rather than dismissing thin geometry or requiring a new blur pass.
 
 - [ ] Each step: `.qsb` regenerated, the SURFACE block kept identical across its three shader files, one focused
@@ -2197,8 +2200,7 @@ AC-12, A-xx audit ids), `Docs/Audits/Settings_SSOT_Audit_2026-11-07.md` (AC-17 t
   (`Docs/Architecture/Card_Surface_Materials.md` §3), so on Glass over an opaque mode (Extruded Bubble) the card is a
   blurred wallpaper the Visualizer hides everywhere else. It reads as a tinted panel (evidence still
   `extruded_bubble_06_card_glass.png`). Lead review on rendered stills (Glass over Extruded Bubble, then other
-  modes): whether that is acceptable. (For a surface that overlaps the Visualizer the native answer is decision
-  D7 point 7, item 8b N5.9; the card's own material keeps the wallpaper.)
+  modes): whether that is acceptable. (Surfaces over the Visualizer stay Normal: D7 point 7 was rejected, operator 29 Nov.)
 - [ ] Right-hand corners sit further in than left ones: they keep clear of the card's hover-revealed controls (about
   80 px from the top edge for the collapse glyph, its tip and the 3D hint; the bottom for Reset Camera, the preset
   steps and their tip). Fullscreen Edit (M3c) can move an overlay. Lead review on rendered expanded-card frames:
@@ -3219,7 +3221,6 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
     gradual warm-up (one unit per spaced frame). Transition preparation (consumer (a)) is N5.2g's.
 - [ ] N5.7b leftovers (the native backdrop pyramid, D7 "as built (N5.7b)"):
   - [ ] The slower-device fallback (D7 point 3's minimum build interval) is not built; Vulkan follows every layer frame.
-  - [ ] D7 point 7 (glass over the live Visualizer) is not built: N5.9, section 1's Order, step 10.
 - [ ] N5.2a leftovers (the seven transitions drawn on Vulkan from their own product fragments):
   - [ ] The first frame's pipeline build cost when a run switches program, and the 4K cost (not measured).
   - [ ] Side defect (C++): the core refusing a still for "no card" draws black silently and `content_status`

@@ -63,7 +63,7 @@ background layer and the first full rehearsal), **N3** (the 3D substrate core, h
 there three tracks, one High slot each:
 
 - the **modes track** (N5.1, N5.4, N5.6, N5.5, N5.3; item 8b, the N5.1, N5.4, N5.6, N5.5 and N5.3 boxes);
-- the **background track** (N5.2 a to h, N5.9; item 8b, the N5.2 and N5.9 boxes);
+- the **background track** (N5.2 a to h; item 8b, the N5.2 boxes);
 - the **primitives track** (N4's unconsumed items and N6) "whenever a High slot is free and never holds the flip"
   (item 8b, "Order" paragraph).
 
@@ -458,7 +458,7 @@ blit of the window target into half, quarter, eighth, sixteenth and thirty-secon
 two-mip RGBA8 output; armed one-shot or continuously during a transition; absent while every surface is Normal.
 Design: `Docs/Architecture/Card_Surface_Materials.md`. Native: **N5.7b** (D7: built from the core's own background layer
 texture, only when changed and only while demand is above zero; budgets 0.3 ms at 2560 x 1440 and 0.6 ms at 4K,
-Decisions D5.6 row 10), and N5.9 (true glass). Notes: the blit and its eight dirtied states are Python-OpenGL-only
+Decisions D5.6 row 10); glass over the Visualizer was rejected (D7 point 7). Notes: the blit and its eight dirtied states are Python-OpenGL-only
 (`surface_backdrop.py:236-283,419-423`); the protected clip and background commits (ce07b991, 07486d83, 985b9d53) are
 not retuned.
 Native status: built (D7, N5.7b, 14 Nov). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e28).
@@ -496,7 +496,7 @@ the product module holds today.
 | **Formats service** (D5.3 row 5) | line 221; N1.7 widened first | one listed use, the multisampled velocity attachment (N1.7's box); natively two R16F, since QRhi has no RG16F (Plan, formats box; Research section 14) | RG16F, RG32F, R11G11B10F without doubling memory |
 | **Async GPU jobs** (D9, row 6) | line 498-622; N3.8 (N3.8's box) | **proved N0.7** (second QRhi on our VkDevice, queue index 1 of family 0; latched publication; in-frame form always exists); built in N3.8; ABI 43 (N5.2g, consumer class a): field recipes as jobs, a core-owned deadline falling back to the in-frame form, and the `on_textures_ready` edge (`field_check.py`) | no late frame at an image change or a transition's preparation while a Visualizer runs (4K edge-field build in frame: 40 late of 1200, as a job: 0 late) |
 | **Vulkan device ownership** (D6) | line 240+ | **proved N0.6** (our instance and device host Qt Quick pixel-identical; teardown, resize, second queue) | one device per window; Vulkan by default at NF |
-| **Backdrop pyramid** (D7) | line 383+; N5.7b | built 14 Nov (N5.7b; D7 "as built"; `backdrop_pyramid_check.py`) | materials that follow a transition frame; true glass over the Visualizer (N5.9) |
+| **Backdrop pyramid** (D7) | line 383+; N5.7b | built 14 Nov (N5.7b; D7 "as built"; `backdrop_pyramid_check.py`) | materials that follow a transition frame |
 | **Conventions include** `srpss_conventions.glsl` (N0.3) | `rendering/gl_programs/conventions.py`; Decisions line 1358-1371 | built in Python (N1.4: OpenGL values make it an identity); the three backend scenes proved 12 Nov (Vulkan, OpenGL, D3D11, D3D12; Metal on the Watchlist) | the only place a shader learns a backend convention: `fragPixel/fragTexel/fragUv`, `ndcToUv/uvToNdc`, `viewDepthFromDepthTexture`; `SrpssConventions` block at binding 17, written once per context |
 | **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py`; `scene3d/uniforms.py` `PassBlocks` | built, converting group by group; `LEGACY_GL_ONLY` was 16 after D4 (N1.6's box) | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched so OpenGL pixels are identical (`tools/conventions_identity.py`) |
 | **Shader readiness ratchet** | `tests/test_vulkan_shader_readiness.py`; `qsb` bakes | active; "discovers compute sources and bakes every target" (N1.6's box) | no non-bakeable shader can be added silently |

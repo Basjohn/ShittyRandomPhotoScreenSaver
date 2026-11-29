@@ -410,7 +410,10 @@ its pass, so on the native core the source must change. Everything a card sees s
 6. **Cards do not change.** The backdrop is a texture provider; `MaterialSurface` samples it in screen space and
    fails closed to Normal by its alpha exactly as today (transparent until the first build, after a resize, or
    when a build is refused).
-7. **True glass over the live Visualizer, as a plus (D8, plus 5), not parity.** A material surface that overlaps
+7. **Rejected (operator, 29 Nov): no glass over the live Visualizer.** Surfaces that overlap it (the Context
+   Menu, Now Playing) draw the Normal material, theme RGBA translucency; frosted, glass, acrylic or mica belong to
+   SMP only, where a surface samples the real desktop (D7 point 8). Invariant 6 of section 2 stands. The proposal
+   was: A material surface that overlaps
    the Visualizer (overlays on the expanded Visualizer, the Context Menu, an SMP section) may blend in a blurred
    copy of the Visualizer layer, bounded to the overlap rectangle, refreshed per Visualizer frame only while such
    a surface is shown, and absent otherwise. This supersedes invariant 6 of section 2 ("the Visualizer's content
@@ -528,8 +531,8 @@ unchanged; 865 tests on the merge. Still owed: the lead's Display 1 and Display 
 6. *The route*: `SurfaceBackdropOwner` takes the core's item on the native background's backend with the core loaded
    (Vulkan); OpenGL keeps the Python pyramid. The owner's one-shot edges hand the core only the dimming; a photo, a
    resize and a transition frame reach the pyramid through the layer itself. Limits: the layer's own fade-in opacity is
-   not in the backdrop (the cards see the full photo while the layer fades in with its first photo); point 7 (true glass
-   over the Visualizer) is not built.
+   not in the backdrop (the cards see the full photo while the layer fades in with its first photo); point 7 was
+   rejected.
 
 *As proved (ABI 16 build, round 1; `.artifacts/evidence/native_core/n5_7b/20261114_n57b_round1*/`).* N57B PASS on
 OpenGL and Vulkan with validation (Qt 6.12.0's excused defect A only). Levels: the OpenGL native levels equal the
@@ -574,7 +577,7 @@ new-mode capabilities follow D5.3's 23 Nov supersession instead. The gate is wha
 | 2 | Per-pass GPU timing in the frame trace | Every later optimisation and every port is measured per pass in the real window instead of per frame in a lab | Small | Low | Off: no query objects exist and the trace has no cost; on: figures agree with the offline tools on one scene |
 | 3 | Async GPU jobs: image upload, mips, derived maps and transition precompute off the frame (D9) | No hitch at an image change or a transition start while a Visualizer runs; the 14 ms image-change constraint goes | Moderate | Cross-queue synchronisation; devices with one queue | D9's proof: p99 frame time and late frames across image changes with a Visualizer running, async against in-frame |
 | 4 | Mixed-resolution soft layers (P4, N4.f) | Display-size and 4K budgets for fog, bloom, reflection blur and glows; the base for smoke; lines, dots and rims stay at full resolution | Moderate | Halos at depth edges | Per mode: stills side by side reviewed by the lead and GPU time before and after; never whole-frame upscaling |
-| 5 | The backdrop every transition frame with continuous blur levels; true glass over the Visualizer (D7) | Visible: materials that follow a transition instead of stepping, and overlays that are glass over live content | Small to moderate | Cost at 4K | D7's budgets and the lead's review |
+| 5 | The backdrop every transition frame with continuous blur levels | Visible: materials that follow a transition instead of stepping, | Small to moderate | Cost at 4K | D7's budgets and the lead's review |
 | 6 | High-potential 3D primitives without a prerequisite consumer (N4.c, N4.d wet masks, N4.h, N4.k, N4.m, N6.1 to N6.3) | Reusable populations, shadows, soft light, water fields, believable geometry and smoke; six optional musical demonstration integrations now approved (23 Nov) | Moderate each | Empty showcases with no production utility, or art tasks blocking core migration | Each independently proved on harness, GPU median/p90, lazy use and retirement. Prefer **six real, Studio-adjustable, musically reactive integrations** in existing accepted modes, with new freely authored demonstration presets, over disposable WebPs; this artistic work is **after the host mode's parity, native N5.8 Studio migration and NF**, never an original-port/flip gate. All six detailed in Current Plan N4/N6 box; no automated test ever uses a preset. |
 | 7 | GPU-driven populations with count draws | Populations of 10^5 to 10^6 with GPU culling and no readback, for droplets, debris, sprites | Moderate (smaller since Qt 6.12: the indirect draw is QRhi's own, no raw service) | No indirect draw in QRhi 6.11 (resolved by Qt 6.12, 12 Nov) | The population harness at one million sprites against "draw the maximum, cull in the vertex shader"; the two existing transitions port on the simple route |
 | 8 | Persistent high-rate rings | Larger histories and denser strands and particles at one copy per frame | Small | Low | D5.3's measurement; not built if QRhi's dynamic buffers are within 0.05 ms |
