@@ -63,8 +63,7 @@ Before the flip:
    because they share `vulkan_context.cpp` and device creation; after Sphere so no agent's C++ overlaps a port's; before
    the flip so the default's device path is proved once, in the gate.
 3. **N5.8**: the Studio's preview host and window and the remaining capture tools on the core, and with it, at the
-   same owner, the 38 card-material pixel tests retargeted to the hidden native host (the milestone reds), Spline
-   Curve's Studio on Vulkan (N5.1 leftover) and N2.5's Studio-on-Vulkan leftover. NF needs it: no Python OpenGL node
+   same owner, Spline Curve's Studio on Vulkan (N5.1 leftover) and N2.5's Studio-on-Vulkan leftover. NF needs it: no Python OpenGL node
    may be left in the process. Runs alongside step 2 (no shared files).
 4. **One Display 1 session** (lead, no load): Vulkan stills for Neon Lake, Extruded Spectrum and Sphere, N5.2h's
    hitch rows on both APIs, N5.4's deferred T, the GL warning recheck, the `--perf` overlay on Vulkan (its box below;
@@ -849,7 +848,10 @@ the feature (D3D11 is not stated).
   (4K acceptance, plan 01) may run.
 - [ ] N5.5 Neon Lake residuals (the mode is native and registered on Vulkan; the lower strictness of the proof
   guide's section 5 applied).
-  - [ ] Vulkan stills on Display 1 (section 1's step 4): full-resolution stills of both sides, judged by the lead.
+  - [ ] Vulkan stills on Display 1 (section 1's step 4): full-resolution stills of both sides of Neon Lake and
+    Extruded Spectrum, judged by the lead.
+  - [ ] Name the cause of the fade frames (max 54 levels in the 29 Nov isolation, skyline off on both sides); fix at
+    the owner only if it is a structural class (flicker, missing or extra geometry).
   - [ ] F2, the lead's A/B of the Python GL basin cost (`c06a2ff2c^1` against `c06a2ff2c`), once no agent holds the
     GPU. Also unattributed: the Python GL render_mode read 4.84 ms against the pre-flip baseline's 2.33 (conditions
     differed: Display 0 not 1, cpu_others 17 against 8.5, clock 2070 against 2775 MHz); evidence
@@ -869,7 +871,6 @@ the feature (D3D11 is not stated).
   - N4.l as written (one primitive for both modes) is needed by neither: Extruded Spectrum's cast shadow is never
     admitted (`EXTRUDED_CAST_SHADOW_AVAILABLE = False`, R-128) and Sphere's silhouette is ordinary passes of one
     program with the depth clears. N4.j for both is the two-slot `BackdropEnvironment` on two mode textures.
-  - [ ] Vulkan full-resolution stills of Extruded Spectrum and Neon Lake at the first Display 1 session.
   - [ ] **Sphere's port** (live: Opus Medium `a6cd7ec0b5bc2505a`, own worktree, journal in it; ABI 50 reserved only if
     the C++ grows). Record, settings and program are on its branch. Reuse what Extruded Spectrum built: the wallpaper
     binding in `native_record_identity`, `GENERIC_MODE_HELD`, `GENERIC_MODE_OVERFLOW`, the L cache and P references
