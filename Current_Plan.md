@@ -164,16 +164,7 @@ runs. Order by reward:
     under an opaque card; Qt's part -38 % live); identical frames on both APIs; `tools/gpu_present_trace.py`.
   - [ ] Composite discards zero texels (4bbfa34e4, C++, exact by source-over; on the 8.0 branch): built with step 6's
     C++ in one build, then native_stream_player identity and a live A/B.
-  - [ ] The present: the VISIBLE fullscreen Vulkan saver presents "Blt | RedirectedBlt" 89.7/s too (30 Nov,
-    `.artifacts/evidence/performance/gpu_attribution/20261130_visible_present`; taken without music, so its GPU figures
-    don't count, the present model does); the OpenGL trace wrote nothing and is rerun with music. Research
-    (`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md`, merged 30 Nov): NVIDIA's "Vulkan/OpenGL present
-    method" Native path is the GDI copy, "Prefer layered on DXGI Swapchain" is Independent Flip; a window that never had
-    a FIFO swapchain may stay on the copy (one forum report, UNVERIFIED). Next, in its order: E4 (window styles and
-    present mode on a clean visible run, no code), E1 (the driver setting for the saver's exe only: a system setting,
-    the operator's yes first), E5 (the same scene on D3D11, diagnostic), E3 (a throwaway FIFO swapchain before Qt's,
-    the only product route if E1 wins). Every experiment keeps the live present mode and checks 89.7 swaps/s (core
-    rule: never swap interval, vsync or cadence).
+  - [x] The present (E1 run 30 Nov, operator's yes, agents paused, recorded music, D1 visible, Vulkan): NVIDIA's "Prefer layered on DXGI Swapchain" for python.exe only (a throwaway profile, reverted and checked) turns "Blt | RedirectedBlt" into "RedirectedFlip" (still DWM-composed, not Independent Flip; the driver adds one copy a frame, render command buffers 180 -> 270/s), cadence unchanged (89.8-90.4/s). Clean samples only (no other process on the 3D engine): Devcurve 19.1 % at 838 MHz -> 17.4 % at 824 (busy x clock -10 %); Extruded Bubble 85.8 % at 2761 MHz -> 85.6 % (no change). No clear winner: the blit is not where the GPU goes; the driver-profile and DXGI-swapchain routes are dropped. E3 (FIFO trick toward Independent Flip) stays a low-priority note in the research doc. Evidence: `.artifacts/evidence/performance/gpu_attribution/20261130_e1_*`. The figure that matters: Extruded Bubble at 4K fullscreen holds the GPU 85.8 % busy at full clock (8.4).
   - [ ] Lever (c), the mode straight into Qt's pass: decided after step 6 merges, against `composite.h`'s reasons.
     Dimming folded into the background draw: rejected (1 LSB on Vulkan at 12 of 16 values).
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
