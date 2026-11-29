@@ -423,6 +423,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         geometry_kind="planar",
         layout_profile="planar",
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
+        # N5.5: the native core draws it on Vulkan as generic mode content with its float terrain textures, instanced
+        # marks and the shafts composite (rendering.quick.visualizer.native_route; Current_Plan.md N5.5).
+        renderer_backends=("opengl", "vulkan"),
     ),
     # Its own mode (not original Bubble): a framed underwater volume of traced glass bubbles with its own simulation
     # (``extruded_bubble_simulation``), Settings and presets. Offered since 2026-10-18 (operator) for its physical

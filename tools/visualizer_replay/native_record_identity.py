@@ -607,26 +607,6 @@ def _neon_spans(pass_name, member, size, record, logical):
     return [(0, min(size, size // elements * int(count)))]
 
 
-@contextlib.contextmanager
-def _neon_registered():
-    """The route draws Neon Lake for this run only (its port registers it on the route at its last step)."""
-    from rendering.native import shockwave_grid_program as neon, shockwave_grid_values as neon_values
-    from rendering.quick.visualizer import native_route as route
-
-    saved = (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_TARGET_SIZES,
-             route.GENERIC_MODE_RESOURCES, route.NATIVE_MODE_IDS)
-    route.GENERIC_MODE_SETTINGS = {**saved[0], "shockwave_grid": neon_values.settings}
-    route.GENERIC_MODE_PROGRAM_VARIANTS = {**saved[1], "shockwave_grid": (neon.variant_of, neon.program)}
-    route.GENERIC_MODE_TARGET_SIZES = {**saved[2], "shockwave_grid": neon.target_sizes}
-    route.GENERIC_MODE_RESOURCES = {**saved[3], "shockwave_grid": neon.resources}
-    route.NATIVE_MODE_IDS = saved[4] | {"shockwave_grid"}
-    try:
-        yield
-    finally:
-        (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_TARGET_SIZES,
-         route.GENERIC_MODE_RESOURCES, route.NATIVE_MODE_IDS) = saved
-
-
 #: Neon Lake's coverage run's live edits, by seconds into the take (on the parity script's own inputs): a full-circle
 #: orbit (6 s at turn rate 1.0, 2 degrees a step at 30 steps a second), the 3D Detail tier High to Balanced, a brush
 #: stroke past the grid's far edge that grows it and paints one new cell (its overlay appears), and Water Reflection 0.
@@ -884,7 +864,7 @@ MODES: dict[str, LMode] = {
                     "uPointPx": "the marks' device pixels by the item transform's scale: layer P",
                     "basin_u_point_px": "the marks' device pixels by the item transform's scale: layer P"},
         read_spans=_neon_spans, streams={"events": ("events_floats", (), "")}, ulp_field="basin_u_time",
-        drawn=lambda record: int(record["drawn"]) > 0, register=_neon_registered,
+        drawn=lambda record: int(record["drawn"]) > 0,
         python=lambda d: NeonLakePython(d), f32_settings=_neon_f32_settings),
 }
 

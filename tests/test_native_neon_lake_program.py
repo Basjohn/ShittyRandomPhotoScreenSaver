@@ -361,11 +361,10 @@ def _judged_passes(shaft_on: int) -> dict:
     record = bytearray(schema.SCHEMA.encode_drawn(snapshot))
     field = schema.SCHEMA.layout.field("shaft_on")
     struct.pack_into("<I", record, field.offset, shaft_on)
-    with layer_l._neon_registered():
-        comparator = layer_l.Comparator(layer_l.MODES["shockwave_grid"], core)
-        blocks, _sources = comparator.native_blocks(
-            bytes(record), values, _ModeContent.shown_card(None, card, snapshot),
-            program_module.target_sizes(snapshot, values), program_module.variant_of(snapshot))
+    comparator = layer_l.Comparator(layer_l.MODES["shockwave_grid"], core)
+    blocks, _sources = comparator.native_blocks(
+        bytes(record), values, _ModeContent.shown_card(None, card, snapshot),
+        program_module.target_sizes(snapshot, values), program_module.variant_of(snapshot))
     return {name: block is not None for name, block in blocks.items()}
 
 
