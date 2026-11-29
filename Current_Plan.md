@@ -1622,6 +1622,22 @@ the feature (D3D11 is not stated).
         unconditionally before the discards and branches; the rays use `textureLod(..., 0.0)`. Show before/after stills.
         No L rerun: shader moves change no record or settings digest. P's references are drawn from the fixed texts. First
         merge main (the Spline Curve fix, ABI 49) and rerun the worker-path parity failure on `shockwave_grid`.
+      - P findings (29 Nov, successor at 239k, stopped at stop-loss; figures in its journal). Every 4 s OpenGL
+        single-sampled take fails rule (a) on 359 of 362 Neon frames. Spline Curve's partner frames pass.
+        - The scene allocation is now bucketed (a real fix). `invariant` and Python at D32F changed nothing, so the native
+          passes don't disagree with each other and depth precision isn't the cause.
+        - At Glow 0, the pixels past 3 levels are single pixels in the skyline's ridge band, on near ridges and the far
+          horizon. Python leaves a hole showing the backdrop or sky; native draws the band. Bloom spreads them when Glow is on.
+        - Hypothesis: the skyline's lifted, pushed-back depth sits in LEQUAL ties against the land near the far plane.
+        - The worker-path failure was caused by the lead's Spline Curve merge (c3c9a92fb). It was fixed in `EngineSession.tick`
+          (cba2eb7f6), cherry-picked to main, and the owner tests pass.
+      - Lead's ruling (29 Nov): first redo the isolation properly. Drop the skyline pass and its `skyline_*` settings from
+        the native program and skip Python's skyline draw, then run base and b at Glow 0 for 4 s (about 6 min).
+        - If the rest passes rule (a): the skyline ties become a named liberty. P's lean set is judged with the skyline off
+          on both sides, and the skyline is judged by full-resolution stills and frame-to-frame stability, both sides, on
+          OpenGL and Vulkan. Native must not flicker where Python is stable, and must not draw what Python never shows.
+          A depth bias that removes native's own ties is allowed as a fidelity gain, named.
+        - If the rest fails: stop and report the next pass in the same way. No further experiments without a ruling.
     - [ ] Coverage of the switches: fade in and out, eye below and above the water, body in front and behind, grown and
       ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
     - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
