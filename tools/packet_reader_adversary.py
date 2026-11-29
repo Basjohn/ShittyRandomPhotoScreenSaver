@@ -389,16 +389,20 @@ def _stale(adv: Adversary, reader) -> list[Check]:
             ("retained", reader.retained_sequence(), newer)]
 
 
-def mode_code_without_schema() -> int:
-    """A known mode code with no native schema in this build, derived from the registries (never a pinned mode)."""
+def mode_code_without_schema() -> int | None:
+    """A known mode code with no native schema in this build, derived from the registries (never a pinned mode); None
+    once every known mode has one (N5.3, Sphere's port: the last), when the "mode without a schema" case has no
+    subject and leaves the table (``head_refusals``)."""
     from core.visualizer_engine import native_schema
     from core.visualizer_engine.packet_abi import MODE_CODES
 
     covered = {schema.mode_code for schema in native_schema.native_schemas().values()}
     free = sorted(code for code in MODE_CODES.values() if code not in covered)
-    if not free:
-        raise LookupError("every known mode has a native schema; the 'mode without a schema' case has no subject")
-    return free[0]
+    return free[0] if free else None
+
+
+#: The head refusal whose subject is a known mode without a schema (absent once every mode has one).
+WITHOUT_SCHEMA = "mode without a schema"
 
 
 def bad_slot(cause: str) -> tuple[int, int, bytes]:
@@ -409,13 +413,16 @@ def bad_slot(cause: str) -> tuple[int, int, bytes]:
     from core.visualizer_engine.packet_abi import MODE_CODES
 
     good, size = spectrum.SCHEMA_ID, spectrum.LAYOUT.size
+    if cause == WITHOUT_SCHEMA:
+        free = mode_code_without_schema()
+        if free is None:
+            raise LookupError("every known mode has a native schema; the 'mode without a schema' case has no subject")
+        return native_schema.native_schema_id(free, 1), free, bytes(size)
     return {
         "reserved schema": (2, 1, bytes(size)),
         "malformed schema": (good | 0x01000000, 1, bytes(size)),
         "unknown mode code": (good, 200, bytes(size)),
         "mode disagrees": (good, MODE_CODES["oscilloscope"], bytes(size)),
-        "mode without a schema": (native_schema.native_schema_id(mode_code_without_schema(), 1),
-                                  mode_code_without_schema(), bytes(size)),
         "newer version": (native_schema.native_schema_id(1, spectrum.VERSION + 1), 1, bytes(size)),
         "short record": (good, 1, bytes(size - 16)),
         "record plus 16 bytes": (good, 1, valid_record(1) + bytes(16)),
@@ -428,6 +435,14 @@ HEAD_REFUSALS = {
     "mode without a schema": "schema", "newer version": "version", "short record": "size",
     "record plus 16 bytes": "size", "codec payload": "schema",
 }
+
+
+def head_refusals() -> dict[str, str]:
+    """``HEAD_REFUSALS`` whose cases have a subject in this build (the case without a schema only while a known mode
+    has none)."""
+    if mode_code_without_schema() is None:
+        return {name: cause for name, cause in HEAD_REFUSALS.items() if name != WITHOUT_SCHEMA}
+    return dict(HEAD_REFUSALS)
 
 
 def _refusal_checks(adv: Adversary, reader, result: str, cause: str) -> list[Check]:
@@ -521,7 +536,7 @@ def cases() -> list[Case]:
         Case("identity: another stream's slot with a schema this build refuses is foreign, not refused",
              _foreign_before_schema, ("skip_identity",), expect=EXPECTED_IDENTITY),
     ]
-    for name in HEAD_REFUSALS:
+    for name in head_refusals():
         table.append(Case(f"refused at the head: {name}", _head_refusal(name),
                           ("skip_head_check", "acknowledge_refused")))
     for name in record_breaks():
@@ -687,5 +702,6 @@ def stress(make_reader: Callable[[str], Any], *, reads: int = 200_000, stop_on_m
 
 
 __all__ = ["Adversary", "Case", "CaseResult", "EXPECTED_IDENTITY", "HEAD_REFUSALS", "IDENTITY", "NativeReader",
-           "ReferenceReader", "SLOT_BYTES", "bad_slot", "cases", "create_mapping", "inplace_writer", "record_breaks",
-           "record_is_consistent", "run_case", "run_native_table", "run_reference_table", "stress", "valid_record"]
+           "ReferenceReader", "SLOT_BYTES", "WITHOUT_SCHEMA", "bad_slot", "cases", "create_mapping", "head_refusals",
+           "inplace_writer", "mode_code_without_schema", "record_breaks", "record_is_consistent", "run_case",
+           "run_native_table", "run_reference_table", "stress", "valid_record"]

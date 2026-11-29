@@ -339,6 +339,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         view_camera_reset="home",
         geometry_kind="freeform_3d",
         layout_profile="3d:sphere",
+        # N5.3: the native core draws it on Vulkan as generic mode content (rendering.quick.visualizer.native_route,
+        # D12), at parity with the Python renderer.
+        renderer_backends=("opengl", "vulkan"),
     ),
     # The first Visualizer on the shared Scene3D foundation. It reuses Spectrum's frame
     # runtime implementation (bars, peaks, R-76 temporal treatment, the shape editor), while

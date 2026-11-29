@@ -534,6 +534,14 @@ vec3 rainbowRgb(float hue) {
 }
 
 void main() {
+    // The edge's derivative is taken before the departed cube's discard: fwidth in uniform control flow (the
+    // native port's derivative scan, N5.3); the same values, the face identity read from the varyings alone.
+    vec3 absLocalFace = abs(normalize(vLocalFaceNormal));
+    vec2 faceUV = absLocalFace.x > 0.5
+                ? vLocalPosition.yz
+                : (absLocalFace.y > 0.5 ? vLocalPosition.xz : vLocalPosition.xy);
+    float edgeCoordinate = max(abs(faceUV.x), abs(faceUV.y));
+    float edgeAA = max(fwidth(edgeCoordinate), 0.006);
     if (vArrivalFade <= 0.001) discard;
     vec3 light = normalize(uLight);
     vec2 lightXY = normalize(light.xy);
@@ -545,16 +553,10 @@ void main() {
     float shellDiffuse = clamp(0.56 + 0.44 * directional, 0.12, 1.0);
 
     // Stable local face identity is the accepted anti-snap seam.
-    vec3 absLocalFace = abs(normalize(vLocalFaceNormal));
     float faceModel = 0.88
                     + absLocalFace.y * 0.10
                     + absLocalFace.z * 0.06
                     - absLocalFace.x * 0.04;
-    vec2 faceUV = absLocalFace.x > 0.5
-                ? vLocalPosition.yz
-                : (absLocalFace.y > 0.5 ? vLocalPosition.xz : vLocalPosition.xy);
-    float edgeCoordinate = max(abs(faceUV.x), abs(faceUV.y));
-    float edgeAA = max(fwidth(edgeCoordinate), 0.006);
     // 1.0 resolves exactly to the accepted 0.72 -> 0.90 edge thresholds.
     // Lower values thin the authored edge; higher values thicken it without
     // changing topology, instance count or adding a render pass.

@@ -224,13 +224,13 @@ def _bad_slot(cause):
     """(payload_schema, slot mode code, payload) for one refusal on a native stream."""
     good = spectrum.SCHEMA_ID
     size = spectrum.LAYOUT.size
+    if cause == adversary.WITHOUT_SCHEMA:
+        return adversary.bad_slot(cause)
     return {
         "reserved schema": (2, 1, bytes(size)),
         "malformed schema": (good | 0x01000000, 1, bytes(size)),
         "unknown mode code": (good, 200, bytes(size)),
         "mode disagrees": (good, MODE_CODES["oscilloscope"], bytes(size)),
-        "mode without a schema": (native_schema.native_schema_id(adversary.mode_code_without_schema(), 1),
-                                  adversary.mode_code_without_schema(), bytes(size)),
         "newer version": (native_schema.native_schema_id(1, spectrum.VERSION + 1), 1, bytes(size)),
         "short record": (good, 1, bytes(size - 16)),
         "codec payload": (frame_codec.CODEC_SCHEMA, 1, frame_codec.encode((1, 1, 0.0, None))),
@@ -298,6 +298,8 @@ def _assert_refused(payload_kind, schema, mode, payload, cause):
 
 @pytest.mark.parametrize("case", sorted(_NATIVE_CASES))
 def test_a_native_reader_refuses_an_unsupported_slot_at_its_head(case):
+    if case == adversary.WITHOUT_SCHEMA and adversary.mode_code_without_schema() is None:
+        pytest.skip("every known mode has a native schema (N5.3, Sphere's the last): the case has no subject")
     _assert_refused("native", *_bad_slot(case), _NATIVE_CASES[case])
 
 

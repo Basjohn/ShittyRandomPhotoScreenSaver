@@ -696,6 +696,47 @@ GENERIC_MODE_PROGRAM_VARIANTS["extruded_spectrum"] = (_extruded_spectrum_variant
 GENERIC_MODE_RESOURCES["extruded_spectrum"] = _extruded_spectrum_resources
 GENERIC_MODE_HELD["extruded_spectrum"] = _extruded_spectrum_held
 GENERIC_MODE_OVERFLOW["extruded_spectrum"] = _extruded_spectrum_overflow
+
+
+def _sphere_settings(snapshot: Any, card: dict) -> dict:
+    from rendering.native.sphere_values import settings
+
+    return settings(snapshot, card)
+
+
+def _sphere_variant(snapshot: Any) -> tuple:
+    from rendering.native.sphere_program import variant_of
+
+    return variant_of(snapshot)
+
+
+def _sphere_program(variant: tuple) -> dict:
+    from rendering.native.sphere_program import program
+
+    return program(variant)
+
+
+def _sphere_resources(snapshot: Any, held: Any) -> tuple[Any, Callable[[Any], None]]:
+    from rendering.native.sphere_program import resources_held
+
+    return resources_held(snapshot, held)
+
+
+def _sphere_overflow(frame: Any) -> Any:
+    from rendering.native.sphere_program import overflow_frame
+
+    return overflow_frame(frame)
+
+
+#: Sphere's route entries (N5.3; registered at the port's last step, playbook checklist 18): its settings, its program
+#: by Settings variant (``sphere_program.variant_of``: the shadow's layers, the outtake draws, the front face), its
+#: voxel mesh and wallpaper textures by the drawn item's Mirror Cubes history (``resources_held`` of Extruded Spectrum's
+#: ``Reflection``), and its reach past the card (Scene Overflow, ``sphere_program.overflow_frame``).
+GENERIC_MODE_SETTINGS["sphere"] = _sphere_settings
+GENERIC_MODE_PROGRAM_VARIANTS["sphere"] = (_sphere_variant, _sphere_program)
+GENERIC_MODE_RESOURCES["sphere"] = _sphere_resources
+GENERIC_MODE_HELD["sphere"] = _extruded_spectrum_held
+GENERIC_MODE_OVERFLOW["sphere"] = _sphere_overflow
 #: The modes the native core draws (D10: a mode offers ``vulkan`` once its port passes; see
 #: ``visualizer_mode_registry`` ``renderer_backends``): Spectrum's hand-written item (N2.5) and the generic modes.
 NATIVE_MODE_IDS = frozenset({"spectrum", *GENERIC_MODE_SETTINGS})
@@ -948,6 +989,13 @@ class NativeVisualizerRoute:
         if identity is None:
             self._failure = None
             self._guarded(self.unbind)
+            # The Visualizer's source is cleared (a display move away): the Python renderer releases every resource at
+            # clear_render_source, so a return starts its held history (Mirror Faces', Mirror Cubes') from nothing and
+            # sends its textures again. Never at unbind: a same-mode re-activation binds through it and keeps them.
+            for content in self._contents.values():
+                forget = getattr(content, "forget_history", None)
+                if forget is not None:
+                    forget()
             return False
         if presentation is None:
             # The owner hides the Visualizer (and fades it back in itself): no composite fade on its return (L5).
@@ -1162,7 +1210,10 @@ class NativeVisualizerRoute:
             published_now = snapshot is not None and (gate is None or gate(snapshot))
             if published_now:
                 logical = snapshot.logical
-                payload, payload_schema = content.encode(snapshot)
+                # Encoded from the scene-folded snapshot, as the Python node folds it before its host gates the draw
+                # (render_host: prepare, not render, at a folded content fade of 0): a record's drawn frame and its
+                # held history (Sphere's drawn, Extruded Spectrum's reached) follow the fade Python draws at.
+                payload, payload_schema = content.encode(scene_faded_snapshot(snapshot, scene_opacity))
                 self._writer.publish(payload, payload_schema=payload_schema,
                                      logical_timestamp=float(logical.logical_timestamp or 0.0),
                                      flags=_admission_flags(logical), mode_code=self._code,
@@ -1383,6 +1434,10 @@ class _SentResources:
         return getattr(self.item, name)
 
 
+#: A forgotten resources key (``_ModeContent.forget_history``): equal to no key a resources function returns.
+_FORGOTTEN_KEY = object()
+
+
 class _ModeContent:
     """The generic modes' native item (D12, ``rendering.native.mode.NativeMode``), retargeted between them by its
     program. Its program is the mode's own fragment pack, one pass blended as the Python render host blends (straight
@@ -1539,6 +1594,15 @@ class _ModeContent:
         if self._held is None or self._held[0] != mode_id:
             self._held = (mode_id, factory())
         return self._held[1]
+
+    def forget_history(self) -> None:
+        """The held state goes and the resources' key is forgotten, so the mode drawn next sends them again from a
+        fresh history (the route's cleared source). The names sent stay known, so a later mode change still removes
+        them (``_release_resources``)."""
+        self._held = None
+        held = self._resources
+        if held is not None:
+            self._resources = (held[0], _FORGOTTEN_KEY, held[2], held[3], held[4])
 
     def _textures_lost(self, _names: list[str]) -> None:
         if self._resources is not None:

@@ -97,16 +97,23 @@ def test_a_window_the_core_did_not_host_gets_no_route(monkeypatch):
         bootstrap._owner.unhosted_windows.discard(refused)
 
 
-def _not_drawn_natively() -> str:
-    """A registered mode the route does not draw (derived from both owners, never named here)."""
+def _not_drawn_natively(monkeypatch) -> str:
+    """A registered mode the route does not draw (derived from both owners, never named here). Since Sphere's port
+    (N5.3) the route draws every registered mode, so the last registered mode is withdrawn from the route for the
+    test: the stand-in for a mode without a native renderer."""
     from core.settings import visualizer_mode_registry as modes
-    from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
+    from rendering.quick.visualizer import native_route
 
-    return next(d.mode_id for d in modes.iter_all_visualizer_mode_descriptors()
-                if d.mode_id not in NATIVE_MODE_IDS)
+    registered = [d.mode_id for d in modes.iter_all_visualizer_mode_descriptors()]
+    undrawn = [mode for mode in registered if mode not in native_route.NATIVE_MODE_IDS]
+    if undrawn:
+        return undrawn[0]
+    withdrawn = registered[-1]
+    monkeypatch.setattr(native_route, "NATIVE_MODE_IDS", native_route.NATIVE_MODE_IDS - {withdrawn})
+    return withdrawn
 
 
-def test_a_mode_without_a_native_renderer_is_refused_before_anything_is_created():
+def test_a_mode_without_a_native_renderer_is_refused_before_anything_is_created(monkeypatch):
     from rendering.quick.visualizer.native_route import NativeVisualizerRoute
 
     class _NoCore:
@@ -115,7 +122,7 @@ def test_a_mode_without_a_native_renderer_is_refused_before_anything_is_created(
 
     route = NativeVisualizerRoute(_NoCore(), object())
     with pytest.raises(ValueError, match="never offered"):
-        route.bind(_identity(_not_drawn_natively()))
+        route.bind(_identity(_not_drawn_natively(monkeypatch)))
 
 
 def _offered_on_vulkan() -> frozenset[str]:
@@ -134,12 +141,13 @@ def test_vulkan_offers_exactly_the_modes_the_route_draws(monkeypatch):
     from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
 
     assert NATIVE_MODE_IDS and _offered_on_vulkan() == NATIVE_MODE_IDS
-    # Control: a descriptor claiming Vulkan for a mode the route does not draw is caught.
-    claimed = next(d.mode_id for d in modes.iter_all_visualizer_mode_descriptors() if d.mode_id not in NATIVE_MODE_IDS)
+    # Control: a registered mode the route draws whose descriptor drops Vulkan is caught (Sphere audit F5: claiming
+    # Vulkan for a withdrawn mode that already claims it changed nothing).
+    dropped = sorted(NATIVE_MODE_IDS)[-1]
     monkeypatch.setattr(modes, "_ALL_DESCRIPTORS", tuple(
-        dataclasses.replace(d, renderer_backends=("opengl", "vulkan")) if d.mode_id == claimed else d
-        for d in modes._ALL_DESCRIPTORS))
-    assert _offered_on_vulkan() != NATIVE_MODE_IDS
+        dataclasses.replace(d, renderer_backends=tuple(b for b in d.renderer_backends if b != "vulkan"))
+        if d.mode_id == dropped else d for d in modes._ALL_DESCRIPTORS))
+    assert dropped not in _offered_on_vulkan() and _offered_on_vulkan() != NATIVE_MODE_IDS
 
 
 @pytest.mark.qt
@@ -170,7 +178,7 @@ def test_a_native_modes_update_is_the_routes_take_and_another_mode_draws_through
 
     # The mixed window: another mode's activation draws through the item's own node; the native stream retires.
     route.calls.clear()
-    item._identity = _identity(_not_drawn_natively())
+    item._identity = _identity(_not_drawn_natively(monkeypatch))
     item.update()
     assert route.calls == [("unbind", None)] and qt_updates == [item] and has_contents()
 
@@ -367,6 +375,38 @@ def _mapping_opens(name: str) -> bool:
         return False
     memory.close()
     return True
+
+
+def test_the_record_is_encoded_from_the_scene_folded_content_fade(route_world, monkeypatch):
+    # Sphere audit F3: the Python node folds the scene's opacity into the content fade before its host gates the draw
+    # (prepare, not render, at a folded fade of 0), so the record (Sphere's drawn, Extruded Spectrum's reached and the
+    # held history they step) is encoded from the folded snapshot: scene opacity 0 over a content fade above 0 encodes
+    # a hidden frame.
+    import dataclasses
+
+    from rendering.quick.visualizer import native_route
+
+    @dataclasses.dataclass(frozen=True)
+    class _Drawn:
+        logical: object
+        presentation: object
+
+    encoded: list = []
+    monkeypatch.setattr(native_route._SpectrumContent, "encode",
+                        lambda self, snapshot: (encoded.append(snapshot.presentation.content_fade) or b"r", 1))
+    route, _core = route_world.make()
+    bridge = _Bridge()
+    identity = _identity("spectrum")
+    presentation = route_world.presentation
+    assert presentation.content_fade > 0.0
+    logical = SimpleNamespace(value=1, logical_timestamp=1.0, present_frame=True)
+    bridge.snapshots = [_Drawn(logical, presentation)]
+    route.sync(bridge=bridge, identity=identity, presentation=presentation, authority=True, scene_opacity=0.0)
+    assert encoded == [0.0]
+    # Control: a shown scene encodes the content fade itself.
+    bridge.snapshots = [_Drawn(SimpleNamespace(value=2, logical_timestamp=2.0, present_frame=True), presentation)]
+    route.sync(bridge=bridge, identity=identity, presentation=presentation, authority=True, scene_opacity=1.0)
+    assert encoded == [0.0, presentation.content_fade]
 
 
 def test_the_route_publishes_new_snapshots_and_sends_an_unchanged_card_once(route_world):
@@ -905,3 +945,100 @@ def test_control_an_item_without_a_route_takes_qts_sync(qt_app, monkeypatch):
     item._identity = _identity("spectrum")
     item.update()
     assert qt_updates == [item] and bool(item.flags() & QQuickItem.Flag.ItemHasContents)
+
+
+# ----------------------------------------------- a cleared source releases the held history (Sphere audit F2)
+
+class _HeldItem:
+    """The native item's resource calls, recorded (the texture names sent)."""
+
+    def __init__(self) -> None:
+        self.textures: list = []
+
+    def mesh(self, *_args, **_kwargs):
+        pass
+
+    def texture(self, name, *_args, **_kwargs):
+        self.textures.append(name)
+
+    def on_textures_lost(self, callback):
+        self.lost = callback
+
+
+_MIRRORS = {"sphere": ("sphere_mirror", "sphere_u_mirror", "core.visualizer_engine.sphere_native_schema"),
+            "extruded_spectrum": ("extruded_spectrum_face_mirror", "bars_u_mirror",
+                                  "core.visualizer_engine.extruded_spectrum_native_schema")}
+
+
+def _held_content(mode):
+    from rendering.quick.visualizer import native_route
+
+    content = native_route._ModeContent.__new__(native_route._ModeContent)
+    content.item = _HeldItem()
+    content._resources, content._pending, content._program_mode, content._held = None, None, mode, None
+    content._bound = False
+    route = native_route.NativeVisualizerRoute(None, SimpleNamespace())
+    route._contents = {"mode": content}
+    return route, content
+
+
+def _mirror_after(content, mode, at, wallpaper):
+    import importlib
+
+    from tests.test_qtquick_extruded_spectrum import _snapshot
+
+    switch, field, schema_module = _MIRRORS[mode]
+    snapshot = _snapshot(mode=mode, at=at, backdrop=wallpaper, **{switch: 1.0})
+    content.resources(snapshot)
+    payload, _schema_id = content.encode(snapshot)
+    return importlib.import_module(schema_module).decode(payload)[field]
+
+
+def _settled_history(mode):
+    from tests.test_qtquick_extruded_spectrum import _wallpaper
+
+    route, content = _held_content(mode)
+    wallpaper = _wallpaper("first", (255, 128, 0))
+    for at in (0.5, 1.5, 3.0):
+        settled = _mirror_after(content, mode, at, wallpaper)
+    assert settled == 1.0                                       # the wallpaper's reflection faded in and settled
+    content.item.textures.clear()
+    return route, content, wallpaper
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_a_display_move_away_and_back_restarts_the_wallpaper_history(mode):
+    # The Python renderer releases every resource at clear_render_source (a display move away clears the source): a
+    # return fades the reflection in again and sends the textures again.
+    route, content, wallpaper = _settled_history(mode)
+    assert route.sync(bridge=None, identity=None, presentation=None, authority=False) is False
+    assert _mirror_after(content, mode, 3.5, wallpaper) == 0.0
+    assert content.item.textures                                # the textures sent again
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_control_a_same_mode_reactivation_keeps_the_wallpaper_history(mode):
+    # A same-mode re-activation binds through unbind (bind -> unbind): Python keeps the history there.
+    route, content, wallpaper = _settled_history(mode)
+    content.unbind()
+    content.bind(mode, "mapping", {})
+    content._pending = None                                     # bound with its first settings
+    assert _mirror_after(content, mode, 3.5, wallpaper) == 1.0
+    assert not content.item.textures
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_a_scene_faded_out_over_a_shown_content_steps_no_history(mode):
+    # Sphere audit F3: scene opacity 0 over a content fade above 0, folded as the route encodes it: no history step.
+    from rendering.quick.visualizer.render_contract import scene_faded_snapshot
+    from tests.test_qtquick_extruded_spectrum import _snapshot, _wallpaper
+
+    switch, _field, _schema = _MIRRORS[mode]
+    _route, content = _held_content(mode)
+    snapshot = _snapshot(mode=mode, at=0.5, backdrop=_wallpaper("first", (255, 128, 0)), **{switch: 1.0})
+    assert snapshot.presentation.content_fade > 0.0
+    content.encode(scene_faded_snapshot(snapshot, 0.0))
+    assert content._held[1].current is None
+    # Control: the shown scene steps it.
+    content.encode(scene_faded_snapshot(snapshot, 1.0))
+    assert content._held[1].current is not None
