@@ -410,9 +410,10 @@ its pass, so on the native core the source must change. Everything a card sees s
 6. **Cards do not change.** The backdrop is a texture provider; `MaterialSurface` samples it in screen space and
    fails closed to Normal by its alpha exactly as today (transparent until the first build, after a resize, or
    when a build is refused).
-7. **Rejected (operator, 29 Nov): no glass over the live Visualizer.** Surfaces that overlap it (the Context
-   Menu, Now Playing) draw the Normal material, theme RGBA translucency; frosted, glass, acrylic or mica belong to
-   SMP only, where a surface samples the real desktop (D7 point 8). Invariant 6 of section 2 stands. The proposal
+7. **Rejected (operator, 29 Nov): no glass over the live Visualizer.** Surfaces that overlap it keep what they
+   have: Now Playing draws the Normal material (theme RGBA translucency), and the Context Menu keeps its current
+   material over the shared wallpaper backdrop, already cheap samples. Frosted glass that shows what is really behind
+   a surface belongs to SMP only, where it samples the real desktop (D7 point 8). Invariant 6 of section 2 stands. The proposal
    was: A material surface that overlaps
    the Visualizer (overlays on the expanded Visualizer, the Context Menu, an SMP section) may blend in a blurred
    copy of the Visualizer layer, bounded to the overlap rectangle, refreshed per Visualizer frame only while such
