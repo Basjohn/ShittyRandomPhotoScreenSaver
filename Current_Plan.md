@@ -611,6 +611,14 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
 
 ### Item 6. Hygiene
 
+- [ ] **Settings persistence in proportion to the change (operator, 29 Nov; after N5.8, the Studio's migration).** Every
+  write re-serialises the whole `settings_v2.json` (795 KB, a 711-key Visualizer section): the writer's `json.dumps`
+  holds the GIL about 6 ms per write and grows with the file. The store is one encapsulated owner
+  (`core/settings/json_store.py`: keys to values, one writer thread), so the change stays inside it: persist each root
+  (or a journal compacted at idle) and rewrite only what changed. Carry: the one-file migration both ways, atomicity of a
+  write that spans roots, backups and restore, and the readers of the file itself (`storage_paths.py`,
+  `tools/visualizer_live_check.py`, `tools/settings_window_probe.py`, 16 tests). Measure before and after on a
+  real-sized copy.
 - [ ] `tools/media_key_matrix_harness.py` waits for an old `[DISPLAY_WIDGET]` window-flag message whose producer
   has been removed. Replace the oracle with the current window-policy evidence and exercise a failing control.
 - [ ] Make Linux smoke GL diagnostics readable: `tools/linux_smoke_dist.py` prints only the last 800 characters of
