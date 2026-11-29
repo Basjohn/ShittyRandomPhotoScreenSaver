@@ -86,28 +86,50 @@ def test_the_studio_window_is_hosted_on_the_native_core(monkeypatch):
     from rendering.quick import bootstrap
     from ui.studio import surface
 
-    core, calls, shells = object(), [], []
-    hosted = {"answer": None}
+    core, calls, shells, errors = object(), [], [], []
+    hosted = {"answer": None, "core": core}
 
-    def host_or_quit(window, *, reason):
-        calls.append((reason, window.isVisible()))
+    def host_or_quit(window, *, reason, degraded):
+        calls.append((reason, window.isVisible(), "Bubble Studio" in degraded))
         return hosted["answer"]
 
     monkeypatch.setattr(bootstrap, "host_or_quit_quick_window", host_or_quit)
-    monkeypatch.setattr(bootstrap, "native_core", lambda: core)
+    monkeypatch.setattr(bootstrap, "native_core", lambda: hosted["core"])
     monkeypatch.setattr(surface, "StudioShellHost",
                         lambda *args, **kwargs: shells.append(kwargs) or SimpleNamespace(viewport=None))
-    controller = SimpleNamespace(bridge=None, adapter=SimpleNamespace(title="Studio", mode_id="bubble",
+    monkeypatch.setattr(surface.logger, "error", lambda message, *args: errors.append(message % args))
+    controller = SimpleNamespace(bridge=None, adapter=SimpleNamespace(title="Bubble", mode_id="bubble",
                                                                       create_renderer=None))
     windows = []
-    for answer in (None, "hosted"):
-        hosted["answer"] = answer
+    for answer, held in ((None, core), ("hosted", core), (None, None)):
+        hosted["answer"], hosted["core"] = answer, held
         windows.append(surface.StudioWindowSurface(controller).window)
-    # Handed to the core before its first show; the scene is native only when the core hosts it (control: refused).
-    assert calls == [("studio_window", False)] * 2
-    assert [kwargs.get("native_core") for kwargs in shells] == [None, core]
+    # Handed to the core before its first show, a refusal logged as the Studio's; the scene is native only when the
+    # core hosts it (control: refused).
+    assert calls == [("studio_window", False, True)] * 3
+    assert [kwargs.get("native_core") for kwargs in shells] == [None, core, None]
+    # A degraded display (no core) says once that the Studio runs on Python; a core that is loaded says nothing here.
+    assert len(errors) == 1 and "Bubble Studio runs on Python" in errors[0]
     for window in windows:
         window.deleteLater()
+
+
+def test_a_refused_window_is_logged_as_what_it_shows_instead(monkeypatch):
+    from rendering.quick import bootstrap
+
+    class Refusing:
+        def attach_host(self, _window):
+            raise RuntimeError("refused")
+
+    errors = []
+    monkeypatch.setattr(bootstrap._owner, "core", Refusing())
+    monkeypatch.setattr(bootstrap._owner, "backend", SimpleNamespace(api="opengl"))
+    monkeypatch.setattr(bootstrap._owner, "unhosted_windows", set())
+    monkeypatch.setattr(bootstrap, "_logger", lambda: SimpleNamespace(error=lambda m, *a: errors.append(m % a)))
+    assert bootstrap.host_quick_window(object(), degraded="the X Studio's preview runs on Python") is None
+    assert bootstrap.host_quick_window(object()) is None                       # control: a display window's wording
+    assert "X Studio's preview runs on Python" in errors[0] and "photos" not in errors[0]
+    assert "photos" in errors[1]
 
 
 # --------------------------------------------------------------------------------------- the real Studio drawn

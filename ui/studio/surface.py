@@ -216,8 +216,14 @@ class StudioWindowSurface(QObject):
         # The window is handed to the native core before its first show (N5.8), as every product window: its scene
         # is then drawn by the screensaver's own route. A window the core refuses on OpenGL keeps the Python scene.
         from rendering.quick import bootstrap
-        hosted = bootstrap.host_or_quit_quick_window(window, reason="studio_window")
+        title = getattr(controller.adapter, "title", "") or controller.adapter.mode_id
+        hosted = bootstrap.host_or_quit_quick_window(
+            window, reason="studio_window",
+            degraded=f"the {title} Studio's preview runs on its Python renderer, not the screensaver's native route")
         core = bootstrap.native_core() if hosted is not None else None
+        if bootstrap.native_core() is None:
+            logger.error("[STUDIO] Degraded display (no native core): the %s Studio runs on Python, its preview drawn "
+                         "by its Python renderer, not the screensaver's native route", title)
         self.host = StudioShellHost(window, controller.bridge, controller.adapter.create_renderer, native_core=core,
                                     mode_id=controller.adapter.mode_id)
         self.viewport = self.host.viewport

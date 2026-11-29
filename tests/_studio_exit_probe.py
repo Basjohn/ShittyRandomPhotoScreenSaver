@@ -130,7 +130,7 @@ def main() -> int:
             window.show()
 
     if device == "qt":
-        bootstrap.host_or_quit_quick_window = lambda _window, *, reason: None     # kept off the core's device
+        bootstrap.host_or_quit_quick_window = lambda _window, *, reason, degraded=None: None     # kept off the core's device
     surfaces: list[StudioWindowSurface] = []
 
     def factory(controller):
