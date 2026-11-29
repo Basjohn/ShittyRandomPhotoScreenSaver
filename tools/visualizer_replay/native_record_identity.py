@@ -703,7 +703,7 @@ class SpherePython(WaveformPython):
         from rendering.gl_programs.scene3d import Scene3DBlockLayout
         from rendering.native.sphere_shaders import native_block_layout
         from rendering.native.sphere_values import (
-            LAYERED_MEMBERS, STATE_LAYERED, STATE_MEMBERS, _plain, block_members, layer_member_name, member_name)
+            CORE_FILLED, LAYERED_MEMBERS, STATE_LAYERED, STATE_MEMBERS, _plain, block_members, layer_member_name, member_name)
         from rendering.quick.visualizer.implementations import sphere_voxel as sv
 
         width, height = int(frame.viewport[2]), int(frame.viewport[3])
@@ -742,11 +742,12 @@ class SpherePython(WaveformPython):
         for layer, overlay in zip(("soft", "shadow")[2 - len(shadows):], shadows):
             drawn[layer] = {**hero[0], **overlay}
         native = native_block_layout()
-        zero = {name: (0.0,) * 3 if kind == "vec3" else (0.0, 0.0) for name, kind in native.fields
+        zero = {name: {"vec3": (0.0,) * 3, "vec2": (0.0, 0.0)}.get(kind, 0.0) for name, kind in native.fields
                 if name.startswith("u_")}
         blocks: dict[str, bytes] = {}
         for layer, held in drawn.items():
-            block = pack(native, {**zero, **held})
+            # The content fade the core fills (``sphere_values.CORE_FILLED``) is Python's, compared as a member.
+            block = pack(native, {**zero, **held, **{core: held[member] for member, core in CORE_FILLED.items()}})
             blocks[layer] = block
             if flips:
                 blocks[f"{layer}_out"] = block          # uRenderPass is each pack's constant, not a block member

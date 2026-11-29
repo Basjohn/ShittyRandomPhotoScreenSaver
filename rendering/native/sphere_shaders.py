@@ -20,6 +20,9 @@ is that text with what the native core needs and OpenGL does not:
   cannot take (``mode_schema.cpp``), and refuses a uint array (Qt's OpenGL uploads one element of it); an f64 sequence
   fills a float array. The values are 0 to 3 (``SphereParticleCohort``' validation), exact in a float, and std140 lays
   both arrays out alike (a 16-byte stride);
+- the content fade (``uFade``) the core's ``u_fade`` in its place (``sphere_values.CORE_FILLED``): the card's content
+  fade with the scene's opacity folded in, the value Python draws with (its node folds it), which the published record
+  does not hold;
 - the hero fragment's wallpaper uv from the core's members: Python's ``fragPixel(uTargetSize) + uBackdropMap.xy`` is
   the window's pixel (its scene target lies at ``uBackdropMap.xy`` past the viewport's origin), which the core's
   ``u_window_from_target_x/y`` give exactly from its own target's pixel (``fragPixel(u_target_px)``); ``uBackdropMap``
@@ -47,6 +50,7 @@ _BLOCK = "SphereFrameBlock"
 _CORE_MEMBERS = ("vec3 u_window_from_target_x;", "vec3 u_window_from_target_y;", "vec2 u_target_px;")
 _OWN_BLOCK = re.compile(r"(uniform\s+" + _BLOCK + r"\s*\{)([^{}]*)(\}\s*;)")
 _PASS_LINE = re.compile(r"^[ \t]*int[ \t]+uRenderPass[ \t]*;[^\n]*\n", re.M)
+_FADE_LINE = re.compile(r"^([ \t]*float[ \t]+)uFade([ \t]*;)", re.M)
 _TARGET_LINE = re.compile(r"^[ \t]*vec2[ \t]+uTargetSize[ \t]*;[^\n]*\n", re.M)
 
 def _float_arrays() -> tuple[str, ...]:
@@ -76,7 +80,9 @@ def native_block_layout():
 
     from rendering.native.sphere_values import native_type
 
-    fields = tuple((name, native_type(name, kind)) for name, kind in block_layout().fields
+    from rendering.native.sphere_values import CORE_FILLED
+
+    fields = tuple((CORE_FILLED.get(name, name), native_type(name, kind)) for name, kind in block_layout().fields
                    if name not in ("uRenderPass", "uTargetSize"))
     core = tuple((member.split()[1].rstrip(";"), member.split()[0]) for member in _CORE_MEMBERS)
     return Scene3DBlockLayout.of(_BLOCK, fields + core)
@@ -109,6 +115,9 @@ def _block(text: str) -> str:
         if len(_PASS_LINE.findall(body)) != 1 or len(_TARGET_LINE.findall(body)) != 1:
             raise ValueError("the SphereFrameBlock holds uRenderPass and uTargetSize once each")
         body = _TARGET_LINE.sub("", _PASS_LINE.sub("", body))
+        body, faded = _FADE_LINE.subn(r"\1u_fade\2", body)
+        if faded != 1:
+            raise ValueError("the SphereFrameBlock holds uFade once")
         body, arrays = _INT_ARRAY.subn(r"\1float\2", body)
         if arrays != len(_float_arrays()):
             raise ValueError("the SphereFrameBlock holds the cohorts' int arrays once each")

@@ -28,8 +28,9 @@ pytestmark = pytest.mark.qt
 
 #: Python's members the native block fills otherwise: the core's own (``uMatrix``, ``uItemSize``), the passes'
 #: constant (``uRenderPass``), the core's ``u_target_px`` (``uTargetSize``) and the wallpaper map in the window's
-#: pixels (``uBackdropMap``: its own check below).
-_NOT_COMPARED = ("uMatrix", "uItemSize", "uRenderPass", "uTargetSize", "uBackdropMap")
+#: pixels (``uBackdropMap``: its own check below), and the content fade (``uFade``: the core's ``u_fade``, the card's
+#: scene-faded content fade; layer L compares it).
+_NOT_COMPARED = ("uMatrix", "uItemSize", "uRenderPass", "uTargetSize", "uBackdropMap", "uFade")
 
 
 def _snapshot(at: float | None = None, cohorts=None, **parameters):

@@ -196,6 +196,17 @@ def test_the_packs_read_the_cohorts_arrays_through_int_alone():
             assert f"#define {member} {member_name(member)}" in text
 
 
+def test_the_packs_take_the_content_fade_from_the_cores_card_fade():
+    # The card's content fade has the scene's opacity folded in (the route's drawn snapshot), as Python's uFade; the
+    # published record does not (the reveal's fade-in drew at 1 before). Control: no pack's block keeps uFade.
+    from rendering.native.sphere_shaders import shader_files
+
+    for name, text in shader_files().items():
+        (body,) = _BLOCK_TEXT.findall(text)
+        assert "#define uFade u_fade" in text and re.search(r"\bfloat\s+u_fade\s*;", body), name
+        assert not re.search(r"\buFade\s*;", body), name
+
+
 # ------------------------------------------------------------------------------------ the route's resources
 
 class _Item:

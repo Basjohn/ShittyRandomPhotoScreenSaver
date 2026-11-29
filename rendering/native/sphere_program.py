@@ -14,7 +14,7 @@ own instance stream), in the renderer's order and with its state:
 3. **The hero** (the lit voxels and Mirror Cubes), its outtake draw (``hero_out``, depth not written: Python's
    ``glDepthMask(GL_FALSE)`` before it).
 4. **The composite** (the overlay at a fade of 1: Python's scope composites at ``overlay=1.0``, the content fade
-   already per fragment, ``uFade``).
+   already per fragment: the packs read the core's ``u_fade``, the card's content fade, for ``uFade``).
 
 Every draw is depth tested ``less``, writes depth (but ``hero_out``), culls back faces with the renderer's front face
 (``front_face``) and blends straight alpha over (SRC_ALPHA, ONE_MINUS_SRC_ALPHA; alpha ONE, ONE_MINUS_SRC_ALPHA: the

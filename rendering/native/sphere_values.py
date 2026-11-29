@@ -35,12 +35,16 @@ LAYERED_MEMBERS = ("uShadowColor", "uProjectionOffset", "uProjectionScale", "uVo
 VARIANT_MEMBERS = frozenset({"uRenderPass"})
 #: Python's members the native block does not hold: the scene target's allocation is the core's ``u_target_px``.
 DROPPED_MEMBERS = frozenset({"uTargetSize"})
+#: Members the core fills from the card, by its member: the content fade with the scene's opacity folded in (the
+#: route's drawn snapshot, ``scene_faded_snapshot``, as the Python node folds it): Python's ``uFade``. The record's
+#: snapshot is the published one, without the reveal's opacity; the composite then draws at a fade of 1 (ABI 49).
+CORE_FILLED = {"uFade": "u_fade"}
 #: The program's members the frame decides (the record's); every other one is a setting.
 STATE_MEMBERS = frozenset({
     "uSectionDrives", "uRotationPhase", "uSizePulse", "uTracerDrive", "uTracerPhase", "uIncomingDrive",
     "uIncomingDensity", "uIncomingSection", "uIncomingPreviousSection", "uIncomingBlend", "uCohortCount",
     "uCohortProgress", "uCohortStrength", "uCohortDensity", "uCohortVelocity", "uCohortBounce", "uCohortSection",
-    "uCohortLane", "uCohortOuttake", "uFade", "uRainbowPhase", "uMirror", "uBackdropBlend"})
+    "uCohortLane", "uCohortOuttake", "uRainbowPhase", "uMirror", "uBackdropBlend"})
 #: The layered members the frame decides, by layer: the shadow layers' colour (its alpha follows the size pulse) and
 #: offset (likewise); the hero's are constants (settings).
 STATE_LAYERED = frozenset({("soft", "uShadowColor"), ("soft", "uProjectionOffset"),
@@ -78,6 +82,8 @@ def layer_member_name(layer: str, member: str) -> str:
 
 def pass_member_name(layer: str, member: str) -> str:
     """A block member's native name in a pass of ``layer``: its layer's when layered, else the program's."""
+    if member in CORE_FILLED:
+        return CORE_FILLED[member]
     return layer_member_name(layer, member) if member in LAYERED_MEMBERS else member_name(member)
 
 
@@ -104,7 +110,8 @@ def block_members() -> dict[str, str]:
     from rendering.native.mode import MODE_CORE_MEMBERS
 
     return {name: kind for name, kind in block_layout().fields
-            if name not in MODE_CORE_MEMBERS and name not in VARIANT_MEMBERS and name not in DROPPED_MEMBERS}
+            if name not in MODE_CORE_MEMBERS and name not in VARIANT_MEMBERS and name not in DROPPED_MEMBERS
+            and name not in CORE_FILLED}
 
 
 def native_fields() -> dict[str, str]:
@@ -180,6 +187,12 @@ def has_outtake(state: Any) -> bool:
         cohort.outtake for cohort in state.particle_cohorts)
 
 
+def _f32(value: float) -> float:
+    import numpy as np
+
+    return float(np.float32(value))
+
+
 def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict[tuple[str, str] | str, Any],
                                                                              dict[str, Any]]:
     """The frame's state members (by unprefixed name, layered ones by (layer, name)) and the record's own field
@@ -194,7 +207,7 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
     count = min(8, len(state.section_drives))
     drives = [0.0] * 8
     for index in range(count):
-        drives[index] = max(0.0, min(1.0, float(state.section_drives[index])))
+        drives[index] = _f32(max(0.0, min(1.0, float(state.section_drives[index]))))   # Python's float32 array
     mirror, blend_member = sphere_mirror(parameters), 1.0
     if mirror > 0.0:
         blend, previous = reflection.step(parameter(parameters, "backdrop"), logical.logical_timestamp,
@@ -216,7 +229,6 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
         "uIncomingSection": int(state.incoming_section),
         "uIncomingPreviousSection": int(state.incoming_previous_section),
         "uIncomingBlend": float(state.incoming_blend),
-        "uFade": float(presentation.content_fade),
         "uRainbowPhase": math.fmod(max(0.0, float(logical.logical_timestamp))
                                    * float(parameters["sphere_taste_the_rainbow_speed"]), 1.0),
         "uMirror": float(mirror),
@@ -329,7 +341,7 @@ def _plain(value: Any) -> Any:
     return tuple(_plain(v) for v in value)
 
 
-__all__ = ["DROPPED_MEMBERS", "FLOAT_ARRAYS", "LAYERED_MEMBERS", "LAYERS", "PROGRAM", "STATE_LAYERED", "STATE_MEMBERS",
+__all__ = ["CORE_FILLED", "DROPPED_MEMBERS", "FLOAT_ARRAYS", "LAYERED_MEMBERS", "LAYERS", "PROGRAM", "STATE_LAYERED", "STATE_MEMBERS",
            "VARIANT_MEMBERS", "block_layout", "block_members", "card_frame", "has_outtake", "layer_member_name",
            "light_terms", "member_name", "member_numbers", "member_type", "native_fields", "native_type", "pass_member_name",
            "settings", "settings_values", "shadow_shown", "soft_shown", "softness_norm", "state_fields",
