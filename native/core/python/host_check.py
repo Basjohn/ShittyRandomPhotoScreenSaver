@@ -1013,7 +1013,9 @@ def api_verdict(api: str, record: dict, require_validation: bool) -> tuple[bool,
     for name in record.get("rounds", []):
         entry = record.get(name, {})
         if not entry.get("pass"):
+            # A round that judges itself names its failures in "failed" (n53_core_check's), not in "checks".
             bad = [k for k, v in entry.get("checks", {}).items() if not v] or [
+                str(line) for line in entry.get("failed") or []] or [
                 (entry.get("error") or "did not run").strip().splitlines()[-1]]
             failed.append(f"{api} {name}: {', '.join(bad)}")
     if record.get("live_hosts_at_end", 0) != 0:

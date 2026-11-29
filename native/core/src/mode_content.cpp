@@ -2252,7 +2252,8 @@ bool checkTransparencyOrder(const ModeProgram &program, QString *error)
             const ModePass &pass = program.passes.at(i);
             bool reads = (pass.capture && pass.target == target.owner)
                 || (pass.stage == StageKind::Bloom && pass.stageSource == target.owner)
-                || (pass.stage == StageKind::Defocus && pass.target == target.owner);
+                || (pass.stage == StageKind::Defocus && pass.target == target.owner)
+                || (pass.depthClear && pass.target == target.owner); // ABI 49: the depth its passes test
             // ABI 47: the owner's capture (``<owner>.capture_colour`` / ``capture_depth``) is its own texture, copied
             // before the first pass (no capture of the owner follows it here), so every pass may sample it, as the
             // first pass does: Extruded Bubble's glass passes each read the background behind them.
@@ -2794,11 +2795,19 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             const bool withShafts = o.contains(QStringLiteral("shafts"));
             const QJsonValue shafts = o.value(QStringLiteral("shafts"));
             const QByteArray shaftTexture = shafts.toString().toLatin1();
+            // ABI 49 (N5.3): "fade": "none" (overlay and overlay_glow only, the forms that read u_fade): the composite's
+            // u_fade is a constant 1, for a program whose own passes already carry the content fade (Sphere's
+            // per-fragment fade over its translucent shells); without it the composite applies the fade as before.
+            const bool withFade = o.contains(QStringLiteral("fade"));
+            const QJsonValue fade = o.value(QStringLiteral("fade"));
             const bool parsed = parseCompositeForm(o.value(QStringLiteral("composite")).toString(), &form);
             const bool glowForm = form == CompositeForm::OverlayGlow || form == CompositeForm::OpaqueGlow; // N5.2c
             const bool glowNeeded = glowForm && !withShafts;
             if (!parsed
                 || o.size() != 3 + (withGlow ? 1 : 0) + (withFrame ? 1 : 0) + (withRows ? 1 : 0) + (withShafts ? 1 : 0)
+                                   + (withFade ? 1 : 0)
+                || (withFade && (fade != QJsonValue(QStringLiteral("none"))
+                                 || (form != CompositeForm::Overlay && form != CompositeForm::OverlayGlow)))
                 || !passName(pass.name)
                 || (withRows && (rows != QJsonValue(QStringLiteral("up")) || form != CompositeForm::OverlayGlow))
                 || !fragmentPack.isEmpty() || !scene.isString() || !targetTextureName(scene.toString().toLatin1())
@@ -2814,9 +2823,11 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                                         "step>.glow\" (the glow forms only, a bloom step before it), \"shafts\"?: "
                                         "\"<target>.<attachment>\" (overlay_glow only; its glow then optional), "
                                         "\"scene_frame\"?: \"window\" or \"oriented\", \"scene_rows\"?: \"up\" "
-                                        "(overlay_glow only)} with an empty pack").arg(i);
+                                        "(overlay_glow only), \"fade\"?: \"none\" (overlay and overlay_glow only)} "
+                                        "with an empty pack").arg(i);
                 return false;
             }
+            pass.compositeFadeNone = withFade;                                                      // ABI 49
             pass.sceneFrameWindow = withFrame && frame == QJsonValue(QStringLiteral("window"));
             pass.sceneFrameOriented = withFrame && frame == QJsonValue(QStringLiteral("oriented")); // ABI 35
             pass.sceneRowsUp = withRows;                                                            // ABI 40
@@ -2894,6 +2905,28 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             // N3.4 (D17): a stage step with an empty pack (its shaders are the core's).
             if (!parseStageStep(o, i, fragmentPack, program, drawn, &bloomSteps, &defocusSteps, pass, error))
                 return false;
+        } else if (o.contains(QStringLiteral("clear_depth"))) {
+            // ABI 49 (N5.3): a depth-clear entry with an empty pack: the target's depth to the far value (every sample,
+            // the whole texture), its colour kept, before the draw pass that follows it (Sphere's silhouette masks,
+            // Python's glClear(GL_DEPTH_BUFFER_BIT) between its layers). Never a cube or transparency target (a cube's
+            // faces clear at their runs; a transparency target's depth is its owner's).
+            pass.depthClear = true;
+            pass.target = targetIndex(o.value(QStringLiteral("clear_depth")).toString());
+            if (o.size() != 2 || !passName(pass.name) || pass.target < 0 || !fragmentPack.isEmpty()
+                || !program.targets.at(pass.target).depth || program.targets.at(pass.target).cube
+                || program.targets.at(pass.target).transparency()) {
+                *error = QStringLiteral("pass %1 is a depth-clear entry {\"name\": an identifier, \"clear_depth\": a "
+                                        "declared target with depth (not a cube or transparency target)} with an empty "
+                                        "pack").arg(i);
+                return false;
+            }
+            if (!drawn[pass.target]) {
+                *error = QStringLiteral("depth clear '%1' clears target '%2' before any pass drew into it (its first run "
+                                        "clears it)")
+                             .arg(QString::fromLatin1(pass.name), QString::fromLatin1(program.targets.at(pass.target).name));
+                return false;
+            }
+            program.targets[pass.target].depthClear = true;
         } else if (o.contains(QStringLiteral("prefilter"))) {
             // ABI 42 (N5.6): a cube target's prefilter step (cube_prefilter.h) with an empty pack: every level of every
             // face from the level above, after the passes that drew its faces this record.
@@ -3074,7 +3107,8 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 return false;
             }
         }
-        if (!pass.capture && !pass.compute && !pass.prefilter && pass.stage != StageKind::TransparencyResolve
+        if (!pass.capture && !pass.compute && !pass.prefilter && !pass.depthClear // ABI 49
+            && pass.stage != StageKind::TransparencyResolve
             && pass.stage != StageKind::Bloom && pass.stage != StageKind::Defocus
             && pass.stage != StageKind::Environment) {
             pass.fragment = coreFragment.isValid() ? coreFragment : QShader::fromSerialized(fragmentPack); // N3.4
@@ -3109,13 +3143,27 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
     // ABI 42 (N5.6): "when" skips a draw pass (a resolve and a composite among them) or a defocus step, whose work
     // adds onto a target only (skipped, it adds nothing). Never a compute entry (its trigger says when it has work), a
     // capture, a cube face or a prefilter (a cube is whole every record), a bloom or an environment step (what they
-    // make is read later: skipped, the last record's would be).
+    // make is read later: skipped, the last record's would be), or (ABI 49) a depth clear (its draw pass's own "when"
+    // says whether that draws).
     for (const ModePass &pass : program.passes) {
-        if (!pass.when.isEmpty() && (pass.compute || pass.capture || pass.face >= 0 || pass.prefilter
+        if (!pass.when.isEmpty() && (pass.compute || pass.capture || pass.face >= 0 || pass.prefilter || pass.depthClear
                                      || pass.stage == StageKind::Bloom || pass.stage == StageKind::Environment)) {
             *error = QStringLiteral("pass '%1': \"when\" is a draw pass's or a defocus step's (not a compute "
-                                    "entry, capture, cube face, prefilter, bloom or environment step)")
+                                    "entry, capture, cube face, prefilter, depth clear, bloom or environment step)")
                          .arg(QString::fromLatin1(pass.name));
+            return false;
+        }
+    }
+    // ABI 49 (N5.3): a depth clear is followed at once by a draw pass on its target (the run it begins).
+    for (int p = 0; p < int(program.passes.size()); ++p) {
+        const ModePass &pass = program.passes.at(p);
+        if (!pass.depthClear)
+            continue;
+        const ModePass *next = p + 1 < int(program.passes.size()) ? &program.passes.at(p + 1) : nullptr;
+        if (!next || next->stage != StageKind::None || next->capture || next->compute || next->stepOfItsOwn()
+            || next->target != pass.target) {
+            *error = QStringLiteral("depth clear '%1': the entry after it is a draw pass on target '%2'")
+                         .arg(QString::fromLatin1(pass.name), QString::fromLatin1(program.targets.at(pass.target).name));
             return false;
         }
     }
@@ -3342,6 +3390,8 @@ QJsonObject ModeProgram::toJson() const
             p.insert(QStringLiteral("face"), pass.face);         // ABI 42
         if (pass.prefilter)
             p.insert(QStringLiteral("prefilter"), true);         // ABI 42
+        if (pass.depthClear)
+            p.insert(QStringLiteral("clear_depth"), true);       // ABI 49
         // N3.4 (D17): a stage entry.
         p.insert(QStringLiteral("stage"), stageKindName(pass.stage));
         if (pass.stage == StageKind::TransparencyResolve || pass.stage == StageKind::Bloom
@@ -3358,6 +3408,8 @@ QJsonObject ModeProgram::toJson() const
             if (pass.compositeShafts) // ABI 48: the shafts' composite (with the glow, or the shafts alone)
                 p.insert(QStringLiteral("shafts"), pass.compositeGlow ? QStringLiteral("with_glow")
                                                                      : QStringLiteral("alone"));
+            if (pass.compositeFadeNone) // ABI 49 (N5.3): its u_fade a constant 1
+                p.insert(QStringLiteral("fade"), QStringLiteral("none"));
         }
         if (pass.stage == StageKind::Environment) { // N5.2c
             p.insert(QStringLiteral("environment"), QString::fromLatin1(pass.environmentSource));
@@ -4250,9 +4302,14 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
                     return false;
                 continue;
             }
-            if (modeCoreValues(member.name, passCard, target, values, &count)
-                && !block.set(member.name, values, count, error))
-                return false;
+            if (modeCoreValues(member.name, passCard, target, values, &count)) {
+                // ABI 49 (N5.3): a composite declared "fade": "none" draws at a constant 1 (its program's own passes
+                // carry the content fade); every other pass reads the content fade as before.
+                if (pass.compositeFadeNone && pass.stage == StageKind::Composite && member.name == "u_fade")
+                    values[0] = 1.0;
+                if (!block.set(member.name, values, count, error))
+                    return false;
+            }
         }
         const QStringList unfilled = block.unfilled();
         if (!unfilled.isEmpty()) {
@@ -8072,6 +8129,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
     if (!clearingError.isEmpty())
         m_reason = clearingError;             // the draw clears instead: nothing is lost but the share
     bool cleared[kMaxSceneTargets] = {};
+    // ABI 49 (N5.3): a depth clear met since the target's last run: its next run begins on the depth-clearing target.
+    bool depthClearPending[kMaxSceneTargets] = {};
     const int count = draw ? r.passCount : 0;
     bool computeOpen = false;                 // N3.3: a QRhi compute pass left open (the single-pass control only)
     int i = 0;
@@ -8156,6 +8215,16 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             ++i;
             continue;
         }
+        if (pass.depthClear) {
+            // ABI 49 (N5.3): no render pass of its own: the target's next run begins on its depth-clearing render target
+            // (the depth's load op a clear to 1, its colour loaded). The parse admits a clear only after a pass drew into
+            // the target, whose run has begun (and cleared it) even when its "when" skips that pass's draw, so the target
+            // is always cleared here; the guard only keeps a clear from ever standing in for that first clear.
+            if (pass.target >= 0 && pass.target < kMaxSceneTargets && cleared[pass.target])
+                depthClearPending[pass.target] = true;
+            ++i;
+            continue;
+        }
         // N3.4: a run is the passes drawing into one target this record (a dormant transparency target's passes draw
         // into its owner: D17 choice D).
         const int runTarget = effectiveTarget(i);
@@ -8223,8 +8292,19 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // fragments over the whole allocation (per attachment and per sample). Vulkan, a cube, a transparency
             // target and the control scene_clear_draw keep the draw.
             const bool passClears = !cube && !cleared[runTarget] && t.clearingTarget && !sceneClearDraw();
+            // ABI 49 (N5.3): a depth clear before this run (after the first): the depth cleared at the pass's begin.
+            const bool depthClears = !passClears && !cube && cleared[runTarget] && depthClearPending[runTarget]
+                && t.depthClearTarget;
+            depthClearPending[runTarget] = false;
+            // Its depth is not preserved, so QRhi begins the pass from UNDEFINED with no external dependency (defect B,
+            // N3.1 audit 2 H1's resolves): on Vulkan an always-recorded barrier orders that transition after the last
+            // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
+            if (depthClears && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
+                countDepthPrime();
             if (passClears)
                 cb->beginPass(t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending);
+            else if (depthClears)
+                cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
             else
                 cb->beginPass(cube ? t.faceRenderTarget(pass.face) : t.renderTarget.get(), QColor(0, 0, 0, 0),
                               { 1.0f, 0 }, pending);

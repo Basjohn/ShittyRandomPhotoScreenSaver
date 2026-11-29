@@ -1,4 +1,4 @@
-"""Sphere draws the scene fade once: its ``uFade`` is the content fade alone (R-NEW).
+"""Sphere draws the scene fade once: its ``uFade`` is the content fade alone (R-246).
 
 The render owner folds the scene opacity into the content fade (``render_contract.scene_faded_snapshot``), so Sphere
 multiplying the presentation's ``scene_fade`` in again squared the fade of every reveal.

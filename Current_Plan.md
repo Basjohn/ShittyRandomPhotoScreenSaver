@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. Live now: Opus Medium `a3ca883c3d39678b9` (N5.3's C++, ABI 49 built from `534c42ff5`; the harness rounds on both backends; the commit box dropped); N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; an Opus Medium successor takes coverage, Route, P, T and C as ruled in its box. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` takes coverage, Route, P, T and C as ruled in its box (the old worktree is kept until it has merged that branch). ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (own worktree; stops for L-set approval). The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -1566,7 +1566,7 @@ the feature (D3D11 is not stated).
     filtered terrain read stays. Not needed here: the pass, target and storage limits (all within the ABI 29 values), anisotropy,
     the half-float texture, the scene probe, the drift and geometry arena, the readback check, defocus, bloom off per record
     (Glow is a setting: a program change), the backdrop clear (every clear is a constant).
-  - [ ] **The port** (lead, 29 Nov; one Opus High agent, fresh; **ABI 49 reserved** if the C++ grows). Agents never
+  - [ ] **The port** (lead, 29 Nov; one Opus High agent, fresh; needed no C++; proved on ABI 48, so a 30 s smoke on ABI 49 at its merge). Agents never
     build: when C++ is written, stop at "ready for build"; the lead builds and resumes (or a successor past ~200k).
     Lower strictness applies (line above). Audit at merge: Opus Medium, High if core lifetime or concurrency changes.
     - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port" (one build, no design bent by it,
@@ -1771,75 +1771,52 @@ the feature (D3D11 is not stated).
         (`s3d.py:224-239`), about 0.93 to 0.96 over the shell: inside both backends' ranges, the compare monotone; D24 against D32F
         only moves ties between faces of one cube, the same class as Neon Lake's horizon note.
       - The wallpaper maps as Extruded Spectrum's (`sv.py:661,962-963`, `uTargetSize` `:1044-1045`).
-    - **Suspected Python defect (Sphere), not run**: the scene fade may be applied twice. The node and the native route fold the
-      authored scene opacity into the content fade (`rendering/quick/visualizer/node.py:264`,
-      `rendering/quick/visualizer/native_route.py:626-657`, `render_contract.py:70-86`; the root's `sceneOpacity` is
-      `presentation.scene_fade x reveal`, `scene_controller.py:2741`, `VisualizerPresentation.qml:256`), and Sphere then multiplies
-      `presentation.scene_fade x presentation.content_fade` again (`sv.py:955`; the snapshot's `scene_fade` is untouched by the
-      fold). At a scene fade of 0.5 the shader receives 0.25. Extruded Spectrum and every other renderer use the content fade
-      alone, and `tests/test_qtquick_visualizer_fade_authority.py` names "test_visualizer_scene_fade_once" (`:77`) which
-      does not exist in `tests/`. The term arrived with the voxel rework (49086dbf4), before the fold (d67d6aac3). Reproduce: take
-      a Sphere snapshot whose presentation has `scene_fade = 0.5` and `content_fade = 1.0`, pass it through `scene_faded_snapshot(
-      snapshot, 0.5)`, and read `values["uFade"]` at `sv.py:955` (0.25, where one application gives 0.5); then a hidden render at
-      scene fade 0.5 against an Extruded Spectrum frame at the same fade shows Sphere's alpha squared. Settle in Python (one term,
-      with the fade-in curve judged on the activation reveal) before the port, since the native route would copy it.
-  - **C++ boxes dispatch (lead, 29 Nov; Opus Medium, own worktree, ABI 49: N5.5 needed none).**
-    Order: the Sphere double-fade suspicion above first (Python, settled before any port), then the three C++ boxes
-    below. Stop at "ready for build". Audit at merge: Opus Medium, or High for the commit box if it changes job-completion
-    threading.
-    Gate answers (handbook 3a):
-    - Runs x minutes:
-      - While writing: GPU-free tests only.
-      - After the lead's build: each box's harness round once per backend on the hidden host, a few minutes each.
-      - The fade fix: one GPU-free test plus one hidden pair of frames at a scene fade of 0.5.
-      - No L, P or T here. Those belong to the port.
-    - Later use: the rounds rerun only on a later change to the same C++.
-    - Runs that can't judge: none planned. The rounds judge by rules (a) and (b) with the shared pixel tolerance, not by
-      multisampled OpenGL hash identity.
-    - Cheapest check first: measure the commit box's lag (its proof's first row) before writing its C++. If the lag is a
-      frame or less on both routes, the box is dropped as the text allows.
-    - Debt: the depth-clear entry or the frag-depth alternative, never both. No shim for Sphere's old fade.
-    - Pre-mortem: the likeliest waste is building the commit box before measuring it, or straying into port code or
-      N5.5's files (`shockwave_grid`, the basin, the float texture).
-  - [ ] C++: a depth-only clear of a scene target between passes (Sphere's silhouette mask, two a frame with Soft Shadow, one
-    without it, none with the shadow off). The core's only depth clear is the target's first-run clearing draw (`mc.h:96-97`).
-    Needed: a pass entry that clears a named target's depth (the far value, the whole content viewport and every sample) with colour
-    untouched, recorded in place between runs of draws on that target. If the lead prefers data only, the full-target
-    frag-depth pass above is the alternative and its cost the proof. Proof, both backends, every sample count: Sphere's frames
-    with the clears taken against Python's `glClear` frames (shadow on with and without Soft Shadow; the hero not occluded by
-    shadow depth), the clear leaving colour and the other target alone, GPU time of the entry at 4K against the frag-depth
-    pass. Negative controls: the clear left out (the hero loses the pixels the shadow's depth covers), the clear writing colour.
-  - [ ] C++: the overlay composite at a declared fade. The composite step's fade is the card's `u_fade` only
-    (`composite_overlay.frag:16,39`; `mc.h:147-155`). Needed: a composite option whose fade is a constant 1 (or a named member the
-    record or settings fill), valid for the overlay and glow forms, leaving every existing program's frames unchanged. Proof, both
-    backends, every sample count: Sphere's overlay composite at 1.0 against Python's `overlay=1.0` frames with the per-fragment fade
-    at 1, 0.5 and 0 (a content fade that does not reach the composite), and an existing overlay program (Oscilloscope or Neon
-    Lake) hash-identical before and after. Negative control: the card's `u_fade` at the composite and the shader fade both applied
-    (the half-fade frames leave the bound).
-  - [ ] C++: a mode texture's commit as something the record can read. The wallpaper crossfade starts when the new image is what the
-    slot draws (Python: at its first `textures` call, `env.py:260-271`); here the owner's edge precedes the texture's commit,
-    which is one record later in place on OpenGL and a job's completion on Vulkan (`mc.h:46-53`), and the state keeps only
-    counts (`TextureReport`, `mc.h:514-530`). Needed: each texture's committed generation as a core member of the pass block
-    (or an edge to the owner, as a lost texture is, `item_notifier.h`), so the worker's blend begins at the commit and the shader
-    never mixes toward a slot still holding an older image. Proof, both backends: a wallpaper change at a known record, the blend's
-    first frame and the weights across the change against `BackdropEnvironment.textures` frame for frame with the job route
-    forced slow (the in_frame control) and not; mip levels 0 to 4 read back against `glGenerateTextureMipmap` for even sizes
-    and for the odd sizes real wallpapers give (QRhi's Vulkan blit differs on odd levels, D17 G), the reflection inside rule (a)
-    of D12 on the frames that read them (lod 0.4 to 3.6, `esp.py:420`; 1.8 to 3.6, `sv.py:664`). Negative controls: the blend
-    started at the owner's edge (a few percent of a stale reflection in the first frames), the mips of the Vulkan blit on an odd
-    size without the bound. If the measured commit lag is a frame or less on both routes the lead may judge this immaterial and
-    drop the box; the evidence is the proof's first row.
+    - Sphere's scene fade: settled (R-246, a846c8ce2; re-verified 29 Nov, `test_visualizer_scene_fade_once` and its control).
+  - C++ boxes landed 29 Nov (merged at ABI 49, audit 12 in `Docs/Future_Work/Checkpoint_Audits_Nov21.md`):
+    - `CompositeStep(fade="none")` on the overlay and overlay_glow forms (`--rounds declared_fade`).
+    - The `clear_depth` entry (`DepthClearStep`), with Vulkan's `primeDepthForClear` barrier (`--rounds depth_clear`).
+    - Both rounds pass on both backends with clean validation. Vulkan's 2x depth-clear cost overrun was ruled immaterial by
+      the lead (0.0040 ms over the slack).
+    - Left for the port's proof:
+      - Sphere's frames with the clears against Python's `glClear` frames (shadow on with and without Soft Shadow).
+      - Sphere's overlay composite at fade none against Python's `overlay=1.0` frames.
+      - The glow and shafts paths at fade none, never drawn on hardware yet.
+    - Recorded lows, fixed at the next C++ change to these files: a null `depthClearTarget` sets no reason; the clear's
+      barrier shares the load prime's skip and count; a clear-only swap rebuilds the whole target.
+  - Mode-texture commit box: dropped by the lead (29 Nov) on its measured lag, a frame or less on both routes (OpenGL 0,
+    Vulkan's job route exactly 1 record after the handover, 13 of 13; job median 0.82 ms; evidence
+    `.artifacts/evidence/native_core/n5_3/20261129_commit_lag/`). A one-record start of the wallpaper crossfade is immaterial.
+    Kept for the port's P proof, not this box: mip levels 0 to 4 against `glGenerateTextureMipmap` at even and odd wallpaper
+    sizes (QRhi's Vulkan blit differs on odd levels, D17 G), with the reflection inside rule (a) of D12 on the frames that read
+    them (lod 0.4 to 3.6, `esp.py:420`; 1.8 to 3.6, `sv.py:664`).
   - Shared with the earlier boxes (not repeated): the turned-card anchoring box (Extruded Spectrum only, fifth consumer, with its
     overflow rect in the proof); the record u32 that skips an entry (Extruded Bubble's box, for Sphere's three outtake overlay
     draws, which otherwise run every frame with every fragment discarded, `sv.py:537,1020-1032`: cost only, so if the lead drops
     that box Sphere pays and records it); the fragment and vertex `#define` variant rule (Extruded Bubble's and Neon Lake's); N3.6's
     warm-up for the variants. The wallpaper environment, the silhouette pass and the depth are N4.j's and N4.l's whole content:
-    N4.j is two mode textures plus the Python plumbing above and the commit box; N4.l's Extruded half is dead code
+    N4.j is two mode textures plus the Python plumbing above (its commit box dropped); N4.l's Extruded half is dead code
     (R-128) and its Sphere half is ordinary passes of one program (the depth clear above), not a shared primitive, so N4.l as
     written (one primitive for both) is not needed by either mode. Not needed here: the pass, target, stream and storage limits
     (every one within the ABI 29 values), per-attachment blending, anisotropy, half-float or 32-bit float textures, the exact-size
     or mipped target, the scene probe, drift and geometry arena, readback check, defocus, bloom or HDR, shafts, the backdrop
     clear (every clear is a constant), instanced quads (the cube is a mesh).
+  - [ ] **The port, Extruded Spectrum first** (lead, 29 Nov; one Opus High agent, fresh, own worktree; ABI 49 on main;
+    **ABI 50 reserved** only if the C++ grows; Sphere follows as a Medium successor on the same pattern). Agents never build:
+    C++ stops at "ready for build". Lower strictness and proof economy as above. Audit at merge: Opus Medium.
+    - Gate (handbook 3a, lead, 29 Nov):
+      - Runs: GPU-free tests and harness rounds while writing; one 30 s smoke per program change; then one L, P, T and C
+        set on the merging module, sized by the agent and approved by the lead before it starts.
+      - Later use: the L cache and the P references, reused by every rerun and by Sphere's port where the keys match.
+      - Cannot judge: OpenGL P where the two-run floor covers the frames. Measure the floor on one take first.
+      - Cheapest everyday check: the 30 s smoke plus the per-frame diff.
+      - Debt: none allowed.
+      - Likeliest waste: running L before the program settles, a Sphere detour, or reworking the landed C++ boxes. Guard:
+        Extruded Spectrum only, L only on the merging module, and the boxes used as built.
+    - [ ] Worker record and settings (the reading's per-frame and per-Settings lists), Python's renderer as the producer.
+    - [ ] The mode program and `native_record_identity.MODES["extruded_spectrum"]`: the instanced box mesh, the passes in
+      order, the wallpaper environment (two mode textures, Mirror Faces), turning by the turned-card anchoring box.
+    - [ ] L, minimal set (approved by the lead), coverage of the switches, then P, T 90 s on both APIs, and C.
+    - [ ] Route: on the native route by default; the Python renderer stays until the modes' flip deletes it.
 - [ ] Spectrum and Spline Curve long-take residuals (ACCEPTED by the operator, 17 Nov, with Bubble; non-blocking).
   Rerun 21 Nov after the scene-fade fix (R-242) on all four 60 s takes, both variants, display placement: full
   replays with the Python references drawn and cached (`D:\Temp\Scratch\SRPSS\fast_proof\references\`), every

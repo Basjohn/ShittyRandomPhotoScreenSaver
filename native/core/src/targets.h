@@ -97,6 +97,14 @@ int primeResolvesForPass(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *t
 // write in its second scope and tells QRhi the layout; elsewhere nothing. True when it recorded one.
 bool primeDepthForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth);
 
+// ABI 49 (N5.3): a scene target's depth before a run begun on its depth-clearing render target, on Vulkan. That target
+// does not preserve depth, so QRhi gives the depth attachment initialLayout UNDEFINED and no VK_SUBPASS_EXTERNAL
+// dependency (defect B), and the run's begin transitions it unordered against the previous run's depth store (the
+// SYNC-HAZARD-WRITE-AFTER-WRITE the depth_clear round saw). This records, every time, a barrier from every earlier write
+// to every later stage (ALL_COMMANDS, as primeResolvesForPass) and tells QRhi the layout; elsewhere nothing. True when
+// it recorded one.
+bool primeDepthForClear(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth);
+
 // N3.4: a pass that samples one texture in both its vertex and its fragment stage (the defocus step's gather and
 // sprites read the layer). Qt 6.12.0's pass tracker keeps the earlier stage (vertex) as the texture's last use, so its
 // next barrier on it (generateMips' transition) leaves the fragment reads out of its first scope (synchronisation

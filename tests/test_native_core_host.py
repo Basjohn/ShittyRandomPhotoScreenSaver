@@ -559,6 +559,19 @@ def test_a_module_that_never_loaded_reports_that_alone():
         "vulkan: the Vulkan instance failed: vkCreateInstance: -9"]
 
 
+def test_a_round_that_lists_its_failures_is_reported_by_them():
+    # N5.3: depth_clear failed on its cost alone and the verdict said it "did not run".
+    record = {"api": "vulkan", "rounds": ["depth_clear"], "module_loaded": True, "instance_created": True,
+              "depth_clear": {"pass": False, "failed": ["cost: 2x: the entry adds 0.03 ms"]}}
+    ok, reasons = host_check.api_verdict("vulkan", record, require_validation=False)
+    assert ok is False and "vulkan depth_clear: cost: 2x: the entry adds 0.03 ms" in reasons
+    # Controls: failed checks still name themselves first; a round with neither still did not run.
+    checked = dict(record, depth_clear={"pass": False, "checks": {"frames": False}, "failed": ["x"]})
+    assert "vulkan depth_clear: frames" in host_check.api_verdict("vulkan", checked, False)[1]
+    silent = dict(record, depth_clear={"pass": False})
+    assert "vulkan depth_clear: did not run" in host_check.api_verdict("vulkan", silent, False)[1]
+
+
 def test_the_validation_rule_excuses_only_qts_recorded_defects(monkeypatch):
     import vk_validation as validation
 

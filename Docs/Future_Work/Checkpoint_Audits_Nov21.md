@@ -316,3 +316,31 @@ must equal the frame before it.
   entries drain before `vkDestroyDevice`.
 - Tests: `test_native_core_device_loss.py`, `test_native_core_pipeline_cache.py` (on the module),
   `test_native_core_release_timing.py`, `test_native_post_stages.py`, `test_quick_backend_owner.py`: 60 passed.
+
+## Checkpoint audit 12 (N5.3 C++ boxes, ABI 49)
+
+Scope: branch `worktree-agent-a3ca883c3d39678b9` at 282ffb0fc (Opus Medium, read-only, 29 Nov), on its ABI 49 module
+(GitHub build of 8c3bd27ff). The change: an overlay or overlay_glow composite step's `"fade": "none"`; the
+`clear_depth` entry (`DepthClearStep`) with a depth-clearing second render target; Vulkan's `primeDepthForClear`
+barrier (Qt 6.12.0 defect B); the `declared_fade` and `depth_clear` rounds; `host_check`'s verdict wording. Hardware
+results were already in: both rounds pass on both backends with clean validation and their controls caught. The lead
+ruled Vulkan's 2x cost overrun immaterial (0.0040 ms over the 0.02 ms slack, 0.024 % of a 4K 60 fps frame).
+
+Verdict: safe to merge. Lifetime (reset in `releaseTarget` and on a new layout, re-made beside `renderTarget` on an
+in-place resize, `sameLayout` comparing `depthClear`), the barriers (`primeDepthForLoad` unchanged; the clear's barrier
+covers the load-op clear and the UNDEFINED transition), recording (a clear splits its target's run and the next draw
+consumes it), the Python and C++ agreement, and the ABI checks all read correct. 174 GPU-free tests pass.
+
+- M1 (test gap, fixed before merge): `_clear_problems` in `tests/test_native_n53_core.py` checks substrings only. Four
+  in-memory mutations (`!cleared[...]` at two sites, the `!drawn` refusal's `return false` removed, `.cube` inverted)
+  passed it, and nothing sends a program the core should refuse. Fix: parse tests on the built module, one per refusal,
+  each with an accepted control.
+- Lows, recorded, not fixed (C++ needs a build; none has a failure today):
+  - `mode_content.cpp:8295-8306`: a null `depthClearTarget` begins the run on `renderTarget` with no reason set.
+  - `mode_content.cpp:8301`: the clear's barrier shares `skipDepthPrime`/`countDepthPrime` with the load prime, so the
+    depth-prime control cannot tell them apart (harness only).
+  - `scene_targets.cpp:234`: a swap differing only by a clear rebuilds every texture and pipeline of the target (swap
+    time only).
+  - `n53_core_check.py:151`: `overlay_glow` at `fade: "none"` is accepted but never drawn on hardware. The Sphere port
+    proves the glow and shafts paths at fade none itself.
+  - Resize and device loss with a depth-clearing target are covered by no hardware round (read correct).
