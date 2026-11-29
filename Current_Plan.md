@@ -1615,6 +1615,13 @@ the feature (D3D11 is not stated).
           regression that needs attributing.
         - Side defect: the L cache key leaves out the read spans (`_NEON_COUNTED` and the like), so a warm run after a span
           edit stops at its first frame. Fix it at the key, with a test and a control.
+      - Successor's progress (29 Nov): the L cache key now holds the read spans (`e8d364508`). Coverage came back IDENTICAL
+        (`733efd098`; samples 4 to 2 at 1137, grid 65 to 81 at 1410, mirror off at 1773). The route registration (`0a456a98f`)
+        trips the derivative guard (R-210) on 38 of 39 packs: 32 late derivatives (basin 23, sky 8, rays 1).
+      - Lead's ruling (29 Nov): fix all 32 in the shared texts before P, as EB did (`193422c00`). Compute each derivative
+        unconditionally before the discards and branches; the rays use `textureLod(..., 0.0)`. Show before/after stills.
+        No L rerun: shader moves change no record or settings digest. P's references are drawn from the fixed texts. First
+        merge main (the Spline Curve fix, ABI 49) and rerun the worker-path parity failure on `shockwave_grid`.
     - [ ] Coverage of the switches: fade in and out, eye below and above the water, body in front and behind, grown and
       ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
     - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
