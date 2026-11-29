@@ -760,6 +760,11 @@ def _capture_devcurve(
     resolved = runtime.latest
     if controller.peek_logical_mode_state("devcurve") is not runtime:
         return None
+    if not resolved.parameters:
+        # A switch into this mode creates its runtime here, before the logical tick has stepped it once: ``latest``
+        # is still the empty default, with none of the solver parameters the drawn frame is built from. Hold the
+        # frame until the first step has resolved them (the next tick captures it); never draw or default one.
+        return None
     extra["_quick_resolved_energy"] = resolved.energy
     extra["transient_energy"] = resolved.transient
     extra["_quick_mode_changed"] = resolved.changed

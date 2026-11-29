@@ -185,6 +185,51 @@ def test_devcurve_frame_capture_uses_presentation_owned_rainbow_state() -> None:
     assert frame.mode_state.parameters["rainbow_speed"] == pytest.approx(0.8)
 
 
+def test_devcurve_capture_holds_until_the_runtime_has_resolved_its_first_frame() -> None:
+    """A switch into Spline Curve creates its mode state inside the capture, before any logical step has run. That
+    runtime's ``latest`` is the empty default (no solver parameters), and the native route cannot build its settings
+    from it (it raised ``KeyError`` on the first frame, once per switch). The capture holds the frame instead."""
+    from widgets.spotify_visualizer.presentation_state import install_default_presentation_state
+
+    controller = VisualizerRuntimeController(runtime_generation=2, initial_mode="devcurve")
+    install_default_presentation_state(controller.presentation_state)
+    widget = SimpleNamespace(
+        _vis_mode_str="devcurve",
+        runtime_controller=controller,
+        presentation_config_host=controller.presentation_state,
+        _engine=None,
+        _runtime_generation=2,
+        _spotify_playing=True,
+        _has_pushed_first_frame=False,
+        _display_bars=(0.2, 0.6, 0.9, 0.4),
+        _bar_count=4,
+        _display_bars_source_generation=5,
+        _display_bars_source_activation=7,
+        _spectrum_single_piece=False,
+        _spectrum_visual_smoothing_enabled=False,
+        _spectrum_visual_smoothing=0.5,
+        _spectrum_ghosting_enabled=False,
+        _spectrum_ghost_decay=0.4,
+        _osc_ghosting_enabled=False,
+        _osc_ghost_intensity=0.5,
+        _osc_ghost_decay=0.4,
+    )
+
+    assert capture_visualizer_logical_frame(
+        widget, now_ts=5.0, changed=True, mode_reveal_ready=True,
+    ) is None
+    assert widget._has_pushed_first_frame is False  # the first-frame edge is not spent on a held capture
+
+    runtime = controller.peek_logical_mode_state("devcurve")
+    assert _advance(runtime, now_ts=5.0) is not None
+    frame = capture_visualizer_logical_frame(
+        widget, now_ts=5.1, changed=True, mode_reveal_ready=True,
+    )
+    assert frame is not None
+    assert "rainbow_enabled" in frame.mode_state.parameters
+    assert len(frame.mode_state.parameters) > 2
+
+
 def test_devcurve_runtime_freezes_layers_tuning_and_source_identity() -> None:
     runtime = DevCurveFrameRuntime()
     parameters = _parameters()
