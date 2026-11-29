@@ -114,12 +114,15 @@ def _fakes():
 def test_the_orbit_and_the_reset_go_through_the_runtime_signals_and_time_each_write(qt_app, qtbot, monkeypatch,
                                                                                    tmp_path):
     engine_class, manager_class = _fakes()
-    driver = view_orbit.ViewOrbitDriver([0.05, 0.4], began=time.monotonic(), state_path=tmp_path / "view_orbit.json")
+    # The reset comes 1.45 s after the orbit: both are timed from `began`, so a GUI stall at the orbit's start (a full
+    # run's earlier modules) once let the 0.4 s reset land mid-drag, with 4 of the 12 steps delivered.
+    driver = view_orbit.ViewOrbitDriver([0.05, 1.5], began=time.monotonic(), state_path=tmp_path / "view_orbit.json")
     driver.install(engine_class=engine_class, manager_class=manager_class, patch=monkeypatch.setattr)
     engine = engine_class()
     assert engine.initialize()
     engine._freeze_revealed_generation()
-    qtbot.waitUntil(lambda: any(c["call"] == "_write_quick_view_persist_now" for c in driver.calls), timeout=5000)
+    qtbot.waitUntil(lambda: len(engine.display_manager.steps) == view_orbit.DRAG_STEPS and any(
+        c["call"] == "_write_quick_view_persist_now" for c in driver.calls), timeout=8000)
     assert engine.display_manager.steps == [view_orbit.DRAG_STEP] * view_orbit.DRAG_STEPS
     engine.stop(reason="cli_exit_after")
     state = json.loads((tmp_path / "view_orbit.json").read_text("utf-8"))
