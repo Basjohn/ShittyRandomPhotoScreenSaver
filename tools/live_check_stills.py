@@ -163,6 +163,8 @@ class StillsDriver:
                   "render_thread_ms": (None if getattr(grab, "render_thread_ms", None) is None
                                        else round(grab.render_thread_ms, 2))}
         self.stills.append(record)
+        if hasattr(result, "texture_format"):
+            record["read_back_format"] = str(getattr(result.texture_format, "name", result.texture_format))
         if isinstance(result, BaseException):
             record["error"] = repr(result)
             self._flush()
