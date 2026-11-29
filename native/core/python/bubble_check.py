@@ -139,12 +139,14 @@ _AMBIENT_PASSES = ("bubble_ambient_points", "bubble_ambient_mask")
 #: left out, its cost the difference (name -> (the line, found exactly once, and its replacement)). ``no_wake``: the
 #: ripple wake loop; ``no_ghost``: the ghost loop; ``no_heroes``: the hero loop (bodies, outlines, speculars, the big
 #: heroes' coverage).
-_HERO_LOOP = ("    for (int i = 0; i < count; i++) {\n        vec4 bpos = u_bubbles_pos[i];\n"
+_HERO_LOOP = ("    for (int word = 0; word < 6; word++) "
+              "for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {\n"
+              "        int i = word * 32 + findLSB(bits);\n        vec4 bpos = u_bubbles_pos[i];\n"
               "        vec2 bxy = bpos.xy;       // bubble center (normalised 0..1)\n")
 STAGE_VARIANTS = {
     "no_wake": ("    if (u_trail_strength > 0.001 && u_tail_opacity > 0.001) {\n", "    if (false) {\n"),
     "no_ghost": ("    if (u_ghost_alpha > 0.001) {\n", "    if (false) {\n"),
-    "no_heroes": (_HERO_LOOP, _HERO_LOOP.replace("i < count", "i < 0")),
+    "no_heroes": (_HERO_LOOP, _HERO_LOOP.replace("bits = visit[word]", "bits = 0u")),
 }
 _STAGE_PACKS: dict = {}
 
@@ -183,7 +185,8 @@ def program(sizes: dict) -> dict:
         passes = [p for p in passes if p.name != "bubble_ambient_points"]
     if _VARIANT["name"] == "empty_twice":
         again = [dataclasses.replace(p, name=f"{p.name}_again") for p in passes if p.name in _AMBIENT_PASSES]
-        passes = passes[:2] + again + passes[2:]
+        first = [p.name for p in passes].index("bubble_ambient_points")
+        passes = passes[:first + 2] + again + passes[first + 2:]
     return dict(built, passes=passes)
 
 

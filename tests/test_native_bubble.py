@@ -246,7 +246,7 @@ def test_the_ambient_target_follows_its_content_and_rests_at_the_smallest_with_t
     snapshot = SimpleNamespace(logical=_logical(), presentation=presentation)
     settings = _settings(snapshot.logical, presentation, card)
     width, height, _scale = ambient_target_size(card["content_rect"], presentation.dpr)
-    assert sizer(snapshot, settings) == {"ambient": (width, height)}
+    assert sizer(snapshot, settings)["ambient"] == (width, height)
     # A frame without ambient points (the ambience off) rests the target at the smallest size.
     quiet = SimpleNamespace(logical=_logical(ambient=False), presentation=presentation)
     assert sizer(quiet, settings)["ambient"] < (width, height)
@@ -255,7 +255,7 @@ def test_the_ambient_target_follows_its_content_and_rests_at_the_smallest_with_t
     off = {name: False for name in ("bubble_microbubble_stream", "bubble_microbubble_drift", "bubble_particle_stream",
                                     "bubble_particle_drift", "bubble_particle_glow")}
     carried = SimpleNamespace(logical=_logical(**off), presentation=presentation)
-    assert sizer(carried, settings) == {"ambient": (width, height)}
+    assert sizer(carried, settings)["ambient"] == (width, height)
 
 
 # ------------------------------------------------------------------------------------------------- the route
@@ -338,7 +338,7 @@ class _Bridge:
         return self.snapshots.pop(0) if self.snapshots else None
 
 
-def test_the_route_draws_bubble_with_its_target_streams_and_three_passes(monkeypatch):
+def test_the_route_draws_bubble_with_its_targets_streams_and_four_passes(monkeypatch):
     from rendering.native import program_values
     from rendering.quick.visualizer import native_route
 
@@ -363,20 +363,21 @@ def test_the_route_draws_bubble_with_its_target_streams_and_three_passes(monkeyp
         names = [entry[0] for entry in core.log]
         assert names.index("program") < names.index("bind")
         program = next(entry for entry in core.log if entry[0] == "program")
-        assert program[1:] == (["bubble_ambient_points", "bubble_ambient_mask", "bubble"], ["ambient"],
-                               ["ambient_points", "ambient_occluders"])
+        assert program[1:] == (["bubble_tiles", "bubble_ambient_points", "bubble_ambient_mask", "bubble"],
+                               ["bubble_tiles", "ambient"], ["ambient_points", "ambient_occluders"])
         # The program's declaration holds the first size: nothing more is sent, at rest or for another frame.
         assert "target_size" not in names
         mark = len(core.log)
         route.sync(bridge=bridge, identity=identity, presentation=presentation, authority=True)
         assert [entry[0] for entry in core.log[mark:]] == ["update"]
-        # Control: the card's content changes size, and the target's size is sent once.
+        # Control: the card's content changes size, and each target's size is sent once (the tile grid's at its
+        # bucket's edge: this card's larger side falls from 1707 to 700 pixels).
         moved = _presentation(viewport_extent=(700.0, 360.0))
         bridge.snapshots = [SimpleNamespace(logical=_logical(3), presentation=moved)]
         mark = len(core.log)
         route.sync(bridge=bridge, identity=identity, presentation=moved, authority=True)
-        assert [entry for entry in core.log[mark:] if entry[0] == "target_size"][:1] != []
-        assert sum(1 for entry in core.log[mark:] if entry[0] == "target_size") == 1
+        sent = [entry[1] for entry in core.log[mark:] if entry[0] == "target_size"]
+        assert sorted(sent) == ["ambient", "bubble_tiles"]
     finally:
         route.close()
 
@@ -571,3 +572,25 @@ def test_bubbles_spread_joins_ties_into_groups_and_bounds_density():
     for k, (y, x) in enumerate(cells[:window + 1]):
         wide[20 + 4 * (k // 8) * 3, 20 + 3 * (k % 8) * 3, 1] += 1
     assert verdict(wide)["pass"]
+
+
+def test_the_tile_target_covers_the_card_in_either_orientation_in_bucket_steps():
+    # Current_Plan.md 8.2: six texels a 16-pixel tile, a square grid over the card's larger side (a turned card's
+    # surface either way), changing only at a 64-pixel bucket's edge; the route sizes it from the drawn card.
+    from rendering.quick.visualizer.native_route import (
+        GENERIC_MODE_TARGET_SIZES,
+        bubble_tile_target_size,
+        waveform_card_size,
+    )
+
+    assert bubble_tile_target_size((3840, 2160)) == (6 * 244, 244)        # 3842 px -> the 3904 bucket -> 244 tiles
+    assert bubble_tile_target_size((2160, 3840)) == bubble_tile_target_size((3840, 2160))
+    assert bubble_tile_target_size((3800, 100)) == bubble_tile_target_size((3830, 2000))
+    assert bubble_tile_target_size((3838, 10))[1] * 16 >= 3838 + 2
+    presentation = _presentation()
+    card = _card(presentation)
+    snapshot = SimpleNamespace(logical=_logical(), presentation=presentation)
+    settings = _settings(snapshot.logical, presentation, card)
+    tiles = GENERIC_MODE_TARGET_SIZES["bubble"](snapshot, settings)["bubble_tiles"]
+    assert tiles == bubble_tile_target_size(waveform_card_size(presentation))
+    assert tiles[1] * 16 >= max(waveform_card_size(presentation))

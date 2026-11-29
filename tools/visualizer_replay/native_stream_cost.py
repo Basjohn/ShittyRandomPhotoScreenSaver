@@ -63,6 +63,10 @@ def rescale(card: dict, sizes: dict, scale: str) -> tuple[dict, dict]:
     card = dict(card, item_size=item, oriented_size=item[::-1] if quarters else item)
     half = [pixels[0] // 2, pixels[1] // 2]
     sizes = dict(sizes, **{key: half for key in sizes if key.startswith("shafts")})
+    if "bubble_tiles" in sizes:                     # Bubble's tile grid covers the rescaled card (Current_Plan.md 8.2)
+        from rendering.quick.visualizer.native_route import bubble_tile_target_size
+
+        sizes["bubble_tiles"] = list(bubble_tile_target_size(pixels))
     return card, sizes
 
 

@@ -87,6 +87,10 @@ layout(std140, binding = 18) uniform BubbleDraw {
     float u_ghost_alpha;
     float u_ghost_decay;
 };
+// The native core's tile pass (bubble_tiles.frag, Current_Plan.md 8.2): per 16 x 16 tile of this pass's target, six
+// texels of four bytes, the bits of the bubbles that can reach the tile (the rest every loop below rejects there). Read
+// only under the native core (the conventions block's z); this OpenGL renderer binds none and loops over every bubble.
+layout(binding = 2) uniform sampler2D u_bubble_tiles;
 // Optional water-decoration underlay. The transparent texture is rendered in Bubble's logical content coordinates,
 // never over the hero bubbles. Retired default-off presets avoid sampling or allocating this texture entirely.
 layout(binding = 0) uniform sampler2D u_ambient_texture;
@@ -313,6 +317,25 @@ void main() {
     pop_col.rgb = apply_rainbow(pop_col.rgb, u_rainbow_hue_offset);
     
     int count = min(u_bubble_count, 192);
+    // The bubbles each loop below visits, as six words of bits (bubble i at bit i % 32 of word i / 32), in index order
+    // as before: under the native core the tile pass's words for this pixel's tile (bubble_tiles.frag: a cleared bit
+    // is a bubble every loop rejects at every pixel of the tile, so skipping it changes no pixel); else, and past the
+    // tile grid, every live bubble.
+    uint visit[6];
+    for (int word = 0; word < 6; word++) {
+        int left = count - word * 32;
+        visit[word] = left >= 32 ? 0xffffffffu : (left > 0 ? (1u << uint(left)) - 1u : 0u);
+    }
+    if (srpssConventions.z > 0.5) {
+        ivec2 tile = ivec2(fragPixel(u_target_px)) / 16;
+        ivec2 grid = textureSize(u_bubble_tiles, 0) / ivec2(6, 1);
+        if (all(lessThan(tile, grid))) {
+            for (int word = 0; word < 6; word++) {
+                uvec4 b = uvec4(texelFetch(u_bubble_tiles, ivec2(tile.x * 6 + word, tile.y), 0) * 255.0 + 0.5);
+                visit[word] = b.x | (b.y << 8) | (b.z << 16) | (b.w << 24);
+            }
+        }
+    }
     float viewport_stroke_extra_half_px = (u_quick_item_coords == 1)
         ? clamp(u_viewport_stroke_extra_half_px, 0.0, 1.25)
         : 0.0;
@@ -345,7 +368,8 @@ void main() {
         vec2 wake_frag_lo = vec2(fma(uv.x, aspect, -3.0 * px), uv.y - 3.0 * px);
         vec2 wake_frag_hi = vec2(fma(uv.x, aspect, 3.0 * px), uv.y + 3.0 * px);
 
-        for (int i = 0; i < count; i++) {
+        for (int word = 0; word < 6; word++) for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {
+            int i = word * 32 + findLSB(bits);
             vec4 bpos = u_bubbles_pos[i];
             float brad = bpos.z * response_scale;
             float balpha = bpos.w;
@@ -438,7 +462,8 @@ void main() {
         // simulation history already owns temporal decay; this only shapes it.
         float ghost_decay_exponent = mix(0.40, 1.90, ghost_decay);
         float ghost_history_weight = mix(0.98, 0.68, ghost_decay);
-        for (int i = 0; i < count; i++) {
+        for (int word = 0; word < 6; word++) for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {
+            int i = word * 32 + findLSB(bits);
             vec4 bpos = u_bubbles_pos[i];
             vec2 bxy = bpos.xy;
             float brad = bpos.z * response_scale;
@@ -492,7 +517,8 @@ void main() {
     vec4 small_heroes = hero_underlay;
     vec4 big_heroes = hero_underlay;
     float big_coverage = 0.0;
-    for (int i = 0; i < count; i++) {
+    for (int word = 0; word < 6; word++) for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {
+        int i = word * 32 + findLSB(bits);
         vec4 bpos = u_bubbles_pos[i];
         vec2 bxy = bpos.xy;       // bubble center (normalised 0..1)
         float brad = bpos.z * response_scale; // authored response projected once

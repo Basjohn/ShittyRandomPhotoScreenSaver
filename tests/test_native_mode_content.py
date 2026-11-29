@@ -258,10 +258,11 @@ def test_probe_rings_is_in_the_product_2d_shape_and_fills_each_member_from_one_s
     assert pr.resolve_settings({}, dpr=1.5)["u_thickness_px"] == 1.5 * pr.resolve_settings({}, dpr=1.0)["u_thickness_px"]
 
 
-def test_the_product_2d_shaders_have_one_block_of_their_own_and_bubble_two_samplers():
+def test_the_product_2d_shaders_have_one_block_of_their_own_and_bubble_three_samplers():
     # Audit N29 M5: the generic pass takes the product 2D shaders' shape. Oscilloscope and Spline Curve declare v_uv and
-    # one block of their own; Bubble also two samplers (the sampling primitive's, plan N4.a). Proved over the real
-    # .qsb packs by checkPass in tests/test_native_core_mode.py and the harness's blocks round.
+    # one block of their own; Bubble also three samplers (the sampling primitive's, plan N4.a: its ambient target's two
+    # and its tile pass's words, Current_Plan.md 8.2). Proved over the real .qsb packs by checkPass in
+    # tests/test_native_core_mode.py and the harness's blocks round.
     from tools import regen_qrc
 
     folder = regen_qrc.mode_shader_dir()
@@ -272,7 +273,7 @@ def test_the_product_2d_shaders_have_one_block_of_their_own_and_bubble_two_sampl
         assert "layout(location = 0) in vec2 v_uv;" in text
     bubble = (folder / "bubble.frag").read_text(encoding="utf-8")
     samplers = re.findall(r"uniform\s+sampler2D\s+(\w+)", bubble)      # whatever Bubble names them (L7)
-    assert len(samplers) == len(set(samplers)) == 2
+    assert len(samplers) == len(set(samplers)) == 3
     # Negative control: a second block of its own is seen.
     assert len(own_blocks(text + "\nlayout(std140, binding = 19) uniform Second { float x; };\n")) == 2
 
