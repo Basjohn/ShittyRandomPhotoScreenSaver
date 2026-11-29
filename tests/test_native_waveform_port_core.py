@@ -318,6 +318,66 @@ def test_the_core_anchors_an_oriented_scene_and_maps_its_composite():
         "const bool oriented = program.sceneFrameOriented() && card.hasSceneOriented;", "const bool oriented = false;"))
 
 
+#: A turned card as the route sent it (N5.3 P, Extruded Spectrum @turned1, input 40: the card at the overscan origin,
+#: 422x282 logical, dpr 1.5, a quarter turn, the reach's oriented cover).
+_TURNED_CARD = {"item_from_window": (0.0, -0.6666666784634194, 1050.0000042747706,
+                                     -0.6666666318972924, 0.0, 451.9999984353782),
+                "scene_from_window": (0.0, -1.0, 1620.0, 1.0, 0.0, 0.0),
+                "scene_oriented": (45.0, 0.0, 423.0, 837.0), "oriented_size": (282.0, 422.0)}
+
+
+def _affine_inverse(a):
+    det = a[0] * a[4] - a[1] * a[3]
+    inv = [a[4] / det, -a[1] / det, 0.0, -a[3] / det, a[0] / det, 0.0]
+    inv[2] = -(inv[0] * a[2] + inv[1] * a[5])
+    inv[5] = -(inv[3] * a[2] + inv[4] * a[5])
+    return inv
+
+
+def _compose(m, w):
+    """The 2x3 affine m after w (rows x, y)."""
+    return [m[0] * w[0] + m[1] * w[3], m[0] * w[1] + m[1] * w[4], m[0] * w[2] + m[1] * w[5] + m[2],
+            m[3] * w[0] + m[4] * w[3], m[3] * w[1] + m[4] * w[4], m[3] * w[2] + m[4] * w[5] + m[5]]
+
+
+def _oriented_scene_item_in_target(card, *, compose_back: bool):
+    """The oriented item's corners in the scene target's pixels: sceneAnchor's oriented branch (its scene card's window
+    map onto the 64-pixel bucket) and itemClipMatrix's target pixel <- item (the inverse of item_from_window after
+    window_from_target, quarters 0). ``compose_back``: the scene card's item map is the card's after the inverse of
+    scene_from_window (the fix); False: the card's own window map (before it)."""
+    left, bottom, ow, oh = card["scene_oriented"]
+    height = 64 * math.ceil(oh / 64)
+    window_from_target = (1.0, 0.0, left, 0.0, -1.0, bottom + height)
+    item_from_window = card["item_from_window"]
+    if compose_back:
+        item_from_window = _compose(item_from_window, _affine_inverse(card["scene_from_window"]))
+    target_from_item = _affine_inverse(_compose(item_from_window, window_from_target))
+    corners = [(x, y) for x in (0.0, card["oriented_size"][0]) for y in (0.0, card["oriented_size"][1])]
+    points = [(target_from_item[0] * x + target_from_item[1] * y + target_from_item[2],
+               target_from_item[3] * x + target_from_item[4] * y + target_from_item[5]) for x, y in corners]
+    return points, (0.0, height - oh, ow, height)
+
+
+def test_an_oriented_scenes_item_lies_on_its_scene_target():
+    """N5.3 (P @turned1: the native Extruded Spectrum drew nothing, Neon Lake no terrain): the scene card's window is
+    the oriented viewport, so its item map turns back through scene_from_window; the oriented item then lies on the
+    scene's cover, its size the oriented item's in device pixels."""
+    points, (x0, y0, x1, y1) = _oriented_scene_item_in_target(_TURNED_CARD, compose_back=True)
+    for x, y in points:
+        assert x0 - 1e-3 <= x <= x1 + 1e-3 and y0 - 1e-3 <= y <= y1 + 1e-3     # float32 item rows
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    assert max(xs) - min(xs) == pytest.approx(282.0 * 1.5, abs=1e-3)
+    assert max(ys) - min(ys) == pytest.approx(422.0 * 1.5, abs=1e-3)
+    anchor = _function(_source("mode_content.cpp"), "bool sceneAnchor(", "const ModeCoreMember kModeCoreMembers[] =")
+    assert "const double *s = card.sceneFromWindow;" in anchor
+    assert "sceneCard->itemFromWindow[3 * row + 2] = m[0] * back[2] + m[1] * back[5] + m[2];" in anchor
+
+
+def test_control_the_windows_item_map_puts_an_oriented_item_off_its_scene_target():
+    points, (_x0, y0, _x1, _y1) = _oriented_scene_item_in_target(_TURNED_CARD, compose_back=False)
+    assert all(y < y0 for _x, y in points)                   # every corner above the target's first row: nothing drawn
+
+
 def test_the_face_declares_the_oriented_frame_and_carries_the_cards_keys():
     from rendering.native.mode import (MODE_CARD_KEYS, MODE_CARD_ORIENTED_KEYS, SCENE_FRAMES, CompositeStep,
                                        mode_card)
