@@ -3,10 +3,12 @@
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows the
 frame: the frame block's state members (``rendering.native.sphere_values.STATE_MEMBERS``, named for the program,
 ``sphere_values.member_name``: the section drives, rotation, size pulse, tracer, the incoming section's drives and the
-four particle cohorts, the content fade, the rainbow's phase, Mirror Cubes' strength as the wallpaper's fade-in leaves
-it and the crossfade's blend), the shadow layers' colour and offset (``STATE_LAYERED``: both follow the size pulse,
-named per layer, ``sphere_values.layer_member_name``), ``outtake`` (a departing cohort's second draw of each
-layer, the ``_out`` passes' ``when``) and ``drawn`` (the content showing, every other pass's ``when``). Mirror Cubes' crossfade has a history held per drawn item
+four particle cohorts, the rainbow's phase, Mirror Cubes' strength as the wallpaper's fade-in leaves it and the
+crossfade's blend), the shadow layers' colour and offset (``STATE_LAYERED``: both follow the size pulse, named per
+layer, ``sphere_values.layer_member_name``), ``outtake`` (a departing cohort's second draw of each layer, the ``_out``
+passes' ``when``) and ``drawn`` (the content showing at the scene-folded fade, every other pass's ``when``). The
+content fade is not a record member: the core fills ``uFade`` from its ``u_fade``, the card's content fade with the
+scene's opacity folded in (``sphere_values.CORE_FILLED``). Mirror Cubes' crossfade has a history held per drawn item
 (``extruded_spectrum_values.Reflection``), so the record is encoded from the drawn snapshot (``encode_drawn``, a fresh
 history; the route's item holds its own: ``encode_held``). The Settings and the card decide everything else
 (``sphere_values.settings``).
