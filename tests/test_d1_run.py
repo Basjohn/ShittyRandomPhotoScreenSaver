@@ -695,19 +695,21 @@ def test_posted_input_the_window_never_received_fails_a_visible_run_and_is_noted
 
 # -- the parent end to end, with the child and the displays faked ------------------------------------------------------
 
-def _main(monkeypatch, tmp_path, argv, *, displays=(D0, D1), outcome=None, displays_off=None):
+def _main(monkeypatch, tmp_path, argv, *, displays=(D0, D1), outcome=None, displays_off=None, supervise=None):
     monkeypatch.setattr(d1_run.live_check, "displays_off_reason", lambda: displays_off)
     monkeypatch.setattr(d1_run, "enumerate_displays", lambda: list(displays))
     monkeypatch.setattr(d1_run, "win32_monitors", lambda: list(MONITORS))
     launched = []
 
-    def supervise(command, **kwargs):
+    def fake_supervise(command, **kwargs):
+        if supervise is not None:
+            return supervise(command, **kwargs)
         launched.append((command, kwargs))
         out = Path(command[command.index("--out") + 1])
         launched.append(("profile_during_run", (out / "profile" / "SRPSS_Dashboard" / "settings_v2.json").is_file()))
         return outcome or {"ended": "exited", "returncode": 1, "violation": None, "pid": 0, "seconds": 0.1}
 
-    monkeypatch.setattr(d1_run, "supervise", supervise)
+    monkeypatch.setattr(d1_run, "supervise", fake_supervise)
     with artifact_paths.use_root(tmp_path / ".artifacts"):
         out = artifact_paths.evidence_dir("display", "d1_run", "unit")
         code = d1_run.main(["--display", "1", "--profile", str(_fake_appdata(tmp_path)), "--out", str(out), *argv])
@@ -739,3 +741,197 @@ def test_a_failed_run_still_deletes_the_profile_copy_and_keeps_its_settings(monk
 def test_a_d1_run_refuses_while_windows_reports_the_displays_off(monkeypatch, tmp_path):
     code, launched = _main(monkeypatch, tmp_path, [], displays_off="Windows reports the displays off")
     assert code == 2 and launched == []
+
+
+# -- the declared sleep window (NF rehearsal, 29 Nov) -------------------------------------------------------------------
+
+# The 29 Nov rehearsal's kill: the LG TV out of the topology, the saver's window nearest the MSI.
+OFF_D1 = "hwnd 108991602 class Qt6120QWindowToolSaveBits rect (2560, -3, 6400, 2160) on monitor (0, 0, 3840, 2160)"
+
+
+def test_a_sleep_step_parses_and_must_close_before_the_self_exit():
+    assert d1_run.parse_step("20:sleep:75") == d1_run.Step(20.0, "sleep", "75")
+    assert d1_run.parse_step("20:sleep:7.50").text() == "20:sleep:7.5"
+    for bad in ("5:sleep:0", "5:sleep:-3", "5:sleep:x", "5:sleep:601", "5:sleep@0:10", "5:sleep:nan"):
+        with pytest.raises(Exception):
+            d1_run.parse_step(bad)
+    d1_run.check_plan(d1_run.parse_args(["--display", "1", "--seconds", "20", "--step", "2:sleep:15"]))
+    with pytest.raises(d1_run.Refusal, match="sleep window must close"):
+        d1_run.check_plan(d1_run.parse_args(["--display", "1", "--seconds", "20", "--step", "3:sleep:15"]))
+
+
+class _Screen:
+    def __init__(self, name):
+        self._name = name
+
+    def name(self):
+        return self._name
+
+
+class _Window:
+    def __init__(self, screen, rect, dpr=1.5, hwnd=1):
+        from PySide6.QtCore import QRect
+
+        self._screen, self._rect, self._dpr, self._hwnd = _Screen(screen), QRect(*rect), dpr, hwnd
+
+    def geometry(self):
+        return self._rect
+
+    def screen(self):
+        return self._screen
+
+    def devicePixelRatio(self):
+        return self._dpr
+
+    def winId(self):
+        return self._hwnd
+
+
+def _sleep_driver(tmp_path, seconds, *, settle_s=0.2):
+    """A driver whose engine has one live unit on screen 1 (the LG TV at the rehearsal's geometry) and whose
+    screen signals are a fake QGuiApplication's."""
+    from types import SimpleNamespace
+
+    from PySide6.QtCore import QObject, Signal
+
+    class Screens(QObject):
+        screenRemoved = Signal(object)
+        screenAdded = Signal(object)
+
+    unit = SimpleNamespace(screen_index=1, is_retired=False,
+                           runtime=SimpleNamespace(window=_Window("LG TV", (2560, -2, 2560, 1442), hwnd=49746302)))
+    driver = d1_run.D1Driver([d1_run.Step(1.0, "sleep", f"{seconds:g}")], display=1, out=tmp_path)
+    driver._engine = SimpleNamespace(display_manager=SimpleNamespace(displays=[unit]))
+    driver._screens = Screens()
+    driver.sleep_settle_s = settle_s
+    return driver, unit
+
+
+def _until_closed(qt_app, driver, limit_s=5.0):
+    import time
+
+    deadline = time.monotonic() + limit_s
+    while not driver.results and time.monotonic() < deadline:
+        qt_app.processEvents()
+        time.sleep(0.005)
+    assert driver.results, "the sleep window never closed"
+    return driver.results[0]
+
+
+def test_a_sleep_window_records_the_screen_leaving_and_rejoining_and_passes_when_the_window_is_back(qt_app, tmp_path):
+    """The rehearsal's sequence faked: the TV leaves (the window pushed to the MSI), rejoins, the product rebuilds a
+    new window at the old geometry; the window closes a settle after the TV is back, and passes."""
+    driver, unit = _sleep_driver(tmp_path, 5.0)
+    driver.fire(0)
+    tv = _Screen("LG TV")
+    unit.runtime.window = _Window("MSI G321Q", (0, 0, 2560, 1442), hwnd=49746302)       # Windows moved it
+    driver._screens.screenRemoved.emit(tv)
+    driver._screens.screenAdded.emit(tv)
+    unit.runtime.window = _Window("LG TV", (2560, -2, 2560, 1442), hwnd=108991602)      # the product's rebuild
+    row = _until_closed(qt_app, driver)
+    assert row["ok"] and row["returned"] and row["closed_by"] == "settled"
+    assert [r["screen"] for r in row["screens_removed"]] == ["LG TV"] == [r["screen"] for r in row["screens_added"]]
+    assert row["reference"]["hwnd"] == 49746302 and row["after"]["hwnd"] == 108991602     # a new window, same place
+    events = {event["event"]: event for event in driver.events}
+    assert events["screen_removed"]["windows"][0]["screen"] == "MSI G321Q"                 # where it was meanwhile
+    assert events["sleep_open"]["seconds"] == 5.0 and events["sleep_close"]["ok"]
+    verdict = d1_run.analyse_run(tmp_path, {"ended": "exited", "returncode": 0, "violation": None}, driver.steps)
+    assert not any("sleep" in failure for failure in verdict["failures"]) and verdict["notes"] == []
+
+
+def test_a_window_that_never_returns_fails_the_sleep_step(qt_app, tmp_path):
+    """Negative controls: the TV back but the window left on the MSI fails at the settle; the TV never back fails at
+    the declared window's end; both are failures in the verdict, never a silent pass."""
+    driver, unit = _sleep_driver(tmp_path, 5.0)
+    driver.fire(0)
+    tv = _Screen("LG TV")
+    unit.runtime.window = _Window("MSI G321Q", (0, 0, 2560, 1442))
+    driver._screens.screenRemoved.emit(tv)
+    driver._screens.screenAdded.emit(tv)
+    row = _until_closed(qt_app, driver)
+    assert not row["ok"] and row["closed_by"] == "settled" and "not back on LG TV" in row["error"]
+    verdict = d1_run.analyse_run(tmp_path, {"ended": "exited", "returncode": 0, "violation": None}, driver.steps)
+    assert any("step 1:sleep:5 failed: the window is not back" in f for f in verdict["failures"])
+
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    driver, unit = _sleep_driver(gone, 0.4, settle_s=10.0)
+    driver.fire(0)
+    driver._screens.screenRemoved.emit(_Screen("LG TV"))
+    unit.is_retired = True                                         # torn down, nothing rebuilt
+    row = _until_closed(qt_app, driver)
+    assert not row["ok"] and row["closed_by"] == "window_end" and "0 live display units" in row["after"]["error"]
+
+
+def _sleep_guard(tmp_path, events, monitors, clock):
+    state = tmp_path / d1_run.STATE_NAME
+    state.write_text(json.dumps({"events": events}))
+    inner = lambda pids: [OFF_D1]                                    # noqa: E731  the window off the TV, every scan
+    return d1_run.sleep_window_guard(inner, MONITORS[1], state, monitors=lambda: monitors["now"],
+                                     clock=lambda: clock["now"]), state
+
+
+def test_the_sleep_guard_admits_the_display_leaving_only_inside_the_declared_window(tmp_path):
+    monitors, clock = {"now": list(MONITORS)}, {"now": 100.0}
+    opened = [{"event": "reveal"}, {"event": "sleep_open", "index": 2, "seconds": 60.0}]
+    guard, state = _sleep_guard(tmp_path, opened, monitors, clock)
+
+    # The TV present: a window off it is a kill even inside the window (never Display 0 while D1 is there).
+    assert guard({1}) == [OFF_D1]
+    monitors["now"] = MONITORS[:1]                                   # the TV leaves the topology
+    clock["now"] = 101.0
+    assert guard({1}) == [] and guard({1}) == []                     # admitted, recorded once
+    assert len(guard.record["admitted"]) == 1 and guard.record["admitted"][0]["windows"] == [OFF_D1]
+    monitors["now"] = list(MONITORS)                                 # the TV rejoins: the settle runs
+    clock["now"] = 110.0
+    assert guard({1}) == []
+    clock["now"] = 110.0 + d1_run.SLEEP_SETTLE_S + 0.1
+    assert guard({1}) == [OFF_D1]                                    # back, settled, still off it: strict
+    assert [row["chosen_present"] for row in guard.record["topology"]] == [False, True]
+
+    # Closed by the runner: strict at once, the TV gone or not.
+    monitors["now"] = MONITORS[:1]
+    state.write_text(json.dumps({"events": [*opened, {"event": "sleep_close", "index": 2, "ok": False}]}))
+    assert guard({1}) == [OFF_D1]
+
+
+def test_the_sleep_guard_is_strict_without_the_declared_step_and_after_its_own_bound(tmp_path):
+    """Negative controls: the same sequence without a ``sleep_open`` kills at once; a window the runner never closes
+    stops being admitted N + SLEEP_STATE_SLACK_S s after the guard first read it."""
+    monitors, clock = {"now": MONITORS[:1]}, {"now": 0.0}
+    guard, state = _sleep_guard(tmp_path, [{"event": "reveal"}], monitors, clock)
+    assert guard({1}) == [OFF_D1] and guard.record["admitted"] == []
+
+    state.write_text(json.dumps({"events": [{"event": "sleep_open", "index": 0, "seconds": 30.0}]}))
+    clock["now"] = 1.0
+    assert guard({1}) == []
+    state.write_text("{ partial")                                    # mid-write: the last good read stands
+    clock["now"] = 1.0 + 30.0 + d1_run.SLEEP_STATE_SLACK_S - 0.1
+    assert guard({1}) == []
+    clock["now"] = 1.0 + 30.0 + d1_run.SLEEP_STATE_SLACK_S + 0.1
+    assert guard({1}) == [OFF_D1]
+
+
+def test_the_run_admits_the_rehearsal_sequence_only_with_a_declared_sleep_window(monkeypatch, tmp_path):
+    """The parent end to end: the 29 Nov sequence (the TV out of the topology, the window nearest the MSI) kills a
+    run without a sleep step (exit 5, as on the day) and is admitted and recorded with one."""
+    monkeypatch.setattr(d1_run, "off_display_windows", lambda pids, monitor, **_kw: [OFF_D1])
+
+    def supervise(command, **kwargs):
+        out = Path(command[command.index("--out") + 1])
+        declared = any(token.startswith("--step=") and ":sleep:" in token for token in command)
+        events = [{"event": "sleep_open", "index": 0, "seconds": 40.0}] if declared else []
+        (out / d1_run.STATE_NAME).write_text(json.dumps({"events": events, "results": []}))
+        monkeypatch.setattr(d1_run, "win32_monitors", lambda: list(MONITORS[:1]))      # the TV leaves
+        found = kwargs["guard"]({1})
+        return {"ended": "guard" if found else "exited", "returncode": 1 if found else 0,
+                "violation": found or None, "pid": 0, "seconds": 0.1}
+
+    code, _ = _main(monkeypatch, tmp_path / "plain", ["--seconds", "60", "--step", "5:grab:a"], supervise=supervise)
+    assert code == 5
+    code, _ = _main(monkeypatch, tmp_path / "slept", ["--seconds", "60", "--step", "5:sleep:40"],
+                    supervise=supervise)
+    assert code == 3                                                 # not the guard: the fake run lacks a reveal
+    summary = json.loads(next((tmp_path / "slept" / ".artifacts").rglob("summary.json")).read_text())
+    assert summary["outcome"]["ended"] == "exited"
+    assert summary["outcome"]["sleep_guard"]["admitted"][0]["windows"] == [OFF_D1]

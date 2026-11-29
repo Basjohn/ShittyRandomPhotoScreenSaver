@@ -24,7 +24,12 @@ Fail closed, everything torn down on every path:
   chosen display is the primary (Qt's or Windows') unless ``--allow-primary`` (the lead's, rarely, for a specific check nothing else can make; never in tests or automated runs; agents never pass it); its Windows
   monitor cannot be matched; a step after the self-exit; a ``screen`` step in a ``--hidden`` run; an unknown setting;
 * a guard checks the saver's visible windows four times a second and kills the run (exit 5) if one lies on another
-  display (``--hidden``: if one could show a pixel at all, ``visualizer_live_check``'s guard);
+  display (``--hidden``: if one could show a pixel at all, ``visualizer_live_check``'s guard); a declared sleep
+  window (``AT:sleep:N``, the lead sleeping and waking the displays with ``tools/display_control.py`` meanwhile; the
+  step itself never touches a display) admits such a window only while the chosen monitor is out of Windows'
+  topology or back for less than ``SLEEP_SETTLE_S``, at most N s, and records what it admitted; the step fails
+  unless the saver's window is back on the chosen screen at its geometry and DPR when the window closes (N s, or
+  ``SLEEP_SETTLE_S`` after that screen rejoined), and the guard is strict again from then on;
 * a watchdog kills the process tree (exit 4) if ``--exit-after`` has not ended it ``--startup-grace`` +
   ``--teardown-grace`` seconds after its deadline;
 * any failure (no reveal, a step that failed, no self-exit, a non-zero exit, a native fault line in the logs, no
@@ -258,7 +263,14 @@ IN_PROCESS_KINDS = ("hover", "press")
 # A live setting change (1D.2): ``set:DOTTED.KEY=JSON`` writes one persisted setting through the running saver's own
 # SettingsManager (the copied profile's), as a Settings write would, so the product's live settings route reacts.
 SETTING_KIND = "set"
-STEP_KINDS = ("grab", "screen", "key", *POINTER_KINDS, *IN_PROCESS_KINDS, SETTING_KIND)
+# A declared sleep window (NF rehearsal, 29 Nov): ``AT:sleep:N`` announces that the displays go away for up to N s
+# (the lead runs display_control.py off/on; the step itself never sleeps a display). The guard admits the saver's
+# window off the chosen display only inside it, while that monitor is gone or back for less than SLEEP_SETTLE_S; the
+# step passes only if the window is back on the chosen screen at its geometry when the window closes.
+SLEEP_KIND = "sleep"
+SLEEP_SETTLE_S = 15.0           # after the chosen screen rejoins: the product's topology rebuild (about 5 s) and margin
+SLEEP_STATE_SLACK_S = 5.0       # the parent's own bound past N s, should the runner never close the window
+STEP_KINDS = ("grab", "screen", "key", *POINTER_KINDS, *IN_PROCESS_KINDS, SETTING_KIND, SLEEP_KIND)
 
 
 @dataclass(frozen=True)
@@ -294,7 +306,8 @@ def parse_target(text: str) -> tuple[str, int, int] | tuple[str, str]:
 
 def parse_step(text: str) -> Step:
     """``AT:KIND:ARG``: AT seconds after the first reveal; grab/screen take a label, key a key name, move/click/rclick/
-    dblclick (posted) and hover/press (in process) a target. ``KIND@N`` acts on display N (--with-hidden-display)."""
+    dblclick (posted) and hover/press (in process) a target, sleep the declared window's seconds. ``KIND@N`` acts on
+    display N (--with-hidden-display)."""
     parts = str(text).split(":", 2)
     if len(parts) != 3:
         raise argparse.ArgumentTypeError(f"a step is AT:KIND:ARG, got {text!r}")
@@ -320,6 +333,12 @@ def parse_step(text: str) -> Step:
             virtual_key(arg)
         elif kind == SETTING_KIND:
             parse_key_value(arg)
+        elif kind == SLEEP_KIND:
+            seconds = float(arg)
+            if not 0.0 < seconds <= MAX_SECONDS or display is not None:
+                raise ValueError(f"a sleep window is {SLEEP_KIND}:N, N seconds in (0, {MAX_SECONDS:g}], on --display "
+                                 f"only, got {parts[1]}:{arg}")
+            arg = f"{seconds:g}"
         else:
             parse_target(arg)
     except (ValueError, artifact_paths.ArtifactPathError) as exc:
@@ -394,6 +413,9 @@ def check_plan(args) -> None:
         if step.at + 3.0 > args.seconds:
             raise Refusal(f"step {step.text()} is not at least 3 s before the self-exit (--seconds {args.seconds:g}; "
                           "step times count from the first reveal, which comes after the engine starts)")
+        if step.kind == SLEEP_KIND and step.at + float(step.arg) + 3.0 > args.seconds:
+            raise Refusal(f"step {step.text()}: the sleep window must close at least 3 s before the self-exit "
+                          f"(--seconds {args.seconds:g})")
         if step.kind == "screen" and args.hidden:
             raise Refusal("a screen step grabs the desktop of that display; a --hidden run would grab what lies "
                           "beneath its invisible window")
@@ -760,6 +782,8 @@ class D1Driver:
         self._grabs: list[_FrameGrab] = []
         self._writer: _FrameWriter | None = None
         self._step_timers: list = []
+        self._screens = None                    # the screenRemoved/screenAdded source (None: the QGuiApplication)
+        self.sleep_settle_s = SLEEP_SETTLE_S
 
     def install(self, *, engine_class=None, patch=setattr) -> None:
         if engine_class is None:
@@ -838,6 +862,9 @@ class D1Driver:
         step = self.steps[index]
         record = {"index": index, "step": step.text(), "fired_at": self._now()}
         try:
+            if step.kind == SLEEP_KIND:
+                self._open_sleep(record, float(step.arg))            # completed when the window closes
+                return
             if step.kind == SETTING_KIND:
                 record.update(self._set_setting(step.arg))
                 record["ok"] = True
@@ -898,6 +925,77 @@ class D1Driver:
             self._complete(record)
 
         self._writer.submit(partial(self._save_frame, image, step, record, offset), written)
+
+    # the declared sleep window ----------------------------------------------------------------------------------------
+
+    def _placement(self) -> dict:
+        window = self._window()
+        geometry = window.geometry()
+        return {"screen": window.screen().name(), "geometry": [geometry.x(), geometry.y(), geometry.width(),
+                                                               geometry.height()],
+                "dpr": float(window.devicePixelRatio()), "hwnd": int(window.winId())}
+
+    def _open_sleep(self, record: dict, seconds: float) -> None:
+        """``AT:sleep:N``: note where the window is, record every screen removed and added (with the windows then),
+        and close after N s, or ``sleep_settle_s`` after the chosen screen rejoined; the parent's guard reads the
+        ``sleep_open``/``sleep_close`` events. Nothing here touches a display."""
+        from PySide6.QtCore import Qt, QTimer
+        from PySide6.QtGui import QGuiApplication
+
+        reference = self._placement()
+        screens = self._screens if self._screens is not None else QGuiApplication.instance()
+        sleep = {"record": record, "reference": reference, "closed": False, "screens": screens}
+        record.update(window_s=seconds, reference=reference, screens_removed=[], screens_added=[])
+        timers = []
+        for name, ms in (("settled", self.sleep_settle_s), ("window_end", seconds)):
+            timer = QTimer()
+            timer.setSingleShot(True)
+            timer.setTimerType(Qt.TimerType.PreciseTimer)
+            timer.timeout.connect(partial(self._close_sleep, sleep, name))
+            timer.setInterval(int(round(ms * 1000.0)))
+            timers.append(timer)
+        settle, deadline = timers
+
+        def changed(kind: str, screen) -> None:
+            name = screen.name()
+            record[f"screens_{kind}"].append({"at": self._now(), "screen": name})
+            self._event(f"screen_{kind}", index=record["index"], screen=name,
+                        windows=self._window_census(self._engine))
+            if name == reference["screen"] and kind == "added":
+                settle.start()                  # (re)started: a flap restarts the settle
+            elif name == reference["screen"]:
+                settle.stop()
+
+        slots = (partial(changed, "removed"), partial(changed, "added"))
+        screens.screenRemoved.connect(slots[0])
+        screens.screenAdded.connect(slots[1])
+        sleep.update(timers=timers, slots=slots)
+        self._step_timers += timers
+        deadline.start()
+        self._event("sleep_open", index=record["index"], seconds=seconds, reference=reference)
+
+    def _close_sleep(self, sleep: dict, why: str) -> None:
+        if sleep["closed"]:
+            return
+        sleep["closed"] = True
+        for timer in sleep["timers"]:
+            timer.stop()
+        screens = sleep["screens"]
+        for signal, slot in zip((screens.screenRemoved, screens.screenAdded), sleep["slots"]):
+            with contextlib.suppress(RuntimeError, TypeError):
+                signal.disconnect(slot)
+        record, reference = sleep["record"], sleep["reference"]
+        try:
+            after = self._placement()
+        except Exception as exc:                   # no live unit on the chosen screen: not back
+            after = {"error": repr(exc)}
+        back = all(after.get(key) == reference[key] for key in ("screen", "geometry", "dpr"))
+        record.update(closed_by=why, after=after, returned=back, ok=back)
+        if not back:
+            record["error"] = (f"the window is not back on {reference['screen']} at {reference['geometry']} "
+                               f"(dpr {reference['dpr']}) when the sleep window closed ({why}): {after}")
+        self._event("sleep_close", index=record["index"], ok=back, closed_by=why)
+        self._complete(record)
 
     def _complete(self, record: dict) -> None:
         record["done_at"] = self._now()
@@ -1236,6 +1334,54 @@ def two_display_guard(monitor: Monitor, second: Monitor, *, scan=visible_windows
     return guard
 
 
+def sleep_window_guard(guard, monitor: Monitor, state_path: Path, *, monitors=None, clock=time.monotonic,
+                       settle_s: float = SLEEP_SETTLE_S):
+    """``guard`` with the declared sleep windows (``AT:sleep:N``) admitted: a violation is admitted only while a
+    window is open in the runner's state (``sleep_open`` without its ``sleep_close``, at most N +
+    ``SLEEP_STATE_SLACK_S`` s after this guard first saw it) AND the chosen monitor is out of Windows' topology or
+    back for less than ``settle_s``. Outside that it is ``guard`` itself (exit 5). ``.record`` holds the chosen
+    monitor's leave/return times and each admitted violation (wall clock, as the runner's events)."""
+    chosen = (monitor.left, monitor.top, monitor.right, monitor.bottom)
+    record: dict = {"topology": [], "admitted": []}
+    seen: dict[int, float] = {}                   # step index -> this guard's clock when the open was first read
+    track = {"present": True, "back_at": None, "last": None, "events": []}
+
+    def open_windows(now: float) -> list[int]:
+        try:
+            track["events"] = json.loads(state_path.read_text(encoding="utf-8")).get("events", [])
+        except (OSError, ValueError):
+            pass                                  # not written yet, or mid-write: the last good read stands
+        closed = {event.get("index") for event in track["events"] if event.get("event") == "sleep_close"}
+        live = []
+        for event in track["events"]:
+            if event.get("event") == "sleep_open":
+                first = seen.setdefault(event["index"], now)
+                if event["index"] not in closed and now - first <= float(event["seconds"]) + SLEEP_STATE_SLACK_S:
+                    live.append(event["index"])
+        return live
+
+    def checked(pids: set[int]) -> list[str]:
+        found = guard(pids)
+        now = clock()
+        live = open_windows(now)
+        present = chosen in [(m.left, m.top, m.right, m.bottom) for m in (monitors or win32_monitors)()]
+        if present != track["present"]:
+            track["present"], track["back_at"] = present, (now if present else None)
+            record["topology"].append({"wall": time.time(), "chosen_present": present})
+        settling = track["back_at"] is not None and now - track["back_at"] < settle_s
+        if not found or not live or not (not present or settling):
+            track["last"] = None
+            return found
+        if found != track["last"]:
+            record["admitted"].append({"wall": time.time(), "steps": live, "chosen_present": present,
+                                       "windows": found})
+            track["last"] = found
+        return []
+
+    checked.record = record
+    return checked
+
+
 def supervise(command: list[str], *, log_path: Path, deadline_s: float, guard=None, poll_s: float = 0.25,
               kill=None, tree=None) -> dict:
     """Run ``command``; end it on a guard violation or at the deadline; always leave nothing running.
@@ -1298,6 +1444,8 @@ def analyse_run(out: Path, outcome: dict, steps: list[Step], *, hidden: bool = F
             failures.append(f"step {step.text()} never ran")
         elif not row.get("ok"):
             failures.append(f"step {step.text()} failed: {row.get('error')}")
+        elif step.kind == SLEEP_KIND and not row.get("screens_removed"):
+            notes.append(f"step {step.text()}: no screen left during the declared sleep window")
     received = (state or {}).get("received") or {}
     for kinds, label in ((POINTER_KINDS, "mouse"), (("key",), "key")):
         posted = [step for step in steps if step.kind in kinds]
@@ -1358,7 +1506,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--step", action="append", default=[], type=parse_step, metavar="AT:KIND:ARG",
                         help="AT s after the first reveal: grab:LABEL, screen:LABEL, key:NAME, move|click|rclick|"
                              "dblclick:X,Y (device px) or :@objectName, set:DOTTED.KEY=JSON (a setting, or a member "
-                             "of a mapping setting, written live through the saver's own SettingsManager)")
+                             "of a mapping setting, written live through the saver's own SettingsManager), sleep:N "
+                             "(a declared sleep window of up to N s: the guard admits the display leaving and "
+                             "rejoining; the window must be back on --display when it closes; it never sleeps one)")
     parser.add_argument("--crop", action="append", default=[], choices=CROP_NAMES,
                         help="crop every grab around this point of --item (repeat)")
     parser.add_argument("--item", default=DEFAULT_ITEM, help="scene item objectName the crops follow")
@@ -1460,6 +1610,8 @@ def main(argv=None) -> int:
         # With --with-hidden-display, a window off the chosen monitor is admitted only while it cannot show a pixel.
         guard = partial(off_display_windows, monitor=monitor,
                         unseen_ok=args.with_hidden_display is not None)
+    if any(step.kind == SLEEP_KIND for step in args.step):
+        guard = sleep_window_guard(guard, monitor, out / STATE_NAME)
     try:
         viz = dict(args.viz_set)
         live_check._prepare_profile(out, args.mode, args.preset, viz, appdata_root=profile_root,
@@ -1473,6 +1625,10 @@ def main(argv=None) -> int:
         (out / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
         outcome = supervise(runner_command(args, out), log_path=out / "runner.txt",
                             deadline_s=args.startup_grace + args.seconds + args.teardown_grace, guard=guard)
+        if hasattr(guard, "record"):
+            outcome["sleep_guard"] = guard.record
+            print(f"sleep window: chosen monitor {guard.record['topology'] or 'never left'}; "
+                  f"{len(guard.record['admitted'])} admitted off-display scan(s)")
     finally:
         kept = live_check.retire_profile_copy(out)
         print(f"profile copy deleted; kept {', '.join(path.name for path in kept) or 'no settings'}")
