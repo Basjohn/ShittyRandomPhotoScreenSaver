@@ -4,8 +4,8 @@ Live, ordered work only. `[ ]` work remains; `[~]` a candidate exists but is una
 implicit pass). Remove completed work; retain only extremely brief, useful native-core reference boxes. Durable contracts live in
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
-**Operator sequencing (23 Nov, reordered 29 Nov):** finish the Vulkan-native core/flip, a substantial
-operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
+**Operator sequencing (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
+29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
 reconsidering SMP**. SMP is
 deferred in `Future_Work.md` §2.5 and its complete plan 02; nothing starts merely because NF or a native primitive
 lands. Independent current-product material/theme work, M4 Unified Appearance Theme and Theme Studio stay
@@ -54,27 +54,25 @@ optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proo
 tools are named in each mode's own guide.
 
 **Order (lead, 29 Nov; the only global order in this plan; each step says why it sits there).** Operator, 29 Nov:
-flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
+"The flip is done and a live compiled run is not on the cards till I say so. What we're doing now are fixes that are
+needed ... and the optimizations because they are significantly needed. 90% Gpu usage is not a shippable screensaver,
+dashboard or SMP." So steps 6 and 8 run now, side by side, ahead of step 7: step 8 takes the slots it can use and step
+6 and the needed fixes (the NF residual defects below, the N5.x residuals that are real faults) take the rest. No
+frozen build, live or load session is a gate for any step; one runs only when the operator calls it. Work is never
+put off because other load is running: a take under load is the real-life case, recorded with its conditions.
 
-Before the flip:
-5. **NF in its order**: D10's gate record (translucent windows settled 29 Nov) and
-   the backend setting, then the frozen GitHub build and the load session (Vulkan against OpenGL, rerunning the
-   pre-flip pack). The load session also reads the Vulkan path's CPU cost (the Performance box: 28-36 % of a core
-   inside transition runs): if Vulkan is worse than OpenGL there, its root cause is fixed before the default changes;
-   otherwise it moves to step 8. A pre-flip pack row still missing is captured before the Python Visualizer renderers
-   are deleted: after that the "before" side cannot be measured.
+5. Done: the flip (Vulkan the default, OpenGL selectable; the backend setting landed 29 Nov).
 
 The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its four wheels publish (still 404 on
-29 Nov). If that falls before step 5's frozen build, the flip ships on it; never during a C++ round.
+29 Nov); never during a C++ round.
 
-After the flip, improvements first:
 6. **The 3D swap fade** (operator, 22 Nov; its box in item 8b's P2 remainders), then in the same slot the first
    activation's stall (Waveform held the render thread 3.9 s, the 23:40 box under N5.2h): the fade is the symptom side,
    the gradual warm-up the cause side, and one route change serves both. All five 3D modes are native by then, so one
    proof covers them.
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
-   the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. First change after the flip that touches every profile, so it gets its own frozen build and session.
-8. **The deferred performance work**: the Vulkan path's CPU cost if step 5 left it, Bubble GPU step 3, the general
+   the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
+8. **The optimisations (now, with step 6)**: the Vulkan path's CPU cost (the Performance box), Bubble GPU step 3, the general
    optimisation gates, the json and per-key settings residuals step 7 does not remove. GPU use per mode at 4K fullscreen is a
    headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90 %, Bubble 88 %, Extruded Bubble 95 %,
    Waveform 30-60 %, "absolutely mammoth figures for a 4090". Every take records the saver's GPU % and GPU ms per frame
@@ -103,7 +101,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): two: the 4K GPU survey of every mode (Opus, worktree; GPU ms per frame per pass on both APIs, presented frames against content revisions); the wide test run (Sonnet, chunked). Next: assess the survey and write the optimisation plan (step 8).
+- [ ] Live agents (keep current): two: the 4K GPU survey of every mode (Opus, worktree; GPU ms per frame per pass on both APIs, presented frames against content revisions); the wide test run (Sonnet, chunked). Next: assess the survey and write the optimisation plan (step 8); fill free slots with step 6 and the NF residual fixes meanwhile.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -143,14 +141,13 @@ backlog section its own internal order holds.
   - [ ] Watch: 16 startup GL program-cache entries match no core program (likely Qt Quick's own).
   - [ ] Burn's shipped media strip predates the current Burn transition: regenerate it with
     `tools/native_transition_capture.py`.
-- [ ] Performance, parked until every port has landed (operator, 21 Nov: no optimising before then unless a port
-  performs so poorly it cannot be considered stable, i.e. gaps over 33 ms inside runs, stalls or growth). Inside a run,
+- [ ] Performance (every port has landed; now section 1's step 8). Inside a run,
   the saver's CPU on native Vulkan transitions is 28-36 % of a core (Beam 32.9 %, the four 3D scenes 28-36 %, Jigsaw
   highest; Jigsaw's GUI tick also about 1.25 ms against 0.5, its piece table packed every frame), while GPU render time
   halves against Python OpenGL. The first step is the same inside-run figure for Python OpenGL, so the ratio is like
   for like (the earlier whole-row figures included idle time between runs). Not one transition's own: it is the Vulkan
-  path. Root cause (the present path, the frame driver, the trace and sampler on that path): read in NF's load
-  session, fixed before the default only if Vulkan is worse there (section 1 Order steps 5 and 8); evidence
+  path. Root cause (the present path, the frame driver, the trace and sampler on that path) at its owner, through
+  the scripts (step 8); evidence
   `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
 - [~] `--perf` overlay on Vulkan (operator, 21 Nov): the Visualizer's overlay showed no fps, rev or age when the saver
   ran on Vulkan (`--vulkan`). Step 4 (29 Nov): the live check reads the HUD text on Vulkan for Waveform and Sphere
@@ -851,7 +848,7 @@ the feature (D3D11 is not stated).
   guide's section 5 applied).
   - [ ] Neon Lake draws 63.1 a second on Vulkan (Display 1, no load, 12.63 ms swap gap median, p90 22.52, no
     hitches) against 89.7 for the Python route on OpenGL; Extruded Spectrum and Sphere hold 89-90 on Vulkan. Not a
-    stability fault: attribute in NF's load session with the Vulkan path's CPU cost (section 1's steps 5 and 8).
+    stability fault: attribute with the Vulkan path's CPU cost and Neon Lake's GPU budget (section 1's step 8).
     Evidence `visualizers/shockwave_grid/step4_d1/20261129_t_vulkan`.
   - [ ] Name the cause of the fade frames (max 54 levels in the 29 Nov isolation, skyline off on both sides); fix at
     the owner only if it is a structural class (flicker, missing or extra geometry).
@@ -928,8 +925,8 @@ removed.
     saver, recorded music (`anything_mixed2`) over the Usu wallpaper: fps, render time median/p90, swap gap, late %,
     hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private memory, first-2-seconds frames.
   - [ ] Idle and loaded. game60 is only with the operator's yes on the day, 10 minutes at most, lead only.
-  - [ ] The flip's acceptance reruns the matrix on Vulkan and on native OpenGL and reports the gain per row in
-    `Docs/Reference/Benchmarks.md`.
+  - [ ] Step 8 reruns the matrix on Vulkan and on native OpenGL as each mode's optimisations land and reports the
+    gain per row in `Docs/Reference/Benchmarks.md`.
 - [ ] N5.2h The background family on OpenGL (D10 point 4; route cost at its owner): native in production, the Python
   route deleted. Left:
   - [ ] Hitch rows on Display 1 (step 4, 29 Nov, no load, all 28 at 2160p, `tools/baselines/preflip/20261129_step4_hitch_*`):
@@ -938,7 +935,7 @@ removed.
       33 ms stability line: root-cause at its owner.
     - [ ] Single first-frame or one-off gaps: Blinds 43.65 ms (Vulkan, first frame); Block Spins, Glass Shatter,
       Exploding Tiles and Page Curl 35-52 ms once each (OpenGL). Attribute (warm-up or run start) before fixing.
-    - [ ] The five-transition load set under load, in NF's load session (step 5).
+    - [ ] The five-transition load set under load: through the scripts under whatever load is running (step 8).
   - [ ] Not proven: an article commit landing inside a transition run in an after-session (R-262's class). Watch.
   - [ ] Side defect ("Milestone reds of 29 Nov"): Waveform Ribbon's layer-L declaration leaves at least 31 delivered
     settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds it in
@@ -952,7 +949,7 @@ removed.
     shader cache compiles its pipeline on the render thread (one 39-41 ms gap a row, then clean), the same warm-up
     policy.
 
-**NF. The flip (P3.5): Vulkan the default, OpenGL selectable**
+**NF residuals (the flip is done, operator 29 Nov; these are needed fixes, section 1's step 6 slot)**
 
 - [ ] Extruded Bubble's rule (b) (Vulkan against native OpenGL) has no measured bound: on human_heavy1 variant b
   2,585 of 2,586 frames fail the one-level rule (max 186 levels, ~65,000 ties and flips, scattered single pixels on
@@ -968,7 +965,7 @@ removed.
     back the full frame, and the Settings process holds a second Vulkan device. Read back only the snapshot's rect,
     and release the host when the Studio closes (step 8, deferred performance).
   - [ ] On Vulkan a failed Studio host quits Settings (`host_or_quit_quick_window`), losing unsaved edits, and records a
-    failed Vulkan start when no window presented yet. Ruling for NF: the Studio refuses to open instead.
+    failed Vulkan start when no window presented yet. Ruling: the Studio refuses to open instead.
   - [ ] Latent: `StudioWindowSurface` builds `NativeStudioViewport` without checking `NATIVE_MODE_IDS` (a new mode
     must register natively before its Studio); inspector-only Studios still create native items in `prepare()`;
     `StudioVisualizerRoute.held_factories` maps every held mode to `StudioReflection`.
@@ -976,12 +973,10 @@ removed.
     drift beads differ native against Python on a still (up to 240 levels, 34k pixels); Spline Curve's Studio differs
     from the Python Studio by 18 levels on thin edges (the route by 1); the first Studio in a process shows
     "Analysing..." until its analysis lands.
-- [ ] Refresh D10's gate record at the load session. The backend setting landed 29 Nov (Settings -> Display ->
-  Quality, "Graphics Backend"; Vulkan by default on the operator's call, OpenGL the fallback; pre-row profiles move to
-  Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check) now run Vulkan with no flag; pass
-  `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins OpenGL where a row names none).
-- [ ] A frozen GitHub build on Vulkan on Display 1; one load session after the operator's yes, Vulkan against
-  OpenGL.
+- Reference: the backend setting is Settings -> Display -> Quality, "Graphics Backend" (Vulkan by default, OpenGL the
+  fallback; pre-row profiles moved to Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check)
+  run Vulkan with no flag; pass `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins OpenGL
+  where a row names none). A frozen build and live run only when the operator calls one.
 
 **N6. Primitives planned but never built: native only, on the primitives track**
 
