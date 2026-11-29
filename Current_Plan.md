@@ -57,13 +57,9 @@ tools are named in each mode's own guide.
 flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
 Before the flip:
-2. **One C++ round: one ABI, one build, one validation round**: the mesh-shader readiness probe (the D6 / N6.7 box;
-   operator, 23 Nov: before the flip) with the N3.6 lifetime boxes that touch device creation (M1, M2, L2). Together
-   because they share `vulkan_context.cpp` and device creation; after Sphere so no agent's C++ overlaps a port's; before
-   the flip so the default's device path is proved once, in the gate.
 3. **N5.8**: the Studio's preview host and window and the remaining capture tools on the core, and with it, at the
    same owner, Spline Curve's Studio on Vulkan (N5.1 leftover) and N2.5's Studio-on-Vulkan leftover. NF needs it: no Python OpenGL node
-   may be left in the process. Runs alongside step 2 (no shared files).
+   may be left in the process.
 4. **One Display 1 session** (lead, no load): Vulkan stills for Neon Lake, Extruded Spectrum and Sphere, N5.2h's
    hitch rows on both APIs, N5.4's deferred T, the GL warning recheck, the `--perf` overlay on Vulkan (its box below;
    the 23:40 pass's HUD feed likely closed it). Batched because each needs the same visible
@@ -76,7 +72,7 @@ Before the flip:
    are deleted: after that the "before" side cannot be measured.
 
 The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its four wheels publish (still 404 on
-29 Nov). If that falls before step 5's frozen build, the flip ships on it; never during step 2's C++ round.
+29 Nov). If that falls before step 5's frozen build, the flip ships on it; never during a C++ round.
 
 After the flip, improvements first:
 6. **The 3D swap fade** (operator, 22 Nov; its box in item 8b's P2 remainders), then in the same slot the first
@@ -105,8 +101,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): step 2's C++ round, Opus Medium `a5e9720c7858c2f83` (mesh-shader readiness, N3.6
-  M1, M2, L2; the lead builds); step 3's N5.8, Opus Medium `a27f4b1b1b5280444` (no C++). Own worktrees, journals in them.
+- [ ] Live agents (keep current): step 3's N5.8, Opus Medium `a27f4b1b1b5280444` (no C++). Own worktrees, journals in them.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -506,7 +501,6 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
     module's device: see-through to the desktop (D7 point 8's first route; the hidden runs cannot read the composed
     alpha), with the DWM system backdrop and the project's glass, then the swapchain under resize, DPI change and
     sleep and wake. If it is not see-through, D7's second route (DirectComposition) is tried next.
-- [ ] **D6 / N6.7 mesh-shader readiness before the Vulkan flip (operator, 23 Nov; capability plumbing, not N6.7 admission):** in `native/core/src/vulkan_context.cpp`, probe `VK_EXT_mesh_shader` on the selected physical device, query `VkPhysicalDeviceMeshShaderFeaturesEXT` and `VkPhysicalDeviceMeshShaderPropertiesEXT`, and optionally enable the extension and supported `meshShader` / `taskShader` bits in the `vkCreateDevice` feature chain. The selected device must still start when the extension is absent. Report supported **and enabled** state, output vertex/primitive and workgroup limits, and why the path is unavailable in device facts; do not infer enablement from an advertised extension alone. Prove on the native harness with extension present and artificially absent (negative control), clean validation, both imported Qt Quick QRhi and raw-device identities unchanged, and device-loss/rebuild feature reprobe. No mesh-shader pipeline, work, or flip blocker is introduced here; N6.7 owns that later.
 - [ ] N0.3: run the three scenes on Metal when a Metal machine is available (Watchlist).
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
   qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
@@ -650,21 +644,19 @@ service) is built in N2b, where its first job (a photo's upload) is needed.
   addresses, Qt 6.12) is logged once, so a lost device on a user's machine is diagnosable. The pipeline cache,
   device-loss and release-timing designs are built (research N3 sections 10 to 12; R-268 for the `qqpc_vulkan` file).
   Open from checkpoint audit 11 (`Docs/Future_Work/Checkpoint_Audits_Nov21.md`):
-  - [ ] M1: a harness-only real loss: Qt's own QRhi must report `isDeviceLost()`. For example, the hidden host's
-    device-function table answers `vkQueueSubmit` with `VK_ERROR_DEVICE_LOST` once, with no environment flag. Then rerun
-    the rebuild round with `qrhi_lost` true and `faultReport` present. Or the lead records the window record's loss slots
-    (Qt's threaded loop) as accepted unproven.
-  - [ ] M2: a failed `vkCreateDevice` in `replaceDevice` is retried (for example, at the record's next frame edge or
-    expose while `device_swapped` is false) instead of leaving the window black. Proof: M1's injection plus a forced
-    create failure.
+  - [ ] A real loss injection cannot reach: on a really lost device Qt's own renderer rebuild may fail, and Qt then
+    retries without the scene-graph invalidation the replacement listens for, so no replacement is made. Mesh
+    readiness, M1 and M2 on Qt's threaded loop and L2 are proved at ABI 50 (`native_core/n3_6/20261129_order2_abi50/`).
+  - [ ] The window record reads Qt's QRhi device as 0 right after a threaded-loop re-initialisation; read it at the
+    next frame (C++, next ABI round), then restore `device_loss_check`'s `qrhi_rebuilt_on_the_new_device` check.
+  - [ ] `host_check.py`'s window round puts its invisible window on the default screen: move it to a secondary
+    screen, or skip with that reason, as `device_loss_check`'s window rounds do (never Display 0).
   - [ ] M3: the rebuild round also crosses a loss with a mode program that has storage, a scene target, bloom and
     meshes, with Spectrum, and with the background layer and a backdrop. Each frame after the loss equals the frame
     before it.
   - [ ] L1: `rhi_owned.h` states that a wrapper is retired before its QRhi, always: `deleteLater` on a never-created
     wrapper after its QRhi went is a use-after-free in Qt 6.12. `device_loss_check.py` proves that no core wrapper is
     live after `sceneGraphInvalidated`.
-  - [ ] L2: a lost device's destruction tells its job service that the device was lost before `stop()`, so the job
-    teardown never saves a lost device's cache (today it trusts the job thread's own observation).
   - [ ] L3: a failed cache-file commit is a reported skip, not red in `pipeline_cache_by_rule`, and the plan's "last
     writer wins" says "some writer wins". Run the real-blob round trip when the job QRhi's first pipeline, or the first
     raw `VkPipelineCache`, exists.
