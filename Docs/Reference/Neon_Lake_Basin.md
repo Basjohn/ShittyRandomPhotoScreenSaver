@@ -434,7 +434,8 @@ three times as many stars) and takes on the nebula's colours. Drift is the share
 slides the cloud plane, nebula drift turns the nebula about the vertical; at zero the sky is still, and no drift asks
 for frames on its own. The visible sky takes the full detail; reflections, which glass samples five times per
 fragment and roughness blurs, take two-octave clouds and only the nebula's broad gas and colour
-(`basinSkyBackground(eye, ray, visibility, detail)`). Measured at 684×418 with GL_TIME_ELAPSED, flushed per frame
+(`basinSkyBackground(eye, ray, visibility, detail, widths)`; the star widths are the caller's, taken before any
+lane can leave, R-210). Measured at 684×418 with GL_TIME_ELAPSED, flushed per frame
 (GPU 74-98% busy with other work, 2760 MHz): plain 0.262 ms, clouds 0.294, nebula 0.361, both 0.405 ms median; the
 nebula with full reflections had cost 0.858 ms. No new render target, pass, timer or texture is admitted.
 

@@ -601,6 +601,45 @@ def _extruded_bubble_target_sizes(snapshot: Any, settings: dict | None = None) -
 GENERIC_MODE_SETTINGS["extruded_bubble"] = _extruded_bubble_settings
 GENERIC_MODE_PROGRAM_VARIANTS["extruded_bubble"] = (_extruded_bubble_variant, _extruded_bubble_program)
 GENERIC_MODE_TARGET_SIZES["extruded_bubble"] = _extruded_bubble_target_sizes
+
+
+def _neon_lake_settings(snapshot: Any, card: dict) -> dict:
+    from rendering.native.shockwave_grid_values import settings
+
+    return settings(snapshot, card)
+
+
+def _neon_lake_variant(snapshot: Any) -> tuple:
+    from rendering.native.shockwave_grid_program import variant_of
+
+    return variant_of(snapshot)
+
+
+def _neon_lake_program(variant: tuple) -> dict:
+    from rendering.native.shockwave_grid_program import program
+
+    return program(variant)
+
+
+def _neon_lake_target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
+    from rendering.native.shockwave_grid_program import target_sizes
+
+    return target_sizes(snapshot, settings)
+
+
+def _neon_lake_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:
+    from rendering.native.shockwave_grid_program import resources
+
+    return resources(snapshot)
+
+
+#: Neon Lake's route entries (N5.5; registered at the port's last step, playbook checklist 18): its settings, its
+#: program by Settings variant (``shockwave_grid_program.variant_of``), its exact target sizes (the scene and the two
+#: shaft levels) and its meshes and terrain textures (``shockwave_grid_program.resources``).
+GENERIC_MODE_SETTINGS["shockwave_grid"] = _neon_lake_settings
+GENERIC_MODE_PROGRAM_VARIANTS["shockwave_grid"] = (_neon_lake_variant, _neon_lake_program)
+GENERIC_MODE_TARGET_SIZES["shockwave_grid"] = _neon_lake_target_sizes
+GENERIC_MODE_RESOURCES["shockwave_grid"] = _neon_lake_resources
 #: The modes the native core draws (D10: a mode offers ``vulkan`` once its port passes; see
 #: ``visualizer_mode_registry`` ``renderer_backends``): Spectrum's hand-written item (N2.5) and the generic modes.
 NATIVE_MODE_IDS = frozenset({"spectrum", *GENERIC_MODE_SETTINGS})
@@ -1055,6 +1094,9 @@ class NativeVisualizerRoute:
             if content.target_sizes(drawn, settings):
                 sent = True
                 sent_bits |= 4
+            if content.resources(drawn):
+                sent = True
+                sent_bits |= 16
             gate = GENERIC_MODE_FRAME_GATES.get(identity.mode_id)
             published_now = snapshot is not None and (gate is None or gate(snapshot))
             if published_now:
@@ -1219,6 +1261,9 @@ class _SpectrumContent:
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         return False
 
+    def resources(self, snapshot: Any) -> bool:
+        return False
+
     def encode(self, snapshot: Any) -> tuple[bytes, int]:
         from core.visualizer_engine import spectrum_native_schema
 
@@ -1324,18 +1369,27 @@ class _ModeContent:
             raise _ProgramRefused(exc) from exc
         self._program_mode, self._program_variant = mode_id, variant
 
-    def _resources_for(self, mode_id: str, snapshot: Any) -> None:
+    def _resources_for(self, mode_id: str, snapshot: Any) -> bool:
         """The mode's meshes and textures (``GENERIC_MODE_RESOURCES``) when their key changed; a texture the core finds
-        lost is sent again (its lost edge)."""
+        lost is sent again (its lost edge). True when they were sent."""
         resources = GENERIC_MODE_RESOURCES.get(mode_id)
         if resources is None or snapshot is None:
-            return
+            return False
         key, send = resources(snapshot)
         if self._resources is not None and self._resources[:2] == (mode_id, key):
-            return
+            return False
         send(self.item)
         self._resources = (mode_id, key, send)
         self.item.on_textures_lost(self._textures_lost)
+        return True
+
+    def resources(self, snapshot: Any) -> bool:
+        """The bound program's meshes and textures follow the drawn snapshot between programs too (Neon Lake's terrain:
+        a tier change, a painted tile, a brush stroke, none of which changes its program): sent when their key changes
+        (the mode's resources function keeps its key cheap, never rebuilt per frame). True when they were sent."""
+        if self._pending is not None or self._program_mode is None:
+            return False
+        return self._resources_for(str(self._program_mode), snapshot)
 
     def _textures_lost(self, _names: list[str]) -> None:
         if self._resources is not None:

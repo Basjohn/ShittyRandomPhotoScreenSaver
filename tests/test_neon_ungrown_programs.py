@@ -5,8 +5,8 @@ the brush's overlay on it, chosen per fragment by the origin rect. An ungrown gr
 origin) still paid for that choice in every fragment, about a tenth of the pass. The renderer now draws such a grid with
 the programs compiled without it (``neon_program(name, grown=False)``): the same pixels at the pre-1B.5 cost.
 
-Negative controls: the old renderer drew an ungrown grid with programs that keep the origin rect live (the first
-test fails on it), and the identity oracle tells a grown origin from an ungrown one (the second test's last assertion).
+Negative controls: the old renderer drew an ungrown grid with the grown-capable builds (the first test fails on it),
+and the identity oracle tells a grown origin from an ungrown one (the second test's last assertion).
 """
 from __future__ import annotations
 
@@ -21,9 +21,9 @@ from tests._msaa_render_noise import assert_same_msaa_render, msaa_render_differ
 from tests.test_neon_lake_renderer import _snapshot
 from tests.test_qtquick_extruded_spectrum import _Target
 
-# The origin rect every grown-capable fragment reads to choose between the stored cells and the generated land under
-# the overlay. (The overlay's sampler is no oracle: the driver reports it active even where the build never reads it.)
-_OVERLAY_UNIFORMS = ("uTerrainOrigin",)
+# The programs' uniforms are std140 block members, which stay active whether a build reads them or not, so the oracle
+# is the build itself: the Neon programs a frame draws with, by the resource key ``neon_program`` gave each build.
+_NEON = ("basin", "skyline", "sky")
 
 
 @pytest.fixture
@@ -57,8 +57,18 @@ def _settled(capture, host, snapshot):
     return pixels
 
 
-def _overlay_uniforms_live(capture, host, snapshot, monkeypatch) -> set[str]:
-    """The overlay uniforms any program the frame draws with keeps live (the linker drops what a build never reads)."""
+def _neon_keys(host) -> dict[int, str]:
+    """Program id to resource key, for every Neon basin/skyline/sky build either variant compiled."""
+    from rendering.gl_programs.neon_lake_basin_program import neon_program
+    builds = {neon_program(name, grown)[0] for name in _NEON for grown in (False, True)}
+    programs = host._implementations["shockwave_grid"]._resources._programs
+    keys = {int(program): key for key, program in programs.items() if key in builds}
+    assert keys
+    return keys
+
+
+def _builds(capture, host, snapshot, monkeypatch) -> set[bool]:
+    """Whether the Neon programs the frame draws with are ungrown builds (True), grown-capable ones (False), or both."""
     _settled(capture, host, snapshot)
     used = set()
     real = gl.glUseProgram
@@ -68,18 +78,20 @@ def _overlay_uniforms_live(capture, host, snapshot, monkeypatch) -> set[str]:
     with monkeypatch.context() as patch:
         patch.setattr(gl, "glUseProgram", use)
         capture.render(host, snapshot)
-    return {name for program in used if program for name in _OVERLAY_UNIFORMS
-            if gl.glGetUniformLocation(program, name) >= 0}
+    keys = _neon_keys(host)
+    from rendering.gl_programs.neon_lake_basin_program import neon_program
+    ungrown = {neon_program(name, False)[0] for name in _NEON}
+    return {keys[program] in ungrown for program in used if program in keys}
 
 
 def test_an_ungrown_grid_draws_with_programs_built_without_the_overlay(target, monkeypatch):
     capture, host = target
     snapshot = _snapshot()
     assert "delta" not in snapshot.logical.mode_state.parameters["shockwave_grid_terrain"]
-    assert _overlay_uniforms_live(capture, host, snapshot, monkeypatch) == set()
-    # The grown grid's programs keep it live, and an ungrown grid after it drops it again.
-    assert _overlay_uniforms_live(capture, host, _grown(snapshot), monkeypatch) == set(_OVERLAY_UNIFORMS)
-    assert _overlay_uniforms_live(capture, host, snapshot, monkeypatch) == set()
+    assert _builds(capture, host, snapshot, monkeypatch) == {True}
+    # The grown grid draws with the grown-capable builds, and an ungrown grid after it returns to the ungrown ones.
+    assert _builds(capture, host, _grown(snapshot), monkeypatch) == {False}
+    assert _builds(capture, host, snapshot, monkeypatch) == {True}
 
 
 def test_the_ungrown_build_draws_the_grown_build_s_pixels(target, monkeypatch):

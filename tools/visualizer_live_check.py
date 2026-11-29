@@ -95,6 +95,10 @@ from tools.live_check_settings_roundtrip import (  # noqa: E402  (stdlib-only at
 from tools.live_check_mode_switch import (  # noqa: E402  (stdlib-only at import)
     analyse_mode_switches, parse_mode_switch, print_mode_switches,
 )
+from tools.live_check_view_orbit import (  # noqa: E402  (stdlib-only at import)
+    analyse_view_orbit, parse_orbit_reset, print_view_orbit,
+)
+from tools.live_check_stills import analyse_stills, parse_stills, print_stills  # noqa: E402  (stdlib-only at import)
 from tools import live_check_resources  # noqa: E402  (stdlib-only at import)
 from tools import live_check_transition_session  # noqa: E402  (stdlib-only at import)
 from tools.live_check_transition_session import parse_session_names  # noqa: E402
@@ -692,7 +696,8 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
             settings_roundtrip: list[float] | None = None, roundtrip_memory: tuple[str, ...] = (),
             app_args: tuple[str, ...] = (), mode_switch: list[float] | None = None, display: int | None = None,
             settings: tuple[tuple[str, object], ...] = (), no_updates: bool = False,
-            transition_session: list[str] | None = None, no_perf_hud_text: bool = False) -> None:
+            transition_session: list[str] | None = None, no_perf_hud_text: bool = False,
+            orbit_reset: list[float] | None = None, stills: list[float] | None = None) -> None:
     import contextlib
 
     began = time.monotonic()
@@ -760,6 +765,18 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
         switcher = ModeSwitchDriver(mode_switch, began=began, state_path=out / "mode_switch.json", memory_probe=probe)
         switcher.install()
         atexit.register(switcher.finish)
+    if orbit_reset:
+        # The production orbit drag and release, then the camera reset (tools/live_check_view_orbit.py).
+        from tools.live_check_view_orbit import ViewOrbitDriver
+
+        orbiter = ViewOrbitDriver(orbit_reset, began=began, state_path=out / "view_orbit.json")
+        orbiter.install()
+        atexit.register(orbiter.finish)
+    if stills:
+        # Full-resolution grabs of the shown display (tools/live_check_stills.py): a stills run, never T's.
+        from tools.live_check_stills import StillsDriver
+
+        StillsDriver(stills, began=began, out_dir=out).install()
     if transition_session:
         # One transition per image change in a fixed order; each run is recorded with its id (the parent cuts windows).
         session_driver = live_check_transition_session.TransitionSessionDriver(
@@ -1010,6 +1027,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--mode-switch", metavar="AT[,AT]", type=parse_mode_switch,
                         help="make the production mode-cycle gesture AT s after the runner starts (one at a time); "
                              "a switch that never completes fails the run")
+    parser.add_argument("--orbit-reset", metavar="ORBIT_AT,RESET_AT", type=parse_orbit_reset,
+                        help="make the production camera orbit (a short drag and its release: the view saved) at "
+                             "ORBIT_AT s and the camera reset at RESET_AT s after the runner starts, and time each "
+                             "write's GUI commit against the trace's swaps (view_orbit_summary.json); a write that "
+                             "never commits fails the run")
+    parser.add_argument("--stills", metavar="AT[,AT]", type=parse_stills,
+                        help="grab the shown display's window at full resolution AT s after the runner starts, "
+                             "4 consecutive grabs each (stills/, stills_summary.json); a grab holds its frame, so a "
+                             "stills run is never T's; a time with no grab fails the run")
     parser.add_argument("--transition-session", metavar="NAME[,NAME]", type=parse_session_names,
                         help="cycle these transitions (setting names) in this fixed order, one per image change, and "
                              "report each one's window cut from the frame trace as summary['transition_session'] "
@@ -1068,6 +1094,8 @@ def runner_command(args, out: Path, clip: Path | None) -> list[str]:
                if (args.settings_roundtrip or args.mode_switch) and args.roundtrip_memory else [])
             + (["--mode-switch", ",".join(f"{at:g}" for at in args.mode_switch)] if args.mode_switch else [])
             + (["--transition-session", ",".join(args.transition_session)] if args.transition_session else [])
+            + (["--orbit-reset", ",".join(f"{at:g}" for at in args.orbit_reset)] if args.orbit_reset else [])
+            + (["--stills", ",".join(f"{at:g}" for at in args.stills)] if args.stills else [])
             + [f"--app-arg={token}" for token in args.app_arg])
 
 
@@ -1085,7 +1113,7 @@ def main(argv: list[str] | None = None) -> int:
                 parse_display_off(args.display_off) if args.display_off else None, args.settings_roundtrip,
                 args.roundtrip_memory if (args.settings_roundtrip or args.mode_switch) else (), tuple(args.app_arg),
                 args.mode_switch, args.display, tuple(args.setting), args.no_updates, args.transition_session,
-                no_perf_hud_text=args.no_perf_hud_text)
+                no_perf_hud_text=args.no_perf_hud_text, orbit_reset=args.orbit_reset, stills=args.stills)
         return 0
     out = artifact_paths.checked_output(args.out) if args.out is not None else default_out(args)
     if clip is not None and not clip.exists():
@@ -1173,6 +1201,27 @@ def _measure(args, out: Path, clip: Path | None) -> int:
     if switches is not None and switches["failures"]:
         print(f"FAILED: {len(switches['failures'])} mode switch failure(s); see {out / 'mode_switch_summary.json'}")
         return 3
+    if args.orbit_reset:
+        from tools.live_check_view_orbit import trace_swaps
+
+        state_path, trace = out / "view_orbit.json", out / "logs" / "screensaver_frame_trace.bin"
+        orbit = analyse_view_orbit(json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else None,
+                                   trace_swaps(trace) if trace.exists() else {}, late_ms=LATE_MS,
+                                   returncode=runner.returncode)
+        (out / "view_orbit_summary.json").write_text(json.dumps(orbit, indent=1), encoding="utf-8")
+        print_view_orbit(orbit)
+        if orbit["failures"]:
+            print(f"FAILED: {len(orbit['failures'])} view orbit failure(s); see {out / 'view_orbit_summary.json'}")
+            return 3
+    if args.stills:
+        state_path = out / "stills.json"
+        still_summary = analyse_stills(json.loads(state_path.read_text(encoding="utf-8"))
+                                       if state_path.exists() else None)
+        (out / "stills_summary.json").write_text(json.dumps(still_summary, indent=1), encoding="utf-8")
+        print_stills(still_summary)
+        if still_summary["failures"]:
+            print(f"FAILED: {len(still_summary['failures'])} stills failure(s); see {out / 'stills_summary.json'}")
+            return 3
     roundtrips = None
     if args.settings_roundtrip:
         state_path = out / "settings_roundtrip.json"

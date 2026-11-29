@@ -1387,6 +1387,34 @@ the feature (D3D11 is not stated).
     same stills look alike it is a named liberty, with no more P runs. T: the invisible live check, 90 s on both APIs, without
     `--display`; C from T. Vulkan stills need Display 1. If it is still absent when T and C pass, Neon merges and the
     stills stay an open box for the first Display 1 session (Vulkan is not the default before NF).
+  - **b's two items, T and C (29 Nov, `a55abbd1aacd261d0`):**
+    - Liberty, b's one-frame brighter blobs (inputs 1246, 1389; max 102): precision ties at a hard threshold in
+      `basin_surface`, spread to about 10x10 by the bloom. Pixel (256,291) goes [82,255,255] to [46,153,204] one frame
+      after Python at 1246 and 1389, one frame BEFORE it at 1612, and as a one-frame bump on a moving ring crest at 2749
+      and 3816. Every other pixel is frame-synchronous (N(j) vs P(j) max 35; against P(j+-1), 20-25k px past 8), so
+      there is no timing mismatch. Dropping `basin_surface` removes the step; dropping the mirror lines, mirror marks or
+      marks leaves it. Stills: `.artifacts/evidence/native_core/n5_5/20261129_n55_b_blob_stills/` (full-res Python,
+      native and diff x16 at 1246 and 1389; `sheets/` rows j-1, j, j+1 at all five inputs; `pass_drops.txt`).
+    - Liberty, b's steady 4-8 levels with Glow on (the bloom): the same stills look alike. Per frame 700-1080 px past
+      3 of 264,508 lit, 97 % of them in 4-8, 99 % native-brighter, card light native/Python 1.0011-1.0015.
+    - T, 90 s, no `--display`, `--load none`, orbit 40 s and reset 60 s, returncode 0 on both APIs. OpenGL draws Neon
+      through Python by design (`native_visualizer_route_wanted` answers Vulkan only, `rendering/quick/bootstrap.py:489`).
+      OpenGL (Python): fps 89.9, render_mode 4.84/5.71, quick_render 7.46/8.73, swap 11.09/12.86, late 0.1 %, CPU
+      114.9 %, GPU 2.49 ms/frame at 2070 MHz. Vulkan (native, draws 6823 = swaps 6823): fps 89.5, quick_render
+      1.35/4.49, swap 10.89/15.95, late 0.1 %, CPU 80.9 %, GPU 5.08 ms/frame at 1080 MHz (2.65 at the OpenGL row's clock).
+      Hitches 2.91 and 2.36/min: the orbit and the reset, one at the Steam followed refresh on both APIs (73.6 and 55.3
+      ms, no GC; `core/steam/games_followed_source.py`, not Neon), and one startup settle on OpenGL.
+    - C against the pre-flip idle row (Python GL: fps 91.6, render 2.33/3.23, swap 11.02): no native regression.
+      Native quick_render is 1.35 against Python's 7.46 in the same session, its CPU is 81 % against 115 %, and the swap
+      matches. The GPU looks equal once clock-normalised; the driver picked 1080 MHz, so this is not settled.
+      Evidence: `.artifacts/evidence/native_core/n5_5/20261129_n55_t_{opengl,vulkan}/` (`c_figures.json`).
+      Open, not attributed: today's Python GL render_mode is 4.84 against the baseline's 2.33. Conditions differ
+      (Display 0 not 1, cpu_others 17 against 8.5, clock 2070 against 2775). This is the Python renderer, not the
+      native route.
+    - Side defect fixed (`b456f61c9`): `tools/live_check_view_orbit.py` `trace_swaps` read only `FRAME_SWAP`, so the
+      native route's Vulkan T judged neither write (worst None, never over budget). A write that no swap interval
+      surrounds now fails the run.
+    - [ ] Vulkan stills: still one display (Display 0 only) on 29 Nov; open for the first Display 1 session.
   - Landed before the references (28 Nov, `a995f4038ee28021d`, merged `bc11fe55d`): the terrain judder (R-263: waves
     were cut at 3.2 s with the ground roll still at 13 % under the camera; now they fade 3.2-3.8 s, cap 43; heavy1
     Preset 1 largest step 0.0418 -> 0.0074, jumps 66 -> 0, peaks unchanged); the ungrown-grid dormancy (R-264: ungrown
@@ -1646,6 +1674,19 @@ the feature (D3D11 is not stated).
         T, then read the `[VIS_ORBIT] Saved` and `Camera reset` frames from the trace. If a frame goes over budget,
         attribute the cost (commit, handlers, menus) and move it off the frame path at its owner
         (`engine/display_manager.py` `_commit_quick_view_persist`, `core/settings/settings_manager.py`), with a control.
+        - Read (29 Nov, `a55abbd1aacd261d0`): OVER BUDGET on both APIs. The swap gaps are: orbit 123.4 ms OpenGL and
+          113.7 ms Vulkan; reset 143.2 ms and 131.7 ms. Attribution from the trace (`p_orbit_gap`, orbit on Vulkan):
+          - 0-75 ms: no GUI frame turn at all while the COMPUTE prepare runs
+            (`settings_manager.py:1410` `prepare_visualizer_runtime_preset_state`, submitted at
+            `display_manager.py:1428`). Inferred: it holds the GIL, so the GUI turn is starved even though the prepare
+            is off the GUI.
+          - 75-105 ms: the GUI commit (`display_manager.py:1445`), 29.8 ms Vulkan and 38.1 ms OpenGL. The menu refresh
+            inside it costs 0.8-1.4 ms, so the rest is the store write and the change handlers
+            (`settings_manager.py:1448` `commit_prepared_visualizer_runtime_preset_state`, `_publish_store_change`).
+          - The reset adds its own handler before the prepare: 16.6-18.0 ms (`display_manager.py:1277`).
+          No fix in this stretch. Moving work to COMPUTE does not take it off the frame path while it holds the GIL.
+          Next: shrink the prepare (or yield the GIL inside it), and split the commit's store write from its handlers
+          with a per-call timing run. This applies to every framed-camera mode, not only Neon.
     - [ ] Route: the mode on the native route by default, as Extruded Bubble's; the Python renderer stays until the
       modes' flip deletes it.
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
