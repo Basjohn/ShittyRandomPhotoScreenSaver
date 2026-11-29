@@ -1,0 +1,379 @@
+"""The Studio's preview through the native core (N5.8): the screensaver's own Visualizer route in the Studio's scene.
+
+``NativeStudioViewport`` has the face ``StudioViewportItem`` has (``set_frame``, ``request_snapshot``, the extent
+and rotation, the status and snapshot signals), but it draws no Python renderer: each Studio frame is wrapped as the
+render snapshot the screensaver's scene hands its route (``studio_snapshot``: the mode's frame and the live card's
+presentation at the viewport's size, ``ui.studio.framed.presentation``) and published through a
+``StudioVisualizerRoute``, the screensaver's ``native_route.NativeVisualizerRoute`` with three Studio rules:
+
+* every Studio frame is one instant shown as it is: it is admitted as a present, current frame (the Studio has no
+  stream to wait for);
+* a first frame that came before the window's framebuffer is shown at once, never faded in
+  (``late_first_frame_fades``): the Studio's fade is its shell's;
+* a reflecting mode's wallpaper is introduced as already settled (``StudioReflection``), as the Python Studio
+  renderer introduces it (``ui.studio.environment.settle_backdrop``): in the saver the photograph has been on screen
+  a while, a Studio frame is one instant of a fixture.
+
+Snapshots (the starting-point tiles, Copy Frame) are drawn by a second route of the same kind in the process's hidden
+host (``rendering.quick.visualizer.native_capture``), one per window frame, so the live scene's held state is never
+disturbed. Rows reach ``snapshotReady`` bottom-up, as the Python viewport's ``glReadPixels`` gave them.
+
+The viewport needs its window hosted on the native core (``bootstrap.window_hosted``); a window the core does not
+host keeps the Python viewport (``ui/studio/viewport.py``, the degraded display's).
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import QMetaObject, QRectF, Qt, Signal, Slot
+from PySide6.QtGui import QColor
+from PySide6.QtQuick import QQuickItem, QQuickWindow, QSGNode, QSGSimpleRectNode
+
+from core.logging.logger import get_logger
+from rendering.native.extruded_spectrum_values import Reflection, backdrop_identity
+from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+from rendering.quick.visualizer.native_route import GENERIC_MODE_HELD, NativeVisualizerRoute
+from ui.studio.viewport import SCENE_BACKING
+
+logger = get_logger(__name__)
+
+
+class StudioReflection(Reflection):
+    """A reflecting mode's wallpaper environment in the Studio: a backdrop it has not introduced yet is stepped in as
+    already faded in at the frame's logical time (stepped first a whole blend before it), exactly as the Python Studio
+    renderer's ``settle_backdrop``. The introduced identity outlives ``reset``, as the renderer's ``_settled`` outlives
+    its environment's release."""
+
+    __slots__ = ("settled",)
+
+    def __init__(self) -> None:
+        self.settled: str | None = None
+        super().__init__()
+
+    def step(self, backdrop: Any, now: float, blend_s: float | None = None) -> tuple[float, Any]:
+        if backdrop is not None:
+            identity = backdrop_identity(backdrop)
+            if identity != self.settled:
+                span = float(blend_s) if blend_s and blend_s > 0.0 else self.blend_default()
+                super().step(backdrop, float(now) - span - 1.0, blend_s)
+                self.settled = identity
+        return super().step(backdrop, now, blend_s)
+
+
+class StudioVisualizerRoute(NativeVisualizerRoute):
+    """The screensaver's native Visualizer route with the Studio's two rules (module docstring)."""
+
+    held_factories = {mode_id: StudioReflection for mode_id in GENERIC_MODE_HELD}
+    late_first_frame_fades = False
+
+    def admission_flags(self, logical: Any) -> int:
+        from core.visualizer_engine.packet_abi import FLAG_PRESENT_FRAME, FLAG_SOURCE_CURRENT
+
+        return super().admission_flags(logical) | FLAG_PRESENT_FRAME | FLAG_SOURCE_CURRENT
+
+
+def studio_snapshot(frame: Any, presentation: Any, revision: int) -> Any:
+    """``frame`` (a Studio evaluator's: a whole ``VisualizerLogicalFrame``, or a mode's frame alone) as the render
+    snapshot the screensaver's route draws: a mode frame alone is carried in a logical frame of one present, current
+    instant (no bars of its own: the mode's frame holds what it draws)."""
+    from widgets.spotify_visualizer.render_state import (VisualizerCommonState, VisualizerLogicalFrame,
+                                                         VisualizerRenderSnapshot)
+
+    logical = frame
+    if not isinstance(frame, VisualizerLogicalFrame):
+        state = getattr(frame, "mode_state", frame)
+        logical = VisualizerLogicalFrame(
+            runtime_generation=1, engine_generation=1, activation_id=1, source_generation=1, source_activation_id=1,
+            mode_id=str(state.mode_id), playing=False, logical_timestamp=0.0, source_timestamp=None, changed=True,
+            present_frame=True, mode_reveal_ready=True, common=VisualizerCommonState((), 0), mode_state=state)
+    return VisualizerRenderSnapshot(logical_revision=max(1, int(revision)), logical=logical,
+                                    presentation=presentation)
+
+
+def studio_presentation(mode_id: str, logical_size: tuple[float, float], extent: Any, style: tuple, *, dpr: float,
+                        content_rotation_quarters: int = 0) -> Any:
+    from ui.studio.framed import presentation
+
+    return presentation(mode_id, logical_size, extent, style, dpr=dpr,
+                        content_rotation_quarters=content_rotation_quarters)
+
+
+class NativeStudioViewport(QQuickItem):
+    """The Studio's scene drawn by the native core; the GUI-thread API is ``StudioViewportItem``'s."""
+
+    rendered = Signal(int)          # serial of a frame the native item drew
+    renderError = Signal(str)
+    preparing = Signal()
+    snapshotReady = Signal(str, int, int, bytes)     # key, width, height, RGBA rows bottom-up
+    snapshotFailed = Signal(str, str)
+    snapshotPending = Signal()
+    extentChanged = Signal()
+
+    def __init__(self, mode_id: str, core: Any, parent: QQuickItem | None = None) -> None:
+        self._mode_id = str(mode_id)
+        self._identity = CaptureIdentity(self._mode_id)
+        self._frame: Any = None
+        self._serial = 0
+        self._revision = 0
+        self._extent: tuple[float, float] | None = None
+        self._base_extent: tuple[float, float] | None = None
+        self._fill = False
+        self._slot_size = (0.0, 0.0)
+        self.content_rotation_quarters = 0
+        self._style: tuple = ()
+        self._bound_window: QQuickWindow | None = None
+        self._snapshot_jobs: list = []
+        self._snapshot_job: tuple | None = None
+        self._capture: NativeFrameCapture | None = None
+        self._offered: tuple | None = None
+        self._presentation: Any = None
+        self._published_serial = 0
+        self._rendered_serial = 0
+        self._published_count = 0
+        self._drawn_at = -1
+        self._error = ""
+        self._detached = False
+        super().__init__(parent)
+        from rendering.quick.visualizer.native_capture import _Frames
+
+        self._frames = _Frames()
+        self._route = StudioVisualizerRoute(core, self)
+        self._route.set_update_request(self._sync)
+        self.setFlag(QQuickItem.Flag.ItemHasContents, True)     # the scene's backing, under the native item
+        self.windowChanged.connect(self._bind_window)
+        for signal in (self.widthChanged, self.heightChanged, self.xChanged, self.yChanged):
+            signal.connect(self._geometry_changed)
+        # A finished snapshot starts the next queued one.
+        self.snapshotReady.connect(self._next_snapshot, Qt.ConnectionType.QueuedConnection)
+        self.snapshotFailed.connect(self._next_snapshot, Qt.ConnectionType.QueuedConnection)
+        self._bind_window(self.window())       # constructed inside a window: windowChanged already fired
+
+    @property
+    def route(self) -> StudioVisualizerRoute:
+        return self._route
+
+    # ---------------------------------------------------------------------------------------- GUI thread API
+
+    def set_content_rotation(self, quarters: int) -> None:
+        if self.content_rotation_quarters != quarters:
+            self.content_rotation_quarters = quarters
+            self._sync()
+
+    def set_frame(self, frame: Any) -> int:
+        self._frame = frame
+        self._serial += 1
+        self._sync()
+        return self._serial
+
+    def request_snapshot(self, key: str, frame: Any, size: tuple[int, int], logical: tuple[float, float],
+                         extent: tuple[float, float] | None, style: tuple = (), *,
+                         content_rotation_quarters: int = 0) -> None:
+        """Draw ``frame`` once into a ``size`` pixel image (``logical`` item size) through the native core; the result
+        arrives as ``snapshotReady``. Requests are served in order, one step per window frame."""
+        self._snapshot_jobs.append((key, frame, int(size[0]), int(size[1]), logical, extent, tuple(style),
+                                    content_rotation_quarters))
+        self._request_window_frame()
+
+    @Slot()
+    def _next_snapshot(self, *_args) -> None:
+        if self._snapshot_jobs:
+            self._request_window_frame()
+
+    @property
+    def snapshot_queue(self) -> int:
+        return len(self._snapshot_jobs)
+
+    @property
+    def frame_serial(self) -> int:
+        return self._serial
+
+    @property
+    def extent(self) -> tuple[float, float] | None:
+        return self._extent
+
+    def set_extent(self, extent: tuple[float, float] | None, style: tuple = (), *, fill: bool = False) -> None:
+        """As ``StudioViewportItem.set_extent``: this world extent letterboxed inside the slot (None: fill it)."""
+        base = None if extent is None else (float(extent[0]), float(extent[1]))
+        if base == self._base_extent and bool(fill) == self._fill and tuple(style) == self._style:
+            return
+        self._base_extent, self._fill, self._style = base, bool(fill), tuple(style)
+        self._extent = self._presented_extent()
+        self.extentChanged.emit()
+        self._sync()
+
+    def _presented_extent(self) -> tuple[float, float] | None:
+        base = self._base_extent
+        width, height = self._slot_size
+        if base is None or not self._fill or width <= 0.0 or height <= 0.0:
+            return base
+        from ui.studio.adapter import fill_extent
+        return fill_extent(base, width / height)
+
+    def fit_slot(self, width: float, height: float) -> tuple[float, float] | None:
+        self._slot_size = (float(width), float(height))
+        extent = self._presented_extent()
+        if extent != self._extent:
+            self._extent = extent
+            self._sync()
+        QQuickItem.update(self)                # the backing covers the slot
+        return self._extent
+
+    def detach(self) -> None:
+        """Stop accepting frames (GUI thread): the native items go before the window retires."""
+        self._frame = None
+        self._detached = True
+        self._snapshot_jobs.clear()
+        self._route.close()
+        capture, self._capture = self._capture, None
+        if capture is not None:
+            capture.close()
+
+    # ------------------------------------------------------------------------------------------ the drawing
+
+    def _window_ratio(self) -> float:
+        window = self.window()
+        try:
+            return float(window.effectiveDevicePixelRatio()) if window is not None else 1.0
+        except Exception:
+            return 1.0
+
+    @Slot()
+    def _geometry_changed(self) -> None:
+        QQuickItem.update(self)
+        self._sync()
+
+    def _sync(self) -> None:
+        """The current frame at the viewport's card offered to the route (once per change) and the route synced."""
+        if self._detached or self._route.closed:
+            return
+        frame, width, height = self._frame, float(self.width()), float(self.height())
+        if frame is None or width <= 0.0 or height <= 0.0 or self.window() is None:
+            return
+        key = (self._serial, width, height, self._extent, self._style, self.content_rotation_quarters,
+               round(self._window_ratio(), 4))
+        if key != self._offered:
+            try:
+                self._presentation = studio_presentation(
+                    self._mode_id, (width, height), self._extent, self._style, dpr=key[-1],
+                    content_rotation_quarters=self.content_rotation_quarters)
+                self._revision += 1
+                self._frames.pending = studio_snapshot(frame, self._presentation, self._revision)
+            except Exception as exc:
+                self._note_error(f"{type(exc).__name__}: {exc}")
+                return
+            self._offered = key
+        before = self._route.published
+        self._route.sync(bridge=self._frames, identity=self._identity, presentation=self._presentation,
+                         authority=True)
+        if self._route.published != before:
+            self._published_serial = self._serial
+            self._request_window_frame()
+        if self._route.failed:
+            self._note_error(f"the native route failed drawing {self._mode_id}")
+        elif self._error:
+            self._error = ""
+
+    def _note_error(self, signature: str) -> None:
+        if signature != self._error:
+            self._error = signature
+            logger.error("[STUDIO] Native viewport: %s", signature)
+        self.renderError.emit(signature)
+
+    def _request_window_frame(self) -> None:
+        window = self.window()
+        if window is not None:
+            window.update()
+
+    @Slot(QQuickWindow)
+    def _bind_window(self, window: QQuickWindow | None) -> None:
+        if window is self._bound_window:
+            return
+        if self._bound_window is not None:
+            try:
+                self._bound_window.afterRendering.disconnect(self._after_rendering)
+            except (RuntimeError, TypeError):
+                pass
+        self._bound_window = window
+        if window is not None:
+            window.afterRendering.connect(self._after_rendering, Qt.ConnectionType.QueuedConnection)
+            self._route.prepare()
+            self._sync()
+
+    @Slot()
+    def _after_rendering(self) -> None:
+        """A window frame ended (queued to the GUI thread): a published frame the native item drew is reported, and
+        the next snapshot step runs."""
+        if self._detached:
+            return
+        composite = self._route.trace_composite
+        status = composite.content_status() if composite is not None else None
+        if status is not None and self._published_serial > self._rendered_serial:
+            draws = int(status.draws)
+            if self._drawn_at < 0:
+                self._drawn_at = draws
+            elif draws > self._drawn_at:
+                self._drawn_at = draws
+                self._rendered_serial = self._published_serial
+                self.rendered.emit(int(self._rendered_serial))
+                self._drawn_at = -1
+            if self._published_serial > self._rendered_serial:
+                self._request_window_frame()
+        self._snapshot_step()
+
+    # ----------------------------------------------------------------------------------------- the snapshots
+
+    def _snapshot_step(self) -> None:
+        if self._snapshot_job is None:
+            if not self._snapshot_jobs:
+                return
+            self._snapshot_job = self._snapshot_jobs.pop(0)
+            key, frame, width, height, logical, extent, style, quarters = self._snapshot_job
+            try:
+                if self._capture is None:
+                    self._capture = NativeFrameCapture(StudioVisualizerRoute,
+                                                       background=tuple(round(c * 255) for c in SCENE_BACKING[:3]))
+                ratio = width / max(1e-6, float(logical[0]))
+                presentation = studio_presentation(self._mode_id, (float(logical[0]), float(logical[1])), extent,
+                                                   style, dpr=ratio, content_rotation_quarters=quarters)
+                self._revision += 1
+                self._capture.begin(studio_snapshot(frame, presentation, self._revision), self._identity,
+                                    (width, height), dpr=ratio)
+            except Exception as exc:
+                self._snapshot_failed(f"{type(exc).__name__}: {exc}")
+                return
+        key, _frame, width, height = self._snapshot_job[:4]
+        try:
+            rows = self._capture.step()
+        except Exception as exc:
+            self._snapshot_failed(f"{type(exc).__name__}: {exc}")
+            return
+        if rows is None:
+            self.snapshotPending.emit()
+            self._request_window_frame()
+            return
+        self._snapshot_job = None
+        self.snapshotReady.emit(str(key), int(width), int(height), bytes(rows[::-1].tobytes()))
+
+    def _snapshot_failed(self, signature: str) -> None:
+        key = self._snapshot_job[0] if self._snapshot_job is not None else ""
+        self._snapshot_job = None
+        logger.error("[STUDIO] Snapshot failed: %s", signature)
+        self.snapshotFailed.emit(str(key), signature)
+
+    # ------------------------------------------------------------------------------------------ the backing
+
+    def updatePaintNode(self, old_node: QSGNode | None, _data: QQuickItem.UpdatePaintNodeData) -> QSGNode:
+        """The scene's backing (``SCENE_BACKING``) over the whole slot, as the Python node clears the slot's scissor:
+        nothing the chrome painted under the viewport composites into the scene."""
+        node = old_node if isinstance(old_node, QSGSimpleRectNode) else QSGSimpleRectNode()
+        slot = self.parentItem()
+        if slot is not None:
+            rect = QRectF(-self.x(), -self.y(), slot.width(), slot.height())
+        else:
+            rect = QRectF(0.0, 0.0, self.width(), self.height())
+        node.setRect(rect)
+        node.setColor(QColor.fromRgbF(*SCENE_BACKING))
+        return node
+
+
+__all__ = ["NativeStudioViewport", "StudioReflection", "StudioVisualizerRoute", "studio_presentation", "studio_snapshot"]

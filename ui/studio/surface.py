@@ -36,9 +36,14 @@ def _keep_until_destroyed(obj: QObject) -> None:
 
 
 class StudioShellHost:
-    """QML engine + shell root + viewport inside one QQuickWindow."""
+    """QML engine + shell root + viewport inside one QQuickWindow.
 
-    def __init__(self, window: QQuickWindow, bridge: QObject, renderer_factory: Callable[[], Any]) -> None:
+    ``native_core``: the core that hosts ``window`` (N5.8): the scene is the screensaver's own native route
+    (``ui.studio.native_viewport.NativeStudioViewport``, drawing ``mode_id``). Without one (a window the core does not
+    host: the degraded display) it is the mode's Python renderer in an OpenGL render node (``StudioViewportItem``)."""
+
+    def __init__(self, window: QQuickWindow, bridge: QObject, renderer_factory: Callable[[], Any], *,
+                 native_core: Any = None, mode_id: str | None = None) -> None:
         from ui.studio.chrome import register_chrome_types
         register_chrome_types()
         self.window = window
@@ -69,7 +74,12 @@ class StudioShellHost:
         slot = root.findChild(QQuickItem, "viewportSlot")
         if slot is None:
             raise RuntimeError("StudioShell.qml has no viewportSlot")
-        viewport = StudioViewportItem(renderer_factory, slot)
+        if native_core is not None:
+            from ui.studio.native_viewport import NativeStudioViewport
+            viewport = NativeStudioViewport(str(mode_id), native_core, slot)
+        else:
+            viewport = StudioViewportItem(renderer_factory, slot)
+        self.native = native_core is not None
         viewport.setZ(-1.0)       # QML status/overlay children of the slot draw above the scene
         def fit_viewport(*_args) -> None:
             # Letterbox the presented world extent (the live card's aspect) inside the slot.
@@ -203,7 +213,13 @@ class StudioWindowSurface(QObject):
         self._anchor = anchor
         self._presented = False
         self._retired = False
-        self.host = StudioShellHost(window, controller.bridge, controller.adapter.create_renderer)
+        # The window is handed to the native core before its first show (N5.8), as every product window: its scene
+        # is then drawn by the screensaver's own route. A window the core refuses on OpenGL keeps the Python scene.
+        from rendering.quick import bootstrap
+        hosted = bootstrap.host_or_quit_quick_window(window, reason="studio_window")
+        core = bootstrap.native_core() if hosted is not None else None
+        self.host = StudioShellHost(window, controller.bridge, controller.adapter.create_renderer, native_core=core,
+                                    mode_id=controller.adapter.mode_id)
         self.viewport = self.host.viewport
         window.afterAnimating.connect(self.frameStarted.emit)
         window.frameSwapped.connect(self._on_swapped, Qt.ConnectionType.QueuedConnection)
@@ -481,4 +497,104 @@ class OffscreenStudioSurface(QObject):
             QCoreApplication.sendPostedEvents(obj, QEvent.Type.DeferredDelete)
 
 
-__all__ = ["OffscreenStudioSurface", "StudioShellHost", "StudioWindowSurface", "initial_geometry", "material_mode"]
+class HiddenStudioSurface(QObject):
+    """The same shell in the native core's hidden host (N5.8), its scene drawn by the screensaver's own route as the
+    visible window's is: tests, evidence and the capture tools. Nothing is ever shown; frames render only when
+    :meth:`pump` is called. The hidden host is the process's one, held at this size while the surface lives
+    (``native_capture.claim_hidden_host``); the process needs the Quick graphics bootstrap before its application
+    (``tools.native_transition_capture.ensure_application``)."""
+
+    frameStarted = Signal()
+    presented = Signal()
+    closeRequested = Signal()
+    lost = Signal()
+    failed = Signal(str)
+
+    def __init__(self, controller, *, size: tuple[int, int] = (1600, 900), dpr: float = 1.0,
+                 present_on_show: bool = True, transparent: bool = False) -> None:
+        super().__init__()
+        from rendering.quick import bootstrap
+        from rendering.quick.visualizer.native_capture import claim_hidden_host, hidden_window
+
+        self.size = size
+        self.dpr = float(dpr)
+        self.pixel_size = (round(size[0] * self.dpr), round(size[1] * self.dpr))
+        self.native_host = claim_hidden_host(self, *self.pixel_size, dpr=self.dpr)
+        self.window = hidden_window(self.native_host)
+        self.window.setColor(Qt.GlobalColor.transparent if transparent else Qt.GlobalColor.black)
+        self.host = StudioShellHost(self.window, controller.bridge, controller.adapter.create_renderer,
+                                    native_core=bootstrap.native_core(), mode_id=controller.adapter.mode_id)
+        self.viewport = self.host.viewport
+        self._presented = False
+        self._retired = False
+        self._present_on_show = present_on_show
+        self.frame_requests = 0
+        self.frames_rendered = 0
+
+    def show(self) -> None:
+        if self._present_on_show:
+            self.pump()
+
+    def raise_(self) -> None:
+        return None
+
+    def covering_window(self):
+        """Nothing of this surface is ever on screen."""
+        return None
+
+    @property
+    def retired(self) -> bool:
+        return self._retired
+
+    def request_frame(self) -> None:
+        if not self._retired:
+            self.frame_requests += 1
+
+    def pump(self, frames: int = 1) -> None:
+        app = QGuiApplication.instance()
+        for _ in range(frames):
+            if self._retired:
+                return
+            app.processEvents()
+            self.frame_requests = 0
+            self.frameStarted.emit()
+            self.native_host.frames(1)
+            self.frames_rendered += 1
+            app.processEvents()
+            if not self._presented:
+                self._presented = True
+                self.presented.emit()
+
+    def grab(self):
+        """The current frame (one more rendered) as a top-down RGBA numpy array."""
+        import numpy
+        frame = self.native_host.read()
+        rows = numpy.frombuffer(frame.rgba, dtype=numpy.uint8).reshape(frame.height, frame.width, 4)
+        return (rows[::-1] if frame.y_up_in_framebuffer else rows).copy()
+
+    def retire(self) -> None:
+        if self._retired:
+            return
+        self._retired = True
+        import shiboken6
+        from PySide6.QtCore import QCoreApplication, QEvent
+        from rendering.quick.visualizer.native_capture import release_hidden_host
+        self.host.retire()
+        root = self.host.root
+        if shiboken6.isValid(root):
+            root.setParentItem(None)
+            _keep_until_destroyed(root)
+            root.deleteLater()
+        engine = self.host.engine
+        _keep_until_destroyed(engine)
+        engine.deleteLater()
+        for obj in (root, engine):
+            if shiboken6.isValid(obj):
+                QCoreApplication.sendPostedEvents(obj, QEvent.Type.DeferredDelete)
+        if not self.native_host.closed:
+            self.native_host.frames(1)          # the native items' nodes go at the host's next sync
+        release_hidden_host(self)
+
+
+__all__ = ["HiddenStudioSurface", "OffscreenStudioSurface", "StudioShellHost", "StudioWindowSurface",
+           "initial_geometry", "material_mode"]
