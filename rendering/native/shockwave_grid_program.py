@@ -267,7 +267,7 @@ def resources(snapshot: Any) -> tuple[Any, Any]:
     (compared by identity first, as ``HeightfieldTexture.ensure`` does), so a tier change, a painted tile or a brush
     stroke (the grown overlay) sends them again and nothing else does. A texture or mesh the variant stops reading
     (the overlay of a grid no longer grown, the marks of a style without them) stays on the item unread until it is
-    sent again."""
+    sent again; all of them go when another mode's program is drawn (the route's ``_release_resources``)."""
     return _resources(snapshot.logical.mode_state.parameters)
 
 
