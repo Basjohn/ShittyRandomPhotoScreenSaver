@@ -303,6 +303,9 @@ QMutex g_factsMutex;
 QHash<quint64, QJsonObject> g_deviceFacts;
 // N3.4, harness only: the next devices made without independentBlend (setDeviceWithoutIndependentBlend).
 QAtomicInt g_withoutIndependentBlend { 0 };
+// D6 / N6.7 readiness (ABI 50), harness only: the next devices made as if the device offered no VK_EXT_mesh_shader
+// (setDeviceWithoutMeshShader, the probe's negative control).
+QAtomicInt g_withoutMeshShader { 0 };
 // N3.6, checkpoint audit 11 M2, harness only: the next creations that fail as vkCreateDevice failing (setDeviceCreateFailures).
 QAtomicInt g_createFailures { 0 };
 QAtomicInteger<qint64> g_createForced { 0 };
@@ -716,6 +719,39 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
             extensions.append(w);
     }
 
+    // D6 / N6.7 readiness (ABI 50; capability plumbing only, no mesh-shader pipeline): VK_EXT_mesh_shader is probed on
+    // the selected device, its features and properties queried, and the extension enabled with the supported meshShader
+    // and taskShader bits only (the multiview, fragment-shading-rate and query bits stay off: they need features this
+    // device is not asked for). A device without it starts exactly as before. Its dependency VK_KHR_spirv_1_4 is core
+    // from Vulkan 1.2, so a device below 1.2 is reported unavailable rather than given a second extension.
+    const QByteArray meshName = QByteArrayLiteral("VK_EXT_mesh_shader");
+    const bool meshAbsentForced = g_withoutMeshShader.loadAcquire() != 0;
+    const bool meshAdvertised = available.contains(meshName);
+    const bool meshOffered = meshAdvertised && !meshAbsentForced;
+    const bool deviceApi12 = VK_API_VERSION_MAJOR(props.apiVersion) > 1
+        || (VK_API_VERSION_MAJOR(props.apiVersion) == 1 && VK_API_VERSION_MINOR(props.apiVersion) >= 2);
+    auto getProperties2 = inst->loader.get<PFN_vkGetPhysicalDeviceProperties2>(vk, "vkGetPhysicalDeviceProperties2");
+    QString meshWhy;
+    if (!meshAdvertised)
+        meshWhy = QStringLiteral("the device does not offer VK_EXT_mesh_shader");
+    else if (meshAbsentForced)
+        meshWhy = QStringLiteral("VK_EXT_mesh_shader treated as absent (the harness's control, device_without_mesh_shader)");
+    else if (!deviceApi12)
+        meshWhy = QStringLiteral("the device's Vulkan version is below 1.2 (VK_EXT_mesh_shader needs VK_KHR_spirv_1_4)");
+    const bool meshProbed = meshOffered && deviceApi12;
+    VkPhysicalDeviceMeshShaderFeaturesEXT mesh = {};
+    mesh.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
+    VkPhysicalDeviceMeshShaderPropertiesEXT meshProps = {};
+    meshProps.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT;
+    bool meshPropsRead = false;
+    if (meshProbed && getProperties2) {
+        VkPhysicalDeviceProperties2 p2 = {};
+        p2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+        p2.pNext = &meshProps;
+        getProperties2(physDev, &p2);
+        meshPropsRead = true;
+    }
+
     // Qt's feature set (facts A6.2): every supported feature of the structures API 1.2 chains, plus the feature
     // structures of the extensions we enable, robustBufferAccess off. The query's output is the create's input.
     VkPhysicalDeviceVulkan11Features f11 = {};
@@ -745,10 +781,31 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         *tail = &fault;
         tail = &fault.pNext;
     }
+    void **meshLink = nullptr; // where the mesh structure hangs in the chain (unhooked when it is not enabled)
+    if (meshProbed) {
+        meshLink = tail;
+        *tail = &mesh;
+        tail = &mesh.pNext;
+    }
     getFeatures2(physDev, &f2);
     f2.features.robustBufferAccess = VK_FALSE;
     if (g_withoutIndependentBlend.loadAcquire() != 0)
         f2.features.independentBlend = VK_FALSE; // N3.4, harness only: a device that lacks the feature (D17's control)
+    // The mesh bits as queried (the facts report them), then the create's input: meshShader and taskShader as supported,
+    // the rest off; the extension enabled only with meshShader (taskShader alone draws nothing).
+    const VkPhysicalDeviceMeshShaderFeaturesEXT meshQueried = mesh;
+    const bool meshEnable = meshProbed && meshQueried.meshShader == VK_TRUE;
+    if (meshProbed && !meshEnable)
+        meshWhy = QStringLiteral("VK_EXT_mesh_shader is offered but its meshShader feature is not supported");
+    if (meshEnable) {
+        mesh.multiviewMeshShader = VK_FALSE;
+        mesh.primitiveFragmentShadingRateMeshShader = VK_FALSE;
+        mesh.meshShaderQueries = VK_FALSE;
+        extensions.append(meshName);
+    } else if (meshLink) {
+        *meshLink = mesh.pNext; // no feature structure of an extension the device is not created with
+        tail = meshLink;
+    }
 
     // N3.8 (D9 as built point 1): Qt's queue (index 0, priority 1.0) and, when the family has a second queue, the job
     // service's (index 1, priority 0.5: N0.6's layout, proved by N0.7). One queue: no service, every job in-frame.
@@ -853,6 +910,69 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         // N3.4 (D17 point 3): the per-attachment blend and per-sample shading features as enabled on this device.
         facts.insert(QStringLiteral("independent_blend"), f2.features.independentBlend == VK_TRUE);
         facts.insert(QStringLiteral("sample_rate_shading"), f2.features.sampleRateShading == VK_TRUE);
+        // D6 / N6.7 readiness (ABI 50): supported and enabled apart. Enabled is what this device was created with, and
+        // the extension's command resolving on the created device (vkGetDeviceProcAddr answers null for a command of an
+        // extension the device was not created with) shows it, never the advertised extension alone.
+        QJsonObject meshFacts;
+        meshFacts.insert(QStringLiteral("extension_advertised"), meshAdvertised);
+        meshFacts.insert(QStringLiteral("artificially_absent"), meshAbsentForced);
+        meshFacts.insert(QStringLiteral("extension_supported"), meshOffered);
+        meshFacts.insert(QStringLiteral("device_api_1_2"), deviceApi12);
+        meshFacts.insert(QStringLiteral("mesh_shader_supported"), meshProbed && meshQueried.meshShader == VK_TRUE);
+        meshFacts.insert(QStringLiteral("task_shader_supported"), meshProbed && meshQueried.taskShader == VK_TRUE);
+        meshFacts.insert(QStringLiteral("multiview_mesh_shader_supported"),
+                         meshProbed && meshQueried.multiviewMeshShader == VK_TRUE);
+        meshFacts.insert(QStringLiteral("primitive_fragment_shading_rate_mesh_shader_supported"),
+                         meshProbed && meshQueried.primitiveFragmentShadingRateMeshShader == VK_TRUE);
+        meshFacts.insert(QStringLiteral("mesh_shader_queries_supported"),
+                         meshProbed && meshQueried.meshShaderQueries == VK_TRUE);
+        meshFacts.insert(QStringLiteral("extension_enabled"), meshEnable);
+        meshFacts.insert(QStringLiteral("mesh_shader_enabled"), meshEnable && mesh.meshShader == VK_TRUE);
+        meshFacts.insert(QStringLiteral("task_shader_enabled"), meshEnable && mesh.taskShader == VK_TRUE);
+        auto getDeviceProcAddr = inst->loader.get<PFN_vkGetDeviceProcAddr>(vk, "vkGetDeviceProcAddr");
+        const bool drawResolves = getDeviceProcAddr && getDeviceProcAddr(device, "vkCmdDrawMeshTasksEXT") != nullptr;
+        meshFacts.insert(QStringLiteral("draw_command_resolves"), drawResolves);
+        const bool meshAvailable = meshEnable && drawResolves;
+        if (meshEnable && !drawResolves)
+            meshWhy = QStringLiteral("the device was created with VK_EXT_mesh_shader but vkCmdDrawMeshTasksEXT does not "
+                                     "resolve on it");
+        meshFacts.insert(QStringLiteral("available"), meshAvailable);
+        meshFacts.insert(QStringLiteral("why_unavailable"), meshAvailable ? QString() : meshWhy);
+        if (meshPropsRead) {
+            const auto triple = [](const uint32_t v[3]) {
+                return QJsonArray { double(v[0]), double(v[1]), double(v[2]) };
+            };
+            QJsonObject limits;
+            limits.insert(QStringLiteral("max_mesh_output_vertices"), double(meshProps.maxMeshOutputVertices));
+            limits.insert(QStringLiteral("max_mesh_output_primitives"), double(meshProps.maxMeshOutputPrimitives));
+            limits.insert(QStringLiteral("max_mesh_output_components"), double(meshProps.maxMeshOutputComponents));
+            limits.insert(QStringLiteral("max_mesh_output_layers"), double(meshProps.maxMeshOutputLayers));
+            limits.insert(QStringLiteral("max_mesh_output_memory_size"), double(meshProps.maxMeshOutputMemorySize));
+            limits.insert(QStringLiteral("max_mesh_shared_memory_size"), double(meshProps.maxMeshSharedMemorySize));
+            limits.insert(QStringLiteral("max_mesh_work_group_invocations"),
+                          double(meshProps.maxMeshWorkGroupInvocations));
+            limits.insert(QStringLiteral("max_mesh_work_group_size"), triple(meshProps.maxMeshWorkGroupSize));
+            limits.insert(QStringLiteral("max_mesh_work_group_count"), triple(meshProps.maxMeshWorkGroupCount));
+            limits.insert(QStringLiteral("max_mesh_work_group_total_count"),
+                          double(meshProps.maxMeshWorkGroupTotalCount));
+            limits.insert(QStringLiteral("max_preferred_mesh_work_group_invocations"),
+                          double(meshProps.maxPreferredMeshWorkGroupInvocations));
+            limits.insert(QStringLiteral("max_task_work_group_invocations"),
+                          double(meshProps.maxTaskWorkGroupInvocations));
+            limits.insert(QStringLiteral("max_task_work_group_size"), triple(meshProps.maxTaskWorkGroupSize));
+            limits.insert(QStringLiteral("max_task_work_group_count"), triple(meshProps.maxTaskWorkGroupCount));
+            limits.insert(QStringLiteral("max_task_work_group_total_count"),
+                          double(meshProps.maxTaskWorkGroupTotalCount));
+            limits.insert(QStringLiteral("max_task_payload_size"), double(meshProps.maxTaskPayloadSize));
+            limits.insert(QStringLiteral("max_preferred_task_work_group_invocations"),
+                          double(meshProps.maxPreferredTaskWorkGroupInvocations));
+            limits.insert(QStringLiteral("prefers_local_invocation_vertex_output"),
+                          meshProps.prefersLocalInvocationVertexOutput == VK_TRUE);
+            limits.insert(QStringLiteral("prefers_local_invocation_primitive_output"),
+                          meshProps.prefersLocalInvocationPrimitiveOutput == VK_TRUE);
+            meshFacts.insert(QStringLiteral("limits"), limits);
+        }
+        facts.insert(QStringLiteral("mesh_shader"), meshFacts);
         QMutexLocker lock(&g_factsMutex);
         g_deviceFacts.insert(out->m_device, facts);
     }
@@ -1007,6 +1127,16 @@ void setDeviceWithoutIndependentBlend(bool without)
 bool deviceWithoutIndependentBlend()
 {
     return g_withoutIndependentBlend.loadAcquire() != 0;
+}
+
+void setDeviceWithoutMeshShader(bool without)
+{
+    g_withoutMeshShader.storeRelease(without ? 1 : 0);
+}
+
+bool deviceWithoutMeshShader()
+{
+    return g_withoutMeshShader.loadAcquire() != 0;
 }
 
 namespace {

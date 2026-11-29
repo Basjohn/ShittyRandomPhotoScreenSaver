@@ -128,10 +128,13 @@ def fact_checks(facts: Mapping[str, Any]) -> dict:
         "front_face_rule_matches_python": front_face_clockwise(facts["uploaded"], ndc_y_up=ndc_up) == rule_cw,
         "front_face_matches_decision": rule_cw == fb_up,
         "front_face_used_is_the_rule": facts.get("front_face") == facts.get("front_face_rule_on_uploaded"),
-        # z (N3.2, D15 point 5): 1 where the OpenGL-form top (+Y) lands at clip -Y after the correction.
+        # z (N3.2, D15 point 5): 1 where the OpenGL-form top (+Y) lands at clip -Y after the correction. w (N5.4,
+        # e3a84a443, conventions.cpp): 1 where the target's clip depth runs 0 to 1 (QRhi::isClipDepthZeroToOne), read
+        # here from the clip-space correction, which maps OpenGL's -1..1 depth to 0..1 there (z scaled by 0.5).
         "conventions_block_decided": [float(v) for v in facts["conventions_block"]]
         == [0.0, 1.0 if (ndc_up and not fb_up) else 0.0,
-            1.0 if float((correction @ np.array([0.0, 1.0, 0.0, 1.0]))[1]) < 0.0 else 0.0, 0.0],
+            1.0 if float((correction @ np.array([0.0, 1.0, 0.0, 1.0]))[1]) < 0.0 else 0.0,
+            1.0 if abs(float(matrix(facts["clip_space_corr"])[2, 2]) - 0.5) < 1e-6 else 0.0],
     }
 
 

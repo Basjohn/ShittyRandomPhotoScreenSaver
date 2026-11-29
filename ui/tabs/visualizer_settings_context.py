@@ -27,7 +27,6 @@ from core.settings.ui_bucket_state import (
 )
 from core.settings.visualizer_mode_registry import (
     get_default_visualizer_mode_id,
-    get_preset_key,
     get_preset_slider_attr,
 )
 from core.settings.visualizer_presets import (
@@ -385,8 +384,7 @@ class VisualizerSettingsContextMixin:
         from core.settings.visualizer_view_orbit import visualizer_view_keys
         keys = visualizer_view_keys(mode_key)
         stored = self._settings.write_visualizer_view(mode_key, {key: values[key] for key in keys})
-        logger.info("[VIS_ORBIT] Studio camera saved mode=%s preset=%s view=%s", mode_key,
-                    self._settings.get(f"widgets.spotify_visualizer.{get_preset_key(mode_key)}", None), stored)
+        logger.info("[VIS_ORBIT] Studio camera saved mode=%s view=%s", mode_key, stored)
 
     def build_visualizer_preset_payload(self, mode_key: str) -> dict[str, Any]:
         """Construct a lean curated-preset payload from current settings."""

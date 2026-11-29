@@ -61,6 +61,7 @@ def test_the_route_hands_the_item_a_programs_storage_buffers(monkeypatch):
 
     content = object.__new__(route._ModeContent)
     content.item, content._pack, content._resources, content._sizes = Item(), ("storage_probe", b""), None, None
+    content._program_mode, content._program_variant = None, None
     content._program("storage_probe", {}, None, 0)
     assert calls and calls[0].get("buffers") == buffers
 

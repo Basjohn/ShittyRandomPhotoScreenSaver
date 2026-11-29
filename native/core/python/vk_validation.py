@@ -47,14 +47,15 @@ QT_DEFECTS = {
 #: ``excused``), each only in the phases named with it.
 HARNESS_ARTEFACTS = {
     "E": "VUID-vkGetDeviceFaultInfoEXT-device-07336 from the core's VulkanDevice::faultReport "
-         "(native/core/src/vulkan_context.cpp): device_loss_check's lost and retry rounds inject the loss "
-         "(HiddenHost.inject_device_loss: Qt's queue answers its submits with VK_ERROR_DEVICE_LOST, the device stays "
-         "alive), so the fault query the core makes for a lost device runs on one the driver never lost, which the spec "
-         "forbids. Checkpoint audit 11 M1 (the lead's decision, 21 Nov). Excused only in the phases 'n36 lost' and "
-         "'n36 retry'; anywhere else (a real loss, any other harness) it is counted.",
+         "(native/core/src/vulkan_context.cpp): device_loss_check's lost, retry, mesh, window_lost and window_retry "
+         "rounds inject the loss (HiddenHost.inject_device_loss, and from ABI 50 WindowHost.inject_device_loss: Qt's "
+         "queue answers its submits with VK_ERROR_DEVICE_LOST, the device stays alive), so the fault query the core "
+         "makes for a lost device runs on one the driver never lost, which the spec forbids. Checkpoint audit 11 M1 "
+         "(the lead's decision, 21 Nov). Excused only in the phases 'n36 lost', 'n36 retry', 'n36 mesh', "
+         "'n36 window_lost' and 'n36 window_retry'; anywhere else (a real loss, any other harness) it is counted.",
 }
 #: The phases each harness artefact is excused in (exact phase names, never a substring).
-HARNESS_ARTEFACT_PHASES = {"E": ("n36 lost", "n36 retry")}
+HARNESS_ARTEFACT_PHASES = {"E": ("n36 lost", "n36 retry", "n36 mesh", "n36 window_lost", "n36 window_retry")}
 
 # Frames of the layer, the loader and the messenger callback sit on top of the caller's stack in a message entry.
 _NOT_CALLER = ("VkLayer_", "vulkan-1.dll")
