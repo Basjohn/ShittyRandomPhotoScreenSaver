@@ -142,6 +142,23 @@ runs. Order by reward:
   mode's half is itself far too much for a curve. Find and rank what every frame pays outside the mode's passes (the
   native surface and its composite, the Quick scene's whole-window render, card materials, widgets, the background
   presenter, the swapchain format, extra copies or resolves) and fix it at its owner.
+  - [x] Attribution round 1 (agent a5574405d4ba1c409, a1043ed08; evidence in its worktree
+    `performance/gpu_attribution/20261129_devcurve_4k`): the same frame is 2.76 ms busy (24.8 %) at the governor's
+    802/810 MHz P5 point and 1.17 ms (10.5 %) at P0. Split at P5: Devcurve's surface 1.43 ms, Qt Quick's own drawing
+    0.90 ms (the whole 4K window every Visualizer frame; viz off draws ~2 frames/s), 0.43 ms outside the timed command
+    buffer (0.55 ms at P0: it does not scale with clock). Toggling widgets, card material, shadows, dimming changed
+    nothing beyond noise; bare expanded is still ~1.9 ms at 405 MHz memory: full-screen 4K layers (wallpaper composite,
+    the card fill `#4c232323`, the mode's 4K RGBA8 surface cleared, written and composited) at low memory clock.
+    The stored 15 Nov Python GL baseline read 22 % at 630 MHz for Devcurve, so the governor inflates both; the cost
+    is still ours: at a light load the governor stays low and every full-screen byte counts.
+  - [ ] Round 2 (same agent; 8.6 folded in, same mechanism): (a) attribute the time outside the timed command buffer
+    (present path, waits, other passes: ETW/GPU trace with Windows' own tools); (b) every full-screen 4K layer that
+    is static or hidden between Visualizer frames: skip what the mode's output covers opaquely (exact), fold static
+    layers, drop clears a pass fully overwrites (exact); (c) the mode straight into Qt's render pass instead of
+    through the 4K RGBA8 surface (a rounding change that removes an 8-bit quantisation, the Vulkan uplift rule:
+    stills and a diff map to the operator at merge); (d) Devcurve's per-pixel work cut exactly (hoisting, provable
+    zero contributions per pixel); a 2x2 lobe skip is lossy and waits for 8.9. No mode is "too complex" for a 4090:
+    every figure is our code's.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
