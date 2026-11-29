@@ -75,13 +75,31 @@ class StudioVisualizerRoute(NativeVisualizerRoute):
 def studio_snapshot(frame: Any, presentation: Any, revision: int) -> Any:
     """``frame`` (a Studio evaluator's: a whole ``VisualizerLogicalFrame``, or a mode's frame alone) as the render
     snapshot the screensaver's route draws: a mode frame alone is carried in a logical frame of one present, current
-    instant (no bars of its own: the mode's frame holds what it draws)."""
+    instant (no bars of its own: the mode's frame holds what it draws). Extruded Bubble's drift families are carried
+    source-free (``render_descriptor``), as the screensaver's logical capture carries them
+    (``logical_frame_capture``): the CPU reference's arrays stay with the Studio's simulation. A Waveform frame built
+    for no card yet (``framed_view`` empty) is given the Studio card's own view (``resolve_framed_view``), as the
+    screensaver's capture is given its drawn card's: the record's camera, and the route's frame gate, read it."""
+    import dataclasses
+
     from widgets.spotify_visualizer.render_state import (VisualizerCommonState, VisualizerLogicalFrame,
                                                          VisualizerRenderSnapshot)
 
     logical = frame
-    if not isinstance(frame, VisualizerLogicalFrame):
-        state = getattr(frame, "mode_state", frame)
+    state = frame.mode_state if isinstance(frame, VisualizerLogicalFrame) else getattr(frame, "mode_state", frame)
+    carried = state
+    families = getattr(state, "drift_families", ())
+    if any(getattr(family, "source", ()) for family in families):
+        state = dataclasses.replace(state, drift_families=tuple(family.render_descriptor for family in families))
+    if hasattr(state, "framed_view") and not state.framed_view:
+        from rendering.quick.visualizer.framed_view import resolve_framed_view
+
+        view = resolve_framed_view(presentation)
+        if view is not None:
+            state = dataclasses.replace(state, framed_view=tuple(view))
+    if state is not carried and isinstance(frame, VisualizerLogicalFrame):
+        logical = dataclasses.replace(frame, mode_state=state)
+    if not isinstance(logical, VisualizerLogicalFrame):
         logical = VisualizerLogicalFrame(
             runtime_generation=1, engine_generation=1, activation_id=1, source_generation=1, source_activation_id=1,
             mode_id=str(state.mode_id), playing=False, logical_timestamp=0.0, source_timestamp=None, changed=True,
