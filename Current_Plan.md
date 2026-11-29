@@ -1764,6 +1764,24 @@ the feature (D3D11 is not stated).
       snapshot, 0.5)`, and read `values["uFade"]` at `sv.py:955` (0.25, where one application gives 0.5); then a hidden render at
       scene fade 0.5 against an Extruded Spectrum frame at the same fade shows Sphere's alpha squared. Settle in Python (one term,
       with the fade-in curve judged on the activation reveal) before the port, since the native route would copy it.
+  - **C++ boxes dispatch (lead, 29 Nov; Opus Medium, own worktree, ABI 50 reserved, merged after N5.5's ABI 49).**
+    Order: the Sphere double-fade suspicion above first (Python, settled before any port), then the three C++ boxes
+    below. Stop at "ready for build". Audit at merge: Opus Medium, or High for the commit box if it changes job-completion
+    threading.
+    Gate answers (handbook 3a):
+    - Runs x minutes:
+      - While writing: GPU-free tests only.
+      - After the lead's build: each box's harness round once per backend on the hidden host, a few minutes each.
+      - The fade fix: one GPU-free test plus one hidden pair of frames at a scene fade of 0.5.
+      - No L, P or T here. Those belong to the port.
+    - Later use: the rounds rerun only on a later change to the same C++.
+    - Runs that can't judge: none planned. The rounds judge by rules (a) and (b) with the shared pixel tolerance, not by
+      multisampled OpenGL hash identity.
+    - Cheapest check first: measure the commit box's lag (its proof's first row) before writing its C++. If the lag is a
+      frame or less on both routes, the box is dropped as the text allows.
+    - Debt: the depth-clear entry or the frag-depth alternative, never both. No shim for Sphere's old fade.
+    - Pre-mortem: the likeliest waste is building the commit box before measuring it, or straying into port code or
+      N5.5's files (`shockwave_grid`, the basin, the float texture).
   - [ ] C++: a depth-only clear of a scene target between passes (Sphere's silhouette mask, two a frame with Soft Shadow, one
     without it, none with the shadow off). The core's only depth clear is the target's first-run clearing draw (`mc.h:96-97`).
     Needed: a pass entry that clears a named target's depth (the far value, the whole content viewport and every sample) with colour
