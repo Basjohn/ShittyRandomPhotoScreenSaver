@@ -371,3 +371,24 @@ file on a full disk, a blocked directory names nothing, and nothing is saved aft
 - F3 (low, bounded): leaving Neon keeps its meshes and textures on the shared generic item (`native_route.py`
   `_resources_for`, about line 1369; `shockwave_grid_program.py:268-270`). That is about 4.8 MB on High for the session,
   under the slot limits. Fix: at a resources mode change, remove the previous mode's meshes and textures.
+
+## Checkpoint audit 14 (N5.3 Extruded Spectrum's port, the oriented scene card fix)
+
+Scope: the ES branch at `bf8a754d7` against main (the product path: `mode_content.cpp` `sceneAnchor` at `6adcf93e7`,
+`rendering/native/extruded_spectrum_*`, `native_route.py`'s held state beside audit 13 F3's release, the registry,
+`OwnerRig.reflect`). Opus Medium, read-only, 29 Nov. The plan's named liberties were excluded.
+
+Verdict: safe after F1, with the core built from the fix. The `sceneAnchor` composition is the exact inverse for every
+quarter turn and mirror, its determinant refusal cannot fire (the parser only takes signed permutations), every reader
+of the scene card's map now gets the oriented viewport's frame, and unturned cards are untouched. The native route is
+Vulkan only (`bootstrap.py` `native_visualizer_route_wanted`), so the registry change alters Vulkan output, not OpenGL;
+no Python renderer file changed. The merge of the held state with F3's release is sound.
+
+- F1 (low-medium, fixed): `_held_for` kept ES's wallpaper history while a mode without held state drew, so a return to
+  ES showed the old reflection at once (or crossfaded from a stale wallpaper) where Python fades in from nothing. Fix:
+  `_program` drops the held state at a program mode change.
+- F2 (low, fixed): the resources key was read before `encode` stepped the history, so a wallpaper change mid-crossfade
+  sampled the wallpaper before the previous one for one record. Fix: a held-state mode's resources are asked again after
+  the record is encoded, in the same sync.
+- F3 (gate): a core built before `6adcf93e7` loads at the same ABI and draws a turned ES (and Neon's terrain) as
+  nothing. The merge is built on main before the Vulkan offer is called done.

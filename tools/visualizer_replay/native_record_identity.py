@@ -537,6 +537,112 @@ class ExtrudedBubblePython(WaveformPython):
         return {"blocks": blocks, "uploads": streams, "values": values}
 
 
+def _es_layouts() -> dict:
+    """Every pass's block: the one program's, as the core packs it (``extruded_spectrum_shaders.native_block_layout``)."""
+    from rendering.native.extruded_spectrum_shaders import PASSES, native_block_layout
+
+    layout = native_block_layout()
+    return {name: layout for name in PASSES}
+
+
+def _es_spans(pass_name, member, size, record, logical):
+    """Mirror Faces' crossfade blend is read only while Mirror Faces shows (``if (uMirror > 0.0)``); Python's block
+    keeps the last value it set there, the native record holds 1.0 (``extruded_spectrum_values.state_values``).
+    ``uBackdropMap``'s size (``.zw``: the window's viewport the wallpaper spans) is compared; its origin (``.xy``)
+    is placement (Python's the target's origin in the window, the core's the viewport's), proved by P's pixels."""
+    if member == "uBackdropBlend" and float(record["bars_u_mirror"]) <= 0.0:
+        return []
+    if member == "uBackdropMap":
+        return [(8, 16)]
+    return None
+
+
+#: Extruded Spectrum's stream ring (``QuickExtrudedSpectrumRenderer._stream``), by the record's stream.
+_ES_RING = "Quick Extruded Spectrum"
+
+
+class ExtrudedSpectrumPython(WaveformPython):
+    """Extruded Spectrum's Python side of layer L: its real renderer drawing the frame on a real offscreen OpenGL 4.6
+    context (its scene target, mesh and wallpaper environment run as in the product; nothing is read back), with what
+    that draw used captured: the values each draw packed (``pack_block`` of ``EXTRUDED_BLOCK``), the pass named by its
+    ``uPass`` (``extruded_spectrum_shaders.PASSES``) and packed again into the core's block, the bars' stream upload,
+    the setting-decided members it drew with, and its record (the state members it drew with, its bars and drawn 1).
+
+    One named liberty in that record: while Mirror Faces is off (``uMirror`` 0) Python's ``uBackdropBlend`` keeps its
+    last value, which no shader reads then; the record holds the native 1.0 (and the block's span is not read)."""
+
+    def draw(self, frame) -> dict:
+        from OpenGL import GL as gl
+
+        from core.visualizer_engine import extruded_spectrum_native_schema as ess
+        from rendering.gl_programs.extruded_spectrum_program import EXTRUDED_BLOCK
+        from rendering.gl_programs.portable import pack_block
+        from rendering.native.extruded_spectrum_shaders import PASSES, native_block_layout
+        from rendering.native.extruded_spectrum_values import (
+            STATE_MEMBERS, _plain, block_members, member_name, member_type)
+        from rendering.quick.scene3d import stream
+        from rendering.quick.visualizer.implementations import extruded_spectrum as python_es
+
+        width, height = int(frame.viewport[2]), int(frame.viewport[3])
+        self._current(width, height)
+        gl.glViewport(0, 0, width, height)
+        gl.glClearColor(0.0, 0.0, 0.0, 0.0)
+        gl.glClear(gl.GL_COLOR_BUFFER_BIT)
+        draws: list[dict] = []
+        uploads: dict = {}
+        packer, bound = python_es.pack_block, stream.StreamRing.bound
+
+        def packing(layout, values):
+            if layout is EXTRUDED_BLOCK:
+                draws.append(dict(values))
+            return packer(layout, values)
+
+        def binding(ring, target, index, data, **kwargs):
+            if ring.label == _ES_RING:
+                uploads["bars"] = bytes(data)
+            return bound(ring, target, index, data, **kwargs)
+
+        python_es.pack_block, stream.StreamRing.bound = packing, binding
+        try:
+            self._host.render(snapshot=frame.snapshot, viewport=tuple(frame.viewport),
+                              logical_size=tuple(frame.logical_size), matrix_values=tuple(frame.matrix_values))
+        finally:
+            python_es.pack_block, stream.StreamRing.bound = packer, bound
+        if not draws:
+            return {"blocks": {}, "uploads": {}, "values": {}}
+        names = {index: name for name, index in PASSES.items()}
+        native = native_block_layout()
+        blocks: dict[str, bytes] = {}
+        for held in draws:
+            pass_index = int(held["uPass"])
+            if pass_index not in names or names[pass_index] in blocks:
+                raise RuntimeError(f"Extruded Spectrum's Python renderer drew pass {pass_index} unexpectedly "
+                                   f"({[d['uPass'] for d in draws]})")
+            blocks[names[pass_index]] = bytes(pack_block(native, held))
+        held = draws[-1]
+        values: dict = {}
+        for member, glsl_type in block_members().items():
+            if member in STATE_MEMBERS:
+                continue
+            value = held.get(member)
+            if value is None:                    # never set (the cast shadow's): the block's zero
+                base, _count = member_type(glsl_type)
+                width_ = {"vec2": 2, "vec3": 3, "vec4": 4, "mat4": 16}.get(base, 1)
+                zero = 0 if base in ("int", "uint", "bool") else 0.0
+                value = zero if width_ == 1 else (zero,) * width_
+            values[member_name(member)] = _plain(value)
+        bars = uploads.get("bars", b"")
+        mirror = float(held.get("uMirror", 0.0))
+        state = {"uBarCount": held["uBarCount"], "uHueShift": held["uHueShift"], "uMirror": mirror,
+                 "uBackdropBlend": float(held.get("uBackdropBlend", 1.0)) if mirror > 0.0 else 1.0}
+        fields: dict = {}
+        for name, kind, count in ess.MEMBER_ENTRIES:
+            member = next(m for m in STATE_MEMBERS if member_name(m) == name)
+            fields[name] = ess._numbers(name, kind, count, state[member])
+        fields.update({"bars": bars, "bars_floats": len(bars) // 4, "bar_instances": int(held["uBarCount"]), "drawn": 1})
+        record = ess.LAYOUT.pack(ess.SCHEMA_ID, fields)
+        return {"blocks": blocks, "uploads": uploads, "values": values, "record": record}
+
 
 #: Neon Lake's passes with a block, by the Python program they draw (``shockwave_grid_shaders.PASSES``) and the shafts'
 #: two gathers (``LightShafts.apply``; its downsample binds none).
@@ -645,8 +751,13 @@ def neon_coverage_script(clip_frames, mode: str, settings: dict) -> list:
              "tier": ("present", {"scene3d_detail": "Balanced"}),
              "stroke": ("present", {"shockwave_grid_terrain": _neon_stroke(terrain)}),
              "reflection": ("present", {"shockwave_grid_water_reflection": 0.0})}
-    pending = sorted(NEON_COVERAGE_AT.items(), key=lambda item: item[1])
-    script = parity.parity_script(clip_frames, mode)
+    return _with_edits(parity.parity_script(clip_frames, mode), NEON_COVERAGE_AT, edits)
+
+
+def _with_edits(script: list, at: dict, edits: dict) -> list:
+    """``script`` with each of ``edits`` (name -> step) inserted before the first input at or past its time in ``at``
+    (name -> seconds from the take's first input). Refused when the take ends before an edit's time."""
+    pending = sorted(at.items(), key=lambda item: item[1])
     start = next(value for kind, value in script if kind == "input").timestamp_us
     out: list = []
     for kind, value in script:
@@ -655,14 +766,8 @@ def neon_coverage_script(clip_frames, mode: str, settings: dict) -> list:
                 out.append(edits[pending.pop(0)[0]])
         out.append((kind, value))
     if pending:
-        raise ValueError(f"the take is too short for the coverage edits at {[at for _n, at in pending]} s")
+        raise ValueError(f"the take is too short for the coverage edits at {[t for _n, t in pending]} s")
     return out
-
-
-#: Runs of a mode that change its script, not its Settings (a run name of their own, never ``parity_script``: it is
-#: hashed into every P reference's key): run key -> (clip frames, mode, settings) -> script. Their Settings are the
-#: base run's (variant a).
-SCRIPTED_RUNS: dict[str, dict[str, Callable[..., list]]] = {"shockwave_grid": {":coverage": neon_coverage_script}}
 
 
 def _neon_setting(kind: str, value):
@@ -845,9 +950,24 @@ MODES: dict[str, LMode] = {
         positional={"u_target_px": "the core's target pixels: the pass's placement in its target (layer P)"},
         streams={stream: (f"{stream}_floats", (), "") for stream in _EB_INSTANCES.values()},
         ulp_field="backdrop_u_time", python=lambda d: ExtrudedBubblePython(d)),
+    # The bars' passes of the one program (``extruded_spectrum_program``: one bar pass by the fill, the reflection,
+    # the ghost), each its pack's ``uPass``. The box mesh, the wallpaper textures, the scene target and the composite
+    # are the core's own (layer P's pixels). Its Python side draws for real (``ExtrudedSpectrumPython``).
+    "extruded_spectrum": LMode(
+        "extruded_spectrum", (),
+        {"Extruded Spectrum pass blocks (pack_block of EXTRUDED_BLOCK, by uPass)": (
+            "bars_opaque", "bars_translucent", "reflection", "ghost")}, _es_layouts, read_spans=_es_spans,
+        # The core's placement members, and the wallpaper map's setting (its origin is Python's target origin in the
+        # window, the core's the viewport its window map reads from): placement, proved by P's pixels. The map's
+        # block member is compared by its size (``_es_spans``: the window's viewport; the card's was the defect).
+        positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW, "u_window_from_target_x": _WINDOW,
+                    "u_window_from_target_y": _WINDOW, "bars_u_backdrop_map": _WINDOW},
+        streams={"bars": ("bars_floats", (), "")}, ulp_field="bars_u_hue_shift",
+        drawn=lambda record: int(record["drawn"]) > 0,
+        python=lambda d: ExtrudedSpectrumPython(d)),
     # Every pass with a block (the sky's three, the basin's five, the skyline, the shafts' two gathers), named by the
     # flips each draw sets. Its scene target, shafts downsample, bloom and composite are the core's own steps (layer
-    # P's pixels). Its Python side draws for real (``NeonLakePython``); the route draws it for the run only.
+    # P's pixels). Its Python side draws for real (``NeonLakePython``).
     "shockwave_grid": LMode(
         "shockwave_grid", (),
         {"Neon Lake draws (QuickShockwaveGridRenderer._draw, named by their flips) and the shafts' gathers":
@@ -866,6 +986,78 @@ MODES: dict[str, LMode] = {
         read_spans=_neon_spans, streams={"events": ("events_floats", (), "")}, ulp_field="basin_u_time",
         drawn=lambda record: int(record["drawn"]) > 0,
         python=lambda d: NeonLakePython(d), f32_settings=_neon_f32_settings),
+}
+
+
+# ------------------------------------------------------------------------------------------- scripted runs
+
+#: When a scripted wallpaper change lands, in seconds from the take's first input: after the parity script's pause
+#: (1.5-2.5 s), park (3-3.5 s) and the first photograph's fade-in (2 s from its arrival), before the shipped 5.5 s
+#: slice's mode switch (4.19 s).
+WALLPAPER_AT = 3.6
+
+
+def with_wallpaper_change(script: list, mode: str, at_s: float | None = None) -> list:
+    """``script`` with the wallpaper changed to the rig's second photograph (``OwnerRig.reflect(2)``) before the first
+    input at or after ``at_s`` seconds (``WALLPAPER_AT`` when None: read here, not bound as a default, so the scripted
+    run's digest names it): Mirror Faces crossfades from the first. Refused for a mode that reflects no photograph, and
+    for a change that would land at or after the mode switch (nothing of the mode shows it)."""
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    at_s = WALLPAPER_AT if at_s is None else float(at_s)
+    if mode not in gate.REFLECTING_MODES:
+        raise ValueError(f"{mode} reflects no photograph: a wallpaper change shows nothing")
+    switch = next(i for i, (kind, _v) in enumerate(script) if kind == "mode")
+    inputs = [(i, value) for i, (kind, value) in enumerate(script) if kind == "input"]
+    t0 = inputs[0][1].timestamp_us
+    at = next((i for i, value in inputs if (value.timestamp_us - t0) / 1e6 >= at_s), None)
+    if at is None or at >= switch:
+        raise ValueError(f"a wallpaper change at {at_s:g} s lands at or after the mode switch: nothing shows it")
+    return script[:at] + [("reflect", 2)] + script[at:]
+
+
+def wallpaper_script(clip_frames, mode: str, settings: dict) -> list:
+    """The parity script with one wallpaper change (``with_wallpaper_change``)."""
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    return with_wallpaper_change(parity.parity_script(clip_frames, mode), mode)
+
+
+#: Extruded Spectrum's coverage run's live edits, by seconds into the take (on the parity script's own inputs, Mirror
+#: Faces on from its first input): a wallpaper change (Mirror Faces crossfades), translucent bars (fill alpha 0.5:
+#: ``bars_translucent``), edges only (fill alpha 0), nothing showing (no fill, no border: nothing drawn), the bars back,
+#: then the turn and tilt at one extreme and the other.
+ES_COVERAGE_AT = {"wallpaper": 4.0, "translucent": 8.0, "edges": 11.0, "nothing": 14.0, "back": 16.0,
+                  "extreme": 18.0, "other_extreme": 22.0}
+
+
+def es_coverage_script(clip_frames, mode: str, settings: dict) -> list:
+    """The parity script (unchanged: it is in every P reference's key) with Extruded Spectrum's coverage edits
+    (``ES_COVERAGE_AT``), each a live Settings edit of the presentation (``present``) or the rig's second photograph
+    (``reflect``). The fill keeps the run's own colour (the rig's Settings with ``settings`` over it), its alpha moved."""
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    rig = gate.OwnerRig(mode, worker=False, settings=settings)
+    kwargs = gate.activation_inputs(rig.widgets, mode)["presentation_kwargs"]
+    fill = [int(v) for v in kwargs["bar_fill_color"]][:3]
+    border = float(kwargs.get("bar_border_opacity", 1.0))
+    edits = {"wallpaper": ("reflect", 2),
+             "translucent": ("present", {"bar_fill_color": [*fill, 128]}),
+             "edges": ("present", {"bar_fill_color": [*fill, 0]}),
+             "nothing": ("present", {"bar_border_opacity": 0.0}),
+             "back": ("present", {"bar_fill_color": [*fill, 255], "bar_border_opacity": border}),
+             "extreme": ("present", {"extruded_spectrum_turn": -1.0, "extruded_spectrum_tilt": 1.0}),
+             "other_extreme": ("present", {"extruded_spectrum_turn": 1.0, "extruded_spectrum_tilt": 0.0})}
+    return _with_edits(parity.parity_script(clip_frames, mode), ES_COVERAGE_AT, edits)
+
+
+#: Runs of a mode that change its script, not its Settings (a run name of their own, never ``parity_script``: it is
+#: hashed into every P reference's key): run key -> (clip frames, mode, settings) -> script. Their Settings are the
+#: base run's (variant a).
+SCRIPTED_RUNS: dict[str, dict[str, Callable[..., list]]] = {
+    "shockwave_grid": {":coverage": neon_coverage_script},
+    "extruded_spectrum": {":wallpaper": wallpaper_script, ":coverage": es_coverage_script},
 }
 
 
@@ -1655,7 +1847,7 @@ def _harness_drawing() -> list[tuple[str, str]]:
     with what it names in this module (``_module_closure``): part of what draws the reference, unlike the judge
     (``Comparator``, ``PythonReference``), whose change keeps it."""
     pieces = [IdentityMirror._python, IdentityMirror._reference_record, RecordingPython, _NullGL, _NullQuery,
-              WaveformPython, ExtrudedBubblePython, NeonLakePython, _neon_native_layout, _neon_setting,
+              WaveformPython, ExtrudedBubblePython, NeonLakePython, _neon_native_layout, _neon_setting, ExtrudedSpectrumPython,
               _NullSceneTarget, _RecordingStreamRing, _oscilloscope_stand_ins]
     return _module_closure(pieces)
 
@@ -1709,6 +1901,11 @@ def _open_cache(cache: str, mode: str, clip: Any, settings: dict, seconds: float
     if scripted is not None:
         # A scripted run's edits are its inputs too: the script's code and data (``_module_closure``).
         made_of["script"] = rs.digest(*(part for pair in _module_closure([scripted]) for part in pair))
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    reflect = gate.rig_reflect_source(mode)
+    if reflect is not None:
+        made_of["rig_reflect"] = rs.digest(reflect)
     document, stale = None, None
     if file.is_file():
         document = rs.load(file)
@@ -2630,7 +2827,8 @@ def main(argv=None) -> int:
     parser.add_argument("--run", default=None,
                         help="one run of the mode's widened set instead of --variant: its key suffix in "
                              "tools/conventions_identity.mode_runs(mode, offers=True), e.g. ':osc_display=0', or a "
-                             "scripted run of SCRIPTED_RUNS (live edits on the base Settings), e.g. ':coverage'")
+                             "scripted run of SCRIPTED_RUNS (live edits on the base Settings), e.g. "
+                             "':coverage' (shockwave_grid) or ':wallpaper' (extruded_spectrum)")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--module-dir", type=Path, default=Path("release/native_module"))
     parser.add_argument("--no-blocks", action="store_true", help="skip the block level (no native module needed)")

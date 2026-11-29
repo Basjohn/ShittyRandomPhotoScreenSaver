@@ -207,6 +207,24 @@ bool sceneAnchor(const ModeProgram &program, const ModeCard &card, const QSize &
         const double w[6] = { 1.0, 0.0, card.sceneOriented[0], 0.0, -1.0, card.sceneOriented[1] + double(size.height()) };
         for (int i = 0; i < 6; ++i)
             sceneCard->windowFromTarget[i] = w[i];
+        // N5.3: the scene card's "window" is now the oriented viewport, so its item map is too: the card's item_from_window
+        // (the window's pixel to the oriented item) after the inverse of scene_from_window (the oriented viewport's pixel
+        // back to the window's; a signed permutation with whole offsets, exact). The passes' uMatrix (itemClipMatrix) and
+        // item_from_frag read it; with the window's map left here a vertex stage's item landed off the scene target (a
+        // turned Extruded Spectrum and Neon Lake drew nothing of their geometry).
+        const double *s = card.sceneFromWindow;
+        const double det = s[0] * s[4] - s[1] * s[3];
+        if (det == 0.0)
+            return false;
+        double back[6] = { s[4] / det, -s[1] / det, 0.0, -s[3] / det, s[0] / det, 0.0 };
+        back[2] = -(back[0] * s[2] + back[1] * s[5]);
+        back[5] = -(back[3] * s[2] + back[4] * s[5]);
+        for (int row = 0; row < 2; ++row) {
+            const double *m = card.itemFromWindow + 3 * row;
+            sceneCard->itemFromWindow[3 * row] = m[0] * back[0] + m[1] * back[3];
+            sceneCard->itemFromWindow[3 * row + 1] = m[0] * back[1] + m[1] * back[4];
+            sceneCard->itemFromWindow[3 * row + 2] = m[0] * back[2] + m[1] * back[5] + m[2];
+        }
         sceneCard->quarters = 0;
         sceneCard->itemSize[0] = card.orientedSize[0];
         sceneCard->itemSize[1] = card.orientedSize[1];

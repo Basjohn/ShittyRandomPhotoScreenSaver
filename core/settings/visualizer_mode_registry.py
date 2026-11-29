@@ -381,6 +381,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         backdrop_setting="extruded_spectrum_face_mirror",
         geometry_kind="freeform_3d",
         layout_profile="3d:extruded_spectrum",
+        # N5.3: the native core draws it on Vulkan as generic mode content with its box mesh, Mirror Faces' wallpaper
+        # textures and its reach past the card (rendering.quick.visualizer.native_route; Current_Plan.md N5.3).
+        renderer_backends=("opengl", "vulkan"),
     ),
     # A framed neon basin with an internal 3D view. Framed 3D uses the exact
     # shared planar/card CUSTOM geometry as framed 2D modes; only frameless 3D

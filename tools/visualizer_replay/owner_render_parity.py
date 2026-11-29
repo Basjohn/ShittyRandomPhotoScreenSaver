@@ -194,15 +194,21 @@ def reference_suffix(mode: str, suffix: str) -> str:
 @contextlib.contextmanager
 def native_single_sampled(mode: str):
     """The native program variant single-sampled for the block where the mode's program reads its tier's samples on the
-    native side (Neon Lake: ``shockwave_grid_program.single_sampled``); entered around the native run alone, so no
+    native side (Neon Lake's and Extruded Spectrum's ``single_sampled``); entered around the native run alone, so no
     Python reference's key or drawing changes."""
-    if mode != "shockwave_grid":
+    import importlib
+
+    owner = _NATIVE_SAMPLES.get(mode)
+    if owner is None:
         yield
         return
-    from rendering.native import shockwave_grid_program
-
-    with shockwave_grid_program.single_sampled():
+    with importlib.import_module(owner).single_sampled():
         yield
+
+
+#: The native program modules whose variant reads the tier's samples (each with its ``single_sampled``).
+_NATIVE_SAMPLES = {"shockwave_grid": "rendering.native.shockwave_grid_program",
+                   "extruded_spectrum": "rendering.native.extruded_spectrum_program"}
 
 
 @contextlib.contextmanager

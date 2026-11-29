@@ -23,19 +23,23 @@ SECONDS = 5.5
 #: Waveform Ribbon's declaration leaves at least 31 delivered settings unclassified and 63 of a half's 168 frames undrawn
 #: (Current_Plan, "Milestone reds of 29 Nov", side defect). Every other declared mode is parametrized from ``MODES``.
 UNPROVEN_HERE = frozenset({"waveform_ribbon"})
-#: A mode whose passes split across the rig's two Settings variants runs both (Neon Lake: the sky, sun and rays in
-#: ``a``; the marks in ``b``); its declared passes are judged over their union.
-VARIANTS = {"shockwave_grid": ("a", "b")}
+#: A mode whose passes split across runs runs each (variant, run key); its declared passes are judged over their union.
+#: Neon Lake's split across the rig's two Settings variants (the sky, sun and rays in ``a``; the marks in ``b``).
+#: Extruded Spectrum's two bar passes are each other's alternative (an opaque fill or not:
+#: ``extruded_spectrum_program.pass_names``): its coverage run (``:coverage``, its edits moved into the shipped clip,
+#: ``SHORT_ES_COVERAGE_AT``) draws both, the translucent one once its fill alpha is below 1.
+VARIANTS = {"shockwave_grid": (("a", None), ("b", None)), "extruded_spectrum": (("a", ":coverage"),)}
 AT = 100
 
 needs_module = pytest.mark.skipif(
     not BUILT, reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd")
 
 
-def _run(mode: str, controls=(), variant: str = "a"):
+def _run(mode: str, controls=(), variant: str = "a", run_key: str | None = None):
     from tools.visualizer_replay import native_record_identity as layer_l
 
-    return layer_l.run(mode, seconds=SECONDS, module_dir=MODULE_DIR, controls=tuple(controls), variant=variant)
+    return layer_l.run(mode, seconds=SECONDS, module_dir=MODULE_DIR, controls=tuple(controls), variant=variant,
+                       run_key=run_key)
 
 
 def test_every_native_mode_is_declared():
@@ -57,10 +61,13 @@ def _pass_names(declaration) -> set:
 
 @needs_module
 @pytest.mark.parametrize("mode", sorted(set(MODES) - UNPROVEN_HERE))
-def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode):
+def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    monkeypatch.setattr(layer_l, "ES_COVERAGE_AT", SHORT_ES_COVERAGE_AT)
     passes, streams = set(), set()
-    for variant in VARIANTS.get(mode, ("a",)):
-        report = _run(mode, variant=variant)
+    for variant, run_key in VARIANTS.get(mode, (("a", None),)):
+        report = _run(mode, variant=variant, run_key=run_key)
         halves = report["halves"]
         for name in ("first", "second"):
             assert halves[name]["expected"] > 0
@@ -160,6 +167,196 @@ def test_extruded_bubble_catches_a_one_ulp_record_change_and_a_dropped_frame_at_
     assert first["level"] == "record" and first["native"] != first["python"]
     if kind == "ulp":
         assert first["field"] == MODES[mode].ulp_field
+
+
+# --------------------------------------------------------- Mirror Faces' wallpaper (the parity script's photograph)
+
+def test_a_wallpaper_change_is_a_reflect_step_of_the_rigs_second_photograph_while_the_mode_shows():
+    # The change goes where the take reaches its time, along the rig's own path (``OwnerRig.reflect``); the script's
+    # first photograph (the parity script's) is kept, and the scripted run is that script. Controls: a mode that
+    # reflects no photograph, a change at or past the mode switch and one past the take's end are refused.
+    import tools.expanded_visualizer_evidence as evidence
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    WALLPAPER_AT = layer_l.WALLPAPER_AT
+    frames = evidence.shipped_clip(SECONDS).frames
+    scripted = layer_l.SCRIPTED_RUNS["extruded_spectrum"][":wallpaper"]
+    assert scripted(frames, "extruded_spectrum", {}) == layer_l.with_wallpaper_change(
+        parity.parity_script(frames, "extruded_spectrum"), "extruded_spectrum", WALLPAPER_AT)
+    script = parity.parity_script(frames, "extruded_spectrum")
+    changed = layer_l.with_wallpaper_change(script, "extruded_spectrum", WALLPAPER_AT)
+    steps = [(i, value) for i, (kind, value) in enumerate(changed) if kind == "reflect"]
+    assert [value for _i, value in steps] == [True, 2]
+    at = steps[1][0]
+    inputs = [value for kind, value in changed if kind == "input"]
+    following = changed[at + 1][1]
+    assert changed[at + 1][0] == "input"
+    assert (following.timestamp_us - inputs[0].timestamp_us) / 1e6 >= WALLPAPER_AT
+    earlier = [value for kind, value in changed[:at] if kind == "input"]
+    assert earlier and (earlier[-1].timestamp_us - inputs[0].timestamp_us) / 1e6 < WALLPAPER_AT
+    assert at < next(i for i, (kind, _v) in enumerate(changed) if kind == "mode")
+    assert [step for step in changed if step != ("reflect", 2)] == script
+    with pytest.raises(ValueError, match="reflects no photograph"):
+        layer_l.with_wallpaper_change(parity.parity_script(frames, "bubble"), "bubble", WALLPAPER_AT)
+    with pytest.raises(ValueError, match="mode switch"):
+        layer_l.with_wallpaper_change(script, "extruded_spectrum", SECONDS - 0.1)
+    with pytest.raises(ValueError, match="mode switch"):
+        layer_l.with_wallpaper_change(script, "extruded_spectrum", 60.0)
+
+
+def test_a_scripted_runs_cached_reference_is_made_of_its_script(tmp_path, monkeypatch):
+    # A change of the scripted run's script (here when the change lands) is a different cached entry, not a warm one.
+    # Control: a run of the parity script keeps its inputs as they were (no script among them).
+    import tools.expanded_visualizer_evidence as evidence
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    clip = evidence.shipped_clip(SECONDS)
+
+    def made_of(run: str) -> dict:
+        return layer_l._open_cache("cold", "extruded_spectrum", clip, {}, SECONDS, 0, run, "display",
+                                   tmp_path)["made_of"]
+
+    first = made_of(":wallpaper")
+    assert "script" in first and "script" not in made_of("")
+    monkeypatch.setattr(layer_l, "WALLPAPER_AT", layer_l.WALLPAPER_AT + 0.1)
+    assert made_of(":wallpaper")["script"] != first["script"]
+
+
+def test_the_rigs_second_photograph_is_another_picture_of_its_own_identity(monkeypatch):
+    # Control: photograph 1 is the rig's own picture, unchanged (the stored references were drawn from it).
+    from types import SimpleNamespace
+
+    import widgets.spotify_visualizer.config_applier as applier
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    images = []
+
+    class Scene:
+        def set_presentation_image(self, image):
+            images.append(image)
+
+    state = SimpleNamespace(_backdrop=object())
+    owner = SimpleNamespace(controller=SimpleNamespace(mode_id="extruded_spectrum", presentation_state=state),
+                            presentation_runtime=SimpleNamespace(scene_controller=Scene()))
+    rig = SimpleNamespace(owner=owner)
+    monkeypatch.setattr(applier, "apply_presentation_vis_mode_kwargs", lambda *_a, **_k: None)
+    for photo in (1, 2, 3):
+        gate.OwnerRig.reflect(rig, photo)
+    with pytest.raises(ValueError):
+        gate.OwnerRig.reflect(rig, 0)
+    first, second, third = images
+    assert first.identity == "owner-rig-photo" and first.rgba8[:8] == bytes((0, 0, 0, 255, 4, 0, 1, 255))
+    assert len({first.identity, second.identity, third.identity}) == 3
+    assert len({first.rgba8, second.rgba8, third.rgba8}) == 3
+    assert {len(image.rgba8) for image in images} == {64 * 40 * 4}
+
+
+def test_extruded_spectrums_wallpaper_map_is_compared_by_its_size():
+    # The map's size (.zw, bytes 8..16: the window's viewport) is in L; its origin (.xy) is placement. Control: the
+    # card's viewport (the face-colour defect) differs inside the read span, an origin-only difference outside it.
+    import struct
+
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    declaration = layer_l.MODES["extruded_spectrum"]
+    assert "uBackdropMap" not in declaration.positional and "bars_u_backdrop_map" in declaration.positional
+    spans = declaration.read_spans("bars_opaque", "uBackdropMap", 16, {"bars_u_mirror": 1.0}, None)
+    assert spans == [(8, 16)]
+    window = struct.pack("<4f", 0.0, 0.0, 2560.0, 1440.0)
+    card = struct.pack("<4f", 0.0, 0.0, 640.0, 360.0)
+    moved = struct.pack("<4f", 40.0, 12.0, 2560.0, 1440.0)
+
+    def differs(a, b):
+        return any(a[lo:hi] != b[lo:hi] for lo, hi in spans)
+
+    assert differs(window, card) and not differs(window, moved)
+
+
+def _reflected_strength(monkeypatch, mode: str, state) -> dict:
+    from types import SimpleNamespace
+
+    import widgets.spotify_visualizer.config_applier as applier
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    written: dict = {}
+
+    class Scene:
+        def set_presentation_image(self, image):
+            pass
+
+    owner = SimpleNamespace(controller=SimpleNamespace(mode_id=mode, presentation_state=state),
+                            presentation_runtime=SimpleNamespace(scene_controller=Scene()))
+    monkeypatch.setattr(applier, "apply_presentation_vis_mode_kwargs", lambda _s, kwargs: written.update(kwargs))
+    gate.OwnerRig.reflect(SimpleNamespace(owner=owner), 1)
+    return written
+
+
+def test_the_rig_reflects_at_the_runs_own_mirror_strength(monkeypatch):
+    # A run's Settings that give the mirror a strength keep it (the colour still's swept Reflection, the rig's
+    # non-default 0.37); the rig's 0.6 is only for a mirror its Settings leave off. 3D Detail is High either way.
+    from types import SimpleNamespace
+
+    for mode, setting in (("extruded_spectrum", "extruded_spectrum_face_mirror"), ("sphere", "sphere_mirror")):
+        state = SimpleNamespace(_backdrop=object(), **{f"_{setting}": 0.37})
+        assert _reflected_strength(monkeypatch, mode, state) == {setting: 0.37, "scene3d_detail": "High"}
+
+
+def test_control_a_mirror_left_off_reflects_at_the_rigs_strength_and_reflecting_caches_key_on_it(monkeypatch):
+    # Off (0, its default) or unset, the rig turns the mirror on at 0.6, as before. A reflecting mode's stored
+    # references (P's folder, L's entry) are keyed on how the rig reflects; any other mode's are not.
+    import types
+    from types import SimpleNamespace
+
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import python_references as refs
+
+    off = SimpleNamespace(_backdrop=object(), _extruded_spectrum_face_mirror=0.0)
+    assert _reflected_strength(monkeypatch, "extruded_spectrum", off)["extruded_spectrum_face_mirror"] == 0.6
+    unset = SimpleNamespace(_backdrop=object())
+    assert _reflected_strength(monkeypatch, "sphere", unset)["sphere_mirror"] == 0.6
+    frames = [types.SimpleNamespace(timestamp_us=0)]
+    assert "rig_reflect" in refs.reference_key("extruded_spectrum", "", {}, "take", frames, "display", 1.0)[1]
+    assert "rig_reflect" not in refs.reference_key("bubble", "", {}, "take", frames, "display", 1.0)[1]
+    clip = types.SimpleNamespace(name="take", frames=[])
+    common = dict(clip=clip, settings={}, seconds=30.0, switch_input=1, run="", placement="display",
+                  cache_dir=Path("_none_"))
+    monkeypatch.setattr(refs, "clip_digest", lambda frames: "clip")
+    assert "rig_reflect" in layer_l._open_cache("auto", "extruded_spectrum", **common)["made_of"]
+    assert "rig_reflect" not in layer_l._open_cache("auto", "shockwave_grid", **common)["made_of"]
+
+
+@needs_module
+def test_extruded_spectrum_crossfades_its_mirror_faces_at_a_wallpaper_change_identically(qt_app, monkeypatch):
+    # The route's records while Mirror Faces crossfades: a blend strictly between 0 and 1 (the previous wallpaper
+    # still showing), every frame identical to the Python renderer's. Control: the same slice without the change
+    # never crossfades (the first photograph fades in with blend 1).
+    from core.visualizer_engine import extruded_spectrum_native_schema as ess
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    real = ess.encode_held
+
+    def crossfading(**change) -> tuple[dict, list]:
+        blends: list = []
+
+        def spied(snapshot, reflection):
+            payload = real(snapshot, reflection)
+            if reflection is not None:            # the route's held record (``encode_drawn`` holds no history)
+                decoded = ess.decode(payload)
+                blends.append((float(decoded["bars_u_mirror"]), float(decoded["bars_u_backdrop_blend"])))
+            return payload
+
+        monkeypatch.setattr(ess, "encode_held", spied)
+        report = layer_l.run("extruded_spectrum", seconds=SECONDS, module_dir=MODULE_DIR, **change)
+        assert any(mirror > 0.0 for mirror, _blend in blends), "Mirror Faces never showed"
+        return report, [i for i, (mirror, blend) in enumerate(blends) if mirror > 0.0 and 0.0 < blend < 1.0]
+
+    report, fading = crossfading(run_key=":wallpaper")
+    assert report["identical"], report["mismatches"][:3]
+    assert report["run"] == ":wallpaper"
+    assert len(fading) > 10 and fading == list(range(fading[0], fading[-1] + 1)), fading[:20]
+    control, none = crossfading()
+    assert control["identical"] and none == []
 
 
 # ------------------------------------------------------------------- the cached Python reference (run(cache=...))
@@ -361,6 +558,69 @@ def test_control_a_run_name_no_script_declares_is_refused_and_the_coverage_run_k
         layer_l.NEON_COVERAGE_AT.update(original)
     assert base["key"] != coverage["key"] and "script" not in base["made_of"]
     assert coverage["made_of"]["script"] != moved["made_of"]["script"]
+
+
+#: Extruded Spectrum's coverage edits moved into the shipped clip's 5.5 s (before the 4.2 s switch).
+SHORT_ES_COVERAGE_AT = {"wallpaper": 3.6, "translucent": 3.68, "edges": 3.76, "nothing": 3.84, "back": 3.92,
+                        "extreme": 4.0, "other_extreme": 4.08}
+
+
+def test_extruded_spectrums_coverage_run_is_a_named_script_on_the_parity_scripts_inputs(coverage_clip, monkeypatch):
+    # ``:coverage``: the parity script's inputs (Mirror Faces on from the first) with, in order, a wallpaper change,
+    # translucent bars (the run's fill at alpha 128), edges only (alpha 0), nothing showing (no border either), the
+    # bars back as the Settings give them, then the turn and tilt at one extreme and the other.
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    monkeypatch.setattr(layer_l, "ES_COVERAGE_AT", SHORT_ES_COVERAGE_AT)
+    mode = "extruded_spectrum"
+    settings = parity.section_settings(mode, "a")
+    script = layer_l.SCRIPTED_RUNS[mode][":coverage"](coverage_clip.frames, mode, settings)
+    base = parity.parity_script(coverage_clip.frames, mode)
+    assert [v for k, v in script if k == "input"] == [v for k, v in base if k == "input"]
+    assert _edits(script)[:len(_edits(base))] == _edits(base) and ("reflect", True) in base
+    added = _edits(script)[len(_edits(base)):]
+    kwargs = gate.activation_inputs(gate.OwnerRig(mode, worker=False, settings=settings).widgets,
+                                    mode)["presentation_kwargs"]
+    fill = [int(v) for v in kwargs["bar_fill_color"]][:3]
+    assert added == [("reflect", 2),
+                     ("present", {"bar_fill_color": [*fill, 128]}),
+                     ("present", {"bar_fill_color": [*fill, 0]}),
+                     ("present", {"bar_border_opacity": 0.0}),
+                     ("present", {"bar_fill_color": [*fill, 255],
+                                  "bar_border_opacity": float(kwargs["bar_border_opacity"])}),
+                     ("present", {"extruded_spectrum_turn": -1.0, "extruded_spectrum_tilt": 1.0}),
+                     ("present", {"extruded_spectrum_turn": 1.0, "extruded_spectrum_tilt": 0.0})]
+    start = next(v for k, v in script if k == "input").timestamp_us
+    positions = [i for i, (kind, _v) in enumerate(script) if kind in ("orbit", "present", "reflect")]
+    for at, index in zip(sorted(SHORT_ES_COVERAGE_AT.values()), positions[len(_edits(base)):]):
+        after = [(v.timestamp_us - start) / 1e6 for k, v in script[index:] if k == "input"]
+        before = [(v.timestamp_us - start) / 1e6 for k, v in script[:index] if k == "input"]
+        assert after[0] >= at > before[-1]
+
+
+def test_control_an_es_coverage_edit_past_the_take_is_refused_and_moving_one_rekeys_its_cache(coverage_clip,
+                                                                                               monkeypatch):
+    # An edit the take never reaches is refused, not dropped; moving one changes the coverage run's script digest
+    # (its own cache entry), as Neon's does.
+    import types
+
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import python_references
+
+    mode = "extruded_spectrum"
+    monkeypatch.setattr(layer_l, "ES_COVERAGE_AT", {**SHORT_ES_COVERAGE_AT, "other_extreme": 60.0})
+    with pytest.raises(ValueError, match="too short"):
+        layer_l.SCRIPTED_RUNS[mode][":coverage"](coverage_clip.frames, mode, parity.section_settings(mode, "a"))
+    clip = types.SimpleNamespace(name="take", frames=[])
+    common = dict(clip=clip, settings={}, seconds=30.0, switch_input=1, run=":coverage", placement="display",
+                  cache_dir=Path("_none_"))
+    monkeypatch.setattr(python_references, "clip_digest", lambda frames: "clip")
+    moved = layer_l._open_cache("auto", mode, **common)["made_of"]["script"]
+    monkeypatch.setattr(layer_l, "ES_COVERAGE_AT", dict(SHORT_ES_COVERAGE_AT))
+    assert layer_l._open_cache("auto", mode, **common)["made_of"]["script"] != moved
 
 
 def test_a_present_step_reaches_the_frames_the_owner_publishes(coverage_clip):

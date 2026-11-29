@@ -284,6 +284,11 @@ def reference_key(mode: str, suffix: str, settings: dict, clip_name: str, clip_f
     made_of = {"format": FORMAT, "mode": mode, "run": suffix, "settings": settings, "clip": clip_name,
                "clip_digest": clip_digest(clip_frames), "placement": placement, "dpr": float(dpr),
                "shared_sources": shared_source_hash()}
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    reflect = gate.rig_reflect_source(mode)
+    if reflect is not None:                         # a reflecting mode: how the rig reflects (checked at ``load``)
+        made_of["rig_reflect"] = hashlib.sha256(reflect.encode()).hexdigest()
     inputs = {name: made_of[name] for name in _RUN_INPUTS}
     text = json.dumps(inputs, sort_keys=True, default=str)
     return f"{mode}_{hashlib.sha256(text.encode()).hexdigest()[:24]}", made_of

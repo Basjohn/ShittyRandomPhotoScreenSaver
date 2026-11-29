@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` (the isolation, the skyline bias, P lean set; stopped at 221k), then Opus Medium `a55abbd1aacd261d0` (b's two items named, T and C passed). Merged 29 Nov `c06a2ff2c`, audit 13 safe, all four Neon worktrees retired. ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` fixed the face colour (`98f0e6d8c`, idle); resumed 29 Nov after Neon's merge: coverage, P, T, C, route, side defects. N3.6 pipeline-cache defect merged 29 Nov (`4de1f1e45`, R-268), `af6b596a17f014631` retired. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` (the isolation, the skyline bias, P lean set; stopped at 221k), then Opus Medium `a55abbd1aacd261d0` (b's two items named, T and C passed). Merged 29 Nov `c06a2ff2c`, audit 13 safe, all four Neon worktrees retired. ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` (face colour, coverage, P, the R-269 core fix); audit 14 safe after F1 (fixed); lead's T and C passed; merged 29 Nov, worktree retired. Live: Opus High on the orbit-save root fix (own worktree). Next: Sphere. N3.6 pipeline-cache defect merged 29 Nov (`4de1f1e45`, R-268), `af6b596a17f014631` retired. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -1697,6 +1697,11 @@ the feature (D3D11 is not stated).
           No fix in this stretch. Moving work to COMPUTE does not take it off the frame path while it holds the GIL.
           Next: shrink the prepare (or yield the GIL inside it), and split the commit's store write from its handlers
           with a per-call timing run. This applies to every framed-camera mode, not only Neon.
+        - Operator (29 Nov): fix it at the root for every orbiting mode, future ones included; neither of the two ideas above
+          "sounds ideal", so assess the truly best method. Dispatched to Opus High (own worktree): the save's work in
+          proportion to the few floats it changes (a narrow view write and a narrow change notice, disk persistence off
+          the frame), measured per call before and after, a registry-wide test of every orbit-admitted mode, then the
+          lead's live T with `--orbit-reset`. ES's T (29 Nov) read it again: orbit 108/97 ms, reset 113/71 ms (OpenGL/Vulkan).
     - [ ] Route: the mode on the native route by default, as Extruded Bubble's; the Python renderer stays until the
       modes' flip deletes it.
 - [ ] N5.3 Extruded Spectrum, then Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
@@ -1872,51 +1877,22 @@ the feature (D3D11 is not stated).
     (every one within the ABI 29 values), per-attachment blending, anisotropy, half-float or 32-bit float textures, the exact-size
     or mipped target, the scene probe, drift and geometry arena, readback check, defocus, bloom or HDR, shafts, the backdrop
     clear (every clear is a constant), instanced quads (the cube is a mesh).
-  - [ ] **The port, Extruded Spectrum first** (lead, 29 Nov; one Opus High agent, fresh, own worktree; ABI 49 on main;
-    **ABI 50 reserved** only if the C++ grows; Sphere follows as a Medium successor on the same pattern). Agents never build:
-    C++ stops at "ready for build". Lower strictness and proof economy as above. Audit at merge: Opus Medium.
-    - Gate (handbook 3a, lead, 29 Nov):
-      - Runs: GPU-free tests and harness rounds while writing; one 30 s smoke per program change; then one L, P, T and C
-        set on the merging module, sized by the agent and approved by the lead before it starts.
-      - Later use: the L cache and the P references, reused by every rerun and by Sphere's port where the keys match.
-      - Cannot judge: OpenGL P where the two-run floor covers the frames. Measure the floor on one take first.
-      - Cheapest everyday check: the 30 s smoke plus the per-frame diff.
-      - Debt: none allowed.
-      - Likeliest waste: running L before the program settles, a Sphere detour, or reworking the landed C++ boxes. Guard:
-        Extruded Spectrum only, L only on the merging module, and the boxes used as built.
-    - [ ] Worker record and settings (the reading's per-frame and per-Settings lists), Python's renderer as the producer.
-    - [ ] The mode program and `native_record_identity.MODES["extruded_spectrum"]`: the instanced box mesh, the passes in
-      order, the wallpaper environment (two mode textures, Mirror Faces), turning by the turned-card anchoring box.
-    - [ ] L, minimal set (approved by the lead), coverage of the switches, then P, T 90 s on both APIs, and C.
-      - Progress (29 Nov): the record and settings match Python's packed blocks byte for byte (`9e92c66eb`). The program
-        (`2d1bfb28e`) gives a 30 s smoke IDENTICAL (1006 frames). No C++. Liberties named in the agent's journal.
-      - Lead's L ruling (29 Nov): 12 runs, about 13 min cold. That is human_heavy1 at 30 s on all seven keys, ragdoll
-        at 60 s on the default key, and human_heavy1 at 30 s on placements turned1, turned2, turned3 and odd. Coverage is
-        one scripted 30 s take: Mirror Faces on with a wallpaper change, translucent bars, edges only, nothing showing, and
-        turn and tilt at their extremes. It reuses Neon Lake's `present` step once that is on main, plus a wallpaper binding
-        in `native_record_identity` that Sphere reuses. Overflow is proposed before P. Pass coverage of alternative passes:
-        a union across the L set, so the mode can leave `UNPROVEN_HERE`.
-      - L passed 29 Nov: 12 of 12 IDENTICAL, cold. The wallpaper change is in `native_record_identity` (`:wallpaper`,
-        `OwnerRig.reflect(photo)`): 76 crossfade frames identical, and the plain slice is the control (`d89f8000c`).
-        `bars_translucent` stays in `UNPROVEN_HERE` until the coverage run sets the fill alpha below 1. Overflow approved
-        (a per-mode route hook like `GENERIC_MODE_HELD`, from `extruded_reach`; Sphere reuses it). When merging with Neon's
-        branch, take Neon's lines in `identity_run`, the route's resources and the cache helpers, and keep ES's entries.
-      - Overflow done 29 Nov (`62f1df2fe`; `GENERIC_MODE_OVERFLOW` in the route, no C++). Smoke IDENTICAL. Native lights
-        the same 1,238,474 px outside the card as Python; the control with the hook removed clips at the card edge.
-      - Found for P: native's bar faces differ from Python's in 336 of 337 frames, by up to 244 levels (redder, nearer the
-        fill). L is identical, so the cause is outside the records: Mirror Faces' textures or the shading. Also P's
-        `single_sample_scene_targets` does not hold Extruded Spectrum's native program to one sample. Reuse Neon's
-        native-side `native_single_sampled` once it is on main. The agent was at 213k, so a fresh successor diagnoses the
-        colour.
-      - Face colour fixed 29 Nov (`98f0e6d8c`, successor `ac23b2de74b2525b2`). Mirror Faces' map used the card's
-        smallest viewport (about 675x465) instead of the window (2880x1620), so it swept the wallpaper about 4x too fast.
-        The card now carries `window_pixels` (Python-only), and `extruded_spectrum_values.settings` builds the map from
-        the window's viewport. Worst still 90 to 3 levels; mean under 0.8 of a level over lit pixels. Smoke IDENTICAL.
-        Lead checked the before/after still.
-        - Side defects for the coverage and P agent: `OwnerRig.reflect` forces Mirror Faces to 0.6. The identity tool
-          skips `uBackdropMap`, whose width and height can now be compared. The quarter-turned map is proven by
-          arithmetic only, so P proves it with pixels.
-    - [ ] Route: on the native route by default; the Python renderer stays until the modes' flip deletes it.
+  - **Extruded Spectrum landed 29 Nov** (merge of `worktree-agent-ac23b2de74b2525b2`; Opus High `a42bbc7de890cc204`, then
+    Opus Medium `ac23b2de74b2525b2`, lead's T). On the native route by default on Vulkan (the route is Vulkan only); the
+    Python renderer stays until the modes' flip. L 12 of 12 IDENTICAL; coverage IDENTICAL; P passes on the built module
+    under the lower strictness (base 551 / overscan 564 / coverage 496 / turned1 668 frames past level 3). T and C on
+    both APIs (lead, 29 Nov, displays on; `20261129_t_{opengl,vulkan}`): Vulkan native 89.7 fps, swap 11.12 ms, late 0.1 %,
+    render 0.98/1.33 ms (quick_render), GPU 1.87 ms a frame, CPU 46 % of a core; OpenGL (Python) 92.1 fps; the pre-flip
+    idle row 90.4 fps, swap 11.08, late 0.1. Its only hitches are the two driven orbit and reset saves (the orbit-save
+    residual, being fixed at its owner). Named liberties: 1-level face banding; edge ties one row off at the turn and tilt
+    extremes; Neon's turned glow speckle. R-269 (the oriented scene card's item map, which also hid Neon's terrain when
+    turned) fixed in the core with this merge. Checkpoint audit 14: safe after F1 (fixed with F2, `6596e08e2`); its F3 is
+    this merge's build.
+    - [ ] Vulkan full-resolution stills of Extruded Spectrum and Neon Lake at the first Display 1 session.
+  - [ ] **Sphere's port** (Opus Medium successor on Extruded Spectrum's pattern, own worktree; ABI 50 reserved only if the
+    C++ grows). Reuse what Extruded Spectrum built: the wallpaper binding in `native_record_identity`, `GENERIC_MODE_HELD`,
+    `GENERIC_MODE_OVERFLOW`, the L cache and P references where keys match. Same gate (handbook 3a) and proof economy:
+    worker record and settings, program, L minimal set approved by the lead, coverage, P, then the lead's T and C, route.
 - [ ] Spectrum and Spline Curve long-take residuals (ACCEPTED by the operator, 17 Nov, with Bubble; non-blocking).
   Rerun 21 Nov after the scene-fade fix (R-242) on all four 60 s takes, both variants, display placement: full
   replays with the Python references drawn and cached (`D:\Temp\Scratch\SRPSS\fast_proof\references\`), every
