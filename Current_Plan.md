@@ -4,11 +4,12 @@ Live, ordered work only. `[ ]` work remains; `[~]` a candidate exists but is una
 implicit pass). Remove completed work; retain only extremely brief, useful native-core reference boxes. Durable contracts live in
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
-**Operator sequencing, 23 Nov 2026:** finish the Vulkan-native core/flip, Reactive Liquid / Audio Melt Pool,
-Concrete Rain and a substantial operator-reviewed quality-of-life phase **before reconsidering SMP**. SMP is
+**Operator sequencing (23 Nov, reordered 29 Nov):** finish the Vulkan-native core/flip, a substantial
+operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
+reconsidering SMP**. SMP is
 deferred in `Future_Work.md` §2.5 and its complete plan 02; nothing starts merely because NF or a native primitive
 lands. Independent current-product material/theme work, M4 Unified Appearance Theme and Theme Studio stay
-active. **Cross-profile live Settings** is also an admitted **post-Theme-Studio, post-Concrete-Rain QoL**
+active. **Cross-profile live Settings** is also an admitted **post-Theme-Studio QoL**
 milestone, not SMP work. Preserve SMP-compatible architecture without allocating SMP implementation work.
 
 ## 0. Scope and rules
@@ -92,14 +93,17 @@ After the flip, improvements first:
    Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
    Studio, which is then only its bucket map and extras.
 10. **N5.9 true glass over the Visualizer** (D8 plus 5: a plus, not parity).
-11. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), each preceded by its own
-    primitives (Melt Pool: N6.7 mesh shaders, N6.1 surface field).
-12. **The approved primitive integrations** (item 8b's N4 / N6 list) once each host mode's native parity and Studio
-    are accepted; they never displace step 11.
-13. **The post-Concrete-Rain QoL round** (item 9), then the operator decides when SMP is considered.
+11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects and priorities, with 1B.8's
+    cross-profile Live Settings milestone after M4 / Theme Studio. Operator, 29 Nov: as much as possible lands
+    before the new modes, because each new mode holds whole cycles on its own.
+12. **The other new primitives and the approved integrations**, before or after step 11 as slots allow, always before
+    step 13: N6 and N4's unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1
+    surface field), and item 8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted.
+13. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is
+    a large task. Then the operator decides when SMP is considered.
 
 Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High
-slot and never holds the flip. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes
+slot and never holds the flip; its new primitives all land before step 13. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes
 from it only when no step above can use that slot (operator, 15 Nov: native core first in every slot); within a
 backlog section its own internal order holds.
 
@@ -2468,8 +2472,7 @@ primitives track; an approved optional integration is scheduled only **after its
 and native Studio have been accepted**, when its underlying native service is ready. An earlier core harness
 may be used to prove the primitive itself, but the new Studio integrations and new presets are NEVER
 new NF, Studio-flip, Waveform/EB/Neon Lake parity or existing preset migration gates. Work may proceed in
-parallel after those prerequisites if resources allow, without displacing Melt Pool then Concrete Rain's
-post-flip order or generating a second renderer. Each **approved integration** requires independent
+parallel after those prerequisites if resources allow, in section 1's Order (step 12, before the new modes) or generating a second renderer. Each **approved integration** requires independent
 review of its Studio implementation and an authored demonstration preset.
 
 **Common engineering, fidelity, Studio and reactivity admission contract (every integration):**
@@ -2659,7 +2662,7 @@ For new, genuinely post-flip Vulkan-exclusive modes Melt Pool then Concrete Rain
 no-OpenGL-twin policy continues to apply. This optional existing-mode work must not delay either the
 port/Studio/native flip or the designated new-mode order.
 
-### Item 9. After the native core: new visualizers, then QoL; SMP separately deferred
+### Item 9. After the native core: QoL, then new visualizers; SMP separately deferred
 
 Existing-mode ports still obey every cross-backend parity/readiness rule. New post-flip Vulkan-only modes use the
 N6.7 Vulkan capability and shader-admission rule instead of a manufactured OpenGL twin.
@@ -2691,7 +2694,8 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
   stay previews. Save Camera (`saveCameraButton`, `controller.saveCamera`) writes the preset's starting camera.
   Decide one model: either fold Keep View into Save Camera, or give it a name and tooltip that say what it keeps and
   how that differs. Then check every orbiting mode's round trip (`test_framed_camera_home_round_trip.py`).
-- [ ] New native-core modes in this order: **Reactive Liquid / Audio Melt Pool, then Concrete Rain** (section 7,
+- [ ] New native-core modes in this order, after the QoL round and the new primitives (section 1's Order step 13):
+  **Reactive Liquid / Audio Melt Pool, then Concrete Rain** (section 7,
   lab and mock-fidelity proof first). Usu Moonscape remains a later, separately admitted long-horizon concept;
   it does not block SMP re-evaluation just because it is listed after Concrete Rain.
 - [ ] Very low priority, after the native core and its new primitives (operator, 14 Nov): Extruded Bubble's arctic
@@ -2700,12 +2704,11 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
   parameters alone. Presets are authored content: the work is new EB capabilities, plus authoring that preset with
   them. The lead judges it on showcase WebPs over bright and dark wallpapers.
 
-**Post-Concrete-Rain sequencing (operator, 23 Nov):** undertake a substantial round of product QoL improvements
-from the remaining current-plan defects and operator priorities. **This phase includes the
-post-M4/Theme Studio cross-profile Live Settings milestone in 1B.8**, without advancing it ahead of
-native/Studio NF, Melt Pool or Concrete Rain. The operator, not an automatically satisfied
-date, phase counter, or a generic "native flip complete" gate, decides when that QoL phase is sufficient to
-consider SMP. No SMP M0-M10, library, audio playback, ZIP skin or desktop-host implementation is active in this
+**The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 11):** a
+substantial round of product QoL improvements from the remaining current-plan defects and operator priorities.
+**This phase includes the post-M4/Theme Studio cross-profile Live Settings milestone in 1B.8**, never ahead of
+native/Studio NF. The operator, not an automatically satisfied date, phase counter, or a generic "native flip
+complete" gate, decides when SMP is considered, after the new modes. No SMP M0-M10, library, audio playback, ZIP skin or desktop-host implementation is active in this
 plan. Its complete deferred implementation order and contracts live at `Future_Work.md` §2.5 and plan 02.
 Do not accidentally design out future SMP: `Docs/Guardrails/Presentation_Change_Preflight.md` keeps the small,
 host-agnostic architectural invariants binding on current work, without requiring speculative SMP features.
