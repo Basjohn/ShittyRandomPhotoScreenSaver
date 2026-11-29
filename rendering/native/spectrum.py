@@ -235,6 +235,10 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
         # ABI 28 (the generic item's card): Python's SceneTarget rect, from the same float32 matrix as the rows above.
         extra["scene_item"] = item_target_rect(_ortho_item_matrix(window_size, (window_x, window_y), single=True),
                                                item_size, window_pixels, window_from_target)
+        # Python's only (never the core's: ``shown_card`` keeps the core's keys): the window's framebuffer, the
+        # viewport a generic mode's settings read where the Python renderer reads ``frame.viewport`` (Extruded
+        # Spectrum's Mirror Faces wallpaper map, ``extruded_spectrum_values.settings``).
+        extra["window_pixels"] = [int(window_pixels[0]), int(window_pixels[1])]
         if quarters:
             extra.update(oriented_scene_card(_ortho_item_matrix(window_size, (window_x, window_y), single=True),
                                              item_size, oriented_size, viewport, quarters))

@@ -351,6 +351,63 @@ def test_control_a_map_of_the_unturned_viewport_is_seen(target, monkeypatch):
         _check_map(theirs, unturned, frame)
 
 
+def _window_cases(window_pixels: tuple[int, int]) -> list[tuple[dict, dict, tuple]]:
+    """(the route's settings in a window of ``window_pixels``, the settings of the card's smallest viewport, the
+    renderer's oriented viewport in that window) for an unturned and a quarter-turned card: the route's own card
+    (``NativeVisualizerRoute.card``) handed to the mode's settings function, as ``_sync`` hands it."""
+    from types import SimpleNamespace
+
+    from rendering.native.composite import composite_geometry, window_pixel_ratio
+    from rendering.quick.scene3d.frame import orient_visualizer_scene_frame
+    from rendering.quick.visualizer.framed_view import drawn_card_frame
+    from rendering.quick.visualizer.native_route import NativeVisualizerRoute
+
+    window = tuple(float(v) for v in window_pixels)
+    cases = []
+    for quarters in (0, 1):
+        snapshot = _turned(_snapshot(at=5.0, extruded_spectrum_face_mirror=1.0), quarters)
+        presentation = snapshot.presentation
+        geometry = composite_geometry(presentation, quad_aligned=True,
+                                      pixel_ratio=window_pixel_ratio(window, window_pixels))
+        route = NativeVisualizerRoute(None, SimpleNamespace())
+        card = route.card(presentation, SimpleNamespace(presentation=presentation), geometry, (window, window_pixels))
+        logical = snapshot.logical
+        fill, border = values.style_colours(logical)
+        smallest = values.settings_values(logical.mode_state.parameters, values.drawn_geometry(presentation),
+                                          values._count(logical), fill, border)
+        frame = orient_visualizer_scene_frame(drawn_card_frame(presentation, viewport=(0, 0, *window_pixels)))
+        cases.append((values.settings(snapshot, card), smallest, tuple(float(v) for v in frame.viewport)))
+    return cases
+
+
+def _check_window_map(settings: dict, viewport: tuple) -> None:
+    ours = tuple(settings[values.member_name("uBackdropMap")])
+    assert ours == viewport, f"the native map {ours} is not the renderer's window viewport {viewport}"
+
+
+def test_the_wallpaper_map_spans_the_window_not_the_card():
+    """The Python renderer's frame is the window's (``frame.viewport``, Quick's framebuffer): Mirror Faces' wallpaper
+    spans the window. The route's settings read the window from its card (``window_pixels``), so a card smaller than
+    its window maps the wallpaper as Python does; every other setting is the card's alone."""
+    from tests.test_qtquick_extruded_spectrum import H, W
+
+    for settings, smallest, viewport in _window_cases((W + 412, H + 306)):
+        _check_window_map(settings, viewport)
+        name = values.member_name("uBackdropMap")
+        assert {k: v for k, v in settings.items() if k != name} == {
+            k: v for k, v in smallest.items() if k != name and k in settings}
+
+
+def test_control_the_cards_smallest_viewport_is_not_the_windows_map():
+    """The defect's control: the smallest viewport holding the card (the map before the window was read) maps the
+    wallpaper across the faces several times faster than Python's, and is seen."""
+    from tests.test_qtquick_extruded_spectrum import H, W
+
+    for _settings, smallest, viewport in _window_cases((W + 412, H + 306)):
+        with pytest.raises(AssertionError, match="not the renderer's window viewport"):
+            _check_window_map(smallest, viewport)
+
+
 def test_control_bars_out_of_the_painters_order_are_seen(target, monkeypatch):
     capture, host = target
     snapshot = _with_bar_alpha(_snapshot(at=1.5), fill_alpha=128, border_alpha=255)

@@ -109,6 +109,12 @@ def _geometry_key(geometry: dict) -> tuple:
     return tuple(sorted(geometry.items()))
 
 
+def _scene_key(geometry: dict) -> tuple:
+    """What the renderer's ``_scene`` reads of the card (the viewport is the wallpaper map's only): the record's
+    card and the settings' window card share one scene."""
+    return tuple(sorted((k, v) for k, v in geometry.items() if k != "viewport"))
+
+
 def _scene_terms(parameters, geometry_key: tuple, count: int) -> dict:
     """The renderer's ``_scene`` (layout, field, centre, depth, tilt, turn, reflection, overflow, fit; None with
     nothing to draw) on the card's frame, and the painter's order of the bars (``extruded_draw_order``)."""
@@ -228,7 +234,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict,
     state = logical.mode_state
     parameters = state.parameters
     count = _count(logical)
-    terms = _terms(parameters, _geometry_key(geometry), count) if count > 0 else None
+    terms = _terms(parameters, _scene_key(geometry), count) if count > 0 else None
     reached = bool(count > 0 and float(presentation.content_fade) > 0.0 and terms is not None
                    and terms["scene"] is not None)
     drawn = 0
@@ -270,7 +276,7 @@ def settings_values(parameters, geometry: dict, count: int, fill: tuple, border:
     from rendering.gl_programs.extruded_spectrum_options import EXTRUDED_COLOURINGS
     from rendering.quick.visualizer.implementation_values import parameter
 
-    terms = _terms(parameters, _geometry_key(geometry), count) if count > 0 else {"scene": None}
+    terms = _terms(parameters, _scene_key(geometry), count) if count > 0 else {"scene": None}
     colouring = EXTRUDED_COLOURINGS.index(str(parameter(parameters, "extruded_spectrum_colouring")))
     ghost_alpha = (max(0.0, min(1.0, float(parameter(parameters, "spectrum_ghost_alpha"))))
                    if bool(parameter(parameters, "spectrum_ghosting_enabled")) else 0.0)
@@ -330,21 +336,34 @@ def _settings_of(parameters, geometry_key: tuple, count: int, fill: tuple, borde
 def _memos():
     from rendering.native.extruded_bubble_values import _ByIdentity, _ReadMemo
 
-    return _ReadMemo(_scene_terms), _ReadMemo(_settings_of), _ByIdentity(card_geometry)
+    return (_ReadMemo(_scene_terms), _ReadMemo(_settings_of), _ByIdentity(card_geometry),
+            _ByIdentity(lambda _presentation: {}))
 
 
-_terms, _settings, _geometries = _memos()
+_terms, _settings, _geometries, _windows = _memos()
 
 
-def drawn_geometry(presentation: Any) -> dict:
-    """``card_geometry`` of the drawn card, kept while the presentation is the same (the route asks every frame)."""
-    return _geometries(presentation)
+def drawn_geometry(presentation: Any, window_pixels: tuple[int, int] | None = None) -> dict:
+    """``card_geometry`` of the drawn card, kept while the presentation is the same (the route asks every frame).
+    ``window_pixels``: the window's framebuffer, the viewport the Python renderer's frame holds (Mirror Faces'
+    wallpaper map reads it); None: the smallest holding the card (the record reads no viewport)."""
+    if window_pixels is None:
+        return _geometries(presentation)
+    held = _windows(presentation)
+    key = (int(window_pixels[0]), int(window_pixels[1]))
+    geometry = held.get(key)
+    if geometry is None:
+        geometry = held[key] = card_geometry(presentation, viewport=(0, 0, *key))
+    return geometry
 
 
 def settings(snapshot: Any, card: dict) -> dict:
     """The route's settings function (``GENERIC_MODE_SETTINGS``): computed once per change of a parameter it reads,
-    of the card, of the bar count or of the bar colours (never per frame: the music and the clock read none)."""
-    geometry = drawn_geometry(snapshot.presentation)
+    of the card, of the bar count or of the bar colours (never per frame: the music and the clock read none).
+    ``card``: the route's whole card, whose ``window_pixels`` (the window's framebuffer) is the viewport Python's
+    frame holds: Mirror Faces' wallpaper spans the window, never the card (the default viewport, the smallest
+    holding the card, mapped the wallpaper several times faster across the faces: 244 levels at 2880x1620)."""
+    geometry = drawn_geometry(snapshot.presentation, card["window_pixels"])
     logical = snapshot.logical
     fill, border = style_colours(logical)
     return _settings(logical.mode_state.parameters, _geometry_key(geometry), _count(logical), fill, border)
