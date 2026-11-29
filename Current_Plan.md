@@ -187,6 +187,8 @@ runs. Order by reward:
     Custom overrides as `--set` does; the Vulkan red/blue swap did not reproduce (stills record `read_back_format`).
     A fresh worktree needs `release/native_module` copied in, or `--app-arg=--vulkan` runs on OpenGL (the stills record
     the backend), and `--clip` pointed at the main checkout's recordings.
+  - [ ] The exact-optimisation proof on Vulkan (Sonnet a66b012d1d3e18969): `owner_render_parity --native --api vulkan`
+    refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
 - [ ] 8.9 Lossy levers last, each with stills for the operator: the heavy scenes below full 4K when expanded (N4.f2's
   reduced-resolution layers), fewer samples.
@@ -194,7 +196,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.0 round 2 (Opus Medium, worktree agent-a5574405d4ba1c409, 8.6 folded in; C++ at ABI 52); step 6, the warm-up and the swap fade (Opus Medium, worktree agent-a6703e3e610d75385; C++ at ABI 53); Next Opus slot: 8.3 round 2 (Neon Lake's sky map, fresh successor from the retired worktree's journal, now in the main checkout's evidence). Done 29 Nov: the wide test run (fixed in 22528d37f, cf15d7b31); 8.3 round 1 merged and retired; the frozen build stopped by the operator.
+- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.0 round 2 (Opus Medium, worktree agent-a5574405d4ba1c409, 8.6 folded in; C++ at ABI 52); step 6, the warm-up and the swap fade (Opus Medium, worktree agent-a6703e3e610d75385; C++ at ABI 53); the Vulkan digest proof (Sonnet, worktree agent-a66b012d1d3e18969; 8.7); Next Opus slot: 8.3 round 2 (Neon Lake's sky map, fresh successor from the retired worktree's journal, now in the main checkout's evidence). Done 29 Nov: the wide test run (fixed in 22528d37f, cf15d7b31); 8.3 round 1 merged and retired; the frozen build stopped by the operator.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
