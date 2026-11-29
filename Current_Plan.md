@@ -101,7 +101,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): two: the 4K GPU survey of every mode (Opus, worktree; GPU ms per frame per pass on both APIs, presented frames against content revisions); the wide test run (Sonnet, chunked). Next: assess the survey and write the optimisation plan (step 8); fill free slots with step 6 and the NF residual fixes meanwhile.
+- [ ] Live agents (keep current): three: the 4K GPU survey of every mode (Opus, worktree; GPU ms per frame per pass, presented frames against content revisions; its OpenGL rows are the Python renderer); the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box). Next: assess the survey and write the optimisation plan (step 8); then step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines) in the next free slot.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -950,6 +950,14 @@ removed.
     policy.
 
 **NF residuals (the flip is done, operator 29 Nov; these are needed fixes, section 1's step 6 slot)**
+
+- [ ] The Python Visualizer renderers are not deleted (operator's question, 29 Nov): `native_visualizer_route_wanted`
+  (`rendering/quick/bootstrap.py`) is Vulkan only, so the OpenGL backend still draws every mode through the Python
+  renderers, two permanent renderers against item 8b's rule. Route OpenGL's Visualizer through the native core as
+  Vulkan's is, then delete the Python drawing code and its shaders, the Python Studio route and the GL-offscreen
+  capture tools with them (or move those to the native route); the settings and layout functions the native route
+  reads stay. Proof: each mode's native OpenGL frames equal its stored digests, focused tests, one invisible OpenGL
+  saver check. Before step 8 optimises a mode on OpenGL: optimising the Python path is waste.
 
 - [ ] Extruded Bubble's rule (b) (Vulkan against native OpenGL) has no measured bound: on human_heavy1 variant b
   2,585 of 2,586 frames fail the one-level rule (max 186 levels, ~65,000 ties and flips, scattered single pixels on
