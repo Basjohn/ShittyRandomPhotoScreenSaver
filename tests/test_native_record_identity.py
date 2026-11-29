@@ -156,6 +156,103 @@ def test_extruded_bubble_catches_a_one_ulp_record_change_and_a_dropped_frame_at_
         assert first["field"] == MODES["extruded_bubble"].ulp_field
 
 
+# --------------------------------------------------------- Mirror Faces' wallpaper (the parity script's photograph)
+
+def test_a_wallpaper_change_is_a_reflect_step_of_the_rigs_second_photograph_while_the_mode_shows():
+    # The change goes where the take reaches its time, along the rig's own path (``OwnerRig.reflect``); the script's
+    # first photograph (the parity script's) is kept, and the scripted run is that script. Controls: a mode that
+    # reflects no photograph, a change at or past the mode switch and one past the take's end are refused.
+    import tools.expanded_visualizer_evidence as evidence
+    from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    WALLPAPER_AT = layer_l.WALLPAPER_AT
+    frames = evidence.shipped_clip(SECONDS).frames
+    scripted = layer_l.SCRIPTED_RUNS["extruded_spectrum"][":wallpaper"]
+    assert scripted(frames, "extruded_spectrum", {}) == layer_l.with_wallpaper_change(
+        parity.parity_script(frames, "extruded_spectrum"), "extruded_spectrum", WALLPAPER_AT)
+    script = parity.parity_script(frames, "extruded_spectrum")
+    changed = layer_l.with_wallpaper_change(script, "extruded_spectrum", WALLPAPER_AT)
+    steps = [(i, value) for i, (kind, value) in enumerate(changed) if kind == "reflect"]
+    assert [value for _i, value in steps] == [True, 2]
+    at = steps[1][0]
+    inputs = [value for kind, value in changed if kind == "input"]
+    following = changed[at + 1][1]
+    assert changed[at + 1][0] == "input"
+    assert (following.timestamp_us - inputs[0].timestamp_us) / 1e6 >= WALLPAPER_AT
+    earlier = [value for kind, value in changed[:at] if kind == "input"]
+    assert earlier and (earlier[-1].timestamp_us - inputs[0].timestamp_us) / 1e6 < WALLPAPER_AT
+    assert at < next(i for i, (kind, _v) in enumerate(changed) if kind == "mode")
+    assert [step for step in changed if step != ("reflect", 2)] == script
+    with pytest.raises(ValueError, match="reflects no photograph"):
+        layer_l.with_wallpaper_change(parity.parity_script(frames, "bubble"), "bubble", WALLPAPER_AT)
+    with pytest.raises(ValueError, match="mode switch"):
+        layer_l.with_wallpaper_change(script, "extruded_spectrum", SECONDS - 0.1)
+    with pytest.raises(ValueError, match="mode switch"):
+        layer_l.with_wallpaper_change(script, "extruded_spectrum", 60.0)
+
+
+def test_the_rigs_second_photograph_is_another_picture_of_its_own_identity(monkeypatch):
+    # Control: photograph 1 is the rig's own picture, unchanged (the stored references were drawn from it).
+    from types import SimpleNamespace
+
+    import widgets.spotify_visualizer.config_applier as applier
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    images = []
+
+    class Scene:
+        def set_presentation_image(self, image):
+            images.append(image)
+
+    state = SimpleNamespace(_backdrop=object())
+    owner = SimpleNamespace(controller=SimpleNamespace(mode_id="extruded_spectrum", presentation_state=state),
+                            presentation_runtime=SimpleNamespace(scene_controller=Scene()))
+    rig = SimpleNamespace(owner=owner)
+    monkeypatch.setattr(applier, "apply_presentation_vis_mode_kwargs", lambda *_a, **_k: None)
+    for photo in (1, 2, 3):
+        gate.OwnerRig.reflect(rig, photo)
+    with pytest.raises(ValueError):
+        gate.OwnerRig.reflect(rig, 0)
+    first, second, third = images
+    assert first.identity == "owner-rig-photo" and first.rgba8[:8] == bytes((0, 0, 0, 255, 4, 0, 1, 255))
+    assert len({first.identity, second.identity, third.identity}) == 3
+    assert len({first.rgba8, second.rgba8, third.rgba8}) == 3
+    assert {len(image.rgba8) for image in images} == {64 * 40 * 4}
+
+
+@needs_module
+def test_extruded_spectrum_crossfades_its_mirror_faces_at_a_wallpaper_change_identically(qt_app, monkeypatch):
+    # The route's records while Mirror Faces crossfades: a blend strictly between 0 and 1 (the previous wallpaper
+    # still showing), every frame identical to the Python renderer's. Control: the same slice without the change
+    # never crossfades (the first photograph fades in with blend 1).
+    from core.visualizer_engine import extruded_spectrum_native_schema as ess
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    real = ess.encode_held
+
+    def crossfading(**change) -> tuple[dict, list]:
+        blends: list = []
+
+        def spied(snapshot, reflection):
+            payload = real(snapshot, reflection)
+            decoded = ess.decode(payload)
+            blends.append((float(decoded["bars_u_mirror"]), float(decoded["bars_u_backdrop_blend"])))
+            return payload
+
+        monkeypatch.setattr(ess, "encode_held", spied)
+        report = layer_l.run("extruded_spectrum", seconds=SECONDS, module_dir=MODULE_DIR, **change)
+        assert any(mirror > 0.0 for mirror, _blend in blends), "Mirror Faces never showed"
+        return report, [i for i, (mirror, blend) in enumerate(blends) if mirror > 0.0 and 0.0 < blend < 1.0]
+
+    report, fading = crossfading(run_key=":wallpaper")
+    assert report["identical"], report["mismatches"][:3]
+    assert report["run"] == ":wallpaper"
+    assert len(fading) > 10 and fading == list(range(fading[0], fading[-1] + 1)), fading[:20]
+    control, none = crossfading()
+    assert control["identical"] and none == []
+
+
 # ------------------------------------------------------------------- the cached Python reference (run(cache=...))
 
 @pytest.fixture(scope="module")

@@ -227,10 +227,12 @@ class OwnerRig:
         self.engines.append(engine)
         return engine
 
-    def reflect(self) -> None:
+    def reflect(self, photo: int = 1) -> None:
         """Make the owner's mode reflect a photograph: its mirror setting and a 3D Detail tier with reflections
         written through the presentation config (as Home or a live tweak writes the presentation state), and a small
-        synthetic photograph displayed on the unshown scene (the owner's backdrop listener makes the wallpaper)."""
+        synthetic photograph displayed on the unshown scene (the owner's backdrop listener makes the wallpaper).
+        ``photo``: which synthetic photograph (1 the rig's own; another number a different picture of its own
+        identity, so a later ``("reflect", n)`` step is a wallpaper change, as a slideshow's next image is)."""
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         from rendering.quick.image_state import PresentationImage
         from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
@@ -239,12 +241,19 @@ class OwnerRig:
         setting = get_visualizer_mode_descriptor(owner.controller.mode_id).backdrop_setting
         apply_presentation_vis_mode_kwargs(owner.controller.presentation_state,
                                            {setting: 0.6, "scene3d_detail": "High"})
+        photo = int(photo)
+        if photo < 1:
+            raise ValueError(f"the rig's photographs are numbered from 1, not {photo}")
         width, height = 64, 40
         pixels = bytearray()
         for y in range(height):
             for x in range(width):
-                pixels += bytes((x * 4 % 256, y * 6 % 256, (x + y) % 256, 255))
-        image = PresentationImage(identity="owner-rig-photo", source_path="__owner_rig_photo__",
+                texel = (x * 4 % 256, y * 6 % 256, (x + y) % 256)
+                if photo > 1:                        # another picture: the channels turned and shifted by its number
+                    texel = tuple((texel[(i + photo - 1) % 3] + 61 * (photo - 1)) % 256 for i in range(3))
+                pixels += bytes((*texel, 255))
+        suffix = "" if photo == 1 else f"-{photo}"
+        image = PresentationImage(identity=f"owner-rig-photo{suffix}", source_path=f"__owner_rig_photo{suffix}__",
                                   logical_size=(float(width), float(height)), device_pixel_ratio=1.0,
                                   pixel_size=(width, height), row_stride=width * 4, rgba8=bytes(pixels))
         scene = owner.presentation_runtime.scene_controller
@@ -507,7 +516,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     # Presentation inputs, written on the GUI thread between two ticks; on the worker they are
                     # forwarded at once (the presentation boundary that follows such an edge in production).
                     if kind == "reflect":
-                        rig.reflect()
+                        rig.reflect(1 if value is True else int(value))
                     else:
                         from widgets.spotify_visualizer.view_orbit import set_view_orbit_rates, stop_view_orbit_motion
 
