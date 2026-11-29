@@ -314,6 +314,10 @@ def _mode_sources() -> list[tuple[str, str]]:
 
     sources += [("shockwave_grid", text) for name, text in sorted(neon_shader_files().items())
                 if name.endswith(".frag")]
+    # Sphere's native packs too (sphere_shaders.shader_files: each layer's members #defined per pack).
+    from rendering.native.sphere_shaders import shader_files as sphere_shader_files
+
+    sources += [("sphere", text) for name, text in sorted(sphere_shader_files().items()) if name.endswith(".frag")]
     return sources
 
 
