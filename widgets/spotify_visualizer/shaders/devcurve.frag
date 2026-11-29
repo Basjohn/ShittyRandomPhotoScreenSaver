@@ -192,21 +192,6 @@ float _layer_outline_width_by_id(int layerId) {
     return u_devcurve_layer_transients_outline_width;
 }
 
-float _sample_curve_slope(int layerId, float x, int sampleCount) {
-    float dx = max(1.0 / float(sampleCount), 0.004);
-    float yL = _sample_curve_by_id(layerId, x - dx, sampleCount);
-    float yR = _sample_curve_by_id(layerId, x + dx, sampleCount);
-    return (yR - yL) / max(2.0 * dx, 1e-4);
-}
-
-float _sample_curve_curvature(int layerId, float x, int sampleCount) {
-    float dx = max(1.0 / float(sampleCount), 0.004);
-    float yL = _sample_curve_by_id(layerId, x - dx, sampleCount);
-    float yC = _sample_curve_by_id(layerId, x, sampleCount);
-    float yR = _sample_curve_by_id(layerId, x + dx, sampleCount);
-    return (yL - 2.0 * yC + yR) / max(dx * dx, 1e-4);
-}
-
 float _specular_visibility(float x) {
     float inLeft = smoothstep(-0.16, 0.02, x);
     float inRight = 1.0 - smoothstep(1.00, 1.24, x);
@@ -239,9 +224,15 @@ struct _FgColumn {
 _FgColumn _fg_column(vec2 uv, int layerId, int sampleCount) {
     float xCurve = clamp(uv.x, 0.0, 1.0);
     _FgColumn column;
-    column.yCurve = _sample_curve_by_id(layerId, xCurve, sampleCount);
-    column.slope = _sample_curve_slope(layerId, xCurve, sampleCount);
-    column.curvature = _sample_curve_curvature(layerId, xCurve, sampleCount);
+    // The slope (central difference) and the curvature (second difference) over one set of three samples: the
+    // slope's two neighbours are the curvature's, and the curvature's centre is the height.
+    float dx = max(1.0 / float(sampleCount), 0.004);
+    float yL = _sample_curve_by_id(layerId, xCurve - dx, sampleCount);
+    float yC = _sample_curve_by_id(layerId, xCurve, sampleCount);
+    float yR = _sample_curve_by_id(layerId, xCurve + dx, sampleCount);
+    column.yCurve = yC;
+    column.slope = (yR - yL) / max(2.0 * dx, 1e-4);
+    column.curvature = (yL - 2.0 * yC + yR) / max(dx * dx, 1e-4);
     return column;
 }
 
