@@ -8,7 +8,8 @@ window or scene graph is created.
 The one backend owner (D10 point 1, Current_Plan.md item 8b N2.7). This module chooses the process's Qt Quick
 graphics backend once, and every answer about it comes from here (:func:`active_quick_backend`):
 
-- The product start (``main.py``: ``configure_quick_graphics(from_setting=True)``) runs the Graphics Backend
+- The product start (``main.py``'s RUN and CONFIG, never PREVIEW, which shows nothing:
+  ``configure_quick_graphics(from_setting=True)``) runs the Graphics Backend
   setting (Settings -> Display, ``display.render_backend_mode``: ``core.settings.render_backend``), read once here
   before Qt exists; a change applies at the next start. The diagnostic switch ``--graphics-backend=<name>`` (or
   ``--vulkan``; ``core.diagnostics.experiment_flags``, never an environment variable) overrides it for that run.
@@ -24,6 +25,10 @@ graphics backend once, and every answer about it comes from here (:func:`active_
   (``<data root>/state/graphics_backend/``), and the next start runs on OpenGL and says why; the one after tries
   Vulkan again. There is never a teardown from Vulkan to OpenGL in a running process. Every fallback is loud: the
   failed start logs CRITICAL, a start sent to OpenGL by an earlier failure logs ERROR (operator, 29 Nov).
+  Only the product start reads and writes those records (a caller naming its own ``start_state_dir`` keeps its own);
+  every other Vulkan caller keeps none and is never sent to OpenGL by one, so a tool's failure is its own and loud.
+  A record is pending only while the start can still crash: the first frame, Qt's quit, or a normal interpreter
+  exit (``atexit``: an early return, ``sys.exit``, an exception) removes it; a hard crash or a kill leaves it.
 - A hidden host of the native core is created once per process and kept (facts J1: Qt's threaded render control
   keeps 2 handles and 1 USER object per create and destroy on OpenGL): :func:`native_hidden_host`.
 """
@@ -32,6 +37,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import atexit
 import json
 import os
 from pathlib import Path
@@ -382,8 +388,9 @@ def configure_quick_graphics(
     diagnostic switch does (``--graphics-backend``), else, with ``from_setting`` (the product start only), the
     Graphics Backend setting, else OpenGL. Every backend gets the same OpenGL surface format
     and application attributes, so a Vulkan start that falls back before any window exists runs exactly the OpenGL
-    product configuration. ``start_state_dir`` is where Vulkan start records live (the product's state folder when
-    None; tests name their own).
+    product configuration. ``start_state_dir`` is where Vulkan start records live; when None, only the product start
+    (``from_setting``) keeps them, in the product's state folder. Every other caller keeps none: a tool's or test's
+    Vulkan failure is its own, never remembered for the product, and the product's records never send it to OpenGL.
     """
 
     qml_root = configure_quick_environment()
@@ -400,7 +407,8 @@ def configure_quick_graphics(
         )
 
     chosen = _choose_quick_backend(backend, start_state_dir,
-                                   setting_reader=_read_backend_setting if from_setting else None)
+                                   setting_reader=_read_backend_setting if from_setting else None,
+                                   product_start=from_setting)
 
     from rendering.gl_format import build_surface_format
 
@@ -589,9 +597,10 @@ _REQUESTED_BY_TEXT = {"argument": "the command line or its caller", "setting": "
 
 
 def _choose_quick_backend(backend: str | None, state_dir: Path | None, *,
-                          setting_reader: Any = None) -> QuickBackend:
+                          setting_reader: Any = None, product_start: bool = False) -> QuickBackend:
     """``setting_reader`` (the product start's :func:`_read_backend_setting`) is called at most once, and only when
-    neither ``backend`` nor the diagnostic switch names a backend."""
+    neither ``backend`` nor the diagnostic switch names a backend. Vulkan start records are kept in ``state_dir``,
+    else, for the ``product_start`` only, in the product's state folder; any other caller reads and keeps none."""
     requested_by = "argument"
     if backend is None:
         from core.diagnostics.experiment_flags import graphics_backend_request
@@ -608,6 +617,11 @@ def _choose_quick_backend(backend: str | None, state_dir: Path | None, *,
                    _REQUESTED_BY_TEXT[requested_by])
     if requested == "opengl":
         _owner.backend = QuickBackend(requested_by=requested_by)
+        return _owner.backend
+    if state_dir is None and not product_start:
+        _owner.backend = QuickBackend("vulkan", requested, requested_by=requested_by)
+        _logger().info("[QUICK_BACKEND] Vulkan start not recorded: not the product start, so no start record is read "
+                       "or kept")
         return _owner.backend
     folder = _start_record_folder(state_dir)
     unfinished = _consume_unfinished_starts(folder)
@@ -629,6 +643,7 @@ def _choose_quick_backend(backend: str | None, state_dir: Path | None, *,
         "reason": "",
     })
     _owner.record = record
+    _register_exit_hook()
     _owner.backend = QuickBackend("vulkan", requested, requested_by=requested_by)
     _logger().info("[QUICK_BACKEND] Vulkan start record %s", record)
     return _owner.backend
@@ -657,6 +672,26 @@ def _forget_start_record(how: str) -> None:
     except FileNotFoundError:
         pass
     _logger().info("[QUICK_BACKEND] Vulkan start complete (%s)", how)
+
+
+_exit_hook_registered = False
+
+
+def _register_exit_hook() -> None:
+    global _exit_hook_registered
+    if not _exit_hook_registered:
+        _exit_hook_registered = True
+        atexit.register(_forget_at_normal_exit)
+
+
+def _forget_at_normal_exit() -> None:
+    """A normal interpreter exit (a return, ``sys.exit``, an exception, a preview that shows nothing) did not crash the
+    start: a still-pending record goes. A hard crash or a kill runs no ``atexit`` and leaves it, as it should; a
+    recorded failure is no longer pending and stays."""
+    try:
+        _forget_start_record("the process exited normally")
+    except Exception:
+        pass
 
 
 def _native_module_dir() -> Path | None:

@@ -136,6 +136,56 @@ def test_a_recorded_failure_survives_the_clean_quit_that_follows_it(tmp_path):
     assert record["state"] == "failed" and record["reason"] == "forced"
 
 
+def test_a_normal_interpreter_exit_forgets_a_pending_start_and_keeps_a_failure(tmp_path):
+    # The atexit hook (a return, sys.exit or an exception before Qt's quit edge): the start did not crash.
+    bootstrap._choose_quick_backend("vulkan", tmp_path)
+    bootstrap._forget_at_normal_exit()
+    assert _records(tmp_path) == []
+    bootstrap.reset_quick_backend_for_testing()
+    bootstrap._choose_quick_backend("vulkan", tmp_path)
+    bootstrap._record_failed_start("forced")
+    bootstrap._forget_at_normal_exit()
+    assert [record["state"] for record in _records(tmp_path)] == ["failed"]
+
+
+def _product_state(tmp_path: Path, monkeypatch) -> Path:
+    """The product's state folder, redirected into ``tmp_path`` (never the operator's)."""
+    from core.settings import storage_paths
+
+    product = tmp_path / "product_state"
+    product.mkdir()
+    monkeypatch.setattr(storage_paths, "get_state_dir", lambda profile=None: product)
+    return product
+
+
+def test_a_caller_other_than_the_product_start_reads_and_keeps_no_product_record(tmp_path, monkeypatch):
+    # 29 Nov: a tool run with --vulkan wrote a pending record into the operator's folder (and could eat a real one).
+    product = _product_state(tmp_path, monkeypatch)
+    crash = _write(product, "1", {"backend": "vulkan", "state": "failed", "pid": 1,
+                                  "started": "2026-11-29T00:00:00+00:00", "reason": "TEST INPUT"})
+    chosen = bootstrap._choose_quick_backend("vulkan", None)
+    assert (chosen.api, chosen.fell_back) == ("vulkan", False)          # no fallback: a tool's failure is its own
+    assert sorted(p.name for p in (product / bootstrap.START_RECORD_FOLDER).iterdir()) == [crash.name]
+    assert _records(product)[0]["reason"] == "TEST INPUT"               # the product's crash record is not consumed
+    assert bootstrap._owner.record is None
+    # The product start still reads it (and is sent to OpenGL once).
+    bootstrap.reset_quick_backend_for_testing()
+    assert bootstrap._choose_quick_backend("vulkan", None, product_start=True).api == "opengl"
+    assert _records(product) == []
+
+
+def test_the_test_suite_resolves_the_state_folder_inside_its_own_data_root():
+    # conftest redirects %APPDATA% before anything resolves the data root; a test that reaches the product's state
+    # folder (a product start, a record without its own folder) lands there, never in the operator's.
+    from core.platform_paths import user_roaming_root
+    from core.settings import storage_paths
+
+    test_root = (ROOT / "tests_tmp_appdata").resolve()
+    assert user_roaming_root().resolve() == test_root
+    assert storage_paths.resolve_app_data_dir().is_relative_to(test_root)
+    assert storage_paths.get_state_dir().resolve().is_relative_to(test_root)
+
+
 def test_hosting_a_window_on_opengl_hosts_it_on_the_core_or_degrades_that_window_alone(qt_app, caplog):
     # N5.2h: OpenGL windows are hosted on the native core too (its frame driver records the background layer); with no
     # core there is nothing to host on. Audit item 6: a window the core refuses shows the degraded display alone (one
@@ -558,6 +608,60 @@ def test_a_start_that_dies_before_its_first_frame_sends_the_next_start_to_opengl
     nxt = _probe(_window_script(_CONFIGURE_VULKAN), tmp_path)
     assert nxt["configured_api"] == "OpenGL" and "ended before its first frame" in nxt["backend"][2]
     assert nxt["api"] == "OpenGL"
+
+
+#: A process that ends before Qt's quit edge (no application: PREVIEW's return, the invalid --exit-after's exit 2, an
+#: exception before app.exec), its data root redirected to the test's folder. ``tool`` is any caller but the product
+#: start asking for Vulkan; ``crash`` ends as a hard crash or a kill does (no atexit).
+_ENDS_BEFORE_QUIT = r'''
+import os
+import sys
+
+from rendering.quick import bootstrap
+
+step = sys.argv[1]
+configured = bootstrap.configure_quick_graphics(reason="record-exit", backend="vulkan", from_setting=step != "tool")
+print("API " + configured.graphics_api, flush=True)
+if step == "crash":
+    os._exit(3)
+if step == "sysexit":
+    sys.exit(2)
+if step == "raise":
+    raise RuntimeError("an exception before app.exec")
+'''
+
+
+def _end_before_quit(tmp_path: Path, step: str) -> tuple[subprocess.CompletedProcess, Path]:
+    appdata = tmp_path / "appdata"
+    env = _probe_env()
+    env["APPDATA"] = env["XDG_CONFIG_HOME"] = str(appdata)
+    product = appdata / "SRPSS" / "state"
+    if step == "tool":
+        _write(product, "1", {"backend": "vulkan", "state": "failed", "pid": 1,
+                              "started": "2026-11-29T00:00:00+00:00", "reason": "TEST INPUT"})
+    ended = subprocess.run([sys.executable, "-c", _ENDS_BEFORE_QUIT, step], cwd=ROOT, env=env, text=True,
+                           capture_output=True, check=False, timeout=90)
+    return ended, product
+
+
+@pytest.mark.parametrize("step, code", [("return", 0), ("sysexit", 2), ("raise", 1)])
+def test_a_product_start_that_ends_normally_before_the_quit_edge_leaves_no_pending_record(tmp_path, step, code):
+    ended, product = _end_before_quit(tmp_path, step)
+    assert ended.returncode == code and "API Vulkan" in ended.stdout, ended.stdout + ended.stderr
+    assert _records(product) == []                                     # nothing crashed: the next start runs Vulkan
+
+
+def test_a_hard_crash_before_the_first_frame_still_leaves_its_start_pending(tmp_path):
+    ended, product = _end_before_quit(tmp_path, "crash")
+    assert ended.returncode == 3, ended.stdout + ended.stderr
+    [record] = _records(product)
+    assert record["state"] == "pending"
+
+
+def test_a_vulkan_tool_neither_writes_nor_consumes_the_products_records(tmp_path):
+    ended, product = _end_before_quit(tmp_path, "tool")
+    assert ended.returncode == 0 and "API Vulkan" in ended.stdout, ended.stdout + ended.stderr
+    assert [record["reason"] for record in _records(product)] == ["TEST INPUT"]
 
 
 _EXIT = r'''

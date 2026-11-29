@@ -834,6 +834,11 @@ stays selectable in Settings as the fallback.
   creation time), removes them and runs OpenGL with the reason logged (`QuickBackend.reason`); the start after tries
   Vulkan again. Controls: a module that cannot load, a device that fails in the module itself (no instance), a process
   that dies before its first frame; each next start ran OpenGL (`tests/test_quick_backend_owner.py`).
+  Only the product start (`main.py`'s RUN and CONFIG, `from_setting=True`; PREVIEW is not one) reads and writes those
+  records; a caller naming `start_state_dir` keeps its own; every other Vulkan caller (tools, `*_check.py`, tests)
+  keeps none and is never sent to OpenGL by one (29 Nov: a process wrote a pending record into the operator's folder).
+  A normal interpreter exit before Qt's quit edge (an early return, `sys.exit`, an exception) forgets a still-pending
+  record (`atexit`); a hard crash or a kill leaves it pending, the case the record exists for.
 - "Available on this backend": `renderer_backends` on `VisualizerModeDescriptor` and `TransitionDescriptor` (every one
   `("opengl",)`; a port adds `"vulkan"`), `BACKGROUND_FAMILY_BACKENDS` in `rendering/transition_registry.py`. On a backend
   without a renderer: the Visualizer starts the next enabled mode with one or is not built
