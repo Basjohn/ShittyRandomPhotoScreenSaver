@@ -57,9 +57,6 @@ tools are named in each mode's own guide.
 flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
 Before the flip:
-3. **N5.8**: the Studio's preview host and window and the remaining capture tools on the core, and with it, at the
-   same owner, Spline Curve's Studio on Vulkan (N5.1 leftover) and N2.5's Studio-on-Vulkan leftover. NF needs it: no Python OpenGL node
-   may be left in the process.
 4. **One Display 1 session** (lead, no load): Vulkan stills for Neon Lake, Extruded Spectrum and Sphere, N5.2h's
    hitch rows on both APIs, N5.4's deferred T, the GL warning recheck, the `--perf` overlay on Vulkan (its box below;
    the 23:40 pass's HUD feed likely closed it). Batched because each needs the same visible
@@ -101,7 +98,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): step 3's N5.8, Opus Medium `a27f4b1b1b5280444` (no C++). Own worktrees, journals in them.
+- [ ] Live agents (keep current): none. Next: step 4's Display 1 session (lead), then NF (step 5).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -572,7 +569,7 @@ N2.8. Each leftover's full text is in the Backlog section.
 
 - [ ] N2.2 leftovers (`native/core/python/host_check.py`): the hidden host's stale Qt Quick contents.
 - [ ] N2.4 leftovers (`native/core/python/composite_check.py`): the Glass material on the native composite.
-- [ ] N2.5 leftovers: Studio on Vulkan, the two-block split, audit lows L6 and L8, an activation-deadline side defect.
+- [ ] N2.5 leftovers: the two-block split, audit lows L6 and L8, an activation-deadline side defect.
 - [ ] N2.9 leftovers (decision D12): the sampler primitive (N4.a) and the Oscilloscope's primitives.
 - [ ] N2.8 leftovers: an empty Visualizer card frame with no renderable mode.
 
@@ -743,8 +740,6 @@ are measured above a handful per frame, one pipeline and one indirect call with 
 (`gl_DrawID`, `gl_BaseInstance`, `gl_BaseVertex`) replaces a draw per batch; the port records which backends report
 the feature (D3D11 is not stated).
 
-- [ ] N5.1 Spline Curve leftover: its Studio is not offered on Vulkan (`STUDIO_PREVIEW_BACKENDS`), the same open
-  item as Spectrum's; both close with N5.8.
 - [ ] N5.1 Oscilloscope (registered on the route and offered on Vulkan). Python oracle:
   `rendering/quick/visualizer/implementations/oscilloscope.py`, `rendering/gl_programs/oscilloscope_program.py`; harness
   `native/core/python/oscilloscope_check.py`; D12 "As built: Oscilloscope", "The pixel tolerance"; evidence
@@ -943,8 +938,23 @@ removed.
   renderers are retired (N5.2h and the modes' flip), return Waveform to the core's row order, delete `scene_rows` and
   `u_scene_rows_up`, and re-baseline Waveform native-only (rule (b) and its reaction check); a test that no program
   declares another row order.
-- [ ] N5.8 The Studio's preview host and window, and the release-media and capture tools, render through the
-  same core; no Python OpenGL node is left in any Qt Quick surface of the process.
+- [ ] N5.8 residuals (the Studio, release media and `NativeFrameCapture` draw through the screensaver's route on both
+  APIs; evidence `visualizers/shared/studio_native/20261129_*`):
+  - [ ] Capture tools still on the GL offscreen surface: `studio_drag_profile` (measures the Python cost),
+    `studio_shape_capture`, `waveform_studio_capture`; move them before the Python renderers are deleted, or delete
+    them with the renderers. The Python reference and lab tools stay with the Python side.
+  - [ ] The product's hidden host is screen-sized (3840x2160 here) and kept until quit: every Studio snapshot reads
+    back the full frame, and the Settings process holds a second Vulkan device. Read back only the snapshot's rect,
+    and release the host when the Studio closes (step 8, deferred performance).
+  - [ ] On Vulkan a failed Studio host quits Settings (`host_or_quit_quick_window`), losing unsaved edits, and records a
+    failed Vulkan start when no window presented yet. Ruling for NF: the Studio refuses to open instead.
+  - [ ] Latent: `StudioWindowSurface` builds `NativeStudioViewport` without checking `NATIVE_MODE_IDS` (a new mode
+    must register natively before its Studio); inspector-only Studios still create native items in `prepare()`;
+    `StudioVisualizerRoute.held_factories` maps every held mode to `StudioReflection`.
+  - [ ] Side defects: the Python Studio's Extruded Bubble preview is darker (mean 42.8 against 86); Extruded Bubble's
+    drift beads differ native against Python on a still (up to 240 levels, 34k pixels); Spline Curve's Studio differs
+    from the Python Studio by 18 levels on thin edges (the route by 1); the first Studio in a process shows
+    "Analysing..." until its analysis lands.
 - [ ] The translucent-window question settled from N0.6 (the Studio's window: see-through if Vulkan can, else an
   opaque window with the system's rounded corners; the SMP build's window by D7 point 8's route, the artwork
   backdrop only where no route works).
@@ -3175,9 +3185,6 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
     When the card material moves to the core, its grain takes an integer hash exact on every backend (today 2 frosted
     pixels sit 12 levels apart on Vulkan where the float hash's `fract` wraps near 1.0; accepted 14 Nov).
 - [ ] N2.5 leftovers (Spectrum):
-  - [ ] Studio on Vulkan: Spectrum's Studio preview is the Python renderer in an OpenGL node, so `has_studio` is
-    OpenGL-only (`STUDIO_PREVIEW_BACKENDS`). A native Studio preview (the same native item in the Studio's scene)
-    before the flip (NF) or before Vulkan becomes a default, whichever is first.
   - [ ] The two-block split (port rule (g)'s preferred shape): a settings block packed on change and a frame block
     per frame, removing the 980 to 995 Python calls a frame on the OpenGL path; OpenGL bit-identical at the
     widened run set. With audit M3: `spectrum_settings_values` and `QuickSpectrumRenderer.render` share one
