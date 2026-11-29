@@ -8,10 +8,10 @@ deletion, and the loop's own end processes deferred deletions after ``aboutToQui
 window is destroyed inside ``exec()``. Each case runs in its own child process (``tests/_studio_exit_probe.py``): the
 production ``StudioWindowSurface`` on Vulkan, kept off screen, exiting through a failing route's real exit.
 
-- ``qt``: the window as the product makes it today, on Qt Quick's own Vulkan device (not the native core's). Even
-  left alive at the loop's end it does not crash the process's exit.
-- ``core``: the window handed to the native core before its first show, as a display window is and as a Studio
-  previewing a native renderer will be. Left alive (``unwired``, the negative control) the process crashes at its
+- ``qt``: the window kept on Qt Quick's own Vulkan device (not the native core's; the window as it was before N5.8).
+  Even left alive at the loop's end it does not crash the process's exit.
+- ``core``: the window as the product makes it (N5.8): handed to the native core before its first show, as a display
+  window is. Left alive (``unwired``, the negative control) the process crashes at its
   exit as the display windows did (R-209); with the quit edge (``wired``) it is destroyed and the exit is clean.
 
 Needs the built module (``release/native_module``, a GitHub build); skips without it.

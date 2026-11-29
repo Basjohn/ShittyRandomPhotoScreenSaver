@@ -14,9 +14,10 @@ Vulkan window) and the presence conceals nothing (no Settings window is ever sho
 usage: python tests/_studio_exit_probe.py <state_dir> <wired|unwired> <qt|core>
 
 ``unwired`` is the negative control: the quit edge is not connected, so the Studio window is alive when the loop ends.
-``qt``: the window as the product makes it today (not handed to the native core; Qt Quick's own Vulkan device).
-``core``: the window handed to the native core before its first show (``bootstrap.host_quick_window``), as a display
-window is and as a Studio previewing a native renderer will be.
+``qt``: the window kept on Qt Quick's own Vulkan device (the core's host answer withheld: the window as it was
+before N5.8, never the product's now).
+``core``: the window as the product makes it (N5.8): ``StudioWindowSurface`` hands it to the native core before its
+first show (``bootstrap.host_or_quit_quick_window``), as a display window is.
 """
 from __future__ import annotations
 
@@ -126,10 +127,10 @@ def main() -> int:
             window.setFlag(Qt.WindowType.Tool, True)
             bound = window.screen().geometry()
             window.setGeometry(bound.x() + 16, bound.y() + 16, 64, 64)
-            if device == "core":
-                bootstrap.host_quick_window(window)      # on the native core's device, as a display window is
             window.show()
 
+    if device == "qt":
+        bootstrap.host_or_quit_quick_window = lambda _window, *, reason: None     # kept off the core's device
     surfaces: list[StudioWindowSurface] = []
 
     def factory(controller):
