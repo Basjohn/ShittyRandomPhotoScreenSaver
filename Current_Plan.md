@@ -614,8 +614,10 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
 - [ ] **Settings persistence in proportion to the change (operator, 29 Nov; after N5.8, the Studio's migration).** Every
   write re-serialises the whole `settings_v2.json` (795 KB, a 711-key Visualizer section): the writer's `json.dumps`
   holds the GIL about 6 ms per write and grows with the file. The store is one encapsulated owner
-  (`core/settings/json_store.py`: keys to values, one writer thread), so the change stays inside it: persist each root
-  (or a journal compacted at idle) and rewrite only what changed. Carry: the one-file migration both ways, atomicity of a
+  (`core/settings/json_store.py`: keys to values, one writer thread), so the change stays inside it: split the file by owner and rewrite only the
+  part that changed. The Visualizer gets its own file (operator, 29 Nov): its section lives under the `widgets` root, so a
+  per-root split alone would not isolate it, and its section and Custom cache are written together, so one file keeps that
+  write atomic. Per-mode files only if the measurement asks for them. Carry: the one-file migration both ways, atomicity of a
   write that spans roots, backups and restore, and the readers of the file itself (`storage_paths.py`,
   `tools/visualizer_live_check.py`, `tools/settings_window_probe.py`, 16 tests). Measure before and after on a
   real-sized copy.
