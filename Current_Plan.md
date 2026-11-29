@@ -115,6 +115,17 @@ judge by GPU ms and clock together. Gates for every box: an exact optimisation p
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
 runs. Order by reward:
+- [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
+  Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
+  Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
+  (median ~26 %), dwm.exe 0.2-1.3 % (not composited), the GPU at ~750 MHz and 50-57 W against 36 W idle. About
+  2.9 ms busy a frame at that clock, of which Devcurve's own passes are ~1.4 ms: half is outside the mode, and the
+  mode's half is itself far too much for a curve. Find and rank what every frame pays outside the mode's passes (the
+  native surface and its composite, the Quick scene's whole-window render, card materials, widgets, the background
+  presenter, the swapchain format, extra copies or resolves) and fix it at its owner.
+- [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
+  not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
+  2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
 - [ ] 8.2 Bubble's one pass, 5.22 ms expanded (99.6 % of the mode, the least expected): root-cause its per-pixel
   cost (work per pixel against the bubble count, coverage, overdraw), then an exact fix.
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and
@@ -133,7 +144,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box); 8.2 Bubble's pass (Opus Medium, worktree); 8.3 Neon Lake's scene run (Opus Medium, worktree). Next: step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines).
+- [ ] Live agents (keep current): the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box); 8.0 the broad per-frame fault (Opus Medium, worktree; the Bubble agent, its 8.2 findings parked in its journal); 8.3 Neon Lake's scene run with 2x against 4x for 8.10 (Opus Medium, worktree). Next: step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
