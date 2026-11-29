@@ -1831,6 +1831,11 @@ the feature (D3D11 is not stated).
         turn and tilt at their extremes. It reuses Neon Lake's `present` step once that is on main, plus a wallpaper binding
         in `native_record_identity` that Sphere reuses. Overflow is proposed before P. Pass coverage of alternative passes:
         a union across the L set, so the mode can leave `UNPROVEN_HERE`.
+      - L passed 29 Nov: 12 of 12 IDENTICAL, cold. The wallpaper change is in `native_record_identity` (`:wallpaper`,
+        `OwnerRig.reflect(photo)`): 76 crossfade frames identical, and the plain slice is the control (`d89f8000c`).
+        `bars_translucent` stays in `UNPROVEN_HERE` until the coverage run sets the fill alpha below 1. Overflow approved
+        (a per-mode route hook like `GENERIC_MODE_HELD`, from `extruded_reach`; Sphere reuses it). When merging with Neon's
+        branch, take Neon's lines in `identity_run`, the route's resources and the cache helpers, and keep ES's entries.
     - [ ] Route: on the native route by default; the Python renderer stays until the modes' flip deletes it.
 - [ ] Spectrum and Spline Curve long-take residuals (ACCEPTED by the operator, 17 Nov, with Bubble; non-blocking).
   Rerun 21 Nov after the scene-fade fix (R-242) on all four 60 s takes, both variants, display placement: full
