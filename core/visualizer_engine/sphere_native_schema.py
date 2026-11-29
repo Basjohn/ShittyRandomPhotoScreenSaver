@@ -43,9 +43,6 @@ _COHORTS = 4
 _SECTIONS = 8
 _RANGES = {
     "sphere_u_cohort_count": _COHORTS,
-    "sphere_u_cohort_section": 3,
-    "sphere_u_cohort_lane": 3,
-    "sphere_u_cohort_outtake": 1,
     "sphere_u_incoming_section": _SECTIONS - 1,
     "sphere_u_incoming_previous_section": _SECTIONS - 1,
 }
@@ -57,8 +54,11 @@ def _int_limit() -> int:
     return INT_LIMIT
 
 
+#: The core's range rules (a u32 scalar's only: the cohorts' section, lane and outtake arrays are the producer's to
+#: keep in range, ``SphereParticleCohort``'s validation).
 FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
-    *((name, "at_most", _RANGES.get(name, _int_limit())) for name, kind, _count in MEMBER_ENTRIES if kind == "u32"),
+    *((name, "at_most", _RANGES.get(name, _int_limit())) for name, kind, count in MEMBER_ENTRIES
+      if kind == "u32" and count == 1),
     ("outtake", "at_most", 1),
 )
 

@@ -644,6 +644,134 @@ class ExtrudedSpectrumPython(WaveformPython):
         return {"blocks": blocks, "uploads": uploads, "values": values, "record": record}
 
 
+@contextlib.contextmanager
+def _sphere_registered():
+    """The route draws Sphere for this run only (its port registers it on the route at its last step): its settings,
+    its program by variant, its voxel mesh and wallpaper textures by the drawn item's Mirror Cubes history, and its
+    reach past the card (Allow Overflow)."""
+    from rendering.native import extruded_spectrum_values as es_values
+    from rendering.native import sphere_program as sphere, sphere_values
+    from rendering.quick.visualizer import native_route as route
+
+    saved = (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_RESOURCES,
+             route.GENERIC_MODE_HELD, route.GENERIC_MODE_OVERFLOW, route.NATIVE_MODE_IDS)
+    route.GENERIC_MODE_SETTINGS = {**saved[0], "sphere": sphere_values.settings}
+    route.GENERIC_MODE_PROGRAM_VARIANTS = {**saved[1], "sphere": (sphere.variant_of, sphere.program)}
+    route.GENERIC_MODE_RESOURCES = {**saved[2], "sphere": sphere.resources_held}
+    route.GENERIC_MODE_HELD = {**saved[3], "sphere": es_values.Reflection}
+    route.GENERIC_MODE_OVERFLOW = {**saved[4], "sphere": sphere.overflow_frame}
+    route.NATIVE_MODE_IDS = saved[5] | {"sphere"}
+    try:
+        yield
+    finally:
+        (route.GENERIC_MODE_SETTINGS, route.GENERIC_MODE_PROGRAM_VARIANTS, route.GENERIC_MODE_RESOURCES,
+         route.GENERIC_MODE_HELD, route.GENERIC_MODE_OVERFLOW, route.NATIVE_MODE_IDS) = saved
+
+
+def _sphere_layouts() -> dict:
+    """Every draw pass's block: the one block of every pack, as the core packs it (``sphere_shaders``)."""
+    from rendering.native.sphere_shaders import VERTEX_PACKS, native_block_layout
+
+    layout = native_block_layout()
+    return {name: layout for name in VERTEX_PACKS}
+
+
+def _sphere_spans(pass_name, member, size, record, logical):
+    """``uBackdropMap``'s size (``.zw``: the window's viewport the wallpaper spans) is compared; its origin is
+    placement (Python's the target's origin in the window, the core's the viewport's), proved by P's pixels. Mirror
+    Cubes' crossfade blend is read only while Mirror Cubes shows (``uMirror`` above 0)."""
+    if member == "uBackdropMap":
+        return [(8, 16)]
+    if member == "uBackdropBlend" and float(record["sphere_u_mirror"]) <= 0.0:
+        return []
+    return None
+
+
+class SpherePython(WaveformPython):
+    """Sphere's Python side of layer L: its real renderer drawing the frame on a real offscreen OpenGL 4.6 context
+    (its scene target, voxel mesh and wallpaper environment run as in the product; nothing is read back), with what
+    each draw used captured: the hero's packed block (``Scene3DBlockLayout.pack`` of ``_SPHERE_FRAME_BLOCK``), each
+    shadow layer's patch of it, and the outtake draws' ``uRenderPass`` flips, each draw packed again into the core's
+    block by its pass (``sphere_shaders.VERTEX_PACKS``); the setting-decided members it drew with; and its record (the
+    state members it drew with, the outtake draws seen). A shadow layer it does not draw has no values: the record
+    holds zero there, as the native producer does (no pass reads them)."""
+
+    def draw(self, frame) -> dict:
+        from OpenGL import GL as gl
+
+        from core.visualizer_engine import sphere_native_schema as sns
+        from rendering.gl_programs.scene3d import Scene3DBlockLayout
+        from rendering.native.sphere_shaders import native_block_layout
+        from rendering.native.sphere_values import (
+            LAYERED_MEMBERS, STATE_LAYERED, STATE_MEMBERS, _plain, block_members, layer_member_name, member_name)
+        from rendering.quick.visualizer.implementations import sphere_voxel as sv
+
+        width, height = int(frame.viewport[2]), int(frame.viewport[3])
+        self._current(width, height)
+        gl.glViewport(0, 0, width, height)
+        gl.glClearColor(0.0, 0.0, 0.0, 0.0)
+        gl.glClear(gl.GL_COLOR_BUFFER_BIT)
+        hero: list[dict] = []
+        patches: list[dict] = []
+        pack, patch = Scene3DBlockLayout.pack, Scene3DBlockLayout.patch
+
+        def packing(layout, values):
+            if layout is sv._SPHERE_FRAME_BLOCK:
+                hero.append(dict(values))
+            return pack(layout, values)
+
+        def patching(layout, data, values):
+            if layout is sv._SPHERE_FRAME_BLOCK:
+                patches.append(dict(values))
+            return patch(layout, data, values)
+
+        Scene3DBlockLayout.pack, Scene3DBlockLayout.patch = packing, patching
+        try:
+            self._host.render(snapshot=frame.snapshot, viewport=tuple(frame.viewport),
+                              logical_size=tuple(frame.logical_size), matrix_values=tuple(frame.matrix_values))
+        finally:
+            Scene3DBlockLayout.pack, Scene3DBlockLayout.patch = pack, patch
+        if not hero:
+            return {"blocks": {}, "uploads": {}, "values": {}}
+        flips = [p for p in patches if set(p) == {"uRenderPass"}]
+        shadows = [p for p in patches if set(p) != {"uRenderPass"}]
+        if len(hero) != 1 or len(shadows) > 2 or len(flips) not in (0, 1 + len(shadows)):
+            raise RuntimeError(f"Sphere's Python renderer drew unexpectedly: {len(hero)} packs, {len(shadows)} "
+                               f"shadow layers, {len(flips)} outtake draws")
+        drawn = {"hero": hero[0]}
+        for layer, overlay in zip(("soft", "shadow")[2 - len(shadows):], shadows):
+            drawn[layer] = {**hero[0], **overlay}
+        native = native_block_layout()
+        zero = {name: (0.0,) * 3 if kind == "vec3" else (0.0, 0.0) for name, kind in native.fields
+                if name.startswith("u_")}
+        blocks: dict[str, bytes] = {}
+        for layer, held in drawn.items():
+            block = pack(native, {**zero, **held})
+            blocks[layer] = block
+            if flips:
+                blocks[f"{layer}_out"] = block          # uRenderPass is each pack's constant, not a block member
+        members = block_members()
+        values: dict = {}
+        for layer, held in drawn.items():
+            for member in members:
+                if member in STATE_MEMBERS or (layer, member) in STATE_LAYERED:
+                    continue
+                if member in LAYERED_MEMBERS:
+                    values[layer_member_name(layer, member)] = _plain(held[member])
+                elif layer == "hero":
+                    values[member_name(member)] = _plain(held[member])
+        state: dict = {}
+        for member in STATE_MEMBERS:
+            state[member_name(member)] = hero[0][member]
+        for layer, member in STATE_LAYERED:
+            width_ = 4 if member == "uShadowColor" else 2
+            state[layer_member_name(layer, member)] = drawn[layer][member] if layer in drawn else (0.0,) * width_
+        fields = {name: sns._numbers(name, kind, count, state[name]) for name, kind, count in sns.MEMBER_ENTRIES}
+        fields["outtake"] = 1 if flips else 0
+        record = sns.LAYOUT.pack(sns.SCHEMA_ID, fields)
+        return {"blocks": blocks, "uploads": {}, "values": values, "record": record}
+
+
 #: Neon Lake's passes with a block, by the Python program they draw (``shockwave_grid_shaders.PASSES``) and the shafts'
 #: two gathers (``LightShafts.apply``; its downsample binds none).
 def _neon_pass_names() -> tuple[str, ...]:
@@ -986,6 +1114,23 @@ MODES: dict[str, LMode] = {
         read_spans=_neon_spans, streams={"events": ("events_floats", (), "")}, ulp_field="basin_u_time",
         drawn=lambda record: int(record["drawn"]) > 0,
         python=lambda d: NeonLakePython(d), f32_settings=_neon_f32_settings),
+    # Every draw of the one block (``sphere_program``: the shadow's soft layer, the shadow, the hero, each with its
+    # outtake draw), each its pack's ``uRenderPass``. The voxel mesh, the wallpaper textures, the scene target, its
+    # depth clears and the composite are the core's own (layer P's pixels). Its Python side draws for real
+    # (``SpherePython``).
+    "sphere": LMode(
+        "sphere", (),
+        {"Sphere draws (Scene3DBlockLayout.pack and patch of _SPHERE_FRAME_BLOCK, by layer and uRenderPass)": (
+            "soft", "soft_out", "shadow", "shadow_out", "hero", "hero_out")}, _sphere_layouts,
+        read_spans=_sphere_spans,
+        # The core's placement members, and the wallpaper map's setting (its origin is Python's target origin in the
+        # window, the core's the viewport its window map reads from): placement, proved by P's pixels. The map's
+        # block member is compared by its size (``_sphere_spans``).
+        positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW,
+                    "u_window_from_target_x": _WINDOW, "u_window_from_target_y": _WINDOW,
+                    "sphere_u_backdrop_map": _WINDOW},
+        ulp_field="sphere_u_rotation_phase", register=_sphere_registered,
+        python=lambda d: SpherePython(d)),
 }
 
 
@@ -1320,6 +1465,13 @@ class _Item:
 
     def texture(self, name, *args, **kwargs) -> None:
         self.resources[f"texture:{name}"] = self.resources.get(f"texture:{name}", 0) + 1
+
+    # Checkpoint audit 13 F3: the route removes another mode's meshes and textures at a program change.
+    def remove_mesh(self, name) -> None:
+        self.removed = getattr(self, "removed", []) + [f"mesh:{name}"]
+
+    def remove_texture(self, name) -> None:
+        self.removed = getattr(self, "removed", []) + [f"texture:{name}"]
 
     def on_textures_lost(self, _callback) -> None:
         pass
@@ -1848,6 +2000,7 @@ def _harness_drawing() -> list[tuple[str, str]]:
     (``Comparator``, ``PythonReference``), whose change keeps it."""
     pieces = [IdentityMirror._python, IdentityMirror._reference_record, RecordingPython, _NullGL, _NullQuery,
               WaveformPython, ExtrudedBubblePython, NeonLakePython, _neon_native_layout, _neon_setting, ExtrudedSpectrumPython,
+              SpherePython,
               _NullSceneTarget, _RecordingStreamRing, _oscilloscope_stand_ins]
     return _module_closure(pieces)
 

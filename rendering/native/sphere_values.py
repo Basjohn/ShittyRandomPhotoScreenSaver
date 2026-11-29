@@ -45,6 +45,9 @@ STATE_MEMBERS = frozenset({
 #: offset (likewise); the hero's are constants (settings).
 STATE_LAYERED = frozenset({("soft", "uShadowColor"), ("soft", "uProjectionOffset"),
                            ("shadow", "uShadowColor"), ("shadow", "uProjectionOffset")})
+#: The block's int arrays the native packs declare ``float[4]`` (``sphere_shaders``: the core fills no int array from
+#: the record), their record fields f64 sequences; the values are small integers, exact in a float.
+FLOAT_ARRAYS = frozenset({"uCohortSection", "uCohortLane", "uCohortOuttake"})
 _NUMBERS = {"float": 1, "int": 1, "uint": 1, "bool": 1, "vec2": 2, "vec3": 3, "vec4": 4, "mat3": 9, "mat4": 16}
 _SPIN = {"Default": 0, "Reverse": 1, "Y Clockwise": 2, "Y Counterclockwise": 3}
 
@@ -86,6 +89,11 @@ def member_type(glsl_type: str) -> tuple[str, int]:
     return glsl_type, 1
 
 
+def native_type(member: str, glsl_type: str) -> str:
+    """A block member's GLSL type in the native packs: an int array of ``FLOAT_ARRAYS`` a float one."""
+    return glsl_type.replace("int[", "float[") if member in FLOAT_ARRAYS else glsl_type
+
+
 def member_numbers(glsl_type: str) -> int:
     base, count = member_type(glsl_type)
     return _NUMBERS[base] * count
@@ -118,7 +126,7 @@ def state_fields() -> tuple[tuple[str, str], ...]:
         if member in LAYERED_MEMBERS:
             out += [(layer_member_name(layer, member), kind) for layer in LAYERS if (layer, member) in STATE_LAYERED]
         elif member in STATE_MEMBERS:
-            out.append((member_name(member), kind))
+            out.append((member_name(member), native_type(member, kind)))
     return tuple(out)
 
 
@@ -225,9 +233,11 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
     alpha = rgba[3] * (0.28 + min(0.16, float(state.size_pulse) * 1.6))
     alpha *= float(parameters["sphere_shadow_opacity"])
     alpha = max(0.0, min(1.0, alpha))
+    # A layer the variant does not draw reads neither: they hold zero (layer L's Python side has no value for them).
+    drawn = {"soft": soft_shown(presentation, parameters), "shadow": shadow_shown(presentation, parameters)}
     for layer in ("soft", "shadow"):
-        members[(layer, "uShadowColor")] = (rgba[0], rgba[1], rgba[2], alpha)
-        members[(layer, "uProjectionOffset")] = offset
+        members[(layer, "uShadowColor")] = (rgba[0], rgba[1], rgba[2], alpha) if drawn[layer] else (0.0,) * 4
+        members[(layer, "uProjectionOffset")] = offset if drawn[layer] else (0.0, 0.0)
     return members, {"outtake": 1 if has_outtake(state) else 0}
 
 
@@ -319,8 +329,8 @@ def _plain(value: Any) -> Any:
     return tuple(_plain(v) for v in value)
 
 
-__all__ = ["DROPPED_MEMBERS", "LAYERED_MEMBERS", "LAYERS", "PROGRAM", "STATE_LAYERED", "STATE_MEMBERS",
+__all__ = ["DROPPED_MEMBERS", "FLOAT_ARRAYS", "LAYERED_MEMBERS", "LAYERS", "PROGRAM", "STATE_LAYERED", "STATE_MEMBERS",
            "VARIANT_MEMBERS", "block_layout", "block_members", "card_frame", "has_outtake", "layer_member_name",
-           "light_terms", "member_name", "member_numbers", "member_type", "native_fields", "pass_member_name",
+           "light_terms", "member_name", "member_numbers", "member_type", "native_fields", "native_type", "pass_member_name",
            "settings", "settings_values", "shadow_shown", "soft_shown", "softness_norm", "state_fields",
            "state_values"]

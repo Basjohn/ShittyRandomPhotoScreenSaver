@@ -198,6 +198,9 @@ def _native(snapshot, reflection=None) -> tuple[dict[str, dict], dict]:
         for member in values.block_members():
             name = values.pass_member_name(layer, member)
             filled[member] = decoded[name] if name in decoded else settings[name]
+            if member in values.FLOAT_ARRAYS:            # f64 in the record, the Python block's ints: exact
+                assert all(float(v).is_integer() for v in filled[member]), (member, filled[member])
+                filled[member] = tuple(int(v) for v in filled[member])
         layers[layer] = filled
     return layers, decoded
 
