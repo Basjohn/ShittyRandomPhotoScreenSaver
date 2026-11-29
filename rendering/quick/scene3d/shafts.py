@@ -76,7 +76,7 @@ uniform float uReach;  // the share of the way to the light this pass gathers ov
 void main() {
     vec2 way = (uLight - vUv) * uReach;
     float sum = 0.0;
-    for (int i = 0; i < %d; ++i) sum += texture(uSource, vUv + way * (float(i) + 0.5) / %d.0).r;
+    for (int i = 0; i < %d; ++i) sum += textureLod(uSource, vUv + way * (float(i) + 0.5) / %d.0, 0.0).r;
     FragColor = vec4(sum / %d.0, 0.0, 0.0, 1.0);
 }
 """ % (SHAFT_TAPS, SHAFT_TAPS, SHAFT_TAPS)

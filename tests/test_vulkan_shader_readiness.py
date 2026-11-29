@@ -245,8 +245,8 @@ _RATCHET = {
         "rendering.quick.scene3d.probe._PREFILTER_GEOMETRY",
     ),
     "Neon Lake": (
-        # The basin keeps its loose uniforms: on its pass block the Glass surfaces drew a few pixels one 8-bit level
-        # apart in OpenGL (N1.6, 14 Nov 2026); it converts at its port.
+        # The basin's loose texts, kept for the GPU probes around ``basinSurface``; the product and the native core
+        # draw the converted NEON_BASIN_* texts (N5.5's port, 29 Nov 2026).
         "rendering.gl_programs.neon_lake_basin_program.NEON_FRAGMENT_SOURCE",
         "rendering.gl_programs.neon_lake_basin_program.NEON_VERTEX_SOURCE",
     ),

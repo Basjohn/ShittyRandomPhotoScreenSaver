@@ -216,7 +216,8 @@ float basinCelestialHaloGain(vec2 glow,float midband,float beatPulse) {
     return max(glow.x,0.0)*(0.54+0.92*clamp(glow.y,0.0,2.0)*response);
 }
 
-float basinCelestialRimMarks(vec3 eye,vec3 ray,float normalizedAngle) {
+// angleGradient: (dFdx, dFdy) of normalizedAngle, the caller's, taken in uniform control flow (R-210).
+float basinCelestialRimMarks(vec3 eye,vec3 ray,float normalizedAngle,vec2 angleGradient) {
     // Sparse screen-antialiased marks on the same analytic outer silhouette.
     // This helper is evaluated only for the optional experiment, never a mesh.
     vec3 forward=normalize(uBodyPosition-eye);
@@ -225,7 +226,7 @@ float basinCelestialRimMarks(vec3 eye,vec3 ray,float normalizedAngle) {
     right=normalize(right);
     vec3 up=cross(forward,right);
     float angle=atan(dot(ray,up),dot(ray,right));
-    float radialPixel=max(length(vec2(dFdx(normalizedAngle),dFdy(normalizedAngle))),1e-5);
+    float radialPixel=max(length(angleGradient),1e-5);
     float circumference=6.28318530718/radialPixel;
     // Fixed angular slots: resizing fades additional marks into place rather
     // than moving every mark whenever an integer population changes.
@@ -316,7 +317,24 @@ float basinCelestialSkyMask(vec3 eye,vec3 worldRay) {
     return bodyCoverage*step(0.0,facing)*(1.0-smoothstep(0.998,1.014,normalizedAngle));
 }
 
-vec4 basinCelestial(vec3 eye, vec3 worldRay, out vec3 hitPoint) {
+// The Sun's lower-hemisphere cut phase at this ray's sphere hit, as basinCelestial takes it, on every lane: a ray
+// that misses takes the nearest approach's point, so its quad neighbours' width stays finite. The caller takes its
+// width in uniform control flow, before any lane can leave (R-210), and passes it to basinCelestial.
+float basinCelestialStripePhase(vec3 eye, vec3 worldRay) {
+    vec3 ray = worldRay / max(length(worldRay), 1e-8);
+    vec3 offset = eye - uBodyPosition;
+    float halfB = dot(offset, ray);
+    float discriminant = halfB * halfB - (dot(offset, offset) - uBodySize * uBodySize);
+    float root = sqrt(max(discriminant, 0.0));
+    float distance = -halfB - root;
+    if (distance <= 1e-5) distance = -halfB + root;
+    vec3 normal = (eye + ray * distance - uBodyPosition) / uBodySize;
+    float lowerHemisphere = -normal.y;
+    return lowerHemisphere * 7.0;
+}
+
+// stripeWidth: the screen width of basinCelestialStripePhase along this ray (fwidth, the caller's).
+vec4 basinCelestial(vec3 eye, vec3 worldRay, float stripeWidth, out vec3 hitPoint) {
     hitPoint = vec3(0.0);
     if ((uBodyKind != 0 && uBodyKind != 1) || uSunEnabled == 0 || uBodySize <= 0.0) {
         return vec4(0.0);
@@ -344,7 +362,7 @@ vec4 basinCelestial(vec3 eye, vec3 worldRay, out vec3 hitPoint) {
             float lowerHemisphere = -normal.y;
             float stripePhase = lowerHemisphere * 7.0;
             float cutDistance = abs(fract(stripePhase) - 0.5);
-            float aa = max(fwidth(stripePhase), 0.004);
+            float aa = max(stripeWidth, 0.004);
             cutCoverage = smoothstep(0.11 - aa, 0.11 + aa, cutDistance);
             intensity = mix(0.82, 1.0, 0.5 + 0.5 * sin(lowerHemisphere * 3.14159265));
         }
@@ -367,11 +385,24 @@ float basinStarHash(vec2 cell) {
     return fract(sin(dot(cell, vec2(41.37, 289.13))) * 24634.6345);
 }
 
+// The stars' lattice in this (unit) ray's direction, shared by the field and the beat stars.
+vec2 basinStarGrid(vec3 ray) {
+    return vec2(atan(ray.x, -ray.z), asin(clamp(ray.y, -1.0, 1.0))) * 420.0;
+}
+// The screen widths (fwidth) of the star lattices along a unit ray: the cells, the faint field's finer lattice and
+// the bright stars' coarse one. Taken by the caller in uniform control flow, before any lane can leave (R-210:
+// Vulkan ends a discarded lane, so a width taken after it reads a lane that is gone), and passed in.
+struct BasinStarWidths { vec2 grid; vec2 fine; vec2 coarse; };
+BasinStarWidths basinStarWidths(vec3 ray) {
+    vec2 grid = basinStarGrid(ray);
+    return BasinStarWidths(fwidth(grid), fwidth(grid * 1.7 + vec2(0.37, 0.71)), fwidth(grid / 16.0));
+}
+
 // crowd: 0..1, how much denser the field is here (inside a nebula); tone: a per-star 0..1 for tinting.
-float basinStarField(vec3 ray, float crowd, out float tone) {
-    vec2 grid = vec2(atan(ray.x, -ray.z), asin(clamp(ray.y, -1.0, 1.0))) * 420.0;
+float basinStarField(vec3 ray, float crowd, BasinStarWidths widths, out float tone) {
+    vec2 grid = basinStarGrid(ray);
     vec2 cell = floor(grid);
-    vec2 pixelDistance = (fract(grid) - 0.5) / max(fwidth(grid), vec2(1e-4));
+    vec2 pixelDistance = (fract(grid) - 0.5) / max(widths.grid, vec2(1e-4));
     // Each star a soft glowing core (a pixel-wide Gaussian with a faint skirt), not a hard dot.
     float r2 = dot(pixelDistance, pixelDistance);
     float pixelAlpha = exp(-r2 / 0.45) + 0.12 * exp(-r2 / 3.0);
@@ -389,7 +420,7 @@ float basinStarField(vec3 ray, float crowd, out float tone) {
     // dimmer still, crowding inside the nebula.
     vec2 fineGrid = grid * 1.7 + vec2(0.37, 0.71);
     float fineHash = basinStarHash(floor(fineGrid) + vec2(311.0, 97.0));
-    vec2 fineDistance = (fract(fineGrid) - 0.5) / max(fwidth(fineGrid), vec2(1e-4));
+    vec2 fineDistance = (fract(fineGrid) - 0.5) / max(widths.fine, vec2(1e-4));
     float faint = step(0.996 - 0.03 * crowd, fineHash) * exp(-dot(fineDistance, fineDistance) / 0.35)
                 * (0.04 + 0.10 * fract(fineHash * 173.0));
     field += faint;
@@ -397,7 +428,7 @@ float basinStarField(vec3 ray, float crowd, out float tone) {
     // its coarse cell: the sky's few prominent stars. Each star's light is gathered from the 3x3 cells round this
     // one and its glow ends within one cell of its centre, so no glow is ever cut at a cell edge (a square halo).
     vec2 coarse = grid / 16.0;
-    vec2 coarseScale = max(fwidth(coarse), vec2(1e-4));
+    vec2 coarseScale = max(widths.coarse, vec2(1e-4));
     vec2 bigCell = floor(coarse);
     float bright = 0.0;
     float brightTone = 0.0;
@@ -428,12 +459,13 @@ float basinStarField(vec3 ray, float crowd, out float tone) {
 // largest Star Size, four shorter diagonals. Size (glow.z) sets how far the spikes reach at the peak; as a star
 // fades its burst draws back in with its light. visibility: this pixel's clearance of the solid Sun/Moon. Each
 // burst shows by the lesser of that and its own star's clearance, so a hidden star's spikes never reach out past
-// the limb and a visible star's spikes still pass behind the disc.
-float basinBeatStarLight(vec3 eye,vec3 ray,vec3 glow,float visibility) {
+// the limb and a visible star's spikes still pass behind the disc. gridWidth: fwidth(basinStarGrid(ray)), the
+// caller's (basinStarWidths).
+float basinBeatStarLight(vec3 eye,vec3 ray,vec3 glow,float visibility,vec2 gridWidth) {
     if (uBeatStarCount<=0) return 0.0;
-    vec2 grid=vec2(atan(ray.x,-ray.z),asin(clamp(ray.y,-1.0,1.0)))*420.0;
+    vec2 grid=basinStarGrid(ray);
     float light=0.0;
-    vec2 pixelScale=max(fwidth(grid),vec2(1e-4));
+    vec2 pixelScale=max(gridWidth,vec2(1e-4));
     float size=clamp(glow.z,0.0,1.0);
     for (int i=0; i<24; ++i) {
         if (i>=uBeatStarCount) break;
@@ -515,7 +547,8 @@ float basinHorizonElevation(vec3 eye, vec3 ray) {
 // Without the land (standalone sky programs and probes): the old fixed horizon.
 float basinHorizonElevation(vec3 eye, vec3 ray) { return -0.5; }
 #endif
-vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,int detail) {
+// widths: basinStarWidths of this ray made unit (worldRay / length(worldRay)), the caller's.
+vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,int detail,BasinStarWidths widths) {
     if (uSkyEnabled == 0 || uSkyStrength <= 0.0) return vec4(0.0);
     float rayLength = length(worldRay);
     if (rayLength <= 1e-8) return vec4(0.0);
@@ -566,12 +599,12 @@ vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,int detail) 
     float tone = 0.0;
     // Reflections (detail 0) leave the stars out: rippled water and glass smear them into a scatter of
     // single-pixel sparks across the whole surface.
-    float stars = detail == 1 ? basinStarField(ray, region, tone) * clamp(uStarColor.a, 0.0, 1.0) * starVisibility
+    float stars = detail == 1 ? basinStarField(ray, region, widths, tone) * clamp(uStarColor.a, 0.0, 1.0) * starVisibility
                               : 0.0;
     vec3 starColour = max(uStarColor.rgb, vec3(0.0));
     colour += mix(starColour, starColour * (0.55 + 0.9 * mix(rim, core, tone)), region * 0.3) * stars;
     colour = colour * (1.0 - nebula.a) + nebula.rgb;
-    colour += max(basinBeatStarColour(), vec3(0.0)) * basinBeatStarLight(eye,ray,uStarGlow,starVisibility);
+    colour += max(basinBeatStarColour(), vec3(0.0)) * basinBeatStarLight(eye,ray,uStarGlow,starVisibility,widths.grid);
     if (uClouds.w > 0.0) {
         // Lit from the body's side; a dimmer, cooler underside. Clouds pass in front of the stars.
         vec3 bodyColour = uSunEnabled == 1 ? (uBodyKind == 0 ? uSunColor.rgb : uMoonColor.rgb) : uCloudColor.rgb;
