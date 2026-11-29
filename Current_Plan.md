@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. Live now: Opus Medium `a3ca883c3d39678b9` (N5.3's C++ boxes and the Sphere double fade, ABI 49: N5.5 needed no C++); N5.5's L set approved (6 runs, about 19 min cold); Opus High `a54565d8eadfb08d4` (N5.5 port). The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. Live now: Opus Medium `a3ca883c3d39678b9` (N5.3's C++, ABI 49 built from `534c42ff5`; the harness rounds on both backends; the commit box dropped); N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; an Opus Medium successor takes coverage, Route, P, T and C as ruled in its box. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -1596,6 +1596,25 @@ the feature (D3D11 is not stated).
       the shaft chain while the body is behind; the mesh swap on a tier or painted-tile change.
     - [ ] L, minimal set: needs the L Python-reference cache box (section 1, "Tooling (before Neon Lake's L...)") merged
       first. Every graphics key on one recorded take, 30 s each, plus one long take on the default key.
+      - L done 29 Nov: six runs IDENTICAL on ABI 48 (`a03426329` reads beat-star cells and the basin's bars to their live
+        counts); evidence `.artifacts/evidence/native_core/n5_5/20261129_n55_l/`. Then the agent was at 224k; a fresh Opus
+        Medium successor takes the rest from its journal.
+      - Lead's rulings (29 Nov) on the agent's plan:
+        - Coverage: one 30 s cold L run on human_heavy1 with a scripted orbit (full circle), a High to Balanced tier change,
+          a brush stroke that grows the grid, and Water Reflection 0. The script step lives in `owner_worker_gate.identity_run`,
+          never `parity_script`. The eye below the water can't be reached in the product (the camera floor), so it's dropped.
+        - Route registration lands before P and T. EB's 34 format-2 references and Neon's L cache go stale on the
+          `visualizer_mode_registry.py` edit: accepted. Each is redrawn only when its mode is next proved, and every port
+          and the flip touch that file anyway.
+        - P: the lean set on OpenGL single-sampled, rule (a): ragdoll 60 s base, b, and coverage at the display placement,
+          plus base at overscan (about 30 min). The 1-sample patch goes on the native side, never into
+          `single_sample_scene_targets`. Vulkan: judged by T plus full-resolution stills (lower strictness; the program is the
+          same core on both APIs). No Neon stream harness is built.
+        - T: 90 s on both APIs, with a small orbit and reset driver for the orbit-save residual.
+        - C: whole-frame cost from T against the pre-flip Python live baseline. A per-pass tool is built only if C shows a
+          regression that needs attributing.
+        - Side defect: the L cache key leaves out the read spans (`_NEON_COUNTED` and the like), so a warm run after a span
+          edit stops at its first frame. Fix it at the key, with a test and a control.
     - [ ] Coverage of the switches: fade in and out, eye below and above the water, body in front and behind, grown and
       ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
     - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
