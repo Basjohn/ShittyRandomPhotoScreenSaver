@@ -167,12 +167,24 @@ runs. Order by reward:
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and
   depth): split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost).
   With it the 63 fps draw rate (N5.5's box).
+  - [x] Round 1 (agent a3c51ee8fc6467a08, merged 29 Nov; evidence `visualizers/shockwave_grid/live_check/20261129_*`,
+    journal in its handover folder): at 2767 MHz expanded, basin_surface 4.70 ms (4x) / 4.12 (2x), sky_background 1.35,
+    the rest under 0.35 each. Inside the surface the glass block is ~3.7 ms (every glass fragment reflects the full
+    sky: a 14-step horizon march, the nebula, the beat stars), water shine ~1.7. Landed exact: no depth write after
+    the prepass (0761b4167; OpenGL native frames identical, within noise). 63 fps did not reproduce (88-89 swaps/s).
+  - [ ] Round 2 (fresh Opus Medium successor from the journal): the reflected sky is a function of direction, so
+    evaluate it once a frame into a direction-parameterised sky map the glass and water sample (and the sky
+    background pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching
+    within reason is the lead's call (stills at full resolution against before, crops of glass, water, horizon).
+    Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69.
 - [ ] 8.5 Waveform: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; its 63 fps draw rate (CPU bound).
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
 - [ ] 8.7 Tools the boxes need: the recorded delivery streams match the current schema and cover all nine modes
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
   GPU clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
+  - [ ] From 8.3 round 1: `visualizer_live_check --setting K=V` does not reach Neon Lake (applied in the log, the
+    preset's value drawn: sun off still drew rays); `--stills` on Vulkan saves red and blue swapped.
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
 - [ ] 8.9 Lossy levers last, each with stills for the operator: the heavy scenes below full 4K when expanded (N4.f2's
   reduced-resolution layers), fewer samples.
