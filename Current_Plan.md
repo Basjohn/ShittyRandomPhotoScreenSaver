@@ -185,7 +185,19 @@ runs. Order by reward:
     background pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching
     within reason is the lead's call (stills at full resolution against before, crops of glass, water, horizon).
     Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
-- [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69.
+- [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30
+  Nov): at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before
+  any optimisation. Next in line after 8.2 Bubble, ahead of 8.3 round 2.
+  - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds
+    a 4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
+    saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
+    extrusion, near-lens defocus, volumetric shafts, MSAA at 4K, transparency) and the known traps behind each, mapped
+    to our passes with measured shares, not estimates. Cheap slot (Sonnet) for the literature, the lead or an Opus
+    agent for the capture.
+  - [ ] Defect (operator, 30 Nov, Vulkan, E1's D1 run): a bubble near the lens should blur and fade out, but when it has
+    fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
+    looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
+    surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
 - [ ] 8.5 Waveform: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; its 63 fps draw rate (CPU bound).
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
 - [ ] 8.7 Tools the boxes need: the recorded delivery streams match the current schema and cover all nine modes
@@ -204,7 +216,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.2 Bubble at 4K fullscreen (Opus Medium, worktree agent-a5574405d4ba1c409; C++ at ABI 52); step 6 (ABI 53, worktree agent-a6703e3e610d75385): built (run 46318047244 after the std::function fix 003e81e3e), audited (H1 a stream at rest never drains its warm-up, M1 Bubble and Devcurve fade an empty card, M2 per-build cache counters), its fresh successor (Opus Medium, same worktree) fixing those plus a warm reading in the live check and the cycle that skipped Sphere and Extruded Spectrum; then the lead rebuilds and runs the swap live checks with music; the fullscreen Visualizer card's blur and a fullscreen crossfade (operator 30 Nov side quest, temporary Opus Medium extra, own worktree). Done 30 Nov: the Vulkan digest compare (merged a1068ca28), the present research (merged), tools/worktree_prepare.py + the post-checkout hook. Next cheap slot: free. Next Opus slot: 8.3 round 2 (Neon Lake's sky map, fresh successor from the journal in the main checkout's evidence).
+- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.2 Bubble at 4K fullscreen (Opus Medium, worktree agent-a5574405d4ba1c409; C++ at ABI 52); step 6 (ABI 53, worktree agent-a6703e3e610d75385): built (run 46318047244 after the std::function fix 003e81e3e), audited (H1 a stream at rest never drains its warm-up, M1 Bubble and Devcurve fade an empty card, M2 per-build cache counters), its fresh successor (Opus Medium, same worktree) fixing those plus a warm reading in the live check and the cycle that skipped Sphere and Extruded Spectrum; then the lead rebuilds and runs the swap live checks with music; the fullscreen Visualizer card's blur and a fullscreen crossfade (operator 30 Nov side quest, temporary Opus Medium extra, own worktree). Done 30 Nov: the Vulkan digest compare (merged a1068ca28), the present research (merged), tools/worktree_prepare.py + the post-checkout hook. Next cheap slot: 8.4's deep research round 2 (after the 5-hour brake clears). Next Opus slots: the 8.2 Bubble successor (from its journal: Vulkan identity of the tile cull, then cost), then 8.4 EB with its fused near-lens fade defect, then 8.3 round 2.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
