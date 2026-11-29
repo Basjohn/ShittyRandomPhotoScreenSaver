@@ -100,8 +100,43 @@ slot and never holds the flip; its new primitives all land before step 12. Every
 from it only when no step above can use that slot (operator, 15 Nov: native core first in every slot); within a
 backlog section its own internal order holds.
 
+**Step 8's optimisation plan (the 4K survey of 29 Nov, `.artifacts/evidence/native_core/gpu_4k_survey/20261129_survey/`,
+`findings.json`).** Vulkan, Display 1 (60 Hz), the expanded card at 3840x2160, GPU ms a frame (median): Neon Lake
+6.73, Extruded Bubble 6.69, Bubble 5.23, Waveform 3.93, Spline Curve 1.40, Oscilloscope 0.66, Spectrum 0.26, Sphere
+0.14, Extruded Spectrum 0.08; the canonical card costs 3.5-4.5x less for the heavy four. The hole is architectural,
+not one mode's (operator, 29 Nov: "a huge architectural hole/leak in our performance"): every frame is drawn at 90 a
+second on a 60 Hz display (the Visualizer wakes its item on each 90 Hz publication and nothing paces it to the
+display: `rendering/quick/frame_pacer.py` paces transitions only; presentation is uncapped), transitions draw at
+130-153, and each heavy mode draws its whole scene at full 4K, Neon Lake into a 4x-multisampled target with three
+colour outputs. The idle background is free; the scene around a running Visualizer costs 0.7-1.0 ms a frame. Task
+Manager reads utilisation at the current clock (light modes run at 400-800 MHz, so Spectrum's 0.26 ms shows 9-20 %):
+judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
+digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
+with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
+runs. Order by reward:
+- [ ] 8.1 Draw and present at each display's refresh (every mode and transition; a third of the GPU on 60 Hz):
+  coalesce the Visualizer's wake to its window's refresh interval (the latest revision wins; the logical clock stays
+  90 Hz, so digests and reactivity are untouched), and find why transitions pass the QML `FrameAnimation`'s refresh
+  cap. Per display, never global vsync (`bootstrap.py`: swapInterval=1 lost headroom on mixed-refresh setups).
+- [ ] 8.2 Bubble's one pass, 5.22 ms expanded (99.6 % of the mode, the least expected): root-cause its per-pixel
+  cost (work per pixel against the bubble count, coverage, overdraw), then an exact fix.
+- [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and
+  depth): split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost).
+  With it the 63 fps draw rate (N5.5's box).
+- [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69.
+- [ ] 8.5 Waveform: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; its 63 fps draw rate (CPU bound).
+- [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
+- [ ] 8.7 Tools the boxes need: the recorded delivery streams match the current schema and cover all nine modes
+  (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
+  GPU clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
+- [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
+- [ ] 8.9 Lossy levers last, each with stills for the operator: the heavy scenes below full 4K when expanded (N4.f2's
+  reduced-resolution layers), fewer samples.
+- The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized
+  hidden host, the json and per-key settings residuals.
+
 **Resume here**
-- [ ] Live agents (keep current): three: the 4K GPU survey of every mode (Opus, worktree; GPU ms per frame per pass, presented frames against content revisions; its OpenGL rows are the Python renderer); the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box). Next: assess the survey and write the optimisation plan (step 8); then step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines) in the next free slot.
+- [ ] Live agents (keep current): the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box); 8.1 refresh pacing (Opus Medium, worktree); 8.2 Bubble's pass (Opus Medium, worktree). Next: 8.3 Neon Lake at the next free slot, then step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -959,11 +994,6 @@ removed.
   reads stay. Proof: each mode's native OpenGL frames equal its stored digests, focused tests, one invisible OpenGL
   saver check. Before step 8 optimises a mode on OpenGL: optimising the Python path is waste.
 
-- [ ] Extruded Bubble's rule (b) (Vulkan against native OpenGL) has no measured bound: on human_heavy1 variant b
-  2,585 of 2,586 frames fail the one-level rule (max 186 levels, ~65,000 ties and flips, scattered single pixels on
-  the particle field; the pictures match), identically on ABI 50 and ABI 51, so not the row order. Measure a
-  statistical bound as Waveform's was, or name the cause if it is a structural class. Evidence
-  `native_core/row_order/20261129_eb_rule_b_human_heavy1_b` and `..._before_eb_rule_b_human_heavy1_b`.
 - [ ] N5.8 residuals (the Studio, release media and `NativeFrameCapture` draw through the screensaver's route on both
   APIs; evidence `visualizers/shared/studio_native/20261129_*`):
   - [ ] Capture tools still on the GL offscreen surface: `studio_drag_profile` (measures the Python cost),
