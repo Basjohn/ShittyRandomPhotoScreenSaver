@@ -51,7 +51,7 @@ def test_main_bootstraps_environment_before_qt_and_graphics_before_application()
     assert source.index("configure_quick_environment()") < source.index(
         "from PySide6.QtWidgets import QApplication"
     )
-    assert source.index("configure_quick_graphics(reason=\"startup\")") < source.index(
+    assert source.index("configure_quick_graphics(reason=\"startup\"") < source.index(
         "app = QApplication(sys.argv)"
     )
 

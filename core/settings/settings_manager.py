@@ -1735,20 +1735,33 @@ class SettingsManager(QObject):
                     f"Invalid value: {resample_filter!r}"
                 )
 
-            # One rendering backend exists: Qt Quick OpenGL. Normalize at the
-            # central persistence boundary, never as a hidden DisplayTab side
-            # effect. This also repairs stale values before Settings is opened.
-            backend_mode = self._settings.value('display.render_backend_mode')
-            canonical_backend = require_canonical_default(
-                'display.render_backend_mode', self._application
+            # The Graphics Backend setting (core.settings.render_backend): an
+            # admitted value of a stamped profile stays; anything else, and the
+            # value of a profile from before the setting was a choice, becomes
+            # the canonical default once. Normalized here at the central
+            # persistence boundary, never as a hidden DisplayTab side effect.
+            from core.settings.render_backend import (
+                RENDER_BACKEND_CHOICE_METADATA_KEY,
+                RENDER_BACKEND_CHOICE_VERSION,
+                RENDER_BACKEND_KEY,
+                admit_render_backend,
+                stored_value_is_a_choice,
             )
-            if backend_mode != canonical_backend:
+
+            backend_mode = self._settings.value(RENDER_BACKEND_KEY)
+            metadata = self._settings.metadata()
+            admitted_backend = admit_render_backend(backend_mode, metadata, self._application)
+            if backend_mode != admitted_backend:
                 logger.info(
-                    "Repairing retired display backend setting %r -> %r",
-                    backend_mode, canonical_backend,
+                    "Repairing display backend setting %r -> %r",
+                    backend_mode, admitted_backend,
                 )
-                self._settings.setValue('display.render_backend_mode', canonical_backend)
-                repairs['display.render_backend_mode'] = f"Unsupported value: {backend_mode!r}"
+                self._settings.setValue(RENDER_BACKEND_KEY, admitted_backend)
+                repairs[RENDER_BACKEND_KEY] = f"Unsupported value: {backend_mode!r}"
+            if not stored_value_is_a_choice(metadata):
+                self._settings.update_metadata(
+                    **{RENDER_BACKEND_CHOICE_METADATA_KEY: RENDER_BACKEND_CHOICE_VERSION}
+                )
 
             # Hardware acceleration cannot be disabled in the Qt Quick runtime.
             hw_accel = self._settings.value('display.hw_accel')

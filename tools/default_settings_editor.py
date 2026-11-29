@@ -137,7 +137,7 @@ _PROFILE_LOCAL_IMPORT_PATHS = (
 
 _TEXT_OPTIONS_BY_PATH: dict[tuple[str, ...], tuple[str, ...]] = {
     ("display", "mode"): ("fill", "fit", "shrink", "stretch", "center"),
-    ("display", "render_backend_mode"): ("opengl", "software"),
+    ("display", "render_backend_mode"): ("vulkan", "opengl"),
     ("input", "halo_shape"): (
         "circle",
         "ring",
