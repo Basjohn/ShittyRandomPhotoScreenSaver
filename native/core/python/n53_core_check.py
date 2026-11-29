@@ -406,8 +406,13 @@ def round_depth_clear(core, engine, app, api: str, packs: dict) -> dict:
                     psc._close(scene, host, app)
     finally:
         host.close()
-    verdict["cost"] = cost_verdict(costs)
-    verdict["pass"] = verdict["pass"] and verdict["cost"]["pass"] and not errors
-    if errors:
-        verdict["failed"] = errors + verdict["failed"]
+    return clear_round_verdict(verdict, cost_verdict(costs), errors)
+
+
+def clear_round_verdict(verdict: dict, cost: dict, errors: list) -> dict:
+    """The round's verdict: the frames' (``clear_verdict``), the cost's and the content errors, every failure of the
+    three listed in ``failed`` (the summary's outer verdict reads that list)."""
+    verdict = dict(verdict, cost=cost)
+    verdict["failed"] = list(errors) + list(verdict["failed"]) + [f"cost: {line}" for line in cost["failed"]]
+    verdict["pass"] = verdict["pass"] and cost["pass"] and not errors
     return verdict

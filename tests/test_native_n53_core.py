@@ -308,6 +308,21 @@ def test_the_depth_clearing_run_is_primed_against_defect_b():
     assert _clear_prime_problems(moved, targets)
 
 
+def test_the_round_lists_every_failure_its_verdict_counts():
+    n53 = _n53()
+    frames = {"pass": True, "failed": [], "judged": {}, "control_caught": ["none_1x"]}
+    dear = {"pass": False, "failed": ["2x: the entry adds 0.03 ms against the wipe's 0.009 ms"]}
+    verdict = n53.clear_round_verdict(frames, dear, [])
+    assert not verdict["pass"]
+    assert verdict["failed"] == ["cost: 2x: the entry adds 0.03 ms against the wipe's 0.009 ms"]
+    assert verdict["cost"] is dear and frames["failed"] == []      # the frames' verdict is not changed in place
+    both = n53.clear_round_verdict({**frames, "pass": False, "failed": ["clear_1x: q"]}, dear, ["none_2x: lost"])
+    assert both["failed"] == ["none_2x: lost", "clear_1x: q", f"cost: {dear['failed'][0]}"] and not both["pass"]
+    # Control: every part passing passes, with nothing listed.
+    fine = n53.clear_round_verdict(frames, {"pass": True, "failed": []}, [])
+    assert fine["pass"] and fine["failed"] == []
+
+
 def test_the_abi_49_entry_names_the_depth_clear():
     entry = _abi_49_entry(_source("abi.h"))
     for phrase in ('"clear_depth"', "PreserveColorContents", "never a cube or transparency target", "never \"when\""):
