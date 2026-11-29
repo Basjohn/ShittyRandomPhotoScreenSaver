@@ -86,7 +86,7 @@ void main(){
  vec2 p=(gl_FragCoord.xy/64.-.5)*.36;
  vec3 ray=normalize(vec3(p,-1.));
  float angle=length(ray.xy)/(max(-ray.z,1e-5)*(.45/3.2));
- float marks=basinCelestialRimMarks(vec3(0.),ray,angle);
+ float marks=basinCelestialRimMarks(vec3(0.),ray,angle,vec2(dFdx(angle),dFdy(angle)));
  FragColor=vec4(vec3(marks),1.);
 }''',label='Neon celestial response probe')
     vao=int(gl.glGenVertexArrays(1)); texture=int(gl.glGenTextures(1)); fbo=int(gl.glGenFramebuffers(1))

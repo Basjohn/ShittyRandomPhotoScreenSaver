@@ -101,7 +101,9 @@ class LMode:
     pass this frame (None: whenever shown), for a mode whose Python renderer draws nothing on some shown frames.
     ``register``: () -> a context manager registering a mode the product's route does not draw yet, for the run only
     (the port's registration is its last step). ``python``: the Python side's class in place of ``RecordingPython``
-    (Waveform's: its renderer on a real offscreen context, ``WaveformPython``)."""
+    (Waveform's: its renderer on a real offscreen context, ``WaveformPython``). ``f32_settings``: () -> the delivered
+    settings the Python renderer holds only as 32-bit floats (arrays it packs once in std140 form), compared at that
+    precision on both sides: the core rounds the delivered numbers to the same floats it packs."""
     mode_id: str
     python_modules: tuple[str, ...]
     passes: dict[str, str | tuple[str, ...]]
@@ -115,6 +117,7 @@ class LMode:
     drawn: Callable[[dict], bool] | None = None
     register: Callable[[], Any] | None = None
     python: Callable[[Any], Any] | None = None
+    f32_settings: Callable[[], frozenset] | None = None
 
 
 _IMPL = "rendering.quick.visualizer.implementations"
@@ -534,6 +537,255 @@ class ExtrudedBubblePython(WaveformPython):
         return {"blocks": blocks, "uploads": streams, "values": values}
 
 
+
+#: Neon Lake's passes with a block, by the Python program they draw (``shockwave_grid_shaders.PASSES``) and the shafts'
+#: two gathers (``LightShafts.apply``; its downsample binds none).
+def _neon_pass_names() -> tuple[str, ...]:
+    from rendering.native.shockwave_grid_shaders import PASSES, pass_name
+
+    return (*(pass_name(program, variant) for program, variants in PASSES.items() for variant in variants),
+            "rays_wide", "rays_fine")
+
+
+def _neon_native_layout(program: str, variant: str):
+    """A Neon Lake pass's native block: the Python block without the flips (each pack's constants), a marks pass's
+    with the core's target pixels after it (``shockwave_grid_shaders._MARKS_MEMBERS``)."""
+    from rendering.gl_programs.scene3d import Scene3DBlockLayout
+    from rendering.native.shockwave_grid_shaders import MARKS, pass_name
+    from rendering.native.shockwave_grid_values import VARIANT_MEMBERS, block_layout
+
+    layout = block_layout(program)
+    fields = tuple(field for field in layout.fields if field[0] not in VARIANT_MEMBERS)
+    if program == "basin" and variant in MARKS:
+        fields += (("u_target_px", "vec2"),)
+    return Scene3DBlockLayout.of(pass_name(program, variant), fields)
+
+
+def _neon_layouts() -> dict:
+    from rendering.native.shockwave_grid_shaders import PASSES, pass_name
+    from rendering.quick.scene3d.shafts import _GATHER_BLOCK
+
+    layouts = {pass_name(program, variant): _neon_native_layout(program, variant)
+               for program, variants in PASSES.items() for variant in variants}
+    layouts.update(rays_wide=_GATHER_BLOCK, rays_fine=_GATHER_BLOCK)
+    return layouts
+
+
+#: (program, member) -> the program's only passes that read it (its other passes leave it unread): the shaft source's
+#: spread, set by the renderer only for that draw.
+_NEON_DRAW_SCOPED = {("sky", "uShaftSpread"): ("sky_shaft_source",)}
+
+
+def _neon_f32_settings() -> frozenset:
+    from rendering.native.shockwave_grid_values import PROGRAMS, block_members, member_name
+
+    return frozenset(member_name(program, member) for program in PROGRAMS for member in block_members(program)
+                     if member in ("uReactionLanes", "uReactionBias"))
+
+
+#: Array member -> the member counting its live elements: the shaders loop to the count, and the Python renderer
+#: leaves the tail as an earlier frame left it (``_set_array``) where the native side holds zeros
+#: (``shockwave_grid_values``), so only the live elements are read.
+_NEON_COUNTED = {"uBeatStarCells": "uBeatStarCount", "uBars": "uBarCount"}
+
+
+def _neon_spans(pass_name, member, size, record, logical):
+    for (program, scoped), passes in _NEON_DRAW_SCOPED.items():
+        if scoped == member and pass_name.startswith(program + "_") and pass_name not in passes:
+            return []
+    counter = _NEON_COUNTED.get(member)
+    if counter is None:
+        return None
+    from rendering.native.shockwave_grid_shaders import PASSES, pass_name as named
+    from rendering.native.shockwave_grid_values import block_layout, member_name, member_type
+
+    program = next(p for p, variants in PASSES.items() if pass_name in {named(p, v) for v in variants})
+    count = record.get(member_name(program, counter))
+    if count is None:
+        return None                     # a program the renderer never fills it for: zeros on both sides, all read
+    elements = member_type(dict(block_layout(program).fields)[member])[1]
+    return [(0, min(size, size // elements * int(count)))]
+
+
+#: Neon Lake's coverage run's live edits, by seconds into the take (on the parity script's own inputs): a full-circle
+#: orbit (6 s at turn rate 1.0, 2 degrees a step at 30 steps a second), the 3D Detail tier High to Balanced, a brush
+#: stroke past the grid's far edge that grows it and paints one new cell (its overlay appears), and Water Reflection 0.
+NEON_COVERAGE_AT = {"orbit": 5.0, "orbit_end": 11.0, "tier": 13.0, "stroke": 16.0, "reflection": 20.0}
+
+
+def _neon_stroke(terrain) -> dict:
+    """A Studio brush stroke just past the grid's far edge: the grid grown to fit it (``growth_cells``,
+    ``grow_heightfield``), then one new cell at its far edge raised by 0.2 (the paint), so the grid is grown."""
+    import numpy as np
+
+    from rendering.gl_programs.heightfield import normalize_heightfield
+    from rendering.gl_programs.neon_terrain_extent import grow_heightfield, growth_cells
+
+    record = normalize_heightfield(terrain)
+    cells = growth_cells(record, 0.5, 1.02, 0.03)
+    if not cells or not any(cells):
+        raise RuntimeError(f"the coverage stroke did not grow the grid ({cells})")
+    grown = grow_heightfield(record, *cells)
+    size = int(grown["size"])
+    heights = np.asarray(grown["heights"], dtype=float).reshape(size, size).copy()
+    heights[size - 1, size // 2] += 0.2
+    return normalize_heightfield({**grown, "heights": heights.ravel().tolist()})
+
+
+def neon_coverage_script(clip_frames, mode: str, settings: dict) -> list:
+    """The parity script (``owner_render_parity.parity_script``, unchanged: it is in every P reference's key) with Neon
+    Lake's coverage edits (``NEON_COVERAGE_AT``) inserted before the input at each time. The stroke paints the
+    terrain the run's own activation resolves (the rig's Settings section with ``settings`` laid over it)."""
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    rig = gate.OwnerRig(mode, worker=False, settings=settings)
+    terrain = gate.activation_inputs(rig.widgets, mode)["presentation_kwargs"]["shockwave_grid_terrain"]
+    edits = {"orbit": ("orbit", (1.0, 0.0)), "orbit_end": ("orbit", None),
+             "tier": ("present", {"scene3d_detail": "Balanced"}),
+             "stroke": ("present", {"shockwave_grid_terrain": _neon_stroke(terrain)}),
+             "reflection": ("present", {"shockwave_grid_water_reflection": 0.0})}
+    pending = sorted(NEON_COVERAGE_AT.items(), key=lambda item: item[1])
+    script = parity.parity_script(clip_frames, mode)
+    start = next(value for kind, value in script if kind == "input").timestamp_us
+    out: list = []
+    for kind, value in script:
+        if kind == "input":
+            while pending and (value.timestamp_us - start) / 1e6 >= pending[0][1]:
+                out.append(edits[pending.pop(0)[0]])
+        out.append((kind, value))
+    if pending:
+        raise ValueError(f"the take is too short for the coverage edits at {[at for _n, at in pending]} s")
+    return out
+
+
+#: Runs of a mode that change its script, not its Settings (a run name of their own, never ``parity_script``: it is
+#: hashed into every P reference's key): run key -> (clip frames, mode, settings) -> script. Their Settings are the
+#: base run's (variant a).
+SCRIPTED_RUNS: dict[str, dict[str, Callable[..., list]]] = {"shockwave_grid": {":coverage": neon_coverage_script}}
+
+
+def _neon_setting(kind: str, value):
+    """A held block value in the route's settings form (``shockwave_grid_values._plain``): numbers by the member's type,
+    an array (std140 bytes or flat) as its flat numbers."""
+    import numpy as np
+
+    from rendering.native.shockwave_grid_values import _NUMBERS, _plain, member_type
+
+    base, count = member_type(kind)
+    width = _NUMBERS[base]
+    integer = base in ("int", "uint", "bool")
+    if value is None:
+        value = 0 if integer else 0.0
+        value = value if width * count == 1 else (value,) * (width * count)
+    if "[" in kind:
+        if isinstance(value, (bytes, bytearray)):
+            value = np.frombuffer(bytes(value), dtype="<f4").reshape(count, 4)[:, :width].reshape(-1).tolist()
+        flat = [v for item in value for v in (item if isinstance(item, (tuple, list)) else (item,))]
+        value = tuple(float(v) for v in flat)
+    elif width > 1:
+        value = tuple(int(v) if integer else float(v) for v in value)
+    else:
+        value = int(value) if integer else float(value)
+    return _plain(value)
+
+
+class NeonLakePython(WaveformPython):
+    """Neon Lake's Python side of layer L: its real renderer drawing the frame on a real offscreen OpenGL 4.6 context
+    (its scene target, heightfields, shafts and composite run as in the product; nothing is read back), with what
+    that draw used captured: each draw's program values as they were at the draw (``_draw``), named by the pass its
+    flips select (``shockwave_grid_shaders.PASSES``) and packed into that pass's native block (the Python block
+    without the flips, which are each pack's constants), the shafts' gathers as bound (the fine gather's reach whole:
+    its native pack takes the sixteenth in its shader, an exact power of two), and the scene's bloom."""
+
+    def draw(self, frame) -> dict:
+        from rendering.gl_programs.portable import pack_block
+        from rendering.gl_programs.scene3d import Scene3DBlockLayout
+        from rendering.native.shockwave_grid_shaders import PASSES, RAYS_PROGRAM, pass_name
+        from rendering.native.shockwave_grid_values import block_members, member_name
+        from rendering.quick.scene3d.shafts import _GATHER_BLOCK, SHAFT_TAPS
+        from rendering.quick.scene3d.stream import StreamRing
+        from rendering.quick.scene3d.target import SceneTarget
+        from rendering.quick.visualizer.implementations import shockwave_grid as python_neon
+
+        from OpenGL import GL as gl
+
+        width, height = int(frame.viewport[2]), int(frame.viewport[3])
+        self._current(width, height)
+        gl.glViewport(0, 0, width, height)
+        gl.glClearColor(0.0, 0.0, 0.0, 0.0)
+        gl.glClear(gl.GL_COLOR_BUFFER_BIT)
+        draws: list = []
+        gathers: list = []
+        events: list = []
+        post: dict = {}
+        Renderer = python_neon.QuickShockwaveGridRenderer
+        draw, pack, scope, bound = Renderer._draw, Scene3DBlockLayout.pack, SceneTarget.scope, StreamRing.bound
+
+        def drawing(renderer, key, values, mode, first, count):
+            draws.append((key, dict(values)))
+            return draw(renderer, key, values, mode, first, count)
+
+        def packing(layout, values):
+            block = pack(layout, values)
+            if layout is _GATHER_BLOCK:
+                gathers.append(dict(values))
+            return block
+
+        def scoping(target, *args, **kwargs):
+            post["u_bloom_strength"] = float(kwargs.get("bloom", 0.0))
+            return scope(target, *args, **kwargs)
+
+        def binding(ring, target, index, data, **kwargs):
+            if ring.label == "Neon Lake":
+                events.append(bytes(data))
+            return bound(ring, target, index, data, **kwargs)
+
+        Renderer._draw, Scene3DBlockLayout.pack, SceneTarget.scope, StreamRing.bound = drawing, packing, scoping, binding
+        try:
+            self._host.render(snapshot=frame.snapshot, viewport=tuple(frame.viewport),
+                              logical_size=tuple(frame.logical_size), matrix_values=tuple(frame.matrix_values))
+        finally:
+            Renderer._draw, Scene3DBlockLayout.pack, SceneTarget.scope, StreamRing.bound = draw, pack, scope, bound
+        if not draws:
+            return {"blocks": {}, "uploads": {}, "values": {}}
+        blocks: dict[str, bytes] = {}
+        last: dict[str, dict] = {}
+        drawn_passes: set[str] = set()
+        for key, held in draws:
+            flips = {member: int(held.get(member, 0)) for member in next(iter(PASSES[key].values()))}
+            variant = next((v for v, constants in PASSES[key].items() if constants == flips), None)
+            if variant is None:
+                raise RuntimeError(f"Neon Lake's Python renderer drew {key!r} with flips no native pass has: {flips}")
+            name = pass_name(key, variant)
+            if name in blocks:
+                raise RuntimeError(f"Neon Lake's Python renderer drew {name!r} twice in one frame")
+            blocks[name] = pack_block(_neon_native_layout(key, variant), held)   # as ``_draw`` packs (unset: 0)
+            last[key] = held
+            drawn_passes.add(name)
+        values: dict = {}
+        for key, held in last.items():
+            for member, kind in block_members(key).items():
+                scoped = _NEON_DRAW_SCOPED.get((key, member))
+                if scoped is not None and not drawn_passes & set(scoped):
+                    continue                       # set by a draw this frame did not make
+                values[member_name(key, member)] = _neon_setting(kind, held.get(member))
+        if gathers:
+            if len(gathers) != 2:
+                raise RuntimeError(f"Neon Lake's shafts bound {len(gathers)} gathers, not 2")
+            wide, fine = gathers
+            blocks["rays_wide"] = pack(_GATHER_BLOCK, wide)
+            blocks["rays_fine"] = pack(_GATHER_BLOCK, {**fine, "uReach": float(fine["uReach"]) * SHAFT_TAPS})
+            values[member_name(RAYS_PROGRAM, "uReach")] = _neon_setting("float", wide["uReach"])
+        values.update(post)
+        values["u_hdr_exposure"] = 0.0                     # the scope takes no HDR exposure: the composite's off
+        uploads = {}
+        if len(events) > 1:
+            raise RuntimeError(f"Neon Lake's renderer bound its events {len(events)} times in one frame")
+        if events:
+            uploads["events"] = events[0]
+        return {"blocks": blocks, "uploads": uploads, "values": values}
+
 MODES: dict[str, LMode] = {
     "spectrum": LMode(
         "spectrum", (f"{_IMPL}.spectrum",), {"Quick Spectrum pass blocks": "spectrum"}, _spectrum_layouts,
@@ -593,6 +845,27 @@ MODES: dict[str, LMode] = {
         positional={"u_target_px": "the core's target pixels: the pass's placement in its target (layer P)"},
         streams={stream: (f"{stream}_floats", (), "") for stream in _EB_INSTANCES.values()},
         ulp_field="backdrop_u_time", python=lambda d: ExtrudedBubblePython(d)),
+    # Every pass with a block (the sky's three, the basin's five, the skyline, the shafts' two gathers), named by the
+    # flips each draw sets. Its scene target, shafts downsample, bloom and composite are the core's own steps (layer
+    # P's pixels). Its Python side draws for real (``NeonLakePython``); the route draws it for the run only.
+    "shockwave_grid": LMode(
+        "shockwave_grid", (),
+        {"Neon Lake draws (QuickShockwaveGridRenderer._draw, named by their flips) and the shafts' gathers":
+            _neon_pass_names()}, _neon_layouts,
+        # Placement in the drawn target (layer P's pixels): the core's matrix and target pixels; the shafts' light in
+        # the scene target's uv (the bucketed allocation, on both sides since N5.5's P); the skyline's two-pixel lift in
+        # that target's clip; the marks' diameter in device pixels, by the item transform's scale (``basin_pixel_scale``
+        # of the window's f32 matrix in Python, of the drawn card's in the route: the same scale to the float's rounding).
+        positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW,
+                    "uLight": "the light in the scene target's uv (its allocation): layer P",
+                    "rays_u_light": "the light in the scene target's uv (its allocation): layer P",
+                    "uOutlineLiftNdc": "two pixels of the drawn target's clip: layer P",
+                    "skyline_u_outline_lift_ndc": "two pixels of the drawn target's clip: layer P",
+                    "uPointPx": "the marks' device pixels by the item transform's scale: layer P",
+                    "basin_u_point_px": "the marks' device pixels by the item transform's scale: layer P"},
+        read_spans=_neon_spans, streams={"events": ("events_floats", (), "")}, ulp_field="basin_u_time",
+        drawn=lambda record: int(record["drawn"]) > 0,
+        python=lambda d: NeonLakePython(d), f32_settings=_neon_f32_settings),
 }
 
 
@@ -1049,8 +1322,8 @@ class Comparator:
             geometry = getattr(ps, "geometry", None)
             stream_name = getattr(geometry, "instance_from", None) if geometry is not None else None
             drawn = True
-            if stream_name:
-                stream = next(s for s in program["streams"] if s.name == stream_name)
+            stream = next((s for s in program["streams"] if s.name == stream_name), None) if stream_name else None
+            if stream is not None:                    # else a mesh's own instances (Neon Lake's marks): always drawn
                 drawn = int(decoded.get(stream.used, 0)) > 0
             counts = [getattr(geometry, "vertices", None), getattr(geometry, "instances", None)]
             counts += list(getattr(ps, "groups", None) or ())     # a compute entry's groups
@@ -1059,6 +1332,9 @@ class Comparator:
                     # A count the record or the settings carry: 0 draws (or dispatches) nothing.
                     value = decoded[count] if count in decoded else settings.get(count, 0)
                     drawn = drawn and int(value) > 0
+            when = getattr(ps, "when", None)
+            if when:
+                drawn = drawn and int(decoded[when]) > 0      # ABI 42: a record u32 at 0 skips the pass
             blocks[ps.name] = bytes(block) if drawn else None
             for member, source in (facts["passes"][index].get("sources") or {}).items():
                 sources.setdefault(member, source)
@@ -1110,7 +1386,8 @@ class Comparator:
                 self.coverage["settings_skipped"].add(name)      # delivered, not held by the Python renderer
                 continue
             self.coverage["settings_names"].add(name)
-            a, b = json.dumps(_plain(native[name])), json.dumps(_plain(python[name]))
+            a = json.dumps(_setting_view(self.declaration, name, native[name]))
+            b = json.dumps(_setting_view(self.declaration, name, python[name]))
             if a != b:
                 out.append({"level": "settings", "field": name, "native": json.loads(a), "python": json.loads(b)})
         return out[:1] if out else []
@@ -1169,6 +1446,23 @@ class Comparator:
                             "python": _show(y), "native_floats": count,
                             "python_floats": None if p is None else len(p) // 4})
         return out
+
+
+def _setting_view(declaration: LMode, name: str, value):
+    """A setting as the compare reads it: its plain value, at 32-bit precision where the Python renderer holds it so
+    (``LMode.f32_settings``)."""
+    value = _plain(value)
+    if declaration.f32_settings is None or name not in declaration.f32_settings():
+        return value
+
+    def rounded(v):
+        if isinstance(v, (list, tuple)):
+            return [rounded(x) for x in v]
+        if isinstance(v, float):
+            return struct.unpack("<f", struct.pack("<f", v))[0]
+        return v
+
+    return rounded(value)
 
 
 def _show(value):
@@ -1282,21 +1576,108 @@ class CacheMiss(ValueError):
     """``cache="warm"`` with no cached Python reference of this run (none stored, or made of other run inputs)."""
 
 
-def _harness_drawing() -> list[tuple[str, str]]:
-    """The harness code that draws the Python side (how its frame is made, its recording GL and stand-ins), by source:
-    part of what draws the reference, unlike the judge (``Comparator``, ``PythonReference``), whose change keeps it."""
+#: The judge: its code shapes no cached digest's input (a change to it keeps the cache), so the closure stops there.
+_JUDGE = ("Comparator", "PythonReference")
+_PLAIN = (str, int, float, bool, type(None))
+
+
+def _plain_view(value) -> str | None:
+    """A module value as a stable text (sets sorted), or None for anything but plain data (a path, a declaration,
+    a module): those are not what a digest is made of."""
+    if isinstance(value, _PLAIN):
+        return repr(value)
+    if isinstance(value, (tuple, list)):
+        items = [_plain_view(item) for item in value]
+        return None if None in items else "[" + ", ".join(items) + "]"
+    if isinstance(value, (set, frozenset)):
+        items = [_plain_view(item) for item in value]
+        return None if None in items else "{" + ", ".join(sorted(items)) + "}"
+    if isinstance(value, dict):
+        items = [(_plain_view(k), _plain_view(v)) for k, v in value.items()]
+        return None if any(None in pair for pair in items) else "{" + ", ".join(f"{k}: {v}" for k, v in items) + "}"
+    return None
+
+
+def _module_closure(pieces) -> list[tuple[str, str]]:
+    """Each piece's source and, transitively, this module's globals it names: a function or class by its source, plain
+    data by its value (``_plain_view``: ``_NEON_COUNTED``, ``_NEON_DRAW_SCOPED``). Another module's objects are not
+    followed (a repository file the Python draws read is in the drawing set), nor the judge (``_JUDGE``)."""
     import inspect
+    import types
 
+    namespace = sys.modules[__name__].__dict__
+
+    def codes_of(obj) -> list:
+        if isinstance(obj, types.FunctionType):
+            return [obj.__code__]
+        found = []
+        for member in vars(obj).values():
+            member = getattr(member, "__func__", None) or getattr(member, "fget", None) or member
+            if isinstance(member, types.FunctionType):
+                found.append(member.__code__)
+        return found
+
+    def names_of(code) -> set[str]:
+        found = set(code.co_names)
+        for const in code.co_consts:
+            if isinstance(const, types.CodeType):
+                found |= names_of(const)
+        return found
+
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    todo = [(piece.__qualname__ + (f"#{index}" if piece.__name__ == "<lambda>" else ""), piece)
+            for index, piece in enumerate(pieces)]
+    while todo:
+        name, obj = todo.pop(0)
+        if name in seen:
+            continue
+        seen.add(name)
+        out.append((name, inspect.getsource(obj)))
+        referenced: set[str] = set()
+        for code in codes_of(obj):
+            referenced |= names_of(code)
+        for other in sorted(referenced - seen):
+            value = namespace.get(other)
+            if isinstance(value, (types.FunctionType, type)):
+                if value.__module__ == __name__ and other not in _JUDGE:
+                    todo.append((other, value))
+            elif other in namespace:
+                text = _plain_view(value)
+                if text is not None:
+                    seen.add(other)
+                    out.append((other, text))
+    return out
+
+
+def _harness_drawing() -> list[tuple[str, str]]:
+    """The harness code that draws the Python side (how its frame is made, its recording GL and stand-ins), by source,
+    with what it names in this module (``_module_closure``): part of what draws the reference, unlike the judge
+    (``Comparator``, ``PythonReference``), whose change keeps it."""
     pieces = [IdentityMirror._python, IdentityMirror._reference_record, RecordingPython, _NullGL, _NullQuery,
-              WaveformPython, ExtrudedBubblePython, _NullSceneTarget, _RecordingStreamRing, _oscilloscope_stand_ins]
-    return [(piece.__qualname__, inspect.getsource(piece)) for piece in pieces]
+              WaveformPython, ExtrudedBubblePython, NeonLakePython, _neon_native_layout, _neon_setting,
+              _NullSceneTarget, _RecordingStreamRing, _oscilloscope_stand_ins]
+    return _module_closure(pieces)
 
 
-def l_source_key(files) -> str | None:
-    """The key a cached Python reference is read under: the bytes of the repository files its Python draws used
-    (``python_references.recording``, the drawing set of the runs it holds), the composed text of every shader the
-    Python renderers compile, the harness's drawing code (``_harness_drawing``) and the cache's format. Never the
-    judge's code. None: no recorded file, or one is gone (the cache is stale)."""
+def _digest_view(mode: str) -> list[tuple[str, str]]:
+    """What the mode's declaration makes the cached digests of (``PythonReference``): its read spans (which bytes of
+    each block are digested), its positional members (left out), its f32 settings (the precision a setting is digested
+    at), its streams and its drawn test, each with what it names in this module (``_module_closure``)."""
+    declaration = MODES[mode]
+    out = [("positional", _plain_view(sorted(declaration.positional))),
+           ("streams", _plain_view({k: list(v) for k, v in sorted(declaration.streams.items())})),
+           ("f32_settings", _plain_view(sorted(declaration.f32_settings())) if declaration.f32_settings else "None")]
+    functions = [f for f in (declaration.read_spans, declaration.f32_settings, declaration.drawn) if f is not None]
+    return out + [(f"{mode}.{name}", text) for name, text in _module_closure(functions)]
+
+
+def l_source_key(files, mode: str) -> str | None:
+    """The key a cached Python reference of ``mode`` is read under: the bytes of the repository files its Python draws
+    used (``python_references.recording``, the drawing set of the runs it holds), the composed text of every shader the
+    Python renderers compile, the harness's drawing code (``_harness_drawing``), the mode's digest view
+    (``_digest_view``: its read spans and the like change the digests stored) and the cache's format. Never the judge's
+    code. None: no recorded file, or one is gone (the cache is stale)."""
     import hashlib
 
     from tools.visualizer_replay import python_references
@@ -1306,7 +1687,7 @@ def l_source_key(files) -> str | None:
     if drawn is None:
         return None
     key = hashlib.sha256(f"layer L python reference {L_CACHE_FORMAT}\0{drawn}\0".encode())
-    for name, text in python_references._composed_shaders() + _harness_drawing():
+    for name, text in python_references._composed_shaders() + _harness_drawing() + _digest_view(mode):
         key.update(name.encode() + b"\0" + text.encode() + b"\0")
     return key.hexdigest()
 
@@ -1324,12 +1705,16 @@ def _open_cache(cache: str, mode: str, clip: Any, settings: dict, seconds: float
     made_of = {"format": L_CACHE_FORMAT, "clip_digest": python_references.clip_digest(clip.frames),
                "settings": rs.digest(json.dumps(settings, sort_keys=True, default=str)),
                "seconds": float(seconds), "switch_input": int(switch_input)}
+    scripted = SCRIPTED_RUNS.get(mode, {}).get(run)
+    if scripted is not None:
+        # A scripted run's edits are its inputs too: the script's code and data (``_module_closure``).
+        made_of["script"] = rs.digest(*(part for pair in _module_closure([scripted]) for part in pair))
     document, stale = None, None
     if file.is_file():
         document = rs.load(file)
         try:
             rs.check(document, side="python",
-                     source_key=l_source_key((document.get("drawing") or {}).get("files") or ()))
+                     source_key=l_source_key((document.get("drawing") or {}).get("files") or (), mode))
         except rs.StaleStore as error:
             if cache == "warm":
                 raise rs.StaleStore(f"{file}: the cached Python reference is stale (a recorded drawing source or "
@@ -1356,7 +1741,7 @@ def _store_cache(cached: dict, entry: dict, files) -> int:
                     "side": "python", "digest_bytes": rs.DIGEST_BYTES, "runs": {}}
     union = sorted(set((document.get("drawing") or {}).get("files") or ()) | set(files))
     document["drawing"] = {"files": union}
-    document["source_key"] = l_source_key(union)
+    document["source_key"] = l_source_key(union, cached["mode"])
     document["runs"][cached["key"]] = dict(entry, stored=time.strftime("%Y-%m-%d %H:%M:%S"))
     return rs.save(cached["file"], document)
 
@@ -1393,7 +1778,7 @@ class PythonReference:
     def _settings(self, values: dict, names) -> str:
         parts: list[str] = []
         for name in names:
-            parts += [name, json.dumps(_plain(values[name]))]
+            parts += [name, json.dumps(_setting_view(self.declaration, name, values[name]))]
         return self.rs.digest(*parts)
 
     def _blocks(self, blocks: dict, decoded: dict, logical: Any, cover: dict | None = None) -> str:
@@ -1939,7 +2324,18 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
 
         core = load(Path(module_dir))
     clip = evidence.load_recording(recording, seconds) if recording else evidence.shipped_clip(seconds)
-    script = parity.parity_script(clip.frames, mode)
+    scripted = SCRIPTED_RUNS.get(mode, {}).get(run_key) if run_key is not None else None
+    if run_key is None or scripted is not None:
+        settings = parity.section_settings(mode, variant if run_key is None else "a")
+    else:
+        from tools import conventions_identity
+
+        runs = dict(conventions_identity.mode_runs(mode, True))
+        if run_key not in runs:
+            raise ValueError(f"{mode} has the runs {sorted(runs) + sorted(SCRIPTED_RUNS.get(mode, {}))}, "
+                             f"not {run_key!r}")
+        settings = runs[run_key]
+    script = scripted(clip.frames, mode, settings) if scripted is not None else parity.parity_script(clip.frames, mode)
     keep = None
     if window is not None:
         start, end = (int(v) for v in window)
@@ -1957,15 +2353,6 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         (out / PROGRESS_NAME).write_text("", encoding="utf-8")
     if native_only and core is None:
         raise ValueError("a native-only run digests the module's packed blocks: it needs the native module")
-    if run_key is None:
-        settings = parity.section_settings(mode, variant)
-    else:
-        from tools import conventions_identity
-
-        runs = dict(conventions_identity.mode_runs(mode, True))
-        if run_key not in runs:
-            raise ValueError(f"{mode} has the runs {sorted(runs)}, not {run_key!r}")
-        settings = runs[run_key]
     cached = None
     if cache is not None:
         if cache not in CACHE_MODES:
@@ -2242,7 +2629,8 @@ def main(argv=None) -> int:
     parser.add_argument("--variant", default="a", choices=("a", "b"))
     parser.add_argument("--run", default=None,
                         help="one run of the mode's widened set instead of --variant: its key suffix in "
-                             "tools/conventions_identity.mode_runs(mode, offers=True), e.g. ':osc_display=0'")
+                             "tools/conventions_identity.mode_runs(mode, offers=True), e.g. ':osc_display=0', or a "
+                             "scripted run of SCRIPTED_RUNS (live edits on the base Settings), e.g. ':coverage'")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--module-dir", type=Path, default=Path("release/native_module"))
     parser.add_argument("--no-blocks", action="store_true", help="skip the block level (no native module needed)")

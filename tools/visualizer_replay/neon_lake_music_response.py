@@ -273,6 +273,41 @@ void main() {
 """
 
 
+def _basin_loose_names() -> tuple[str, ...]:
+    """The basin block's members and samplers: the loose uniforms of the probe's text (``NEON_VERTEX_SOURCE``)."""
+    from rendering.gl_programs.neon_lake_basin_program import NEON_BLOCK, NEON_SAMPLERS
+
+    return tuple(name for name, _kind in NEON_BLOCK.fields) + tuple(NEON_SAMPLERS)
+
+
+def _upload_probe_uniforms(gl, locations: dict, values: dict) -> None:
+    """The renderer's basin values (packed into its block in the product) set as the probe's loose uniforms, by the
+    block layout's names and types; sampler names take their units."""
+    import numpy as np
+    from rendering.gl_programs.neon_lake_basin_program import NEON_BLOCK, NEON_SAMPLERS
+
+    for name, kind in NEON_BLOCK.fields + tuple((name, "sampler") for name in NEON_SAMPLERS):
+        value, location = values.get(name), locations.get(name, -1)
+        if value is None or location < 0:
+            continue
+        if kind in ("int", "sampler"):
+            gl.glUniform1i(location, int(value))
+        elif kind == "float":
+            gl.glUniform1f(location, value)
+        elif kind in ("vec2", "vec3", "vec4"):
+            getattr(gl, f"glUniform{kind[-1]}f")(location, *value)
+        elif kind == "mat4":
+            gl.glUniformMatrix4fv(location, 1, gl.GL_FALSE, value)
+        elif kind.startswith("float["):
+            floats = np.frombuffer(value, np.float32)[0::4].copy()
+            gl.glUniform1fv(location, len(floats), floats)
+        elif kind.startswith("vec4["):
+            floats = np.frombuffer(value, np.float32).copy()
+            gl.glUniform4fv(location, len(floats) // 4, floats)
+        else:
+            raise TypeError(f"Neon Lake probe: no loose upload for {name} ({kind})")
+
+
 class _LandHeights:
     """The production vertex surface (``basinSurface``, verbatim) evaluated over a patch of ground in front of the
     eye, bound as the renderer binds the basin (its own wave, reaction and loose-uniform code): world heights."""
@@ -370,11 +405,9 @@ class _LandHeights:
         gl.glDisable(gl.GL_BLEND)
         gl.glUseProgram(self.program)
         if self.locations is None:
-            names = renderer._LOOSE["basin"] + ("uProbeUvRect", "uProbeSize")
+            names = _basin_loose_names() + ("uProbeUvRect", "uProbeSize")
             self.locations = {name: int(gl.glGetUniformLocation(self.program, name)) for name in names}
-        shim = type("_Shim", (), {})()
-        shim._resources = type("_Res", (), {"uniforms": lambda _s, _key, _names, required=False: self.locations})()
-        renderer.QuickShockwaveGridRenderer._upload_loose(shim, "basin", values)
+        _upload_probe_uniforms(gl, self.locations, values)
         gl.glUniform4f(self.locations["uProbeUvRect"], *self.uv_rect)
         gl.glUniform1i(self.locations["uProbeSize"], self.size)
         gl.glBindVertexArray(self.vao)
