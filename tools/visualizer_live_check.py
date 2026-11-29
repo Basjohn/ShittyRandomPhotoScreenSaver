@@ -327,6 +327,10 @@ def summarise_process_samples(samples: list[dict], window_ns: tuple[int, int] | 
     gpu = median("gpu_pct")
     return {"samples": len(chosen), "cpu_core_pct": median("cpu_core_pct"), "gpu_pct": gpu,
             "gpu_ms_per_frame": round(gpu / 100.0 * 1000.0 / fps, 3) if gpu is not None and fps else None,
+            # The 3D engine alone: the saver tree's, the compositor's and every process's (Task Manager's 3D graph),
+            # with the GPU clock each sample ran at (a low clock inflates a %).
+            "tree_3d_pct": median("tree_3d_pct"), "dwm_3d_pct": median("dwm_3d_pct"),
+            "all_3d_pct": median("all_3d_pct"), "gpu_clock_mhz": median("gpu_clock_mhz"),
             "rss_mb": median("rss_mb"), "private_mb": median("private_mb"),
             "rss_mb_max": max(column("rss_mb"), default=None), "private_mb_max": max(column("private_mb"), default=None)}
 
@@ -529,6 +533,20 @@ class _ProcessGpu:
         prefixes = tuple(f"pid_{pid}_" for pid in pids)
         return round(sum(value for name, value in readings if name.startswith(prefixes)), 2)
 
+    def split(self, pids: set[int], dwm_pids: set[int]) -> dict:
+        """One reading split by owner: the tree's every engine (``gpu_pct``, as ``sample``), and the 3D engine alone
+        for the tree, for ``dwm.exe`` and summed over every process (what Task Manager's 3D graph shows)."""
+        readings = self._readings()
+        if readings is None:
+            return {"gpu_pct": None}
+        tree = tuple(f"pid_{pid}_" for pid in pids)
+        dwm = tuple(f"pid_{pid}_" for pid in dwm_pids) or ("\0",)
+        three_d = [(name, value) for name, value in readings if name.endswith("engtype_3D")]
+        return {"gpu_pct": round(sum(v for n, v in readings if n.startswith(tree)), 2),
+                "tree_3d_pct": round(sum(v for n, v in three_d if n.startswith(tree)), 2),
+                "dwm_3d_pct": round(sum(v for n, v in three_d if n.startswith(dwm)), 2),
+                "all_3d_pct": round(sum(v for _n, v in three_d), 2)}
+
     def by_pid(self) -> dict[int, float] | None:
         """GPU engine utilisation summed per process id (every process on the machine), None when unavailable."""
         readings = self._readings()
@@ -540,6 +558,16 @@ class _ProcessGpu:
             if match:
                 totals[int(match.group(1))] = totals.get(int(match.group(1)), 0.0) + value
         return {pid: round(value, 2) for pid, value in totals.items()}
+
+
+def _dwm_pids() -> set[int]:
+    """The desktop compositor's process ids (``dwm.exe``; one per session)."""
+    import psutil
+    found = set()
+    for process in psutil.process_iter(["name"]):
+        if (process.info.get("name") or "").lower() == "dwm.exe":
+            found.add(process.pid)
+    return found
 
 
 def _tree_cpu_seconds(pids: set[int]) -> float:
@@ -1102,6 +1130,30 @@ def parse_setting(text: str) -> tuple[str, object]:
         raise argparse.ArgumentTypeError(f"{key}: the value must be JSON (e.g. 5, true, \"text\"), got {raw!r}") from None
 
 
+VISUALIZER_SECTION = "widgets.spotify_visualizer."
+
+
+def split_mode_settings(mode: str, settings, overrides: dict) -> tuple[list[tuple[str, object]], dict]:
+    """Route ``--setting`` keys that are a Visualizer mode's spec'd settings into the Custom-slot overrides.
+
+    A key written beside a curated preset slot is replaced by the slot's values when the mode activates (the same
+    reason ``--set`` goes through the Custom authority), so the log said "applied" while the preset drew. Both the
+    bare spec key and its ``widgets.spotify_visualizer.`` form reach the real owner this way; everything else stays
+    a plain persisted setting.
+    """
+    from core.settings.visualizer_mode_settings import spec_control
+
+    rest: list[tuple[str, object]] = []
+    merged = dict(overrides)
+    for key, value in settings:
+        bare = key[len(VISUALIZER_SECTION):] if key.startswith(VISUALIZER_SECTION) else key
+        if mode != "none" and "." not in bare and spec_control(bare) is not None:
+            merged[bare] = value
+        else:
+            rest.append((key, value))
+    return rest, merged
+
+
 def parse_app_arg(text: str) -> str:
     """An experiment admission for the saver's argv (``core.diagnostics.experiment_flags``); nothing else reaches it
     (a mode, display or log-root token could make the run visible or move its logs away from the report)."""
@@ -1202,7 +1254,10 @@ def _measure(args, out: Path, clip: Path | None) -> int:
     from tools.bench_stability import SystemSampler, summarise_environment
 
     overrides = {key: json.loads(value) for key, value in (item.split("=", 1) for item in args.set)}
+    args.setting, overrides = split_mode_settings(args.mode, args.setting, overrides)
     _prepare_profile(out, None if args.mode == "none" else args.mode, args.preset, overrides)
+    if overrides:
+        (out / "applied_overrides.json").write_text(json.dumps(overrides, indent=1), encoding="utf-8")
     load =None if args.load == "none" else _start_load(args.load, args.seconds + 60, out)
     command = runner_command(args, out, clip)
     if args.display_off:
@@ -1230,7 +1285,8 @@ def _measure(args, out: Path, clip: Path | None) -> int:
             if gpu is not None:
                 pids = _process_tree(runner.pid)
                 now_ns, cpu_now = time.perf_counter_ns(), _tree_cpu_seconds(pids)
-                row = {"perf_ns": now_ns, "gpu_pct": gpu.sample(pids), "cpu_others": conditions[-1]["cpu_others"]}
+                row = {"perf_ns": now_ns, **gpu.split(pids, _dwm_pids()), "cpu_others": conditions[-1]["cpu_others"],
+                       "gpu_clock_mhz": conditions[-1].get("gpu_clock_mhz")}
                 if args.process_samples:
                     memory = [r for r in (live_check_resources._process_row(p)
                                           for p in live_check_resources._tree(runner.pid)) if r]

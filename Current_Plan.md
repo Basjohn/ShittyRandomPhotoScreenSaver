@@ -159,6 +159,16 @@ runs. Order by reward:
     stills and a diff map to the operator at merge); (d) Devcurve's per-pixel work cut exactly (hoisting, provable
     zero contributions per pixel); a 2x2 lobe skip is lossy and waits for 8.9. No mode is "too complex" for a 4090:
     every figure is our code's.
+  - [x] Round 2 landed exact (merged 30 Nov): Devcurve's lobes share one set of curve samples (69abbd52c, 49621ae65;
+    -0.14 ms at P0); MaterialSurface's opaque cover (34eb4c714; depth rejects the wallpaper, dimming and blended face
+    under an opaque card; Qt's part -38 % live); identical frames on both APIs; `tools/gpu_present_trace.py`.
+  - [ ] Composite discards zero texels (4bbfa34e4, C++, exact by source-over; on the 8.0 branch): built with step 6's
+    C++ in one build, then native_stream_player identity and a live A/B.
+  - [ ] The present: the invisible check shows one "Blt | RedirectedBlt" a frame (a 4K read and write outside our
+    timestamps); the lead traces the visible fullscreen saver. If it blits there too, the fix is the present model at
+    the swapchain owner (checked against the core rule: not swap interval, vsync or cadence).
+  - [ ] Lever (c), the mode straight into Qt's pass: decided after step 6 merges, against `composite.h`'s reasons.
+    Dimming folded into the background draw: rejected (1 LSB on Vulkan at 12 of 16 values).
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
@@ -183,8 +193,12 @@ runs. Order by reward:
 - [ ] 8.7 Tools the boxes need: the recorded delivery streams match the current schema and cover all nine modes
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
   GPU clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
-  - [ ] From 8.3 round 1: `visualizer_live_check --setting K=V` does not reach Neon Lake (applied in the log, the
-    preset's value drawn: sun off still drew rays); `--stills` on Vulkan saves red and blue swapped.
+  - [x] From 8.3 round 1 (Sonnet a964557eb5cb43d0e, merged 29 Nov): `--setting` routes a mode's spec keys into the
+    Custom overrides as `--set` does; the Vulkan red/blue swap did not reproduce (stills record `read_back_format`).
+    A fresh worktree needs `release/native_module` copied in, or `--app-arg=--vulkan` runs on OpenGL (the stills record
+    the backend), and `--clip` pointed at the main checkout's recordings.
+  - [ ] The exact-optimisation proof on Vulkan (Sonnet a66b012d1d3e18969): `owner_render_parity --native --api vulkan`
+    refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
 - [ ] 8.9 Lossy levers last, each with stills for the operator: the heavy scenes below full 4K when expanded (N4.f2's
   reduced-resolution layers), fewer samples.
@@ -192,7 +206,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.0 the broad per-frame fault (Opus Medium, worktree agent-a5574405d4ba1c409; ablation series on Devcurve expanded 4K against an interleaved control under the operator's rising load; its 8.2 Bubble findings parked in its journal); 8.3 Neon Lake's scene run with 2x against 4x for 8.10 (Opus Medium, worktree agent-a3c51ee8fc6467a08); step 6 scout (Sonnet, read-only: where pipelines are built, the swap fade's route, the warm-up gap). Next Opus slot: step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines) from the scout's map. The wide test run finished 29 Nov (17,234 passed; its six failures fixed in 22528d37f and cf15d7b31). The frozen build was stopped by the operator (not needed at this stage).
+- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.2 Bubble at 4K fullscreen (Opus Medium, worktree agent-a5574405d4ba1c409, the 8.0 agent; operator 30 Nov: Bubble next; C++ at ABI 52); step 6, the warm-up and the swap fade (Opus Medium, worktree agent-a6703e3e610d75385; C++ at ABI 53); the Vulkan digest proof (Sonnet, worktree agent-a66b012d1d3e18969; 8.7); Next cheap slot: the deep research the operator asked for 30 Nov (our class of issue across Qt RHI, Vulkan, the NVIDIA driver, DXGI present and known traps; Sonnet). Next Opus slot: 8.3 round 2 (Neon Lake's sky map, fresh successor from the retired worktree's journal, now in the main checkout's evidence). Done 29 Nov: the wide test run (fixed in 22528d37f, cf15d7b31); 8.3 round 1 merged and retired; the frozen build stopped by the operator.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
