@@ -167,8 +167,9 @@ def _record_asks_through_the_source(record: str, header: str, sync: str, stream:
     rule = record.find("if (warming && warmAsksNextRecord(m_source->drawnStill(), freshFrame, "
                        "m_source->framePlaying())) {")
     asked = record[rule:] if rule >= 0 else ""
-    ask = header[header.find("void askWarmRecord()"):]
-    ask = ask[:ask.find("}")]
+    # Defined in mode_content.cpp (ItemNotifier is only forward-declared in the header).
+    ask = header[header.find("void ModeSource::askWarmRecord()"):]
+    ask = ask[:ask.find("}")] if "void ModeSource::askWarmRecord()" in header else ""
     taken = sync.find("if (m_warmRecordAsked) {")
     return (0 <= serial < kept < rule and "m_source->askWarmRecord();" in asked[:asked.find("}")]
             and record.count("askWarmRecord()") == 1 and "requestFrame()" not in record
@@ -183,6 +184,8 @@ def test_a_warming_records_ask_is_a_coalesced_update_that_its_sync_records():
     # warm-up's next record never comes (the pre-H1 still request's latent fault).
     cpp, header, stream = _source("mode_content.cpp"), _source("mode_content.h"), _source("stream_source.cpp")
     record, sync = _function(cpp, _RECORD), _function(cpp, "bool ModeSource::sync()")
+    assert "    void askWarmRecord();" in header  # declared only: the body needs item_notifier.h
+    header = cpp  # the ask's body
     assert _record_asks_through_the_source(record, header, sync, stream)
     # Negative controls: a sync that ignores the ask, a bare requestFrame, a serial never kept (every record fresh).
     ignored = sync.replace("    if (m_warmRecordAsked) {\n        m_warmRecordAsked = false;\n        changed = true;\n"

@@ -4803,6 +4803,12 @@ void ModeSource::texturesReady(const QStringList &names)
     m_notifier->texturesReady(names); // ABI 43: queued to the GUI thread (item_notifier.h)
 }
 
+void ModeSource::askWarmRecord()
+{
+    m_warmRecordAsked = true;
+    m_notifier->requestFrame(); // the coalesced item update() (item_notifier.h)
+}
+
 bool ModeSource::setTargetSize(const QByteArray &name, const QSize &size, QString *error)
 {
     if (size.width() < 1 || size.height() < 1 || size.width() > 16384 || size.height() > 16384) {

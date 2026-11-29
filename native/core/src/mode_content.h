@@ -762,11 +762,7 @@ public:
     // update() is queued (ItemNotifier::requestFrame, the coalesced wake a publication makes; never the frame pacer, the
     // swap interval or vsync) and the next sync records (nothing else changed, so without the flag it would not). The
     // record decides when it asks (ModeContent::record): never while a playing stream brings a new frame every record.
-    void askWarmRecord()
-    {
-        m_warmRecordAsked = true;
-        m_notifier->requestFrame();
-    }
+    void askWarmRecord();
     static constexpr int kImageChangeRecords = 64;
 
     // N3.1, GUI thread: an explicit-size target's size (Bubble's ambient target follows its card) with no new program:
