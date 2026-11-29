@@ -2794,11 +2794,19 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             const bool withShafts = o.contains(QStringLiteral("shafts"));
             const QJsonValue shafts = o.value(QStringLiteral("shafts"));
             const QByteArray shaftTexture = shafts.toString().toLatin1();
+            // ABI 49 (N5.3): "fade": "none" (overlay and overlay_glow only, the forms that read u_fade): the composite's
+            // u_fade is a constant 1, for a program whose own passes already carry the content fade (Sphere's
+            // per-fragment fade over its translucent shells); without it the composite applies the fade as before.
+            const bool withFade = o.contains(QStringLiteral("fade"));
+            const QJsonValue fade = o.value(QStringLiteral("fade"));
             const bool parsed = parseCompositeForm(o.value(QStringLiteral("composite")).toString(), &form);
             const bool glowForm = form == CompositeForm::OverlayGlow || form == CompositeForm::OpaqueGlow; // N5.2c
             const bool glowNeeded = glowForm && !withShafts;
             if (!parsed
                 || o.size() != 3 + (withGlow ? 1 : 0) + (withFrame ? 1 : 0) + (withRows ? 1 : 0) + (withShafts ? 1 : 0)
+                                   + (withFade ? 1 : 0)
+                || (withFade && (fade != QJsonValue(QStringLiteral("none"))
+                                 || (form != CompositeForm::Overlay && form != CompositeForm::OverlayGlow)))
                 || !passName(pass.name)
                 || (withRows && (rows != QJsonValue(QStringLiteral("up")) || form != CompositeForm::OverlayGlow))
                 || !fragmentPack.isEmpty() || !scene.isString() || !targetTextureName(scene.toString().toLatin1())
@@ -2814,9 +2822,11 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                                         "step>.glow\" (the glow forms only, a bloom step before it), \"shafts\"?: "
                                         "\"<target>.<attachment>\" (overlay_glow only; its glow then optional), "
                                         "\"scene_frame\"?: \"window\" or \"oriented\", \"scene_rows\"?: \"up\" "
-                                        "(overlay_glow only)} with an empty pack").arg(i);
+                                        "(overlay_glow only), \"fade\"?: \"none\" (overlay and overlay_glow only)} "
+                                        "with an empty pack").arg(i);
                 return false;
             }
+            pass.compositeFadeNone = withFade;                                                      // ABI 49
             pass.sceneFrameWindow = withFrame && frame == QJsonValue(QStringLiteral("window"));
             pass.sceneFrameOriented = withFrame && frame == QJsonValue(QStringLiteral("oriented")); // ABI 35
             pass.sceneRowsUp = withRows;                                                            // ABI 40
@@ -3358,6 +3368,8 @@ QJsonObject ModeProgram::toJson() const
             if (pass.compositeShafts) // ABI 48: the shafts' composite (with the glow, or the shafts alone)
                 p.insert(QStringLiteral("shafts"), pass.compositeGlow ? QStringLiteral("with_glow")
                                                                      : QStringLiteral("alone"));
+            if (pass.compositeFadeNone) // ABI 49 (N5.3): its u_fade a constant 1
+                p.insert(QStringLiteral("fade"), QStringLiteral("none"));
         }
         if (pass.stage == StageKind::Environment) { // N5.2c
             p.insert(QStringLiteral("environment"), QString::fromLatin1(pass.environmentSource));
@@ -4250,9 +4262,14 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
                     return false;
                 continue;
             }
-            if (modeCoreValues(member.name, passCard, target, values, &count)
-                && !block.set(member.name, values, count, error))
-                return false;
+            if (modeCoreValues(member.name, passCard, target, values, &count)) {
+                // ABI 49 (N5.3): a composite declared "fade": "none" draws at a constant 1 (its program's own passes
+                // carry the content fade); every other pass reads the content fade as before.
+                if (pass.compositeFadeNone && pass.stage == StageKind::Composite && member.name == "u_fade")
+                    values[0] = 1.0;
+                if (!block.set(member.name, values, count, error))
+                    return false;
+            }
         }
         const QStringList unfilled = block.unfilled();
         if (!unfilled.isEmpty()) {

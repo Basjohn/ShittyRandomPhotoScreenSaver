@@ -456,6 +456,9 @@ struct ModePass
     // (cube_prefilter.h), its `target` the cube.
     int face = -1;
     bool prefilter = false;
+    // ABI 49 (N5.3): an overlay or overlay_glow composite's "fade": "none": its u_fade is a constant 1 (the program's
+    // own passes carry the content fade, so the composite does not apply it again).
+    bool compositeFadeNone = false;
 
     bool ownVertex() const { return vertex.isValid(); }
     bool batched() const { return !batches.isEmpty(); }

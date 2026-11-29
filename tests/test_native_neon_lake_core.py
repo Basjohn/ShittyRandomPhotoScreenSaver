@@ -101,14 +101,16 @@ def test_the_linear_gate_covers_float32_item_textures_and_builds_are_counted():
     assert "RGBA16F" not in gate and "RGBA8" not in gate
 
 
-def test_the_abi_is_48_in_the_header_and_the_loader():
+def test_the_abi_48_entry_is_in_the_header_and_the_loader_speaks_its_successors():
     header = _source("abi.h")
     defined = int(re.search(r"^#define SRPSS_NATIVE_CORE_ABI (\d+)$", header, re.M).group(1))
-    assert defined == loader.EXPECTED_ABI == 48
-    entry = header[header.index("// 48 (N5.5"):header.index("#define SRPSS_NATIVE_CORE_ABI")]
+    assert defined >= 48 and defined == loader.EXPECTED_ABI
+    entry = header[header.index("// 48 (N5.5"):]
+    entry = entry[:entry.index("\n// 49 (") if "\n// 49 (" in entry else entry.index("#define SRPSS_NATIVE_CORE_ABI")]
     for phrase in ("red_float", "no_float32_linear", "texture_jobs.builds", "Backward"):
         assert phrase in entry
-    assert "// 49" not in header                                  # control: no later entry claims the bump
+    # Control: the 48 entry ends where the next begins (the 49 entry's words are not counted as the 48 entry's).
+    assert "N5.3" not in entry
 
 
 # ------------------------------------------------------------------------------------------------ the harness

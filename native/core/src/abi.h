@@ -310,4 +310,10 @@
 // _with_shafts); with "shafts" its "glow" is optional, and without one the shafts alone are composited (Python's
 // shafts bound in the glow's place at strength 0). The program's description names it ("shafts": "with_glow" or
 // "alone"). Backward compatible: a composite without "shafts" is unchanged.
-#define SRPSS_NATIVE_CORE_ABI 48
+// 49 (N5.3, Extruded Spectrum and Sphere): an overlay or overlay_glow composite step takes an optional "fade": "none":
+// its block's u_fade is a constant 1 instead of the content fade (rendering/native/mode.py CompositeStep(fade="none")),
+// for a program whose own passes already carry the content fade (Sphere's per-fragment fade over its translucent
+// shells, which a composite fade would apply twice); on an opaque form (which reads no u_fade) it is refused, as is
+// any other value. The program's description names it ("fade": "none"). Backward compatible: a composite without
+// "fade" applies the content fade as before, and every existing program's frames are unchanged.
+#define SRPSS_NATIVE_CORE_ABI 49
