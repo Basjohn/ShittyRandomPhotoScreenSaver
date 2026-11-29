@@ -57,10 +57,6 @@ tools are named in each mode's own guide.
 flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
 Before the flip:
-4. **One Display 1 session** (lead, no load; ran 29 Nov): hitch rows on both APIs, Waveform's and Sphere's T, the GL
-   warning recheck and the `--perf` HUD are recorded in their boxes. Left: Vulkan stills for Neon Lake, Extruded
-   Spectrum and Sphere, blocked by the `--stills` deadlock on Vulkan (its box under N5.5). The translucent-window check
-   joins whenever two displays are connected.
 5. **NF in its order**: Waveform's row order back to the core's, the translucent-window ruling, D10's gate record and
    the backend setting, then the frozen GitHub build and the load session (Vulkan against OpenGL, rerunning the
    pre-flip pack). The load session also reads the Vulkan path's CPU cost (the Performance box: 28-36 % of a core
@@ -98,7 +94,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): one, the `--stills` deadlock fix on Vulkan (Opus, worktree). Next: step 4's Vulkan stills, then NF (step 5).
+- [ ] Live agents (keep current): none. Next: NF (step 5).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -838,14 +834,14 @@ the feature (D3D11 is not stated).
   (4K acceptance, plan 01) may run.
 - [ ] N5.5 Neon Lake residuals (the mode is native and registered on Vulkan; the lower strictness of the proof
   guide's section 5 applied).
-  - [ ] Vulkan stills on Display 1 (section 1's step 4): full-resolution stills of both sides of Neon Lake and
-    Extruded Spectrum, judged by the lead.
-    - [ ] Blocker: `--stills` deadlocks the saver on Vulkan (29 Nov, Neon Lake and Extruded Spectrum, Display 1,
-      invisible). The first grab after the reveal (`QQuickWindow.grabWindow`, `tools/live_check_stills.py:109`) hangs
-      the GUI thread at 0 % CPU, and the run never ends: the live check has no deadline for a saver that stops
-      answering. The tool was only ever proved on OpenGL. Fix the grab on Qt's threaded loop with the core's device
-      (or read the frame back through `NativeFrameCapture`), and give the live check a hard deadline that kills the tree
-      and fails the run. Evidence `visualizers/{shockwave_grid,extruded_spectrum}/step4_d1/20261129_stills_vulkan/`.
+  - [ ] Neon Lake draws 63.1 a second on Vulkan (Display 1, no load, 12.63 ms swap gap median, p90 22.52, no
+    hitches) against 89.7 for the Python route on OpenGL; Extruded Spectrum and Sphere hold 89-90 on Vulkan. Not a
+    stability fault: attribute in NF's load session with the Vulkan path's CPU cost (section 1's steps 5 and 8).
+    Evidence `visualizers/shockwave_grid/step4_d1/20261129_t_vulkan`.
+  - [ ] Watch: a `--stills` run on Vulkan drops Neon Lake to 8-31 fps with ~390 hitches a minute and the GPU clock at
+    1365 MHz (the render-thread 4K read-back's cost, 271-369 ms a grab against 28-71 ms on OpenGL); Extruded Spectrum
+    and Sphere keep 89 fps. A tool cost, not the product's: judge Neon Lake's Vulkan timing only from runs without
+    stills. Evidence `visualizers/shockwave_grid/step4_d1/20261129_stills_vulkan_main`.
   - [ ] Name the cause of the fade frames (max 54 levels in the 29 Nov isolation, skyline off on both sides); fix at
     the owner only if it is a structural class (flicker, missing or extra geometry).
   - [ ] F2, the lead's A/B of the Python GL basin cost (`c06a2ff2c^1` against `c06a2ff2c`), once no agent holds the
