@@ -583,11 +583,28 @@ def _neon_f32_settings() -> frozenset:
                      if member in ("uReactionLanes", "uReactionBias"))
 
 
+#: Array member -> the member counting its live elements: the shaders loop to the count, and the Python renderer
+#: leaves the tail as an earlier frame left it (``_set_array``) where the native side holds zeros
+#: (``shockwave_grid_values``), so only the live elements are read.
+_NEON_COUNTED = {"uBeatStarCells": "uBeatStarCount", "uBars": "uBarCount"}
+
+
 def _neon_spans(pass_name, member, size, record, logical):
     for (program, scoped), passes in _NEON_DRAW_SCOPED.items():
         if scoped == member and pass_name.startswith(program + "_") and pass_name not in passes:
             return []
-    return None
+    counter = _NEON_COUNTED.get(member)
+    if counter is None:
+        return None
+    from rendering.native.shockwave_grid_shaders import PASSES, pass_name as named
+    from rendering.native.shockwave_grid_values import block_layout, member_name, member_type
+
+    program = next(p for p, variants in PASSES.items() if pass_name in {named(p, v) for v in variants})
+    count = record.get(member_name(program, counter))
+    if count is None:
+        return None                     # a program the renderer never fills it for: zeros on both sides, all read
+    elements = member_type(dict(block_layout(program).fields)[member])[1]
+    return [(0, min(size, size // elements * int(count)))]
 
 
 @contextlib.contextmanager

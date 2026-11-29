@@ -379,3 +379,20 @@ def test_layer_l_skips_the_passes_a_record_flag_turns_off(qt_app):
     # Control: the same record with the flag on draws them.
     on = _judged_passes(1)
     assert all(on.values()), on
+
+
+def test_layer_l_reads_a_counted_array_only_to_its_live_count():
+    # The Python renderer leaves a counted array's tail as an earlier frame left it and the native side holds zeros;
+    # the shaders loop to the count, so L reads the live elements only.
+    from rendering.native.shockwave_grid_values import member_name
+    from tools.visualizer_replay.native_record_identity import _neon_spans
+
+    stars, bars = member_name("sky", "uBeatStarCount"), member_name("basin", "uBarCount")
+    record = {stars: 2, bars: 5}
+    assert _neon_spans("sky_background", "uBeatStarCells", 16 * 24, record, None) == [(0, 32)]
+    assert _neon_spans("sky_body", "uBeatStarCells", 16 * 24, {stars: 0}, None) == [(0, 0)]
+    assert _neon_spans("basin_surface", "uBars", 16 * 64, record, None) == [(0, 80)]
+    # A program the renderer never fills the array for holds zeros on both sides: all of it is read.
+    assert _neon_spans("basin_surface", "uBeatStarCells", 16 * 24, record, None) is None
+    # Control: an uncounted member is read whole.
+    assert _neon_spans("sky_background", "uMidband", 4, record, None) is None
