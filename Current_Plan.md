@@ -1638,6 +1638,19 @@ the feature (D3D11 is not stated).
           OpenGL and Vulkan. Native must not flicker where Python is stable, and must not draw what Python never shows.
           A depth bias that removes native's own ties is allowed as a fidelity gain, named.
         - If the rest fails: stop and report the next pass in the same way. No further experiments without a ruling.
+      - Isolation redone (29 Nov, `a7ec8863395ed1796`). With the skyline off on both sides it still fails rule (a): g0 6.18M px,
+        max 91, about 81-114 ties a frame; bg0 37.1M px, max 138, about 2,200-2,500 ties a frame. Removing the skyline
+        takes away most of the >3-level pixels and flips. What's left: native land holes in g0 (backdrop where Python
+        draws land, 10-30 px clusters), b's water and lines brighter by 1-2 levels, one line-coverage flip at 138, and
+        fade frames at max 54. The orbit and reset T driver is committed (`f5458827e`).
+      - Lead's ruling (29 Nov):
+        - First measure the two-run floors (Python against Python, native against native), the gate's unrun check.
+        - Then find the land holes' cause, the one structural class, and fix it at its owner.
+        - Under the lower strictness, 1-3 level shading and isolated anti-aliasing coverage flips are accepted as likeness.
+          Neon's P passes when no structural class is left (holes, missing or extra geometry, flicker), judged on
+          full-resolution diffmaps and stills on both APIs.
+        - The fade frames need a cause named.
+        - Side defect: `owner_render_parity` waits 900 s after the core refuses a program. Fix it to fail fast.
     - [ ] Coverage of the switches: fade in and out, eye below and above the water, body in front and behind, grown and
       ungrown terrain, a tier change mid-run, a Studio brush stroke (the overlay grows), React to Music off.
     - [ ] P against the cached Python references (`fast_proof/references`), T 90 s acceptance on Display 1 on both APIs
