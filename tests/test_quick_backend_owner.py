@@ -81,10 +81,13 @@ def test_a_vulkan_request_records_one_pending_start_for_this_process(tmp_path):
         bootstrap._choose_quick_backend("metal", tmp_path)
 
 
-def test_a_failed_start_sends_the_next_start_to_opengl_once_and_says_why(tmp_path):
+def test_a_failed_start_sends_the_next_start_to_opengl_once_and_says_why(tmp_path, caplog):
     _write(tmp_path, "1", {"backend": "vulkan", "state": "failed", "pid": 1, "started": "2026-11-13T01:00:00+00:00",
                            "reason": "vkCreateDevice: VK_ERROR_INITIALIZATION_FAILED"})
-    chosen = bootstrap._choose_quick_backend("vulkan", tmp_path)
+    with caplog.at_level("ERROR"):
+        chosen = bootstrap._choose_quick_backend("vulkan", tmp_path)
+    loud = [r for r in caplog.records if "Starting on OpenGL instead of Vulkan" in r.getMessage()]
+    assert len(loud) == 1 and loud[0].levelname == "ERROR"            # a fallback is never a quiet warning
     assert (chosen.api, chosen.requested, chosen.fell_back) == ("opengl", "vulkan", True)
     assert "VK_ERROR_INITIALIZATION_FAILED" in chosen.reason and "2026-11-13T01:00:00" in chosen.reason
     assert _records(tmp_path) == []                                    # read once: the start after tries Vulkan

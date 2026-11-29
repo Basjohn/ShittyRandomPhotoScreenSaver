@@ -19,7 +19,8 @@ graphics backend once, and every answer about it comes from here (:func:`active_
   or a process that died before its first frame, as a driver crashing at device creation would leave it) is
   remembered in one owned place, a small record per start in the state folder beside the settings
   (``<data root>/state/graphics_backend/``), and the next start runs on OpenGL and says why; the one after tries
-  Vulkan again. There is never a teardown from Vulkan to OpenGL in a running process.
+  Vulkan again. There is never a teardown from Vulkan to OpenGL in a running process. Every fallback is loud: the
+  failed start logs CRITICAL, a start sent to OpenGL by an earlier failure logs ERROR (operator, 29 Nov).
 - A hidden host of the native core is created once per process and kept (facts J1: Qt's threaded render control
   keeps 2 handles and 1 USER object per create and destroy on OpenGL): :func:`native_hidden_host`.
 """
@@ -588,8 +589,8 @@ def _choose_quick_backend(backend: str | None, state_dir: Path | None) -> QuickB
         reason = (f"the Vulkan start of {last.get('started') or 'an earlier run'} did not complete "
                   f"({last.get('reason') or 'no reason recorded'})")
         _owner.backend = QuickBackend("opengl", requested, reason)
-        _logger().warning("[QUICK_BACKEND] Starting on OpenGL instead of Vulkan: %s; the next start tries Vulkan "
-                          "again", reason)
+        _logger().error("[QUICK_BACKEND] Starting on OpenGL instead of Vulkan: %s; the next start tries Vulkan "
+                        "again", reason)
         return _owner.backend
     record = folder / f"{START_RECORD_PREFIX}{os.getpid()}.json"
     _write_record(record, {
@@ -663,8 +664,8 @@ def _fall_back_before_any_window(reason: str) -> None:
     requested = _owner.backend.requested
     _owner.backend = QuickBackend("opengl", requested, f"the Vulkan start failed: {reason}")
     _record_failed_start(reason)
-    _logger().warning("[QUICK_BACKEND] Vulkan start failed (%s): this process runs on OpenGL, and so does the next "
-                      "start", reason)
+    _logger().critical("[QUICK_BACKEND] Vulkan start failed (%s): this process runs on OpenGL, and so does the next "
+                       "start", reason)
 
 
 def _degrade(reason: str) -> None:

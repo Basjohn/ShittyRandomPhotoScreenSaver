@@ -971,6 +971,13 @@ removed.
   backdrop only where no route works).
 - [ ] The flip gate of D10, item by item, as a record in the decisions document; then the backend setting in
   Settings (Vulkan by default; OpenGL the fallback, with the automatic start on OpenGL and its stated reason).
+  Where: Settings → Display, a "Graphics Backend" combo (Vulkan, OpenGL) on the existing `display.render_backend_mode`
+  key (today repaired to `opengl`; the flip changes its default and admits `vulkan`), read once by the bootstrap
+  owner in place of the diagnostic switch. A change applies at the next start, never in a running process; the row
+  says so. When this start fell back, the row shows the reason beside the choice.
+  Fallback rule (operator, 29 Nov): OpenGL is chosen only at start-up, before any window, never mid-run; a mid-run
+  Vulkan failure fails closed (critical, quit) and the next start says why. Every fallback logs ERROR or CRITICAL
+  (done 29 Nov in `bootstrap.py`, with a test).
 - [ ] A frozen GitHub build on Vulkan on Display 1; one load session after the operator's yes, Vulkan against
   OpenGL.
 
@@ -1277,6 +1284,10 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
   lab and mock-fidelity proof first). Usu Moonscape remains a later, separately admitted long-horizon concept;
   it does not block SMP re-evaluation just because it is listed after Concrete Rain.
 - [ ] QoL round, accepted suggestions (operator, 29 Nov; from `Docs/QoLSuggestions.md`):
+  - [ ] Settings and Studio control alignment: every combo box and spin box sits left-aligned in its row like the
+    other controls (the earlier centred spin boxes move back), and each combo box is as wide as its longest item plus
+    a small style padding, never clipped and never oversized. One rule in the shared styled controls, not per tab;
+    check every tab and the Studio at 100 % and 150 % DPI on full-resolution crops.
   - [ ] Bubble: outline thickness for the big and the small bubbles, each with a scaling control, in Bubble's Settings
     and Studio (today only Outline Colour exists; the 22 Nov +0.25 px tweak is fixed in code).
   - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
