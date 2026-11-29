@@ -141,13 +141,13 @@ def test_vulkan_offers_exactly_the_modes_the_route_draws(monkeypatch):
     from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
 
     assert NATIVE_MODE_IDS and _offered_on_vulkan() == NATIVE_MODE_IDS
-    # Control: a descriptor claiming Vulkan for a mode the route does not draw is caught.
-    claimed = _not_drawn_natively(monkeypatch)
-    from rendering.quick.visualizer import native_route
+    # Control: a registered mode the route draws whose descriptor drops Vulkan is caught (Sphere audit F5: claiming
+    # Vulkan for a withdrawn mode that already claims it changed nothing).
+    dropped = sorted(NATIVE_MODE_IDS)[-1]
     monkeypatch.setattr(modes, "_ALL_DESCRIPTORS", tuple(
-        dataclasses.replace(d, renderer_backends=("opengl", "vulkan")) if d.mode_id == claimed else d
-        for d in modes._ALL_DESCRIPTORS))
-    assert _offered_on_vulkan() != native_route.NATIVE_MODE_IDS
+        dataclasses.replace(d, renderer_backends=tuple(b for b in d.renderer_backends if b != "vulkan"))
+        if d.mode_id == dropped else d for d in modes._ALL_DESCRIPTORS))
+    assert dropped not in _offered_on_vulkan() and _offered_on_vulkan() != NATIVE_MODE_IDS
 
 
 @pytest.mark.qt
