@@ -835,6 +835,12 @@ the feature (D3D11 is not stated).
   guide's section 5 applied).
   - [ ] Vulkan stills on Display 1 (section 1's step 4): full-resolution stills of both sides of Neon Lake and
     Extruded Spectrum, judged by the lead.
+    - [ ] Blocker: `--stills` deadlocks the saver on Vulkan (29 Nov, Neon Lake and Extruded Spectrum, Display 1,
+      invisible). The first grab after the reveal (`QQuickWindow.grabWindow`, `tools/live_check_stills.py:109`) hangs
+      the GUI thread at 0 % CPU, and the run never ends: the live check has no deadline for a saver that stops
+      answering. The tool was only ever proved on OpenGL. Fix the grab on Qt's threaded loop with the core's device
+      (or read the frame back through `NativeFrameCapture`), and give the live check a hard deadline that kills the tree
+      and fails the run. Evidence `visualizers/{shockwave_grid,extruded_spectrum}/step4_d1/20261129_stills_vulkan/`.
   - [ ] Name the cause of the fade frames (max 54 levels in the 29 Nov isolation, skyline off on both sides); fix at
     the owner only if it is a structural class (flicker, missing or extra geometry).
   - [ ] F2, the lead's A/B of the Python GL basin cost (`c06a2ff2c^1` against `c06a2ff2c`), once no agent holds the
