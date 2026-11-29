@@ -184,19 +184,11 @@ def _with_marks_members(text: str) -> str:
     return _BASIN_BLOCK_END.sub(lambda m: m.group(1) + _MARKS_MEMBERS + m.group(2), text, count=1)
 
 
-#: Every basin and skyline pass's clip position computed alike (GLSL 4.4.1 invariance): Python draws them all with
-#: one program, so the surface meets the prepass's depth exactly under LESS_EQUAL (and the skyline the surface's);
-#: here each pass is its own module, whose position the driver may compile differently (holes where the surface's
-#: depth came out a bit past the prepass's: the occluded sky showed through, P's first run, N5.5).
-_INVARIANT = "invariant gl_Position;\n"
-
-
 def _depth_wrapped(text: str, head: str) -> str:
-    """The vertex stage's own ``main`` run as written (``neonMain``), then its clip depth taken to the target's; its
-    clip position invariant (``_INVARIANT``)."""
+    """The vertex stage's own ``main`` run as written (``neonMain``), then its clip depth taken to the target's."""
     from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_GLSL
 
-    return _replaced(text, _MAIN, SRPSS_CONVENTIONS_GLSL + head + _INVARIANT + "void neonMain() {") + _DEPTH_MAIN
+    return _replaced(text, _MAIN, SRPSS_CONVENTIONS_GLSL + head + "void neonMain() {") + _DEPTH_MAIN
 
 
 def basin_vertex(text: str, variant: str) -> str:

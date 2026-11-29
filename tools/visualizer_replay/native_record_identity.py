@@ -853,7 +853,7 @@ MODES: dict[str, LMode] = {
         {"Neon Lake draws (QuickShockwaveGridRenderer._draw, named by their flips) and the shafts' gathers":
             _neon_pass_names()}, _neon_layouts,
         # Placement in the drawn target (layer P's pixels): the core's matrix and target pixels; the shafts' light in
-        # the scene target's uv (Python's bucketed allocation, the core's exact one); the skyline's two-pixel lift in
+        # the scene target's uv (the bucketed allocation, on both sides since N5.5's P); the skyline's two-pixel lift in
         # that target's clip; the marks' diameter in device pixels, by the item transform's scale (``basin_pixel_scale``
         # of the window's f32 matrix in Python, of the drawn card's in the route: the same scale to the float's rounding).
         positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW,

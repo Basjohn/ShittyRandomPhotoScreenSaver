@@ -395,3 +395,22 @@ def test_layer_l_reads_a_counted_array_only_to_its_live_count():
     assert _neon_spans("basin_surface", "uBeatStarCells", 16 * 24, record, None) is None
     # Control: an uncounted member is read whole.
     assert _neon_spans("sky_background", "uMidband", 4, record, None) is None
+
+
+def test_the_scene_takes_pythons_bucketed_allocation_and_the_rays_are_sized_from_it():
+    # SceneTarget allocates 64 px buckets (_bucket) with the content at the allocation's bottom rows; its bloom levels
+    # and the shafts' (LightShafts.warm: half the allocation) and the light's uv (_apply_shafts: over the allocation)
+    # follow it. P's first smoke drew the scene at the content's exact size: every glow on another grid.
+    from rendering.native.shockwave_grid_program import SCENE, SHAFTS_A, program, target_sizes, variant_of
+    from rendering.native.shockwave_grid_values import drawn_geometry
+    from rendering.quick.scene3d.target import _bucket
+
+    snapshot = _snapshot("everything")
+    geometry = drawn_geometry(snapshot.presentation)
+    (width, height), allocation = geometry["size"], geometry["allocation"]
+    assert allocation == (_bucket(width), _bucket(height))
+    scene = next(t for t in program(variant_of(snapshot))["targets"] if t.name == SCENE)
+    assert scene.size is None and scene.allocation == "bucket"
+    assert target_sizes(snapshot)[SHAFTS_A] == (allocation[0] // 2, allocation[1] // 2)
+    # Control: the case where it matters, a content size off the bucket grid.
+    assert allocation != (width, height)

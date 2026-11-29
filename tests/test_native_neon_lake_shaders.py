@@ -95,24 +95,6 @@ def test_the_marks_are_instanced_quads_and_no_stage_sizes_a_point():
     assert "gl_PointSize" in python_vertex and "gl_PointCoord" in python_fragment
 
 
-def test_every_basin_and_skyline_position_is_invariant():
-    """Python draws the prepass, the surface, the mirrored passes and the skyline with one program each, so their
-    depths meet exactly under LESS_EQUAL; each native pass is its own module, so its position is declared invariant
-    (P's first run: holes where the surface's depth came out past the prepass's)."""
-    from rendering.native.shockwave_grid_shaders import shader_files
-
-    files = shader_files()
-    vertices = {vertex for program, _v, _g, _e, vertex, _f in _stages() if program != "sky"}
-    assert len(vertices) == 12
-    for name in vertices:
-        assert re.search(r"^invariant gl_Position;$", files[name], re.M), name
-    # Control: the Python text declares none (one program needs none), and the sky's stage writes its own depth.
-    from rendering.gl_programs.neon_lake_basin_program import neon_program
-
-    assert "invariant" not in neon_program("basin", True)[1]
-    assert "invariant" not in files["neon_sky.vert"]
-
-
 def test_the_fine_gather_takes_a_sixteenth_of_the_reach_and_the_wide_one_all_of_it():
     from rendering.native.shockwave_grid_shaders import rays_pack_name, shader_files
     from rendering.quick.scene3d.shafts import SHAFT_TAPS
