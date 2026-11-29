@@ -256,6 +256,41 @@ def test_a_tool_close_drops_every_capture_scene_before_the_host_goes(native_core
         capture.close()
 
 
+def test_a_capture_ended_mid_tile_at_another_ratio_leaves_the_host_at_its_own(native_core, spectrum_frame):
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture, _host_ratio
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    reference_capture = NativeFrameCapture(StudioVisualizerRoute)
+    reference = _capture(reference_capture, spectrum_frame, 1.0)
+    reference_capture.close()
+    # Closed while its 1.5 tile is pending (pre-fix: the host stayed at 1.5 and the next 1.0 crop was wrong).
+    pending = NativeFrameCapture(StudioVisualizerRoute)
+    pending.begin(_snapshot(spectrum_frame, 1.5), CaptureIdentity("spectrum"), (300, 180), dpr=1.5)
+    host = pending._host
+    assert _host_ratio(host, 1.0) == 1.5                                          # control: the tile's ratio was set
+    assert pending.step() is None
+    pending.close()
+    assert _host_ratio(host, 1.0) == 1.0
+    # A frame that raises mid-tile restores it too.
+    failing = NativeFrameCapture(StudioVisualizerRoute)
+    failing.begin(_snapshot(spectrum_frame, 1.5), CaptureIdentity("spectrum"), (300, 180), dpr=1.5)
+
+    def broken(_count=1):
+        raise RuntimeError("frame failed")
+
+    failing._host.frames = broken
+    with pytest.raises(RuntimeError, match="frame failed"):
+        failing.step()
+    del failing._host.frames
+    assert _host_ratio(host, 1.0) == 1.0
+    failing.close()
+    after = NativeFrameCapture(StudioVisualizerRoute)
+    try:
+        assert np.array_equal(_capture(after, spectrum_frame, 1.0), reference)
+    finally:
+        after.close()
+
+
 @pytest.mark.parametrize("mode", ["waveform_ribbon", "extruded_bubble"])
 def test_the_native_studio_preview_publishes_every_ported_modes_frame(native_core, mode):
     # Waveform's frame carries the Studio card's framed view (the route holds a frame without it) and Extruded

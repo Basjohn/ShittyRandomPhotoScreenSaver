@@ -69,6 +69,8 @@ _resident: _Resident | None = None
 _windows: dict[int, Any] = {}
 #: The live captures: their scenes are dropped before any close of the host (never destroyed in a dead window).
 _captures: "weakref.WeakSet[NativeFrameCapture]" = weakref.WeakSet()
+#: The kept host's current device pixel ratio as a capture set it (the host reports none of its own).
+_ratios: dict[int, float] = {}
 
 
 def product_capture_extent() -> tuple[int, int]:
@@ -98,6 +100,7 @@ def _close_host() -> None:
     if held is not None and not held.closed:
         held.frames(1)
     _forget_windows()
+    _ratios.clear()
     bootstrap.close_native_hidden_host()
 
 
@@ -190,6 +193,17 @@ def _canvas_host(width: int, height: int) -> tuple[Any, float]:
     return bootstrap.native_hidden_host(*size[:2], dpr=size[2], timestamps=len(size) > 3), float(size[2])
 
 
+def _host_ratio(host: Any, base: float) -> float:
+    return _ratios.get(id(host), base)
+
+
+def _set_host_ratio(host: Any, ratio: float, base: float) -> None:
+    if host is None or host.closed or _host_ratio(host, base) == ratio:
+        return
+    host.set_device_pixel_ratio(float(ratio))
+    _ratios[id(host)] = float(ratio)
+
+
 # ------------------------------------------------------------------------------------------------ the capture
 
 _CAPTURE_ROUTE: list = []
@@ -217,6 +231,7 @@ class NativeFrameCapture:
         self._route_type = capture_route_type() if route_type is None else route_type
         self._background = tuple(int(c) for c in background)
         self._host: Any = None
+        self._base_ratio = 1.0                   # the ratio the host renders at between captures
         self._window: Any = None
         self._engine: Any = None
         self._root: Any = None
@@ -236,6 +251,7 @@ class NativeFrameCapture:
     def _scene(self, width: int, height: int) -> float:
         """The capture's scene in a host of at least ``width`` x ``height`` device pixels; returns the host's ratio."""
         host, dpr = _canvas_host(width, height)
+        self._base_ratio = float(dpr)
         if host is not self._host or self._root is None:
             self._drop_scene()
             from PySide6.QtCore import QUrl
@@ -268,6 +284,8 @@ class NativeFrameCapture:
         live capture's scene before it closes the host)."""
         import shiboken6
 
+        self._job = None
+        self._restore_ratio()
         route, self._route = self._route, None
         if route is not None:
             route.close()
@@ -281,6 +299,11 @@ class NativeFrameCapture:
             engine.deleteLater()
         self._host = self._window = None
 
+    def _restore_ratio(self) -> None:
+        """The host back at the ratio it renders at between captures (a capture's own is never left behind)."""
+        if _resident is None and self._host is not None:
+            _set_host_ratio(self._host, self._base_ratio, self._base_ratio)
+
     # ------------------------------------------------------------------------------------------- the frames
 
     def begin(self, snapshot: Any, identity: Any, size: tuple[int, int], *, item_rect: tuple | None = None,
@@ -293,8 +316,6 @@ class NativeFrameCapture:
         width, height = int(size[0]), int(size[1])
         host_dpr = self._scene(width, height)
         ratio = host_dpr if _resident is not None or dpr is None else float(dpr)
-        if _resident is None and ratio != host_dpr:
-            self._host.set_device_pixel_ratio(ratio)
         logical = (width / ratio, height / ratio)
         x, y, w, h = item_rect if item_rect is not None else (0.0, 0.0, *logical)
         self._root.setWidth(logical[0])
@@ -303,6 +324,8 @@ class NativeFrameCapture:
         self._content.setY(float(y))
         self._content.setWidth(float(w))
         self._content.setHeight(float(h))
+        if _resident is None:
+            _set_host_ratio(self._host, ratio, self._base_ratio)
         self._root.setVisible(True)
         self._job = (snapshot, identity, width, height, authority, self._route.published, None, 0)
 
@@ -312,33 +335,36 @@ class NativeFrameCapture:
 
     def step(self) -> Any:
         """One hidden frame of the started capture: the frame's top-down RGBA rows once its record drew, else None.
-        Raises when the route fails or the record never draws."""
+        Raises when the route fails or the record never draws; the host's ratio is restored on every way out."""
         job = self._job
         if job is None:
             raise RuntimeError("no capture started")
         snapshot, identity, width, height, authority, published, drawn_at, frames = job
         route = self._route
-        if drawn_at is None:
-            if route.published == published:
-                self._frames.pending = snapshot           # offered until the route publishes it
-                route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
-                           authority=authority)
-            if route.published != published:
-                status = route.trace_composite.content_status() if route.trace_composite is not None else None
-                drawn_at = -1 if status is None else int(status.draws)
-        elif route.trace_composite is not None:
-            status = route.trace_composite.content_status()
-            if status is not None and int(status.draws) > drawn_at:
-                return self._finish(width, height)
-        if route.failed:
+        try:
+            if drawn_at is None:
+                if route.published == published:
+                    self._frames.pending = snapshot       # offered until the route publishes it
+                    route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
+                               authority=authority)
+                if route.published != published:
+                    status = route.trace_composite.content_status() if route.trace_composite is not None else None
+                    drawn_at = -1 if status is None else int(status.draws)
+            elif route.trace_composite is not None:
+                status = route.trace_composite.content_status()
+                if status is not None and int(status.draws) > drawn_at:
+                    return self._finish(width, height)
+            if route.failed:
+                raise RuntimeError(f"the native route failed drawing {identity.mode_id}")
+            frames += 1
+            if frames > CAPTURE_FRAMES:
+                raise RuntimeError(f"{identity.mode_id}: the native record did not draw within {CAPTURE_FRAMES} "
+                                   f"frames")
+            self._job = (snapshot, identity, width, height, authority, published, drawn_at, frames)
+            self._host.frames(1)
+        except BaseException:
             self._end()
-            raise RuntimeError(f"the native route failed drawing {identity.mode_id}")
-        frames += 1
-        if frames > CAPTURE_FRAMES:
-            self._end()
-            raise RuntimeError(f"{identity.mode_id}: the native record did not draw within {CAPTURE_FRAMES} frames")
-        self._job = (snapshot, identity, width, height, authority, published, drawn_at, frames)
-        self._host.frames(1)
+            raise
         return None
 
     def _finish(self, width: int, height: int) -> Any:
@@ -355,8 +381,7 @@ class NativeFrameCapture:
         self._job = None
         if self._root is not None:
             self._root.setVisible(False)                  # a resident scene shows again at its next frame
-        if _resident is None and self._host is not None and not self._host.closed:
-            self._host.set_device_pixel_ratio(1.0)
+        self._restore_ratio()
 
     def capture(self, snapshot: Any, identity: Any, size: tuple[int, int], **kwargs: Any) -> Any:
         """A harness's whole capture (it waits for the core's jobs between frames; never the product's)."""
@@ -375,11 +400,12 @@ class NativeFrameCapture:
                 raise RuntimeError(f"{identity.mode_id}: the capture did not finish within {CAPTURE_SECONDS} s")
 
     def close(self) -> None:
+        """The capture ends: a pending capture's ratio restored and its scene dropped."""
         if self.closed:
             return
         self.closed = True
         _captures.discard(self)
-        self._job = None
+        self._end()
         self._drop_scene()
 
 
