@@ -94,7 +94,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): one (Opus, worktree): the stray start record fix (bootstrap). Next: the frozen GitHub build on Vulkan on Display 1, then the load session (operator's yes).
+- [ ] Live agents (keep current): none. Next: the frozen GitHub build on Vulkan on Display 1 (lead, building), then the load session (operator's yes).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -963,11 +963,6 @@ removed.
   Quality, "Graphics Backend"; Vulkan by default on the operator's call, OpenGL the fallback; pre-row profiles move to
   Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check) now run Vulkan with no flag; pass
   `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins OpenGL where a row names none).
-- [ ] Side defect (29 Nov): a pending Vulkan start record (pid 21164, 19:14:10) in the operator's real state folder
-  made the next starts run on OpenGL once. Not the row-order agent's runs. Lead's diagnosis: ~40 tools and checks call
-  `configure_quick_graphics` with no `start_state_dir`, so with `--vulkan` they read and write the product's records;
-  and a process that ends without Qt's aboutToQuit (PREVIEW `/p`, the invalid `--exit-after` exit, a tool's
-  `sys.exit`) leaves its record pending though nothing crashed. Fix at the bootstrap (agent, worktree).
 - [ ] A frozen GitHub build on Vulkan on Display 1; one load session after the operator's yes, Vulkan against
   OpenGL.
 
