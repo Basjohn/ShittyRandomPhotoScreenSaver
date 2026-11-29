@@ -4,6 +4,7 @@ grabbed nothing fails the run."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -139,12 +140,9 @@ def test_the_live_saver_reads_back_through_d1_runs_render_thread_grab_and_its_wr
 
     driver = stills.StillsDriver([20.0], began=0.0, out_dir=tmp_path)
     driver._live_defaults()
-    try:
-        assert driver._grabber is d1_run._FrameGrab
-        assert isinstance(driver._writer, d1_run._FrameWriter)
-        assert driver._backend is stills.graphics_api_name
-    finally:
-        driver._writer.pool.shutdown(wait=True)
+    assert driver._grabber is d1_run._FrameGrab
+    assert isinstance(driver._writer, d1_run._FrameWriter)
+    assert driver._backend is stills.graphics_api_name
     assert "grabWindow()" not in open(stills.__file__, encoding="utf-8").read()
 
 
@@ -164,6 +162,35 @@ def test_a_time_before_the_reveal_grabs_nothing_and_fails_the_run(tmp_path):
     assert state["events"][-1]["event"] == "not_grabbed"
     assert stills.analyse_stills(state, frames=3)["failures"] == ["the stills at 20s saved 0 of 3"]
     assert stills.analyse_stills(None)["failures"]
+
+
+def test_with_the_live_writer_a_still_is_written_only_at_the_runners_exit(tmp_path):
+    """29 Nov: the stills' encodes on the writer thread during the run (2.7 s a 4K still, eight in a row) took Neon
+    Lake on Vulkan from 84 to 62 fps for the rest of the run. With the live saver's writer a delivered grab is held:
+    no file and ``saved`` false while the run goes on; the exit's ``finish`` writes every still and lists it.
+    Control: on the 29 Nov writer the still files existed within the wait, written on its thread (seen failing)."""
+    import time
+
+    from tools import d1_run
+
+    driver = stills.StillsDriver([20.0], began=0.0, out_dir=tmp_path, frames=2, gap_ms=17, grabber=_Grabber(),
+                                 writer=d1_run._FrameWriter(), backend=lambda: "vulkan")
+    driver._engine_ref = lambda: _engine(_Window())
+    driver._revealed = True
+    scheduled = []
+    driver.fire(20.0, schedule=lambda ms, call: scheduled.append(call))
+    for call in scheduled:
+        call()
+    deadline = time.monotonic() + 0.5
+    while time.monotonic() < deadline and not any(s["saved"] for s in driver.stills):
+        time.sleep(0.01)
+    assert [s["saved"] for s in driver.stills] == [False, False]
+    assert not any(Path(s["path"]).exists() for s in driver.stills)
+    driver.finish()
+    state = json.loads((tmp_path / "stills.json").read_text(encoding="utf-8"))
+    assert [s["saved"] for s in state["stills"]] == [True, True]
+    assert [open(s["path"], encoding="utf-8").read() for s in state["stills"]] == ["1", "2"]
+    assert stills.analyse_stills(state, frames=2)["failures"] == []
 
 
 def test_the_runner_drains_pending_writes_at_exit(tmp_path):
