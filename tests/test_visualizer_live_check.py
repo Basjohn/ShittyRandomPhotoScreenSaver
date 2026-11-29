@@ -383,3 +383,51 @@ def test_live_report_requires_a_measured_swap_in_an_active_steady_window(
     else:
         assert "visualizer_timing_failure" not in summary
         assert summary["steady_visualizer_swap_count"] == (1 if swap_ms is not None else 0)
+
+
+
+_REAL_DISPLAYS_OFF_REASON = None
+
+
+@pytest.fixture(autouse=True)
+def _displays_on(monkeypatch):
+    """Runs here never depend on the machine's real display power (nor hold it on); the tests below call the real check."""
+    global _REAL_DISPLAYS_OFF_REASON
+    from tools import visualizer_live_check as live_check
+
+    _REAL_DISPLAYS_OFF_REASON = _REAL_DISPLAYS_OFF_REASON or live_check.displays_off_reason
+    monkeypatch.setattr(live_check, "displays_off_reason", lambda: None)
+
+
+def _displays_reporting(monkeypatch, state):
+    from core.windows import display_power_notifier
+    from tools import visualizer_live_check as live_check
+
+    held = []
+    monkeypatch.setattr(live_check, "displays_off_reason", _REAL_DISPLAYS_OFF_REASON)
+    monkeypatch.setattr(display_power_notifier, "read_console_display_state", lambda timeout_s=1.0: state)
+    monkeypatch.setattr(live_check.ctypes.windll.kernel32, "SetThreadExecutionState", held.append, raising=False)
+    return held
+
+
+def test_a_run_refuses_while_windows_reports_the_displays_off(monkeypatch, tmp_path):
+    """The saver parks the Visualizer while the displays are off: the run stops before it launches anything (exit 5)."""
+    held = _displays_reporting(monkeypatch, 0)
+    code, out = _run_live_check(monkeypatch, tmp_path, 0, report=lambda *a: pytest.fail("measured with displays off"))
+    assert code == 5 and not out.exists() and held == []
+
+
+def test_control_a_run_with_the_displays_on_holds_them_on_and_measures(monkeypatch, tmp_path):
+    from tools import visualizer_live_check as live_check
+
+    held = _displays_reporting(monkeypatch, 1)
+    reported = []
+    code, out = _run_live_check(monkeypatch, tmp_path, 0, report=lambda *a: reported.append(1) or 0)
+    assert code == 0 and reported == [1]
+    assert held == [live_check.ES_CONTINUOUS | live_check.ES_DISPLAY_REQUIRED]
+
+
+def test_the_console_display_state_is_read_from_windows():
+    from core.windows.display_power_notifier import CONSOLE_DISPLAY_DIMMED, read_console_display_state
+
+    assert read_console_display_state() in (0, 1, CONSOLE_DISPLAY_DIMMED)

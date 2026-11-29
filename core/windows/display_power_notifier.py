@@ -8,8 +8,8 @@ sits on no desktop and does not depend on any display runtime generation, so it 
 long as its process-scoped owner (``core.display_power.DisplayPowerAuthority``).
 
 The notification is delivered on the thread that created the window, through that
-thread's ordinary message pump (Qt's GUI event loop). Nothing here polls, waits or runs a
-timer. Windows exposes no per-monitor equivalent: this is the console (session) display
+thread's ordinary message pump (Qt's GUI event loop). The notifier never polls, waits or runs a
+timer; ``read_console_display_state`` (for tools) pumps one short wait for the state sent at registration. Windows exposes no per-monitor equivalent: this is the console (session) display
 state, which follows the power plan's "turn off the display" and the monitor-power
 broadcast. A monitor switched off at its own button usually disappears from the topology
 instead (handled by the display reconciler through binding loss).
@@ -23,6 +23,7 @@ import ctypes
 import itertools
 import os
 import sys
+import time
 from collections.abc import Callable
 from ctypes import wintypes
 
@@ -219,6 +220,29 @@ class WindowsDisplayPowerNotifier:
         return self._user32.DefWindowProcW(hwnd, message, wparam, lparam)
 
 
+def read_console_display_state(timeout_s: float = 1.0) -> int | None:
+    """The console display state now (``CONSOLE_DISPLAY_*``), or None when Windows sent none within ``timeout_s``.
+
+    Windows sends the current state at registration, so this registers one notifier, pumps its messages until that
+    first state arrives (a few milliseconds) and closes it."""
+    states: list[int] = []
+    notifier = WindowsDisplayPowerNotifier(states.append)
+    if not notifier.start():
+        return None
+    try:
+        user32, message = ctypes.WinDLL("user32"), wintypes.MSG()
+        deadline = time.monotonic() + timeout_s
+        while not states and time.monotonic() < deadline:
+            while user32.PeekMessageW(ctypes.byref(message), wintypes.HWND(notifier.hwnd), 0, 0, 1):
+                user32.TranslateMessage(ctypes.byref(message))
+                user32.DispatchMessageW(ctypes.byref(message))
+            if not states:
+                time.sleep(0.005)
+    finally:
+        notifier.close()
+    return states[-1] if states else None
+
+
 __all__ = [
     "CONSOLE_DISPLAY_DIMMED",
     "CONSOLE_DISPLAY_OFF",
@@ -231,4 +255,5 @@ __all__ = [
     "WindowsDisplayPowerNotifier",
     "display_state_payload",
     "parse_console_display_state",
+    "read_console_display_state",
 ]

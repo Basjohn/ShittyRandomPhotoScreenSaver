@@ -597,7 +597,8 @@ def test_posted_input_the_window_never_received_fails_a_visible_run_and_is_noted
 
 # -- the parent end to end, with the child and the displays faked ------------------------------------------------------
 
-def _main(monkeypatch, tmp_path, argv, *, displays=(D0, D1), outcome=None):
+def _main(monkeypatch, tmp_path, argv, *, displays=(D0, D1), outcome=None, displays_off=None):
+    monkeypatch.setattr(d1_run.live_check, "displays_off_reason", lambda: displays_off)
     monkeypatch.setattr(d1_run, "enumerate_displays", lambda: list(displays))
     monkeypatch.setattr(d1_run, "win32_monitors", lambda: list(MONITORS))
     launched = []
@@ -635,3 +636,8 @@ def test_a_failed_run_still_deletes_the_profile_copy_and_keeps_its_settings(monk
     assert mc["snapshot"]["widgets"]["spotify_visualizer"]["mode"] == "devcurve"
     summary = json.loads((out / "summary.json").read_text())
     assert summary["failures"] and json.loads((out / "plan.json").read_text())["display"]["index"] == 1
+
+
+def test_a_d1_run_refuses_while_windows_reports_the_displays_off(monkeypatch, tmp_path):
+    code, launched = _main(monkeypatch, tmp_path, [], displays_off="Windows reports the displays off")
+    assert code == 2 and launched == []

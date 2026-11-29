@@ -1391,6 +1391,9 @@ def main(argv=None) -> int:
         check_plan(args)
         if args.clip != "none" and not Path(args.clip).is_file():
             raise Refusal(f"recording not found: {args.clip}")
+        reason = live_check.displays_off_reason()
+        if reason:
+            raise Refusal(reason)
         displays = enumerate_displays()
         chosen = check_display_choice(displays, args.display, allow_primary=args.allow_primary)
         monitor = match_monitor(chosen, win32_monitors(), allow_primary=args.allow_primary)
