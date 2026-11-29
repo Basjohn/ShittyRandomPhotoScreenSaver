@@ -2739,9 +2739,9 @@ unproven.
 
 ### 1B.4 Shape instrument for Spectrum and Neon Lake (contract: Visualizer_Studio.md)
 
-- [~] `fft_to_bars` gained two helper calls per tick (`shape_bar_profile`, `lane_sample_positions`). The overhead
-  baseline was re-recorded after 1B.4 merged (`tools/baselines/overhead/2026-11-11_4658981b.json`, with a Spectrum
-  case): the lead confirms the two calls are in it, then deletes this box.
+- [~] `fft_to_bars` has two helper calls per tick (`shape_bar_profile`, `lane_sample_positions`): the lead
+  confirms both are in the overhead baseline `tools/baselines/overhead/2026-11-11_4658981b.json` (Spectrum case),
+  then deletes this box.
 - [ ] Admitted later if wanted (operator's call): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping, double-click reset.
 
@@ -2780,15 +2780,15 @@ Contract: plan 01 M3c (what stays overlay-specific, with its reason); the old ar
   - [ ] Default placement follows Now Playing's artwork side: just **left of the artwork** when artwork is on the left, and just **right of the artwork** when artwork is on the right; orientation changes and Now Playing movement/resize move the authored default together. The rail remains its own adjustable/movable child under the existing Fullscreen Edit child-geometry, containment, guides, Undo, Save/Cancel and profile persistence rules; respect explicit child offsets rather than re-snapping them on every layout change.
   - [ ] Inherit the working Media volume child's tint, opacity/material, border and shadow semantics; verify surface rendering on bright/dark fullscreen Visualizers without demanding continuous Visualizer captures. Keep system OSD priority and separate OSD geometry unchanged. Test both alignment sides, missing app-volume capability, edit round trips, multiple displays/DPR and ordinary Media parity. Detail belongs to plan 01 M3c's existing Now Playing child contract, not a second fullscreen editor or a new native-core workstream.
 
-### 1B.8 Light themes are practically opaque in the saver (M1, M2 and M2b merged; M3 waits behind the native core)
+### 1B.8 Light themes are practically opaque in the saver (M3 waits behind the native core)
 
 **Material track (operator, 11 Nov: proper transparency on light themes, no inset while keeping the material on
 all themes, border materials). One agent, one shader, in this order, each its own reviewed checkpoint.** Contract:
 `Docs/Architecture/Card_Surface_Materials.md` ("M1 dark-ink rule"; it also holds M1, M2, M2b and the 12 Nov
 follow-ups with their evidence folders).
 
-- [ ] Watch: the "three failures in one long run" were not reproduced in any order of that run's 21 files; the
-  long run's other two failures may have been the engine worker gate (red since 438790f7, fixed 4a805fe6).
+- [ ] Watch: the "three failures in one long run" were never reproduced in any order of that run's 21 files;
+  reopen only if they recur.
 
 - [ ] Accents whose corrected text ink collapses toward the card text: Royal Orchard most (#3e4f2c to #97a08d,
   48 % of its colour kept) and Smoke Quartz; Slate Lavender, Tungsten Blues, Lantern Grove and Riviera Dusk keep
@@ -2916,8 +2916,8 @@ follow-ups with their evidence folders).
 
 ### 1B.9 Settings and Studio window corners bleed (continues 1.9)
 
-- [ ] Studio's outer corners to match the visible Settings improvement: UI-1 of `Docs/Future_Work/Studio_Corners_Card_Rim_and_Visualizer_Rotate_2026-11-09.md` (its live checklist;
-  UI-2 landed in 7cbc1d5b). Do it with this section's corner work, as one owner.
+- [ ] Studio's outer corners to match the visible Settings improvement: UI-1 of `Docs/Future_Work/Studio_Corners_Card_Rim_and_Visualizer_Rotate_2026-11-09.md` (its live checklist).
+  Do it with this section's corner work, as one owner.
 
 Measurements, rejected alternatives and the residue no layered window can remove:
 `Docs/Architecture/Settings_Theme_Architecture.md` (native corners).
@@ -2973,9 +2973,8 @@ the lead rejects any still or showcase frame that shows one.
     quiet-to-loud endpoints for each layer. Bind them to the existing settings spec and each
     layer's transport owner. These controls are a separate post-port deliverable from the
     speed-swing investigation.
-- [~] Themed list scrollbars merged 21 Nov (the product drew the platform's bar too); a real Windows 11 hover in
-  1B.14's Settings and Studio box (every Settings tab's scroll area now takes the same owner). The Studio's QML bars
-  are 1B.14's.
+- [~] Themed list scrollbars: a real Windows 11 hover check in 1B.14's Settings and Studio box (every Settings
+  tab's scroll area takes the same owner). The Studio's QML bars are 1B.14's.
 
 ### 1B.12 Fullscreen glyphs relative to the Visualizer's display (contract: plan 01 M3c)
 
@@ -3038,7 +3037,7 @@ Every `[~]` box in this plan that says "D1 run", "Studio run on D1" or "Frozen r
   zoomed crops; camera and child placement round trips; long fullscreen metadata and controls; material
   comparisons on native pixels.
 
-### 1B.16 Tooling (Docs/Reference/Tooling.md, merged 12 Nov)
+### 1B.16 Tooling (Docs/Reference/Tooling.md)
 
 - [ ] Candidates to retire (Tooling.md's table; the operator keeps useful tools, so the lead judges each and deletes
   only what is dead and superseded, recording the reason): high confidence `verify_compile.py` (repo root) and
@@ -3049,7 +3048,7 @@ Every `[~]` box in this plan that says "D1 run", "Studio run on D1" or "Frozen r
   in a comment. `tools/native_sdk_fetch.py` says Vulkan-Headers 1.4.341 is "the release it is built with" for Qt 6.12
   with no source: cite Qt's own build record, or say it is the loader's version on this machine.
 
-### 1B.15 Housekeeping the lead decided (11 Nov; engineering choices, not operator decisions)
+### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
 
 - [ ] Extruded Bubble evidence of 20 Oct: the references now point to
   `.artifacts/evidence/visualizers/extruded_bubble/20261020/` (`RELOCATED` in `tools/artifact_migration.py`),
@@ -3059,8 +3058,8 @@ Every `[~]` box in this plan that says "D1 run", "Studio run on D1" or "Frozen r
 
 ## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
 
-The operator ran the product themselves and reported five defects ("do not rely on me for future runs"). Rule
-for this section and from now on (operator, 11 Nov): the plan holds every task in detail before it is dispatched;
+Rule for this section and from now on (operator, 11 Nov: "do not rely on me for future runs"): the plan holds
+every task in detail before it is dispatched;
 an agent's brief is its plan item, and its report is checked against the boxes, never taken on trust or kept only
 in the lead's memory. Each item below starts with a root-cause box: the cause is established on the real product
 path (an off-screen reproduction or a Display 1 run), with a negative control, before anything is changed.
@@ -3097,9 +3096,8 @@ Contract: plan 01 M3c; evidence `.artifacts/evidence/visualizers/shared/expanded
 
 Contract and evidence: `Docs/Reference/Neon_Lake_Basin.md` "Water Lines".
 
-- [ ] The showcase WebP at Water Lines 0 was lost when its worktree was retired (the retire step copied only evidence;
-  it now copies WebPs too): re-render it with `tools/release_media.py` (Preset 3 at 0 on the heavy recording) and
-  review it.
+- [ ] Re-render the showcase WebP at Water Lines 0 with `tools/release_media.py` (Preset 3 at 0 on the heavy
+  recording) and review it.
 
 ### 1C.10 Neon Lake round 3 (operator, 11 Nov evening; one Opus High agent when a slot is free, in this order)
 
@@ -3117,7 +3115,7 @@ ramps and fades; nothing pins at its ceiling on loud music and nothing mutes mid
   (identical pixels, the pre-1B.5 cost), re-measured alternated in one session; the five unattributed GL calls.
 - [ ] 1B.6's paused Studio preview: a paused seek shows the reaction the fixture has at that time.
 
-**b. Water lines can be hidden: plan 1C.8, as written there.**
+**b. Water lines can be hidden: only 1C.8's box remains.**
 
 **c. Spire glow on hits (operator: "spires should glow an editible colour on hits. Completely optional in the
 Studio. If you want a test colour just pick one of the dominant colours.")**
@@ -3210,20 +3208,20 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
   `tests/test_qtquick_ordinary_widget_host.py::test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers`.
   A third, `tests/test_qtquick_startup_reveal.py::test_startup_reveal_primes_zero_then_completes_at_one_once`,
   failed the same way in the 1D.12 merge run (4,407 tests over 33 minutes). Find the leaked state or ordering they depend on, and make each test own its preconditions.
-  The N5.1 merge run (4,529 tests, 44 minutes, one process) added twelve more of this kind; they pass alone.
+  A one-process run of 4,529 tests (44 minutes) showed twelve more of this kind; they pass alone.
 - [ ] Watch for recurrence of the Oscilloscope reflow clip-smoke red; retain captures and owner-resolved vertical
   geometry before judging the thresholded lit-row oracle. Protected QSG/clip implementation stays unchanged.
 - [ ] Lead, Display 1: confirm R-221 in the product, Fullscreen Hide Borders with pixel shift stepping, and check
   whether the operator's lavender edge colour came from the shift.
-- [ ] Checkpoint audit 1 M1 (15 Nov, 1D.12 C; open, found by the 20 Nov closed-report triage): a display move back to a
+- [ ] Checkpoint audit 1 M1 (1D.12 C): a display move back to a
   display whose Visualizer shell already exists replays the 3D control hint. The transfer reuses the retained root
   (`scene_controller.py` `transfer_visualizer_to`, `_adopt_visualizer_transfer`), and neither the host binding's
   `transfer` nor `_transfer_quick_visualizer_unit` re-projects `controlHintShown`
   (`_configure_quick_visualizer_input_admission` runs at bind and mode edges only). Case: A's hint on D1, move to D2,
   switch to B, hover on D2 (B joins the set), move back: D1's retained root still reads B as not shown and plays it
   again. Fix at the transfer edge (the adopting scene projects the session set); test with two hidden production hosts
-  and the real `transfer_visualizer_to` (the audit's probe printed "display 1 root reused = True controlHintShown =
-  False"; it is no longer on disk), negative control today's code.
+  and the real `transfer_visualizer_to` (the defect reads as "display 1 root reused = True controlHintShown =
+  False"), negative control today's code.
   - [ ] Its L2: `tests/test_visualizer_control_hint_once_per_mode.py::test_display_manager_hands_every_display_the_sessions_one_set`
     compiles `_configure_quick_visualizer_input_admission` out of `display_manager.py` and drives `SimpleNamespace`
     stubs; rebuild it on `tests/_display_manager_doubles.py`, and replace the `_admit()` stand-in for a display move
@@ -3364,7 +3362,7 @@ Contract: `Docs/Architecture/Card_Surface_Materials.md` §3.2.1.
   extra backdrop capture or work per frame beyond the existing conditional draw is permitted. If its measured cost
   is unacceptable, optimise/defer that Visualizer-specific material path, never the already accepted card surfaces.
   Material children/Context Menu keep their independent border semantics.
-- [ ] **One-time cumulative material/UI/Steam audit (19 Nov):** use `Docs/Temporary_Material_Surface_Audit_2026-11-19.md` to audit the full handoff, run its focused and Qt/performance tests, fix confirmed issues in their existing owners, record outcomes, then delete the temporary document and remove this checklist line. Do not advance native-core scope for the audit.
+- [ ] **One-time cumulative material/UI/Steam audit (19 Nov):** (its document is no longer on disk: confirm whether the audit ran before doing it again) use `Docs/Temporary_Material_Surface_Audit_2026-11-19.md` to audit the full handoff, run its focused and Qt/performance tests, fix confirmed issues in their existing owners, record outcomes, then delete the temporary document and remove this checklist line. Do not advance native-core scope for the audit.
 - [ ] Preserve older themes and settings via neutral defaults.
 - [ ] **Shader bake and binary admission (BLOCKING):** use the project's pinned `PySide6` toolchain to regenerate
   `surface_material.frag.qsb` from its changed GLSL source for the full shipped QRhi target matrix, and run
@@ -3411,25 +3409,24 @@ One line each; the detail and evidence live in the section named. Nothing here h
 is an operator look: looks, listens and feels are the lead's proofs (1B.14), and what has no simple test is a
 Watchlist entry (operator, 11 Nov).
 
-- [~] **Framed aperture on the saver card (8 Nov, decision):** the writer is fixed (R-181: the Visualizer's uniform-scale
-  minimum is absolute, and settings load lifts stored cards to it). That alone does not restore the saver card's 45°
-  look: the repaired 592x592 card holds a 1480x1480 world (0.4 px per world unit, aperture 5.29), still at the 90° x
+- [~] **Framed aperture on the saver card (8 Nov, decision):** with R-181's absolute uniform-scale minimum, the saver
+  card still lacks its 45° look: the 592x592 card holds a 1480x1480 world (0.4 px per world unit, aperture 5.29), still at the 90° x
   90° cap and visually the same as before (`.artifacts/evidence/architecture/framed_camera/20261108_scale_repair/`).
   45° on that card needs about 2.11 px per world unit (a 280-unit world). Decide: bound the framed aperture (or the
   vertical view) as well, or leave it to Edit (Restore Size, wheel up, side drag back to the wanted width).
 - [~] **§1 8b P2:** decide whether to size the frame-age gain with a matched-GPU repeat game60 pair; gates 3/4 and their
-  measurement limits are in the design record. The Windows default and H1/H2 repairs are already integrated.
+  measurement limits are in the design record.
 - [~] **Decision, Waveform Preset 4 (the reference):** sign off the fixed-scale v7 trade-offs against main and the
   "floor first" lift (`TROUGH_LIFT_MAX` 1.5 -> 3: Preset 4's ribbon rides about .7 higher at p90 and stops dipping
   into the floor, operator: "rather it goes a bit higher when it has to than clips"), or ask for the tag's exact
-  Preset 4 dynamics (numbers at 7.1, "Fixed-scale rework v7"; the lead accepted them on 6 Nov).
+  Preset 4 dynamics (numbers at 7.1, "Fixed-scale rework v7").
 - [~] **Decision, Waveform on a small 640x560 card:** Presets 5 and 6 cannot fit it either way: crests now graze the top
   on 14-47% of frames, against floor contact before (an authoring choice; no reaction was shrunk). Sign off, or ask
   for taller-body authoring.
 - [~] **Decision, expanded card's hover Edit lane (plan 01 M3c):** the lane (Restore Widget Size, the transfer arrows)
-  stays withdrawn on the display-wide card outside Edit since M2, because each edits the ordinary card's layout,
-  which that view does not draw (since 1D.7 its Rotate glyph turns the expanded card outside Edit and saves at
-  once). Return it, and what should each do while expanded?
+  stays withdrawn on the display-wide card outside Edit, because each edits the ordinary card's layout, which
+  that view does not draw (its Rotate glyph turns the expanded card outside Edit and saves at once). Return it,
+  and what should each do while expanded?
 - [~] **Decision, overlays on pause:** a pause does nothing to them (by the spec, not built): Now Playing is event-only
   and has already faded after its window; with Always Show it stays up by definition. Add a fade-out on pause?
 - [~] **Decision, Audio Analysis group in the Spline Curve and Oscilloscope Studios (section 9):** keep it or hide it?
