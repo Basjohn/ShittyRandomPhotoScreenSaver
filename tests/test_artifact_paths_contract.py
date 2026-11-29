@@ -67,6 +67,8 @@ PNG_NOT_EVIDENCE = {
     "tools/srpss_border_core.py": "Border Studio: the operator's own image re-encoded with the SRPSS border as release "
                                   "media, in a folder the operator picks (not evidence)",
     "tools/srpss_border_studio.py": "Border Studio GUI over srpss_border_core (still format choice and file filters)",
+    "tools/live_check_stills.py": "the live check's --stills: PNGs inside the live check's own run folder "
+                                  "(artifact_paths.evidence_dir), written in place so a failed run keeps its stills",
 }
 
 # logs/<name> path parts tools may name: the app's own logs and the operator's recordings (both inputs).

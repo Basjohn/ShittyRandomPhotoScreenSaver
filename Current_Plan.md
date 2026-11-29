@@ -70,6 +70,25 @@ The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its 
    activation's stall (Waveform held the render thread 3.9 s, the 23:40 box under N5.2h): the fade is the symptom side,
    the gradual warm-up the cause side, and one route change serves both. All five 3D modes are native by then, so one
    proof covers them.
+   - [ ] Step 6's map (Sonnet scout, 29 Nov; read-only, references to check, not a design):
+     - Build: `ModeContent::build` (`native/core/src/mode_content.cpp` ~7313-7790) makes a program's every pipeline (clear,
+       per-target clear, resolve, passes, compute, geometry via `buildGeometryPass` ~6656, `m_post.build`) in one call on
+       the render thread from `ensure` (~6103) at the first record; `releasePipelines` (~5253) on any change of QRhi,
+       render pass, program generation, layout, scissor, schema or meshes/textures. State per pipeline: target samples,
+       blend lists, topology, cull/depth, front-face pair. Python variants multiply them (`shockwave_grid_program.py:45`,
+       `extruded_spectrum_program.py:42`, `native_route.py` waveform/EB/sphere variants). Post stages in `post_stages.cpp`
+       ~1181-1315. Transitions: `backdrop.cpp` per effect key; idle warm-up `DisplayManager._admit_idle_warm_step`.
+     - Caches: Qt's `qqpc_vulkan` file is set per window (`host_adapter.cpp:332`); the core's own file is empty (the job
+       QRhi builds no pipeline, no raw `VkPipelineCache`); no hit counter exists, so whether the file hits is unproved.
+     - Gap: no Vulkan warm unit (build is all-or-nothing: Waveform's 3.9 s); scene-target `allocateStep` is stepped but
+       unscheduled (`mode_content.cpp:7988`); no drawn-frame edge from a mode to the route (`NativeMode.on_textures_ready`,
+       ABI 43, serves transitions only), so `native_route.bind` (~879-920) starts the card's content fade at the swap.
+       Waveform's floor PNG and slope decode (`waveform_resources`, `native_route.py:495`) is pure data on the GUI edge.
+     - Rules: Performance_Optimization_Contract ~150-175 (only the active mode and the one admitted replacement, behind
+       its hidden reveal, may prepare; inactive modes hold nothing after retirement): so warm-up covers the active and
+       the incoming mode's combinations, never every mode ahead. Spec.md ~1186 (the idle warm-up's one accepted timer:
+       `ThreadManager.single_shot`, NoStage jobs, no repaint-for-warmup); Agent_Worktree_Rules (no new timers or polling,
+       fades, retarget before rebuild, nothing per frame at rest); the core rule (cadence, pacer, swap interval untouched).
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
    the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
 8. **The optimisations (now, with step 6)**: the Vulkan path's CPU cost (the Performance box), Bubble GPU step 3, the general
@@ -104,20 +123,45 @@ backlog section its own internal order holds.
 `findings.json`).** Vulkan, Display 1 (60 Hz), the expanded card at 3840x2160, GPU ms a frame (median): Neon Lake
 6.73, Extruded Bubble 6.69, Bubble 5.23, Waveform 3.93, Spline Curve 1.40, Oscilloscope 0.66, Spectrum 0.26, Sphere
 0.14, Extruded Spectrum 0.08; the canonical card costs 3.5-4.5x less for the heavy four. The hole is architectural,
-not one mode's (operator, 29 Nov: "a huge architectural hole/leak in our performance"): every frame is drawn at 90 a
-second on a 60 Hz display (the Visualizer wakes its item on each 90 Hz publication and nothing paces it to the
-display: `rendering/quick/frame_pacer.py` paces transitions only; presentation is uncapped), transitions draw at
-130-153, and each heavy mode draws its whole scene at full 4K, Neon Lake into a 4x-multisampled target with three
-colour outputs. The idle background is free; the scene around a running Visualizer costs 0.7-1.0 ms a frame. Task
+not one mode's (operator, 29 Nov: "a huge architectural hole/leak in our performance"): each heavy mode draws its
+whole scene at full 4K at a cost a 4090 should not need, Neon Lake into a 4x-multisampled target with three colour
+outputs. **Off limits (core rule; operator, 29 Nov: "do not fuck with refresh rate or visualizer cadence"; Spec.md
+"Do not improve counters by reducing authored cadence"; `Performance_Optimization_Contract.md` "Quick presentation
+authority"):** the Visualizer's 90 Hz logical cadence, its publication and wake, the swap interval, vsync and the
+Quick pacer. The cost is cut per frame, never by drawing fewer frames. The idle background is free; the scene around a running Visualizer costs 0.7-1.0 ms a frame. Task
 Manager reads utilisation at the current clock (light modes run at 400-800 MHz, so Spectrum's 0.26 ms shows 9-20 %):
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
 runs. Order by reward:
-- [ ] 8.1 Draw and present at each display's refresh (every mode and transition; a third of the GPU on 60 Hz):
-  coalesce the Visualizer's wake to its window's refresh interval (the latest revision wins; the logical clock stays
-  90 Hz, so digests and reactivity are untouched), and find why transitions pass the QML `FrameAnimation`'s refresh
-  cap. Per display, never global vsync (`bootstrap.py`: swapInterval=1 lost headroom on mixed-refresh setups).
+- [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
+  Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
+  Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
+  (median ~26 %), dwm.exe 0.2-1.3 % (not composited), the GPU at ~750 MHz and 50-57 W against 36 W idle. About
+  2.9 ms busy a frame at that clock, of which Devcurve's own passes are ~1.4 ms: half is outside the mode, and the
+  mode's half is itself far too much for a curve. Find and rank what every frame pays outside the mode's passes (the
+  native surface and its composite, the Quick scene's whole-window render, card materials, widgets, the background
+  presenter, the swapchain format, extra copies or resolves) and fix it at its owner.
+  - [x] Attribution round 1 (agent a5574405d4ba1c409, a1043ed08; evidence in its worktree
+    `performance/gpu_attribution/20261129_devcurve_4k`): the same frame is 2.76 ms busy (24.8 %) at the governor's
+    802/810 MHz P5 point and 1.17 ms (10.5 %) at P0. Split at P5: Devcurve's surface 1.43 ms, Qt Quick's own drawing
+    0.90 ms (the whole 4K window every Visualizer frame; viz off draws ~2 frames/s), 0.43 ms outside the timed command
+    buffer (0.55 ms at P0: it does not scale with clock). Toggling widgets, card material, shadows, dimming changed
+    nothing beyond noise; bare expanded is still ~1.9 ms at 405 MHz memory: full-screen 4K layers (wallpaper composite,
+    the card fill `#4c232323`, the mode's 4K RGBA8 surface cleared, written and composited) at low memory clock.
+    The stored 15 Nov Python GL baseline read 22 % at 630 MHz for Devcurve, so the governor inflates both; the cost
+    is still ours: at a light load the governor stays low and every full-screen byte counts.
+  - [ ] Round 2 (same agent; 8.6 folded in, same mechanism): (a) attribute the time outside the timed command buffer
+    (present path, waits, other passes: ETW/GPU trace with Windows' own tools); (b) every full-screen 4K layer that
+    is static or hidden between Visualizer frames: skip what the mode's output covers opaquely (exact), fold static
+    layers, drop clears a pass fully overwrites (exact); (c) the mode straight into Qt's render pass instead of
+    through the 4K RGBA8 surface (a rounding change that removes an 8-bit quantisation, the Vulkan uplift rule:
+    stills and a diff map to the operator at merge); (d) Devcurve's per-pixel work cut exactly (hoisting, provable
+    zero contributions per pixel); a 2x2 lobe skip is lossy and waits for 8.9. No mode is "too complex" for a 4090:
+    every figure is our code's.
+- [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
+  not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
+  2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
 - [ ] 8.2 Bubble's one pass, 5.22 ms expanded (99.6 % of the mode, the least expected): root-cause its per-pixel
   cost (work per pixel against the bubble count, coverage, overdraw), then an exact fix.
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and
@@ -136,7 +180,7 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] Live agents (keep current): the wide test run (Sonnet, chunked); the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree; the NF residuals' first box); 8.1 refresh pacing (Opus Medium, worktree); 8.2 Bubble's pass (Opus Medium, worktree). Next: 8.3 Neon Lake at the next free slot, then step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines).
+- [ ] Live agents (keep current): the Python Visualizer renderers' deletion with OpenGL on the native route (Opus Medium, worktree agent-a9e52598daea92758; the NF residuals' first box); 8.0 the broad per-frame fault (Opus Medium, worktree agent-a5574405d4ba1c409; ablation series on Devcurve expanded 4K against an interleaved control under the operator's rising load; its 8.2 Bubble findings parked in its journal); 8.3 Neon Lake's scene run with 2x against 4x for 8.10 (Opus Medium, worktree agent-a3c51ee8fc6467a08); step 6 scout (Sonnet, read-only: where pipelines are built, the swap fade's route, the warm-up gap). Next Opus slot: step 6 (the 3D swap fade and N3.6's pre-built, gradually warmed pipelines) from the scout's map. The wide test run finished 29 Nov (17,234 passed; its six failures fixed in 22528d37f and cf15d7b31). The frozen build was stopped by the operator (not needed at this stage).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and

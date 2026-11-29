@@ -101,6 +101,6 @@ def test_input_and_settings_crash_contracts_are_explicit_and_mode_scoped():
     # Flight and the saved Camera Position follow the mode's declared framed camera (shared standard).
     assert 'physical = bool(admitted and mode and spec_for_mode(mode) is not None)' in manager
     assert 'set_framed_flight_enabled(physical)' in manager
-    assert "config[position_key] = list(getattr(owner.controller.presentation_state, '_' + position_key))" in manager
+    assert "saved_view[position_key] = list(getattr(owner.controller.presentation_state, '_' + position_key))" in manager
     from core.settings.framed_camera import spec_for_mode
     assert spec_for_mode('extruded_bubble').key('camera_position') == 'extruded_bubble_camera_position'
