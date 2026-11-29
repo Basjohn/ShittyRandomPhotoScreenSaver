@@ -23,16 +23,19 @@ SECONDS = 5.5
 #: Waveform Ribbon's declaration leaves at least 31 delivered settings unclassified and 63 of a half's 168 frames undrawn
 #: (Current_Plan, "Milestone reds of 29 Nov", side defect). Every other declared mode is parametrized from ``MODES``.
 UNPROVEN_HERE = frozenset({"waveform_ribbon"})
+#: A mode whose passes split across the rig's two Settings variants runs both (Neon Lake: the sky, sun and rays in
+#: ``a``; the marks in ``b``); its declared passes are judged over their union.
+VARIANTS = {"shockwave_grid": ("a", "b")}
 AT = 100
 
 needs_module = pytest.mark.skipif(
     not BUILT, reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd")
 
 
-def _run(mode: str, controls=()):
+def _run(mode: str, controls=(), variant: str = "a"):
     from tools.visualizer_replay import native_record_identity as layer_l
 
-    return layer_l.run(mode, seconds=SECONDS, module_dir=MODULE_DIR, controls=tuple(controls))
+    return layer_l.run(mode, seconds=SECONDS, module_dir=MODULE_DIR, controls=tuple(controls), variant=variant)
 
 
 def test_every_native_mode_is_declared():
@@ -55,25 +58,29 @@ def _pass_names(declaration) -> set:
 @needs_module
 @pytest.mark.parametrize("mode", sorted(set(MODES) - UNPROVEN_HERE))
 def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode):
-    report = _run(mode)
-    halves = report["halves"]
-    for name in ("first", "second"):
-        assert halves[name]["expected"] > 0
-        assert halves[name]["judged"] == halves[name]["expected"]
-        assert halves[name]["compared"] == halves[name]["expected"]
-    assert report["identical"], report["mismatches"][:3]
-    # Not vacuous: every level compared every drawn frame, every declared pass and stream was compared.
-    coverage = report["coverage"]
-    compared = halves["first"]["compared"] + halves["second"]["compared"] + halves["switch"]["compared"]
-    assert coverage["record_frames"] == coverage["settings_frames"] == compared
-    assert coverage["settings_names"]
-    assert coverage["settings_skipped"] == []           # every delivered setting compared (audit 9 L4)
+    passes, streams = set(), set()
+    for variant in VARIANTS.get(mode, ("a",)):
+        report = _run(mode, variant=variant)
+        halves = report["halves"]
+        for name in ("first", "second"):
+            assert halves[name]["expected"] > 0
+            assert halves[name]["judged"] == halves[name]["expected"]
+            assert halves[name]["compared"] == halves[name]["expected"]
+        assert report["identical"], (variant, report["mismatches"][:3])
+        # Not vacuous: every level compared every drawn frame, every declared pass and stream was compared.
+        coverage = report["coverage"]
+        compared = halves["first"]["compared"] + halves["second"]["compared"] + halves["switch"]["compared"]
+        assert coverage["record_frames"] == coverage["settings_frames"] == compared
+        assert coverage["settings_names"]
+        assert coverage["settings_skipped"] == []           # every delivered setting compared (audit 9 L4)
+        assert all(count > 0 for count in coverage["stream_bytes"].values())
+        passes |= set(coverage["pass_frames"])
+        streams |= set(coverage["stream_frames"])
     from tools.visualizer_replay.native_record_identity import MODES
 
     declared = MODES[mode]
-    assert set(coverage["pass_frames"]) == _pass_names(declared)
-    assert set(coverage["stream_frames"]) == set(declared.streams)
-    assert all(count > 0 for count in coverage["stream_bytes"].values())
+    assert passes == _pass_names(declared)
+    assert streams == set(declared.streams)
 
 
 @needs_module
@@ -93,7 +100,7 @@ def test_a_run_of_the_widened_set_is_judged_under_its_own_settings(qt_app):
 
 
 @needs_module
-@pytest.mark.parametrize("mode", ["bubble", "oscilloscope", "extruded_bubble"])
+@pytest.mark.parametrize("mode", ["bubble", "oscilloscope", "extruded_bubble", "shockwave_grid"])
 @pytest.mark.parametrize("kind,level", [("setting", "settings"), ("block", "block")])
 def test_a_perturbed_setting_and_a_perturbed_block_member_are_caught_at_their_input(qt_app, mode, kind, level):
     # Audit 9 L4: the settings and block levels are standing controls, as the record level's are.
@@ -137,12 +144,14 @@ def test_the_oscilloscope_catches_a_one_ulp_record_change_and_a_dropped_frame_at
 
 
 @needs_module
+@pytest.mark.parametrize("mode", ["extruded_bubble", "shockwave_grid"])
 @pytest.mark.parametrize("kind", ["ulp", "drop"])
-def test_extruded_bubble_catches_a_one_ulp_record_change_and_a_dropped_frame_at_their_input(qt_app, kind):
-    # Extruded Bubble's record changes every frame (its clock), so a dropped frame shows at the record level too.
+def test_extruded_bubble_catches_a_one_ulp_record_change_and_a_dropped_frame_at_their_input(qt_app, mode, kind):
+    # Extruded Bubble's and Neon Lake's records change every frame (their clocks), so a dropped frame shows at the
+    # record level too.
     from tools.visualizer_replay.native_record_identity import MODES
 
-    report = _run("extruded_bubble", controls=[(kind, AT)])
+    report = _run(mode, controls=[(kind, AT)])
     applied = report["controls_applied"][kind]
     assert applied >= AT
     assert not report["identical"]
@@ -150,7 +159,7 @@ def test_extruded_bubble_catches_a_one_ulp_record_change_and_a_dropped_frame_at_
     first = report["mismatches"][0]["first"]
     assert first["level"] == "record" and first["native"] != first["python"]
     if kind == "ulp":
-        assert first["field"] == MODES["extruded_bubble"].ulp_field
+        assert first["field"] == MODES[mode].ulp_field
 
 
 # ------------------------------------------------------------------- the cached Python reference (run(cache=...))

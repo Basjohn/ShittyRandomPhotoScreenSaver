@@ -339,3 +339,43 @@ def test_control_a_field_read_nowhere_and_not_declared_unread_is_refused(qt_app)
         return {**program, "unread": [name for name in program["unread"] if name != "reflections"]}, values
     with pytest.raises(ValueError, match="reflections"):
         _admit("minimal", undeclared)
+
+
+# ------------------------------------------------------------------------------- layer L's pass skips (ModePass.when)
+
+def _judged_passes(shaft_on: int) -> dict:
+    """Layer L's view of the built core's blocks for the "everything" scene, its record's shaft flag set to
+    ``shaft_on``: pass name -> drawn (``Comparator.native_blocks``, which honours each pass's ``when``)."""
+    import struct
+
+    from core.visualizer_engine import shockwave_grid_native_schema as schema
+    from rendering.native import shockwave_grid_program as program_module
+    from rendering.native.shockwave_grid_values import settings
+    from rendering.quick.visualizer.native_route import _ModeContent
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    core = _core()
+    snapshot = _snapshot("everything")
+    card = _card(snapshot.presentation)
+    values = settings(snapshot, card)
+    record = bytearray(schema.SCHEMA.encode_drawn(snapshot))
+    field = schema.SCHEMA.layout.field("shaft_on")
+    struct.pack_into("<I", record, field.offset, shaft_on)
+    with layer_l._neon_registered():
+        comparator = layer_l.Comparator(layer_l.MODES["shockwave_grid"], core)
+        blocks, _sources = comparator.native_blocks(
+            bytes(record), values, _ModeContent.shown_card(None, card, snapshot),
+            program_module.target_sizes(snapshot, values), program_module.variant_of(snapshot))
+    return {name: block is not None for name, block in blocks.items()}
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
+def test_layer_l_skips_the_passes_a_record_flag_turns_off(qt_app):
+    shafts = {"sky_shaft_source", "rays_down", "rays_wide", "rays_fine"}
+    off = _judged_passes(0)
+    assert shafts <= set(off) and not any(off[name] for name in shafts)
+    assert [name for name, drawn in off.items() if name not in shafts and not drawn] == []
+    # Control: the same record with the flag on draws them.
+    on = _judged_passes(1)
+    assert all(on.values()), on
