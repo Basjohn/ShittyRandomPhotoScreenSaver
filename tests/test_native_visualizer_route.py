@@ -913,3 +913,83 @@ def test_control_an_item_without_a_route_takes_qts_sync(qt_app, monkeypatch):
     item._identity = _identity("spectrum")
     item.update()
     assert qt_updates == [item] and bool(item.flags() & QQuickItem.Flag.ItemHasContents)
+
+
+# ----------------------------------------------- a cleared source releases the held history (Sphere audit F2)
+
+class _HeldItem:
+    """The native item's resource calls, recorded (the texture names sent)."""
+
+    def __init__(self) -> None:
+        self.textures: list = []
+
+    def mesh(self, *_args, **_kwargs):
+        pass
+
+    def texture(self, name, *_args, **_kwargs):
+        self.textures.append(name)
+
+    def on_textures_lost(self, callback):
+        self.lost = callback
+
+
+_MIRRORS = {"sphere": ("sphere_mirror", "sphere_u_mirror", "core.visualizer_engine.sphere_native_schema"),
+            "extruded_spectrum": ("extruded_spectrum_face_mirror", "bars_u_mirror",
+                                  "core.visualizer_engine.extruded_spectrum_native_schema")}
+
+
+def _held_content(mode):
+    from rendering.quick.visualizer import native_route
+
+    content = native_route._ModeContent.__new__(native_route._ModeContent)
+    content.item = _HeldItem()
+    content._resources, content._pending, content._program_mode, content._held = None, None, mode, None
+    content._bound = False
+    route = native_route.NativeVisualizerRoute(None, SimpleNamespace())
+    route._contents = {"mode": content}
+    return route, content
+
+
+def _mirror_after(content, mode, at, wallpaper):
+    import importlib
+
+    from tests.test_qtquick_extruded_spectrum import _snapshot
+
+    switch, field, schema_module = _MIRRORS[mode]
+    snapshot = _snapshot(mode=mode, at=at, backdrop=wallpaper, **{switch: 1.0})
+    content.resources(snapshot)
+    payload, _schema_id = content.encode(snapshot)
+    return importlib.import_module(schema_module).decode(payload)[field]
+
+
+def _settled_history(mode):
+    from tests.test_qtquick_extruded_spectrum import _wallpaper
+
+    route, content = _held_content(mode)
+    wallpaper = _wallpaper("first", (255, 128, 0))
+    for at in (0.5, 1.5, 3.0):
+        settled = _mirror_after(content, mode, at, wallpaper)
+    assert settled == 1.0                                       # the wallpaper's reflection faded in and settled
+    content.item.textures.clear()
+    return route, content, wallpaper
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_a_display_move_away_and_back_restarts_the_wallpaper_history(mode):
+    # The Python renderer releases every resource at clear_render_source (a display move away clears the source): a
+    # return fades the reflection in again and sends the textures again.
+    route, content, wallpaper = _settled_history(mode)
+    assert route.sync(bridge=None, identity=None, presentation=None, authority=False) is False
+    assert _mirror_after(content, mode, 3.5, wallpaper) == 0.0
+    assert content.item.textures                                # the textures sent again
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_control_a_same_mode_reactivation_keeps_the_wallpaper_history(mode):
+    # A same-mode re-activation binds through unbind (bind -> unbind): Python keeps the history there.
+    route, content, wallpaper = _settled_history(mode)
+    content.unbind()
+    content.bind(mode, "mapping", {})
+    content._pending = None                                     # bound with its first settings
+    assert _mirror_after(content, mode, 3.5, wallpaper) == 1.0
+    assert not content.item.textures

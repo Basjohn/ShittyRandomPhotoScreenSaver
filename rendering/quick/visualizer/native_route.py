@@ -989,6 +989,13 @@ class NativeVisualizerRoute:
         if identity is None:
             self._failure = None
             self._guarded(self.unbind)
+            # The Visualizer's source is cleared (a display move away): the Python renderer releases every resource at
+            # clear_render_source, so a return starts its held history (Mirror Faces', Mirror Cubes') from nothing and
+            # sends its textures again. Never at unbind: a same-mode re-activation binds through it and keeps them.
+            for content in self._contents.values():
+                forget = getattr(content, "forget_history", None)
+                if forget is not None:
+                    forget()
             return False
         if presentation is None:
             # The owner hides the Visualizer (and fades it back in itself): no composite fade on its return (L5).
@@ -1424,6 +1431,10 @@ class _SentResources:
         return getattr(self.item, name)
 
 
+#: A forgotten resources key (``_ModeContent.forget_history``): equal to no key a resources function returns.
+_FORGOTTEN_KEY = object()
+
+
 class _ModeContent:
     """The generic modes' native item (D12, ``rendering.native.mode.NativeMode``), retargeted between them by its
     program. Its program is the mode's own fragment pack, one pass blended as the Python render host blends (straight
@@ -1580,6 +1591,15 @@ class _ModeContent:
         if self._held is None or self._held[0] != mode_id:
             self._held = (mode_id, factory())
         return self._held[1]
+
+    def forget_history(self) -> None:
+        """The held state goes and the resources' key is forgotten, so the mode drawn next sends them again from a
+        fresh history (the route's cleared source). The names sent stay known, so a later mode change still removes
+        them (``_release_resources``)."""
+        self._held = None
+        held = self._resources
+        if held is not None:
+            self._resources = (held[0], _FORGOTTEN_KEY, held[2], held[3], held[4])
 
     def _textures_lost(self, _names: list[str]) -> None:
         if self._resources is not None:
