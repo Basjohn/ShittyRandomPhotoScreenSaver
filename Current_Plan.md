@@ -73,7 +73,7 @@ Continue the native sequence below with the repaired timing receipts. The report
 
 **Resume here**
 - [ ] Live agents and where their work is (keep current). 27 Nov:
-  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` takes the isolation, P, T and C as ruled in its box (the old worktree is kept, since its branch is pushed and inside the successor's, and is retired with the successor's at merge). ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` fixed the face colour (`98f0e6d8c`, idle); coverage, P and route wait for Neon's branch on main. N3.6 pipeline-cache defect: Opus Medium `af6b596a17f014631` (own worktree, the Codex-ready brief's bounds, diagnosis first, stops at ready for build). The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
+  - **Now running (28 Nov, night):** lead: N5.2h milestone suite done 29 Nov (11 red, boxed); Opus High `a0af04038c3732724` (stored reactivity baselines, Bubble and EB); N5.5's two C++ boxes written by Opus High `a9150dbf1c0f65b35` (ABI 48, built from `69baa2d5`); build checks passed and merged 29 Nov (successor `af9231b51ffc33573`, ABI 48 module on main); both worktrees retired. The port: Opus High `a54565d8eadfb08d4` (own worktree; N5.5 "The port"; stops before L until the L cache merges). Milestone reds merged 29 Nov (Sonnet `a76e19dde776f258c`; none a product defect). Opus Medium `ab056c93f0db6b64f`: the 23:40 run's fixes merged 29 Nov, retired. Stored reactivity baselines merged 29 Nov (`15ed033f4`). The process-doc sweep's in-place fixes were merged (`028d340ab`) and its worktree retired; the lead ruled on its 13 findings. L cache merged 29 Nov (`ebeb3563e`, with the harness's scene-fade fold), `a0af04038c3732724` retired. Spline Curve switch-in fix merged 29 Nov (capture holds until the runtime's first step; Bubble checked, not exposed), Sonnet `ad08266fadd30f6d9` retired. N5.3's C++ merged 29 Nov at ABI 49 (audit 12 safe; its test gap fixed before merge), `a3ca883c3d39678b9` retired. Parked at the usage limit 29 Nov (WIP commits `ed7a43954` and `d8a93eac9`, pushed), resumed with their context after the reset. Live now: N5.5's L passed (six IDENTICAL), and Opus High `a54565d8eadfb08d4` stopped at 224k; Opus Medium successor `aeff822a95ce71f84` (coverage IDENTICAL, Route, the 32 derivatives, the P findings; stopped at 239k), then Opus Medium `a7ec8863395ed1796` takes the isolation, P, T and C as ruled in its box (the old worktree is kept, since its branch is pushed and inside the successor's, and is retired with the successor's at merge). ABI 49 module on main (GitHub build of `a89f1f84f`). N5.3's port: Extruded Spectrum, Opus High `a42bbc7de890cc204` (L 12 of 12 IDENTICAL, the wallpaper change, overflow; stopped at 213k), then Opus Medium `ac23b2de74b2525b2` fixed the face colour (`98f0e6d8c`, idle); coverage, P and route wait for Neon's branch on main. N3.6 pipeline-cache defect merged 29 Nov (`4de1f1e45`, R-268), `af6b596a17f014631` retired. The sweep rulings were merged 29 Nov (`5b9620399`, Sonnet `a80f22ed020cf6823`, retired), and Primitives.md's statuses were reconciled with the playbook. Neon Lake pre-port merged `bc11fe55d`.
     Earlier: N5.6 merged `464a55485`; the switch merged `4cef6c095` (merged tip
     `c2fb55f6` built on GitHub, module on main, 624 focused tests pass). All N5.6 and switch worktrees retired.
     Done today: afdd4 (P), a100d (L), a753c (fix 7). Entries below are history until the merges.
@@ -1029,35 +1029,12 @@ service) is built in N2b, where its first job (a photo's upload) is needed.
     vendor, device, cache UUID). A mismatch is a silent recompile. It is loaded at creation and saved at orderly
     shutdown, written to a temporary file and renamed, so two windows or processes never leave a torn file. The last
     writer wins, as with Qt's.
-  - [ ] Defect (lead, 22 Nov, operator asked "No Vulkan pipeline cache?"): Qt Quick's Vulkan cache file is never
-    written for SRPSS (`%LOCALAPPDATA%/ShittyRandomPhotoScreenSaver/SRPSS/cache/qtpipelinecache-*/` holds `qqpc_opengl`
-    and the core's job-thread `srpss_core_vulkan`, no `qqpc_vulkan`), so every pipeline the core builds on Qt's QRhi
-    (nearly all mode and transition pipelines) compiles from scratch on each Vulkan launch, a likely share of first-use
-    stalls. Find why (Qt's automatic cache off for an adopted device, `QQuickGraphicsConfiguration` settings, or the
-    exit path skipping `finalizePipelineCache`) and fix at the owner: either Qt's file is written, or the core's file
-    also carries Qt's QRhi's `pipelineCacheData()` (load at creation, save at orderly shutdown, same header check).
-    Proof: a second Vulkan launch's pipeline creation times (first frame of each mode and transition) against the
-    first, file present and absent; a control with the file deleted.
-    - **Codex-ready brief (operator, 29 Nov).** This is an optional way to get it done, not a gate. Whoever reaches the
-      box first does it, the lead's own agents included. To hand it to Codex, point it at this box and at
-      `Docs/Guardrails/Agent_Worktree_Rules.md`. The bounds:
-      - Work on its own branch from main.
-      - Touch only `native/core/src/vulkan_context.cpp`/`.h`, `host_adapter.cpp`/`.h`, `pipeline_cache.cpp`/`.h`,
-        `job_service.cpp` (only the cache save at stop), and the Python shutdown path that ends the Quick window,
-        plus their tests.
-      - Change no module exports, so no ABI bump. If a new export turns out to be needed, stop and report.
-      - First, diagnose from Qt 6.12's source and the core, with no GPU run. Find which of these is the cause: Qt's
-        automatic cache is off for an adopted device; a `QQuickGraphicsConfiguration` setting
-        (`setPipelineCacheSaveFile`/`LoadFile`, `setAutomaticPipelineCache`) is missing; or the exit path never
-        reaches `finalizePipelineCache`.
-      - Fix at that owner. Either Qt writes `qqpc_vulkan`, or the core's file also carries Qt's
-        `pipelineCacheData()`, with the same header check and a write to a temporary file then a rename.
-      - Add a GPU-free test of the save and load wiring, with a control. The existing cache tests must still pass.
-      - Stop at "ready for build" and report the cause with its file and line. Builds and the launch-time proof above
-        belong to the lead, on GitHub and Display 1.
-      - Out of bounds: device loss (M1-M3, L1-L2), lazy creation and warm-up (L6), anything in `rendering/` mode
-        or transition code, and any retuning.
-      - Pre-mortem: the likeliest waste is a GPU run or a full suite before the diagnosis names the cause.
+  - [x] Defect (22 Nov, no `qqpc_vulkan`): fixed and merged 29 Nov (`4de1f1e45`, R-268, no ABI change). Qt skips its
+    automatic file for windows with Dialog bits (every SRPSS window has SplashScreen or Tool), so the core names
+    `qqpc_vulkan` on each hosted window's configuration. Cold, warm and control launches write and reload it
+    (557,824 bytes); no launch-time gain at 1 s resolution (the driver cache). Audit folded into Neon's merge audit.
+    Side findings: OpenGL windows also get no automatic `qqpc_opengl` (left: OpenGL goes at NF); several displays
+    share one file, last writer wins (as Qt's).
   - [ ] Device loss: the core owns the `VkDevice` Qt adopts, and Qt's recovery re-adopts the same device. So on
     `sceneGraphInvalidated` after a loss (`FrameOpDeviceLost` or `VK_ERROR_DEVICE_LOST`), the core destroys its dead
     device and hands the window a new one before Qt's next frame. Then it rebuilds every core object from the last
