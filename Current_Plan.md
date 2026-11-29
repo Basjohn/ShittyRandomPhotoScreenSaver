@@ -57,7 +57,7 @@ tools are named in each mode's own guide.
 flip the default as soon as it is safe, then improve. Before the flip sits only what a safe default needs.
 
 Before the flip:
-5. **NF in its order**: Waveform's row order back to the core's, the translucent-window ruling, D10's gate record and
+5. **NF in its order**: Waveform's row order back to the core's, D10's gate record (translucent windows settled 29 Nov) and
    the backend setting, then the frozen GitHub build and the load session (Vulkan against OpenGL, rerunning the
    pre-flip pack). The load session also reads the Vulkan path's CPU cost (the Performance box: 28-36 % of a core
    inside transition runs): if Vulkan is worse than OpenGL there, its root cause is fixed before the default changes;
@@ -94,7 +94,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): none. Next: NF (step 5).
+- [ ] Live agents (keep current): two (Opus, worktrees): NF's Waveform row order (C++ round, ABI 51); the stills read-back cost on Vulkan. Next: build ABI 51, then the frozen GitHub build on Vulkan, then the load session (operator's yes).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -495,10 +495,8 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
     - [ ] With A removed from `native/core/python/vk_validation.py`, run the current N0.6 proof owners
       `host_check.py` and `composite_check.py` on Vulkan with `--require-validation` and `--layer-path`. Save the loaded
       Qt version and validation receipts. The released source uses `UNDEFINED`; close A when these rounds pass.
-  - [~] Awaiting Validation — lead, Display 1 visible and bounded, when two displays are connected: a real translucent window on the
-    module's device: see-through to the desktop (D7 point 8's first route; the hidden runs cannot read the composed
-    alpha), with the DWM system backdrop and the project's glass, then the swapchain under resize, DPI change and
-    sleep and wake. If it is not see-through, D7's second route (DirectComposition) is tried next.
+  - [ ] The translucent swapchain under a DPI change and a sleep and wake on Display 1 (see-through, the system
+    backdrop and glass passed on 29 Nov, D10's gate record; resize ran inside those rounds).
 - [ ] N0.3: run the three scenes on Metal when a Metal machine is available (Watchlist).
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
   qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
@@ -965,18 +963,29 @@ removed.
     drift beads differ native against Python on a still (up to 240 levels, 34k pixels); Spline Curve's Studio differs
     from the Python Studio by 18 levels on thin edges (the route by 1); the first Studio in a process shows
     "Analysing..." until its analysis lands.
-- [ ] The translucent-window question settled from N0.6 (the Studio's window: see-through if Vulkan can, else an
-  opaque window with the system's rounded corners; the SMP build's window by D7 point 8's route, the artwork
-  backdrop only where no route works).
-- [ ] The flip gate of D10, item by item, as a record in the decisions document; then the backend setting in
-  Settings (Vulkan by default; OpenGL the fallback, with the automatic start on OpenGL and its stated reason).
-  Where: Settings → Display, a "Graphics Backend" combo (Vulkan, OpenGL) on the existing `display.render_backend_mode`
-  key (today repaired to `opengl`; the flip changes its default and admits `vulkan`), read once by the bootstrap
-  owner in place of the diagnostic switch. A change applies at the next start, never in a running process; the row
-  says so. When this start fell back, the row shows the reason beside the choice.
-  Fallback rule (operator, 29 Nov): OpenGL is chosen only at start-up, before any window, never mid-run; a mid-run
-  Vulkan failure fails closed (critical, quit) and the next start says why. Every fallback logs ERROR or CRITICAL
-  (done 29 Nov in `bootstrap.py`, with a test).
+- [ ] The rehearsal's gaps from D10's gate record (29 Nov), on Vulkan on Display 1. DPI change passed on 29 Nov (one
+  combined round, `tools/display_control.py`, operator's yes): 150 % to 125 % and back, the window rebuilt each time
+  (generations 1 and 2) and drew native frames; the 125 % layout is right. Evidence
+  `display/d1_run/20261129_rehearsal_dpi_sleep_vulkan/`. The operator's Vulkan session (29 Nov 19:12-19:16, `logs/`) ran two
+  Settings round trips (each runtime recreated and revealed with its wallpaper, generations 1 and 2), the expanded
+  Visualizer, orbit and camera reset on Neon Lake and Extruded Bubble, and a clean exit: no native fault, no render
+  warning. Left:
+  - [ ] Sleep and wake: `[DISPLAY_POWER]` off was handled (rotation paused, the Visualizer parked), then the LG TV left
+    Windows' topology and rejoined 10 s later ("Screen removed/added: LG TV"), and `d1_run`'s guard killed the run at
+    the rejoin (the window read as on another monitor), so wake recovery is unproven. First teach `d1_run` a declared
+    sleep step that holds the guard across a screen removal and re-add of the chosen display, then one more round.
+    The tool is disruptive (operator, 29 Nov): its docstring's rules, the operator's yes on the day. (The reveal
+    gate already waits for the first wallpaper frame on Vulkan: `[STARTUP_REVEAL] Display ready ... backend=vulkan`.)
+- [ ] Refresh D10's gate record at the load session. The backend setting landed 29 Nov (Settings -> Display ->
+  Quality, "Graphics Backend"; Vulkan by default on the operator's call, OpenGL the fallback; pre-row profiles move to
+  Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check) now run Vulkan with no flag; pass
+  `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins OpenGL where a row names none).
+- [ ] Side defect (29 Nov): a process (pid 21164, 19:14:10) wrote a "pending" Vulkan start record into the operator's
+  real state folder (`%APPDATA%\SRPSS\state\graphics_backend\`) and ended before its first frame; not the operator's
+  session (pid 13252) and not a live check (those keep records in their run folder). It made the next starts run on
+  OpenGL once (one stills proof run fell back). The lead deleted the record. Find the writer (a test or tool starting
+  the product or `start_quick_backend` without an isolated state folder) and isolate it, with a test that no test run
+  writes there.
 - [ ] A frozen GitHub build on Vulkan on Display 1; one load session after the operator's yes, Vulkan against
   OpenGL.
 
@@ -3225,13 +3234,6 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
   - [ ] The first frame's pipeline build cost when a run switches program, and the 4K cost (not measured).
   - [ ] Side defect (C++): the core refusing a still for "no card" draws black silently and `content_status`
     reports no failure, so the layer's fade-out on failure would not trigger; report it and fail closed.
-- [ ] N5.7c leftovers (the D1 rehearsal on Vulkan):
-  - [ ] Sleep and wake through Windows' console display state (`[DISPLAY_POWER]` off, then on): a real monitor sleep
-    is unexercised (a TV power cycle raises no display-power event).
-  - [ ] `[STARTUP_REVEAL]` still says "the vulkan backend has no background renderer, so no wallpaper frame is awaited
-    (D10)". Vulkan draws the native wallpaper, so the reveal should wait for its first wallpaper frame as OpenGL
-    does. Fix the reveal gate, or show that the first presented frame already holds the wallpaper.
-
 ### Test-failure triage (19 Nov)
 
 Investigate on real Qt before changing anything; none is proof of a production defect or licence to retune visuals,

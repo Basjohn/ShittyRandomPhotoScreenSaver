@@ -39,9 +39,10 @@ logger = get_logger(__name__)
 SNAPSHOT_VERSION = 1
 
 
-# Display backend policy is runtime-owned while SRPSS is OpenGL-only. These
-# keys may remain canonical product settings, but SST transport must not override
-# the active backend contract. Retired refresh keys are rejected at the same
+# The Graphics Backend is this machine's choice (core.settings.render_backend:
+# a backend that works on one GPU may not on another) and hardware acceleration
+# is runtime-owned. These keys remain canonical product settings, but SST
+# transport never carries them between machines. Retired refresh keys are rejected at the same
 # boundary rather than being duplicated between import and preview.
 _SST_NON_IMPORTABLE_KEYS = frozenset({
     "display.refresh_sync",

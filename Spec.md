@@ -76,10 +76,13 @@ and validate the same floor.
 Graphics backend selection happens once, at start-up, in `rendering/quick/bootstrap.py`, before any window exists.
 A Vulkan start that cannot load the native core or create its instance runs on OpenGL at once and logs CRITICAL; the
 next start runs on OpenGL and logs ERROR with the reason, and the start after that tries Vulkan again. There is never a
-fallback in a running process: a failure of the running backend logs critical and quits. The planned Settings →
-Display → "Graphics Backend" row (Vulkan, OpenGL) on `display.render_backend_mode` is not built yet; until it is, the
-key is repaired to `opengl` and the diagnostic switch is the only way to ask for Vulkan. A change will apply at the
-next start, never in a running process.
+fallback in a running process: a failure of the running backend logs critical and quits. The backend asked for is
+the Settings → Display → Quality → "Graphics Backend" row (Vulkan, OpenGL; Vulkan by default) on
+`display.render_backend_mode` (`core/settings/render_backend.py`), read once by the bootstrap at the product start;
+`--vulkan` / `--graphics-backend=<name>` overrides it for one start. A change applies at the next start, never in a
+running process, and the row says so; when this start fell back to OpenGL the row shows the reason. A profile from
+before the row existed (its `opengl` was a repair, not a choice) reads as the default once and is stamped. The key
+is per machine and never travels in an SST transfer.
 
 The native core's ABI is 50. It probes `VK_EXT_mesh_shader` and reports it in the device facts (readiness only; no
 mesh pipeline exists), and it recovers from device loss on Qt's threaded render loop.

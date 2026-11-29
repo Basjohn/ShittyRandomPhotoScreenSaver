@@ -805,6 +805,18 @@ by a forced device failure; translucent windows are settled (D7 point 8); a froz
 Vulkan on Display 1; and one load session after the operator's yes shows Vulkan no worse than OpenGL. OpenGL then
 stays selectable in Settings as the fallback.
 
+**The gate record (NF, 29 Nov 2026; the lead).** Item by item, at main 49b57cf55:
+
+| Gate item | State | Receipt or what is left |
+|---|---|---|
+| No Python OpenGL node in any Qt Quick surface of the process on Vulkan | Met for the product | Every Visualizer mode and the whole background family draw natively on Vulkan; the Studio, release media and `NativeFrameCapture` draw through the native route on both APIs (N5.8). Three capture tools (`studio_drag_profile`, `studio_shape_capture`, `waveform_studio_capture`) still draw on a GL offscreen surface in their own processes; they run on OpenGL only and move before the Python renderers are deleted (N5.8 residuals). |
+| Every port has both records | Met, one qualification | T and C pass on both APIs for every port (Sphere last, 29 Nov). Waveform Ribbon's layer-L declaration is held in `UNPROVEN_HERE` (the "Milestone reds of 29 Nov" side defect under N5.2h). |
+| The rehearsal across the lead's checklist, no Vulkan-only defect open | Partly | Exercised on Display 1 on Vulkan: start, wallpaper, all 28 transitions (step 4's hitch rows), material cards, each Visualizer at its port plus step 4's T and stills, a Studio session (N5.8), exit. DPI change and resize passed 29 Nov (`display/d1_run/20261129_rehearsal_dpi_sleep_vulkan/`). A Settings round trip passed in the operator's Vulkan session (twice, 29 Nov). Vulkan became the default on the operator's call (29 Nov) ahead of the frozen build and load session. Left: a real display sleep and wake (the first try's harness guard stopped the run when the TV left and rejoined the topology); no Vulkan-only defect is open (the reveal gate waits for the first wallpaper frame on Vulkan, 29 Nov log). Waveform's 52.6 fps and Neon Lake's 63 fps on Vulkan are performance items for the load session, not defects. |
+| Start-up fallback proved by a forced device failure | Met | N2.7's controls (module that cannot load, device failure in the module, death before the first frame; `tests/test_quick_backend_owner.py`) and the 29 Nov start-up-only rule with its ERROR/CRITICAL logs (`bootstrap.py`, with a test). |
+| Translucent windows settled (D7 point 8) | Met | 29 Nov, Display 1, Vulkan on the module's device (`composite_check.py --rounds translucent`, 20 s each, PASS): the window is see-through to the desktop with no backdrop, with the DWM system backdrop and with the project's glass (the desktop blurred behind), read from desktop captures against a baseline. D7's first route holds: the Studio's window stays translucent on Vulkan and DirectComposition is not needed. DPI change and sleep and wake of the swapchain stay with the rehearsal's gaps. Evidence `native_core/translucent_window/20261129_d1_vulkan/` (desktop captures) and `native_core/n2_4/20261129_translucent_{none,system,glass}/`. |
+| A frozen GitHub build runs on Vulkan on Display 1 | Open | After the backend setting lands (NF). |
+| One load session after the operator's yes, Vulkan no worse than OpenGL | Open | After the frozen build; reruns the pre-flip pack and reads the Vulkan path's CPU cost. |
+
 **As built (N2.7, 13 Nov 2026; Python only, on the module of 2bec597a).**
 - The owner is `rendering/quick/bootstrap.py`: `configure_quick_graphics` chooses once (the request, else
   `--graphics-backend=vulkan|opengl` from `core.diagnostics.experiment_flags`, else OpenGL) and every backend gets the

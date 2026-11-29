@@ -353,7 +353,70 @@ class DisplayTab(QWidget):
         sharpen_row.addWidget(self.sharpen_check)
         sharpen_row.addStretch()
 
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(16)
+        page_layout.addWidget(group)
+        page_layout.addWidget(self._build_graphics_backend_group())
+        return page
+
+    #: The Graphics Backend row's names for the admitted values (core.settings.render_backend).
+    _RENDER_BACKEND_NAMES = {"vulkan": "Vulkan", "opengl": "OpenGL"}
+
+    def _build_graphics_backend_group(self) -> QWidget:
+        """Settings -> Display -> Quality: the Graphics Backend row. The bootstrap reads the setting once at the
+        product start, so a change applies at the next start; when this start fell back to OpenGL, the row shows
+        the backend owner's reason beside the choice."""
+        from core.settings.render_backend import RENDER_BACKENDS
+        from rendering.quick.bootstrap import active_quick_backend
+
+        group, layout = self._new_section_group("Graphics")
+        backend_row, _ = add_aligned_row(
+            layout,
+            "Graphics Backend:",
+            label_width=self._LABEL_WIDTH,
+        )
+        self.render_backend_combo = StyledComboBox(size_variant="hero")
+        for backend in RENDER_BACKENDS:
+            self.render_backend_combo.addItem(self._RENDER_BACKEND_NAMES.get(backend, backend), backend)
+        self.render_backend_combo.setToolTip(
+            "The graphics API the screensaver draws with. Vulkan is the default; OpenGL is the fallback. "
+            "If a Vulkan start fails, the next start runs on OpenGL and this row says why."
+        )
+        self.render_backend_combo.currentIndexChanged.connect(self._save_render_backend)
+        backend_row.addWidget(self.render_backend_combo)
+        self.render_backend_note = create_inline_label("Applies At Next Start")
+        backend_row.addWidget(self.render_backend_note)
+        backend_row.addStretch()
+
+        running = active_quick_backend()
+        fallback_row, _ = add_aligned_row(
+            layout,
+            "",
+            label_width=self._LABEL_WIDTH,
+        )
+        self.render_backend_fallback_label = create_inline_label(
+            f"This Start Runs On OpenGL: {running.reason}" if running.fell_back else ""
+        )
+        self.render_backend_fallback_label.setWordWrap(True)
+        self.render_backend_fallback_label.setVisible(running.fell_back)
+        fallback_row.addWidget(self.render_backend_fallback_label, 1)
         return group
+
+    def _save_render_backend(self, _index: int = -1) -> None:
+        """The Graphics Backend choice, written alone (no other Display save writes it); the running process keeps
+        its backend until the next start."""
+        if getattr(self, "_loading", False):
+            return
+        from core.settings.render_backend import RENDER_BACKEND_KEY, RENDER_BACKENDS
+
+        selected = self.render_backend_combo.currentData()
+        if selected not in RENDER_BACKENDS:
+            return
+        self._settings.set(RENDER_BACKEND_KEY, selected)
+        self._settings.save()
+        logger.info("Saved Graphics Backend: %s (applies at the next start)", selected)
 
     def _build_interaction_section(self) -> QWidget:
         group, layout = self._new_section_group("Interaction")
@@ -648,6 +711,7 @@ class DisplayTab(QWidget):
         self.shuffle_check.blockSignals(True)
         self.resample_filter_combo.blockSignals(True)
         self.sharpen_check.blockSignals(True)
+        self.render_backend_combo.blockSignals(True)
         # Block input toggles
         self.interaction_mode_check.blockSignals(True)
         self.widget_glow_on_hover_check.blockSignals(True)
@@ -696,6 +760,18 @@ class DisplayTab(QWidget):
             
             sharpen = self._settings.get_bool('display.sharpen_downscale')
             self.sharpen_check.setChecked(sharpen)
+
+            # Graphics Backend: the stored choice (SettingsManager already admitted it at start).
+            from core.settings.render_backend import RENDER_BACKEND_KEY
+
+            backend_index = self.render_backend_combo.findData(
+                str(self._settings.get(RENDER_BACKEND_KEY)).strip().lower()
+            )
+            if backend_index < 0:
+                backend_index = self.render_backend_combo.findData(
+                    self._canonical_default(RENDER_BACKEND_KEY)
+                )
+            self.render_backend_combo.setCurrentIndex(max(0, backend_index))
 
             # Interaction Mode
             interaction_mode = effective_interaction_mode(self._settings.get_bool('input.interaction_mode'))
@@ -762,6 +838,7 @@ class DisplayTab(QWidget):
             self.shuffle_check.blockSignals(False)
             self.resample_filter_combo.blockSignals(False)
             self.sharpen_check.blockSignals(False)
+            self.render_backend_combo.blockSignals(False)
             self.interaction_mode_check.blockSignals(False)
             self.widget_glow_on_hover_check.blockSignals(False)
             self.widget_glow_on_click_check.blockSignals(False)

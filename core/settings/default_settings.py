@@ -16,7 +16,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
              'mode': 'fill',
              'monitor_bindings': {},
              'prefer_triple_buffer': True,
-             'render_backend_mode': 'opengl',
+             'render_backend_mode': 'vulkan',
              'resample_filter': 'smooth',
              'same_image_all_monitors': False,
              'sharpen_downscale': False,

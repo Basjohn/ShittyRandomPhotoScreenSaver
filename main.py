@@ -299,7 +299,8 @@ def parse_screensaver_args() -> tuple[ScreensaverMode, int | None]:
     - --studio - Enable the Visualizer Studio lifecycle sidecar (screensaver_studio.log)
     - --noupdates - Disable automatic Gmail/Reddit/Weather retrievals; manual refresh still works
     - --devsteam - Show the unfinished Steam Journey scaffold
-    - --vulkan - Run on Vulkan (short for --graphics-backend=vulkan; core.diagnostics.experiment_flags)
+    - --vulkan - Run this start on Vulkan whatever the Graphics Backend setting says (short for
+      --graphics-backend=vulkan; --graphics-backend=opengl runs this start on OpenGL; core.diagnostics.experiment_flags)
     
     Returns:
         tuple: (ScreensaverMode, preview_window_handle)
@@ -1128,7 +1129,8 @@ def main(*, entrypoint: str = "main"):
 
     # Configure Qt Quick/OpenGL globally BEFORE creating QApplication.
     try:
-        quick_bootstrap = configure_quick_graphics(reason="startup")
+        # The Graphics Backend setting, read once here (the --vulkan / --graphics-backend= switch overrides it).
+        quick_bootstrap = configure_quick_graphics(reason="startup", from_setting=True)
         fmt = quick_bootstrap.surface_format
         logger.info(
             "Qt Quick bootstrap configured (loop=%s, api=%s, gl=%s.%s, "
