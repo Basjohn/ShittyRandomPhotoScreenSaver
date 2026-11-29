@@ -183,9 +183,10 @@ def test_the_route_sends_the_floor_once_and_each_size_to_its_kind(monkeypatch):
     snapshot = _snapshot()
     content._resources_for("waveform_ribbon", snapshot)
     content._resources_for("waveform_ribbon", snapshot)
-    assert sent == [content.item]                  # once per floor
+    # The sender writes onto the item (through the route's name recorder, checkpoint audit 13 F3).
+    assert [s.item for s in sent] == [content.item]                  # once per floor
     content.item.lost(["albedo"])
-    assert sent == [content.item, content.item]    # again on a lost texture
+    assert [s.item for s in sent] == [content.item, content.item]    # again on a lost texture
     content._send_sizes({"fog_volume": (4, 3, 96), "reflection": (160, 100)})
     kinds = [(name, args[0]) for name, args, _kw in content.item.calls if name in ("image_size", "target_size")]
     assert kinds == [("image_size", "fog_volume"), ("target_size", "reflection")]

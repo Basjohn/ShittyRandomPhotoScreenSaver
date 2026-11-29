@@ -1419,6 +1419,9 @@ the feature (D3D11 is not stated).
       [ ] F1 and F3: Opus Medium fix agent, GPU-free tests (shaft level never written, read as NaN × 0; Neon's resources kept after
       leaving the mode). [ ] F2: the lead's A/B of the Python GL basin cost (`c06a2ff2c^1` against `c06a2ff2c`), once no
       agent holds the GPU.
+      Side defect found by the F1/F3 agent and fixed with F3 (`733152b4d`): `native_route.py` `_textures_lost`
+      (line 1416 before the fix) sent the last resources mode's textures again on any lost edge, so after Neon to Extruded
+      Bubble a lost texture put Neon's terrain back on Extruded Bubble's item.
       Test fixed at merge: `test_live_check_view_orbit.py`'s orbit and reset test failed in a full run, because a GUI
       stall at the orbit let the 0.4 s reset land mid-drag. The gap is now 1.45 s, and the test waits for all 12 steps.
   - Landed before the references (28 Nov, `a995f4038ee28021d`, merged `bc11fe55d`): the terrain judder (R-263: waves

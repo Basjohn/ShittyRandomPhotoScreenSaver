@@ -1276,6 +1276,26 @@ class _SpectrumContent:
         self.item.update()
 
 
+class _SentResources:
+    """The item as a mode's resources sender sees it (``GENERIC_MODE_RESOURCES``): each mesh and texture goes onto
+    ``item`` and its name into ``names`` (``("mesh" | "texture", name)``), so the route can remove what a mode left
+    once another mode's program is drawn (checkpoint audit 13 F3). Anything else is the item's own."""
+
+    def __init__(self, item: Any, names: set) -> None:
+        self.item, self._names = item, names
+
+    def mesh(self, name: str, *args: Any, **kwargs: Any) -> None:
+        self.item.mesh(name, *args, **kwargs)
+        self._names.add(("mesh", str(name)))
+
+    def texture(self, name: str, *args: Any, **kwargs: Any) -> None:
+        self.item.texture(name, *args, **kwargs)
+        self._names.add(("texture", str(name)))
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.item, name)
+
+
 class _ModeContent:
     """The generic modes' native item (D12, ``rendering.native.mode.NativeMode``), retargeted between them by its
     program. Its program is the mode's own fragment pack, one pass blended as the Python render host blends (straight
@@ -1367,21 +1387,46 @@ class _ModeContent:
             # A setup input (checkpoint audit 3 L2): latched by the route until one of its inputs changes, as
             # Spectrum's program at its bind, never tried again at every update.
             raise _ProgramRefused(exc) from exc
+        self._release_resources(mode_id)
         self._program_mode, self._program_variant = mode_id, variant
 
     def _resources_for(self, mode_id: str, snapshot: Any) -> bool:
         """The mode's meshes and textures (``GENERIC_MODE_RESOURCES``) when their key changed; a texture the core finds
-        lost is sent again (its lost edge). True when they were sent."""
+        lost is sent again (its lost edge). True when they were sent. Each name sent is kept with them (the item holds
+        it until it is removed), and at a mode change the previous modes' names are carried as ``left`` until
+        ``_release_resources`` removes them."""
         resources = GENERIC_MODE_RESOURCES.get(mode_id)
         if resources is None or snapshot is None:
             return False
         key, send = resources(snapshot)
-        if self._resources is not None and self._resources[:2] == (mode_id, key):
+        held = self._resources
+        if held is not None and held[:2] == (mode_id, key):
             return False
-        send(self.item)
-        self._resources = (mode_id, key, send)
+        if held is not None and held[0] == mode_id:
+            names, left = held[3], held[4]
+        else:
+            names, left = set(), (set() if held is None else held[3] | held[4])
+        send(_SentResources(self.item, names))
+        self._resources = (mode_id, key, send, names, left)
         self.item.on_textures_lost(self._textures_lost)
         return True
+
+    def _release_resources(self, mode_id: str) -> None:
+        """Checkpoint audit 13 F3: once ``mode_id``'s program is on the item, the meshes and textures another mode sent
+        go (``remove_mesh``, ``remove_texture``; released at the next record), except a name ``mode_id`` sent itself.
+        A mode returned to sends its own again (its held key is gone). Only at a program change, never per frame."""
+        held = self._resources
+        if held is None:
+            return
+        if held[0] == mode_id:
+            stale, self._resources = held[4] - held[3], held[:4] + (set(),)
+        else:
+            stale, self._resources = held[3] | held[4], None
+        for kind, name in sorted(stale):
+            try:
+                (self.item.remove_mesh if kind == "mesh" else self.item.remove_texture)(name)
+            except KeyError:
+                pass                                      # already gone from the item: nothing to remove
 
     def resources(self, snapshot: Any) -> bool:
         """The bound program's meshes and textures follow the drawn snapshot between programs too (Neon Lake's terrain:
@@ -1393,7 +1438,7 @@ class _ModeContent:
 
     def _textures_lost(self, _names: list[str]) -> None:
         if self._resources is not None:
-            self._resources[2](self.item)
+            self._resources[2](_SentResources(self.item, self._resources[3]))
 
     def _send_sizes(self, sizes: dict) -> None:
         """Every size that changed: a storage image's (``image_size``) or an explicit-size target's."""

@@ -294,6 +294,99 @@ def test_the_route_sends_the_resources_between_programs_when_their_key_changes(m
     assert not content.resources(_with_terrain(snapshot, delta=bytes(terrain["delta"][:-4] + b"\x00\x00\x00\x40")))
 
 
+class _HeldItem(_Item):
+    """The native item as the core holds its resources: sent, removed (KeyError for a name it lacks), and the calls
+    in order."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.calls: list = []
+
+    def mesh(self, name, *args, **kwargs):
+        super().mesh(name, *args, **kwargs)
+        self.calls.append(("mesh", name))
+
+    def texture(self, name, *args, **kwargs):
+        super().texture(name, *args, **kwargs)
+        self.calls.append(("texture", name))
+
+    def remove_mesh(self, name):
+        del self.meshes[name]
+        self.calls.append(("remove_mesh", name))
+
+    def remove_texture(self, name):
+        del self.textures[name]
+        self.calls.append(("remove_texture", name))
+
+    def program(self, *_args, **_kwargs):
+        self.calls.append(("program",))
+
+    def target_size(self, *_args):
+        pass
+
+
+def test_a_mode_change_removes_what_the_previous_mode_sent_and_a_mode_returned_to_sends_its_own(monkeypatch):
+    """Checkpoint audit 13 F3: leaving Neon Lake for another generic mode removes its meshes and terrain textures from
+    the shared item once the new program is on it; a mode with resources of its own (Waveform's floor) keeps only
+    them; a mode without (Extruded Bubble, the one-pass modes) holds none; a mode returned to sends its own again.
+    Negative control (run on the pre-fix route): Neon's resources stayed on the item after Waveform's program."""
+    from rendering.native.mode import MeshAttribute, RecordLayout
+    import rendering.native.program_values as program_values
+    import rendering.quick.visualizer.native_route as route
+    from rendering.native.shockwave_grid_program import resources
+
+    def waveform(_snapshot):
+        def send(item):
+            item.mesh("floor", bytes(72), RecordLayout(12, (MeshAttribute("aPosition", 3, 0),)))
+            item.texture("albedo", bytes(16), (2, 2), format="rgba8")
+        return ("floor",), send
+
+    built = lambda _variant: {"passes": [], "targets": [], "streams": []}      # noqa: E731
+    monkeypatch.setattr(route, "GENERIC_MODE_RESOURCES", {"shockwave_grid": resources, "waveform_ribbon": waveform})
+    monkeypatch.setattr(route, "GENERIC_MODE_PROGRAM_VARIANTS", {
+        mode: (lambda _s: 0, built) for mode in ("shockwave_grid", "waveform_ribbon", "extruded_bubble")})
+    monkeypatch.setattr(route, "GENERIC_MODE_PROGRAMS", {})
+    monkeypatch.setattr(route, "GENERIC_MODE_TARGET_SIZES", {})
+    monkeypatch.setattr(program_values, "mode_fragment_pack", lambda _mode: b"pack")
+    content = route._ModeContent.__new__(route._ModeContent)
+    content.item = item = _HeldItem()
+    content._pack = content._resources = content._program_mode = content._program_variant = content._pending = None
+    content._sizes, content._images = None, frozenset()
+    snapshot = _snapshot("everything")
+    alone = _Item()
+    resources(snapshot)[1](alone)                  # what Neon's sender puts on an item of its own
+    neon = (set(alone.meshes), set(alone.textures))
+    assert neon[0] and neon[1] and not ({"floor"} & neon[0] or {"albedo"} & neon[1])
+
+    def program(mode):
+        item.calls.clear()
+        content._program(mode, {}, snapshot, 0)
+
+    def held():
+        return set(item.meshes), set(item.textures)
+
+    program("shockwave_grid")
+    assert held() == neon
+    program("shockwave_grid")                      # the same mode's program again: kept, nothing sent or removed
+    assert held() == neon and not [c for c in item.calls if c[0] != "program"]
+    program("waveform_ribbon")
+    assert held() == ({"floor"}, {"albedo"})
+    removed = [i for i, c in enumerate(item.calls) if c[0].startswith("remove_")]
+    assert len(removed) == len(neon[0]) + len(neon[1]) and min(removed) > item.calls.index(("program",))
+    program("extruded_bubble")                     # no resources of its own: none held
+    assert held() == (set(), set())
+    item.lost(["terrain"])                         # a lost texture now sends nobody's again
+    assert held() == (set(), set())
+    program("shockwave_grid")                      # returned to: its own sent again
+    assert held() == neon
+    program("devcurve")                            # a one-pass mode (its fragment pack alone)
+    assert held() == (set(), set())
+    program("waveform_ribbon")
+    assert held() == ({"floor"}, {"albedo"})
+    program("shockwave_grid")
+    assert held() == neon
+
+
 # ------------------------------------------------------------------------------------ the core's admission
 
 def _core():
