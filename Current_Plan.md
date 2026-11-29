@@ -1038,6 +1038,26 @@ service) is built in N2b, where its first job (a photo's upload) is needed.
     also carries Qt's QRhi's `pipelineCacheData()` (load at creation, save at orderly shutdown, same header check).
     Proof: a second Vulkan launch's pipeline creation times (first frame of each mode and transition) against the
     first, file present and absent; a control with the file deleted.
+    - **Codex-ready brief (operator, 29 Nov).** This is an optional way to get it done, not a gate. Whoever reaches the
+      box first does it, the lead's own agents included. To hand it to Codex, point it at this box and at
+      `Docs/Guardrails/Agent_Worktree_Rules.md`. The bounds:
+      - Work on its own branch from main.
+      - Touch only `native/core/src/vulkan_context.cpp`/`.h`, `host_adapter.cpp`/`.h`, `pipeline_cache.cpp`/`.h`,
+        `job_service.cpp` (only the cache save at stop), and the Python shutdown path that ends the Quick window,
+        plus their tests.
+      - Change no module exports, so no ABI bump. If a new export turns out to be needed, stop and report.
+      - First, diagnose from Qt 6.12's source and the core, with no GPU run. Find which of these is the cause: Qt's
+        automatic cache is off for an adopted device; a `QQuickGraphicsConfiguration` setting
+        (`setPipelineCacheSaveFile`/`LoadFile`, `setAutomaticPipelineCache`) is missing; or the exit path never
+        reaches `finalizePipelineCache`.
+      - Fix at that owner. Either Qt writes `qqpc_vulkan`, or the core's file also carries Qt's
+        `pipelineCacheData()`, with the same header check and a write to a temporary file then a rename.
+      - Add a GPU-free test of the save and load wiring, with a control. The existing cache tests must still pass.
+      - Stop at "ready for build" and report the cause with its file and line. Builds and the launch-time proof above
+        belong to the lead, on GitHub and Display 1.
+      - Out of bounds: device loss (M1-M3, L1-L2), lazy creation and warm-up (L6), anything in `rendering/` mode
+        or transition code, and any retuning.
+      - Pre-mortem: the likeliest waste is a GPU run or a full suite before the diagnosis names the cause.
   - [ ] Device loss: the core owns the `VkDevice` Qt adopts, and Qt's recovery re-adopts the same device. So on
     `sceneGraphInvalidated` after a loss (`FrameOpDeviceLost` or `VK_ERROR_DEVICE_LOST`), the core destroys its dead
     device and hands the window a new one before Qt's next frame. Then it rebuilds every core object from the last
