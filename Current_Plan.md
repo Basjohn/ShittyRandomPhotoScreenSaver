@@ -963,8 +963,17 @@ removed.
     drift beads differ native against Python on a still (up to 240 levels, 34k pixels); Spline Curve's Studio differs
     from the Python Studio by 18 levels on thin edges (the route by 1); the first Studio in a process shows
     "Analysing..." until its analysis lands.
-- [ ] The rehearsal's gaps from D10's gate record (29 Nov), on Vulkan on Display 1: a Settings round trip, resize and DPI
-  change, a real display sleep and wake, and the reveal gate's open defect (both in the N5.7c leftovers).
+- [ ] The rehearsal's gaps from D10's gate record (29 Nov), on Vulkan on Display 1. DPI change passed on 29 Nov (one
+  combined round, `tools/display_control.py`, operator's yes): 150 % to 125 % and back, the window rebuilt each time
+  (generations 1 and 2) and drew native frames; the 125 % layout is right. Evidence
+  `display/d1_run/20261129_rehearsal_dpi_sleep_vulkan/`. Left:
+  - [ ] A Settings round trip on Vulkan.
+  - [ ] Sleep and wake: `[DISPLAY_POWER]` off was handled (rotation paused, the Visualizer parked), then the LG TV left
+    Windows' topology and rejoined 10 s later ("Screen removed/added: LG TV"), and `d1_run`'s guard killed the run at
+    the rejoin (the window read as on another monitor), so wake recovery is unproven. First teach `d1_run` a declared
+    sleep step that holds the guard across a screen removal and re-add of the chosen display, then one more round.
+    The tool is disruptive (operator, 29 Nov): its docstring's rules, the operator's yes on the day.
+  - [ ] The reveal gate's open defect (N5.7c leftovers).
 - [ ] The flip gate of D10, item by item, as a record in the decisions document (done 29 Nov; refresh it at the
   load session); then the backend setting in
   Settings (Vulkan by default; OpenGL the fallback, with the automatic start on OpenGL and its stated reason).
