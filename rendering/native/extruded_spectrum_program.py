@@ -212,9 +212,8 @@ def resources_held(snapshot: Any, reflection: Any) -> tuple[Any, Any]:
     textures again and nothing else does; the box goes with them (36 vertices). The key is cheap (the route asks for it
     every update): the pixels are read only when the sender runs, from the wallpapers shown when the key was taken.
 
-    The route asks before it encodes the record that steps ``reflection``, so the textures follow a new wallpaper one
-    record late: immaterial, as that record's blend is 0 (it shows the previous wallpaper, which the textures still
-    hold) and a first wallpaper's fade starts from no reflection."""
+    The route asks again after it encodes the record that steps ``reflection``, in the same sync, so the textures always
+    hold the wallpapers that record shows (a wallpaper change mid-crossfade included: checkpoint audit 14 F2)."""
     from rendering.native.extruded_spectrum_values import backdrop_identity
 
     shown = reflection.shown() if reflection is not None else (None, None)

@@ -1169,7 +1169,12 @@ class NativeVisualizerRoute:
                                      runtime_generation=int(identity.runtime_generation),
                                      engine_generation=int(identity.engine_generation),
                                      activation_id=int(identity.activation_id))
-            healthy = self._core_verdict(content.composite.content_status())
+                if identity.mode_id in GENERIC_MODE_HELD and content.resources(drawn):
+                    # The record just stepped the held history (a wallpaper change mid-crossfade: checkpoint audit
+                    # 14 F2), so its textures follow in this sync, before the core draws the record.
+                    sent = True
+                    sent_bits |= 16
+            healthy =self._core_verdict(content.composite.content_status())
         except _ProgramRefused as refused:
             raise refused.cause from None             # the setup stage's: latched until an input changes
         except Exception as exc:
@@ -1438,6 +1443,10 @@ class _ModeContent:
         """``mode_id``'s program with ``values`` (its variant's when it has variants)."""
         from rendering.native.mode import ModePass
 
+        if self._program_mode != mode_id:
+            # A mode drawn again starts its held history from nothing, as the Python renderer's released resources do,
+            # even when the modes drawn between kept none (checkpoint audit 14 F1).
+            self._held = None
         if self._pack is None or self._pack[0] != mode_id:
             self.load(mode_id)
         try:
