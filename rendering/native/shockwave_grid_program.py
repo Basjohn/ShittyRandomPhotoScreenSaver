@@ -8,7 +8,8 @@ the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Py
 
 1. **Sky** (Sky on): the background, over the whole card, without depth.
 2. **Depth prepass** (Sky or Sun on): the basin's depth, its coverage taken out of the sky (ZERO, ONE_MINUS_SRC_ALPHA
-   on the colour and the emission: ``_terrain_sky_occlusion_blend``).
+   on the colour and the emission: ``_terrain_sky_occlusion_blend``), drawn with the surface's vertex stage
+   (``shockwave_grid_shaders.SHARED_VERTEX``), so the surface's LESS_EQUAL meets the very depth it wrote.
 3. **Mirrored lines** (Water Lines above 0) and **mirrored marks** (a marks style), while the record's
    ``reflections``: under the later surface (ALWAYS after a prepass), never writing depth.
 4. **Surface**, writing depth, and the **marks** over it (a marks style; Python's points as instanced quads).

@@ -62,11 +62,20 @@ def pass_name(program: str, variant: str) -> str:
     return program if variant == program else f"{program}_{variant}"
 
 
+#: Basin passes drawn with another pass's vertex stage: the depth prepass with the surface's. Python draws both with
+#: one program, so the surface's depth is the prepass's to the bit and its LESS_EQUAL always passes where the
+#: prepass drew. Two separately compiled stages (the prepass's own, its uDepthOnly a constant) put the surface a ulp
+#: behind the prepass at steep ridge tops, and the surface failed there: holes of erased sky (N5.5, P's isolation).
+SHARED_VERTEX = {("basin", "prepass"): "surface"}
+
+
 def vertex_pack_name(program: str, variant: str, *, grown: bool) -> str:
     """The source name of a pass's vertex pack. The sky's vertex stage reads no terrain and no flip, so its passes
-    share one; the skyline's one pass has its grown and ungrown builds; each basin pass its own."""
+    share one; the skyline's one pass has its grown and ungrown builds; each basin pass its own, but the depth
+    prepass, which takes the surface's (``SHARED_VERTEX``)."""
     if program == "sky":
         return "neon_sky.vert"
+    variant = SHARED_VERTEX.get((program, variant), variant)
     return f"neon_{pass_name(program, variant)}{'' if grown else '_ungrown'}.vert"
 
 
@@ -277,6 +286,8 @@ def shader_files() -> dict[str, str]:
                     # One vertex stage for the sky's passes (it reads none of their constants: its bake says so).
                     if grown:
                         files[name] = _native(vertex, program, {}, "the sky passes")
+                elif (program, variant) in SHARED_VERTEX:
+                    pass                                   # drawn with another pass's stage (its own text below)
                 else:
                     text = basin_vertex(vertex, variant) if program == "basin" else skyline_vertex(vertex)
                     files[name] = _native(text, program, constants, comment)
@@ -301,5 +312,5 @@ def pack(name: str) -> bytes:
     return path.read_bytes()
 
 
-__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "basin_vertex", "fragment_pack_name", "pack",
+__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "SHARED_VERTEX", "basin_vertex", "fragment_pack_name", "pack",
            "pass_name", "rays_pack_name", "scene_fragment", "shader_files", "skyline_vertex", "vertex_pack_name"]

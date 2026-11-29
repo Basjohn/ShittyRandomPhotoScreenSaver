@@ -30,7 +30,7 @@ def _stages():
 
 
 def test_every_pass_names_each_block_member_for_its_program_and_holds_its_flips_as_constants():
-    from rendering.native.shockwave_grid_shaders import PASSES, shader_files
+    from rendering.native.shockwave_grid_shaders import PASSES, SHARED_VERTEX, shader_files
     from rendering.native.shockwave_grid_values import VARIANT_MEMBERS, block_members, member_name
 
     files = shader_files()
@@ -42,8 +42,10 @@ def test_every_pass_names_each_block_member_for_its_program_and_holds_its_flips_
             assert renamed == {m: member_name(program, m) for m in block_members(program)}, name
             assert not flip.search(files[name]), name
             constants = {k: int(v) for k, v in defined.items() if k in VARIANT_MEMBERS}
+            # A pass drawn with another's vertex stage (the prepass with the surface's) holds that pass's constants.
+            owner = variant if name == fragment else SHARED_VERTEX.get((program, variant), variant)
             if name == fragment or program != "sky":
-                assert constants == PASSES[program][variant], name
+                assert constants == PASSES[program][owner], name
     # Controls: without the prefixes two programs would share a name the core fills from one source, and the Python
     # text keeps its flips in the block.
     assert member_name("basin", "uEye") != member_name("skyline", "uEye")

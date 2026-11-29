@@ -127,6 +127,39 @@ def test_control_a_pass_out_of_order_is_seen():
         _check_order(["basin_surface", "basin_prepass", "composite"])
 
 
+def _check_prepass_depth(passes) -> None:
+    """The depth prepass draws the surface's own vertex stage (Python draws both with one program): the surface's
+    LESS_EQUAL then meets the very depth the prepass wrote. Two stages compiled apart put the surface a ulp behind
+    it at steep ridge tops, where it failed: holes of erased sky (N5.5, P's isolation, g0 inputs 247-296)."""
+    by_name = {p.name: p for p in passes}
+    prepass, surface = by_name.get("basin_prepass"), by_name["basin_surface"]
+    if prepass is None:
+        return
+    assert prepass.geometry == surface.geometry, "the prepass and the surface draw different vertex stages"
+    assert (prepass.depth_test, prepass.depth_write, surface.depth_test) == ("less", True, "less_equal")
+
+
+@pytest.mark.parametrize("scene", sorted(_SCENES))
+def test_the_prepass_writes_the_depth_the_surface_draws_at(scene):
+    from rendering.native.shockwave_grid_program import program, variant_of
+
+    _check_prepass_depth(program(variant_of(_snapshot(scene)))["passes"])
+
+
+def test_control_a_prepass_with_its_own_vertex_stage_is_seen():
+    """Control: the prepass on a vertex stage of its own (the program before N5.5's fix) is refused."""
+    import dataclasses
+
+    from rendering.native.shockwave_grid_program import program, variant_of
+    from rendering.native.shockwave_grid_shaders import pack
+
+    passes = program(variant_of(_snapshot("everything")))["passes"]
+    own = [dataclasses.replace(p, geometry=dataclasses.replace(p.geometry, vertex_pack=pack(
+        "neon_basin_mirror_lines.vert"))) if p.name == "basin_prepass" else p for p in passes]
+    with pytest.raises(AssertionError, match="different vertex stages"):
+        _check_prepass_depth(own)
+
+
 def _max_unread() -> int:
     """The core's limit (``kMaxModeUnread`` in ``mode_content.h``), read from its header."""
     import re
