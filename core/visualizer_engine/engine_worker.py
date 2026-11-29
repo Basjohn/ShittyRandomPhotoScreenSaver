@@ -928,7 +928,11 @@ class EngineSession:
         return self._clock
 
     def tick(self, feature: Any) -> int:
-        """Accept one post-DSP input, run the tick, publish its frame; the mailbox revision after it."""
+        """Accept one post-DSP input, run the tick, publish its frame; the mailbox revision after it.
+
+        A tick may publish nothing, as the in-process step and the paced loop allow: a capture overtaken by a mode
+        replacement, or one held until its mode has stepped once (Spline Curve's switch-in,
+        ``logical_frame_capture._capture_devcurve``). The revision then stays the previous one."""
         from widgets.spotify_visualizer.tick_pipeline import logical_tick
 
         if self._paced:
@@ -936,8 +940,7 @@ class EngineSession:
         self._clock[0] = feature.timestamp_us / 1_000_000.0
         if self._live:
             self._tick_live(feature)      # playback edges are the owner's, applied at the boundary
-            if self._logical_tick_live() is None:
-                raise RuntimeError("the tick produced no logical frame")
+            self._logical_tick_live()
             return self.mailbox.revision
         self._controller.playing = feature.playing
         self._engine.set_playback_state(feature.playing)
@@ -945,8 +948,7 @@ class EngineSession:
             raise ValueError("the engine rejected a post-DSP input")
         if self._reanalysis is not None:
             self._reanalysis.accept(self._engine, feature)
-        if logical_tick(self._controller.logical_tick_state) is None:
-            raise RuntimeError("the tick produced no logical frame")
+        logical_tick(self._controller.logical_tick_state)
         return self.mailbox.revision
 
     def close(self) -> None:
