@@ -79,7 +79,10 @@ After the flip, improvements first:
    headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90 %, Bubble 88 %, Extruded Bubble 95 %,
    Waveform 30-60 %, "absolutely mammoth figures for a 4090". Every take records the saver's GPU % and GPU ms per frame
    (`usage_sampler`'s engine counters, as `preflip_pack` does) next to fps, and each mode gets a GPU budget box with
-   its own root cause (Bubble's 88 % first: it is the least expected).
+   its own root cause (Bubble's 88 % first: it is the least expected). Operator, 29 Nov: no live or load session now ("pageantry",
+   optimisations are known to be needed); first a targeted 4K measurement of every mode through the scripts, then the
+   optimisation plan. Each optimisation passes its fidelity check (parity) and a reactivity check; the extensive
+   reactivity judging runs once per mode, after all of that mode's optimisations pass.
 9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
    Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
    Studio, which is then only its bucket map and extras.
@@ -98,7 +101,7 @@ from it only when no step above can use that slot (operator, 15 Nov: native core
 backlog section its own internal order holds.
 
 **Resume here**
-- [ ] Live agents (keep current): none. Next: the frozen GitHub build on Vulkan on Display 1 (lead, building), then the load session (operator's yes).
+- [ ] Live agents (keep current): two: the 4K GPU survey of every mode (Opus, worktree; GPU ms per frame per pass on both APIs, presented frames against content revisions); the wide test run (Sonnet, chunked). Next: assess the survey and write the optimisation plan (step 8).
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
