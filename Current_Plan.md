@@ -966,26 +966,20 @@ removed.
 - [ ] The rehearsal's gaps from D10's gate record (29 Nov), on Vulkan on Display 1. DPI change passed on 29 Nov (one
   combined round, `tools/display_control.py`, operator's yes): 150 % to 125 % and back, the window rebuilt each time
   (generations 1 and 2) and drew native frames; the 125 % layout is right. Evidence
-  `display/d1_run/20261129_rehearsal_dpi_sleep_vulkan/`. Left:
-  - [ ] A Settings round trip on Vulkan. Opened from the context menu (right click, "Settings": runtime torn down,
-    SettingsDialog, runtime recreated); the dialog is a QWidget window that may open on Display 0, so either `d1_run`
-    places it on the chosen display first, or the operator does the round trip and the lead reads the logs.
+  `display/d1_run/20261129_rehearsal_dpi_sleep_vulkan/`. The operator's Vulkan session (29 Nov 19:12-19:16, `logs/`) ran two
+  Settings round trips (each runtime recreated and revealed with its wallpaper, generations 1 and 2), the expanded
+  Visualizer, orbit and camera reset on Neon Lake and Extruded Bubble, and a clean exit: no native fault, no render
+  warning. Left:
   - [ ] Sleep and wake: `[DISPLAY_POWER]` off was handled (rotation paused, the Visualizer parked), then the LG TV left
     Windows' topology and rejoined 10 s later ("Screen removed/added: LG TV"), and `d1_run`'s guard killed the run at
     the rejoin (the window read as on another monitor), so wake recovery is unproven. First teach `d1_run` a declared
     sleep step that holds the guard across a screen removal and re-add of the chosen display, then one more round.
     The tool is disruptive (operator, 29 Nov): its docstring's rules, the operator's yes on the day. (The reveal
     gate already waits for the first wallpaper frame on Vulkan: `[STARTUP_REVEAL] Display ready ... backend=vulkan`.)
-- [ ] The flip gate of D10, item by item, as a record in the decisions document (done 29 Nov; refresh it at the
-  load session); then the backend setting in
-  Settings (Vulkan by default; OpenGL the fallback, with the automatic start on OpenGL and its stated reason).
-  Where: Settings → Display, a "Graphics Backend" combo (Vulkan, OpenGL) on the existing `display.render_backend_mode`
-  key (today repaired to `opengl`; the flip changes its default and admits `vulkan`), read once by the bootstrap
-  owner in place of the diagnostic switch. A change applies at the next start, never in a running process; the row
-  says so. When this start fell back, the row shows the reason beside the choice.
-  Fallback rule (operator, 29 Nov): OpenGL is chosen only at start-up, before any window, never mid-run; a mid-run
-  Vulkan failure fails closed (critical, quit) and the next start says why. Every fallback logs ERROR or CRITICAL
-  (done 29 Nov in `bootstrap.py`, with a test).
+- [ ] Refresh D10's gate record at the load session. The backend setting landed 29 Nov (Settings -> Display ->
+  Quality, "Graphics Backend"; Vulkan by default on the operator's call, OpenGL the fallback; pre-row profiles move to
+  Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check) now run Vulkan with no flag; pass
+  `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins OpenGL where a row names none).
 - [ ] A frozen GitHub build on Vulkan on Display 1; one load session after the operator's yes, Vulkan against
   OpenGL.
 
