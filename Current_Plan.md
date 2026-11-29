@@ -1852,6 +1852,13 @@ the feature (D3D11 is not stated).
         `bars_translucent` stays in `UNPROVEN_HERE` until the coverage run sets the fill alpha below 1. Overflow approved
         (a per-mode route hook like `GENERIC_MODE_HELD`, from `extruded_reach`; Sphere reuses it). When merging with Neon's
         branch, take Neon's lines in `identity_run`, the route's resources and the cache helpers, and keep ES's entries.
+      - Overflow done 29 Nov (`62f1df2fe`; `GENERIC_MODE_OVERFLOW` in the route, no C++). Smoke IDENTICAL. Native lights
+        the same 1,238,474 px outside the card as Python; the control with the hook removed clips at the card edge.
+      - Found for P: native's bar faces differ from Python's in 336 of 337 frames, by up to 244 levels (redder, nearer the
+        fill). L is identical, so the cause is outside the records: Mirror Faces' textures or the shading. Also P's
+        `single_sample_scene_targets` does not hold Extruded Spectrum's native program to one sample. Reuse Neon's
+        native-side `native_single_sampled` once it is on main. The agent was at 213k, so a fresh successor diagnoses the
+        colour.
     - [ ] Route: on the native route by default; the Python renderer stays until the modes' flip deletes it.
 - [ ] Spectrum and Spline Curve long-take residuals (ACCEPTED by the operator, 17 Nov, with Bubble; non-blocking).
   Rerun 21 Nov after the scene-fade fix (R-242) on all four 60 s takes, both variants, display placement: full
