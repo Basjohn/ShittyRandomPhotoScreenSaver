@@ -136,8 +136,31 @@ edges are no-ops until a collapse commits.
 
 ## Cost (30 Nov)
 
-Pending: the interleaved 4K A/B (Devcurve, Spectrum; recorded music) is written
-(`.artifacts/evidence/performance/expanded_crossfade/20261130_ab/ab.py`) and waits for a free GPU.
+Interleaved live A/B, Display 1 alone (3840x2160, expanded, covered), invisible, no load, recorded music
+(`nightsolong_acousticsoft1`), the operator's profile with two photos. Control: interval 3600, so no change in the
+take. Case: interval 12, so four 7.0 s Crossfades per 54 s steady window (the batch's Volumetric Dissolve 7000 ms).
+2 pairs per mode, 60 s each, QRhi frame timestamps plus per-pid PDH 3D % per second; a second is "clean" when every
+other process's 3D (all minus saver tree minus DWM) is under 1 %. Other agents' GPU runs were live: clean seconds
+Devcurve 14/46, 46/46, 45/46, 25/45; Spectrum 0/45, 2/45, 0/45, 9/46.
+
+- **The Visualizer is untouched:** 90.0 revisions/s and 89.7 fps in every take; Visualizer swaps 4821 (case) vs
+  4826 (control) on Devcurve; late 0.0 to 0.2 %.
+- **What a Crossfade costs is the window's frame rate while it runs.** A background run drives the scene at the
+  display's refresh: about 163 window frames/s inside a Crossfade vs about 93 at rest (the existing transition
+  presentation, not changed here). The blend and the card's backdrop rebuild are small. The backdrop is 0.05 to 0.09 ms
+  per frame (median).
+- Cleanest take (Devcurve case 01, 46/46 clean), within the take: GPU busy 212 ms/s inside the Crossfades vs 152 ms/s
+  outside. The saver tree's 3D was 20.3 % vs 16.8 %, with the governor at 1650 vs 435 MHz. Devcurve case 03: 3D 25.2 %
+  vs 17.4 %. Spectrum (mostly contaminated): 3D 16.8 % vs 8.0 % and 18.6 % vs 10.5 %. Cross-take figures follow the
+  clock, which other processes set (Spectrum's controls sat at 2775 MHz under another process's load), so only the
+  within-take split is read.
+- Over the operator's interval (140 s, 7 s Crossfade) that is about 5 % of the time at +4 to +8 points of 3D.
+- **Blanket, not backdrop-only.** A backdrop-only rule would need a new owner of "is the wallpaper visible through the
+  card" (card opacity, material, coverage), and would replace the change with no change, i.e. option D, where it is
+  hidden. It would save at most that 5 % duty, so the blanket version stays.
+
+Evidence: `.artifacts/evidence/performance/expanded_crossfade/20261130_ab/` (`ab.py`, `split.py`, `xf_ab.json`,
+`xf_smi.csv`), takes under `.artifacts/evidence/visualizers/{devcurve,spectrum}/live_check/20261130_xf_*`.
 
 ## Built (8 Nov, replaced 30 Nov)
 
