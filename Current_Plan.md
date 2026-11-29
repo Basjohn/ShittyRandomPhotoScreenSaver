@@ -967,7 +967,9 @@ removed.
   combined round, `tools/display_control.py`, operator's yes): 150 % to 125 % and back, the window rebuilt each time
   (generations 1 and 2) and drew native frames; the 125 % layout is right. Evidence
   `display/d1_run/20261129_rehearsal_dpi_sleep_vulkan/`. Left:
-  - [ ] A Settings round trip on Vulkan.
+  - [ ] A Settings round trip on Vulkan. Opened from the context menu (right click, "Settings": runtime torn down,
+    SettingsDialog, runtime recreated); the dialog is a QWidget window that may open on Display 0, so either `d1_run`
+    places it on the chosen display first, or the operator does the round trip and the lead reads the logs.
   - [ ] Sleep and wake: `[DISPLAY_POWER]` off was handled (rotation paused, the Visualizer parked), then the LG TV left
     Windows' topology and rejoined 10 s later ("Screen removed/added: LG TV"), and `d1_run`'s guard killed the run at
     the rejoin (the window read as on another monitor), so wake recovery is unproven. First teach `d1_run` a declared
