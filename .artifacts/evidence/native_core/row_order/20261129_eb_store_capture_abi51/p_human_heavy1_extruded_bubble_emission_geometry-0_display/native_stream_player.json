@@ -1,0 +1,136 @@
+{
+ "mode": "extruded_bubble",
+ "deliveries": "D:\\Temp\\Scratch\\SRPSS\\reactivity_baselines\\extruded_bubble_human_heavy1_extruded_bubble_emission_geometry-0_display",
+ "store": "capture",
+ "key": "human_heavy1|extruded_bubble_emission_geometry=0|display",
+ "multisampled": true,
+ "children": {
+  "vulkan": {
+   "api": "vulkan",
+   "mode": "extruded_bubble",
+   "inputs": 2776,
+   "runtime": {
+    "module": "_srpss_native_core",
+    "version": "0.1.0",
+    "abi": 51,
+    "qt_compiled": "6.12.0",
+    "qt_runtime": "6.12.0",
+    "msc_full_ver": 194435230,
+    "py_limited_api": 50987008,
+    "with_quick": true,
+    "module_path": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\release\\native_module\\_srpss_native_core.pyd",
+    "loaded_modules": {
+     "Qt6Core.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Core.dll",
+     "Qt6Gui.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Gui.dll",
+     "Qt6Qml.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Qml.dll",
+     "Qt6Quick.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Quick.dll",
+     "msvcp140.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\shiboken6\\MSVCP140.dll",
+     "msvcp140_1.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\MSVCP140_1.dll",
+     "msvcp140_2.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\MSVCP140_2.dll",
+     "vcruntime140.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\VCRUNTIME140.dll",
+     "vcruntime140_1.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\shiboken6\\VCRUNTIME140_1.dll",
+     "python3.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\python3.DLL",
+     "vulkan-1.dll": null
+    }
+   },
+   "stopped_at": null,
+   "arena_writes": 3,
+   "tag": "vulkan",
+   "variants": [
+    "[4]"
+   ],
+   "drawn": 2586,
+   "seconds": 48.0,
+   "teardown": {
+    "messages": {
+     "entries": [
+      {
+       "count": 1,
+       "first_caller": "_srpss_native_core.pyd",
+       "id": "Loader Message",
+       "message": "windows_read_data_files_in_registry: Registry lookup failed to get layer manifest files.",
+       "objects": [
+        {
+         "handle": "0x1639d9f99a0",
+         "type": 1
+        }
+       ],
+       "phase": "create",
+       "qt_known_false_positive": false,
+       "severity": "warning",
+       "source": "our_instance",
+       "stack": [
+        "vulkan-1.dll+0x26888",
+        "vulkan-1.dll+0x6383f",
+        "vulkan-1.dll+0x777f5",
+        "vulkan-1.dll+0x47ebd",
+        "vulkan-1.dll+0x5b065",
+        "vulkan-1.dll+0x5d33a",
+        "vulkan-1.dll+0x6c0b5",
+        "_srpss_native_core.pyd+0x1444ec",
+        "_srpss_native_core.pyd+0x14d3e4",
+        "_srpss_native_core.pyd+0x42fb",
+        "python314.dll+0x17742",
+        "python314.dll+0x505ef",
+        "python314.dll+0x4fe89",
+        "python314.dll+0x53c37",
+        "python314.dll+0xe989f",
+        "python314.dll+0xe9f28",
+        "python314.dll+0xebefc",
+        "python314.dll+0xeac9c",
+        "python314.dll+0x162c3b",
+        "python314.dll+0x162e24",
+        "python314.dll+0x162890",
+        "python314.dll+0x1627f5",
+        "python314.dll+0x1626ee",
+        "python314.dll+0x163a71",
+        "python314.dll+0x143666",
+        "python314.dll+0x1436c3",
+        "python.exe+0x1230",
+        "KERNEL32.DLL+0x2cd87",
+        "ntdll.dll+0xacaec"
+       ],
+       "thread": "unnamed (tid 13980)",
+       "type": 1
+      }
+     ],
+     "entries_dropped": 0,
+     "errors": 0,
+     "per_phase": {
+      "create": {
+       "errors": 0,
+       "info": 101,
+       "qt_known_false_positives": 0,
+       "warnings": 1
+      },
+      "instance teardown": {
+       "errors": 0,
+       "info": 0,
+       "qt_known_false_positives": 0,
+       "warnings": 0
+      }
+     },
+     "warnings": 1
+    },
+    "ok": true,
+    "steps": [
+     "adopting QVulkanInstance destroyed",
+     "vkDestroyDebugUtilsMessengerEXT",
+     "vkDestroyInstance"
+    ]
+   },
+   "exit_code": 0,
+   "wall_s": 50.2
+  }
+ },
+ "results": {
+  "vulkan": {
+   "frames": 2776,
+   "drawn": 2586,
+   "seconds": 48.0,
+   "wall_s": 50.2,
+   "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+   "stored_bytes": 305620
+  }
+ }
+}

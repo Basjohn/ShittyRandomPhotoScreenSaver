@@ -190,7 +190,7 @@ def program(variant: tuple) -> dict:
                DefocusStep("near_defocus", NEAR, SCENE, when="near_layer"),
                BloomStep("scene_bloom", f"{SCENE}.emission"),
                CompositeStep("scene_show", "overlay_glow", f"{SCENE}.colour", "scene_bloom.glow",
-                             scene_frame="oriented", scene_rows="up")]
+                             scene_frame="oriented")]
     one = (1, 1)
     targets = [
         ModeTarget(PROBE, (TargetAttachment("colour", "rgba16f", clear=(0.0, 0.0, 0.0, 1.0)),), size=one,

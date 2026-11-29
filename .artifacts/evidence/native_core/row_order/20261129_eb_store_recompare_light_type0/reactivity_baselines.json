@@ -1,0 +1,116 @@
+{
+ "mode": "extruded_bubble",
+ "action": "compare",
+ "layers": [
+  "L",
+  "P"
+ ],
+ "apis": [
+  "vulkan"
+ ],
+ "estimated_s": 206.6,
+ "controls": [],
+ "shader_control": null,
+ "runs": {
+  "human_heavy1|extruded_bubble_light_type=0|display": {
+   "take": "human_heavy1",
+   "run": ":extruded_bubble_light_type=0",
+   "seconds": 30.0,
+   "L": {
+    "wall_s": 156.3,
+    "inputs": [
+     2776,
+     2776
+    ],
+    "complete": true,
+    "switch_input": 2564,
+    "stopped_at": null,
+    "halves": {
+     "first": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "second": {
+      "expected": 1282,
+      "compared": 1282,
+      "both_undrawn": 0
+     },
+     "switch": {
+      "expected": 212,
+      "compared": 22,
+      "both_undrawn": 190
+     }
+    },
+    "columns": {
+     "record": {
+      "first": null,
+      "count": 0
+     },
+     "settings": {
+      "first": null,
+      "count": 0
+     },
+     "card": {
+      "first": null,
+      "count": 0
+     },
+     "blocks": {
+      "first": null,
+      "count": 0
+     },
+     "geometry": {
+      "first": null,
+      "count": 0
+     }
+    },
+    "first_differing_input": null,
+    "differing_inputs": 0,
+    "identical": true,
+    "stored_module": {
+     "abi": 51,
+     "commit": "c53bebf6c851322ffa48b87a5032d716eebae7cc",
+     "sha256": "3cb32ead81086cceb50f1c23b91d0de1c42cd4393607462bdee82a3d678291d6"
+    },
+    "pass": true
+   },
+   "P": {
+    "wall_s": 52.4,
+    "exit_code": 0,
+    "results": {
+     "vulkan": {
+      "frames": [
+       2776,
+       2776
+      ],
+      "drawn": 2586,
+      "seconds": 48.3,
+      "wall_s": 50.5,
+      "file": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.claude\\worktrees\\agent-a36194f97cf030481\\tools\\baselines\\reactivity\\extruded_bubble_P_vulkan.json.xz",
+      "rule": "byte identity",
+      "first_differing_frame": null,
+      "differing_frames": 0,
+      "pass": true,
+      "stored_module": {
+       "abi": 51,
+       "commit": "c53bebf6c851322ffa48b87a5032d716eebae7cc",
+       "sha256": "3cb32ead81086cceb50f1c23b91d0de1c42cd4393607462bdee82a3d678291d6"
+      },
+      "stopped_at": null
+     }
+    },
+    "errors": {},
+    "pass": true
+   }
+  }
+ },
+ "elapsed_s": 208.8,
+ "pass": true,
+ "sizes": {
+  "bubble_L.json.xz": 355476,
+  "bubble_P_opengl.json.xz": 177312,
+  "bubble_P_vulkan.json.xz": 177300,
+  "extruded_bubble_L.json.xz": 608884,
+  "extruded_bubble_P_vulkan.json.xz": 305020
+ }
+}

@@ -136,10 +136,6 @@ void valueSceneFromTargetY(const ModeCard &card, const QSize &target, double *ou
 {
     valueSceneFromTarget(card, target, out, 1);
 }
-void valueSceneRowsUp(const ModeCard &card, const QSize &, double *out)
-{
-    out[0] = card.sceneRowsUp ? 1.0 : 0.0;
-}
 
 } // namespace
 
@@ -180,9 +176,6 @@ bool sceneAnchor(const ModeProgram &program, const ModeCard &card, const QSize &
                  QSize *sceneSize)
 {
     *sceneCard = card;
-    // N5.6: a pass into the scene (the defocus step's gather) reads u_scene_rows_up as the composite does: the program's
-    // scene rows, which its scene and near layer hold alike.
-    sceneCard->sceneRowsUp = program.sceneRowsUp();
     *sceneSize = surface;
     if (!card.valid || !card.hasSceneItem || bloomAtTargetOrigin())
         return false;
@@ -300,8 +293,6 @@ const ModeCoreMember kModeCoreMembers[] = {
     // surface's own unturned, the window's frame under a turned card (Python's gl_FragCoord.xy - uOrigin).
     { "u_scene_from_target_x", 3, true, valueSceneFromTargetX },
     { "u_scene_from_target_y", 3, true, valueSceneFromTargetY },
-    // ABI 40: 1 where the program's scene holds OpenGL's rows (its composite's "scene_rows": "up"), else 0.
-    { "u_scene_rows_up", 1, false, valueSceneRowsUp }, // the program's (packFrame sets it on the card), no card key
     // The Oscilloscope renderer's own names for two of the card's numbers (its program, oscilloscope_program.py; round
     // 2 L7's scan of implementations/oscilloscope.py).
     { "uOriented", 2, true, valueOrientedSize },          // the item's logical size in the content's orientation
@@ -2440,7 +2431,7 @@ bool ModeCard::operator==(const ModeCard &o) const
         && hasSceneItem == o.hasSceneItem && std::memcmp(sceneItem, o.sceneItem, sizeof sceneItem) == 0
         && hasSceneOriented == o.hasSceneOriented && std::memcmp(sceneOriented, o.sceneOriented, sizeof sceneOriented) == 0
         && std::memcmp(sceneFromWindow, o.sceneFromWindow, sizeof sceneFromWindow) == 0
-        && orientedFrame == o.orientedFrame && sceneRowsUp == o.sceneRowsUp;
+        && orientedFrame == o.orientedFrame;
 }
 
 // ------------------------------------------------------------------------------------------------- blends
@@ -2804,9 +2795,6 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             // ABI 35: "oriented": drawn in the content's orientation, Python's orient_visualizer_scene_frame).
             const bool withFrame = o.contains(QStringLiteral("scene_frame"));
             const QJsonValue frame = o.value(QStringLiteral("scene_frame"));
-            // ABI 40: "scene_rows": "up" (overlay_glow only): the scene holds OpenGL's rows.
-            const bool withRows = o.contains(QStringLiteral("scene_rows"));
-            const QJsonValue rows = o.value(QStringLiteral("scene_rows"));
             // ABI 48 (N5.5): "shafts": "<target>.<attachment>" (overlay_glow only): a shaft level, its red the rays'
             // light, read at the glow's uv, times the mode's u_shaft_colour and the scene's coverage, added into the
             // glow; without a "glow" the shafts alone (Python's composite where Glow is 0).
@@ -2822,12 +2810,11 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             const bool glowForm = form == CompositeForm::OverlayGlow || form == CompositeForm::OpaqueGlow; // N5.2c
             const bool glowNeeded = glowForm && !withShafts;
             if (!parsed
-                || o.size() != 3 + (withGlow ? 1 : 0) + (withFrame ? 1 : 0) + (withRows ? 1 : 0) + (withShafts ? 1 : 0)
+                || o.size() != 3 + (withGlow ? 1 : 0) + (withFrame ? 1 : 0) + (withShafts ? 1 : 0)
                                    + (withFade ? 1 : 0)
                 || (withFade && (fade != QJsonValue(QStringLiteral("none"))
                                  || (form != CompositeForm::Overlay && form != CompositeForm::OverlayGlow)))
                 || !passName(pass.name)
-                || (withRows && (rows != QJsonValue(QStringLiteral("up")) || form != CompositeForm::OverlayGlow))
                 || !fragmentPack.isEmpty() || !scene.isString() || !targetTextureName(scene.toString().toLatin1())
                 || (withGlow && !glowForm) || (glowNeeded && !withGlow)
                 || (withGlow && !glowOf(glow.toString().toLatin1()))
@@ -2840,15 +2827,14 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                                         "opaque_glow or opaque, \"scene\": \"<target>.<attachment>\", \"glow\": \"<bloom "
                                         "step>.glow\" (the glow forms only, a bloom step before it), \"shafts\"?: "
                                         "\"<target>.<attachment>\" (overlay_glow only; its glow then optional), "
-                                        "\"scene_frame\"?: \"window\" or \"oriented\", \"scene_rows\"?: \"up\" "
-                                        "(overlay_glow only), \"fade\"?: \"none\" (overlay and overlay_glow only)} "
+                                        "\"scene_frame\"?: \"window\" or \"oriented\", \"fade\"?: \"none\" "
+                                        "(overlay and overlay_glow only)} "
                                         "with an empty pack").arg(i);
                 return false;
             }
             pass.compositeFadeNone = withFade;                                                      // ABI 49
             pass.sceneFrameWindow = withFrame && frame == QJsonValue(QStringLiteral("window"));
             pass.sceneFrameOriented = withFrame && frame == QJsonValue(QStringLiteral("oriented")); // ABI 35
-            pass.sceneRowsUp = withRows;                                                            // ABI 40
             pass.compositeShafts = withShafts;                                                      // ABI 48
             pass.compositeGlow = withGlow;
             coreFragment = withShafts ? compositeShaftsShader(withGlow) : compositeShader(form);
@@ -3439,8 +3425,6 @@ QJsonObject ModeProgram::toJson() const
             p.insert(QStringLiteral("scene_frame"), QStringLiteral("oriented")); // ABI 35
         if (pass.allocationViewport)
             p.insert(QStringLiteral("viewport"), QStringLiteral("allocation")); // ABI 37
-        if (pass.sceneRowsUp)
-            p.insert(QStringLiteral("scene_rows"), QStringLiteral("up")); // ABI 40
         p.insert(QStringLiteral("sorted_pack"), pass.sorted.isValid());
         QJsonArray outputs;
         for (const PassOutput &output : pass.outputs)
@@ -3611,19 +3595,6 @@ bool ModeProgram::sceneFrameWindow() const
         if (pass.stage != StageKind::Composite)
             continue;
         if (!pass.sceneFrameWindow)
-            return false;
-        composite = true;
-    }
-    return composite;
-}
-
-bool ModeProgram::sceneRowsUp() const
-{
-    bool composite = false;
-    for (const ModePass &pass : passes) {
-        if (pass.stage != StageKind::Composite)
-            continue;
-        if (!pass.sceneRowsUp)
             return false;
         composite = true;
     }
@@ -4277,7 +4248,6 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
     // nothing allocated).
     ModeCard surfaceCard = card;
     surfaceCard.orientedFrame = sceneFrameOriented();
-    surfaceCard.sceneRowsUp = sceneRowsUp();      // ABI 40
     if (quint32(record.size()) != schema.recordBytes) {
         *error = QStringLiteral("a %1-byte record is not schema 0x%2's %3").arg(record.size())
                      .arg(schema.schemaId, 0, 16).arg(schema.recordBytes);

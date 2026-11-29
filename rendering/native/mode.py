@@ -112,7 +112,6 @@ MODE_CORE_MEMBERS = {
     "u_scene_item": (4, True),     # ABI 27: the item's cover in the target's pixels (left, top, width, height)
     "u_scene_from_target_x": (3, True),  # ABI 29: the target's pixel to the scene's texel (the composite's), rows x
     "u_scene_from_target_y": (3, True),  # and y: the surface's own unturned, the window's frame under a turned card
-    "u_scene_rows_up": (1, False),  # ABI 40: 1 where the program's scene holds OpenGL's rows (composite "scene_rows")
     "uOriented": (2, True),
     "uQuarters": (1, True),
     "u_srpss_batch": (1, False),   # N3.2 (D15 point 6): a batched pass's batch
@@ -806,9 +805,8 @@ class CompositeStep:
     says the scene is drawn in the content's orientation (Python's ``orient_visualizer_scene_frame``: Waveform): under a
     turned card the scene target is Python's SceneTarget of the oriented frame and the composite turns its texels into
     the window (the card's ``scene_oriented`` and ``scene_from_window``). Without either a turned card's bloom or
-    composite is refused. ABI 40: ``scene_rows="up"`` (overlay_glow only) says the scene holds OpenGL's rows (its
-    bottom row at the target's memory row 0, Python's SceneTarget memory: Waveform's own-camera scene); the composite
-    reads it there (the core's ``u_scene_rows_up``). ABI 48 (N5.5): ``shafts`` (overlay_glow only) is a shaft level
+    composite is refused. Every program's scene holds the core's one row order, top row first (ABI 51: the composite
+    declares no other). ABI 48 (N5.5): ``shafts`` (overlay_glow only) is a shaft level
     (``"<target>.<attachment>"``, its red the rays' light, covering the allocation like the glow), read at the glow's
     uv, times the block's ``u_shaft_colour`` (vec3, a setting or record field by the one rule) and the scene's
     coverage, added into the glow before the discard, tone map and dither test (``target.py`` ``_with_shafts``); with
@@ -822,7 +820,6 @@ class CompositeStep:
     scene: str
     glow: str | None = None
     scene_frame: str | None = None
-    scene_rows: str | None = None
     shafts: str | None = None
     fade: str | None = None
 
@@ -837,8 +834,6 @@ class CompositeStep:
             raise ValueError("the glow forms read a bloom step's glow (overlay_glow with shafts may read none)")
         if self.scene_frame not in SCENE_FRAMES:
             raise ValueError(f"unknown scene frame {self.scene_frame!r} (\"window\", \"oriented\", or none)")
-        if self.scene_rows not in (None, "up") or (self.scene_rows is not None and self.form != "overlay_glow"):
-            raise ValueError("scene_rows is \"up\" (an overlay_glow composite's scene in OpenGL's rows) or none")
         if self.fade not in (None, "none") or (self.fade is not None and self.form not in ("overlay", "overlay_glow")):
             raise ValueError("fade is \"none\" (an overlay or overlay_glow composite drawn at u_fade 1) or None")
 
@@ -848,8 +843,6 @@ class CompositeStep:
             entry["glow"] = self.glow
         if self.scene_frame is not None:
             entry["scene_frame"] = self.scene_frame
-        if self.scene_rows is not None:
-            entry["scene_rows"] = self.scene_rows
         if self.shafts is not None:
             entry["shafts"] = self.shafts
         if self.fade is not None:

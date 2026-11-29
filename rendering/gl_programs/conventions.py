@@ -89,36 +89,59 @@ vec2 fragUv(vec2 targetSize) {{ return fragPixel(targetSize) / targetSize; }}
 """
 SRPSS_CONVENTIONS_FRAGMENT_GLSL = "\n#define SRPSS_CONVENTIONS_FRAGMENT" + SRPSS_CONVENTIONS_GLSL
 
-# A scene drawn from its own camera (D5.5: OpenGL form, its rows bottom-up and its clip depth -1 to 1; Waveform's) into
-# a target of the drawing renderer's (N5.4), held in OpenGL's rows on every renderer: every backend puts clip -Y at a
-# target's memory row 0, so drawn unflipped the scene's memory is the Python renderer's own, row for row, and its
-# anti-aliased edges meet the multisample pattern as Python's do (drawn flipped they met it mirrored and differed). The
-# native core reads such a scene through its composite's "scene_rows": "up" (ABI 40). It follows the conventions
-# include and reads the block's z (1 on the native core's targets) and w (1 where the target's clip depth runs 0 to 1:
-# Vulkan, ABI 40); this OpenGL renderer writes 0 to both, so each function is its argument, bit for bit. A native
-# surface-sized scene target is its 64-pixel bucket (``mode_content.cpp`` sceneAnchor, Python's SceneTarget):
-# ``viewport`` is the scene's pixels and ``targetPx`` the target's (the core's ``u_target_px``; equal for an
-# explicit-size target, whose share is then exactly 1), and the scene takes the bucket's first ``viewport`` columns and
-# rows, as Python's viewport does. The vertex stage places with ``srpssTargetClip``; a fragment stage reads its own uv
-# with ``srpssGlFragUv``.
+# A scene drawn from its own camera (D5.5: OpenGL form, its rows bottom-up and its clip depth -1 to 1; Waveform's and
+# Extruded Bubble's) into a target of the drawing renderer's (N5.4). It follows the conventions include and reads the
+# block's z (1 where the drawn target's top row lies at clip NDC -Y: the native core's OpenGL and Vulkan targets) and w
+# (1 where the target's clip depth runs 0 to 1: the native core's Vulkan targets, ABI 40); this OpenGL renderer writes
+# 0 to both, so each function is its argument, bit for bit. Under the native core the scene is drawn in the core's one
+# row order (ABI 51), top row first, like every other program: a surface-sized scene target is its 64-pixel bucket
+# with the scene at its bottom left (``mode_content.cpp`` sceneAnchor, Python's SceneTarget turned top-first), where
+# the core's composite and defocus gather read it. ``viewport`` is the scene's pixels and ``targetPx`` the target's (the
+# core's ``u_target_px``; equal for an explicit-size target, whose share is then exactly 1). The vertex stage places
+# with ``srpssTargetClip`` (the share, then the row turn); a fragment stage reads its own pixel in OpenGL's form, rows up
+# from the scene's bottom, with ``srpssGlFragPixel`` (its uv over the scene with ``srpssGlFragUv``), and samples a
+# texture its own passes drew into such a target at an OpenGL-form uv over the target through ``srpssSceneUv``
+# (``srpssSceneLod``).
+# ``SRPSS_GL_FORM_TARGET`` keeps a pass's target in OpenGL's memory rows (no turn): an explicit-size target only the
+# program's own passes sample at OpenGL-form uvs (Waveform's planar reflection and the floor's pre-pass), never one the
+# core reads.
 SRPSS_TARGET_CLIP_GLSL = """
 #ifndef SRPSS_TARGET_CLIP
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
+#ifndef SRPSS_GL_FORM_TARGET
     if (srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
+        clip.y = -clip.y;
     }
+#endif
     if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
+}
+vec2 srpssSceneUv(vec2 glUv) {
+#ifdef SRPSS_GL_FORM_TARGET
+    return glUv;
+#else
+    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+#endif
 }
 #endif
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_TARGET_CLIP_FRAGMENT)
 #define SRPSS_TARGET_CLIP_FRAGMENT
-vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return fragPixel(targetPx) / viewport; }
+vec2 srpssGlFragPixel(vec2 targetPx) {
+    vec2 p = fragPixel(targetPx);
+#ifdef SRPSS_GL_FORM_TARGET
+    return p;
+#else
+    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+#endif
+}
+vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
+vec4 srpssSceneLod(sampler2D scene, vec2 glUv, float lod) { return textureLod(scene, srpssSceneUv(glUv), lod); }
 #ifdef SRPSS_SCENE_ITEM_ONLY
 bool srpssOutsideItem(vec2 viewport, vec2 targetPx) {
-    vec2 p = fragPixel(targetPx);
+    vec2 p = srpssGlFragPixel(targetPx);
     return p.x >= viewport.x || p.y >= viewport.y;
 }
 #define srpssItemOnly(viewport, targetPx) if (srpssOutsideItem(viewport, targetPx)) discard

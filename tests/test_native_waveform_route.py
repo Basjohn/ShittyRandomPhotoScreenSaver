@@ -133,22 +133,15 @@ def test_a_variant_program_mode_loads_without_a_fragment_pack(monkeypatch):
         content.load("waveform_ribbon")
 
 
-def test_the_scene_is_composited_in_opengl_rows():
-    """ABI 40: Waveform's scene holds OpenGL's rows (drawn unflipped, Python's SceneTarget memory), so its composite
-    declares "scene_rows": "up"; the step admits it on overlay_glow alone."""
-    import pytest
-
-    from rendering.native.mode import CompositeStep
+def test_the_scene_is_composited_in_the_core_s_rows():
+    """ABI 51: Waveform's scene is drawn top row first like every other program's, so its composite declares no row
+    order (tests/test_native_row_order.py refuses one anywhere)."""
     from rendering.quick.visualizer.native_route import waveform_program, waveform_variant
 
     show = next(p for p in waveform_program(waveform_variant(_snapshot()))["passes"] if p.name == "waveform_show")
-    assert show.declaration()["scene_rows"] == "up"
-    # Negative controls: another form or another value is refused; without it nothing is declared.
-    with pytest.raises(ValueError):
-        CompositeStep("show", "overlay", "scene.colour", scene_rows="up")
-    with pytest.raises(ValueError):
-        CompositeStep("show", "overlay_glow", "scene.colour", "bloom.glow", scene_rows="down")
-    assert "scene_rows" not in CompositeStep("show", "overlay_glow", "scene.colour", "bloom.glow").declaration()
+    declaration = show.declaration()
+    assert "scene_rows" not in declaration
+    assert declaration["composite"] == "overlay_glow" and declaration["scene_frame"] == "oriented"
 
 
 def test_a_stage_off_draws_nothing_through_its_counts():

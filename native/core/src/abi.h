@@ -332,4 +332,11 @@
 // offered). host_inject_device_lost also takes a window host (harness only: Qt's render loop meets the injected loss on
 // the window's device), and a window's loss record carries qrhi_lost and qrhi_device_before. Backward compatible: no
 // call changes for an earlier caller; a device without the extension is created exactly as before.
-#define SRPSS_NATIVE_CORE_ABI 50
+// 51 (NF, one row-order convention again): every program's scene holds the core's one row order, top row first, at
+// its bucket's bottom left (sceneAnchor). The composite step's "scene_rows" (ABI 40) and the core member
+// u_scene_rows_up (ABI 40, the defocus blocks' since 47) are removed: the composite forms read the scene and its glow
+// mirrored to the image's top-first rows, and the defocus gather steps Python's +sin(a) taps as -sin(a), for every
+// program. Waveform and Extruded Bubble draw so (rendering/gl_programs/conventions.py srpssTargetClip, their own
+// passes' shader packs). Not backward compatible for a program declaring "scene_rows" (refused as an unknown key);
+// every other program's frames are unchanged.
+#define SRPSS_NATIVE_CORE_ABI 51
