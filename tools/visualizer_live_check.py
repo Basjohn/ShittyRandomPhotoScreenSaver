@@ -123,6 +123,17 @@ def engine_worker_path(app_args) -> bool:
     chosen = parse_experiment_flags(list(app_args)).visualizer_engine_worker
     return visualizer_engine_worker_platform_default() if chosen is None else bool(chosen)
 
+
+def run_backend_request(app_args, out: Path) -> str:
+    """The Qt Quick backend the run's saver asks for, as its product start resolves it: the switch in ``app_args``
+    (``--app-arg=--vulkan`` / ``--app-arg=--graphics-backend=<name>``), else the Graphics Backend setting of the
+    run's profile copy (``<out>/profile``). What it actually ran after a start-up fallback is in its log."""
+    from core.diagnostics.experiment_flags import parse_experiment_flags
+    from core.settings.render_backend import read_render_backend_setting
+
+    requested = parse_experiment_flags(list(app_args)).graphics_backend
+    return requested or read_render_backend_setting(storage_base_dir=(out / "profile").resolve())
+
 # Guide numbers for a 60 Hz panel and the ~90 Hz authored cadence (flags, not pass/fail gates).
 _FLAGS = (
     ("publish_to_swap_ms", 20.0, "publish -> swap median over 20 ms: the frame age budget is gone"),
@@ -1353,11 +1364,9 @@ def _report(args, out: Path, clip: Path | None, overrides: dict, conditions: dic
     phases_path = out / "phases.json"
     # Waveform's receipts (renderer stages, admitted configuration, PCM) are the Python renderer's; on Vulkan the core
     # draws it (N5.4, 22 Nov) and the run is judged on the frame figures like every native mode.
-    from core.diagnostics.experiment_flags import parse_experiment_flags
-
     python_waveform = (measure_visualizer and "visualizer_timing_failure" not in summary
                        and args.mode == 'waveform_ribbon'
-                       and parse_experiment_flags(list(args.app_arg)).graphics_backend != 'vulkan')
+                       and run_backend_request(args.app_arg, out) != 'vulkan')
     if python_waveform and not phases_path.exists():
         raise RuntimeError('Waveform run has no phase/admission receipt')
     if phases_path.exists():

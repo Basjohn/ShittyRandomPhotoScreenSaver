@@ -8,9 +8,12 @@ window or scene graph is created.
 The one backend owner (D10 point 1, Current_Plan.md item 8b N2.7). This module chooses the process's Qt Quick
 graphics backend once, and every answer about it comes from here (:func:`active_quick_backend`):
 
-- OpenGL is the product path, unchanged. Vulkan is the rehearsal path, asked for only by the diagnostic switch
-  ``--graphics-backend=vulkan`` (``core.diagnostics.experiment_flags``; never an environment variable) and run by
-  the lead, bounded, on Display 1. After the flip the same owner reads a setting instead.
+- The product start (``main.py``: ``configure_quick_graphics(from_setting=True)``) runs the Graphics Backend
+  setting (Settings -> Display, ``display.render_backend_mode``: ``core.settings.render_backend``), read once here
+  before Qt exists; a change applies at the next start. The diagnostic switch ``--graphics-backend=<name>`` (or
+  ``--vulkan``; ``core.diagnostics.experiment_flags``, never an environment variable) overrides it for that run.
+  Every other caller (tests, tools, harnesses) names its backend or runs the switch, else OpenGL: none of them
+  reads the operator's profile.
 - On Vulkan every product Qt Quick window renders on a device of the native core's, given to it before its first
   show (D6 points 1 and 2: :func:`host_or_quit_quick_window`); the process's Vulkan instance is the module's, made
   after the application and before any window (:func:`start_quick_backend`).
@@ -366,6 +369,7 @@ def configure_quick_graphics(
     reason: str = "quick-bootstrap",
     backend: str | None = None,
     start_state_dir: Path | None = None,
+    from_setting: bool = False,
 ) -> QuickBootstrapState:
     """Select the production Quick graphics API and global surface format.
 
@@ -375,7 +379,8 @@ def configure_quick_graphics(
     nondeterministic.
 
     The backend is the owner's choice (:func:`active_quick_backend`): ``backend`` names the request, else the
-    diagnostic switch does (``--graphics-backend``), else OpenGL. Every backend gets the same OpenGL surface format
+    diagnostic switch does (``--graphics-backend``), else, with ``from_setting`` (the product start only), the
+    Graphics Backend setting, else OpenGL. Every backend gets the same OpenGL surface format
     and application attributes, so a Vulkan start that falls back before any window exists runs exactly the OpenGL
     product configuration. ``start_state_dir`` is where Vulkan start records live (the product's state folder when
     None; tests name their own).
@@ -394,7 +399,8 @@ def configure_quick_graphics(
             "Qt Quick graphics bootstrap must run before QApplication creation"
         )
 
-    chosen = _choose_quick_backend(backend, start_state_dir)
+    chosen = _choose_quick_backend(backend, start_state_dir,
+                                   setting_reader=_read_backend_setting if from_setting else None)
 
     from rendering.gl_format import build_surface_format
 
@@ -440,8 +446,9 @@ class QuickBackend:
     """The Qt Quick graphics backend this process runs: the one owner's answer (D10 point 1)."""
 
     api: str = "opengl"          # what the process runs: one of QUICK_BACKENDS
-    requested: str = "opengl"    # what was asked for (the diagnostic switch; OpenGL without it)
+    requested: str = "opengl"    # what was asked for (the diagnostic switch, else the setting, else OpenGL)
     reason: str = ""             # why ``api`` is not ``requested``; "" when it is
+    requested_by: str = "default"  # who asked: "argument" (a caller or the switch), "setting" or "default"
 
     @property
     def qt_graphics_api(self) -> str:
@@ -571,16 +578,36 @@ def _consume_unfinished_starts(folder: Path) -> list[dict[str, Any]]:
     return unfinished
 
 
-def _choose_quick_backend(backend: str | None, state_dir: Path | None) -> QuickBackend:
+def _read_backend_setting() -> str:
+    from core.settings.render_backend import read_render_backend_setting
+
+    return read_render_backend_setting()
+
+
+_REQUESTED_BY_TEXT = {"argument": "the command line or its caller", "setting": "the Graphics Backend setting",
+                      "default": "the default (no setting read)"}
+
+
+def _choose_quick_backend(backend: str | None, state_dir: Path | None, *,
+                          setting_reader: Any = None) -> QuickBackend:
+    """``setting_reader`` (the product start's :func:`_read_backend_setting`) is called at most once, and only when
+    neither ``backend`` nor the diagnostic switch names a backend."""
+    requested_by = "argument"
     if backend is None:
         from core.diagnostics.experiment_flags import graphics_backend_request
 
         backend = graphics_backend_request()
+    if backend is None:
+        requested_by = "default"
+        if setting_reader is not None:
+            backend, requested_by = setting_reader(), "setting"
     requested = str(backend or "opengl").strip().lower()
     if requested not in QUICK_BACKENDS:
         raise ValueError(f"unknown Qt Quick backend {backend!r} (the backends are {', '.join(QUICK_BACKENDS)})")
+    _logger().info("[QUICK_BACKEND] %s requested by %s", _QT_GRAPHICS_API_NAMES[requested],
+                   _REQUESTED_BY_TEXT[requested_by])
     if requested == "opengl":
-        _owner.backend = QuickBackend()
+        _owner.backend = QuickBackend(requested_by=requested_by)
         return _owner.backend
     folder = _start_record_folder(state_dir)
     unfinished = _consume_unfinished_starts(folder)
@@ -588,7 +615,7 @@ def _choose_quick_backend(backend: str | None, state_dir: Path | None) -> QuickB
         last = unfinished[-1]
         reason = (f"the Vulkan start of {last.get('started') or 'an earlier run'} did not complete "
                   f"({last.get('reason') or 'no reason recorded'})")
-        _owner.backend = QuickBackend("opengl", requested, reason)
+        _owner.backend = QuickBackend("opengl", requested, reason, requested_by)
         _logger().error("[QUICK_BACKEND] Starting on OpenGL instead of Vulkan: %s; the next start tries Vulkan "
                         "again", reason)
         return _owner.backend
@@ -602,8 +629,8 @@ def _choose_quick_backend(backend: str | None, state_dir: Path | None) -> QuickB
         "reason": "",
     })
     _owner.record = record
-    _owner.backend = QuickBackend("vulkan", requested)
-    _logger().info("[QUICK_BACKEND] Vulkan requested (diagnostic rehearsal path); start record %s", record)
+    _owner.backend = QuickBackend("vulkan", requested, requested_by=requested_by)
+    _logger().info("[QUICK_BACKEND] Vulkan start record %s", record)
     return _owner.backend
 
 
@@ -662,7 +689,8 @@ def _fall_back_before_any_window(reason: str) -> None:
         raise RuntimeError(f"the Vulkan start failed after a Qt Quick window exists ({reason})")
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL)
     requested = _owner.backend.requested
-    _owner.backend = QuickBackend("opengl", requested, f"the Vulkan start failed: {reason}")
+    _owner.backend = QuickBackend("opengl", requested, f"the Vulkan start failed: {reason}",
+                                  _owner.backend.requested_by)
     _record_failed_start(reason)
     _logger().critical("[QUICK_BACKEND] Vulkan start failed (%s): this process runs on OpenGL, and so does the next "
                        "start", reason)

@@ -66,8 +66,19 @@ from tools import artifact_paths  # noqa: E402
 
 BASELINES = ROOT / "tools" / "baselines" / "preflip"
 #: Tokens for the live check's ``--app-arg`` (``--app-arg`` here; set once by ``main``): a native Vulkan row passes
-#: ``--graphics-backend=vulkan``. Empty for the product's default OpenGL path.
+#: ``--graphics-backend=vulkan``. Without a backend token the rows run OpenGL (:func:`pinned_backend_args`), as they
+#: did before the Graphics Backend setting existed, whatever the copied profile chose.
 APP_ARGS: list[str] = []
+
+
+def pinned_backend_args(tokens: list[str]) -> list[str]:
+    """``tokens`` with ``--graphics-backend=opengl`` added when none names a backend: a baseline row never follows the
+    copied profile's Graphics Backend setting."""
+    from core.diagnostics.experiment_flags import GRAPHICS_BACKEND_FLAG, parse_experiment_flags
+
+    if parse_experiment_flags(["preflip_pack", *tokens]).graphics_backend is not None:
+        return list(tokens)
+    return [*tokens, f"{GRAPHICS_BACKEND_FLAG}=opengl"]
 #: Persisted settings every row and session also writes, after its own (``--setting KEY=JSON``; set once by ``main``):
 #: a port's run with a look its defaults leave off (N5.2d: motion blur and trails, ``transitions.<section>.motion_blur``).
 EXTRA_SETTINGS: list[tuple[str, object]] = []
@@ -948,7 +959,7 @@ def parse_setting(token: str) -> tuple[str, object]:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    APP_ARGS[:] = [str(token).lstrip("=") for token in args.app_arg]
+    APP_ARGS[:] = pinned_backend_args([str(token).lstrip("=") for token in args.app_arg])
     EXTRA_SETTINGS[:] = [parse_setting(token) for token in args.setting]
     if args.compare_only:
         old, new = (load_baseline(p) for p in args.compare_only)

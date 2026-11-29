@@ -44,10 +44,11 @@ Admissions:
   with ``--frame-trace`` (``gpu_pass_timing_wanted``). Without it a host's timer is never switched on and the core
   holds no timer, no query object and no per-frame call for it (:func:`gpu_pass_timing_admitted`). Its consumer is
   the backend owner that attaches native hosts (``rendering.quick.bootstrap``, N2.7: window hosts on Vulkan only).
-* ``--graphics-backend=vulkan`` — the Vulkan rehearsal path (D10 point 1, Current_Plan.md item 8b N2.7): the one
-  backend owner, ``rendering.quick.bootstrap``, runs the process's Qt Quick windows on Vulkan, on the native core's
-  device (D6). Run by the lead only, bounded, on Display 1 (``tools/d1_run.py --app-arg=--graphics-backend=vulkan``).
-  ``--graphics-backend=opengl`` names the default. Absent or any other value: OpenGL, the product path, unchanged
+* ``--graphics-backend=vulkan`` / ``--graphics-backend=opengl`` — this start's Qt Quick backend, whatever the
+  Graphics Backend setting (Settings -> Display, ``core.settings.render_backend``) says (D10 point 1): the one
+  backend owner, ``rendering.quick.bootstrap``, runs the process's Qt Quick windows on that API (Vulkan on the native
+  core's device, D6). Tools pass it to pin a run's backend (``tools/d1_run.py --app-arg=--graphics-backend=vulkan``).
+  Absent or any other value: the product start runs the setting, every other caller OpenGL
   (:func:`graphics_backend_request`). Only the ``=`` form is one token.
 * ``--vulkan`` — the same as ``--graphics-backend=vulkan``, short for the operator's own runs of what has landed on
   Vulkan (operator, 21 Nov 2026). An explicit ``--graphics-backend=`` token wins over it.
@@ -366,8 +367,9 @@ def gpu_pass_timing_admitted() -> bool:
 
 
 def graphics_backend_request() -> str | None:
-    """The Qt Quick backend ``--graphics-backend`` asked for (``"opengl"`` or ``"vulkan"``), or None (the default).
-    Read once, by the backend owner (``rendering.quick.bootstrap.configure_quick_graphics``)."""
+    """The Qt Quick backend ``--graphics-backend`` asked for (``"opengl"`` or ``"vulkan"``), or None (the product
+    start then runs the Graphics Backend setting). Read once, by the backend owner
+    (``rendering.quick.bootstrap.configure_quick_graphics``)."""
     return active_experiment_flags().graphics_backend
 
 
