@@ -120,8 +120,11 @@ public:
     VulkanDevice &operator=(const VulkanDevice &) = delete;
 
     // Before the window's scene graph is initialised: our QVulkanInstance and this device
-    // (QQuickGraphicsDevice::fromDeviceObjects, family, queue 0); with validation, Qt's QRhi names its objects.
-    void applyTo(QQuickWindow *window) const;
+    // (QQuickGraphicsDevice::fromDeviceObjects, family, queue 0); with validation, Qt's QRhi names its objects. N3.6
+    // defect (22 Nov): the window's configuration also names Qt Quick's own pipeline cache file, qqpc_vulkan in
+    // pipelineCacheDirectory() (pipeline_cache.h useQtQuickPipelineCacheFile: Qt skips its automatic file for an SRPSS
+    // window's flags). Returns that call's report (empty when nothing was applied).
+    QJsonObject applyTo(QQuickWindow *window) const;
     // N3.6, after a device loss: only this device for the window's next QRhi (QQuickWindow::setGraphicsDevice, a plain
     // store Qt reads when it creates its QRhi again). The render thread, from the window's sceneGraphInvalidated.
     void giveDeviceTo(QQuickWindow *window) const;

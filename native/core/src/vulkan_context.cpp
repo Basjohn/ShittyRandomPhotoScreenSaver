@@ -890,21 +890,26 @@ VulkanDevice::~VulkanDevice()
     destroy();
 }
 
-void VulkanDevice::applyTo(QQuickWindow *window) const
+QJsonObject VulkanDevice::applyTo(QQuickWindow *window) const
 {
     if (!window || !g_instance || !g_instance->adopted || !m_device)
-        return;
+        return {};
+    QQuickGraphicsConfiguration config = window->graphicsConfiguration();
     if (g_instance->validationLoaded) {
         // With validation, Qt's QRhi names its resources and labels its passes (QRhi::EnableDebugMarkers), so a
         // message names Qt's objects as well as ours. Read by createRhi for an imported device too (facts E2).
-        QQuickGraphicsConfiguration config = window->graphicsConfiguration();
         config.setDebugMarkers(true);
-        window->setGraphicsConfiguration(config);
     }
+    // N3.6 defect (22 Nov): Qt Quick's own pipeline cache file, named for this window, because Qt skips its automatic file
+    // for an SRPSS window's flags (pipeline_cache.h). Read by createRhi and destroyRhi for an imported device too.
+    const QJsonObject pipelineCache = useQtQuickPipelineCacheFile(&config, pipelineCacheDirectory(),
+                                                                  QStringLiteral("vulkan"));
+    window->setGraphicsConfiguration(config);
     window->setVulkanInstance(g_instance->adopted.get());
     window->setGraphicsDevice(QQuickGraphicsDevice::fromDeviceObjects(
         reinterpret_cast<VkPhysicalDevice>(quintptr(m_physicalDevice)), reinterpret_cast<VkDevice>(quintptr(m_device)),
         int(m_family), 0));
+    return pipelineCache;
 }
 
 void VulkanDevice::giveDeviceTo(QQuickWindow *window) const

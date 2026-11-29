@@ -4,8 +4,10 @@
 - On the built module (``release/native_module``; skipped without it, and saying so): ``pipeline_cache_self_test``
   runs the module's own format, file and writers in a temporary directory: the file it writes is accepted and read back
   equal, each refusal differs from the accepted file in its one fact (the controls), and two writer threads replacing
-  the file while it is read never give a torn read.
-- Without the module: the job QRhi's load and save read from the source in their decided places (each reading with its
+  the file while it is read never give a torn read. Its ``qt_quick`` part names Qt Quick's own file (``qqpc_vulkan``)
+  on a fresh ``QQuickGraphicsConfiguration``, the N3.6 defect's fix (Qt skips its automatic file for an SRPSS window's
+  flags), against the configuration as Qt makes it.
+- Without the module: every hosted Vulkan window names that file (with its negative controls); the job QRhi's load and save read from the source in their decided places (each reading with its
   negative control in the test), and the Python face.
 """
 from __future__ import annotations
@@ -54,6 +56,34 @@ def test_the_core_file_round_trips_refuses_every_mismatch_and_is_never_torn(tmp_
     assert c["final_is_one_writers"] and c["files_left"] == ["srpss_core_vulkan"]   # no temporary file left
 
 
+@needs_module
+def test_qt_quicks_own_file_is_named_on_the_configuration_absent_present_and_unusable(tmp_path):
+    """The N3.6 defect (22 Nov, no ``qqpc_vulkan``): Qt skips its automatic file for an SRPSS window's flags, so the core
+    names Qt's own file on the window's configuration (``useQtQuickPipelineCacheFile``), GPU-free on a fresh
+    ``QQuickGraphicsConfiguration``. The control is the configuration as Qt makes it: nothing named."""
+    core = loader.load(MODULE_DIR)
+    if core.abi < 30:
+        pytest.skip(f"the built module is ABI {core.abi}, before N3.6's pipeline cache")
+    result = core.pipeline_cache_self_test(tmp_path)
+    assert "qt_quick" in result, "the built module predates the qqpc_vulkan fix: rebuild it"
+    q = result["qt_quick"]
+    name = q["file_name"]
+    assert name == "qqpc_vulkan"                         # Qt's automatic name ("Vulkan" given), the backend in lower case
+    # The control: Qt's own configuration names no file, so a window falls back to the automatic cache it skips.
+    assert q["control_save"] == "" and q["control_load"] == "" and q["control_automatic"] is True
+    # Absent: the directory and an empty file made, then both names set to it.
+    assert q["absent"]["result"] == "named" and q["absent"]["save"] == q["absent"]["load"] == q["absent"]["file"]
+    assert Path(q["absent"]["file"]).name == name
+    assert q["absent_save_is_file"] and q["absent_load_is_file"] and q["absent_file_bytes"] == 0
+    # Present: an earlier save's blob is loaded, never truncated.
+    assert q["present"]["result"] == "named" and q["present_save_is_file"] and q["present_load_is_file"]
+    assert q["present_blob_kept"]
+    assert q["other_settings_kept"]                      # the window's debug markers, a hidden host's timestamps
+    # Unusable directory: nothing named, Qt left as it was.
+    assert q["unusable"]["result"] != "named" and q["unusable_save"] == "" and q["unusable_load"] == ""
+    assert q["files_left"] == sorted(["blocked", name])  # no temporary file of a write
+
+
 # ------------------------------------------------------------------------------------------- the source's places
 
 
@@ -100,6 +130,62 @@ def test_the_job_qrhi_loads_at_creation_and_saves_at_its_orderly_teardown():
     assert late != tear_down and job_qrhi_cache_problems(source.replace(tear_down, late))
     unguarded = tear_down.replace("if (deviceLost())", "if (false)", 1)
     assert unguarded != tear_down and job_qrhi_cache_problems(source.replace(tear_down, unguarded))
+
+
+def qt_quick_cache_wiring_problems(vulkan_context: str, pipeline_cache: str, host_adapter: str) -> list[str]:
+    """Every window the core hosts on Vulkan names Qt Quick's own file on its configuration, whatever the validation,
+    before the configuration is handed to the window; the helper names both the save and the load file, Qt's name, and
+    never truncates an existing file; the window's state reports what was named."""
+    problems = []
+    apply = _body(vulkan_context, "VulkanDevice::applyTo(QQuickWindow *window) const")
+    call = apply.find("useQtQuickPipelineCacheFile(&config, pipelineCacheDirectory()")
+    handed = apply.find("window->setGraphicsConfiguration(config);")
+    if call < 0:
+        problems.append("applyTo names no Qt Quick pipeline cache file")
+    if handed < 0 or call > handed:
+        problems.append("the named file is not on the configuration the window is given")
+    validation = "if (g_instance->validationLoaded)"
+    if validation in apply and call >= 0:
+        open_brace = apply.index("{", apply.index(validation))
+        if open_brace < call < open_brace + len(_body(apply, validation)):
+            problems.append("the file is named only with validation")
+    if "QJsonObject useQtQuickPipelineCacheFile(" not in pipeline_cache:
+        return problems + ["no helper names Qt Quick's file"]
+    helper = _body(pipeline_cache, "QJsonObject useQtQuickPipelineCacheFile(")
+    for needed, what in (("setPipelineCacheSaveFile(path)", "no save file"), ("setPipelineCacheLoadFile(path)", "no load file"),
+                         ("QIODevice::NewOnly", "an existing file may be truncated"), ("mkpath(", "no directory made")):
+        if needed not in helper:
+            problems.append(what)
+    if 'QStringLiteral("qqpc_") + backend.toLower()' not in _body(pipeline_cache, "QString qtQuickPipelineCacheFile("):
+        problems.append("not Qt's file name")
+    if "record->qtPipelineCache = record->device->applyTo(window);" not in host_adapter or (
+            'o.insert(QStringLiteral("qt_pipeline_cache"), m_record->qtPipelineCache);' not in host_adapter):
+        problems.append("the window's state does not report the file")
+    return problems
+
+
+def test_every_hosted_vulkan_window_names_qt_quicks_own_file():
+    src = CORE / "src"
+    vulkan_context, pipeline_cache, host_adapter = (
+        (src / name).read_text(encoding="utf-8") for name in ("vulkan_context.cpp", "pipeline_cache.cpp", "host_adapter.cpp"))
+    assert qt_quick_cache_wiring_problems(vulkan_context, pipeline_cache, host_adapter) == []
+    apply = _body(vulkan_context, "VulkanDevice::applyTo(QQuickWindow *window) const")
+    call = "    const QJsonObject pipelineCache = useQtQuickPipelineCacheFile(&config, pipelineCacheDirectory(),\n"
+    assert call in apply
+    # Negative controls: no call; the call after the configuration was handed over; the call only with validation.
+    for broken in (apply.replace("useQtQuickPipelineCacheFile(&config", "QJsonObject(); (void)(&config", 1),
+                   apply.replace("    window->setGraphicsConfiguration(config);\n", "", 1).replace(
+                       call, "    window->setGraphicsConfiguration(config);\n" + call, 1),
+                   apply.replace("        config.setDebugMarkers(true);\n    }\n",
+                                 "        config.setDebugMarkers(true);\n", 1).replace(
+                       "    window->setGraphicsConfiguration(config);\n", "    }\n    window->setGraphicsConfiguration(config);\n", 1)):
+        assert broken != apply
+        assert qt_quick_cache_wiring_problems(vulkan_context.replace(apply, broken), pipeline_cache, host_adapter), broken
+    helper = _body(pipeline_cache, "QJsonObject useQtQuickPipelineCacheFile(")
+    for cut in ("QIODevice::WriteOnly | QIODevice::NewOnly", "config->setPipelineCacheLoadFile(path);"):
+        broken = helper.replace(cut, "QIODevice::WriteOnly" if "NewOnly" in cut else "", 1)
+        assert broken != helper and qt_quick_cache_wiring_problems(
+            vulkan_context, pipeline_cache.replace(helper, broken), host_adapter)
 
 
 def test_the_file_sits_beside_qt_quicks_own():

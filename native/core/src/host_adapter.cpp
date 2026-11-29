@@ -212,6 +212,7 @@ struct WindowHost::WindowRecord
     std::unique_ptr<VulkanDevice> device;
     std::unique_ptr<VulkanDevice> lostDevice; // replaced after a loss; destroyed once Qt's QRhi on it is gone
     QJsonObject deviceFacts;
+    QJsonObject qtPipelineCache;    // N3.6 defect (22 Nov): Qt Quick's own cache file named for the window (applyTo)
     QStringList deviceTeardown;
     QJsonArray deviceLosses;        // one record per loss the window met
 };
@@ -326,7 +327,7 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
             record->device = VulkanDevice::create(error);
             if (!record->device)
                 return {};
-            record->device->applyTo(window);
+            record->qtPipelineCache = record->device->applyTo(window);
             record->deviceFacts = deviceFactsJson(*record->device);
         }
         // GUI thread, after Qt's render thread released the window's scene graph and QRhi (the window's destructor
@@ -444,6 +445,7 @@ QJsonObject WindowHost::stateJson() const
     {
         QMutexLocker lock(&m_record->mutex);
         o.insert(QStringLiteral("device"), m_record->deviceFacts);
+        o.insert(QStringLiteral("qt_pipeline_cache"), m_record->qtPipelineCache);
         o.insert(QStringLiteral("device_alive"), m_record->device != nullptr);
         o.insert(QStringLiteral("lost_device_alive"), m_record->lostDevice != nullptr);
         o.insert(QStringLiteral("device_teardown"), stringsJson(m_record->deviceTeardown));
