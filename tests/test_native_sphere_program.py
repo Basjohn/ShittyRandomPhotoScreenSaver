@@ -344,3 +344,21 @@ def test_control_a_setting_the_packs_read_and_not_delivered_is_refused(qt_app):
         return program, values
     with pytest.raises(ValueError, match="soft_u_voxel_scale"):
         _admit("every layer, outtake", dropped)
+
+
+def test_the_committed_packs_are_what_the_texts_bake_to(monkeypatch):
+    # The packs are baked from the Python programs' texts (tools/sphere_native_shaders.py --write): an edit to a text
+    # without its bake is a stale pack (audit F1: the hero's derivative hoist shipped unbaked).
+    pytest.importorskip("PySide6")
+    from rendering.native import sphere_shaders
+    from tools.sphere_native_shaders import statuses
+
+    found = statuses(bake=False)
+    assert found and all(current for _name, current, _reason in found), [f for f in found if not f[1]]
+    # Control: a text whose arithmetic changed after its bake is a stale pack.
+    files = sphere_shaders.shader_files()
+    name = "sphere_hero.frag"
+    changed = files[name].replace("max(fwidth(edgeCoordinate), 0.006)", "max(fwidth(edgeCoordinate), 0.007)")
+    assert changed != files[name]
+    monkeypatch.setattr(sphere_shaders, "shader_files", lambda: {**files, name: changed})
+    assert statuses(bake=False, only=(name,)) == [(name, False, "stale")]
