@@ -613,8 +613,11 @@ def _std140_sizes(layout) -> dict[str, tuple[int, int, str]]:
 
 
 class NativeBlocks:
-    """The native module's packed blocks of one input (GPU-free ``mode_blocks`` / ``spectrum_block``, the core's own
-    packer), by pass, and each pass's block layout (``LMode.layouts``)."""
+    """The core's GPU-free packed blocks, by pass, and each pass's block layout (``LMode.layouts``).
+
+    Generic modes retain one prepared schema/program entry, replacing it when the complete variant/size key changes.
+    Source facts are requested until its first successful input; changing values always reach the native packer.
+    """
 
     def __init__(self, declaration: LMode, core: Any) -> None:
         from core.visualizer_engine.native_schema import schema_for_mode
@@ -624,6 +627,8 @@ class NativeBlocks:
         self.schema = schema_for_mode(declaration.mode_id)
         self.layouts = {name: _std140_sizes(layout) for name, layout in declaration.layouts().items()}
         self._program_cache: dict = {}
+        self._prepared_key: Any = None
+        self._prepared_entry: dict | None = None
 
     def native_blocks(self, record: bytes, settings: dict, card: dict, sizes: dict,
                       variant: Any = None) -> tuple[dict, dict]:
@@ -647,8 +652,12 @@ class NativeBlocks:
         from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS, GENERIC_MODE_PROGRAMS
 
         key = (tuple(sorted((k, tuple(v)) for k, v in sizes.items())), variant)
-        cached = self._program_cache.get(key)
+        cached = self._prepared_entry if key == self._prepared_key else None
         if cached is None:
+            if not all(callable(getattr(self.core.module, name, None))
+                       for name in ("mode_blocks_prepare", "mode_blocks_prepared")):
+                raise RuntimeError("Layer L generic packing requires the prepared diagnostic native API (ABI 54). "
+                                   "Build/deploy the matching native module before replay.")
             variants = GENERIC_MODE_PROGRAM_VARIANTS.get(mode)
             build = GENERIC_MODE_PROGRAMS.get(mode)
             if variants is not None:
@@ -661,14 +670,17 @@ class NativeBlocks:
                                            program.get("buffers", ()), images=program.get("images", ()),
                                            unread=program.get("unread", ()))
             table = json.dumps(dict(schema_table_entry(self.schema)))
-            cached = self._program_cache[key] = (program, declared, packs, table)
-        program, declared, packs, table = cached
+            capsule = self.core.module.mode_blocks_prepare(table, declared, packs)
+            cached = {"program": program, "capsule": capsule, "sources": None}
+            self._prepared_key, self._prepared_entry = key, cached
+        program = cached["program"]
         target = tuple(int(v) for v in card.get("target_size") or (1, 1))
-        found, facts = self.core.module.mode_blocks(table, declared, packs, _settings(settings), bytes(record),
-                                                    _card(card), target)
-        facts = json.loads(facts)
+        need_sources = cached["sources"] is None
+        found, facts = self.core.module.mode_blocks_prepared(cached["capsule"], _settings(settings), bytes(record),
+                                                            _card(card), target, None, need_sources)
+        facts = json.loads(facts) if need_sources else None
         decoded = self.schema.decode(record)
-        blocks, sources = {}, {}
+        blocks, sources = {}, {} if need_sources else dict(cached["sources"])
         for index, (ps, block) in enumerate(zip(program["passes"], found)):
             geometry = getattr(ps, "geometry", None)
             stream_name = getattr(geometry, "instance_from", None) if geometry is not None else None
@@ -687,8 +699,11 @@ class NativeBlocks:
             if when:
                 drawn = drawn and int(decoded[when]) > 0      # ABI 42: a record u32 at 0 skips the pass
             blocks[ps.name] = bytes(block) if drawn else None
-            for member, source in (facts["passes"][index].get("sources") or {}).items():
-                sources.setdefault(member, source)
+            if need_sources:
+                for member, source in (facts["passes"][index].get("sources") or {}).items():
+                    sources.setdefault(member, source)
+        if need_sources:
+            cached["sources"] = dict(sources)
         return blocks, sources
 
 

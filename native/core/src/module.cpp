@@ -56,6 +56,7 @@
 #include <cstring>
 #include <iterator>
 #include <memory>
+#include <new>
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -2485,6 +2486,140 @@ PyObject *scene_target_pass_clear(PyObject *, PyObject *args)
     return pyJson(out);
 }
 
+// GPU-free diagnostic preparation only. No QObject, render resource, global registry or Python reference is retained.
+// A capsule owns its parsed schema and reflected program until the last Python reference goes away. Calls keep the
+// GIL and read these values through const references; every changing input and output remains local to the call.
+constexpr char kPreparedModeBlocksCapsule[] = "srpss.native.prepared_mode_blocks.v1";
+
+struct PreparedModeBlocks
+{
+    PreparedModeBlocks(const QSharedPointer<const srpss_core::RuntimeSchema> &schemaIn,
+                       const srpss_core::ModeProgram &programIn) : schema(schemaIn), program(programIn) {}
+
+    const QSharedPointer<const srpss_core::RuntimeSchema> schema;
+    const srpss_core::ModeProgram program;
+};
+
+void preparedModeBlocksDelete(PyObject *capsule)
+{
+    PyObject *type = nullptr, *value = nullptr, *traceback = nullptr;
+    PyErr_Fetch(&type, &value, &traceback);
+    delete static_cast<PreparedModeBlocks *>(PyCapsule_GetPointer(capsule, kPreparedModeBlocksCapsule));
+    PyErr_Restore(type, value, traceback);
+}
+
+bool modeBlocksCorrection(PyObject *argument, float *correction)
+{
+    if (!argument || argument == Py_None)
+        return true;
+    // The limited API's function forms, as the other sequence arguments here.
+    if (!PySequence_Check(argument) || PySequence_Size(argument) != 16) {
+        PyErr_SetString(PyExc_ValueError, "a clip correction is 16 numbers (column-major)");
+        return false;
+    }
+    for (Py_ssize_t k = 0; k < 16; ++k) {
+        PyObject *item = PySequence_GetItem(argument, k); // a new reference
+        if (!item)
+            return false;
+        const double number = PyFloat_AsDouble(item);
+        Py_DECREF(item);
+        if (PyErr_Occurred())
+            return false;
+        correction[k] = float(number);
+    }
+    return true;
+}
+
+// Both diagnostic entry points use the same admission, production packing and result conversion. Facts are optional:
+// the prepared caller requests them on its first successful input, then reuses their invariant source attribution.
+PyObject *modeBlocksResult(const srpss_core::RuntimeSchema &schema, const srpss_core::ModeProgram &program,
+                           const char *settingsJson, Py_ssize_t settingsLength, const char *record,
+                           Py_ssize_t recordLength, const char *cardJson, Py_ssize_t cardLength,
+                           int targetWidth, int targetHeight, const float *correction, bool withFacts)
+{
+    QJsonObject settings;
+    srpss_core::ModeCard card;
+    if (!settingsArgument(settingsJson, settingsLength, &settings)
+        || (cardJson && !cardArgument(cardJson, cardLength, &card)))
+        return nullptr;
+    QList<QByteArray> blocks;
+    QJsonObject facts;
+    QString reason;
+    if (!srpss_core::modeBlocks(schema, program, settings, card, QSize(targetWidth, targetHeight),
+                                QByteArray(record, qsizetype(recordLength)), &blocks, withFacts ? &facts : nullptr,
+                                &reason, correction)) {
+        PyErr_SetString(PyExc_ValueError, reason.toUtf8().constData());
+        return nullptr;
+    }
+    PyObject *list = PyList_New(0);
+    if (!list)
+        return nullptr;
+    for (const QByteArray &block : blocks) {
+        PyObject *bytes = PyBytes_FromStringAndSize(block.constData(), Py_ssize_t(block.size()));
+        if (!bytes || PyList_Append(list, bytes) < 0) {
+            Py_XDECREF(bytes);
+            Py_DECREF(list);
+            return nullptr;
+        }
+        Py_DECREF(bytes);
+    }
+    PyObject *information = nullptr;
+    if (withFacts) {
+        facts.insert(QStringLiteral("program"), program.toJson());
+        facts.insert(QStringLiteral("schema"), schema.toJson());
+        information = pyJson(facts);
+    } else {
+        Py_INCREF(Py_None);
+        information = Py_None;
+    }
+    if (!information) {
+        Py_DECREF(list);
+        return nullptr;
+    }
+    return Py_BuildValue("(NN)", list, information);
+}
+
+PyObject *mode_blocks_prepare(PyObject *, PyObject *args)
+{
+    const char *schemaJson = "", *json = "";
+    Py_ssize_t schemaLength = 0, length = 0;
+    PyObject *packs = nullptr;
+    if (!PyArg_ParseTuple(args, "s#s#O", &schemaJson, &schemaLength, &json, &length, &packs))
+        return nullptr;
+    const QSharedPointer<const srpss_core::RuntimeSchema> schema = schemaArgument(schemaJson, schemaLength);
+    srpss_core::ModeProgram program;
+    if (!schema || !programArgument(json, length, packs, &program))
+        return nullptr;
+    std::unique_ptr<PreparedModeBlocks> prepared(new (std::nothrow) PreparedModeBlocks(schema, program));
+    if (!prepared)
+        return PyErr_NoMemory();
+    PyObject *capsule = PyCapsule_New(prepared.get(), kPreparedModeBlocksCapsule, preparedModeBlocksDelete);
+    if (capsule)
+        prepared.release();
+    return capsule;
+}
+
+PyObject *mode_blocks_prepared(PyObject *, PyObject *args)
+{
+    PyObject *capsule = nullptr, *correctionArgument = nullptr;
+    const char *settingsJson = "", *record = nullptr, *cardJson = nullptr;
+    Py_ssize_t settingsLength = 0, recordLength = 0, cardLength = 0;
+    int targetWidth = 0, targetHeight = 0, withFacts = 0;
+    if (!PyArg_ParseTuple(args, "Os#y#z#(ii)|Op", &capsule, &settingsJson, &settingsLength, &record, &recordLength,
+                          &cardJson, &cardLength, &targetWidth, &targetHeight, &correctionArgument, &withFacts))
+        return nullptr;
+    const auto *prepared = static_cast<const PreparedModeBlocks *>(PyCapsule_GetPointer(capsule,
+                                                                                       kPreparedModeBlocksCapsule));
+    if (!prepared)
+        return nullptr;
+    float correction[16] = {};
+    if (!modeBlocksCorrection(correctionArgument, correction))
+        return nullptr;
+    return modeBlocksResult(*prepared->schema, prepared->program, settingsJson, settingsLength, record, recordLength,
+                            cardJson, cardLength, targetWidth, targetHeight,
+                            correctionArgument && correctionArgument != Py_None ? correction : nullptr, withFacts != 0);
+}
+
 PyObject *mode_blocks(PyObject *, PyObject *args)
 {
     const char *schemaJson = "";
@@ -2507,54 +2642,14 @@ PyObject *mode_blocks(PyObject *, PyObject *args)
         return nullptr;
     float correction[16] = {};
     const bool corrected = correctionArgument && correctionArgument != Py_None;
-    if (corrected) {
-        // The limited API's function forms (the module builds against it), as the other sequence arguments here.
-        if (!PySequence_Check(correctionArgument) || PySequence_Size(correctionArgument) != 16) {
-            PyErr_SetString(PyExc_ValueError, "a clip correction is 16 numbers (column-major)");
-            return nullptr;
-        }
-        for (Py_ssize_t k = 0; k < 16; ++k) {
-            PyObject *item = PySequence_GetItem(correctionArgument, k); // a new reference
-            if (!item)
-                return nullptr;
-            const double value = PyFloat_AsDouble(item);
-            Py_DECREF(item);
-            if (PyErr_Occurred())
-                return nullptr;
-            correction[k] = float(value);
-        }
-    }
+    if (!modeBlocksCorrection(correctionArgument, correction))
+        return nullptr;
     const QSharedPointer<const srpss_core::RuntimeSchema> schema = schemaArgument(schemaJson, schemaLength);
     srpss_core::ModeProgram program;
-    QJsonObject settings;
-    srpss_core::ModeCard card;
-    if (!schema || !programArgument(json, length, packs, &program)
-        || !settingsArgument(settingsJson, settingsLength, &settings) || (cardJson && !cardArgument(cardJson, cardLength, &card)))
+    if (!schema || !programArgument(json, length, packs, &program))
         return nullptr;
-    QList<QByteArray> blocks;
-    QJsonObject facts;
-    QString reason;
-    if (!srpss_core::modeBlocks(*schema, program, settings, card, QSize(targetWidth, targetHeight),
-                                QByteArray(record, qsizetype(recordLength)), &blocks, &facts, &reason,
-                                corrected ? correction : nullptr)) {
-        PyErr_SetString(PyExc_ValueError, reason.toUtf8().constData());
-        return nullptr;
-    }
-    PyObject *list = PyList_New(0);
-    if (!list)
-        return nullptr;
-    for (const QByteArray &block : blocks) {
-        PyObject *bytes = PyBytes_FromStringAndSize(block.constData(), Py_ssize_t(block.size()));
-        if (!bytes || PyList_Append(list, bytes) < 0) {
-            Py_XDECREF(bytes);
-            Py_DECREF(list);
-            return nullptr;
-        }
-        Py_DECREF(bytes);
-    }
-    facts.insert(QStringLiteral("program"), program.toJson());
-    facts.insert(QStringLiteral("schema"), schema->toJson());
-    return Py_BuildValue("(NN)", list, pyJson(facts));
+    return modeBlocksResult(*schema, program, settingsJson, settingsLength, record, recordLength, cardJson, cardLength,
+                            targetWidth, targetHeight, corrected ? correction : nullptr, true);
 }
 
 PyObject *mode_program_layout(PyObject *, PyObject *args)
@@ -3528,6 +3623,14 @@ PyMethodDef methods[] = {
       "([block bytes per pass], facts JSON str): what a generic mode uploads for this record (GPU-free); ValueError "
       "with the reason when refused (an unknown or unfilled member, a name with two owners, a field that does not "
       "fit, a value with no defined conversion)." },
+    { "mode_blocks_prepare", mode_blocks_prepare, METH_VARARGS,
+      "(schema_json, program_json, packs) -> capsule: retain an immutable diagnostic schema and reflected program "
+      "until the last capsule reference is released (GPU-free; no renderer or global cache)." },
+    { "mode_blocks_prepared", mode_blocks_prepared, METH_VARARGS,
+      "(capsule, settings_json, record_bytes, card_json | None, (target_w, target_h), correction=None, "
+      "with_facts=False) -> ([block bytes per pass], facts JSON str | None): the same admission and packing as "
+      "mode_blocks using a prepared program; request invariant facts once after the first successful input. "
+      "Arguments are positional. The capsule holds no changing settings, card, record or packed blocks." },
     { "mode_program_layout", mode_program_layout, METH_VARARGS,
       "(program_json, packs) -> JSON str: the program's passes, blends, uv inputs, samplers and reflected blocks." },
     { "program_block_pack", program_block_pack, METH_VARARGS,

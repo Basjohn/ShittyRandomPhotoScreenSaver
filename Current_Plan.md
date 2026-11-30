@@ -167,7 +167,7 @@ runs. After 8.11, order by reward:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [ ] **C/E remaining:** reduce the full-canonical EB packer cost before permanent capture. The profile attributes
+  - [~] **C/E candidate:** reduce the full-canonical EB packer cost before permanent capture. The profile attributes
     19.36 s self time / 546 calls to `mode_blocks` in a 6 s replay; do not tune simulation/cadence to compensate.
     Warm L windows already skip unused stateless packing: same 150 inputs 11.02 -> 4.74 s with every judged digest
     identical. Source/evidence: `.artifacts/handover/reactivity_windows/JOURNAL.md` and `eb_pack_ab.txt`.
@@ -177,7 +177,9 @@ runs. After 8.11, order by reward:
     Next bounded correction: prepare the diagnostic schema/program/reflection once per resident variant, then call
     the existing `modeBlocks` for changing settings/card/record each input. Use a CPU-only capsule and bounded
     run-local ownership, no product cache or alternate packer. ABI 54 is reserved for this API, after the ABI 53
-    identity build/probe; compare bytes/refusals with the existing one-shot API and replay the same 546 EB inputs.
+    identity build/probe. Source/consumer audits and 29 consumer/loader checks pass; build the candidate on GitHub,
+    compare bytes/refusals/lifetimes with the existing one-shot API and replay the same 546 EB inputs against
+    `native_core/fast_proof/20261130_prepared_packer/before.json` (41.26 s, ABI 53).
   - [~] **D integration:** validate selected-device/driver/Qt preflight and staged L+P publication on the same
     canonical material before accepting the candidate. The canonical Vulkan device facts now expose selected-device
     identity; an OS adapter inventory remains insufficient.

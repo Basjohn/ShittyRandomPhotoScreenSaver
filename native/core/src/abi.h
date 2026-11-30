@@ -351,4 +351,7 @@
 // ordinal, its units and the records it spent warming, and the lifetime creates and their total (ns). state_json
 // carries "drawn_bind" and "warm". Backward compatible for every program; a caller of composite_content_status reads a
 // longer tuple.
-#define SRPSS_NATIVE_CORE_ABI 53
+// 54 (Layer L proof cost): additive GPU-free mode_blocks_prepare and mode_blocks_prepared diagnostic APIs retain an
+// immutable schema/reflected program in an owned capsule; changing inputs use the same canonical block packer.
+// Existing one-shot mode_blocks and production rendering contracts are unchanged.
+#define SRPSS_NATIVE_CORE_ABI 54

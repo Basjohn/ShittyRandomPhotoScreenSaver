@@ -511,6 +511,12 @@ Extruded Bubble's measured 6.5–8.5 minutes for a 60 s **L-only** replay is har
 its logic at real time. Fix/measure that overhead before capturing the new permanent Tier 1 set. Do not design the
 baseline around a pathological tool and then use the resulting 45–55 minute estimate as normal.
 
+The ABI 54 diagnostic candidate prepares the immutable runtime schema/program/reflection once in an owned CPU-only
+capsule and calls the canonical packer for every changing input. Layer L keeps one resident entry per instance under
+the complete size/variant key and caches only invariant source attribution after the first successful pack. It retains
+no renderer resources, settings, record, card or packed output. The one-shot API remains the byte/refusal oracle.
+Native build, equivalence/lifetime tests and the same 546-input EB replay are required before claiming the cost fix.
+
 ---
 
 ## 15. Who may choose what
