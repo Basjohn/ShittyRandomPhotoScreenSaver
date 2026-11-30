@@ -110,6 +110,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | Visualizer content Rotate (every mode except Sphere), per-mode CUSTOM persistence and Scene3D output mapping | `Docs/Reference/Visualizer_Reference.md` → Scene3D content orientation; `Docs/Reference/Scene3D_Resources.md`; `widgets/spotify_visualizer/presentation_orientation.py` |
 | Visualizer change preflight | `Docs/Guides/Visualizer_Change_Checklist.md` |
 | Visualizer reactivity authoring | `Docs/Guides/Visualizer_Reactivity_Authoring.md` |
+| Fast reactivity hashes, protected recording corpus, warm windows and proof budgets | `Docs/Guides/Fast_Reactivity_Baselines.md`; `Current_Plan.md` 8.11 owns execution |
 | Visualizer visual tuning: offscreen preview, side-by-side sheets, measurement, pixel-identity proof | `Docs/Guides/Visualizer_Visual_Tuning.md` |
 | Shared lab context/target, production-host input experiments, bounded capture and retirement | `Docs/Guides/Visualizer_Labs.md`; `tools/labs/render_target.py` |
 | Shared ribbon history/width frames, oriented GPU prototype and open admission gates | `Docs/Reference/Ribbon_Path.md`; `core/ribbon_geometry.py` |

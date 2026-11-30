@@ -4,7 +4,8 @@ Live, ordered work only. `[ ]` work remains; `[~]` a candidate exists but is una
 implicit pass). Remove completed work; retain only extremely brief, useful native-core reference boxes. Durable contracts live in
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
-**Operator sequencing (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
+**Operator sequencing (30 Nov):** reactivity hash/timing proof (8.11) is first priority after plan reconciliation; then the existing order below.
+**Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
 reconsidering SMP**. SMP is
 deferred in `Future_Work.md` §2.5 and its complete plan 02; nothing starts merely because NF or a native primitive
@@ -53,7 +54,8 @@ C pass on both APIs). Every port and
 optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L, P, T, C); per-mode
 tools are named in each mode's own guide.
 
-**Order (lead, 29 Nov; the only global order in this plan; each step says why it sits there).** Operator, 29 Nov:
+**Order (updated 30 Nov; the only global order in this plan; each step says why it sits there).**
+The operator has promoted 8.11 reactivity hash/timing work ahead of the optimisation queue. Its live checklist and proof budgets are below. Other work resumes in the order here after that pass. Operator, 29 Nov:
 "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now are fixes that are
 needed ... and the optimizations because they are significantly needed. 90% Gpu usage is not a shippable screensaver,
 dashboard or SMP." So steps 6 and 8 run now, side by side, ahead of step 7: step 8 takes the slots it can use and step
@@ -66,32 +68,15 @@ put off because other load is running: a take under load is the real-life case, 
 The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its four wheels publish (still 404 on
 29 Nov); never during a C++ round.
 
-6. **The 3D swap fade** (operator, 22 Nov; its box in item 8b's P2 remainders), then in the same slot the first
-   activation's stall (Waveform held the render thread 3.9 s, the 23:40 box under N5.2h): the fade is the symptom side,
-   the gradual warm-up the cause side, and one route change serves both. All five 3D modes are native by then, so one
-   proof covers them.
-   - [ ] Step 6's map (Sonnet scout, 29 Nov; read-only, references to check, not a design):
-     - Build: `ModeContent::build` (`native/core/src/mode_content.cpp` ~7313-7790) makes a program's every pipeline (clear,
-       per-target clear, resolve, passes, compute, geometry via `buildGeometryPass` ~6656, `m_post.build`) in one call on
-       the render thread from `ensure` (~6103) at the first record; `releasePipelines` (~5253) on any change of QRhi,
-       render pass, program generation, layout, scissor, schema or meshes/textures. State per pipeline: target samples,
-       blend lists, topology, cull/depth, front-face pair. Python variants multiply them (`shockwave_grid_program.py:45`,
-       `extruded_spectrum_program.py:42`, `native_route.py` waveform/EB/sphere variants). Post stages in `post_stages.cpp`
-       ~1181-1315. Transitions: `backdrop.cpp` per effect key; idle warm-up `DisplayManager._admit_idle_warm_step`.
-     - Caches: Qt's `qqpc_vulkan` file is set per window (`host_adapter.cpp:332`); the core's own file is empty (the job
-       QRhi builds no pipeline, no raw `VkPipelineCache`); no hit counter exists, so whether the file hits is unproved.
-     - Gap: no Vulkan warm unit (build is all-or-nothing: Waveform's 3.9 s); scene-target `allocateStep` is stepped but
-       unscheduled (`mode_content.cpp:7988`); no drawn-frame edge from a mode to the route (`NativeMode.on_textures_ready`,
-       ABI 43, serves transitions only), so `native_route.bind` (~879-920) starts the card's content fade at the swap.
-       Waveform's floor PNG and slope decode (`waveform_resources`, `native_route.py:495`) is pure data on the GUI edge.
-     - Rules: Performance_Optimization_Contract ~150-175 (only the active mode and the one admitted replacement, behind
-       its hidden reveal, may prepare; inactive modes hold nothing after retirement): so warm-up covers the active and
-       the incoming mode's combinations, never every mode ahead. Spec.md ~1186 (the idle warm-up's one accepted timer:
-       `ThreadManager.single_shot`, NoStage jobs, no repaint-for-warmup); Agent_Worktree_Rules (no new timers or polling,
-       fades, retarget before rebuild, nothing per frame at rest); the core rule (cadence, pacer, swap interval untouched).
+6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed
+   (ABI 53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits:
+   Shockwave Grid's basin mesh, Waveform's floor PNG/slope decode, and Waveform's reduced draw rate. Use
+   `Docs/Future_Work/Native_Core_Vulkan_Audit.md`, the operator-session I/G6 findings, and N5.4's timing box below.
+   - [ ] Reproduce the remaining swap gap with the same recording/settings; separate GUI resource work, route wait
+     and native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched.
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
    the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
-8. **The optimisations (now, with step 6)**: the Vulkan path's CPU cost (the Performance box), Bubble GPU step 3, the general
+8. **The optimisations (after the first-priority 8.11 proof work, alongside step 6)**: the Vulkan path's CPU cost (the Performance box), further measured GPU work, the general
    optimisation gates, the json and per-key settings residuals step 7 does not remove. GPU use per mode at 4K fullscreen is a
    headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90 %, Bubble 88 %, Extruded Bubble 95 %,
    Waveform 30-60 %, "absolutely mammoth figures for a 4090". Every take records the saver's GPU % and GPU ms per frame
@@ -133,7 +118,7 @@ Manager reads utilisation at the current clock (light modes run at 400-800 MHz, 
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
-runs. Order by reward:
+runs. After 8.11, order by reward:
 - [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
   Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
@@ -142,102 +127,23 @@ runs. Order by reward:
   mode's half is itself far too much for a curve. Find and rank what every frame pays outside the mode's passes (the
   native surface and its composite, the Quick scene's whole-window render, card materials, widgets, the background
   presenter, the swapchain format, extra copies or resolves) and fix it at its owner.
-  - [x] Attribution round 1 (agent a5574405d4ba1c409, a1043ed08; evidence in its worktree
-    `performance/gpu_attribution/20261129_devcurve_4k`): the same frame is 2.76 ms busy (24.8 %) at the governor's
-    802/810 MHz P5 point and 1.17 ms (10.5 %) at P0. Split at P5: Devcurve's surface 1.43 ms, Qt Quick's own drawing
-    0.90 ms (the whole 4K window every Visualizer frame; viz off draws ~2 frames/s), 0.43 ms outside the timed command
-    buffer (0.55 ms at P0: it does not scale with clock). Toggling widgets, card material, shadows, dimming changed
-    nothing beyond noise; bare expanded is still ~1.9 ms at 405 MHz memory: full-screen 4K layers (wallpaper composite,
-    the card fill `#4c232323`, the mode's 4K RGBA8 surface cleared, written and composited) at low memory clock.
-    The stored 15 Nov Python GL baseline read 22 % at 630 MHz for Devcurve, so the governor inflates both; the cost
-    is still ours: at a light load the governor stays low and every full-screen byte counts.
-  - [ ] Round 2 (same agent; 8.6 folded in, same mechanism): (a) attribute the time outside the timed command buffer
+  - [ ] Round 2 residuals (8.6 folded in, same mechanism; exact lobe sharing and opaque-cover rejection are landed): (a) attribute the time outside the timed command buffer
     (present path, waits, other passes: ETW/GPU trace with Windows' own tools); (b) every full-screen 4K layer that
     is static or hidden between Visualizer frames: skip what the mode's output covers opaquely (exact), fold static
     layers, drop clears a pass fully overwrites (exact); (c) the mode straight into Qt's render pass instead of
     through the 4K RGBA8 surface (a rounding change that removes an 8-bit quantisation, the Vulkan uplift rule:
-    stills and a diff map to the operator at merge); (d) Devcurve's per-pixel work cut exactly (hoisting, provable
-    zero contributions per pixel); a 2x2 lobe skip is lossy and waits for 8.9. No mode is "too complex" for a 4090:
+    stills and a diff map to the operator at merge); (d) any further provably exact Devcurve per-pixel cut after the landed shared-lobe sampling;
+    a 2x2 lobe skip is lossy and waits for 8.9. No mode is "too complex" for a 4090:
     every figure is our code's.
-  - [x] Round 2 landed exact (merged 30 Nov): Devcurve's lobes share one set of curve samples (69abbd52c, 49621ae65;
-    -0.14 ms at P0); MaterialSurface's opaque cover (34eb4c714; depth rejects the wallpaper, dimming and blended face
-    under an opaque card; Qt's part -38 % live); identical frames on both APIs; `tools/gpu_present_trace.py`.
-  - [ ] Composite discards zero texels (4bbfa34e4, C++, exact by source-over; merged with step 6, 61b6ec9f8, live A/B still owed): built with step 6's
-    C++ in one build, then native_stream_player identity and a live A/B.
-  - [x] The present (E1 run 30 Nov, operator's yes, agents paused, recorded music, D1 visible, Vulkan): NVIDIA's "Prefer layered on DXGI Swapchain" for python.exe only (a throwaway profile, reverted and checked) turns "Blt | RedirectedBlt" into "RedirectedFlip" (still DWM-composed, not Independent Flip; the driver adds one copy a frame, render command buffers 180 -> 270/s), cadence unchanged (89.8-90.4/s). Clean samples only (no other process on the 3D engine): Devcurve 19.1 % at 838 MHz -> 17.4 % at 824 (busy x clock -10 %); Extruded Bubble 85.8 % at 2761 MHz -> 85.6 % (no change). No clear winner: the blit is not where the GPU goes; the driver-profile and DXGI-swapchain routes are dropped. E3 (FIFO trick toward Independent Flip) stays a low-priority note in the research doc. Evidence: `.artifacts/evidence/performance/gpu_attribution/20261130_e1_*`. The figure that matters: Extruded Bubble at 4K fullscreen holds the GPU 85.8 % busy at full clock (8.4).
-  - [ ] Lever (c), the mode straight into Qt's pass: decided after step 6 merges, against `composite.h`'s reasons.
+  - [~] Composite zero-texel discard is built and merged with step 6; Awaiting Validation: native_stream_player
+    identity and a live A/B when the operator admits that run. No new build is needed for this candidate.
+  - [ ] Lever (c), the mode straight into Qt's pass: evaluate against `composite.h`'s reasons; step 6 is merged.
     Dimming folded into the background draw: rejected (1 LSB on Vulkan at 12 of 16 values).
-  - [ ] Native core / Vulkan audit (agent ae00d0a4591115061, 30 Nov): `Docs/Future_Work/Native_Core_Vulkan_Audit.md`. Offscreen at the operator's profile, Extruded Bubble's native frame is at Python parity (Vulkan 4.5, native GL 4.2, Python GL 5.5 ms at 4K by own-process share); finding 1 revised 30 Nov: the operator's runs had ONE window (screen 0 skipped by show_on_monitors), and Vulkan's 78 % is one sample taken during a mode switch and clicks; in hidden D1 A/Bs, alternated per frame, the Vulkan window costs ~1.2-1.8 ms a frame more than OpenGL's on EB and ~0.7 ms on Spectrum (all modes), as GPU time outside the core's record (the render thread is not dearer; rules B/C ruled out), and visible adds ~1.2 ms (next: an ELEVATED `wpr -start GPU` split of a hidden Vulkan Spectrum take against OpenGL, then 4 steady idle samples per API); timestamps under contention read ~2x; 3a rejected by the lead's A/B (OpenGL +0.85 ms, Vulkan no gain) and reverted to ABI 53.
-- [x] 8.12 Bubble visual smoothing without lateness (operator, 30 Nov: "70ms lateness for zero judder though?";
-  4163e0c5d): the old hero smoother held small swells back (p90 onset lag 155-187 ms, about 11 % of rises never reached
-  their midpoint). `_apply_display_radius_smoothing` (a reversal deadband, then a speed-adaptive One Euro low-pass)
-  now serves both classes: p90 32-33 ms, under 1 % missed, visible flips 0.33-0.45 raw -> 0.11-0.13. New controls:
-  Small Bubble Visual Smoothing (default 0), Big/Small Bubble Border, Border Scaling. Before 8.11's Bubble capture.
-- [x] 8.13 Extruded Bubble visual smoothing (operator, 30 Nov; before 8.11's captures, since it changes L): the fixed
-  asymmetric exponential follower (attack tau 0.010 + 0.085 s, release 0.012 + 0.165 s) is replaced by
-  `display_radius_filter`, now shared with Bubble, with a deadband of 0.35 x the nominal radius x Smoothing (EB's sizes
-  swing 30-70 % of the radius on a beat; Bubble's .08 let twice the wobble through) and the per-size pace kept. EB
-  Preset 1 (Smoothing .55), human_heavy1 / samesea / nightsolong: visible flips about equal (big .077-.094 against
-  .066-.102, small .139-.178 against .123-.187), p90 rise lag 55-65 -> 11-23 ms, p90 falls 67-120 -> 11-32 ms, missed
-  swells 35-82 -> 0. Still one slider for both classes. Smoothing 0 now draws the physical radius exactly. The filter
-  gained a settle for both modes: a reversal held in the band for over 0.1 s on one side eases to the target at 1 Hz,
-  so a pause or a sag smaller than the band still reaches its rest (EB's pause test caught the held offset).
-- [x] 8.15 Extra Calm, optional, both Bubble modes (operator, 30 Nov: "slightly more smoothing on bubbles ... without
-  risking latency? Even optionally?"): `display_radius_filter.wobble_step` follows the size of the target's recent
-  reversals (counted at a 90 Hz tick, so not frame-rate bound; beats move one way and barely feed it) and the deadband
-  widens by gain x Extra Calm x that wobble, at most cap x the band. A wider fixed hold was rejected (big EB bubbles
-  missed 11-36 swells, p90 falls 131-164 ms) and so was a lower resting cutoff (no change). Bubble (`bubble_extra_calm`,
-  heroes and small, gain 2, cap 1): samesea and human_heavy1, 60 s each, Preset 2 with small smoothing .5, at 100 %:
-  flips down 32-44 %, p90 rise/fall unchanged (11-12 ms), none missed. Extruded Bubble (`extruded_bubble_extra_calm`,
-  small bubbles only, gain .75, cap .5; big ones gained under 5 % for a tick): Preset 1, at 100 %: small flips down
-  18-19 %, medians unchanged, p90 at most one tick later (samesea), none missed. Default 0 everywhere (the plain filter
-  exactly); presets filled by the repair tool. Tests: `tests/test_display_radius_extra_calm.py`. Bubble's clamps later raised to
-  gain 2.5, cap 1.5 (operator: "a bit more upper power"): flips per frame a further 13-25 % down, p90 unchanged.
-- [x] 8.16 Oscilloscope trace steadiness (operator, 30 Nov: "essentially unwatchable because the noise moves so fast it
-  looks like static"). Cause: the trigger searched only the newest ~11 ms (512 samples) against 10 ms capture blocks, so
-  it never found the previous trace again and each frame drew an unrelated slice of the music. It now reaches back
-  1600 samples (~33 ms; 64 candidates, newest bias .05), and the new Trace Calm (`osc_calm`, Trace and Ring, default and
-  presets .5) carries the drawn shape over (`calm_trace`: up to 80 ms at 1, rescaled to the new trace's loudness, the
-  blend opening when the new trace is over 1.3x louder). Live trace churn per new capture, samesea / human_heavy1,
-  30 s each: Trace 22 ms .82 / .97 -> .155 / .25, Ring 30 ms .58 / .75 -> .16 / .26, Trace 45 ms .44 / .73 ->
-  .155 / .26; drawn loudness unchanged (correlation 1.00). The trace's audio is now on average 13-20 ms older (p95
-  32 ms); drive and flares are untouched. Tests: `tests/test_oscilloscope_trace_calm.py`.
-- [x] 8.17 Decay for Bubble and Extruded Bubble (operator, 30 Nov: EB "flickery, juttery and sloppy" even at maximum
-  Smoothing; "Slowing decay or adding an option to control decay speed might also help both"). After the display filter,
-  `display_radius_filter.decay_step` draws any rise of the filter's output at once and falls toward it with a time
-  constant of up to 0.35 s (`DECAY_MAX_S` x Decay); the filter itself runs on its own output (`display_filtered`), so
-  Decay 0 is the old filter exactly and with Decay the drawn radius never sits below it. Sliders "Decay:"
-  (`bubble_decay`, heroes and small bubbles, default and presets .3; `extruded_bubble_decay`, all bubbles, default and
-  presets .4). Replayed, 40 s of samesea / human_heavy1:
-  - Bubble (Preset 2, small smoothing .5) at .3: big flips/frame .097/.090 -> .038/.045, small .165/.106 -> .026/.024,
-    p90 rise unchanged (55 / 44 ms), p90 fall 33-55 -> 133-166 ms by design.
-  - EB (Preset 1) at .3 / .6: small per-tick size churn down 48 / 62 % and 38 / 53 %, big 21 / 37 % and 13 / 26 %, p90
-    rise unchanged or a tick sooner; max Smoothing instead cost 66-78 ms of rise. Falls take 144 ms (.3) to over 330 ms
-    (.6); .4 is the default.
-  Live check (D1, recorded music, Preset 1): the big bubbles sag over about half a second with no frame-to-frame jumps.
-  Tests: `tests/test_display_radius_decay.py`.
-  Against the old laggy filters (Bubble's hero smoother from 40c02409d, EB's follower from e48aa28d3, replayed on the
-  same targets, 40 s each): EB Preset 1 at Extra Calm 1 + Decay 1 has fewer flips (big .026-.037 vs .047-.083) and
-  less churn than the old follower with p90 rise 44-56 ms instead of 89; Bubble Preset 2 heroes at Extra Calm 1 +
-  Decay .6-1 match the old smoother's flips and churn with p90 rise 44-56 ms instead of 111-133. Operator, 30 Nov:
-  every Bubble and EB preset raised to Extra Calm 1, Decay .8, Bubble Small Visual Smoothing at least .5 (fine tuning
-  is the operator's). Cold start (30-60 s against 1-35 s of the same takes): the filter is the same cold or warm from
-  the second second on; the first second differs upstream (Bubble drawn churn 2.5-3x, EB almost still), identically
-  with Extra Calm 0, so the adaptive hold is not its cause.
-  Decay wobble (operator, 30 Nov: "a little bit of wobble as a bubble decays"): the fall's speed follows the wobble of
-  the filtered radius underneath it, and the exponential falls fastest on its first tick. An eased fall speed plus an
-  aim low-pass cut it (fall-jerk down 25-35 %) but delayed every fall by about 80 ms; the operator: "you ruined EB
-  reactivity there", reverted uncommitted. Open: no smoothing of a fall may delay it (falls are latency too).
-- [x] 8.18 Extruded Bubble "low detail bubble" (operator, 30 Nov, Studio and live): a shell near the camera goes to the
-  near layer, whose lens gather read every circle above 16 px at 4K from 16 px texels (the read level was set by the
-  whole 81 px lens budget, while a shell has faded out by EB_LENS_FADE's end, 36 px): mid circles came out lumpy or a
-  chain of texel coins. `extruded_bubble_values` now gives the gather the widest circle still drawn (budget x
-  EB_LENS_FADE end): the same taps read 8 px texels, the relative error to an ideal lens blur at 14-36 px drops from
-  .07-.17 to .03-.08 and small circles (2-6 px) from .14-.46 to .03-.14; no shader or native change, no added cost. The
-  hand-over to the fine gather (about 8 px) and the highlight sprites' coin chain on a bright rim remain (shader work,
-  native build).
+  - [ ] Native core / Vulkan audit: follow its latest operator-session I5 and displays-on H findings; use nvidia-smi
+    for cross-API comparisons. The earlier PDH-derived Vulkan/OpenGL overhead is disproved. Remaining GPU and
+    first-frame work is routed in Resume here and 8.4; no repeat of the rejected ABI 54 resolve change.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
-  as a bubble decays which breaks the feeling of smoothness"; 8.17's ease + aim attempt was reverted, "you ruined EB
+  as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined EB
   reactivity"). **Later work: after the Transactional Live Settings work (section 1's Order step 10), before Melt
   Pool (step 12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
   (rise AND fall onset lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs
@@ -246,6 +152,8 @@ runs. Order by reward:
   `tools/gpu_present_trace.py` (`--out` bypasses `artifact_paths`; `tempfile.mkdtemp` at line 128 never cleaned up).
 - [ ] Side defect (operator, 30 Nov, not urgent): Studio, Extruded Bubble: Drift applies only to big and small bubbles in
   the Studio, not to microbubbles. Root-cause (Studio adapter vs the simulation's microbubble path), compare live.
+- [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather
+  hand-over around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is
@@ -253,38 +161,38 @@ runs. Order by reward:
   fullscreen (half way after about 29 ms, 90 % after about 96 ms: lateness without a deadband). Same fix as 8.13 per
   bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
   rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
-- [ ] 8.11 Reactivity baselines, two tiers (operator, 30 Nov): `Docs/Guides/Fast_Reactivity_Baselines.md`. Tier 1 (Bubble, Extruded Bubble: three 60 s takes + 8 s clips, frozen fixtures `tools/baselines/reactivity/settings/{bubble,extruded_bubble}_tier1_fixture.json`, re-baselined 30 Nov on the operator's settings after the smoothing work), Tier 2 (every other mode: nightsolong 60 s + three 6 s clips); native Vulkan only, warm clips, each take pinned by sha256. Tool changes in its section 11, then the captures; the stored sets are stale since the 30 Nov recording loss.
-  - [x] Section 17 A (protect and identify the corpus) and B (tiers/material encoded), operator 30 Nov: "just do A and B
-    of the A-G work for now". C-G wait for the operator. Done 30 Nov: manifest `tools/baselines/reactivity/recordings.json`
-    (nine recordings, no audio), protected master copied and verified (path in the git-ignored local config), verify/
-    restore/admit in `tools/recording_corpus.py`, recorder refuses admitted names, `worktree_prepare` links only verified
-    recordings; `reactivity_store.TIERS`/material/`SENTINELS`; samesea challenge inputs 3366-4085 (Bubble and EB, L).
-    Open for C: the Tier 1 regime and Tier 2 warm windows are declared, not selected; EB's two 3D Detail sentinels need a
-    tier run.
+- [ ] **8.11 Reactivity hashes and timing — FIRST PRIORITY (operator, 30 Nov).** Owning method:
+  `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
+  instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
+  verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
+  - [ ] **C/E foundation, Terra 6.1 Medium; lead reviews:** wire fixed manifest input windows, frozen settings fixtures
+    and detail-tier sentinels into the existing replay; keep logic warm from input 0, hash only the admitted window.
+    Measure EB L overhead before permanent capture; add provenance/preflight and run-budget guards at their owners.
+    Pre-dispatch: focused contract tests and one bounded CPU-only replay first, at most 3 minutes per smoke;
+    no permanent captures or GPU timing alongside other GPU work. Reports/evidence are reused for review; subsequent
+    scoped checks cost seconds to a minute. Cut stale-store comparisons and routine OpenGL runs. No coverage reduction
+    to meet a budget: over 10 min needs --full, over 15 min per mode or 30 min multi-mode needs a milestone decision.
+    Cheapest loop: one relevant L window; full admitted set once per affected mode at the end. Likeliest waste:
+    replaying stale sets or treating cold windows as warm; verify manifest/settings/window identity before replay.
+  - [ ] **D:** product-scale Vulkan P, warm renderer pre-roll and window-only readback; first mismatch evidence.
+    GPU-side tile hashing is later work, not a prerequisite; retain full-frame readback coverage until proved.
+  - [ ] **F/G:** scoped response diagnostics on failure, focused negative controls, and current help/reference routing.
+    Select pending regime windows once from actual consumed response lanes; enumerate uncovered render branches.
+  - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
+    changes are resolved (Spectrum 8.14 still precedes its capture). Capture fresh Vulkan L/P references explicitly,
+    establish P determinism, compare once; keep audio local and fixtures independent of mutable presets.
+  - [ ] Target T only where the affected mechanism needs live cadence/freshness evidence. Existing live/visible/load
+    holds still apply; hashes never establish timing acceptance. Prefer bounded hidden automation and retain any
+    truly display-dependent remaining gate explicitly as Awaiting Validation.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
-- [ ] 8.2 Bubble's one pass, 5.22 ms expanded (99.6 % of the mode, the least expected): root-cause its per-pixel
-  cost (work per pixel against the bubble count, coverage, overdraw), then an exact fix.
-  - [x] Fix (branch `worktree-agent-a5574405d4ba1c409`, 30 Nov): the cause is every pixel looping over every bubble
-    (the wake loop ~80 %, audit H2). A tile pass first (`bubble_tiles.frag`, 16-px tiles, six words of bubble bits per
-    tile from conservative hero/ghost/wake boxes), then `bubble.frag`'s three loops visit only the tile's bubbles, bodies
-    and order unchanged. Program-only (native_route), no C++, ABI 53 unchanged. Parity against native before (evidence
-    `visualizers/bubble/tile_pass/`): OpenGL byte-identical, whole 60 s take (a, b), turned1, odd and a 20-tile grid;
-    Vulkan's cull exact (tiles read vs never read: identical, whole take), but 1233 of 5503 frames move by one level
-    on one channel at 1-4 isolated pixels, NVIDIA's SPIR-V codegen of the changed source (dead code alone moves the
-    same ties); rule (b) passes on every run and Vulkan now equals OpenGL on more frames (a 1343 -> 1651, b 4403 ->
-    5214, turned1 668 -> 772, odd 574 -> 761). Controls (bubble 0 dropped, no wake box, no ghost box) change frames. 4K per-pass GPU
-    (`native_stream_cost --scale 4k`, test-written settings): Bubble 1.19 -> 0.34 ms Vulkan, 1.44 -> 0.44 OpenGL, tile
-    pass 0.03 ms. Left: the lead's nvidia-smi pairs on Display 1 at the operator's profile, then merge.
+**Accepted Bubble GPU baseline:** the tile pass and the lead's nvidia-smi pairs are landed (30 Nov);
+the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass implementation, merge or baseline run.
+
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and
   depth): split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost).
   With it the 63 fps draw rate (N5.5's box).
-  - [x] Round 1 (agent a3c51ee8fc6467a08, merged 29 Nov; evidence `visualizers/shockwave_grid/live_check/20261129_*`,
-    journal in its handover folder): at 2767 MHz expanded, basin_surface 4.70 ms (4x) / 4.12 (2x), sky_background 1.35,
-    the rest under 0.35 each. Inside the surface the glass block is ~3.7 ms (every glass fragment reflects the full
-    sky: a 14-step horizon march, the nebula, the beat stars), water shine ~1.7. Landed exact: no depth write after
-    the prepass (0761b4167; OpenGL native frames identical, within noise). 63 fps did not reproduce (88-89 swaps/s).
   - [ ] Round 2 (fresh Opus Medium successor from the journal): the reflected sky is a function of direction, so
     evaluate it once a frame into a direction-parameterised sky map the glass and water sample (and the sky
     background pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching
@@ -292,7 +200,7 @@ runs. Order by reward:
     Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30
   Nov): at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before
-  any optimisation. Next in line after 8.2 Bubble, ahead of 8.3 round 2.
+  any optimisation. After 8.11, next in the GPU queue ahead of 8.3 round 2.
   - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds
     a 4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
     saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
@@ -308,10 +216,6 @@ runs. Order by reward:
 - [ ] 8.7 Tools the boxes need: the recorded delivery streams match the current schema and cover all nine modes
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
   GPU clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
-  - [x] From 8.3 round 1 (Sonnet a964557eb5cb43d0e, merged 29 Nov): `--setting` routes a mode's spec keys into the
-    Custom overrides as `--set` does; the Vulkan red/blue swap did not reproduce (stills record `read_back_format`).
-    A fresh worktree needs `release/native_module` copied in, or `--app-arg=--vulkan` runs on OpenGL (the stills record
-    the backend), and `--clip` pointed at the main checkout's recordings.
   - [ ] The exact-optimisation proof on Vulkan (Sonnet a66b012d1d3e18969): `owner_render_parity --native --api vulkan`
     refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
@@ -321,12 +225,19 @@ runs. Order by reward:
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
-- [ ] If usage runs out (operator 30 Nov: the all-modes GPU cost is critical, so the 90 % weekly brake is lifted; at 99 % move work into main and document). Pick up each piece from its pushed branch and journal (`.artifacts/handover/JOURNAL.md` in the worktree; `.artifacts` is untracked, so copy cited evidence into main's `.artifacts/` before retiring):
-  - **Native core / Vulkan audit** (all modes, EB the canary): **start at the doc's section "30 Nov, the operator's session on merged main"** (I1-I4: every mode held 90 except Waveform Ribbon; the switch's cycle block is down to one ~45 ms hit, the first-frame gaps of 508/776 ms into Shockwave Grid and Waveform Ribbon remain, G6 item 3; each hover Rotate outside Edit blocks the GUI 160-180 ms, G6 item 6; the new usage fields show visible EB at 2775 MHz and 78 % busy in two clean steady windows, ~8.5-8.7 ms a frame against 4.7-5.0 hidden; I5 checks an outside review and re-ranks: 1 the visible/hidden EB pair with nvidia-smi (needs the displays), 2 Shockwave's GUI-thread resource build at switch (basin mesh ~100 ms quiet of a 372 ms block), 3 Waveform's floor PNG decode at every entry (114-167 ms), 4 Waveform's route wait, 5 the click remainder (agent), 6 hover Rotate, 7 the cadence tool), then the section "30 Nov, the displays-on pass" (H1-H4: by nvidia-smi Vulkan and OpenGL cost the same on every mode; Windows PDH, Task Manager included, reads OpenGL at under half its real GPU time, so the cross-API "Vulkan 2.4x / 1.4-2.5x" findings were the counter; Bubble's wake-trail loop is ~80 % of its frame on both APIs, the 8.2 successor's lever; compare APIs only with nvidia-smi from now on; the retakes went to ~64 Hz again because Display 1 changed mode about 05:11, so they are owed attended with the 90 Hz 4K layout confirmed first), then the section "30 Nov late night: the operator's own Vulkan session" (G1-G6): the same modes at 90 fps read 80 % then 12 % GPU once the operator added load (the clock governor, plus a remainder the usage log cannot attribute: add `gpu_clock_mhz` and `gpu_3d_system_pct` to `[USAGE] sample`); VRAM follows the mode and is freed on switch (EB ~2 GB, no leak); visible hitches are at mode switches only: a ~140 ms GUI block in `_cycle_quick_visualizer_mode` (settings deepcopy), a 100-750 ms first-frame swap gap (worst into Waveform Ribbon and Shockwave Grid), an ~80 ms `_refresh_all_quick_context_menus`; steady gaps labelled `gui_starved` are present blocking with the GUI idle (cadence tool fix); swap jitter is absorbed by FIFO, so late % overstates visible misses; Waveform Ribbon draws 57-82 against 90 (route wait). G6 ranks the fixes. Then the section "30 Nov evening: quiet-machine readings" (`Docs/Future_Work/Native_Core_Vulkan_Audit.md`): A what merged today, B the headline, C the one-pass all-modes table, D the recipe and nine measurement traps, E the ranked next steps, F tools and files. Headline: main's Vulkan EB was paying for a second path (9.04 ms a frame of process GPU at 47 fps, 36.6 % late); after the deletion merge it is 4.69 ms at 88.5 fps (OpenGL native 4.48, old Python OpenGL 5.32), quiet, hidden, 4K expanded. All-modes pass on merged main (C): EB at parity (Vulkan 5.04 vs OpenGL 5.19 ms); **Bubble on Vulkan 2.4x OpenGL's busy time at the same clock (5.86 vs 2.44 ms a frame, ~52 % vs ~22 % 3D), the top lead (E item 2)**; Vulkan 1.4-2.5x OpenGL on light modes (the fixed window extra, E item 4); 11 of 18 takes ran at a ~64 Hz swap cadence on both APIs from 04:35 (likely the displays powering down): retake them first (E item 1). Hidden Spectrum earlier: dwm.exe took 0.8 % 3D on Vulkan only, so the visible pair (E item 3, 20 s visible vs hidden per API, Display 1) is owed when the displays are back; CORE RULE: diagnosis only on the present path. Native OpenGL Bubble is fine (at or below Python's). The 3.9 GB WPR trace was deleted unparsed (the operator left it to the lead). Earlier rounds: 6a9b89e70 (3a rejected, 20e70e563). The beginExternal escape hatch stays (operator). No agent holds it; evidence is in main's `.artifacts/`.
-  - **Python Visualizer renderer deletion: merged 30 Nov** (c4d04cf8f, then add756f0e; 269+ files, -37k lines; one renderer, OpenGL on the native route). Gate 2's causes fixed (MSAA held single-sampled; the stale warming frame at a switch, C++ ef71d7027, built on GitHub at ef71d702 and installed in main's `release/native_module`; EB glint speckle tolerated, eed56355c). Its worktree is retired (evidence copied to main's `.artifacts/`). Side defects left from its report: the Mist/Floor `preview_hidden` native port; Bubble's P-layer frame 0 against the store. Also stale since the deletion: `tests/test_qtquick_runtime_reality.py::test_successive_visualizer_revisions_reach_retained_sync_item` asks for `scene_controller.visualizer_telemetry`, which no product code has (fails on main, 30 Nov).
-  - **8.2 Bubble**: merged to main 30 Nov (tile pass wired, program only, ABI 53, no build; proven, see 8.2). nvidia-smi pairs at the operator's profile (30 Nov, Display 1 hidden, 4K expanded): busy 43 % at 2775 MHz -> ~20 % at ~570-615 MHz on both APIs, the surface pass 4.9 -> 2.1-2.4 ms even at the low clock; about a tenth of the GPU work (audit H7).
-- [ ] **The operator's recordings (30 Nov):** `logs/visualizer_recordings/` was emptied about 06:06 (not by an agent). `anything_mixed2.jsonl` is restored from a worktree copy. No copy of the others was found on any drive, in the Recycle Bin, the log zips or git: `human_heavy1`, `dontyouseemetrying_mixed`, `cindarellaman_heavy2`, `ragdoll_quiet_intro_loud_end1` and `growingpains_triplehitbeat` (the Studio clips' sources). Tools and tests naming them need the operator to restore them from Previous Versions or re-record.
-- [ ] Live agents (keep current): **none** (30 Nov night). The 8.2 Bubble tile pass merged (exact on OpenGL; Vulkan 1-4 isolated pixels a frame by one level, NVIDIA codegen, rule (b) passes; 4K per-pass 1.19 -> 0.34 ms Vulkan, 1.44 -> 0.44 ms OpenGL at test-written settings); its nvidia-smi pairs: busy 43 % at 2775 MHz -> ~20 % at ~600 MHz on both APIs (audit H7). The mode-switch click remainder merged (0a1577f0d, audit G6 item 1): a revisit 61-65 -> 4.9 ms, the announce 8.5 -> 0.2 ms offscreen; the first visit per mode after a Settings change still ~55 ms; confirm in the next operator session. Present stalls: Vulkan-only waits in `endFrame`, no visible hitches in matched hidden takes, CORE RULE, recorded (audit H5). Fixed Vulkan window overhead: none worth a change by nvidia-smi (H6). Next when the displays are back, in order: the audit doc's section E (1 retake the 11 suspect rows, 2 Bubble on Vulkan 2.4x: per-pass A/B, 3 the visible pair, 4 the fixed Vulkan window extra), then 8.4 EB with its fused near-lens fade defect, then the swap-gap attribution (step 6, 61b6ec9f8: ~0.4-0.9 s gaps ~410 ms after a switch fires, not pipeline creation; CPU side first), then 8.3 round 2. Done 30 Nov: step 6 (61b6ec9f8, ABI 53); the covered display's Crossfade (a2d809516); the +20 % fullscreen card blur parked (native uHalfPixel scale, next C++ branch); the audit rounds 1-2; the deletion merge.
+- [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
+  No agents dispatched yet. Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
+  one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
+  The orchestration handbook remains unchanged; this session's explicit roster overrides older assignments.
+  Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into
+  main and document remaining work at 99% used. Check current allowance before each dispatch.
+- [ ] After 8.11, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
+  E rankings: nvidia-smi shows no material cross-API window overhead; PDH under-reports OpenGL. Bubble is landed.
+  Remaining: EB visible/hidden attribution and fused near-lens fade (8.4), switch GUI/resource gaps (step 6), then
+  Neon Lake's reflected-sky work (8.3 round 2). Retakes requiring real displays retain the existing operator hold.
+- [ ] Python-renderer deletion residuals: Mist/Floor `preview_hidden` native support; Bubble P frame 0 against a valid
+  replacement store; stale `test_qtquick_runtime_reality` expectation for removed `visualizer_telemetry`.
+  The Python renderer deletion is landed; neither its implementation nor recording recovery remains live work.
 - [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
   `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence,
   1.5 MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
@@ -382,13 +293,8 @@ runs. Order by reward:
 
 **Open work by slot**
 
-Follow the operator's current roster and weekly cutoff. Call the visual judge only when the comparison leaves
-an uncertain uplift or degradation.
-- [ ] Bubble GPU optimisation step 3: the offline work is done (the hero and wake rejects halve the bubble pass at 4K);
-  the lead's live Display 1 baseline remains.
-- [ ] Audit (Opus Medium; Opus High only for core C++ with real risk): each merge.
-- [ ] Sonnet Medium: profile the owner replay (the fast proof's first box), then cheap audits and docs of open avenues,
-  and hygiene (item 6).
+8.11 above owns the current dispatch and its next action. Use the operator's Codex roster in Resume here;
+the lead audits every slice, with Terra 6.1 High only where critical risk justifies an independent audit.
 
 ### Item 0. Operator defects of 11 Nov: section 1B (backlog; its own internal order; see section 1's Order)
 
@@ -1115,21 +1021,9 @@ the feature (D3D11 is not stated).
   - [ ] Tool gaps of the owner replay (fix with or before this box, if still true): no Vulkan path (no rule (b) or
     Vulkan hashes); output only at the end of a run (a killed run loses everything); about 3 GB and 28 min per
     one-variant run.
-- [ ] Bubble GPU optimisation (operator, 17 Nov: Bubble about 50 % GPU at 4K and Extruded Bubble about 55 %; "all
-  guarded gains are valuable"). Every candidate passes `Docs/Guides/Native_Parity_And_Timing_Proof.md` for what it
-  touches (its change-type table). After the wake loop's reject (-22 % OpenGL, -21 % Vulkan on the expanded 4K bubble
-  pass), the largest stages are the wake (0.90 ms OpenGL, 0.66 Vulkan) and, on Vulkan, the ghost (0.66); the ghost
-  loop has no candidate that pays (`bubble_cost_matrix.py` keeps the three).
-  - [ ] Baseline in the operator's case first: Bubble fullscreen (expanded) at 4K on Display 1, live runs on native
-    OpenGL and native Vulkan with `--app-arg=--gpu-pass-timing`, with `nvidia-smi` utilisation and clocks recorded.
-    The card-sized cost measured at the port is not this case.
-  - [ ] Measure per-pass GPU time at 4K on both backends, with decoration off, representative decoration on, and
-    high-density, high-glow decoration on, at the canonical card and at extreme wide, tall and expanded sizes.
-    Include R-170's density growth (up to 72 live heroes, 110 with draining trails; the hero loops run per fragment).
-    Confirm that decoration off really skips the ambient target's draws.
-  - [ ] Byte-identical candidates first. Anything that cannot hold byte identity goes to the operator as tier 2.
-  - [ ] Optimise only a measured offender. If no material cost is found, close the item without redesigning Bubble.
-  - [ ] Extruded Bubble gets the same treatment, with its own three-clip before-state.
+Bubble's tile optimisation and operator-profile 4K baseline are landed (native Vulkan audit H7).
+Any later measured Bubble offender follows section 1's optimisation gates; do not repeat the superseded pre-tile
+baseline/blanket matrix. Extruded Bubble's independent remaining cost and optics work is 8.4.
 
 **N5, background track (one High slot; transitions grouped by what they share; needs are in the matrix,
 section 2)**
@@ -1165,30 +1059,17 @@ removed.
   - [ ] Side defect ("Milestone reds of 29 Nov"): Waveform Ribbon's layer-L declaration leaves at least 31 delivered
     settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds it in
     `UNPROVEN_HERE`. Classify every delivered setting and draw every declared pass, then remove it from the set.
-- [ ] Operator's 28 Nov 23:40 Vulkan run (evidence `.artifacts/evidence/performance/perf_hud_native/20261128_operator_2340/`).
-  Open:
-  - [ ] First Waveform Ribbon activation on Vulkan held the render thread 3.9 s building its program and pipelines
-    (`mode_content.cpp` `ModeContent::build`), plus 166-261 ms of GUI work (the Python `waveform_resources` decoding
-    three 1254² floor PNGs and the slope map). Belongs to N3.6's gradual warm-up (Order step 6, with the 3D swap fade);
-    the Python decode may move to a warm unit earlier. Related: a transition's first effect frame on a cold driver
-    shader cache compiles its pipeline on the render thread (one 39-41 ms gap a row, then clean), the same warm-up
-    policy.
+- [ ] First-entry resource preparation residual: Waveform's floor PNG/slope decode still runs on the GUI edge;
+  Shockwave Grid also builds its basin mesh there. Attribute these with step 6, using the latest audit I/G6 findings.
+  The earlier 3.9 s all-at-once native pipeline build is superseded by the landed gradual warm-up.
 
 **NF residuals (the flip is done, operator 29 Nov; these are needed fixes, section 1's step 6 slot)**
-
-- [ ] The Python Visualizer renderers are not deleted (operator's question, 29 Nov): `native_visualizer_route_wanted`
-  (`rendering/quick/bootstrap.py`) is Vulkan only, so the OpenGL backend still draws every mode through the Python
-  renderers, two permanent renderers against item 8b's rule. Route OpenGL's Visualizer through the native core as
-  Vulkan's is, then delete the Python drawing code and its shaders, the Python Studio route and the GL-offscreen
-  capture tools with them (or move those to the native route); the settings and layout functions the native route
-  reads stay. Proof: each mode's native OpenGL frames equal its stored digests, focused tests, one invisible OpenGL
-  saver check. Before step 8 optimises a mode on OpenGL: optimising the Python path is waste.
 
 - [ ] N5.8 residuals (the Studio, release media and `NativeFrameCapture` draw through the screensaver's route on both
   APIs; evidence `visualizers/shared/studio_native/20261129_*`):
   - [ ] Capture tools still on the GL offscreen surface: `studio_drag_profile` (measures the Python cost),
-    `studio_shape_capture`, `waveform_studio_capture`; move them before the Python renderers are deleted, or delete
-    them with the renderers. The Python reference and lab tools stay with the Python side.
+    `studio_shape_capture`, `waveform_studio_capture`; verify current callers and move any surviving GL-only paths, or delete
+    them if now caller-dead; the Python renderer deletion has already landed. Check exact current callers.
   - [ ] The product's hidden host is screen-sized (3840x2160 here) and kept until quit: every Studio snapshot reads
     back the full frame, and the Settings process holds a second Vulkan device. Read back only the snapshot's rect,
     and release the host when the Studio closes (step 8, deferred performance).
