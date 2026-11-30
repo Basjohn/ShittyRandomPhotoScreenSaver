@@ -1312,14 +1312,20 @@ docstring before running one. Anything that opens a window is operator-only (pro
 - `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use
-  `--out` in the evidence layout. P uses `--scale 4k` and `--readback-start-input N --readback-end-input END` for
-  warm windows: every prefix frame renders, only the fixed range reads back. It rejects missing prefix/changed target
+  `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set,
+  reserved for end-of-pass proof. The player defaults to Vulkan; OpenGL diagnostics require explicit selection.
+  Expanded P uses its verified presentation descriptor with `--scale card`; `--scale 4k` alone is only target-allocation
+  diagnostics. `--readback-start-input N --readback-end-input END` selects warm windows: every prefix frame renders,
+  only the fixed range reads back. It rejects missing prefix/changed target
   identity, checks Vulkan capture determinism, stops at the first mismatch and saves its frame. Old `--windows` draw
   selection is not a warm acceptance window. See Tooling for arguments and the fast guide for remaining integration.
   L store selection uses manifest material (`--recording TAKE [--window NAME --role ROLE --run KEY]`, or `--stored`),
   verifies corpus/fixture/module provenance before replay and stages selected L/P captures until every run passes.
   P first probes the selected Vulkan device/driver/Qt identity with zero material frames, then requires it to match
   the stored identity. Interrupted publication or changed references refuse explicitly. The fast guide owns remaining
-  adapter/resource coverage and acceptance status; direct player controls remain diagnostic evidence.
+  adapter/resource coverage and acceptance status; direct player controls remain diagnostic evidence. Format 3's
+  `native_stream_resources.py` transports actual mesh/texture/remove calls and program epochs; `native_stream_adapters.py`
+  shares production program/schema mappings with the stream-cost consumer, keeping Spectrum's dedicated item API.
+  See Fast guide 18.1–18.2 for scoped recipes, resource validation and unsupported-policy refusals.
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure judgements their harnesses and tests import): libraries, no command.
 - `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time, starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in `tools/baselines/preflip/`.

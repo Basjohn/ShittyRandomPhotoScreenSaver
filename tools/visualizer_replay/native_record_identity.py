@@ -1,10 +1,12 @@
 """Layer L of the fast long-clip proof (``Docs/Guides/Native_Parity_And_Timing_Proof.md``, section 1): per input, what
 the native path receives, digested and judged against the stored reactivity baselines. CPU only, nothing is drawn.
 
-    python tools/visualizer_replay/native_record_identity.py --mode bubble --stored --store compare
-        --out .artifacts/evidence/native_core/fast_proof/<YYYYMMDD>_<label>/ [--layers L P]
+    python tools/visualizer_replay/native_record_identity.py --mode bubble --recording <take> --layers L --store compare
+        --out .artifacts/evidence/native_core/fast_proof/<YYYYMMDD>_<label>/
     python tools/visualizer_replay/native_record_identity.py --mode bubble --recording <take> --seconds 60
         --out <evidence dir> [--variant a|b] [--deliveries <folder>] [--control ulp@<input> | drop@<input>]
+
+``--stored`` selects the full stored material and is an explicit end-of-pass gate, not an iteration default.
 
 One production owner (``owner_worker_gate.identity_run``, in process, the parity script of ``owner_render_parity``) is
 ticked once over the take. The native path is the product's own ``NativeVisualizerRoute``, attached to the owner's own
@@ -475,16 +477,20 @@ class _Composite:
 class _Item:
     """What a native item was handed (the route's deliveries): its settings, card, target sizes and program."""
 
-    def __init__(self) -> None:
+    def __init__(self, resource_sink=None, resource_owner=1) -> None:
         self.composite = _Composite()
+        self.resource_sink = resource_sink
+        self.resource_owner = resource_owner
         self.settings_values: dict | None = None
         self.card_values: dict | None = None
         self.sizes: dict = {}
         self.program_args: Any = None
+        self.program_epoch = 0
         self.resources: dict = {}                            # meshes and textures sent, counted by name
 
     # Spectrum's item
     def program(self, *args, **kwargs) -> None:
+        self.program_epoch += 1
         self.program_args = (args, kwargs)
         if len(args) >= 2:                                   # a generic program carries the first settings
             self.settings_values = dict(args[1])
@@ -513,17 +519,29 @@ class _Item:
     def image_size(self, name, size) -> None:
         self.sizes[name] = tuple(int(v) for v in size)
 
-    def mesh(self, name, *args, **kwargs) -> None:
+    def mesh(self, name, vertices, layout, **kwargs) -> None:
+        if self.resource_sink is not None:
+            from tools.visualizer_replay.native_stream_resources import mesh
+
+            self.resource_sink(mesh(self.resource_owner, name, vertices, layout, **kwargs))
         self.resources[f"mesh:{name}"] = self.resources.get(f"mesh:{name}", 0) + 1
 
-    def texture(self, name, *args, **kwargs) -> None:
+    def texture(self, name, pixels, size, **kwargs) -> None:
+        if self.resource_sink is not None:
+            from tools.visualizer_replay.native_stream_resources import texture
+
+            self.resource_sink(texture(self.resource_owner, name, pixels, size, **kwargs))
         self.resources[f"texture:{name}"] = self.resources.get(f"texture:{name}", 0) + 1
 
     # Checkpoint audit 13 F3: the route removes another mode's meshes and textures at a program change.
     def remove_mesh(self, name) -> None:
+        if self.resource_sink is not None:
+            self.resource_sink({"op": "remove_mesh", "owner": self.resource_owner, "name": str(name)})
         self.removed = getattr(self, "removed", []) + [f"mesh:{name}"]
 
     def remove_texture(self, name) -> None:
+        if self.resource_sink is not None:
+            self.resource_sink({"op": "remove_texture", "owner": self.resource_owner, "name": str(name)})
         self.removed = getattr(self, "removed", []) + [f"texture:{name}"]
 
     def on_textures_lost(self, _callback) -> None:
@@ -540,11 +558,12 @@ class _Item:
 
 
 class _Core:
-    def __init__(self) -> None:
+    def __init__(self, resource_sink=None) -> None:
         self.items: list[_Item] = []
+        self.resource_sink = resource_sink
 
     def _make(self, _host):
-        item = _Item()
+        item = _Item(self.resource_sink, len(self.items) + 1)
         self.items.append(item)
         return item
 
@@ -939,7 +958,9 @@ class DeliveryStream:
     Format 2 (a mode with a geometry arena, Extruded Bubble's drift, N5.6 D3): the header names the arena's layout and
     its writer's key namespace (``arena``: families, bank bytes, namespace), and a line's ``geometry`` lists the arena
     writes made for that input's frame before its record (``[family, bank, key words, offset, size]``, the payload at
-    ``offset`` in ``geometry.bin``). A window's first line holds every bank live then."""
+    ``offset`` in ``geometry.bin``). A window's first line holds every bank live then. Format 3 adds ordered actual
+    mesh/texture/removal calls and their validated byte spans in ``resources.bin``, also on undrawn inputs; this does
+    not alter L's digests or the independent arena format."""
 
     def __init__(self, folder: Path, mode: str, keep: tuple[int, int] | None = None,
                  arena: dict | None = None, presentation: dict | None = None) -> None:
@@ -949,13 +970,17 @@ class DeliveryStream:
         self.folder.mkdir(parents=True, exist_ok=True)
         self._lines = (self.folder / "deliveries.jsonl").open("w", encoding="utf-8")
         self._records = (self.folder / "records.bin").open("wb")
+        from tools.visualizer_replay.native_stream_resources import ResourceWriter, VERSION
+
+        self.resources = ResourceWriter(self.folder)
         self._geometry = (self.folder / "geometry.bin").open("wb") if arena is not None else None
         self._writes: list[tuple[int, int, tuple, bytes]] = []
         self._banks: dict[tuple[int, int], tuple[tuple, bytes]] = {}     # every bank's live key and payload
         self._started = False
         self._last: dict = {}
         self._keep = keep
-        header: dict = {"mode": mode, "format": 1 if arena is None else 2, "keep": keep}
+        header: dict = {"mode": mode, "format": 3, "keep": keep,
+                        "resources": {"version": VERSION, "file": "resources.bin"}}
         if presentation is not None:
             header["presentation"] = dict(presentation)
         if arena is not None:
@@ -981,14 +1006,21 @@ class DeliveryStream:
 
     def add(self, index: int, native: dict) -> None:
         if self._keep is not None and not self._keep[0] <= index < self._keep[1]:
+            self.resources.skip()
             self._writes = []                    # the banks still follow every write (a window's first line)
             return
         line: dict = {"input": index, "drawn": bool(native["drawn"])}
+        operations = self.resources.line(True)
+        if operations:
+            line["resources"] = operations
+        if native.get("programs") != self._last.get("programs"):
+            line["programs"] = self._last["programs"] = dict(native.get("programs") or {})
         if self._geometry is not None:
             geometry = self._geometry_line()
             if geometry:
                 line["geometry"] = geometry
         if native["drawn"]:
+            line["resource_owner"] = native.get("resource_owner")
             record = native["record"]
             if record is not self._last.get("record_object") and record != self._last.get("record"):
                 line["record"] = [self._records.tell(), len(record)]
@@ -1007,6 +1039,7 @@ class DeliveryStream:
     def close(self) -> None:
         self._lines.close()
         self._records.close()
+        self.resources.close()
         if self._geometry is not None:
             self._geometry.close()
 
@@ -1092,7 +1125,8 @@ class IdentityMirror:
 
         owner_render_parity._PLACED["dpr"] = dpr          # a half-pixel placement's grid (card_placement)
         Route = _route_class()
-        self.route = Route(_Core(), self.item.parentItem())
+        self.route = Route(_Core(None if self.deliveries is None else self.deliveries.resources.record),
+                           self.item.parentItem())
         self.route.metrics = ((float(DISPLAY[0]), float(DISPLAY[1])), (round(DISPLAY[0] * dpr), round(DISPLAY[1] * dpr)))
         self.route.observer = self
         self.item.attach_native_route(self.route)
@@ -1160,6 +1194,8 @@ class IdentityMirror:
 
     def _native(self, *, pack_blocks: bool = True) -> dict:
         route = self.route
+        diagnostic = {} if self.deliveries is None or route is None else {
+            "programs": {str(item.resource_owner): item.program_epoch for item in route._core.items}}
         mode = self.declaration.mode_id
         bound = route is not None and route.identity is not None and str(route.identity.mode_id) == mode
         content = route._content if bound else None
@@ -1167,10 +1203,10 @@ class IdentityMirror:
         shown = bool(item is not None and item.composite.visible and route._placed is not None)
         if not (bound and shown and self._core_record is not None and item.settings_values is not None
                 and item.card_values is not None):
-            return {"drawn": False}
+            return {"drawn": False, **diagnostic}
         if self.declaration.drawn is not None and not self.declaration.drawn(
                 self.blocks.schema.decode(self._core_record)):
-            return {"drawn": False}                       # shown, but the program draws no pass this frame
+            return {"drawn": False, **diagnostic}         # shown, but the program draws no pass this frame
         settings, card = item.settings_values, item.card_values
         sizes = dict(getattr(content, "_sizes", None) or {})
         at = self.controls.get("setting")
@@ -1208,8 +1244,9 @@ class IdentityMirror:
         revision = getattr(route._snapshot, "logical_revision", None)
         variant = getattr(content, "_program_variant", None)
         return {"drawn": True, "record": self._core_record, "settings": settings, "card": card, "blocks": blocks,
+                "resource_owner": item.resource_owner,
                 "sources": sources, "revision": revision, "sizes": sizes,
-                "variant": list(variant) if isinstance(variant, (tuple, list)) else variant, **encoded}
+                "variant": list(variant) if isinstance(variant, (tuple, list)) else variant, **encoded, **diagnostic}
 
     def close(self) -> None:
         if self.route is not None:
@@ -1886,6 +1923,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.store is None and (args.stored or args.shader_control or args.reason or args.full):
         parser.error("--stored, --shader-control, --reason and --full need --store")
+    if args.stored and (args.recording is not None or args.window is not None or args.role is not None
+                        or bool(args.run) or args.variant != "a"):
+        parser.error("--stored selects the full mode material; do not combine it with recording/window/role/run/variant selectors")
     if args.store is not None and args.settings_file is not None:
         parser.error("--settings-file with --store is not yet supported")
     if (args.start_input is None) != (args.end_input is None):

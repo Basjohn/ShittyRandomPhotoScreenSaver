@@ -51,7 +51,8 @@ def test_the_guard_keeps_hashes_and_only_failing_frames_images(tmp_path, monkeyp
     _deliveries(tmp_path / "deliveries")
     with artifact_paths.use_root(tmp_path / ".artifacts") as root:
         out = root / "scratch" / "guard_out"
-        code = player.main(["--deliveries", str(tmp_path / "deliveries"), "--out", str(out), "--switch-input", "4"])
+        code = player.main(["--deliveries", str(tmp_path / "deliveries"), "--out", str(out), "--switch-input", "4",
+                            "--apis", "opengl", "vulkan"])
         assert code == 1                                         # the failing frame fails the run
         report = json.loads((out / player.REPORT_NAME).read_text(encoding="utf-8"))
         assert [len(h) for h in report["hashes"].values()] == [4, 4]            # a hash per frame, each API
@@ -68,11 +69,12 @@ def test_a_passing_run_publishes_no_images_and_no_frames(tmp_path, monkeypatch):
     from tools.visualizer_replay import native_stream_player as player
 
     base = _base()
-    _fake_children(tmp_path, monkeypatch, {"opengl": [base] * 4, "vulkan": [base] * 4})
+    _fake_children(tmp_path, monkeypatch, {"vulkan": [base] * 4})
     _deliveries(tmp_path / "deliveries")
     with artifact_paths.use_root(tmp_path / ".artifacts") as root:
         out = root / "scratch" / "guard_out"
         assert player.main(["--deliveries", str(tmp_path / "deliveries"), "--out", str(out)]) == 0
+        assert set(json.loads((out / player.REPORT_NAME).read_text())["hashes"]) == {"vulkan"}
         assert not list(out.rglob("*.png")) and not list(out.rglob("*.bin"))
 
 

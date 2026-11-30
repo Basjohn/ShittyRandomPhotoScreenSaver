@@ -404,6 +404,46 @@ render result.
 
 A re-baseline is explicit (`capture` + reason), never the automatic response to a mismatch.
 
+### 11.1 Replacing readings after an intentional reactivity change
+
+The readings are the stored L/P references, not the local audio or its manifest. Replace only references affected
+by the accepted change. A smoothing/response change normally affects L and P; a shader-only change normally affects
+P. A timing claim still needs the appropriate T evidence and capture-health receipt; new hashes cannot certify it.
+
+1. **Record the decision first.** State the intended before/after response, owning setting/mechanism, affected
+   mode/material/layers and the decision or implementation commit. Reproduce and retain the old-reference failure
+   on that material, including its first differing input and any scoped response/T evidence. A mismatched reference
+   or newly uncovered branch is investigated before it becomes a replacement candidate.
+2. **Preserve the old reference.** Checkpoint tracked reference files and their provenance before replacement. If a
+   temporary reference is untracked, retain its exact file and report in a separately named evidence/scratch folder.
+   Keep the admitted audio and fixed windows unchanged. Changing a fixture, take or window is a separate explicit
+   admission decision; do not move the challenge to make the new response pass.
+3. **Capture the selected replacement.** Use the same explicit mode/take/window/role/run selectors used to reproduce
+   the failure, `--store capture`, the affected `--layers`, and a concrete `--reason`. Select Vulkan for routine P.
+   Capture preflight verifies corpus/fixture/module/runtime identity. P repeats automatically and refuses pixel
+   nondeterminism. The invocation stages its selected L/P writes and publishes only after every selected run passes;
+   a failed candidate leaves the prior selected references intact. No command silently captures after a compare fails.
+4. **Compare once against the published files.** Repeat those selectors with `--store compare` and the same layers/API.
+   Check the report's final reference paths, complete input/window counts and provenance. A temporary
+   `--store-dir DIR` remains temporary; it does not admit itself into the repository's permanent store.
+5. **Land the reviewed result.** Commit the intended code/fixture decision, changed compressed reference files and
+   the concise evidence/reason together or as linked narrow checkpoints. Refresh the mode's admission checklist and
+   remove completed work from `Current_Plan.md`. Keep raw failure evidence. Run a complete `--stored` one-mode set
+   only at the mode's end-of-pass admission gate; reserve broader sweeps for changes that can affect multiple modes.
+
+For example, after an explicit Oscilloscope response decision, replacing its canonical take uses:
+
+```powershell
+python -m tools.visualizer_replay.native_record_identity --mode oscilloscope --recording nightsolong_acousticsoft1 --store capture --layers L P --apis vulkan --reason "Accepted response change: DECISION_OR_COMMIT; describe the intended difference" --out .artifacts/evidence/native_core/fast_proof/osc_replacement_capture
+python -m tools.visualizer_replay.native_record_identity --mode oscilloscope --recording nightsolong_acousticsoft1 --store compare --layers L P --apis vulkan --out .artifacts/evidence/native_core/fast_proof/osc_replacement_compare
+```
+
+Add `--window NAME --role ROLE --run SUFFIX` only when that exact material is declared and affected. Do not combine
+these selectors with `--stored`; that selector explicitly means the complete admitted material for one mode.
+Unsupported P presentation policies refuse before rendering and must be proved before replacement. This procedure
+documents future intentional changes; it does not authorize replacing an unexplained mismatch or claim that the
+current replacement set has already been admitted.
+
 ---
 
 ## 12. What this catches, and what it deliberately does not claim
@@ -777,9 +817,16 @@ new expensive captures.
   The earlier full temporary Oscilloscope capture correctly refused 5,454/5,455 repeat differences, with no selected L/P
   publication. Vulkan repeats now stop at the first absolute-input difference and retain failed-capture hashes,
   progress and the differing image pointer; rejected captures are never reported as stored or as a Vulkan floor.
-- [ ] Integrate all registry modes before their capture, including resource bytes/changes (meshes/textures), not just
-  program names; L's recording core currently counts those calls rather than storing their data. `native_stream_cost`
-  shares the player's mappings and resource limits.
+- [x] Integrate all registry adapters and actual ordered resource bytes/changes (meshes/textures/removals), including
+  undrawn program epochs, pre-roll and scene recreation. Format 3 and the shared player/cost adapters are described
+  in 18.2. Root focused gate: 81 passed; source audit found no remaining transport blocker. Native Spectrum's selected
+  32-input Vulkan replay passes the exact-draw guard. This completes transport/mapping, not native readiness or P admission.
+- [ ] Prove same-record native resource readiness before each affected mode's certification. Selected ES replay on
+  ABI 56 refuses at input 0 with zero native draws: failure-only state reports two pending texture jobs, zero resident
+  textures and finished diagnostic pipeline warm-up. Evidence `native_core/fast_proof/20261130_resources56/{es_player,es_readiness}`.
+  Add an explicitly versioned/default-off diagnostic preparation policy through the canonical native resource path;
+  do not add extra material frames, rewrite delivered bytes/flags or infer production timing from diagnostic preparation.
+  Then resume only the remaining changed adapters (ES, Sphere, Neon Lake and Waveform), serialized on Vulkan.
 - [ ] Later: implement diagnostic GPU-side tile hashing/reduction with one-pixel/small-region/full-region negative
   controls. Do not weaken current full-frame coverage until this proves equivalent detection.
 
@@ -823,6 +870,83 @@ new expensive captures.
    not.
 5. **Never turn a mismatch into a new baseline by reflex.** Investigate first. Re-capture only after the behavioral
    change is intentionally accepted and the reason is recorded.
+
+### 18.1 Select the work explicitly
+
+Supporting every mode does not authorize running every mode. `native_record_identity` requires one `--mode` and
+defaults to CPU-only layer L. There is no implicit all-mode sweep. Agents select the smallest material and layer
+that can falsify their change; use Vulkan alone unless the change can affect the fallback API. `--stored` means the
+complete admitted material for that one mode and the requested layers, so reserve it for end-of-pass proof.
+
+| Selection | CLI | Meaning |
+| --- | --- | --- |
+| One mode | `--mode sphere` | Required; use the registry ID (`shockwave_grid` is Neon Lake). |
+| Proof layer | `--layers L` or `--layers P` | L hashes state without rendering; P replays deliveries on the selected API. |
+| One admitted take | `--recording nightsolong_acousticsoft1` | Select one recording; its admitted identity is verified. |
+| One admitted challenge | `--recording TAKE --window NAME --role ROLE` | Select the manifest's fixed input window/material; undefined material is refused. |
+| One declared branch | `--run SUFFIX` | Select the mode's declared run, such as `:wallpaper`; do not enumerate every variant by default. |
+| Diagnostic input range | `--start-input N --end-input M` | Half-open L range; logic still warms from input zero. Store acceptance uses admitted `--window` instead. |
+| Diagnostic P readback range | `--readback-start-input N --readback-end-input M` | Native player warms preceding state, reads/hashes only the requested range. |
+| Complete one-mode set | `--stored --layers L P` | Explicit end-of-pass operation, subject to the printed cost and milestone guards. |
+
+After the relevant reference has been admitted, a scoped L compare is:
+
+```powershell
+python -m tools.visualizer_replay.native_record_identity --mode oscilloscope --recording nightsolong_acousticsoft1 --store compare --layers L --out .artifacts/evidence/native_core/fast_proof/osc_scoped
+```
+
+A missing/incompatible reference is a refusal, never a reason to capture automatically. For a bounded tooling smoke
+before references exist, omit `--store`, use a short `--seconds` duration and a scratch output folder. The shipped
+Studio clip is diagnostic only. To inspect actual selected-device identity without a material frame:
+
+```powershell
+python -m tools.visualizer_replay.native_stream_player --probe-runtime --apis vulkan --module-dir release/native_module --out .artifacts/evidence/native_core/fast_proof/runtime_probe
+```
+
+Use each command's `--help` for complete options. The player reads its mode from the delivery header; it never loops
+over the registry. Target allocation via `--scale 4k` is diagnostic and does not establish fullscreen composition.
+Acceptance P requires the explicitly verified per-mode presentation policy; unsupported policies refuse before replay.
+
+### 18.2 Resource-complete diagnostic deliveries
+
+Delivery format 3 records the production route's actual ordered mesh, texture and removal calls in a versioned
+`resources.bin` sidecar. Mesh declarations include vertex/instance layouts and storage policy; textures include
+their bytes, dimensions, format, mip and in-frame policy. Input rows carry the native item identity and program
+epoch, including program changes and resource calls on undrawn inputs. L-only runs do not copy resource payloads,
+and this transport does not change the L digest definition.
+
+Replay validates the sidecar before native work and verifies each input's payload batch again before applying that
+input's calls. It retains span metadata, live resources and the current batch, rather than every historical payload.
+Fresh scenes restore only that item's live state; removals cannot resurrect an old texture or mesh. Program changes
+detach the old replay item even on an undrawn input; the next drawn input creates a fresh scene. Older resourceful streams must be
+regenerated explicitly; settings-derived assets and placeholder textures cannot substitute for delivered bytes.
+
+The player and stream-cost tool share these adapters:
+
+| Modes | Native adapter | Resource handling |
+| --- | --- | --- |
+| Devcurve, Bubble, Oscilloscope, Extruded Bubble | Existing mode harness and canonical program/schema | Delivered resources; EB also retains its separate recorded drift arena. |
+| Extruded Spectrum, Sphere, Neon Lake (`shockwave_grid`) | Generic scene with the production program variant/schema | Actual wallpaper textures, terrain/mark meshes and their ordered replacements/removals. |
+| Waveform Ribbon | Generic scene with the production Waveform program/schema | Actual floor resources; no synthetic floor factory or extra texture-wait material frames. |
+| Spectrum | Dedicated `spectrum_check.Scene/Stream` and native Spectrum item | Its own `present_raw`/settings contract; no generic program alias or generic warm setter. |
+
+Generic playback uses `diagnostic_warm_all_v1`; Spectrum identifies its distinct policy as `spectrum_record_v1`.
+Every material input submitted by the player must produce exactly one native draw. Adapter availability alone does
+not prove expanded geometry, pixel determinism or a permanent baseline. Spectrum's cost report explicitly marks
+scene-pass units unavailable and measures the whole record; the generic modes retain their unit/whole comparison.
+
+A short diagnostic for one changed adapter, before references exist, is:
+
+```powershell
+python -m tools.visualizer_replay.native_record_identity --mode sphere --recording human_heavy1 --seconds 5.5 --deliveries .artifacts/scratch/sphere_delivery --out .artifacts/evidence/native_core/fast_proof/sphere_delivery
+python -m tools.visualizer_replay.native_stream_player --deliveries .artifacts/scratch/sphere_delivery --apis vulkan --scale card --out .artifacts/evidence/native_core/fast_proof/sphere_player
+```
+
+Choose the changed mode explicitly. The diagnostic script needs enough input for its pause and mode switch;
+5.5 seconds covers those edges, while a one-second take is rejected before capture. This script is not an admitted
+acceptance window. For an existing long delivery stream, use the player's readback range to warm from input zero
+and judge only the needed interval. Avoid generating another complete take when the existing delivery and its
+provenance already answer the question.
 
 The standard is unchanged: **accepted behavior must not drift unnoticed**. The process is changed so the standard is
 cheap enough to run when it matters instead of becoming a two-hour ritual that people learn to avoid.

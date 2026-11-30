@@ -167,21 +167,26 @@ runs. After 8.11, order by reward:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
-    Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Transport/replay each mode's actual
-    resource state too: L's recording core currently counts mesh/texture calls without retaining their bytes; a
-    program mapping alone cannot establish P fidelity. `native_stream_cost` shares these player mappings.
-    Implement ordered mesh/texture/remove events (including layouts, instance bytes, dimensions/format/mips) through
-    undrawn pre-roll and scene recreation. Neon terrain/marks and ES/Sphere's held wallpaper pixels must follow the
-    actual route updates; settings or placeholder assets cannot reconstruct them. Spectrum needs its distinct native
-    `spectrum_check.Scene/Stream` adapter, rather than a generic program alias.
+  - [ ] **D remaining:** prove native readiness for the resource-complete player before each mode's capture.
+    Format 3 now transports actual ordered mesh/texture/remove calls, item/program epochs and undrawn pre-roll;
+    all registry adapters are implemented, including Spectrum's distinct native item. The shared stream-cost consumer
+    checks actual draws and exceptional teardown, explicitly reporting Spectrum's whole-record-only timing.
+    Fast guide 18.1–18.2 owns sparse CLI selection and format/resource contracts. Focused root CPU gate: 81 passed;
+    source audit has no remaining transport blocker. This does not admit expanded P or establish native resource readiness.
     Extend verified expanded presentation to the remaining modes. Oscilloscope now uses production owners and
     explicit presentation/warm policy provenance; acceptance P refuses modes without that policy before native work.
     Target-allocation diagnostics remain available; the shared stream-cost consumer rejects double scaling too.
     Reuse the verified warm-window and first-difference controls in Fast guide 17 D. GPU-side tile hashing stays
     later work; retain full-frame coverage until proved.
-    Waveform's harness may issue extra texture-wait frames; the new exact-draw guard refuses them. Resolve its
-    resource readiness at the canonical owner without advancing a material input twice before certifying that mode.
+    Waveform now replays its actual floor resources without the old harness's texture-wait frames; prove readiness
+    at the canonical native owner without advancing a material input twice before certifying that mode.
+    Selected native adapter check (30 Nov): Spectrum passes a 32-input Vulkan replay (20 pre-roll, 12 hashes),
+    but ES refuses at input 0: one host frame warms its pipeline and records zero native draws, with no content
+    failure. Failure-only state confirms two pending texture jobs and zero resident textures with diagnostic pipeline
+    warm-all enabled. Preserve `native_core/fast_proof/20261130_resources56/{es_player,es_readiness}`. Implement a
+    separately identified, default-off diagnostic same-record resource preparation policy at the native owner,
+    then build the native module and repeat this selected gate before the other changed adapters. Do not add an extra
+    material frame or bless this stream as P evidence; ordinary product upload scheduling and timing remain separate.
     Package the complete mode set behind reliable documented tooling. Reuse EB's verified 114.25 s L result;
     the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof
     paths where reliable. CPU smoke at most 3 min; serialize GPU work. Over 10 min needs --full; over 15 min per
@@ -382,6 +387,10 @@ Contract: `Docs/Guides/Visualizer_Reactivity_Authoring.md` (§2B, §2C, §13D). 
 Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md`
 (§0.6 capable modes, cycling and inset; §G overlays; M3c Fullscreen Edit). Next: M2b, then M3 and M3b/M3c follow-ups.
 
+- [ ] **Sphere/ES fullscreen size adjustment (operator, 30 Nov):** increase ES composition by 20% and reduce Sphere
+  by 20% relative to the centered fullscreen checkpoint. Keep ordinary geometry, orbit/persistence and transfer-return
+  contracts. Update the composition contract to distinguish ES's requested fullscreen zoom from the former strict
+  maximum-volume fit; verify centering, native record geometry and focused fullscreen return controls.
 - [~] **Awaiting Validation:** Sphere/Extruded Spectrum fullscreen composition is implemented and hidden native
   entry, centered fit, wallpaper resource replacement and ordinary restore are proved (expanded plan §0.6 owns
   evidence). Check actual covered-wallpaper Crossfade and full-shell composition when the existing live-run hold

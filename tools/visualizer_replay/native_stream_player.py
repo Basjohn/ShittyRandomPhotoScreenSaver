@@ -1,8 +1,9 @@
-"""The native-only pixel run of the fast long-clip proof (part 2 step 4b): a take's delivery stream drawn by the native
-item alone, on OpenGL and on Vulkan, every frame hashed, and Vulkan judged against OpenGL (rule (b)).
+"""The selected native delivery stream drawn on Vulkan (routine diagnostic), with every judged frame hashed.
 
     python tools/visualizer_replay/native_stream_player.py --deliveries <folder> --out <evidence dir>
-        [--apis opengl vulkan] [--against <an earlier native_stream_player.json>]
+        [--apis vulkan] [--against <an earlier native_stream_player.json>]
+
+``--apis opengl vulkan`` explicitly requests the cross-API diagnostic judge (rule (b)); it is not the routine default.
 
 The delivery stream is what the product's route delivered to the native core per input of a production owner tick
 (``native_record_identity.py --deliveries``, CPU only): the record the core holds, the settings, the card and the
@@ -17,10 +18,10 @@ its hash. Then:
 - **native before against native after**: with ``--against``, each API's hashes against that report's, every changed
   frame listed (no tolerance).
 
-The modes: the generic modes the harnesses place (``MODES``: Spline Curve, Bubble, the Oscilloscope, whose Glow chooses
-its program: ``oscilloscope_check.configure_from_settings``; Extruded Bubble, whose delivery stream is format 2: its
-variant and its drift arena's writes, replayed through ``eb_stream_check.Arena``). Spectrum's hand-written item has its
-own placement (``spectrum_check.py``) and is not played yet. Hidden only, no window is shown.
+The selected mode's canonical program/schema and actual ordered resource deliveries are replayed; Spectrum uses its
+dedicated item/placement adapter, while generic modes reuse the generic scene. Extruded Bubble's drift arena remains
+independent. Older resourceful deliveries require regeneration. Hidden only, no window is shown. Adapter support
+does not admit a mode's expanded presentation into acceptance P.
 """
 from __future__ import annotations
 
@@ -48,7 +49,8 @@ APIS = ("opengl", "vulkan")
 WARM_POLICY = "diagnostic_warm_all_v1"
 #: mode id -> the generic mode harness module whose ``Scene``, ``Stream`` and ``program_item`` place its item.
 MODES = {"devcurve": "devcurve_check", "bubble": "bubble_check", "oscilloscope": "oscilloscope_check",
-         "waveform_ribbon": "waveform_check", "extruded_bubble": "eb_stream_check"}
+         "waveform_ribbon": "waveform_check", "extruded_bubble": "eb_stream_check",
+         "extruded_spectrum": None, "sphere": None, "shockwave_grid": None, "spectrum": None}
 CHILD_TIMEOUT_S = 7200
 PROBE_TIMEOUT_S = 20  # Below the caller's 30 s bound, so this launcher reaps its native child first.
 #: The method proof's shader controls (guide section 7: the selected windows must catch a one-ulp shader change):
@@ -94,8 +96,15 @@ Item {
 
 def _harness(mode: str):
     import importlib
+    from tools.visualizer_replay import native_stream_adapters as adapters
 
+    if mode == "spectrum":
+        return adapters.spectrum_harness()
+    if mode in ("extruded_spectrum", "sphere", "shockwave_grid"):
+        return adapters.generic_harness(mode)
     module = importlib.import_module(MODES[mode])
+    if mode == "waveform_ribbon":
+        return adapters.generic_harness(mode, module)
     base = getattr(module, "base", module)
     if mode in ("bubble", "oscilloscope", "waveform_ribbon", "extruded_bubble"):
         base.use_mode(SLOT_BYTES=module._slot_bytes())
@@ -134,8 +143,10 @@ def delivery_presentation(header: dict, scale: str) -> dict | None:
 
 def render_definition(scale: str, window: tuple[int, int] | None, header: dict) -> dict:
     """The stored P render identity, shared by preflight and the player."""
+    from tools.visualizer_replay.native_stream_adapters import warm_policy
+
     return {"scale": scale, "readback_window": list(window) if window else None,
-            "presentation": delivery_presentation(header, scale), "warm_policy": WARM_POLICY}
+            "presentation": delivery_presentation(header, scale), "warm_policy": warm_policy(header.get("mode"))}
 
 
 def readback_window(args, inputs: list) -> tuple[int, int] | None:
@@ -165,14 +176,33 @@ def render_input(scene, card: dict, host, index: int, window: tuple[int, int] | 
 
 def render_verified_input(scene, card: dict, host, index: int, window: tuple[int, int] | None):
     """One existing render must record exactly one native draw, including warm pre-roll."""
-    before = scene.mode.composite.content_status()
+    from tools.visualizer_replay.native_stream_adapters import native_item
+
+    item = native_item(scene)
+    before = item.composite.content_status()
     if before is None:
         raise RuntimeError(f"native content status unavailable before input {index}")
     pixels = render_input(scene, card, host, index, window)
-    after = scene.mode.composite.content_status()
+    after = item.composite.content_status()
     if after is None or after.draws != before.draws + 1:
-        raise RuntimeError(f"native draw was not recorded exactly once at input {index}: {before} -> {after}")
+        raise RuntimeError(f"native draw was not recorded exactly once at input {index}: {before} -> {after}; "
+                           f"native_state={json.dumps(draw_failure_state(item), default=str)}")
     return pixels
+
+
+def draw_failure_state(item) -> dict:
+    """Query only after refusal; successful material frames perform no additional state query."""
+    try:
+        state = item.state()
+    except Exception as exc:
+        return {"state_query_error": f"{type(exc).__name__}: {exc}"}
+    keys = ("ready", "error", "failure", "reason", "last_refusal", "refused_frames", "waiting_kept", "warming_kept",
+            "texture_jobs", "textures", "textures_resident", "textures_lost", "mesh_buffers", "fields",
+            "diagnostic_warm_all", "warm")
+    facts = {key: state[key] for key in keys if key in state}
+    facts["program_passes"] = [value.get("name", "?") for value in (state.get("program") or {}).get("passes", [])
+                               if isinstance(value, dict)]
+    return facts
 
 
 def runtime_identity(core, host) -> dict:
@@ -214,6 +244,9 @@ def _child(args, cleanup) -> dict:
     probe = getattr(args, "probe_runtime", False)
     if not probe:
         header, inputs, records_path = read_deliveries(Path(args.deliveries))
+        from tools.visualizer_replay.native_stream_resources import ResourceReplay
+
+        resources = ResourceReplay(Path(args.deliveries), header, inputs)
     else:
         header, inputs, records_path = {}, [], None
     window = readback_window(args, inputs)
@@ -221,7 +254,9 @@ def _child(args, cleanup) -> dict:
     presentation = None if probe else delivery_presentation(header, getattr(args, "scale", "card"))
     record: dict = {"api": api, "mode": mode, "inputs": len(inputs)}
     if not probe:
-        record.update(presentation=presentation, warm_policy=WARM_POLICY)
+        from tools.visualizer_replay.native_stream_adapters import warm_policy
+
+        record.update(presentation=presentation, warm_policy=warm_policy(mode))
     if api == "opengl":
         from rendering.quick.bootstrap import configure_quick_graphics
 
@@ -332,7 +367,8 @@ def _child(args, cleanup) -> dict:
             arena = module.Arena(header["arena"], Path(args.deliveries) / "geometry.bin")
         records = records_path.open("rb")
         settings = card = sizes = current = variant = None
-        dpr = placed_variant = None
+        placed_key = programs = None
+        from tools.visualizer_replay.native_stream_adapters import native_item, prepare, scene_key
         for line in inputs:
             if window is not None and line["input"] >= window[1]:
                 break
@@ -350,8 +386,27 @@ def _child(args, cleanup) -> dict:
                 offset, size = line["record"]
                 records.seek(offset)
                 current = records.read(size)
+                if len(current) != size:
+                    raise ValueError("truncated delivery record; regenerate deliveries")
             if arena is not None and line.get("geometry"):
                 arena.apply(line["geometry"])             # every input's, drawn or not: the banks follow the take
+            programs = line.get("programs", programs)    # program edges on undrawn inputs still reset future history
+            resources.fence_programs(programs)           # no new-program calls may reach a stale attached item
+            eligible = line["drawn"] and current is not None and (allowed is None or line["input"] in allowed)
+            key = scene_key(card, variant, line.get("resource_owner"), programs) if eligible else None
+            fresh = eligible and (scene is None or key != placed_key)
+            if fresh:
+                resources.detach()
+                if scene is not None:
+                    scene.close(app)
+                    stream.close()
+                placed_key = key
+                dpr, _variant, placed_owner, _epoch = key
+                host.set_device_pixel_ratio(dpr)
+                scene = base.Scene(core, engine, host)
+                stream = base.Stream()
+                resources.attach(native_item(scene), placed_owner, key[3])  # prior live state, before this input's calls
+            resources.advance(line)                    # undrawn and skipped inputs retain the actual call order too
             judged = window is None or window[0] <= line["input"] < window[1]
             pixels = None
             row = {"input": line["input"], "drawn": False}
@@ -360,28 +415,20 @@ def _child(args, cleanup) -> dict:
             if allowed is not None and line["input"] not in allowed:
                 row["skipped"] = True                     # outside every window: state kept, nothing drawn
             elif line["drawn"] and current is not None:
-                fresh = scene is None or float(card["dpr"]) != dpr or variant != placed_variant
-                if fresh:
-                    if scene is not None:
-                        scene.close(app)
-                        stream.close()
-                    dpr, placed_variant = float(card["dpr"]), variant
-                    host.set_device_pixel_ratio(dpr)
-                    scene = base.Scene(core, engine, host)
-                    stream = base.Stream()
+                dpr = float(card["dpr"])
                 shown, shown_sizes = rescale(card, sizes or {}, scale)
                 entry = {"card": shown, "shown": shown, "settings": rescale_settings(settings, card, shown),
                          "sizes": shown_sizes, "variant": variant}
                 placed = scene.place(entry, dpr, stream)
                 if fresh:
-                    scene.mode.diagnostic_warm_all(True)  # place installs the generic mode; before the first record
+                    prepare(scene)                       # mode-owned policy, never a frame/readback request
                 if fresh and arena is not None:
-                    scene.mode.geometry_arena(arena.name)  # after the bind, as the route's DriftStream tells it
+                    native_item(scene).geometry_arena(arena.name)  # after the bind, as the route's DriftStream tells it
                 published = current
                 if args.control and api == "vulkan":
                     published = module.control_record(current)        # the mode's own record control
                 stream.publish(published, float(line["input"]))
-                scene.mode.update()
+                native_item(scene).update()
                 pixels = render_verified_input(scene, placed, host, line["input"], window)
                 row["drawn"] = True
                 if pixels is not None:
@@ -556,7 +603,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--deliveries", type=Path)
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
-    parser.add_argument("--apis", nargs="+", default=list(APIS), choices=APIS)
+    parser.add_argument("--apis", nargs="+", default=["vulkan"], choices=APIS,
+                        help="selected backends (default: vulkan; name opengl explicitly for cross-API diagnostics)")
     parser.add_argument("--against", type=Path, default=None)
     parser.add_argument("--switch-input", type=int, default=None,
                         help="the take's mode-switch input (the layer L report's switch_input): halves of rule (b)")

@@ -43,7 +43,7 @@ def _record(folder: Path, keep=None, stream_class=nri.DeliveryStream):
 def test_each_write_is_recorded_with_its_input(tmp_path):
     _record(tmp_path)
     header, lines = _lines(tmp_path)
-    assert header["format"] == 2 and header["arena"] == _layout()
+    assert header["format"] == 3 and header["arena"] == _layout()
     assert [sorted(line) for line in lines] == [["drawn", "geometry", "input"], ["drawn", "input"],
                                                 ["drawn", "geometry", "input"], ["drawn", "geometry", "input"]]
     data = (tmp_path / "geometry.bin").read_bytes()
