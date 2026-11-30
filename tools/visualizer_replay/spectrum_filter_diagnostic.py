@@ -122,7 +122,7 @@ def selected_prefix(frames, start, end):
     return prefix
 
 
-def run(recording, seconds, out, *, start_input=None, end_input=None):
+def run(recording, seconds, out, *, start_input=None, end_input=None, settings_file=None):
     from tools import recording_corpus as corpus
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import native_record_identity as recorder, owner_worker_gate as gate
@@ -141,6 +141,8 @@ def run(recording, seconds, out, *, start_input=None, end_input=None):
         seconds = 10 if seconds is None else seconds
         if not math.isfinite(seconds) or not 0 < seconds <= 10:
             raise ValueError('one diagnostic prefix must be in (0,10] seconds')
+    fixture_settings = (None if settings_file is None else recorder.load_settings_fixture(Path(settings_file), 'spectrum'))
+    settings = (None if fixture_settings is None else recorder.acceptance_settings('spectrum', None, fixture_settings))
     manifest = corpus.load_manifest()
     corpus.require_verified(corpus.working_folder(), {recording}, manifest)
     clip = evidence.load_recording(recording, 60 if windowed else seconds)
@@ -214,7 +216,7 @@ def run(recording, seconds, out, *, start_input=None, end_input=None):
         with mock.patch.object(SpectrumFrameRuntime, 'resolve', observe), \
                 mock.patch.object(presets, 'resolve_visualizer_activation_payload', activation):
             gate.identity_run('spectrum', [('input', frame) for frame in frames], worker=False,
-                              scene_mirror=mirror, virtual_display=display, collect_logical=False)
+                              scene_mirror=mirror, virtual_display=display, collect_logical=False, settings=settings)
         if len(seen) != len(frames) or len(rows) != end_input - start_input or pending or mirror.route_failures:
             raise RuntimeError('incomplete diagnostic production-owner capture')
         if 'resolved_activation' not in facts:
@@ -243,7 +245,10 @@ def run(recording, seconds, out, *, start_input=None, end_input=None):
                          'clock': 'absolute replay timestamps; end timestamp is last included input',
                          'origin_timestamp_us': frames[0].timestamp_us,
                          'start_timestamp_us': frames[start_input].timestamp_us, 'end_timestamp_us': frames[-1].timestamp_us},
-              'settings': 'actual production preset 0 through OwnerRig; no overrides',
+              'settings': ('actual production preset 0 through OwnerRig; no overrides' if settings_file is None
+                           else 'frozen fixture through canonical Custom activation'),
+              'settings_file': (None if settings_file is None else str(Path(settings_file))),
+              'settings_file_sha256': (None if settings_file is None else hashlib.sha256(Path(settings_file).read_bytes()).hexdigest()),
               'source_targets_identical': [r['target'] for r in all_rows['ordinary']] == [r['target'] for r in all_rows['expanded']],
               'display_outputs_identical': [r['display'] for r in all_rows['ordinary']] == [r['display'] for r in all_rows['expanded']],
               'elapsed_s': time.perf_counter() - started, 'results': results,
@@ -278,11 +283,12 @@ def main(argv=None):
     parser.add_argument('--seconds', type=float, default=None)
     parser.add_argument('--start-input', type=int)
     parser.add_argument('--end-input', type=int)
+    parser.add_argument('--settings-file', type=Path)
     parser.add_argument('--out', type=artifact_paths.evidence_arg, required=True)
     args = parser.parse_args(argv)
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication(['spectrum-filter-diagnostic', '-platform', 'offscreen'])
-    result = run(args.recording, args.seconds, args.out, start_input=args.start_input, end_input=args.end_input)
+    result = run(args.recording, args.seconds, args.out, start_input=args.start_input, end_input=args.end_input, settings_file=args.settings_file)
     print(json.dumps({key: value for key, value in result.items() if key != 'results'}), flush=True)
     for name, values in result['results'].items():
         print(name, json.dumps(values), flush=True)

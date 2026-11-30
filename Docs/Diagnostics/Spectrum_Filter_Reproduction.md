@@ -77,7 +77,9 @@ Each owner replayed original inputs 0 through 4085, retaining measurements only 
 the warmed prefix SHA256 is `3351102b78bce9de151dc0a058d4bc3003569182f437f7d6d3642324eeb279ac`.
 One CPU/offscreen invocation took 30.12 s including loading and verification. Its summary retains actual
 resolved settings at each activation, both SHA256 `8926284735a87cdf71647375d61f126206e317b8c4b4f640bc1c53b3f2aa62da`.
-The saved snapshot is evidence; this diagnostic does not yet accept it as a replay fixture.
+The ignored `frozen_settings.json` derives from that contemporaneous snapshot. `--settings-file`
+loads it through the canonical acceptance settings path and selects Custom; activation metadata and
+settings hashes can therefore differ from preset 0. Raw target equality must be checked on a candidate run.
 
 Both owners supplied height 280 and produced identical targets, pre-hysteresis presentation bars, final bars,
 and native-consumed bars; all 720 measured inputs drew. Pre-hysteresis fitted rise and fall median tau were

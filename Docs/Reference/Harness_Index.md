@@ -1317,6 +1317,8 @@ docstring before running one. Anything that opens a window is operator-only (pro
   production owners, separate target/display/native bars and rise/fall reversal metrics. No GPU/native module or
   acceptance references. Explicit `--start-input N --end-input END` warms original inputs from zero, measures only
   the selected at-most-10 s window and retains pre-hysteresis bars separately. The warm prefix is at most 60 s.
+  `--settings-file FIXTURE` reapplies a frozen snapshot through canonical Custom activation; verify effective
+  controls and raw targets, allowing the selector metadata to differ from the original preset activation.
   `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns recipes, the measured viewport mismatch and limits;
   Spectrum's use of the Bubble/EB sustained passage is investigative, with no physical-latency acceptance.
 - `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):

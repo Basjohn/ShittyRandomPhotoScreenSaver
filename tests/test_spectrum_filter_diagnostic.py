@@ -120,3 +120,28 @@ def test_unknown_or_nonlinear_filter_never_reports_pole_fit():
     rows = _rows([0, 1, 0, 1])
     for kind in ('unknown', 'shared_display_radius'):
         assert all('unavailable' in item for item in metrics(rows, filter_kind=kind)['effective_tau'].values())
+
+
+def test_frozen_fixture_uses_custom_activation_despite_catalog_preset_changes(tmp_path, monkeypatch):
+    import json
+    from core.settings import visualizer_presets as presets
+    from tools.visualizer_replay import native_record_identity as identity
+    from tools.visualizer_replay.owner_worker_gate import activation_inputs
+
+    # A valid non-default control is test-owned, not an assertion about an authored preset.
+    path = tmp_path / 'fixture.json'
+    values = {'spectrum_visual_smoothing_enabled': True, 'spectrum_visual_smoothing': .23}
+    path.write_text(json.dumps({'mode': 'spectrum', 'acceptance_fixture': {'tier': 2},
+                                'snapshot': {'widgets': {'spotify_visualizer': values}}}))
+    settings = identity.acceptance_settings('spectrum', None, identity.load_settings_fixture(path, 'spectrum'))
+    first = activation_inputs({'spotify_visualizer': settings}, 'spectrum')['resolved_activation']
+    original = presets.apply_preset_to_config
+    def changed_catalog(mode, index, config):
+        if mode == 'spectrum' and index != presets.get_custom_preset_index(mode):
+            config['spectrum_visual_smoothing'] = .91
+        return original(mode, index, config)
+    monkeypatch.setattr(presets, 'apply_preset_to_config', changed_catalog)
+    second = activation_inputs({'spotify_visualizer': settings}, 'spectrum')['resolved_activation']
+    assert first.is_custom and second.is_custom
+    assert first.resolved_config['spectrum_visual_smoothing'] == values['spectrum_visual_smoothing']
+    assert second.resolved_config['spectrum_visual_smoothing'] == values['spectrum_visual_smoothing']
