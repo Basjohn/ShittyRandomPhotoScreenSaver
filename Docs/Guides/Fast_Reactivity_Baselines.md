@@ -908,6 +908,22 @@ defaults to CPU-only layer L. There is no implicit all-mode sweep. Agents select
 that can falsify their change; use Vulkan alone unless the change can affect the fallback API. `--stored` means the
 complete admitted material for that one mode and the requested layers, so reserve it for end-of-pass proof.
 
+Preview one mode before choosing a replay. The read-only planner prints JSON to stdout and starts no Qt/native
+work, opens no audio recording and writes no reference. Without material selectors it lists that mode's declared
+material, unresolved windows/coverage blockers and P admission policy. With explicit selectors it also estimates
+the requested capture or compare, using the same material selector and cost owner as execution:
+
+```powershell
+python -m tools.visualizer_replay.reactivity_plan --mode sphere
+python -m tools.visualizer_replay.reactivity_plan --mode oscilloscope --recording nightsolong_acousticsoft1 --layers L P --action compare --store-dir .artifacts/scratch/reactivity_resume/full_owner57_store
+```
+
+The second command only previews its selected work; it does not run it. `--window`, `--role`, `--run` and `--stored`
+follow the execution selector rules. Whole-mode coverage blockers remain separate from the selected command.
+Missing measured costs stay unknown. A window's pre-roll estimate conservatively uses the full admitted recording
+duration without reading input timestamps; measured store costs may refine it. This inventory does not validate
+corpus contents, store provenance, native runtime identity or replay acceptance; execution still performs those gates.
+
 | Selection | CLI | Meaning |
 | --- | --- | --- |
 | One mode | `--mode sphere` | Required; use the registry ID (`shockwave_grid` is Neon Lake). |

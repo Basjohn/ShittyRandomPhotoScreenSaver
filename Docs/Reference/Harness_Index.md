@@ -1309,6 +1309,10 @@ docstring before running one. Anything that opens a window is operator-only (pro
 **Native core: harnesses and helpers without a routed command above (inventory rows in [Tooling.md](Tooling.md) sections 3, 4, 5 and 8)**
 - `native/core/python/bubble_check.py`: Bubble on the native core as generic mode content (N5.1): `devcurve_check.py`'s item round on the delivered records with Bubble's own pieces (its record and program controls are `native_stream_player.py --control`'s; its `_native_cost` and `STAGE_VARIANTS` are `bubble_cost_matrix.py`'s); `python native/core/python/bubble_check.py --module-dir release/native_module --require-validation --layer-path <layer dir> [--apis opengl vulkan] [--rounds item] [--label n51_bubble]`; evidence `native_core/n5_1_bubble`.
 - `native/core/python/bubble_cost_matrix.py`: Bubble's GPU cost matrix (item 8b, layer C): the native surface's GPU time on OpenGL and Vulkan for decoration off, on and dense with glow at the canonical card, wide, tall and expanded 4K sizes, each ambient pass and each stage of the `bubble` pass (wake, ghost, heroes) by difference, `--candidate` edits timed before they land; `python native/core/python/bubble_cost_matrix.py --label <label> [--apis opengl vulkan]`; evidence `native_core/bubble_gpu_optimisation`.
+- `tools/visualizer_replay/reactivity_plan.py`: read-only `--mode M` inventory and coverage blockers, or explicit
+  material selection with a capture/compare cost preview. No audio reads, Qt/native startup, replay or writes.
+  Unknown costs remain unknown; corpus/store/runtime provenance is checked only by execution. Fast guide 18.1
+  owns the scoped recipes; `tests/test_reactivity_plan.py` guards selection and the no-replay boundary.
 - `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use
