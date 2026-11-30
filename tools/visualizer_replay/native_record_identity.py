@@ -933,7 +933,7 @@ class DeliveryStream:
                     line[key] = value
                     self._last[key] = value
             if native.get("variant") is not None and native["variant"] != self._last.get("variant"):
-                line["variant"] = self._last["variant"] = list(native["variant"])
+                line["variant"] = self._last["variant"] = _jsonable(native["variant"])
         self._lines.write(json.dumps(line) + "\n")
 
     def close(self) -> None:
@@ -1320,39 +1320,119 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
 SCRATCH = Path("D:/Temp/Scratch/SRPSS/reactivity_baselines")
 
 
+def _probe_runtime(module_dir: Path, out: Path, abi: int) -> dict:
+    """Ask the native player for its selected Vulkan device before replaying material."""
+    import subprocess
+    from tools.visualizer_replay import reactivity_store as rs
+
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    result_file = out / 'native_stream_player.json'
+    result_file.unlink(missing_ok=True)
+    command = [sys.executable, str(ROOT / 'tools/visualizer_replay/native_stream_player.py'),
+               '--probe-runtime', '--module-dir', str(module_dir), '--out', str(out)]
+    try:
+        proc = subprocess.run(command, capture_output=True, text=True, cwd=str(ROOT), timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise rs.Refused(f'runtime probe failed: {error}') from error
+    (out / 'probe.log').write_text(proc.stdout + proc.stderr, encoding='utf-8')
+    try:
+        report = json.loads(result_file.read_text(encoding='utf-8'))
+        identity = report['runtime_identity']
+        device = identity['device']
+        numbers = ('driver_version', 'vendor_id', 'device_id', 'api_version')
+        uuid = device['pipeline_cache_uuid']
+        valid = (proc.returncode == 0 and not report.get('error') and report.get('material_frames') == 0
+                 and (report.get('teardown') or {}).get('ok') is True
+                 and identity['backend'] == 'vulkan' and identity['module_abi'] == abi
+                 and isinstance(identity['qt_runtime'], str) and bool(identity['qt_runtime'])
+                 and isinstance(device['device_name'], str) and bool(device['device_name'])
+                 and all(isinstance(device[k], int) and not isinstance(device[k], bool)
+                         and 0 <= device[k] <= 0xffffffff for k in numbers)
+                 and isinstance(uuid, str) and len(uuid) == 32 and all(c in '0123456789abcdef' for c in uuid))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        raise rs.Refused(f'runtime probe failed or returned incomplete identity: {error}') from error
+    if not valid:
+        raise rs.Refused(f'runtime probe failed or returned incomplete identity (exit {proc.returncode})')
+    return identity
+
+
 def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
                   reason: str | None = None, scratch: Path | None = None, full: bool = False,
                   milestone_reason: str | None = None) -> dict:
-    """Run an acceptance comparison, or stage a whole L capture before replacing the reference file."""
+    """Compare references or publish a complete staged set with an interruption marker."""
     import shutil
     import tempfile
     from tools.visualizer_replay import reactivity_store as rs
 
+    target = Path(store) if store is not None else rs.STORE
+    marker = target / f'.{mode}.publication-incomplete.json'
+    if marker.exists():
+        raise rs.Refused(f'{marker}: prior publication was interrupted; inspect and recover the reference set before removing this marker')
     if action == 'capture' and (not reason or not reason.strip()):
         raise rs.Refused('capture requires a nonempty rebaseline reason')
     if action == 'capture' and (controls or shader_control):
         raise rs.Refused('negative controls are permitted only on comparison, never capture')
+    apis = tuple(apis) if apis else rs.P_APIS.get(mode, ())
+    runs = tuple(runs)
     if 'P' in layers:
-        rs.refuse_unjudged(mode, action, (), tuple(apis) if apis else rs.P_APIS.get(mode, ()), store)
-        raise rs.Refused('acceptance P requires selected-adapter runtime provenance, which is not yet available')
+        rs.refuse_unjudged(mode, action, (), apis, store)
+        from tools.visualizer_replay import native_stream_player
+        if mode not in native_stream_player.MODES:
+            raise rs.Refused(f'{mode}: layer P has no native stream player adapter')
     kwargs = dict(out=out, module_dir=module_dir, layers=layers, apis=apis, controls=controls,
                   shader_control=shader_control, reason=reason, scratch=scratch, full=full,
                   milestone_reason=milestone_reason)
+    files = []
+    if any(isinstance(item, dict) and 'L' in item.get('layers', ()) for item in runs) and 'L' in layers:
+        files.append(rs.path(mode, 'L', store=target))
+    if any(isinstance(item, dict) and 'P' in item.get('layers', ()) for item in runs) and 'P' in layers:
+        files.extend(rs.path(mode, 'P', api, target) for api in apis)
+    from tools import recording_corpus as corpus
+    def snapshot():
+        return {file: corpus.sha256_of(file)[0] if file.is_file() else None for file in files}
     if action != 'capture':
-        return _baseline_runs(mode, action, runs, store=store, **kwargs)
-    target = Path(store) if store is not None else rs.STORE
+        before = snapshot()
+        report = _baseline_runs(mode, action, runs, store=store, **kwargs)
+        if marker.exists() or snapshot() != before:
+            error = 'reference set changed during comparison or publication was interrupted; compare again after recovery'
+            report['pass'] = False
+            report['error'] = error
+            report_file = Path(out) / 'reactivity_baselines.json'
+            if report_file.is_file():
+                report_file.write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+            raise rs.Refused(error)
+        return report
     target.mkdir(parents=True, exist_ok=True)
-    source = rs.path(mode, 'L', store=target)
+    before = snapshot()
     with tempfile.TemporaryDirectory(prefix='.reactivity-stage-', dir=target) as temporary:
         staged = Path(temporary)
-        if source.is_file():
-            shutil.copy2(source, rs.path(mode, 'L', store=staged))
+        for source in files:
+            if source.is_file():
+                shutil.copy2(source, staged / source.name)
         report = _baseline_runs(mode, action, runs, store=staged, **kwargs)
-        result = rs.path(mode, 'L', store=staged)
-        if report.get('pass') and result.is_file():
-            result.replace(source)
+        if report.get('pass'):
+            if not files or any(not (staged / file.name).is_file() for file in files):
+                raise rs.Refused('capture passed without every staged reference file; nothing was published')
+            try:
+                with marker.open('x', encoding='utf-8') as stream:
+                    json.dump({'mode': mode, 'files': [f.name for f in files], 'reason': reason}, stream)
+            except FileExistsError as error:
+                raise rs.Refused(f'{marker}: publication marker already exists; inspect and recover first') from error
+            if snapshot() != before:
+                marker.unlink()
+                error = 'reference set changed during capture; no staged files were published, repeat the capture'
+                report['pass'] = False
+                report['error'] = error
+                report_file = Path(out) / 'reactivity_baselines.json'
+                if report_file.is_file():
+                    report_file.write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+                raise rs.Refused(error)
+            for source in files:
+                (staged / source.name).replace(source)
+            marker.unlink()
             report['sizes'] = rs.sizes(target)
             (Path(out) / 'reactivity_baselines.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
         return report
@@ -1417,6 +1497,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
         identities[rs.material_key(item)] = {'manifest_sha256': manifest_hash,
             'recording_sha256': entries[item['recording']]['sha256'], 'fixture': fixture_id,
             'settings_sha256': settings_sha, 'material': item}
+    prior_p_runtime = []
     if action == 'compare':
         for item in runs:
             key = rs.material_key(item)
@@ -1433,6 +1514,11 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                         raise rs.Refused(f'{file}: missing or stale material provenance for {key}')
                     if layer == 'P' and rs.vacuous(old):
                         raise rs.NoJudge(f'{file}: stored floor cannot judge {key}')
+                    if layer == 'P':
+                        window = None if item['window'] is None else [item['start_input'], item['start_input'] + item['length']]
+                        if old.get('render') != {'scale': '4k', 'readback_window': window}:
+                            raise rs.Refused(f'{file}: incompatible render scale/window for {key}')
+                        prior_p_runtime.append((file, key, old.get('runtime_identity')))
     timed = []
     for item in runs:
         spec = entries[item['recording']]
@@ -1443,6 +1529,11 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             seconds = corpus.input_seconds(corpus.working_folder() / spec['file'], [end - 1])[end - 1] + 0.1
         timed.append({**item, '_seconds': seconds})
     plan = rs.guard(mode, action, timed, layers, apis, store=store, full=full, milestone_reason=milestone_reason)
+    needs_p = 'P' in layers and any('P' in item['layers'] for item in runs)
+    runtime = _probe_runtime(module_dir, Path(out) / 'runtime_preflight', module['abi']) if needs_p else None
+    for file, key, previous in prior_p_runtime:
+        if previous != runtime:
+            raise rs.Refused(f'{file}: missing or changed selected-device runtime identity for {key}')
     print(rs.describe(plan), flush=True)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -1452,7 +1543,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                     "controls": [list(c) for c in controls], "shader_control": shader_control, "runs": {}}
     started = time.perf_counter()
     l_file = rs.path(mode, "L", store=store)
-    stored_l = rs.check(rs.load(l_file))["runs"] if action == "compare" and "L" in layers else {}
+    needs_l = 'L' in layers and any('L' in item['layers'] for item in runs)
+    stored_l = rs.check(rs.load(l_file))["runs"] if action == "compare" and needs_l else {}
     for item, timed_item in zip(runs, timed):
         take, run_key, seconds = item['recording'], item['run'], timed_item['_seconds']
         key = rs.material_key(item)
@@ -1510,9 +1602,10 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                      f"{entry['L'].get('differing_inputs')} differing"
                      + (f" (stopped there, {stopped['column']})" if stopped else "")
                      + f": {'IDENTICAL' if entry['L'].get('pass') else 'CHANGED'}"), flush=True)
-        if wants_p and stopped is not None:
+        if wants_p and (stopped is not None or not result['complete']):
             # The delivery stream ends at L's first difference: P has nothing whole to play, and the run already failed.
-            entry["P"] = {"pass": False, "skipped": f"layer L stopped at input {stopped['input']}", "results": None,
+            reason_skip = (f"layer L stopped at input {stopped['input']}" if stopped else "layer L did not complete")
+            entry["P"] = {"pass": False, "skipped": reason_skip, "results": None,
                           "errors": {}, "exit_code": None}
             print(f"[BASELINE P] {mode} {key}: not played ({entry['P']['skipped']})", flush=True)
             shutil.rmtree(folder, ignore_errors=True)
@@ -1523,7 +1616,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             meta.write_text(json.dumps({"seconds": seconds, "switch_input": result["switch_input"],
                                        "l_wall_s": entry['L']['wall_s'],
                                        "module": rs.module_identity(result["module"] or {}, module_dir),
-                                       "provenance": identities[key]}), encoding="utf-8")
+                                       "provenance": identities[key], "runtime_identity": runtime}), encoding="utf-8")
             command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
                        "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
                        "--key", key, "--module-dir", str(module_dir), "--meta", str(meta)]
@@ -1545,12 +1638,18 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                           "results": played.get("results"),
                           "errors": {api: c.get("error") for api, c in (played.get("children") or {}).items()
                                      if c.get("error")}}
+            results = played.get('results') or {}
+            if set(results) != set(apis) or any(r.get('pass') is False for r in results.values()):
+                entry['P']['errors']['results'] = 'player did not successfully finish every requested API'
             if action == "compare":
-                entry["P"]["pass"] = proc.returncode == 0 and bool(played.get("results")) and all(
+                entry["P"]["pass"] = proc.returncode == 0 and not entry['P']['errors'] and bool(played.get("results")) and all(
                     r.get("pass") for r in played["results"].values())
             for api, r in (played.get("results") or {}).items():
                 print(f"[BASELINE P] {mode} {key} {api}: {r.get('frames')} frames; "
-                      + (f"stored{' with floor ' + str(r['floor_frames']) if 'floor_frames' in r else ''}"
+                      + ((f"stored{' with floor ' + str(r['floor_frames']) if 'floor_frames' in r else ''}"
+                          if r.get('stored_bytes') and r.get('pass') is not False else
+                          f"rejected: {r.get('error', 'no stored result')}"
+                          + (f" at input {r['first_difference_input']}" if 'first_difference_input' in r else ''))
                          if action == "capture" else
                          f"{r.get('rule')}: first differing frame {r.get('first_differing_frame')}, "
                          f"{r.get('differing_frames')} differing"

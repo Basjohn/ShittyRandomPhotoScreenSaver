@@ -441,7 +441,8 @@ def test_capture_is_staged_and_controls_cannot_poison_reference(tmp_path, monkey
         return {'pass': False}
     monkeypatch.setattr(identity, '_baseline_runs', fake)
     kwargs = dict(out=tmp_path / 'out', module_dir=tmp_path, store=tmp_path, reason='test')
-    assert not identity.baseline_runs('bubble', 'capture', [], **kwargs)['pass']
+    runs = [{'layers': ['L']}]
+    assert not identity.baseline_runs('bubble', 'capture', runs, **kwargs)['pass']
     assert target.read_bytes() == b'old-reference'
     with pytest.raises(rs.Refused, match='controls'):
         identity.baseline_runs('bubble', 'capture', [], controls=(('drop', 1),), **kwargs)
@@ -453,16 +454,45 @@ def test_capture_is_staged_and_controls_cannot_poison_reference(tmp_path, monkey
         out.mkdir()
         return {'pass': True}
     monkeypatch.setattr(identity, '_baseline_runs', succeeded)
-    assert identity.baseline_runs('bubble', 'capture', [], **kwargs)['pass']
+    assert identity.baseline_runs('bubble', 'capture', runs, **kwargs)['pass']
     assert target.read_bytes() == b'new-reference'
 
 
-def test_acceptance_pixels_fail_closed_without_adapter_identity(tmp_path):
+def test_runtime_probe_fails_closed_on_bad_or_missing_identity(tmp_path, monkeypatch):
     from tools.visualizer_replay import native_record_identity as identity
-    with pytest.raises(rs.Refused, match='adapter'):
-        identity.baseline_runs('bubble', 'compare', [], out=tmp_path / 'out', module_dir=tmp_path,
-                               store=tmp_path, layers=('P',), apis=('vulkan',))
-    assert not (tmp_path / 'out').exists()
+    from types import SimpleNamespace
+    import subprocess
+    device = {'device_name': 'gpu', 'driver_version': 1, 'vendor_id': 2, 'device_id': 3,
+              'api_version': 4, 'pipeline_cache_uuid': 'a' * 32}
+    runtime = {'backend': 'vulkan', 'qt_runtime': 'qt', 'module_abi': 53, 'device': device}
+    report = {'material_frames': 0, 'runtime_identity': runtime, 'teardown': {'ok': True}}
+    def probe(command, **kwargs):
+        output = Path(command[command.index('--out') + 1])
+        (output / 'native_stream_player.json').write_text(json.dumps(report), encoding='utf-8')
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+    monkeypatch.setattr(subprocess, 'run', probe)
+    assert identity._probe_runtime(tmp_path, tmp_path / 'out', 53) == runtime
+    report['teardown']['ok'] = False
+    with pytest.raises(rs.Refused, match='runtime probe'):
+        identity._probe_runtime(tmp_path, tmp_path / 'out', 53)
+    report['teardown']['ok'] = True
+    report['material_frames'] = 1
+    with pytest.raises(rs.Refused, match='runtime probe'):
+        identity._probe_runtime(tmp_path, tmp_path / 'out', 53)
+    report['material_frames'] = 0
+    device.pop('driver_version')
+    with pytest.raises(rs.Refused, match='runtime probe'):
+        identity._probe_runtime(tmp_path, tmp_path / 'out', 53)
+    device['driver_version'] = 1
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: SimpleNamespace(returncode=1, stdout='', stderr='failed'))
+    with pytest.raises(rs.Refused, match='runtime probe'):
+        identity._probe_runtime(tmp_path, tmp_path / 'out', 53)
+    def timed_out(*args, **kwargs):
+        assert kwargs['timeout'] == 30
+        raise subprocess.TimeoutExpired(args[0], kwargs['timeout'])
+    monkeypatch.setattr(subprocess, 'run', timed_out)
+    with pytest.raises(rs.Refused, match='runtime probe'):
+        identity._probe_runtime(tmp_path, tmp_path / 'out', 53)
 
 
 def test_window_skips_packing_only_when_nothing_consumes_warmup():
@@ -530,3 +560,183 @@ def test_acceptance_run_rejects_an_undrawn_window_after_drawn_warmup(monkeypatch
     report = identity.run('bubble', seconds=1, acceptance=True, window=(2, 4))
     assert report['inputs'] == 4 and report['digests']['inputs'] == 2
     assert report['selected_drawn'] == 0 and not report['complete']
+
+
+def test_multifile_publication_marker_blocks_after_interruption(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+    l_file = rs.path('bubble', 'L', store=tmp_path)
+    p_file = rs.path('bubble', 'P', 'vulkan', tmp_path)
+    l_file.write_bytes(b'old-l')
+    p_file.write_bytes(b'old-p')
+    def stage(mode, action, runs, *, store, **kwargs):
+        rs.path(mode, 'L', store=store).write_bytes(b'new-l')
+        rs.path(mode, 'P', 'vulkan', store).write_bytes(b'new-p')
+        return {'pass': True}
+    monkeypatch.setattr(identity, '_baseline_runs', stage)
+    original_replace = Path.replace
+    def broken_replace(path, target):
+        if path.name == p_file.name:
+            raise OSError('simulated interrupted publication')
+        return original_replace(path, target)
+    monkeypatch.setattr(Path, 'replace', broken_replace)
+    kwargs = dict(out=tmp_path / 'out', module_dir=tmp_path, store=tmp_path, reason='test', layers=('L', 'P'), apis=('vulkan',))
+    runs = [{'layers': ['L', 'P']}]
+    with pytest.raises(OSError, match='interrupted'):
+        identity.baseline_runs('bubble', 'capture', runs, **kwargs)
+    assert l_file.read_bytes() == b'new-l' and p_file.read_bytes() == b'old-p'
+    marker = tmp_path / '.bubble.publication-incomplete.json'
+    assert marker.is_file()
+    with pytest.raises(rs.Refused, match='recover'):
+        identity.baseline_runs('bubble', 'compare', runs, **kwargs)
+    with pytest.raises(rs.Refused, match='recover'):
+        identity.baseline_runs('bubble', 'capture', runs, **kwargs)
+
+
+def test_multifile_capture_failure_does_not_publish(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+    files = [rs.path('bubble', 'L', store=tmp_path), rs.path('bubble', 'P', 'vulkan', tmp_path)]
+    for file in files:
+        file.write_bytes(b'old')
+    def stage(mode, action, runs, *, store, **kwargs):
+        for file in files:
+            (store / file.name).write_bytes(b'new')
+        return {'pass': False}
+    monkeypatch.setattr(identity, '_baseline_runs', stage)
+    result = identity.baseline_runs('bubble', 'capture', [{'layers': ['L', 'P']}], out=tmp_path / 'out',
+        module_dir=tmp_path, store=tmp_path, reason='test', layers=('L', 'P'), apis=('vulkan',))
+    assert not result['pass'] and all(file.read_bytes() == b'old' for file in files)
+    assert not (tmp_path / '.bubble.publication-incomplete.json').exists()
+
+
+def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+    from tools import recording_corpus as corpus
+    from tools.visualizer_replay import native_record_identity as identity
+    import rendering.native as native
+    item = rs.select_material('bubble', recording='human_heavy1', layers=('P',))[0]
+    key = rs.material_key(item)
+    fixture = identity.load_settings_fixture(rs.fixture('bubble'), 'bubble')
+    values = identity.acceptance_settings('bubble', item['run'], fixture)
+    settings_sha = hashlib.sha256(json.dumps(identity._jsonable(values), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    manifest = corpus.load_manifest()
+    provenance = {'manifest_sha256': 'manifest', 'recording_sha256': corpus.admitted(manifest)[item['recording']]['sha256'],
+                  'fixture': rs.fixture_identity('bubble'), 'settings_sha256': settings_sha, 'material': item}
+    rs.store_run(rs.path('bubble', 'P', 'vulkan', tmp_path), mode='bubble', layer='P', api='vulkan', key=key,
+                 entry={'hashes': ''.join(_column(4, 'p')), 'module': {'abi': 53, 'sha256': 'old'},
+                        'provenance': provenance, 'runtime_identity': {'old': True},
+                        'render': {'scale': '4k', 'readback_window': None}})
+    monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 53}))
+    monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 53, 'sha256': 'new', 'commit': 'new'})
+    calls = []
+    monkeypatch.setattr(corpus, 'require_verified', lambda *args: calls.append('corpus'))
+    monkeypatch.setattr(corpus, 'manifest_digest', lambda: 'manifest')
+    monkeypatch.setattr(rs, 'guard', lambda *a, **kw: {'total_s': 1})
+    monkeypatch.setattr(identity, '_probe_runtime', lambda *a: calls.append('probe') or {'new': True})
+    monkeypatch.setattr(identity, 'run', lambda *a, **kw: pytest.fail('L replay started'))
+    with pytest.raises(rs.Refused, match='runtime identity'):
+        identity.baseline_runs('bubble', 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=tmp_path, layers=('P',), apis=('vulkan',), full=True)
+    assert calls == ['corpus', 'probe']
+    calls.clear()
+    def bad_corpus(*args):
+        calls.append('corpus')
+        raise corpus.CorpusError('changed recording')
+    monkeypatch.setattr(corpus, 'require_verified', bad_corpus)
+    with pytest.raises(rs.Refused, match='changed recording'):
+        identity.baseline_runs('bubble', 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=tmp_path, layers=('P',), apis=('vulkan',), full=True)
+    assert calls == ['corpus']
+
+
+def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import subprocess
+    import rendering.native as native
+    from tools import recording_corpus as corpus
+    from tools.visualizer_replay import native_record_identity as identity
+    item = rs.select_material('extruded_bubble', recording='human_heavy1', window='branch_sentinel',
+                              role='branch:detail_balanced', run=':scene3d_detail=Balanced', layers=('P',))[0]
+    runtime = {'backend': 'vulkan', 'device': {'test': 'selected'}, 'module_abi': 53, 'qt_runtime': 'qt'}
+    monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 53}))
+    monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 53, 'sha256': 'hash', 'commit': 'commit'})
+    monkeypatch.setattr(corpus, 'require_verified', lambda *args: None)
+    monkeypatch.setattr(corpus, 'manifest_digest', lambda: 'manifest')
+    monkeypatch.setattr(corpus, 'input_seconds', lambda path, indices: {index: 30.0 for index in indices})
+    monkeypatch.setattr(rs, 'guard', lambda *a, **kw: {'total_s': 1})
+    monkeypatch.setattr(rs, 'describe', lambda plan: 'plan')
+    monkeypatch.setattr(identity, '_probe_runtime', lambda *a: runtime)
+    observed = {}
+    def replay(mode, **kwargs):
+        observed['full_deliveries'] = kwargs['full_deliveries']
+        kwargs['deliveries'].mkdir(parents=True)
+        halves = {name: {'expected': 1, 'compared': 1, 'both_undrawn': 0} for name in ('first', 'second', 'switch')}
+        return {'digests': {'inputs': 1, 'columns': {}}, 'complete': True, 'switch_input': 1,
+                'stopped_at': None, 'halves': halves, 'module': {'abi': 53}, 'clip_frames': 1}
+    monkeypatch.setattr(identity, 'run', replay)
+    def player(command, **kwargs):
+        output = Path(command[command.index('--out') + 1])
+        meta = json.loads(Path(command[command.index('--meta') + 1]).read_text(encoding='utf-8'))
+        observed['meta'] = meta
+        observed['command'] = command
+        folder = Path(command[command.index('--store-dir') + 1])
+        key = command[command.index('--key') + 1]
+        rs.store_run(rs.path('extruded_bubble', 'P', 'vulkan', folder), mode='extruded_bubble', layer='P',
+                     api='vulkan', key=key, entry={**meta, 'hashes': ''.join(_column(1, 'p'))})
+        (output / 'native_stream_player.json').write_text(json.dumps({'results': {'vulkan': {'frames': 1}}, 'children': {}}), encoding='utf-8')
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+    monkeypatch.setattr(subprocess, 'run', player)
+    report = identity.baseline_runs('extruded_bubble', 'capture', [item], out=tmp_path / 'out', module_dir=tmp_path,
+             store=tmp_path / 'store', scratch=tmp_path / 'scratch', layers=('P',), apis=('vulkan',), reason='test', full=True)
+    assert report['pass'] and observed['full_deliveries']
+    assert observed['meta']['runtime_identity'] == runtime
+    assert observed['command'][observed['command'].index('--scale') + 1] == '4k'
+    assert int(observed['command'][observed['command'].index('--readback-start-input') + 1]) == item['start_input']
+    stored = rs.load(rs.path('extruded_bubble', 'P', 'vulkan', tmp_path / 'store'))['runs'][rs.material_key(item)]
+    assert stored['runtime_identity'] == runtime
+    assert not (tmp_path / 'store' / '.extruded_bubble.publication-incomplete.json').exists()
+
+
+def test_compare_refuses_if_reference_changes_during_replay(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+    file = rs.path('bubble', 'L', store=tmp_path)
+    file.write_bytes(b'old')
+    def compare(*args, **kwargs):
+        file.write_bytes(b'new')
+        return {'pass': True}
+    monkeypatch.setattr(identity, '_baseline_runs', compare)
+    with pytest.raises(rs.Refused, match='changed during comparison'):
+        identity.baseline_runs('bubble', 'compare', [{'layers': ['L']}], out=tmp_path / 'out',
+                               module_dir=tmp_path, store=tmp_path, layers=('L',))
+
+
+def test_unimplemented_p_mode_refuses_before_probe_or_replay(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+    from tools.visualizer_replay import native_stream_player as player
+    mode = next(mode for mode in rs.TIERS if mode not in player.MODES)
+    monkeypatch.setattr(identity, '_probe_runtime', lambda *a: pytest.fail('probe started'))
+    monkeypatch.setattr(identity, '_baseline_runs', lambda *a, **kw: pytest.fail('replay started'))
+    with pytest.raises(rs.Refused, match='no native stream player adapter'):
+        identity.baseline_runs(mode, 'capture', [{'layers': ['P']}], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=tmp_path, layers=('P',), apis=('vulkan',), reason='test')
+
+
+def test_capture_refuses_competing_writer_before_publishing(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+    target = rs.path('bubble', 'L', store=tmp_path)
+    target.write_bytes(b'original')
+    output = tmp_path / 'out'
+    def competing_writer(mode, action, runs, *, store, out, **kwargs):
+        rs.path(mode, 'L', store=store).write_bytes(b'staged')
+        target.write_bytes(b'competing-result')
+        out.mkdir()
+        (out / 'reactivity_baselines.json').write_text(json.dumps({'pass': True}), encoding='utf-8')
+        return {'pass': True}
+    monkeypatch.setattr(identity, '_baseline_runs', competing_writer)
+    with pytest.raises(rs.Refused, match='changed during capture'):
+        identity.baseline_runs('bubble', 'capture', [{'layers': ['L']}], out=output,
+                               module_dir=tmp_path, store=tmp_path, reason='test')
+    assert target.read_bytes() == b'competing-result'
+    assert not (tmp_path / '.bubble.publication-incomplete.json').exists()
+    report = json.loads((output / 'reactivity_baselines.json').read_text(encoding='utf-8'))
+    assert not report['pass'] and 'changed during capture' in report['error']

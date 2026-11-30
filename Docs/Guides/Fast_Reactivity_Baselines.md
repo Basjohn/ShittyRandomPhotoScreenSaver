@@ -429,6 +429,20 @@ A re-baseline is explicit (`capture` + reason), never the automatic response to 
 A failed hash means **changed**, not **bad**. Diagnose the first difference; do not regenerate the baseline merely
 because the new code is intended to be faster or architecturally different.
 
+### Native timing identity still required
+
+Current native draw/swap trace events identify a Qt render cycle, not the logical revision in the displayed texture.
+The cadence report therefore leaves native freshness and repetition unavailable. The direct native route's packet
+sequence is per bind and cannot substitute for a logical revision; its reader currently drops the admitted packet
+head after copying the record. Reading the latest GUI snapshot or reader watermark would misattribute older draws.
+
+The bounded correction must map the published packet sequence to the logical revision and activation identity only
+while tracing, retain that admitted identity with the copied record, and latch it when the record actually draws.
+Join the drawn identity to its matching Qt cycle/swap. Warming/refused draws, held textures, coalesced publications,
+rebinds and unrelated swaps need explicit controls; incomplete or ambiguous joins remain unavailable. Trace-disabled
+runtime must gain no timestamping, polling or event-writing work. A Qt swap measures a presentation boundary; audio
+input-to-visible latency still needs input-side timestamps and physical display evidence where the claim requires it.
+
 ---
 
 ## 13. Response views are diagnostic, not another mandatory marathon
@@ -627,7 +641,18 @@ new expensive captures.
 
 ### D. P without needless full readback
 
-- [x] `native_stream_player`: support the product 4K scale for canonical P (`--scale 4k`, store default; 3840 x 2112).
+- [x] `native_stream_player`: allocate a 4K P target (`--scale 4k`, store default; 3840 x 2112).
+- [ ] Generate canonical deliveries at the expanded presentation before claiming product 4K parity. A large target
+  alone does not rescale layout-dependent settings/record values: the short Oscilloscope image occupies roughly 445 x 250
+  pixels within its 3840 x 2112 target. `native_stream_cost` shares this rescale limitation. Existing target-scale
+  equivalence/control evidence remains diagnostic, not proof of expanded product geometry. Oscilloscope points are
+  normalized; derive its field/layout settings through their canonical owner at the expanded card and compare
+  against production-owner output before choosing whether any record values also need rebuilding.
+- [ ] Make diagnostic startup preparation deterministic without changing material simulation or product cadence.
+  ABI 53's elapsed-time pipeline warm-up can withhold 1-2 initial material draws, with persistent pixel differences.
+  In the 46-input Oscilloscope diagnostic, one initial native target-read request finishes all 7 units and draws
+  input 0; two such children match. Resolve the preparation policy before permanent P, then verify warm-window
+  equivalence and a first-difference control under it.
 - [x] Support P readback windows: `--readback-start-input N --readback-end-input END` renders every input from 0,
   reads/hashes only [N, END), and refuses an incomplete prefix. Native Vulkan control: the 12 hashes of inputs
   100-111 exactly match a 112-frame continuous 4K run; a fake cold-state control differs.
@@ -638,10 +663,18 @@ new expensive captures.
   Both draws must return the complete input sequence and every drawn hash; failed child exits and truncated,
   duplicated or misordered indices cannot capture/compare successfully. A first-difference stop must return its
   exact prefix. Window-against-full comparison validates the complete requested range.
-- [ ] Expose selected-device GPU/driver identity through the canonical native Vulkan device-facts API, record Qt
-  runtime, and validate compatibility before any acceptance P material renders. The current API exposes device name
-  but not driver version; an OS/NVIDIA adapter inventory cannot identify the selected device. Acceptance `--layers P`
-  currently refuses explicitly; direct player stores remain diagnostic. Integrate all registry modes before capture.
+- [x] Expose selected-device GPU/driver identity through the canonical native Vulkan device-facts API. The native
+  zero-material-frame probe records the selected GPU, driver/vendor/device/API values, pipeline-cache UUID, Qt
+  runtime and module ABI, with verified teardown. The ABI 53 build passed the actual RTX 4090 probe.
+- [ ] Validate the integrated acceptance P candidate: preflight this runtime before material replay, require stored
+  identity compatibility, and stage selected L/P files until the entire capture passes. Complete a temporary canonical
+  capture/compare before permanent references are admitted; the existing direct player controls remain diagnostics.
+  The full temporary Oscilloscope capture correctly refused 5,454/5,455 repeat differences, with no selected L/P
+  publication. Vulkan repeats now stop at the first absolute-input difference and retain failed-capture hashes,
+  progress and the differing image pointer; rejected captures are never reported as stored or as a Vulkan floor.
+- [ ] Integrate all registry modes before their capture, including resource bytes/changes (meshes/textures), not just
+  program names; L's recording core currently counts those calls rather than storing their data. `native_stream_cost`
+  shares the player's mappings and resource limits.
 - [ ] Later: implement diagnostic GPU-side tile hashing/reduction with one-pixel/small-region/full-region negative
   controls. Do not weaken current full-frame coverage until this proves equivalent detection.
 

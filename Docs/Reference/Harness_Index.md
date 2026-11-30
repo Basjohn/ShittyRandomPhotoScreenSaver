@@ -1314,8 +1314,9 @@ docstring before running one. Anything that opens a window is operator-only (pro
   identity, checks Vulkan capture determinism, stops at the first mismatch and saves its frame. Old `--windows` draw
   selection is not a warm acceptance window. See Tooling for arguments and the fast guide for remaining integration.
   L store selection uses manifest material (`--recording TAKE [--window NAME --role ROLE --run KEY]`, or `--stored`),
-  verifies corpus/fixture/module provenance before replay and stages captures until every selected run passes.
-  Permanent P acceptance is blocked pending trustworthy selected-device driver/Qt identity; direct player stores
-  are diagnostic evidence until that preflight exists.
+  verifies corpus/fixture/module provenance before replay and stages selected L/P captures until every run passes.
+  P first probes the selected Vulkan device/driver/Qt identity with zero material frames, then requires it to match
+  the stored identity. Interrupted publication or changed references refuse explicitly. The fast guide owns remaining
+  adapter/resource coverage and acceptance status; direct player controls remain diagnostic evidence.
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure judgements their harnesses and tests import): libraries, no command.
 - `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time, starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in `tools/baselines/preflip/`.

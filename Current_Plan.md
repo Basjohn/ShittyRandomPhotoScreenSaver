@@ -28,7 +28,8 @@ floor, capture/DSP, renderer-side simulation, timers/polling or camera-following
 authored presets (mutable, never test-pinned), BTF, accepted timings, parallel work and strict retirement barriers.
 CLI/sidecars, never environment-variable configuration. Smallest meaningful focused test per change; the
 balanced, two-worker chunked suite only at milestones; file-isolated execution is opt-in diagnosis,
-not a routine agent gate; no build/installer unless requested. Visual work is judged on rendered pixels against
+not a routine agent gate; GitHub native-module builds have standing operator authorization (30 Nov), while frozen
+product builds/installers still need a request. Visual work is judged on rendered pixels against
 its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim of "fixed" needs the failure reproduced first.
 
 **Linux compatibility** runs as a separate operator-requested plan, `Linux_Plan.md`; it does not reorder this plan.
@@ -141,7 +142,7 @@ runs. After 8.11, order by reward:
     Dimming folded into the background draw: rejected (1 LSB on Vulkan at 12 of 16 values).
   - [ ] Native core / Vulkan audit: follow its latest operator-session I5 and displays-on H findings; use nvidia-smi
     for cross-API comparisons. The earlier PDH-derived Vulkan/OpenGL overhead is disproved. Remaining GPU and
-    first-frame work is routed in Resume here and 8.4; no repeat of the rejected ABI 54 resolve change.
+    first-frame work is routed in Resume here and 8.4; no repeat of the rejected resolve-change experiment.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined EB
   reactivity"). **Later work: after the Transactional Live Settings work (section 1's Order step 10), before Melt
@@ -173,15 +174,38 @@ runs. After 8.11, order by reward:
     Reuse evidence; CPU smoke at most 3 min, serialize GPU work. Over 10 min needs --full; over 15 min per mode or
     30 min multi-mode needs an explicit milestone decision. The fixed-window/fixture/provenance L foundation is
     landed; the fast guide owns its contract and controls. No permanent replacement set has been captured.
-  - [ ] **D prerequisite:** expose selected-device GPU/driver identity through the canonical Vulkan device facts and
-    verify it with Qt runtime before acceptance P renders. Device name is exposed, driver version is not; an adapter
-    inventory cannot establish which device rendered. Acceptance P refuses explicitly until this exists.
-    Candidate: additive properties in `native/core/src/vulkan_context.cpp`; `native_stream_player --probe-runtime`
-    reads the selected host's device before material frames. Old module fails explicitly. Operator approved the
-    native-module-only GitHub build on 30 Nov; lead runs it, verifies zero material frames and teardown, then wires
-    runtime preflight/atomic L+P capture before enabling acceptance P. No frozen product/live/load run is admitted.
+    Next bounded correction: prepare the diagnostic schema/program/reflection once per resident variant, then call
+    the existing `modeBlocks` for changing settings/card/record each input. Use a CPU-only capsule and bounded
+    run-local ownership, no product cache or alternate packer. ABI 54 is reserved for this API, after the ABI 53
+    identity build/probe; compare bytes/refusals with the existing one-shot API and replay the same 546 EB inputs.
+  - [~] **D integration:** validate selected-device/driver/Qt preflight and staged L+P publication on the same
+    canonical material before accepting the candidate. The canonical Vulkan device facts now expose selected-device
+    identity; an OS adapter inventory remains insufficient.
+    ABI 53 identity build `c6467f459`, GitHub run 46479527409, is deployed; selected-device probe passed with zero
+    material frames and clean teardown (`native_core/fast_proof/20261130_runtime_identity`). Review the runtime
+    preflight/staged L+P candidate and run an integrated temporary-store capture/compare before accepting it.
+    Boolean program-variant transport is corrected and regression-tested. The temporary canonical Oscilloscope
+    capture was correctly refused: 5,454/5,455 hashes differed between its two Vulkan draws (620 s total; evidence
+    `native_core/fast_proof/20261130_integrated_lp_capture2`). Nothing was published. Diagnose on a short prefix,
+    retain first-difference evidence and correct misleading parent "stored" wording; do not repeat the full take yet.
+    Short-prefix evidence attributes different initial actual-draw counts to ABI 53's elapsed-time pipeline warm-up:
+    ordinary runs draw after 1-2 warm records; one initial target-read request makes all 7 units finish and draws
+    immediately, with matching 46-input repeated hashes. Preserve this as a proof-harness issue; no product retune.
+    The independent prepared-packer ABI 54 build may proceed; permanent P remains unaccepted.
+    Native-module GitHub builds have standing operator authorization; no frozen product/live/load run is admitted.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
-    Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Warm P readback/4K support is landed:
+    Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Transport/replay each mode's actual
+    resource state too: L's recording core currently counts mesh/texture calls without retaining their bytes; a
+    program mapping alone cannot establish P fidelity. `native_stream_cost` shares these player mappings.
+    Implement ordered mesh/texture/remove events (including layouts, instance bytes, dimensions/format/mips) through
+    undrawn pre-roll and scene recreation. Neon terrain/marks and ES/Sphere's held wallpaper pixels must follow the
+    actual route updates; settings or placeholder assets cannot reconstruct them. Spectrum needs its distinct native
+    `spectrum_check.Scene/Stream` adapter, rather than a generic program alias.
+    Also correct scale provenance before canonical P: the 3840x2112 diagnostic Oscilloscope image still confines its
+    authored scene to roughly 445x250 pixels. Rescaling the card/targets alone does not regenerate layout-dependent
+    settings/record values. Oscilloscope points are normalized; its field/layout settings remain small. Generate canonical deliveries at the actual expanded presentation, then prove geometry/placement;
+    the shared stream-cost rescale has the same limitation. No 4K product-parity claim is accepted here.
+    Warm P readback and 4K target allocation are landed:
     Vulkan 12-frame window equals its continuous 112-frame reference; moved-record control stops at input 100 and
     retains only that frame. Evidence `native_core/fast_proof/20261130_player_window_equivalence` and
     `20261130_warm_player_control`. GPU-side tile hashing stays later work; retain full-frame coverage until proved.
@@ -194,7 +218,9 @@ runs. After 8.11, order by reward:
     holds still apply; hashes never establish timing acceptance. Prefer bounded hidden automation and retain any
     truly display-dependent remaining gate explicitly as Awaiting Validation. Native trace events currently carry Qt
     cycle IDs, so native repeats/freshness are unavailable; report that explicitly, then add actual revision identity
-    at the trace owner before claiming native newest-state acceptance.
+    at the trace owner before claiming native newest-state acceptance. Fast guide section 12 owns the measured
+    transport gap and required controls: retain the admitted packet identity through an actual draw and its matched swap;
+    never substitute the current GUI snapshot or reader watermark for the drawn record.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
@@ -224,7 +250,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
 - [ ] 8.5 Waveform: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; its 63 fps draw rate (CPU bound).
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
-- [ ] 8.7 Tools the boxes need: the recorded delivery streams match the current schema and cover all nine modes
+- [ ] 8.7 Tools the boxes need: complete 8.11 D's resource/player mappings before claiming all-nine-mode stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
   GPU clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
   - [ ] The exact-optimisation proof on Vulkan (Sonnet a66b012d1d3e18969): `owner_render_parity --native --api vulkan`
@@ -237,7 +263,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Resume here**
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Next: 8.11 D's selected-device runtime identity prerequisite, with C/E's remaining full-canonical packer cost.
+  Next: complete 8.11 D's temporary canonical L/P capture/compare, then build and measure C/E's prepared packer.
   Terra 6.1 Medium implementation and Terra 6.1 High audits have returned; the lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.

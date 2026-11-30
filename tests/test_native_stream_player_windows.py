@@ -71,7 +71,11 @@ def _children(monkeypatch, out, *, changed_repeat=False):
         work.mkdir(parents=True, exist_ok=True)
         rows = [{"input": 0, "drawn": True, "hash": ("12" if changed_repeat and kwargs.get("tag") else "34") * 32}]
         (work / f"index_{tag}.json").write_text(json.dumps(rows), encoding="utf-8")
-        return {"runtime": {"abi": 53}, "drawn": 1, "seconds": .1, "wall_s": .1}
+        result = {"runtime": {"abi": 53}, "drawn": 1, "seconds": .1, "wall_s": .1}
+        if changed_repeat and kwargs.get("tag"):
+            assert json.loads(kwargs["expect"].read_text(encoding="utf-8")) == [rs.short("34" * 32)]
+            result.update(stopped_at=0, stopped_at_input=0, first_difference_image="failing_frames/input0_vulkan.png")
+        return result
 
     monkeypatch.setattr(player, "_run_child", run)
     monkeypatch.setattr(player, "multisampled", lambda *_args: False)
@@ -88,6 +92,40 @@ def test_vulkan_capture_requires_a_repeat_and_refuses_changed_pixels(tmp_path, m
     assert not rs.path("bubble", "P", "vulkan", args.store_dir).exists()
     report = json.loads((out / player.REPORT_NAME).read_text(encoding="utf-8"))
     assert "not deterministic" in report["results"]["vulkan"]["error"]
+    assert report["results"]["vulkan"]["first_difference_input"] == 0
+    assert report["results"]["vulkan"]["first_difference_image"].endswith("input0_vulkan.png")
+    assert "floor_frames" not in report["results"]["vulkan"]
+    assert (out / "work" / "index_vulkan_repeat.json").exists()
+
+
+def test_vulkan_repeat_stops_at_first_absolute_input_without_overwriting(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    out.mkdir()
+    args = _args(tmp_path)
+    args.readback_start_input, args.readback_end_input = 2, 5
+    inputs = [{"input": i, "drawn": True} for i in range(5)]
+    path = rs.path("bubble", "P", "vulkan", args.store_dir)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"existing")
+    monkeypatch.setattr(player, "multisampled", lambda *_: False)
+
+    def run(_args, folder, api, _frames, **kwargs):
+        repeat = bool(kwargs.get("tag"))
+        rows = [{"input": i, "drawn": True, "hash": ("12" if repeat and i == 3 else "34") * 32}
+                for i in range(2, 4 if repeat else 5)]
+        work = folder / "work"
+        work.mkdir(exist_ok=True)
+        (work / f"index_{api}{'_repeat' if repeat else ''}.json").write_text(json.dumps(rows), encoding="utf-8")
+        if repeat:
+            assert len(json.loads(kwargs["expect"].read_text(encoding="utf-8"))) == 3
+            return {"stopped_at": 1, "stopped_at_input": 3, "first_difference_image": "failing_frames/input3_vulkan.png"}
+        return {"runtime": {"abi": 53}}
+
+    monkeypatch.setattr(player, "_run_child", run)
+    assert player.store_play(args, out, "bubble", inputs) == 1
+    result = json.loads((out / player.REPORT_NAME).read_text(encoding="utf-8"))["results"]["vulkan"]
+    assert result["first_difference_input"] == 3 and result["first_difference_image"].endswith("input3_vulkan.png")
+    assert path.read_bytes() == b"existing"
 
 
 def test_target_mismatch_is_refused_before_any_render(tmp_path, monkeypatch):
@@ -97,12 +135,44 @@ def test_target_mismatch_is_refused_before_any_render(tmp_path, monkeypatch):
     calls = _children(monkeypatch, out)
     assert player.store_play(args, out, "bubble", [{"input": 0, "drawn": True}]) == 0
     assert calls == ["vulkan", "vulkan_repeat"]
+    assert not (out / "work" / "index_vulkan_repeat.json").exists()
     args.store = "compare"
     args.scale = "card"
     calls.clear()
     with pytest.raises(rs.Refused, match="render scale/window"):
         player.store_play(args, out, "bubble", [{"input": 0, "drawn": True}])
     assert calls == []
+
+
+@pytest.mark.parametrize("failure", ["incomplete", "child_error"])
+def test_failed_repeat_retains_original_store_and_evidence(tmp_path, monkeypatch, failure):
+    out = tmp_path / "out"
+    out.mkdir()
+    args = _args(tmp_path)
+    _children(monkeypatch, out)
+    inputs = [{"input": 0, "drawn": True}, {"input": 1, "drawn": True}]
+    path = rs.path("bubble", "P", "vulkan", args.store_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"original")
+
+    def run(_args, folder, api, _frames, **kwargs):
+        tag = api + kwargs.get("tag", "")
+        work = folder / "work"
+        work.mkdir(exist_ok=True)
+        rows = [{"input": i, "drawn": True, "hash": "34" * 32} for i in range(2)]
+        if kwargs.get("tag"):
+            rows = rows[:1]
+        (work / f"index_{tag}.json").write_text(json.dumps(rows), encoding="utf-8")
+        (folder / f"progress_{tag}.jsonl").write_text("progress", encoding="utf-8")
+        return {"runtime": {"abi": 53}, "error": "child failed" if kwargs.get("tag") and failure == "child_error" else None}
+
+    monkeypatch.setattr(player, "_run_child", run)
+    assert player.store_play(args, out, "bubble", inputs) == 1
+    assert path.read_bytes() == b"original"
+    result = json.loads((out / player.REPORT_NAME).read_text(encoding="utf-8"))["results"]["vulkan"]
+    assert result["pass"] is False and result["error"]
+    assert (out / "work" / "index_vulkan_repeat.json").exists()
+    assert (out / "progress_vulkan_repeat.jsonl").exists()
 
 
 def test_capture_without_a_reason_is_refused_before_any_render(tmp_path, monkeypatch):
@@ -217,3 +287,27 @@ def test_runtime_probe_needs_no_delivery_stream(tmp_path, monkeypatch):
         assert player.main(["--probe-runtime", "--out", str(out)]) == 0
         report = json.loads((out / player.REPORT_NAME).read_text(encoding="utf-8"))
         assert report["material_frames"] == 0 and report["runtime_identity"]["device"]["device_name"] == "test GPU"
+
+
+def test_probe_launcher_reaps_its_child_before_the_callers_deadline(tmp_path, monkeypatch):
+    def timeout(command, **kwargs):
+        assert kwargs["timeout"] == player.PROBE_TIMEOUT_S < 30
+        raise player.subprocess.TimeoutExpired(command, kwargs["timeout"])
+    monkeypatch.setattr(player.subprocess, "run", timeout)
+    args = _args(tmp_path)
+    args.probe_runtime = True
+    args.control = args.shader_control = None
+    result = player._run_child(args, tmp_path, "vulkan", None)
+    assert result["exit_code"] == "timeout" and result["error"]
+
+
+def test_delivery_transport_preserves_boolean_and_sequence_program_variants(tmp_path):
+    from tools.visualizer_replay.native_record_identity import DeliveryStream
+    stream = DeliveryStream(tmp_path, "oscilloscope")
+    try:
+        for index, variant in enumerate((False, True, [4])):
+            stream.add(index, {"drawn": True, "record": b"record", "settings": {}, "card": {}, "variant": variant})
+    finally:
+        stream.close()
+    _, rows, _ = player.read_deliveries(tmp_path)
+    assert [row["variant"] for row in rows] == [False, True, [4]]

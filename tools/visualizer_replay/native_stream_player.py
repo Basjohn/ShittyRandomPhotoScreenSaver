@@ -49,6 +49,7 @@ APIS = ("opengl", "vulkan")
 MODES = {"devcurve": "devcurve_check", "bubble": "bubble_check", "oscilloscope": "oscilloscope_check",
          "waveform_ribbon": "waveform_check", "extruded_bubble": "eb_stream_check"}
 CHILD_TIMEOUT_S = 7200
+PROBE_TIMEOUT_S = 20  # Below the caller's 30 s bound, so this launcher reaps its native child first.
 #: The method proof's shader controls (guide section 7: the selected windows must catch a one-ulp shader change):
 #: mode -> name -> (shader file, the line, its replacement). ``ulp_ring``: every bubble outline's coverage one float
 #: ulp up (x 1.00000012), a change each antialiased ring edge carries. A control must change pixels on the full run
@@ -208,7 +209,11 @@ def _child(args, cleanup) -> dict:
         if not instance.get("ok"):
             record["error"] = f"the Vulkan instance failed: {instance}"
             return record
-        cleanup.callback(lambda _app=app: record.update(teardown=core.destroy_vulkan_instance()))
+        def retire_instance(_app=app):
+            record["teardown"] = core.destroy_vulkan_instance()
+            if not record["teardown"].get("ok"):
+                raise RuntimeError("native Vulkan instance teardown failed")
+        cleanup.callback(retire_instance)
     if probe:
         host = core.hidden_host(4, 4)
         cleanup.callback(lambda _app=app: host.close())
@@ -632,7 +637,8 @@ def _run_child(args, out: Path, api: str, frames_dir: Path | None, *, tag: str =
         command += ["--shader-control", args.shader_control]
     started = time.monotonic()
     try:
-        proc = subprocess.run(command, capture_output=True, text=True, timeout=CHILD_TIMEOUT_S, cwd=str(ROOT))
+        timeout = PROBE_TIMEOUT_S if getattr(args, "probe_runtime", False) else CHILD_TIMEOUT_S
+        proc = subprocess.run(command, capture_output=True, text=True, timeout=timeout, cwd=str(ROOT))
         code, stderr = proc.returncode, proc.stderr
     except subprocess.TimeoutExpired as exc:
         code, stderr = "timeout", str(exc.stderr or "")
@@ -717,6 +723,7 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
         report["children"][api] = record
         if record.get("error"):
             failed = True
+            report["results"][api] = {"pass": False, "error": record["error"]}
             print(f"[PLAYER] {api}: ERROR {record['error']}", flush=True)
             break
         try:
@@ -735,25 +742,45 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
                      "module": rs.module_identity(record.get("runtime") or {}, ROOT / args.module_dir),
                      "variants": record.get("variants")}
             if api in APIS:
-                again = _run_child(args, out, api, None, tag="_repeat", hash_only=True)
+                repeat_expect = out / f"expect_{api}_repeat.json" if api == "vulkan" else None
+                if repeat_expect is not None:
+                    repeat_expect.write_text(json.dumps(hashes), encoding="utf-8")
+                try:
+                    again = _run_child(args, out, api, None, tag="_repeat", hash_only=True, expect=repeat_expect)
+                finally:
+                    if repeat_expect is not None:
+                        repeat_expect.unlink(missing_ok=True)
                 report["children"][f"{api}_repeat"] = again
                 if again.get("error"):
                     failed = True
+                    result.update({"pass": False, "error": again["error"]})
+                    report["results"][api] = result
                     print(f"[PLAYER] {api} repeat: ERROR {again['error']}", flush=True)
                     break
                 try:
-                    repeat = [rs.short(row.get("hash")) for row in capture_rows(out, f"{api}_repeat", inputs, window)]
+                    stopped = again.get("stopped_at") if api == "vulkan" else None
+                    repeat_rows = capture_rows(out, f"{api}_repeat", inputs, window, stopped)
+                    repeat = [rs.short(row.get("hash")) for row in repeat_rows]
+                    if stopped is not None and (repeat[:-1] != hashes[:stopped] or repeat[-1] == hashes[stopped]
+                                                or again.get("stopped_at_input") != repeat_rows[-1]["input"]):
+                        raise ValueError("repeat returned an invalid first-difference prefix")
+                    if stopped is None and api == "vulkan" and repeat != hashes:
+                        raise ValueError("repeat differed without reporting its first difference")
                 except (OSError, ValueError, KeyError) as error:
                     report["results"][api] = {"pass": False, "error": str(error)}
                     failed = True
                     break
-                floor = sum(1 for a, b in zip(hashes, repeat) if a != b) + abs(len(hashes) - len(repeat))
-                result.update(floor_frames=floor, repeat_wall_s=again.get("wall_s"))
-                if api == "vulkan" and floor:
-                    result.update({"pass": False, "error": "Vulkan capture is not deterministic; baseline not written"})
+                result["repeat_wall_s"] = again.get("wall_s")
+                if api == "vulkan" and stopped is not None:
+                    result.update({"pass": False, "error": "Vulkan capture is not deterministic; baseline not written",
+                                   "first_difference_input": repeat_rows[-1]["input"],
+                                   "first_difference_image": again.get("first_difference_image")})
                     report["results"][api] = result
                     failed = True
                     break
+                floor = sum(1 for a, b in zip(hashes, repeat) if a != b) + abs(len(hashes) - len(repeat))
+                if api == "opengl":
+                    result["floor_frames"] = floor
                 if api == "opengl" and (sampled or floor):
                     entry["repeat"] = "".join(repeat)
                     entry["floor_frames"] = floor
@@ -761,6 +788,7 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
                     result["single_sampled_not_deterministic"] = True       # a finding: reported, kept as a floor
             result["stored_bytes"] = rs.store_run(file, mode=mode, layer="P", api=api, key=args.key, entry=entry,
                                                   reason=args.reason)
+            result["pass"] = True
             print(f"[PLAYER] {api}: stored {len(hashes)} frames as {args.key}"
                   + (f" ({api} repeat differences {result['floor_frames']} frames)" if "floor_frames" in result else "")
                   + f", {file.name} {result['stored_bytes']} bytes", flush=True)
@@ -783,9 +811,10 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
             break
     (out / REPORT_NAME).write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     # The hashes are in the store or the report now: the per-frame index and progress files go.
-    for tag in [*args.apis, *(f"{api}_repeat" for api in args.apis)]:
-        (out / "work" / f"index_{tag}.json").unlink(missing_ok=True)
-        (out / f"progress_{tag}.jsonl").unlink(missing_ok=True)
+    if not failed:
+        for tag in [*args.apis, *(f"{api}_repeat" for api in args.apis)]:
+            (out / "work" / f"index_{tag}.json").unlink(missing_ok=True)
+            (out / f"progress_{tag}.jsonl").unlink(missing_ok=True)
     return 1 if failed else 0
 
 
