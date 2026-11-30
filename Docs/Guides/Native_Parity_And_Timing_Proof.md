@@ -351,8 +351,8 @@ mode-local edits do not. The fast guide owns duration targets, acknowledgements 
 
 T remains the real-process cadence/freshness proof in section 4; hashes do not establish it. In particular,
 `frame_trace_cadence.py` counts raw native draw/swap cycles and resolves actual admitted/drawn logical companions
-where available. Native repeat/age values describe observed samples only: overall capture coverage remains unknown
-and newest-state freshness acceptance unavailable without persisted sink-loss/rolling-chain provenance. Missing or
+where available. Native repeat/age values describe observed samples only. Finalized health receipts bind retained
+segment bytes and sink-loss accounting; source event emission and newest-state freshness acceptance remain unproven. Missing or
 ambiguous joins refuse revision metrics. The fast guide section 12 owns this identity contract and proof status.
 
 ## 7. What exists

@@ -351,8 +351,9 @@ not a zero-overlap pass. Preserve PERF/QML/trace sidecars from the same run and 
 cadence from the same trace: per-second publications/draws by transition state, and publication/swap
 gap frequency and periodicity with the logical dt, and classifies each presentation stall (Current_Plan N1). Native
 raw events carry Qt cycles; explicit tracing adds actual admitted/drawn logical companions when provenance resolves.
-Resolved native repeat/age values describe observed samples only: overall capture coverage stays unknown and native
-freshness acceptance unavailable without persisted sink-loss/rolling-chain provenance. Missing or ambiguous joins
+Resolved native repeat/age values describe observed samples only. Both readers validate finalized `.health.json`
+receipts against their exact retained segment bytes; absent receipts stay unknown and pruning is explicit. Clean
+sink health does not prove source event emission or native freshness acceptance. Missing or ambiguous joins
 refuse revision metrics. `Fast_Reactivity_Baselines.md` section 12 owns the identity contract and validation status. Plain
 `--frame-trace` remains the low-observer binary trace. Add `--gui-stall-stacks` only when all-thread Python stacks are
 needed for a steady-state GUI-wake stall; that companion is separately admitted and disarms during lifecycle windows. Its
