@@ -146,8 +146,9 @@ def test_shell_clip_chrome_and_orientation_are_the_ordinary_records(display):
     assert (expanded.scene_fade, expanded.content_fade) == (ordinary.scene_fade, ordinary.content_fade)
 
 
-def test_a_frameless_viewport_mode_keeps_its_own_policy():
-    ordinary, expanded = _expanded("canonical", "21x9", mode="sphere")
+@pytest.mark.parametrize("mode", ("sphere", "extruded_spectrum"))
+def test_a_frameless_viewport_mode_keeps_its_own_policy(mode):
+    ordinary, expanded = _expanded("canonical", "21x9", mode=mode)
     assert expanded.clip_policy is ordinary.clip_policy is VisualizerClipPolicy.VIEWPORT_RECT
     assert expanded.shell_policy is ordinary.shell_policy
     gap = EXPANDED_CARD_EDGE_GAP                      # frameless: no border, no card shadow

@@ -174,7 +174,9 @@ def _wallpaper(identity, rgb):
     return make_visualizer_backdrop(image)
 
 
-def test_the_owner_keeps_a_wallpaper_only_while_its_mode_reflects():
+@pytest.mark.parametrize("mode,mirror_setting", [("extruded_spectrum", "_extruded_spectrum_face_mirror"),
+                                                   ("sphere", "_sphere_mirror")])
+def test_the_owner_keeps_a_wallpaper_only_while_its_mode_reflects(mode, mirror_setting):
     """The owner's refresh: a small copy of the displayed photograph while the active mode
     reflects (Mirror Faces above zero on a tier with reflections), made once per photograph;
     nothing otherwise."""
@@ -188,15 +190,15 @@ def test_the_owner_keeps_a_wallpaper_only_while_its_mode_reflects():
             self.rgba8 = bytes((200, 100, 50, 255)) * (64 * 36)
 
     owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
-    state = SimpleNamespace(_extruded_spectrum_face_mirror=0.0, _scene3d_detail="High", _backdrop=None)
-    owner._controller = SimpleNamespace(mode_id="extruded_spectrum", presentation_state=state)
+    state = SimpleNamespace(_scene3d_detail="High", _backdrop=None, **{mirror_setting: 0.0})
+    owner._controller = SimpleNamespace(mode_id=mode, presentation_state=state)
     owner._presentation_runtime = SimpleNamespace(scene_controller=SimpleNamespace(presentation_image=None,
                                                                                    incoming_image=None))
     scene = owner._presentation_runtime.scene_controller
     scene.presentation_image = _Image("a")
     owner._refresh_backdrop()
     assert state._backdrop is None                               # Mirror Faces off
-    state._extruded_spectrum_face_mirror = 0.6
+    setattr(state, mirror_setting, 0.6)
     owner._refresh_backdrop()
     made = state._backdrop
     assert made is not None and made.identity == "a" and made.size[0] == 512

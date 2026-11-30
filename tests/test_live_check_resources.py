@@ -324,9 +324,7 @@ def test_a_mode_switch_that_never_completes_fails_the_run(qt_app, qtbot, monkeyp
         f"mode switch 0 ({record['from_mode']} -> {record['expected_mode']}) never completed"]
 
 
-# The live run of 30 Nov (evidence 20261130_step6_swaps_vulkan): an expanded Dashboard view cycled devcurve ->
-# shockwave_grid, and the tool expected sphere. The product is right (while expanded the cycle skips modes that cannot
-# be expanded, operator 7 Nov); the tool's expectation is now the production rule.
+# The expanded cycle uses the production capability filter; a synthetic incapable target below tests the skip path.
 _RUN_ACTIVATION = {"bubble": False, "devcurve": True, "extruded_bubble": True, "extruded_spectrum": True,
                    "oscilloscope": False, "shockwave_grid": True, "spectrum": False, "sphere": True,
                    "waveform_ribbon": True}
@@ -381,20 +379,19 @@ def test_the_switch_expects_the_mode_the_production_cycle_requests(phase_name):
     assert requested == [expected]
     assert expanded is (phase is Phase.EXPANDED)
     plain = next_visualizer_mode_id("devcurve", _RUN_ACTIVATION)
-    if phase is Phase.EXPANDED:
-        # The run's reading: sphere and extruded_spectrum cannot be expanded, so the cycle lands on shockwave_grid.
-        assert (plain, expected) == ("sphere", "shockwave_grid")
-    else:
-        assert expected == plain == "sphere"
+    assert expected == plain == "sphere"
 
 
-def test_the_old_expectation_disagrees_with_the_expanded_cycle():
+def test_the_old_expectation_disagrees_when_a_mode_is_incapable(monkeypatch):
     # Negative control: the tool's former expectation (next enabled mode, ignoring the takeover) is not what the
     # production gesture requests while expanded; it is the failure the 30 Nov run reported.
     from core.expanded_visualizer_takeover import Phase
     from engine.display_manager import DisplayManager
     from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
 
+    original = DisplayManager._expanded_display_mode_capable
+    monkeypatch.setattr(DisplayManager, "_expanded_display_mode_capable",
+                        lambda self, mode: mode != "sphere" and original(self, mode))
     manager, requested = _cycling_manager(Phase.EXPANDED)
     DisplayManager._cycle_quick_visualizer_mode(manager)
     assert requested != [next_visualizer_mode_id("devcurve", _RUN_ACTIVATION)]

@@ -1,7 +1,7 @@
 """Expanded Visualizer M1: the mode capability and import dormancy (plan 01 §0.3, §0.4, §B2, Gate 1).
 
 The capability is descriptor metadata in ``core/settings/visualizer_mode_registry.py`` (default False). The
-operator's set (7 Nov): every mode except Voxel Sphere and Extruded Spectrum opts in (one flag each). Every predicate resolves through ``resolve_expanded_display_capable``, which a disabled, gated,
+operator's set (30 Nov): all current modes opt in (one flag each). Every predicate resolves through ``resolve_expanded_display_capable``, which a disabled, gated,
 unknown or retired mode can never pass. The takeover reducer is a pure standard-library module that nothing on the
 common Quick path or any mode's runtime/renderer/Settings wiring imports (an AST scan over the project's import
 graph, plus a fresh-interpreter check).
@@ -32,19 +32,14 @@ COORDINATOR = "widgets.spotify_visualizer.expanded_display_coordinator"
 FIRST_CAPABLE_MODE = "extruded_bubble"   # plan 01: the initial supported Visualizer
 
 
-def test_capability_defaults_off_and_every_carded_mode_opts_in():
-    """The operator's set (7 Nov), read structurally from the registry: every mode drawn in the card shell takes
-    the flag; the frameless freeform 3D modes (whose stage is not a card) never do."""
-    from core.settings.visualizer_mode_registry import VisualizerShellPolicy
-
+def test_capability_defaults_off_and_current_modes_opt_in():
+    """Current modes opt in without changing the safe default for newly declared modes."""
     field = next(f for f in fields(VisualizerModeDescriptor) if f.name == "supports_expanded_display")
     assert field.default is False
     descriptors = tuple(iter_all_visualizer_mode_descriptors())
     capable = {d.mode_id for d in descriptors if d.supports_expanded_display}
-    carded = {d.mode_id for d in descriptors if d.presentation_policy.shell_policy is VisualizerShellPolicy.CARD}
     assert FIRST_CAPABLE_MODE in capable
-    assert capable == carded
-    assert capable != {d.mode_id for d in descriptors}         # the frameless modes stay out
+    assert capable == {d.mode_id for d in descriptors}
 
 
 @pytest.mark.parametrize("mode", VISUALIZER_MODE_IDS)
@@ -56,11 +51,12 @@ def test_capable_requires_registered_active_enabled_and_opted_in(mode):
     )
 
 
-def test_a_disabled_capable_mode_cannot_force_expansion():
-    others = tuple(m for m in VISUALIZER_MODE_IDS if m != FIRST_CAPABLE_MODE)
+@pytest.mark.parametrize("mode", (FIRST_CAPABLE_MODE, "sphere", "extruded_spectrum"))
+def test_a_disabled_capable_mode_cannot_force_expansion(mode):
+    others = tuple(m for m in VISUALIZER_MODE_IDS if m != mode)
     activation = build_visualizer_mode_activation(others)
-    assert activation[FIRST_CAPABLE_MODE] is False
-    assert registry.resolve_expanded_display_capable(FIRST_CAPABLE_MODE, activation) is False
+    assert activation[mode] is False
+    assert registry.resolve_expanded_display_capable(mode, activation) is False
 
 
 def test_a_gated_capable_mode_cannot_force_expansion(monkeypatch):

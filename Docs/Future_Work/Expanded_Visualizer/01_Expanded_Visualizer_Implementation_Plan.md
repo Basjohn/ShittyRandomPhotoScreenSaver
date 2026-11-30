@@ -16,9 +16,9 @@ lifecycle evidence and M6 4K acceptance are not thereby completed. The original 
 Do not restart earlier implementation phases or claim that an untested later gate passed.
 **Original entry-gate rationale (5–7 Nov, historical):** Waveform physical acceptance and P-A host
 extraction preceded admission. Later 3D work still follows the active `Current_Plan.md` order.  
-**Supported visualizers (operator, 7 Nov):** every mode except Voxel Sphere (`sphere`) and Extruded Spectrum
-(`extruded_spectrum`): Extruded Bubble (the first, the gate mode), Spectrum, Oscilloscope, Spline Curve (`devcurve`),
-Bubble, Neon Lake (`shockwave_grid`) and Waveform Ribbon, each by one descriptor flag. Waveform Ribbon is already over
+**Supported visualizers (operator, 30 Nov):** all registered modes, including Voxel Sphere (`sphere`) and Extruded
+Spectrum (`extruded_spectrum`), each by one descriptor flag. Their frameless content remains over the live wallpaper;
+covered-display photo changes follow the shared Crossfade policy in §E. Waveform Ribbon is already over
 budget under game load at the card (41-44 fps); its full-display figures are recorded at M6 against §0.7 (its
 live-tick cut is in flight on another branch); the flag carries no perf gate.  
 **Products:** existing Standard SRPSS and existing Dashboard sharing the current Quick scene. No additional screensaver window, no product fork.
@@ -71,7 +71,7 @@ owner that signs it. The original milestones (§H) keep their checklists; this t
 
 | Thing | Owner | Never |
 | --- | --- | --- |
-| mode capability `supports_expanded_display` | `core/settings/visualizer_mode_registry.py` descriptor (default False; every mode but Sphere and Extruded Spectrum declares True) | a Settings flag, a preset field |
+| mode capability `supports_expanded_display` | `core/settings/visualizer_mode_registry.py` descriptor (default False; all current modes declare True) | a Settings flag, a preset field |
 | persisted intent `widgets.spotify_visualizer.expanded_display_requested` | canonical defaults + `SettingsManager` normaliser; excluded from mode/Custom payload | a sidecar file, a per-preset copy |
 | effective state (DORMANT..RETIRING) | the takeover coordinator next to the Visualizer host binding (AC-02), one per process | QML state, `DisplayManager` ad hoc flags |
 | expanded viewport geometry | `resolve_expanded_visualizer_presentation` (`widgets/spotify_visualizer/presentation_geometry.py`), a variant of the ordinary `ResolvedVisualizerPresentation`; its inset is `expanded_card_inset`: the card's own chrome (the AC-09 border width, the shadow's displaced body) plus `EXPANDED_CARD_EDGE_GAP` (amended 7 Nov) | a stretched texture, authored CUSTOM geometry, the overscanned window rect, the ordinary slot's edge margin |
