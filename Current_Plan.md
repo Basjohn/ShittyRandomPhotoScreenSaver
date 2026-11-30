@@ -1419,7 +1419,9 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
     Evidence: `.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`
     (`[GC_POLICY] heap at reveal`). **Operator's condition:** the frozen-GC performance costs must not return
     after the change. The reveal freeze and the post-barrier collection stay as they are, so prove that: compare
-    `[GC_POLICY]` slow collections and freeze ms before and after over repeated Settings round trips.
+    `[GC_POLICY]` slow collections and freeze ms before and after over repeated Settings round trips. Land it at or
+    before Live Settings L1: under a live session these objects would be rescanned by every gen2 instead of
+    frozen (Live Settings plan section 4A).
 - [ ] Very low priority, after the native core and its new primitives (operator, 14 Nov): Extruded Bubble's arctic
   look is flat, with "nothing icey about it": no ice, frost or anything inventive. Rework it once the native
   primitives give it real material tools (frost and ice surfaces, refraction, a sparkle field), not with today's
@@ -1562,7 +1564,9 @@ follow-ups with their evidence folders).
   to **unchanged runtime on open/close**, canonical SettingsManager-driven scoped live updates, correct
   capability-local retirement when enabling/disabling whole widget/Visualizer/provider features, and
   bounded re-admission. This is an **approved implementation task**, NOT already implemented and NOT
-  a native-core/Studio/NF gate; it does gate Melt Pool and Concrete Rain (operator, 29 Nov). **One complete technical plan:**
+  a native-core/Studio/NF gate; it does gate Melt Pool and Concrete Rain (operator, 29 Nov). **The frozen-heap GC policy must be redesigned for
+  it** (operator, 30 Nov): today every Settings visit's teardown is the policy's thaw, collect and re-freeze, and
+  Live Settings removes that moment (plan section 4A, gate A9). **One complete technical plan:**
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,

@@ -81,6 +81,63 @@ The exact final matrix MUST be derived by scanning all existing settings keys an
 - **Multiple displays/DPR:** unchanged display generation identity remains stable across no-change Settings; a scoped display reconfigure cannot mutate another display's renderer or compositor. Test 100/125/150/200% DPI, moved Settings window, monitor disconnect/reconnect, DirectX/Vulkan/GL fallback if applicable, fullscreen overlays, transitions, mixed-refresh monitors, and no extra work on an unused GPU.
 - **No extra UI rewrite requirement:** QWidget Settings already uses software QPainter + native Windows material composition. Do not introduce `QQuickWidget`, another raster/video capture layer, new QQmlEngine just for Settings or SMP-only Settings renderer. Only consider replacing presentation technology on separately measured visual/product grounds.
 
+## 4A. The frozen heap and garbage collection (operator, 30 Nov: "how will live settings change frozen GC?")
+
+**Today (implemented, `core/performance/gc_policy.py`).** Every Settings visit retires the display generation, and that
+teardown is also the GC policy's whole upkeep cycle:
+
+1. `thaw_for_runtime_retirement` runs (`gc.unfreeze()`).
+2. The destruction barrier judges the retiring owners by reference counting alone (R-53/R-154).
+3. The Settings dialog runs with no display generation alive.
+4. After its own barrier, `collect_retired_generations` runs one full `gc.collect()` while no frame can hitch. In the
+   operator's 04:49 session (30 Nov) that took 81.1 ms (`event=settings`).
+5. The replacement is built. At its coordinated reveal, `_freeze_revealed_generation` freezes the stable heap: 190k
+   objects in 7.5 ms. After the freeze, gen2 never rescans that heap. The rescans it replaces cost 28-142 ms and
+   stalled the Visualizer (2026-09-03).
+
+**Live Settings removes all five moments.** The policy cannot be inherited; it has to be designed. What changes:
+
+- **The dialog's objects are allocated after the freeze.** They sit in the scanned generations while the display is
+  visible, so every gen2 scan grows with the dialog's heap. The theme `Rgba` objects alone are ~28.5k; see
+  `Current_Plan.md`'s accepted QoL box. This is the very cost the freeze exists to remove.
+- **At close, the dialog's cycles have no display-free moment to be collected in.** These are wrappers of destroyed
+  QWidgets, closures and the native buffers they hold. Under the RUN thresholds a deep collection practically never
+  runs on its own, so R-175's ~11 MB per round trip comes back unless something collects them.
+- **A live retirement of an owner frozen at reveal pins its cycles** (L3: a widget family, a mode's resources, a
+  provider). `gc.unfreeze()` is all-or-nothing, and the collector never examines a cycle that runs through a frozen
+  object. Reference counting still frees what has no cycle. The cycles stay until the next thaw, which may be the
+  end of the run.
+- **Owners built live after the reveal stay in the scanned generations.** These are a re-admitted widget or a new
+  mode's resources. Over a long run of live edits the unfrozen heap grows, and gen2's cost creeps back.
+- **The freeze's guard no longer excludes Settings.** It freezes only a RUNNING engine. A live session keeps the
+  engine RUNNING, so a reveal or re-admission during an open session would freeze the dialog itself.
+
+**Requirements:**
+
+- **Retire by reference counting.** The dialog and every live-retired owner keep a watched-owner barrier that proves
+  their release by reference counting alone (the existing R-53/R-154 rule). A cycle in a retiring owner fails the
+  gate rather than being left to the collector.
+- **No freeze while a Settings session is open.** The freeze points are settled moments with no session, and the
+  freeze is always after a collection, never before. Before 7 Nov, each reveal re-froze earlier generations' garbage.
+- **Measure "collect while frozen" at L0 before relying on it.** With the stable heap frozen, a full collection
+  should examine only the unfrozen objects, so its cost should scale with the post-freeze heap (the dialog and the
+  live-built owners), not with the frozen ~190k objects. Prove that on the interpreter the app ships, including how
+  that version's collector schedules its generations. Use the `tests/test_gc_freeze_lifetime.py` and
+  `tests/test_gc_freeze_per_generation.py` patterns, and time it at the operator's heap size. If it holds, a
+  session's close is: the barrier, then one bounded collection, then `gc.freeze()` to fold the surviving live-built
+  owners into the permanent generation.
+- **The collection may never hitch a visible frame.** If the measured close collection is not small enough to be
+  invisible, it runs where it cannot be seen: while the affected display is parked or covered under the session's
+  dormancy policy (section 4), or inside an L4 fade. Its leftover cycles are bounded and measured instead. L0's
+  numbers make this choice, not an assumption. No unconditional `gc.collect()` at frame time.
+- **Pinned cycles must be visible.** L3's retire tests count the retired owner's types in the heap after retirement,
+  frozen and unfrozen (`heap_census`), not only the watched owners' refcounts. The frozen count must not ratchet up
+  with each retired owner.
+- **The fallback keeps today's cycle exactly.** L4's full-generation fallback is thaw, barrier, collect, then freeze
+  at the reveal.
+- **Fix the dialog's retained theme objects at or before L1** (the QoL box). Under the current route they are frozen
+  at the next reveal. Under a live session they would be rescanned by every gen2.
+
 ## 5. Secure desktop / Winlogon / screensaver admission (HARD SAFETY GATE)
 
 The screensaver may run in a Winlogon/secure or other restricted desktop context.
@@ -115,7 +172,7 @@ handoff, retain it there until a safe replacement is independently proven.
 
 ## 6. Staged implementation, measurable gates and backout
 
-**L0 | Baseline/impact audit (no behaviour change).** Enumerate canonical settings keys, actual backend consumers, current SettingDialog/Studio/show/conceal callbacks, QObject parents, worker leases, per-display GPU lifetime and S-hotkey/Winlogon rules. Record live vs full-rebuild choices, startup/no-change Settings costs, Settings-open/close 20+ repeated resource census, settled frame p50/p90/p99, measured first-authoritative frames, Settings screenshot/visibility, idle work. Preserve current strict path and evidence. Use existing test harnesses with synthetic configs: `tools/live_check_settings_roundtrip.py`, `tests/test_s_hotkey_workflow.py`, `tests/test_application_services.py`, `tests/test_settings_roundtrip_retired_generations.py`, `tests/test_display_power.py` plus Studio presence/Theme checks. **No load runs started by agents without the operator's authorization.** Verify the test harness truly exercises the intended live path, not only the older destroy path.
+**L0 | Baseline/impact audit (no behaviour change).** Enumerate canonical settings keys, actual backend consumers, current SettingDialog/Studio/show/conceal callbacks, QObject parents, worker leases, per-display GPU lifetime and S-hotkey/Winlogon rules. Record live vs full-rebuild choices, startup/no-change Settings costs, Settings-open/close 20+ repeated resource census, the GC baseline per round trip (freeze ms, frozen count, post-barrier collection ms, the unfrozen tracked count, gen2 collections and every collection of 10 ms or more; section 4A), settled frame p50/p90/p99, measured first-authoritative frames, Settings screenshot/visibility, idle work. Preserve current strict path and evidence. Use existing test harnesses with synthetic configs: `tools/live_check_settings_roundtrip.py`, `tests/test_s_hotkey_workflow.py`, `tests/test_application_services.py`, `tests/test_settings_roundtrip_retired_generations.py`, `tests/test_display_power.py` plus Studio presence/Theme checks. **No load runs started by agents without the operator's authorization.** Verify the test harness truly exercises the intended live path, not only the older destroy path.
 
 **L1 | Session state/ownership, no-change open-close, interactive Dashboard first.** Create engine-owned asynchronous session and dialog-generation scoped callbacks; keep normal Qt event loop responsive, no `exec()`; retain native display/window identity exactly. Repeated opening re-focuses the same dialog; closing cancels and retires only its QObject tree. Assert no scenegraph/driver/device/repaint worker re-creation from mere opening, no stale HWND wrappers, no dialog generation handles left after close, no new persistent Qt objects/timers. User's saved settings/Custom/Studio scroll do not change. Instrument all identity and resource changes for field proof.
 
@@ -148,6 +205,7 @@ All mechanically testable acceptance is owned by **self-driving deterministic te
 | **A5: fade/fallback** | Instrument existing compositor: seamless changes have no fade; real discontinuity uses affected-region fade-out/commit/authoritative-frame/fade-in; invalid local recovery uses existing full generation barrier **last** | Fade blanket on harmless edits, premature fade-in, permanent black, fabricated resource deletion or unrelated screen fade; tests fail |
 | **A6: resources + dormancy** | Measured no-load 50 Settings, 50 Edit and 50 mixed cycles plus steady controls; track GPU/VRAM, QObject/QQmlEngine, native/Python heap, handles, COM, timers, subscriptions, worker tasks, one capture/beat engine and settled p50/p90/p99 | Per-open leak, still-ticking parked Visualizer, duplicate renderer or unexplained memory slope; tests fail |
 | **A7: first authoritative frame** | Synthetic/recorded test-controlled inputs and generation changes across every supported mode family; verify source/activation fencing, rebase, surviving current image and no stale bar/geometry publication | Force old frame or mode state through fence; tests fail |
+| **A9: frozen heap and GC** (section 4A) | Over 50 no-change and 50 mixed cycles: no collection of 10 ms or more at frame time beyond the current route's baseline; each close's collection within its L0 budget or scheduled where it cannot be seen; the unfrozen tracked count back at its baseline after each close; the frozen count does not grow with retired owners; no freeze while a session is open | Inject a cycle in a retired owner, a freeze during an open session, or a full collection at frame time; tests fail |
 | **A8: profile/security** | Automated Standard interactive RUN/CONFIG, Dashboard, diagnostic, multi-display/DPR/window focus, desktop permission fakes and Windows real-window checks where safe. Unknown/restricted desktop may not gain a **new** unauthorized UI or browser/account operation; existing saver Settings route stays unchanged | Simulated prohibited HWND, foreground theft or credential/browser launch; tests fail |
 
 **What still needs human judgment?** Only an aesthetic choice that cannot be scored responsibly, or a protected-desktop interaction requiring controlled real Windows access and not safely automatable. Do not turn those into a blocker for unrelated green profiles. Report unproven secure paths as **unchanged legacy**, not falsely green. Automated real Qt/Win32 window visibility, opacity, focus, z-order, event sequencing, expose/repaint and memory measurements replace routine operator screenshot reviews. Honor existing project-level permission for agents to initiate heavy game-load runs; this does **not** apply to ordinary non-load automated proofs. No agent should claim A2/A3 green solely by reading QML source or checking a mock.
