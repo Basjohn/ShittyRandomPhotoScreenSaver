@@ -319,6 +319,9 @@ not by multiplying every full-song run.
 
 P remains 4K because the purpose is product-scale fidelity, not a tiny harness-card approximation. Use the expanded
 card's real device size (`native_stream_cost.SCALES["4k"]`, currently 3840 x 2112 device pixels).
+The player reuses that tool's target/content-rect scaling and retains delivered blur radii; the accepted delivery
+state and scale are part of the oracle. This is a renderer fingerprint, not a claim that rescaling reproduces every
+setting derived by a live expanded viewport. A compare refuses a different stored render scale/window.
 
 ### Permanent P set per mode
 
@@ -612,10 +615,14 @@ new expensive captures.
 
 ### D. P without needless full readback
 
-- [ ] `native_stream_player`: support the product 4K scale for canonical P.
-- [ ] Support P readback windows: render warm pre-roll from input 0 where needed, but begin expensive readback/hash only
-  at the fixed challenge/sentinel input.
-- [ ] Capture the first differing frame/region only when a compare fails.
+- [x] `native_stream_player`: support the product 4K scale for canonical P (`--scale 4k`, store default; 3840 x 2112).
+- [x] Support P readback windows: `--readback-start-input N --readback-end-input END` renders every input from 0,
+  reads/hashes only [N, END), and refuses an incomplete prefix. Native Vulkan control: the 12 hashes of inputs
+  100-111 exactly match a 112-frame continuous 4K run; a fake cold-state control differs.
+- [x] Capture the first differing frame only when a byte-identity compare fails. A moved Bubble record fails at
+  its first judged input (100) and keeps only that PNG. Vulkan capture draws twice and refuses nondeterminism before
+  storing; scale/window mismatch refuses before drawing. Evidence: `native_core/fast_proof/20261130_warm_player_*`
+  and `20261130_player_window_equivalence` in the local evidence root.
 - [ ] Later: implement diagnostic GPU-side tile hashing/reduction with one-pixel/small-region/full-region negative
   controls. Do not weaken current full-frame coverage until this proves equivalent detection.
 

@@ -158,7 +158,8 @@ runs. After 8.11, order by reward:
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is
   about 10 ms on a standard card (two thirds of a step drawn each 90 Hz frame: almost no smoothing) and about 42 ms
-  fullscreen (half way after about 29 ms, 90 % after about 96 ms: lateness without a deadband). Same fix as 8.13 per
+  fullscreen (half way after about 29 ms, 90 % after about 96 ms: lateness without a deadband). Use the shared
+  reversal-deadband/speed-adaptive display filter per
   bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
   rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
 - [ ] **8.11 Reactivity hashes and timing — FIRST PRIORITY (operator, 30 Nov).** Owning method:
@@ -174,8 +175,11 @@ runs. After 8.11, order by reward:
     to meet a budget: over 10 min needs --full, over 15 min per mode or 30 min multi-mode needs a milestone decision.
     Cheapest loop: one relevant L window; full admitted set once per affected mode at the end. Likeliest waste:
     replaying stale sets or treating cold windows as warm; verify manifest/settings/window identity before replay.
-  - [ ] **D:** product-scale Vulkan P, warm renderer pre-roll and window-only readback; first mismatch evidence.
-    GPU-side tile hashing is later work, not a prerequisite; retain full-frame readback coverage until proved.
+  - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
+    Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Warm P readback/4K support is landed:
+    Vulkan 12-frame window equals its continuous 112-frame reference; moved-record control stops at input 100 and
+    retains only that frame. Evidence `native_core/fast_proof/20261130_player_window_equivalence` and
+    `20261130_warm_player_control`. GPU-side tile hashing stays later work; retain full-frame coverage until proved.
   - [ ] **F/G:** scoped response diagnostics on failure, focused negative controls, and current help/reference routing.
     Select pending regime windows once from actual consumed response lanes; enumerate uncovered render branches.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
@@ -226,7 +230,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Resume here**
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  No agents dispatched yet. Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
+  Active: Terra 6.1 Medium `reactivity_windows` (8.11 C/E integration), lead owns D/player and docs. Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
   The orchestration handbook remains unchanged; this session's explicit roster overrides older assignments.
   Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into

@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import subprocess
 import sys
 import time
@@ -113,12 +114,38 @@ def read_deliveries(folder: Path):
     return json.loads(lines[0]), [json.loads(line) for line in lines[1:]], Path(folder) / "records.bin"
 
 
+def readback_window(args, inputs: list) -> tuple[int, int] | None:
+    """Validate a warm, contiguous delivery prefix before any GPU work. End is exclusive."""
+    start = getattr(args, "readback_start_input", None)
+    end = getattr(args, "readback_end_input", None)
+    if start is None and end is None:
+        return None
+    if start is None or end is None or not 0 <= start < end:
+        raise ValueError("readback window needs 0 <= --readback-start-input < --readback-end-input")
+    if getattr(args, "windows", None):
+        raise ValueError("warm readback windows cannot be combined with legacy --windows draw selection")
+    if len(inputs) < end or any(row["input"] != index for index, row in enumerate(inputs[:end])):
+        raise ValueError("warm readback needs every delivery from input 0 through the window end")
+    if not any(row.get("drawn") for row in inputs[start:end]):
+        raise ValueError("the readback window contains no drawn frame")
+    return int(start), int(end)
+
+
+def render_input(scene, card: dict, host, index: int, window: tuple[int, int] | None):
+    """Draw exactly one frame. Pre-roll advances GPU history without a CPU image transfer."""
+    if window is not None and not window[0] <= index < window[1]:
+        host.frames(1)
+        return None
+    return scene.read(card)  # HiddenHost.read renders one frame itself; never render twice for a hash.
+
+
 def child(args) -> dict:
     """One API's run: every delivered input drawn and hashed (hash index in the work folder), its frame kept (zlib) in
     the run's scratch folder (``--frames-dir``) for the judge, never in the evidence."""
     api = args.api
     out = Path(args.out_dir)
     header, inputs, records_path = read_deliveries(Path(args.deliveries))
+    window = readback_window(args, inputs)
     mode = header["mode"]
     record: dict = {"api": api, "mode": mode, "inputs": len(inputs)}
     if api == "opengl":
@@ -169,8 +196,16 @@ def child(args) -> dict:
             original = program_values.mode_fragment_pack
             program_values.mode_fragment_pack = lambda mode_id, _o=original: pack if mode_id == mode else _o(mode_id)
         record["shader_control"] = args.shader_control
+    from tools.visualizer_replay.native_stream_cost import SCALES, rescale, rescale_settings
+
+    scale = getattr(args, "scale", "card")
+    first_card = next(line["card"] for line in inputs if "card" in line)
+    dpr0 = float(first_card["dpr"])
+    pixels = SCALES.get(scale, tuple(int(math.ceil(v * dpr0)) for v in first_card["item_size"]))
+    host_pixels = tuple(max(base.HOST_PIXELS[i], math.ceil(pixels[i] + 2 * base.MARGIN * dpr0)) for i in (0, 1))
     engine = QQmlEngine()
-    host = core.hidden_host(*base.HOST_PIXELS)
+    host = core.hidden_host(*host_pixels)
+    record.update(scale=scale, readback_window=list(window) if window else None)
     # ``--tag``: a second run of the same API (the stored baselines' OpenGL noise floor) keeps its own index.
     tag = f"{api}{args.tag or ''}"
     hash_only = bool(args.hash_only)
@@ -208,6 +243,8 @@ def child(args) -> dict:
         settings = card = sizes = current = variant = None
         dpr = placed_variant = None
         for line in inputs:
+            if window is not None and line["input"] >= window[1]:
+                break
             for key in ("settings", "card", "sizes", "variant"):
                 if key in line:
                     if key == "settings":
@@ -224,7 +261,11 @@ def child(args) -> dict:
                 current = records.read(size)
             if arena is not None and line.get("geometry"):
                 arena.apply(line["geometry"])             # every input's, drawn or not: the banks follow the take
+            judged = window is None or window[0] <= line["input"] < window[1]
+            pixels = None
             row = {"input": line["input"], "drawn": False}
+            if not judged:
+                row["skipped"] = True
             if allowed is not None and line["input"] not in allowed:
                 row["skipped"] = True                     # outside every window: state kept, nothing drawn
             elif line["drawn"] and current is not None:
@@ -237,7 +278,9 @@ def child(args) -> dict:
                     host.set_device_pixel_ratio(dpr)
                     scene = base.Scene(core, engine, host)
                     stream = base.Stream()
-                entry = {"card": card, "shown": card, "settings": settings, "sizes": sizes or {}, "variant": variant}
+                shown, shown_sizes = rescale(card, sizes or {}, scale)
+                entry = {"card": shown, "shown": shown, "settings": rescale_settings(settings, card, shown),
+                         "sizes": shown_sizes, "variant": variant}
                 placed = scene.place(entry, dpr, stream)
                 if fresh and arena is not None:
                     scene.mode.geometry_arena(arena.name)  # after the bind, as the route's DriftStream tells it
@@ -246,22 +289,33 @@ def child(args) -> dict:
                     published = module.control_record(current)        # the mode's own record control
                 stream.publish(published, float(line["input"]))
                 scene.mode.update()
-                pixels = scene.read(placed)
-                raw = pixels.tobytes()
-                row.update(drawn=True, hash=hashlib.sha256(raw).hexdigest(), shape=list(pixels.shape))
-                if frames_file is not None:
-                    row["offset"] = frames_file.tell()
-                    data = zlib.compress(raw, 1)
-                    row["size"] = len(data)
-                    frames_file.write(data)
+                pixels = render_input(scene, placed, host, line["input"], window)
+                row["drawn"] = True
+                if pixels is not None:
+                    raw = pixels.tobytes()
+                    row.update(hash=hashlib.sha256(raw).hexdigest(), shape=list(pixels.shape))
+                    if frames_file is not None:
+                        row["offset"] = frames_file.tell()
+                        data = zlib.compress(raw, 1)
+                        row["size"] = len(data)
+                        frames_file.write(data)
                 drawn_count += 1
-            index_rows.append(row)
+            if judged:
+                index_rows.append(row)
             with progress.open("a", encoding="utf-8") as stream_out:
                 stream_out.write(json.dumps({k: row.get(k) for k in ("input", "drawn", "hash")}) + "\n")
-            if expect is not None:
+            if expect is not None and judged:
                 at = len(index_rows) - 1
                 if at >= len(expect) or short(row.get("hash")) != expect[at]:
-                    record["stopped_at"] = at             # a fail needs no more frames (a pass still draws every one)
+                    record["stopped_at"] = at
+                    record["stopped_at_input"] = line["input"]
+                    if pixels is not None:
+                        from PIL import Image
+
+                        failing = out / "failing_frames" / f"input{line['input']}_{api}.png"
+                        failing.parent.mkdir(parents=True, exist_ok=True)
+                        Image.fromarray(pixels).save(failing)
+                        record["first_difference_image"] = str(failing.relative_to(out))
                     break
         records.close()
     finally:
@@ -386,16 +440,19 @@ def rule_b(out: Path, mode: str, switch_input: int | None, windows: dict | None 
     return result
 
 
-def against(out: Path, api: str, baseline: dict) -> dict:
+def against(out: Path, api: str, baseline: dict, window: tuple[int, int] | None = None) -> dict:
     old = baseline.get("hashes", {}).get(api)
     if old is None:
         return {"compared": False, "identical": False, "reason": f"the baseline has no {api} hashes"}
     rows, _pixels = _frames(out, api)
     new = [row.get("hash") for row in rows]
     skipped = {i for i, row in enumerate(rows) if row.get("skipped")}      # a windowed run's undrawn inputs
-    changed = [i for i, (x, y) in enumerate(zip(old, new)) if i not in skipped and x != y]
+    indices = baseline.get("input_indices", list(range(len(old))))
+    old_by_input = dict(zip(indices, old))
+    changed = [row["input"] for i, row in enumerate(rows)
+               if i not in skipped and (row["input"] not in old_by_input or old_by_input[row["input"]] != new[i])]
     return {"compared": True, "frames": [len(old), len(new)], "judged": len(new) - len(skipped), "changed": changed,
-            "identical": not changed and len(old) == len(new) and len(new) > len(skipped)}
+            "identical": not changed and (window is not None or len(old) == len(new)) and len(new) > len(skipped)}
 
 
 def main(argv=None) -> int:
@@ -407,6 +464,13 @@ def main(argv=None) -> int:
     parser.add_argument("--switch-input", type=int, default=None,
                         help="the take's mode-switch input (the layer L report's switch_input): halves of rule (b)")
     parser.add_argument("--module-dir", default="release/native_module")
+    parser.add_argument("--scale", choices=("card", "1440p", "4k"), default=None,
+                        help="render the delivered card or an expanded product-size target (4k: 3840 x 2112); "
+                             "uses native_stream_cost's shared scaling, retaining delivered blur radii")
+    parser.add_argument("--readback-start-input", type=int, default=None,
+                        help="first hashed input; every preceding input is still rendered from input 0")
+    parser.add_argument("--readback-end-input", type=int, default=None,
+                        help="exclusive last hashed input; requires --readback-start-input")
     parser.add_argument("--windows", type=Path, default=None,
                         help="a coverage_windows.json: only its windows' inputs (with their warm-up) are drawn; the "
                              "delivered state is still followed through every input")
@@ -437,6 +501,7 @@ def main(argv=None) -> int:
     parser.add_argument("--frames-dir", help=argparse.SUPPRESS)
     parser.add_argument("--child-json", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    args.scale = args.scale or ("4k" if args.store else "card")
     if args.child:
         try:
             record = child(args)
@@ -448,6 +513,10 @@ def main(argv=None) -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     header, inputs, _records = read_deliveries(args.deliveries)
+    try:
+        readback_window(args, inputs)
+    except ValueError as exc:
+        parser.error(str(exc))
     mode = header["mode"]
     if mode not in MODES:
         parser.error(f"the player draws the generic modes {sorted(MODES)}, not {mode!r}")
@@ -475,6 +544,10 @@ def _run_child(args, out: Path, api: str, frames_dir: Path | None, *, tag: str =
     command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--deliveries",
                str(Path(args.deliveries).resolve()), "--module-dir", args.module_dir, "--out-dir", str(out),
                "--child-json", str(child_json), "--out", str(out)]
+    command += ["--scale", getattr(args, "scale", "card")]
+    if getattr(args, "readback_start_input", None) is not None:
+        command += ["--readback-start-input", str(args.readback_start_input),
+                    "--readback-end-input", str(args.readback_end_input)]
     if frames_dir is not None:
         command += ["--frames-dir", str(frames_dir)]
     if tag:
@@ -524,10 +597,21 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
 
     # A backend the mode is not judged on, or a stored floor run that cannot fail, is refused before it draws.
     rs.refuse_unjudged(mode, args.store, [args.key], args.apis, args.store_dir)
-    sampled = multisampled(mode, inputs)
     meta = json.loads(Path(args.meta).read_text(encoding="utf-8")) if args.meta else {}
+    window = readback_window(args, inputs)
+    render = {"scale": args.scale, "readback_window": list(window) if window else None}
+    if args.store == "capture" and not (args.reason or "").strip():
+        raise rs.Refused("capture needs an explicit --reason before drawing")
+    # A different target/window is a different oracle; never pay for drawing an incomparable run.
+    if args.store == "compare":
+        for api in args.apis:
+            file = rs.path(mode, "P", api, args.store_dir)
+            entry = rs.check(rs.load(file))["runs"].get(args.key) if file.is_file() else None
+            if entry is None or entry.get("render") != render:
+                raise rs.Refused(f"{file.name}: missing run or incompatible render scale/window; explicit capture needed")
+    sampled = multisampled(mode, inputs)
     report: dict = {"mode": mode, "deliveries": str(args.deliveries), "store": args.store, "key": args.key,
-                    "multisampled": sampled, "children": {}, "results": {}}
+                    "multisampled": sampled, "render": render, "children": {}, "results": {}}
     failed = False
     for api in args.apis:
         file = rs.path(mode, "P", api, args.store_dir)
@@ -546,26 +630,31 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
         if record.get("error"):
             failed = True
             print(f"[PLAYER] {api}: ERROR {record['error']}", flush=True)
-            continue
+            break
         hashes = [rs.short(h) for h in _hashes(out, api)]
         result: dict = {"frames": len(hashes), "drawn": record.get("drawn"), "seconds": record.get("seconds"),
                         "wall_s": record.get("wall_s"), "file": str(file)}
         if args.store == "capture":
-            entry = {**meta, "inputs": len(hashes), "hashes": "".join(hashes), "multisampled": sampled,
+            entry = {**meta, "render": render, "inputs": len(hashes), "hashes": "".join(hashes), "multisampled": sampled,
                      "wall_s": record.get("wall_s"),                   # one draw, the measured time plans go by
                      "module": rs.module_identity(record.get("runtime") or {}, ROOT / args.module_dir),
                      "variants": record.get("variants")}
-            if api == "opengl":
+            if api in APIS:
                 again = _run_child(args, out, api, None, tag="_repeat", hash_only=True)
-                report["children"]["opengl_repeat"] = again
+                report["children"][f"{api}_repeat"] = again
                 if again.get("error"):
                     failed = True
-                    print(f"[PLAYER] opengl repeat: ERROR {again['error']}", flush=True)
-                    continue
-                repeat = [rs.short(h) for h in _hashes(out, "opengl_repeat")]
+                    print(f"[PLAYER] {api} repeat: ERROR {again['error']}", flush=True)
+                    break
+                repeat = [rs.short(h) for h in _hashes(out, f"{api}_repeat")]
                 floor = sum(1 for a, b in zip(hashes, repeat) if a != b) + abs(len(hashes) - len(repeat))
                 result.update(floor_frames=floor, repeat_wall_s=again.get("wall_s"))
-                if sampled or floor:
+                if api == "vulkan" and floor:
+                    result.update({"pass": False, "error": "Vulkan capture is not deterministic; baseline not written"})
+                    report["results"][api] = result
+                    failed = True
+                    break
+                if api == "opengl" and (sampled or floor):
                     entry["repeat"] = "".join(repeat)
                     entry["floor_frames"] = floor
                 if floor and not sampled:
@@ -573,7 +662,7 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
             result["stored_bytes"] = rs.store_run(file, mode=mode, layer="P", api=api, key=args.key, entry=entry,
                                                   reason=args.reason)
             print(f"[PLAYER] {api}: stored {len(hashes)} frames as {args.key}"
-                  + (f" (OpenGL floor {result['floor_frames']} frames)" if "floor_frames" in result else "")
+                  + (f" ({api} repeat differences {result['floor_frames']} frames)" if "floor_frames" in result else "")
                   + f", {file.name} {result['stored_bytes']} bytes", flush=True)
         else:
             stopped = record.get("stopped_at")
@@ -590,15 +679,18 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
                 failed = failed or not result["pass"]
             print(f"[PLAYER] {api} against the store: {json.dumps(result)[:400]}", flush=True)
         report["results"][api] = result
+        if failed:
+            break
     (out / REPORT_NAME).write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     # The hashes are in the store or the report now: the per-frame index and progress files go.
-    for tag in [*args.apis, "opengl_repeat"]:
+    for tag in [*args.apis, *(f"{api}_repeat" for api in args.apis)]:
         (out / "work" / f"index_{tag}.json").unlink(missing_ok=True)
         (out / f"progress_{tag}.jsonl").unlink(missing_ok=True)
     return 1 if failed else 0
 
 
 def _play(args, out: Path, mode: str, inputs: list, frames_dir: Path, images_dir: Path) -> int:
+    window = readback_window(args, inputs)
     report: dict = {"mode": mode, "deliveries": str(args.deliveries), "children": {}, "hashes": {}}
     for api in args.apis:
         record = _run_child(args, out, api, frames_dir)
@@ -608,6 +700,7 @@ def _play(args, out: Path, mode: str, inputs: list, frames_dir: Path, images_dir
         if not record.get("error"):
             rows, _ = _frames(out, api)
             report["hashes"][api] = [row.get("hash") for row in rows]
+            report["input_indices"] = [row["input"] for row in rows]
     if all(api in report["hashes"] for api in APIS):
         windows = json.loads(Path(args.windows).read_text(encoding="utf-8")) if args.windows else None
         report["rule_b"] = rule_b(out, mode, args.switch_input, windows, inputs, frames_dir, images_dir)
@@ -617,7 +710,7 @@ def _play(args, out: Path, mode: str, inputs: list, frames_dir: Path, images_dir
               f"{len(rb['failed_frames'])} failing; {'PASS' if rb['pass'] else 'FAIL'}", flush=True)
     if args.against is not None:
         baseline = json.loads(Path(args.against).read_text(encoding="utf-8"))
-        report["against"] = {api: against(out, api, baseline) for api in report["hashes"]}
+        report["against"] = {api: against(out, api, baseline, window) for api in report["hashes"]}
         for api, entry in report["against"].items():
             print(f"[PLAYER] {api} against the baseline: {json.dumps(entry)[:300]}", flush=True)
     (out / REPORT_NAME).write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
