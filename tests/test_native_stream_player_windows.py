@@ -191,6 +191,7 @@ def test_target_mismatch_is_refused_before_any_render(tmp_path, monkeypatch):
 @pytest.mark.parametrize("render", [
     {"scale": "4k", "readback_window": None},
     {"scale": "4k", "readback_window": None, "presentation": None, "warm_policy": "old"},
+    {"scale": "4k", "readback_window": None, "presentation": None, "warm_policy": "diagnostic_warm_all_v1"},
 ])
 def test_old_render_policy_refused_before_child(tmp_path, monkeypatch, render):
     args = _args(tmp_path)
@@ -218,7 +219,8 @@ def test_capture_records_expanded_presentation_and_warm_policy(tmp_path, monkeyp
                              header={"mode": "oscilloscope", "presentation": descriptor}) == 0
     entry = rs.check(rs.load(rs.path("oscilloscope", "P", "vulkan", args.store_dir)))["runs"][args.key]
     assert entry["render"]["presentation"] == descriptor
-    assert entry["render"]["warm_policy"] == player.WARM_POLICY
+    from tools.visualizer_replay.native_stream_adapters import warm_policy
+    assert entry["render"]["warm_policy"] == warm_policy("oscilloscope")
 
 
 @pytest.mark.parametrize("failure", ["incomplete", "child_error"])

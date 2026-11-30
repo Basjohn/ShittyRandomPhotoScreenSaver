@@ -764,9 +764,11 @@ public:
     // record decides when it asks (ModeContent::record): never while a playing stream brings a new frame every record.
     void askWarmRecord();
     // Diagnostic only, GUI thread: finish queued pipelines in an existing record and permit that record to draw.
+    // ABI 57: newly consumed texture/field generations select their existing canonical in-frame preparation path;
+    // bytes and explicit inFrame flags stay unchanged. Previously submitted jobs retain their normal lifecycle.
     // Default off, owned by this source. Changing policy requests no frame, generation change or texture readback.
     void setDiagnosticWarmAll(bool enabled) { m_diagnosticWarmAll.storeRelease(enabled ? 1 : 0); }
-    // Render thread: consulted only after warmStep found queued work; state queries may read it too.
+    // Render thread: consulted only for queued warm work or a new resource generation; state queries may read it too.
     bool diagnosticWarmAll() const { return m_diagnosticWarmAll.loadAcquire() != 0; }
     static constexpr int kImageChangeRecords = 64;
 

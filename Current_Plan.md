@@ -183,9 +183,10 @@ runs. After 8.11, order by reward:
     Selected native adapter check (30 Nov): Spectrum passes a 32-input Vulkan replay (20 pre-roll, 12 hashes),
     but ES refuses at input 0: one host frame warms its pipeline and records zero native draws, with no content
     failure. Failure-only state confirms two pending texture jobs and zero resident textures with diagnostic pipeline
-    warm-all enabled. Preserve `native_core/fast_proof/20261130_resources56/{es_player,es_readiness}`. Implement a
-    separately identified, default-off diagnostic same-record resource preparation policy at the native owner,
-    then build the native module and repeat this selected gate before the other changed adapters. Do not add an extra
+    warm-all enabled. Preserve `native_core/fast_proof/20261130_resources56/{es_player,es_readiness}`. ABI 57's
+    default-off `diagnostic_warm_all_v2` candidate selects the existing in-frame preparation only at new texture/field
+    generations; root focused gate passes 94 checks and source audit finds no blocker. Build the native module and
+    repeat this selected gate before the other changed adapters. Do not add an extra
     material frame or bless this stream as P evidence; ordinary product upload scheduling and timing remain separate.
     Package the complete mode set behind reliable documented tooling. Reuse EB's verified 114.25 s L result;
     the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof

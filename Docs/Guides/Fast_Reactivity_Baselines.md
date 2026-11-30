@@ -930,7 +930,13 @@ The player and stream-cost tool share these adapters:
 | Waveform Ribbon | Generic scene with the production Waveform program/schema | Actual floor resources; no synthetic floor factory or extra texture-wait material frames. |
 | Spectrum | Dedicated `spectrum_check.Scene/Stream` and native Spectrum item | Its own `present_raw`/settings contract; no generic program alias or generic warm setter. |
 
-Generic playback uses `diagnostic_warm_all_v1`; Spectrum identifies its distinct policy as `spectrum_record_v1`.
+Generic playback uses `diagnostic_warm_all_v2` (ABI 57); Spectrum identifies its distinct policy as `spectrum_record_v1`.
+The generic policy completes queued pipelines and prepares new texture/field generations through the existing
+canonical in-frame path in the same material record. It preserves delivered bytes/upload flags and existing jobs,
+requests no additional frame or readback, and starts disabled for ordinary product sources. Its resource-policy
+checks occur only at new resource generations, never as an idle poll. This explicitly changes diagnostic upload
+scheduling; it does not establish product asynchronous-upload or timing parity. Older policy references refuse
+instead of being treated as interchangeable. The built native readiness/negative-control gate remains required.
 Every material input submitted by the player must produce exactly one native draw. Adapter availability alone does
 not prove expanded geometry, pixel determinism or a permanent baseline. Spectrum's cost report explicitly marks
 scene-pass units unavailable and measures the whole record; the generic modes retain their unit/whole comparison.

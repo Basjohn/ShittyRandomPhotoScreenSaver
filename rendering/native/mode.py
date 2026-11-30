@@ -1152,9 +1152,11 @@ class NativeMode:
     def diagnostic_warm_all(self, enabled: bool) -> None:
         """Set this mode's diagnostic preparation policy (default off; retained only for its source's lifetime).
 
-        Queued pipelines complete in the next existing record, which may draw immediately. This requests no frame,
-        target-texture readback or material advancement. Call before playback; disable explicitly to restore ordinary
-        warming. ``state()['diagnostic_warm_all']`` reports the selected policy.
+        ABI 57: queued pipelines complete and newly consumed texture/field generations use their canonical in-frame
+        preparation in the next existing record, which may draw immediately. Bytes and explicit upload flags remain
+        intact. This requests no frame, target-texture readback or material advancement; existing jobs keep their
+        lifecycle. Call before playback; disabling restores ordinary scheduling for later new resources and warm work.
+        ``state()['diagnostic_warm_all']`` reports the selected policy.
         """
         self._module.composite_mode_diagnostic_warm_all(self._handle(), bool(enabled))
 

@@ -118,7 +118,7 @@ def prepare(scene):
 
 
 def warm_policy(mode):
-    return "spectrum_record_v1" if mode == "spectrum" else "diagnostic_warm_all_v1"
+    return "spectrum_record_v1" if mode == "spectrum" else "diagnostic_warm_all_v2"
 
 
 def scene_key(card, variant, owner, programs):

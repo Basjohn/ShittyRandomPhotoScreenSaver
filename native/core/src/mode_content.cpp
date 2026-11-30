@@ -5684,7 +5684,9 @@ QString ModeContent::advanceTextures(QRhi *rhi, QRhiResourceUpdateBatch *updates
         }
         gpu->candidate = drawn.generation;
         *bytes += qint64(image->pixels.size());
-        if (service && !drawn.inFrame) {
+        // ABI 57: diagnostic preparation selects the same canonical in-frame upload at this new-image edge.
+        // The source bytes/recorded flag stay intact; no job, wait, extra record or resting-path policy load.
+        if (service && !drawn.inFrame && !m_source->diagnosticWarmAll()) {
             auto job = std::make_shared<UploadJob>(drawn.name, drawn.generation, image, m_source->notifier());
             if (service->submit(job)) {
                 gpu->job = job;
@@ -5849,7 +5851,8 @@ bool ModeContent::startField(const std::shared_ptr<JobService> &service, const M
             pixels = m_source->takeTextureImage(d->name);
     }
     std::shared_ptr<UploadJob> job;
-    if (service && !first.inFrame && (recipe->input.isEmpty() || pixels)) {
+    // Diagnostic preparation uses the existing in-frame recipe recorder for this new generation, not a job wait.
+    if (service && !first.inFrame && (recipe->input.isEmpty() || pixels) && !m_source->diagnosticWarmAll()) {
         job = std::make_shared<UploadJob>(recipe->outputs.first().texture, generation, pixels, recipe,
                                           m_source->notifier());
         if (service->submit(job)) {

@@ -359,4 +359,7 @@
 // record to draw without requesting target readbacks or extra frames. Ordinary product warming is unchanged.
 // 56 (explicit frame trace): default-off per-source admitted packet identity, latched only at a successful draw;
 // separate composite_trace_identity_enable/composite_trace_identity APIs leave product content health unchanged.
-#define SRPSS_NATIVE_CORE_ABI 56
+// 57 (diagnostic material preparation v2): the source-owned diagnostic_warm_all policy also selects canonical
+// in-frame preparation at new texture/field generations, permitting the same material record to draw without jobs,
+// waits, extra frames or readbacks. Default product resource scheduling and submitted jobs are unchanged.
+#define SRPSS_NATIVE_CORE_ABI 57

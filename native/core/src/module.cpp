@@ -3599,7 +3599,8 @@ PyMethodDef methods[] = {
       "(handle) -> JSON str: the stream, its schema and reader, the program, the settings, syncs, records and draws." },
     { "composite_mode_diagnostic_warm_all", composite_mode_diagnostic_warm_all, METH_VARARGS,
       "(handle, enabled) -> None: per-source diagnostic policy (default off). An existing record completes queued "
-      "pipelines and may draw immediately; requests no extra frame or target-texture readback. Reported as "
+      "pipelines and prepares new texture/field generations through their canonical in-frame paths, then may draw "
+      "immediately; requests no extra frame or target-texture readback. Reported as "
       "diagnostic_warm_all in mode state; ends with the source or an explicit disable." },
     { "composite_mode_retire", composite_mode_retire, METH_VARARGS,
       "(handle) -> None: the mode's stream stores Retiring at once (D1); unbind releases it. The owner's lost-texture "

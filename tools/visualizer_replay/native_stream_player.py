@@ -46,7 +46,6 @@ for path in (ROOT, HARNESS):
 from tools import artifact_paths, evidence_media  # noqa: E402
 
 APIS = ("opengl", "vulkan")
-WARM_POLICY = "diagnostic_warm_all_v1"
 #: mode id -> the generic mode harness module whose ``Scene``, ``Stream`` and ``program_item`` place its item.
 MODES = {"devcurve": "devcurve_check", "bubble": "bubble_check", "oscilloscope": "oscilloscope_check",
          "waveform_ribbon": "waveform_check", "extruded_bubble": "eb_stream_check",
