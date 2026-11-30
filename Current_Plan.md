@@ -242,6 +242,8 @@ runs. Order by reward:
   Pool (step 12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
   (rise AND fall onset lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs
   of before and after showing the difference. No fall smoothing that delays a fall.
+- [ ] Side defect (30 Nov, found by the 17 A/B agent, pre-existing): `tests/test_artifact_paths_contract.py` fails twice on
+  `tools/gpu_present_trace.py` (`--out` bypasses `artifact_paths`; `tempfile.mkdtemp` at line 128 never cleaned up).
 - [ ] Side defect (operator, 30 Nov, not urgent): Studio, Extruded Bubble: Drift applies only to big and small bubbles in
   the Studio, not to microbubbles. Root-cause (Studio adapter vs the simulation's microbubble path), compare live.
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
