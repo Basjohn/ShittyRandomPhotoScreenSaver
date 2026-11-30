@@ -168,6 +168,26 @@ runs. Order by reward:
   - [ ] Lever (c), the mode straight into Qt's pass: decided after step 6 merges, against `composite.h`'s reasons.
     Dimming folded into the background draw: rejected (1 LSB on Vulkan at 12 of 16 values).
   - [ ] Native core / Vulkan audit (agent ae00d0a4591115061, 30 Nov): `Docs/Future_Work/Native_Core_Vulkan_Audit.md`. Offscreen at the operator's profile, Extruded Bubble's native frame is at Python parity (Vulkan 4.5, native GL 4.2, Python GL 5.5 ms at 4K by own-process share); finding 1 revised 30 Nov: the operator's runs had ONE window (screen 0 skipped by show_on_monitors), and Vulkan's 78 % is one sample taken during a mode switch and clicks; in hidden D1 A/Bs, alternated per frame, the Vulkan window costs ~1.2-1.8 ms a frame more than OpenGL's on EB and ~0.7 ms on Spectrum (all modes), as GPU time outside the core's record (the render thread is not dearer; rules B/C ruled out), and visible adds ~1.2 ms (next: an ELEVATED `wpr -start GPU` split of a hidden Vulkan Spectrum take against OpenGL, then 4 steady idle samples per API); timestamps under contention read ~2x; 3a rejected by the lead's A/B (OpenGL +0.85 ms, Vulkan no gain) and reverted to ABI 53.
+- [x] 8.12 Bubble visual smoothing without lateness (operator, 30 Nov: "70ms lateness for zero judder though?";
+  4163e0c5d): the old hero smoother held small swells back (p90 onset lag 155-187 ms, about 11 % of rises never reached
+  their midpoint). `_apply_display_radius_smoothing` (a reversal deadband, then a speed-adaptive One Euro low-pass)
+  now serves both classes: p90 32-33 ms, under 1 % missed, visible flips 0.33-0.45 raw -> 0.11-0.13. New controls:
+  Small Bubble Visual Smoothing (default 0), Big/Small Bubble Border, Border Scaling. Before 8.11's Bubble capture.
+- [ ] 8.13 Extruded Bubble visual smoothing has the same trade (operator, 30 Nov; before 8.11's captures, since it
+  changes L): `extruded_bubble_smoothing` (one slider, both classes, so not hero-only) is a fixed asymmetric exponential
+  follower in `extruded_bubble_simulation.py` (attack tau 0.010 + 0.085 s, release 0.012 + 0.165 s, x 0.75-1.25 by
+  size). At the presets' 0.5 a swell reaches half way after about 27-45 ms and a fall takes twice as long; at 1.0,
+  49-82 ms. It buys calm only by delay. Fix: Bubble's filter (deadband + speed-adaptive low-pass) on the displayed
+  radius, measured first on the recorded takes (onset p50/p90, misses, visible flips) against the current follower,
+  presets re-checked by the operator, not retuned by us. Split into Big/Small sliders like Bubble only on the
+  operator's word (it is already shared).
+- [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
+  Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
+  (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is
+  about 10 ms on a standard card (two thirds of a step drawn each 90 Hz frame: almost no smoothing) and about 42 ms
+  fullscreen (half way after about 29 ms, 90 % after about 96 ms: lateness without a deadband). Same fix as 8.13 per
+  bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
+  rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
 - [ ] 8.11 Reactivity baselines, two tiers (operator, 30 Nov): `Docs/Guides/Fast_Reactivity_Baselines.md`. Tier 1 (Bubble, Extruded Bubble: three 60 s takes + 8 s clips, frozen Preset 2 / Preset 1 copies in `tools/baselines/reactivity/settings/`), Tier 2 (every other mode: nightsolong 60 s + three 6 s clips); native Vulkan only, warm clips, each take pinned by sha256. Tool changes in its section 11, then the captures; the stored sets are stale since the 30 Nov recording loss.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
