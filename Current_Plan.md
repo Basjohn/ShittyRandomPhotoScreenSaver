@@ -259,7 +259,8 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
   The orchestration handbook remains unchanged; this session's explicit roster overrides older assignments.
   Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into
-  main and document remaining work at 99% used. Check current allowance before each dispatch.
+  main and document remaining work at 95% used (latest operator instruction). Recording/replay wall time is separate
+  from model allowance; do not stop a useful capture merely because it takes time. Check allowance before each dispatch.
 - [ ] After 8.11, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
   E rankings: nvidia-smi shows no material cross-API window overhead; PDH under-reports OpenGL. Bubble is landed.
   Remaining: EB visible/hidden attribution and fused near-lens fade (8.4), switch GUI/resource gaps (step 6), then
