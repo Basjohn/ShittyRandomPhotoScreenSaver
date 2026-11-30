@@ -90,6 +90,7 @@ def run(args) -> dict:
 
     api = args.api
     header, inputs, records_path = nsp.read_deliveries(Path(args.deliveries))
+    nsp.delivery_presentation(header, args.scale)
     mode = header["mode"]
     report: dict = {"api": api, "mode": mode, "scale": args.scale, "deliveries": str(args.deliveries),
                     "start": args.start, "warm": args.warm, "samples": COST_SAMPLES}

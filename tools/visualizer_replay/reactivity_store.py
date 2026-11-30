@@ -82,6 +82,11 @@ CANONICAL: dict[int, dict[str, tuple[str, ...]]] = {
 CANONICAL_OVERRIDES: dict[str, dict[str, tuple[str, ...]]] = {}
 CANONICAL_SECONDS = 60.0
 
+#: Explicit P presentation definitions; never infer display geometry from the operator's current desktop.
+#: Oscilloscope's normalized record can be reused; its layout-dependent settings are projected through production
+#: owners (Fast_Reactivity_Baselines section 17 D). Other modes retain target-allocation diagnostics pending proof.
+P_PRESENTATIONS = {"oscilloscope": {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"}}
+
 FIXTURE_FOLDER = STORE / "settings"
 #: The frozen acceptance fixtures (section 8; never presets). A mode without one is fingerprinted on the code-defined
 #: ``owner_render_parity.VARIANTS["a"]`` (``CODE_VARIANT``). Oscilloscope: Cobalt Terminal, operator 30 Nov.

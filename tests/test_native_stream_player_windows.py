@@ -41,6 +41,50 @@ def test_window_readback_preserves_continuous_gpu_history_and_detects_a_cold_sta
     assert not np.array_equal(cold_frames, full[3:])
 
 
+@pytest.mark.parametrize("advance", [0, 1, 2])
+def test_verified_render_requires_one_native_draw_without_extra_frames(advance):
+    state = {"draws": 4, "renders": 0}
+    composite = SimpleNamespace(content_status=lambda: SimpleNamespace(draws=state["draws"]))
+    class Scene:
+        mode = SimpleNamespace(composite=composite)
+        def read(self, _card):
+            state["renders"] += 1
+            state["draws"] += advance
+            return b"pixels"
+    if advance == 1:
+        assert player.render_verified_input(Scene(), {}, None, 7, None) == b"pixels"
+    else:
+        with pytest.raises(RuntimeError, match="exactly once at input 7"):
+            player.render_verified_input(Scene(), {}, None, 7, None)
+    assert state["renders"] == 1
+
+
+def test_expanded_descriptor_rejects_rescaling_and_malformed_values():
+    descriptor = {"kind": "expanded", "method": "oscilloscope_owner_v1", "display_pixels": [3840, 2160],
+                  "dpr": 1.5, "style": "default"}
+    header = {"mode": "oscilloscope", "presentation": descriptor}
+    assert player.delivery_presentation(header, "card") == descriptor
+    with pytest.raises(ValueError, match="scale card"):
+        player.delivery_presentation(header, "4k")
+    with pytest.raises(ValueError, match="canonical"):
+        player.delivery_presentation({"mode": "oscilloscope", "presentation": {"display_pixels": [1, 2],
+                                     "dpr": 1.0, "style": "default"}}, "card")
+    with pytest.raises(ValueError, match="Oscilloscope"):
+        player.delivery_presentation({"mode": "bubble", "presentation": descriptor}, "card")
+
+
+def test_cost_rejects_double_scale_before_native_work(monkeypatch, tmp_path):
+    from tools.visualizer_replay import native_stream_cost
+
+    descriptor = {"kind": "expanded", "method": "oscilloscope_owner_v1", "display_pixels": [3840, 2160],
+                  "dpr": 1.5, "style": "default"}
+    monkeypatch.setattr(player, "read_deliveries", lambda _: (
+        {"mode": "oscilloscope", "presentation": descriptor}, [], tmp_path / "records.bin"))
+    args = SimpleNamespace(deliveries=tmp_path, api="vulkan", scale="4k")
+    with pytest.raises(ValueError, match="scale card"):
+        native_stream_cost.run(args)
+
+
 def test_readback_requires_the_complete_prefix_and_a_drawn_window():
     args = SimpleNamespace(readback_start_input=2, readback_end_input=4, windows=None)
     rows = [{"input": i, "drawn": True} for i in range(4)]
@@ -144,6 +188,39 @@ def test_target_mismatch_is_refused_before_any_render(tmp_path, monkeypatch):
     assert calls == []
 
 
+@pytest.mark.parametrize("render", [
+    {"scale": "4k", "readback_window": None},
+    {"scale": "4k", "readback_window": None, "presentation": None, "warm_policy": "old"},
+])
+def test_old_render_policy_refused_before_child(tmp_path, monkeypatch, render):
+    args = _args(tmp_path)
+    args.store = "compare"
+    file = rs.path("bubble", "P", "vulkan", args.store_dir)
+    file.parent.mkdir(parents=True)
+    file.write_bytes(b"fixture")
+    monkeypatch.setattr(rs, "refuse_unjudged", lambda *_: None)
+    monkeypatch.setattr(rs, "load", lambda _: {"runs": {args.key: {"render": render}}})
+    monkeypatch.setattr(rs, "check", lambda value: value)
+    monkeypatch.setattr(player, "_run_child", lambda *_a, **_k: pytest.fail("child started"))
+    with pytest.raises(rs.Refused, match="incompatible render"):
+        player.store_play(args, tmp_path, "bubble", [{"input": 0, "drawn": True}])
+
+
+def test_capture_records_expanded_presentation_and_warm_policy(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    out.mkdir()
+    args = _args(tmp_path)
+    args.scale = "card"
+    descriptor = {"kind": "expanded", "method": "oscilloscope_owner_v1", "display_pixels": [3840, 2160],
+                  "dpr": 1.5, "style": "default"}
+    _children(monkeypatch, out)
+    assert player.store_play(args, out, "oscilloscope", [{"input": 0, "drawn": True}],
+                             header={"mode": "oscilloscope", "presentation": descriptor}) == 0
+    entry = rs.check(rs.load(rs.path("oscilloscope", "P", "vulkan", args.store_dir)))["runs"][args.key]
+    assert entry["render"]["presentation"] == descriptor
+    assert entry["render"]["warm_policy"] == player.WARM_POLICY
+
+
 @pytest.mark.parametrize("failure", ["incomplete", "child_error"])
 def test_failed_repeat_retains_original_store_and_evidence(tmp_path, monkeypatch, failure):
     out = tmp_path / "out"
@@ -196,6 +273,31 @@ def test_window_against_a_full_take_uses_absolute_input_indices(tmp_path):
     assert result["changed"] == [4] and not result["identical"]
     baseline = {"hashes": {"vulkan": ["d", "e"]}, "input_indices": [3, 4]}
     assert player.against(tmp_path, "vulkan", baseline, (3, 5))["identical"]
+
+
+def test_store_compare_reports_absolute_difference_and_saved_image(tmp_path, monkeypatch):
+    args = _args(tmp_path)
+    args.readback_start_input, args.readback_end_input = 3, 4
+    inputs = [{"input": i, "drawn": True} for i in range(4)]
+    _children(monkeypatch, tmp_path)
+    work = tmp_path / 'work'
+
+    def run(_args, folder, api, _frames, **kwargs):
+        tag = api + kwargs.get('tag', '')
+        work.mkdir(exist_ok=True)
+        changed = _args.store == 'compare'
+        (work / f'index_{tag}.json').write_text(json.dumps([
+            {'input': 3, 'drawn': True, 'hash': ('12' if changed else '34') * 32}]), encoding='utf-8')
+        return {'drawn': 4, 'stopped_at': 0 if changed else None,
+                'first_difference_image': 'failing_frames/input3_vulkan.png' if changed else None}
+
+    monkeypatch.setattr(player, '_run_child', run)
+    assert player.store_play(args, tmp_path, 'bubble', inputs) == 0
+    args.store = 'compare'
+    assert player.store_play(args, tmp_path, 'bubble', inputs) == 1
+    result = json.loads((tmp_path / player.REPORT_NAME).read_text())['results']['vulkan']
+    assert result['first_difference_input'] == 3
+    assert result['first_difference_image'] == 'failing_frames/input3_vulkan.png'
 
 
 def test_window_against_rejects_a_matching_but_incomplete_tail(tmp_path):

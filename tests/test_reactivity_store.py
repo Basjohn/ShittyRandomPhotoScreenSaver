@@ -614,18 +614,21 @@ def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
     from tools import recording_corpus as corpus
     from tools.visualizer_replay import native_record_identity as identity
     import rendering.native as native
-    item = rs.select_material('bubble', recording='human_heavy1', layers=('P',))[0]
+    from tools.visualizer_replay import native_stream_player as player
+    mode = 'oscilloscope'
+    item = rs.select_material(mode, recording='nightsolong_acousticsoft1', layers=('P',))[0]
     key = rs.material_key(item)
-    fixture = identity.load_settings_fixture(rs.fixture('bubble'), 'bubble')
-    values = identity.acceptance_settings('bubble', item['run'], fixture)
+    fixture = identity.load_settings_fixture(rs.fixture(mode), mode)
+    values = identity.acceptance_settings(mode, item['run'], fixture)
     settings_sha = hashlib.sha256(json.dumps(identity._jsonable(values), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     manifest = corpus.load_manifest()
     provenance = {'manifest_sha256': 'manifest', 'recording_sha256': corpus.admitted(manifest)[item['recording']]['sha256'],
-                  'fixture': rs.fixture_identity('bubble'), 'settings_sha256': settings_sha, 'material': item}
-    rs.store_run(rs.path('bubble', 'P', 'vulkan', tmp_path), mode='bubble', layer='P', api='vulkan', key=key,
+                  'fixture': rs.fixture_identity(mode), 'settings_sha256': settings_sha, 'material': item}
+    rs.store_run(rs.path(mode, 'P', 'vulkan', tmp_path), mode=mode, layer='P', api='vulkan', key=key,
                  entry={'hashes': ''.join(_column(4, 'p')), 'module': {'abi': 53, 'sha256': 'old'},
                         'provenance': provenance, 'runtime_identity': {'old': True},
-                        'render': {'scale': '4k', 'readback_window': None}})
+                        'render': player.render_definition('card', None, {'mode': mode,
+                            'presentation': identity.normalize_delivery_presentation(mode, rs.P_PRESENTATIONS[mode])})})
     monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 53}))
     monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 53, 'sha256': 'new', 'commit': 'new'})
     calls = []
@@ -635,7 +638,7 @@ def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
     monkeypatch.setattr(identity, '_probe_runtime', lambda *a: calls.append('probe') or {'new': True})
     monkeypatch.setattr(identity, 'run', lambda *a, **kw: pytest.fail('L replay started'))
     with pytest.raises(rs.Refused, match='runtime identity'):
-        identity.baseline_runs('bubble', 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
+        identity.baseline_runs(mode, 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
                                store=tmp_path, layers=('P',), apis=('vulkan',), full=True)
     assert calls == ['corpus', 'probe']
     calls.clear()
@@ -644,7 +647,7 @@ def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
         raise corpus.CorpusError('changed recording')
     monkeypatch.setattr(corpus, 'require_verified', bad_corpus)
     with pytest.raises(rs.Refused, match='changed recording'):
-        identity.baseline_runs('bubble', 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
+        identity.baseline_runs(mode, 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
                                store=tmp_path, layers=('P',), apis=('vulkan',), full=True)
     assert calls == ['corpus']
 
@@ -655,8 +658,8 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
     import rendering.native as native
     from tools import recording_corpus as corpus
     from tools.visualizer_replay import native_record_identity as identity
-    item = rs.select_material('extruded_bubble', recording='human_heavy1', window='branch_sentinel',
-                              role='branch:detail_balanced', run=':scene3d_detail=Balanced', layers=('P',))[0]
+    mode = 'oscilloscope'
+    item = rs.select_material(mode, layers=('P',), recording='nightsolong_acousticsoft1')[0]
     runtime = {'backend': 'vulkan', 'device': {'test': 'selected'}, 'module_abi': 53, 'qt_runtime': 'qt'}
     monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 53}))
     monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 53, 'sha256': 'hash', 'commit': 'commit'})
@@ -669,6 +672,7 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
     observed = {}
     def replay(mode, **kwargs):
         observed['full_deliveries'] = kwargs['full_deliveries']
+        observed['presentation'] = kwargs['delivery_presentation']
         kwargs['deliveries'].mkdir(parents=True)
         halves = {name: {'expected': 1, 'compared': 1, 'both_undrawn': 0} for name in ('first', 'second', 'switch')}
         return {'digests': {'inputs': 1, 'columns': {}}, 'complete': True, 'switch_input': 1,
@@ -681,20 +685,32 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
         observed['command'] = command
         folder = Path(command[command.index('--store-dir') + 1])
         key = command[command.index('--key') + 1]
-        rs.store_run(rs.path('extruded_bubble', 'P', 'vulkan', folder), mode='extruded_bubble', layer='P',
+        rs.store_run(rs.path(mode, 'P', 'vulkan', folder), mode=mode, layer='P',
                      api='vulkan', key=key, entry={**meta, 'hashes': ''.join(_column(1, 'p'))})
         (output / 'native_stream_player.json').write_text(json.dumps({'results': {'vulkan': {'frames': 1}}, 'children': {}}), encoding='utf-8')
         return SimpleNamespace(returncode=0, stdout='', stderr='')
     monkeypatch.setattr(subprocess, 'run', player)
-    report = identity.baseline_runs('extruded_bubble', 'capture', [item], out=tmp_path / 'out', module_dir=tmp_path,
+    report = identity.baseline_runs(mode, 'capture', [item], out=tmp_path / 'out', module_dir=tmp_path,
              store=tmp_path / 'store', scratch=tmp_path / 'scratch', layers=('P',), apis=('vulkan',), reason='test', full=True)
     assert report['pass'] and observed['full_deliveries']
     assert observed['meta']['runtime_identity'] == runtime
-    assert observed['command'][observed['command'].index('--scale') + 1] == '4k'
-    assert int(observed['command'][observed['command'].index('--readback-start-input') + 1]) == item['start_input']
-    stored = rs.load(rs.path('extruded_bubble', 'P', 'vulkan', tmp_path / 'store'))['runs'][rs.material_key(item)]
+    assert observed['presentation'] == rs.P_PRESENTATIONS.get(mode)
+    assert observed['command'][observed['command'].index('--scale') + 1] == ('card' if observed['presentation'] else '4k')
+    if item['window'] is not None:
+        assert int(observed['command'][observed['command'].index('--readback-start-input') + 1]) == item['start_input']
+    stored = rs.load(rs.path(mode, 'P', 'vulkan', tmp_path / 'store'))['runs'][rs.material_key(item)]
     assert stored['runtime_identity'] == runtime
-    assert not (tmp_path / 'store' / '.extruded_bubble.publication-incomplete.json').exists()
+    assert not (tmp_path / 'store' / f'.{mode}.publication-incomplete.json').exists()
+
+
+def test_acceptance_p_refuses_target_allocation_only_modes_before_native_work(tmp_path, monkeypatch):
+    import rendering.native as native
+    from tools.visualizer_replay import native_record_identity as identity
+    item = rs.select_material('bubble', recording='human_heavy1', layers=('P',))[0]
+    monkeypatch.setattr(native, 'load', lambda *_: pytest.fail('native work started'))
+    with pytest.raises(rs.Refused, match='expanded presentation policy'):
+        identity.baseline_runs('bubble', 'capture', [item], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=tmp_path / 'store', layers=('P',), reason='test', full=True)
 
 
 def test_compare_refuses_if_reference_changes_during_replay(tmp_path, monkeypatch):

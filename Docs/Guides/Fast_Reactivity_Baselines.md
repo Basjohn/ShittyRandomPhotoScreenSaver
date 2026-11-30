@@ -520,12 +520,16 @@ GitHub native run 46485133562 built checkpoint `ec4f5b934`; five actual native e
 one-shot 37.79 s, prepared 17.70 s (53% less harness wall time). Bubble and EB repeat/drop controls also passed.
 Evidence: `native_core/fast_proof/20261130_prepared_packer/{oneshot54,after}.json`. Measure the corrected full-canonical
 cost before permanent capture; this bounded CPU result establishes neither product timing nor pixel fidelity.
+The subsequent ABI 55 full-canonical `human_heavy1` L run completes all 5,455 inputs in 166.16 s, zero route/core
+refusals (`20261130_prepared_packer/full_canonical55/cost.json`). This remains above section 16's <=1 min L target;
+continue removing proof-only overhead before permanent Tier 1 capture. Do not accept a larger permanent budget.
 
 Pixel replay also needs deterministic diagnostic preparation. ABI 55 adds a default-off, per-mode warm-all policy:
 queued pipelines finish in the input's existing record, which can then draw, without another material frame or target
 readback. The idle path does not read the flag. Ordinary warming retains its budget and cadence. The explicit
-warm-all stale-queue edge rebuilds once, then refuses another stale result. Native build/draw proof and player
-integration remain required before this candidate can certify P hashes.
+warm-all stale-queue edge rebuilds once, then refuses another stale result. GitHub run 46487816660 built ABI 55 from
+`fe845f102`; the bounded native draw/readback and player proof is recorded in 17 D. Full canonical acceptance remains
+a separate gate.
 
 ---
 
@@ -658,17 +662,36 @@ new expensive captures.
 ### D. P without needless full readback
 
 - [x] `native_stream_player`: allocate a 4K P target (`--scale 4k`, store default; 3840 x 2112).
-- [ ] Generate canonical deliveries at the expanded presentation before claiming product 4K parity. A large target
+- [x] Generate Oscilloscope deliveries at the expanded presentation before claiming product 4K geometry. A large target
   alone does not rescale layout-dependent settings/record values: the short Oscilloscope image occupies roughly 445 x 250
   pixels within its 3840 x 2112 target. `native_stream_cost` shares this rescale limitation. Existing target-scale
   equivalence/control evidence remains diagnostic, not proof of expanded product geometry. Oscilloscope points are
-  normalized; derive its field/layout settings through their canonical owner at the expanded card and compare
-  against production-owner output before choosing whether any record values also need rebuilding.
-- [ ] Make diagnostic startup preparation deterministic without changing material simulation or product cadence.
+  normalized. The candidate projects its field/layout settings and card through the production expansion and native
+  route owners, preserving the observed faded snapshot and rebasing the display-to-window offset. Independent CPU
+  checks cover nonzero origins, DPR and quarter turns without changing canonical L. The explicit P presentation
+  definition lives in `reactivity_store.P_PRESENTATIONS`: Oscilloscope uses a 3840 x 2160 display at DPR 1, default
+  style. Its delivery header records the normalized method/dimensions/style; the player uses `--scale card` and
+  refuses double scaling, as does the stream-cost consumer. Native 46-input proof now draws a 3812 x 2132 item from
+  that display definition; the graticule/beam span the expanded scene, rather than its former 445 x 250 corner.
+  The lead inspected input 45's native image. Canonical L digests are unchanged. Other modes without a verified
+  presentation policy refuse acceptance P before native work; their target-allocation playback remains diagnostic.
+- [x] Make diagnostic startup preparation deterministic without changing material simulation or product cadence.
   ABI 53's elapsed-time pipeline warm-up can withhold 1-2 initial material draws, with persistent pixel differences.
   In the 46-input Oscilloscope diagnostic, one initial native target-read request finishes all 7 units and draws
   input 0; two such children match. Resolve the preparation policy before permanent P, then verify warm-window
-  equivalence and a first-difference control under it.
+  equivalence and a first-difference control under it. ABI 55's scoped candidate is described in 14.4. The player
+  enables it for every fresh scene and requires exactly one actual native draw per submitted input, including
+  pre-roll. Stored render provenance carries `diagnostic_warm_all_v1` and the presentation descriptor; older policies
+  refuse before replay. Native ABI 55: two expanded 46-input children hash identically; the 12 hashes of inputs 34-45
+  exactly match continuous replay. Every material input produces one actual draw and one host frame, the warm queue
+  is empty after preparation, and target-read requests/pending readbacks remain zero. The setter changes only its
+  policy field; it starts off, and the ordinary-warming control still withholds its first draw. Evidence:
+  `native_core/fast_proof/20261130_warm55/{summary.json,expanded_verified_a,expanded_verified_b,ordinary,window}`.
+  Temporary window-store capture/compare also passes; the alpha-drop control stops at absolute input 34 and retains
+  that one PNG. The ordinary negative control deliberately bypasses the new draw guard; its instrumented counters,
+  rather than the unmodified player's row/policy labels, establish the withheld first draw.
+  Waveform's harness texture-wait frames must be removed from material playback or proved
+  harmless before its certification; the draw-count guard rejects an extra draw rather than hiding it.
 - [x] Support P readback windows: `--readback-start-input N --readback-end-input END` renders every input from 0,
   reads/hashes only [N, END), and refuses an incomplete prefix. Native Vulkan control: the 12 hashes of inputs
   100-111 exactly match a 112-frame continuous 4K run; a fake cold-state control differs.

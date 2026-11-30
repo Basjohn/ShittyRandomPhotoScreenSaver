@@ -564,7 +564,33 @@ def _route_class():
         def _window_metrics(self, presentation, mode_id="spectrum"):
             return self.metrics
 
+        def card(self, presentation, snapshot, geometry, metrics=None):
+            card = super().card(presentation, snapshot, geometry, metrics)
+            self.projection_context = (presentation, snapshot, metrics)
+            return card
+
+        def projected_card(self, presentation, snapshot, geometry, metrics):
+            # Avoid replacing the context captured from the production sync.
+            from rendering.quick.visualizer.native_route import content_host_origin
+
+            old_presentation = self.projection_context[0]
+            old_window_origin = super()._host_window_origin()
+            old_host_origin = content_host_origin(old_presentation)
+            new_host_origin = content_host_origin(presentation)
+            self._projection_origin = None if old_window_origin is None else tuple(
+                new_host_origin[i] + old_window_origin[i] - old_host_origin[i] for i in range(2))
+            try:
+                return super().card(presentation, snapshot, geometry, metrics)
+            finally:
+                del self._projection_origin
+
+        def _host_window_origin(self):
+            if hasattr(self, "_projection_origin"):
+                return self._projection_origin
+            return super()._host_window_origin()
+
         def bind(self, identity):
+            self.projection_context = None
             super().bind(identity)
             writer = self._writer
             publish = writer.publish
@@ -577,12 +603,14 @@ def _route_class():
             self.observer.bound(identity)
 
         def unbind(self):
+            self.projection_context = None
             was = self._identity
             super().unbind()
             if was is not None and self.observer is not None:
                 self.observer.bound(None)
 
         def drop(self):
+            self.projection_context = None
             super().drop()
             self.observer.dropped()
 
@@ -891,7 +919,7 @@ class DeliveryStream:
     ``offset`` in ``geometry.bin``). A window's first line holds every bank live then."""
 
     def __init__(self, folder: Path, mode: str, keep: tuple[int, int] | None = None,
-                 arena: dict | None = None) -> None:
+                 arena: dict | None = None, presentation: dict | None = None) -> None:
         """``keep``: only the inputs in ``[start, end)`` are written (a window run), the first with its whole state.
         ``arena``: the geometry arena's layout and writer namespace (format 2; ``write`` records each write)."""
         self.folder = Path(folder)
@@ -905,6 +933,8 @@ class DeliveryStream:
         self._last: dict = {}
         self._keep = keep
         header: dict = {"mode": mode, "format": 1 if arena is None else 2, "keep": keep}
+        if presentation is not None:
+            header["presentation"] = dict(presentation)
         if arena is not None:
             header["arena"] = dict(arena)
         self._lines.write(json.dumps(header) + "\n")
@@ -989,6 +1019,7 @@ class IdentityMirror:
         self.refused_by_core = 0
         #: ``DeliveryStream``: what reached the native core per input, kept for a native-only replay (step 4b).
         self.deliveries: DeliveryStream | None = None
+        self.delivery_presentation: dict | None = None
 
     # ---------------------------------------------------------------------------------- the route's edges
     def bound(self, identity) -> None:
@@ -1052,7 +1083,8 @@ class IdentityMirror:
         skip_blocks = not selected and self.deliveries is None and not self.controls
         native = self._native(pack_blocks=False) if skip_blocks else self._native()
         if self.deliveries is not None:
-            self.deliveries.add(index, native)
+            delivered = self._expanded_delivery(native) if self.delivery_presentation is not None else native
+            self.deliveries.add(index, delivered)
         if selected:
             self.selected_drawn += int(bool(native['drawn']))
             self.digests.add(native)
@@ -1075,6 +1107,33 @@ class IdentityMirror:
                             "elapsed_s": round(time.perf_counter() - self.started, 1)})
             self.write_report({"partial": True})
         return {"input": index, "identical": True}
+
+    def _expanded_delivery(self, native: dict) -> dict:
+        """Project Oscilloscope P from the observed sync; never mutate its canonical L values."""
+        if not native["drawn"]:
+            return native
+        from dataclasses import replace
+        from rendering.native.composite import composite_geometry, window_pixel_ratio
+        from widgets.spotify_visualizer.presentation_geometry import resolve_expanded_visualizer_presentation
+
+        context = getattr(self.route, "projection_context", None)
+        if context is None:
+            raise ValueError("expanded delivery requires a production route sync context")
+        committed, drawn, _metrics = context
+        spec = self.delivery_presentation
+        width, height = spec["display_pixels"]
+        dpr = spec["dpr"]
+        logical_size = (width / dpr, height / dpr)
+        options = {"display_size": logical_size, "dpr": dpr, "display_style": spec["style"]}
+        committed = resolve_expanded_visualizer_presentation(committed, **options)
+        expanded = replace(drawn, presentation=resolve_expanded_visualizer_presentation(drawn.presentation, **options))
+        metrics = (logical_size, (width, height))
+        geometry = composite_geometry(committed, quad_aligned=True,
+                                      pixel_ratio=window_pixel_ratio(*metrics))
+        full = self.route.projected_card(committed, expanded, geometry, metrics)
+        card = self.route._content.shown_card(full, expanded)
+        settings = self.route.settings(expanded, full)
+        return dict(native, card=card, settings=settings, sizes={})
 
     def _native(self, *, pack_blocks: bool = True) -> dict:
         route = self.route
@@ -1196,12 +1255,37 @@ def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict |
     return settings
 
 
+def normalize_delivery_presentation(mode: str, value: dict) -> dict:
+    """Validate and canonicalize an opt-in expanded Oscilloscope delivery descriptor."""
+    if mode != "oscilloscope":
+        raise ValueError("expanded delivery requires Oscilloscope")
+    if not isinstance(value, dict) or set(value) not in (
+            {"display_pixels", "dpr", "style"}, {"kind", "method", "display_pixels", "dpr", "style"}):
+        raise ValueError("expanded delivery requires display_pixels, dpr and style")
+    if "kind" in value and (value["kind"] != "expanded" or value["method"] != "oscilloscope_owner_v1"):
+        raise ValueError("unknown expanded delivery method")
+    pixels = value["display_pixels"]
+    if isinstance(value["dpr"], bool) or not isinstance(value["dpr"], (float, int)):
+        raise ValueError("expanded delivery requires a finite positive dpr")
+    dpr = float(value["dpr"])
+    if (not isinstance(pixels, (list, tuple)) or len(pixels) != 2 or
+            any(isinstance(v, bool) or not isinstance(v, int) or v <= 0 for v in pixels) or
+            not math.isfinite(dpr) or dpr <= 0):
+        raise ValueError("expanded delivery requires positive integer display pixels and finite positive dpr")
+    from core.settings.fullscreen_overlays import DISPLAY_STYLES
+    if value["style"] not in DISPLAY_STYLES:
+        raise ValueError("unknown expanded delivery style")
+    return {"kind": "expanded", "display_pixels": list(pixels), "dpr": dpr,
+            "style": value["style"], "method": "oscilloscope_owner_v1"}
+
+
 def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, variant: str = "a",
         out: Path | None = None, module_dir: Path | None = None,
         controls: tuple[tuple[str, int], ...] = (), deliveries: Path | None = None,
         window: tuple[int, int] | None = None, restart: bool = False, run_key: str | None = None,
         placement: str = "display", expect: dict | None = None, settings_file: Path | None = None,
-        acceptance: bool = False, full_deliveries: bool = False) -> dict:
+        acceptance: bool = False, full_deliveries: bool = False,
+        delivery_presentation: dict | None = None) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only): each input's native digests (``NativeDigests``, the stored baselines' layer L) in the report's
     ``digests``, judged against a stored run by ``reactivity_store.compare_l`` (``baseline_runs``). ``module_dir``: the
@@ -1222,6 +1306,10 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
 
     if mode not in MODES:
         raise ValueError(f"layer L declares {sorted(MODES)}, not {mode!r}")
+    if delivery_presentation is not None:
+        if mode != "oscilloscope" or deliveries is None or controls:
+            raise ValueError("expanded delivery requires Oscilloscope, deliveries, and no controls")
+        delivery_presentation = normalize_delivery_presentation(mode, delivery_presentation)
     fixture_settings = load_settings_fixture(settings_file, mode) if settings_file is not None else None
     core = None
     if module_dir is not None:
@@ -1270,6 +1358,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     if keep is not None and not (0 <= keep[0] < keep[1]):
         raise ValueError(f"invalid input window {keep!r}")
     mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls, window=keep)
+    mirror.delivery_presentation = delivery_presentation
     mirror.expect = expect
     stopped = None
     mirror.meta = {"mode": mode, "variant": variant, "clip": clip.name, "seconds": seconds,
@@ -1291,7 +1380,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
             if deliveries is not None:
                 layout = None if arena is None else {"families": list(arena._names), "bank_bytes": arena._bank_bytes,
                                                      "namespace": arena.namespace}
-                mirror.deliveries = DeliveryStream(Path(deliveries), mode, keep=None if full_deliveries else keep, arena=layout)
+                mirror.deliveries = DeliveryStream(Path(deliveries), mode, keep=None if full_deliveries else keep,
+                                                   arena=layout, presentation=delivery_presentation)
             if arena is not None:
                 mirror.digests.arena = True
                 _record_writes(arena, *[s for s in (mirror.deliveries, mirror.digests) if s is not None])
@@ -1470,11 +1560,17 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     import subprocess
 
     from tools.visualizer_replay import reactivity_store as rs
+    from tools.visualizer_replay import native_stream_player as pixel_player
     from tools import recording_corpus as corpus
 
     # Each mode's judged backends are declared by reactivity_store.P_APIS.
     apis = tuple(apis) if apis else rs.P_APIS.get(mode, ())
     runs = tuple(runs)
+    presentation = rs.P_PRESENTATIONS.get(mode)
+    p_header = {"mode": mode}
+    if presentation is not None:
+        p_header["presentation"] = normalize_delivery_presentation(mode, presentation)
+    p_scale = "card" if presentation is not None else "4k"
     if not runs or any(not isinstance(item, dict) for item in runs):
         if 'P' in layers:
             rs.refuse_unjudged(mode, action, (), apis, store)
@@ -1486,6 +1582,9 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     for item in runs:
         rs.select_material(mode, recording=item['recording'], window=item['window'], role=item['role'],
                            run=item['run'], layers=layers, manifest=manifest)
+    if 'P' in layers and any('P' in item['layers'] for item in runs) and presentation is None:
+        raise rs.Refused(f'{mode}: acceptance P needs a verified expanded presentation policy; '
+                         'target-allocation playback is diagnostic only')
     fixture = rs.fixture(mode)
     if fixture is not None:
         load_settings_fixture(fixture, mode)
@@ -1531,7 +1630,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                         raise rs.NoJudge(f'{file}: stored floor cannot judge {key}')
                     if layer == 'P':
                         window = None if item['window'] is None else [item['start_input'], item['start_input'] + item['length']]
-                        if old.get('render') != {'scale': '4k', 'readback_window': window}:
+                        if old.get('render') != pixel_player.render_definition(p_scale, window, p_header):
                             raise rs.Refused(f'{file}: incompatible render scale/window for {key}')
                         prior_p_runtime.append((file, key, old.get('runtime_identity')))
     timed = []
@@ -1577,7 +1676,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
         t0 = time.perf_counter()
         result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
                      deliveries=folder if wants_p else None, run_key=run_key, expect=expect, window=window,
-                     settings_file=fixture, acceptance=True, full_deliveries=wants_p)
+                     settings_file=fixture, acceptance=True, full_deliveries=wants_p,
+                     delivery_presentation=presentation if wants_p else None)
         digests = result["digests"]
         stopped = result.get("stopped_at")
         entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
@@ -1635,7 +1735,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
                        "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
                        "--key", key, "--module-dir", str(module_dir), "--meta", str(meta)]
-            command += ["--scale", "4k"]
+            command += ["--scale", p_scale]
             if window is not None:
                 command += ["--readback-start-input", str(window[0]), "--readback-end-input", str(window[1])]
             if store is not None:

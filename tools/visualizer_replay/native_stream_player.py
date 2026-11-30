@@ -45,6 +45,7 @@ for path in (ROOT, HARNESS):
 from tools import artifact_paths, evidence_media  # noqa: E402
 
 APIS = ("opengl", "vulkan")
+WARM_POLICY = "diagnostic_warm_all_v1"
 #: mode id -> the generic mode harness module whose ``Scene``, ``Stream`` and ``program_item`` place its item.
 MODES = {"devcurve": "devcurve_check", "bubble": "bubble_check", "oscilloscope": "oscilloscope_check",
          "waveform_ribbon": "waveform_check", "extruded_bubble": "eb_stream_check"}
@@ -116,6 +117,27 @@ def read_deliveries(folder: Path):
     return json.loads(lines[0]), [json.loads(line) for line in lines[1:]], Path(folder) / "records.bin"
 
 
+def delivery_presentation(header: dict, scale: str) -> dict | None:
+    """Reject malformed or twice-scaled expanded material before creating a native host."""
+    if "presentation" not in header:
+        return None
+    from tools.visualizer_replay.native_record_identity import normalize_delivery_presentation
+
+    value = header["presentation"]
+    normalized = normalize_delivery_presentation(header.get("mode"), value)
+    if value != normalized:
+        raise ValueError("expanded delivery descriptor is not canonical")
+    if scale != "card":
+        raise ValueError("expanded deliveries require --scale card; rescaling them is invalid")
+    return normalized
+
+
+def render_definition(scale: str, window: tuple[int, int] | None, header: dict) -> dict:
+    """The stored P render identity, shared by preflight and the player."""
+    return {"scale": scale, "readback_window": list(window) if window else None,
+            "presentation": delivery_presentation(header, scale), "warm_policy": WARM_POLICY}
+
+
 def readback_window(args, inputs: list) -> tuple[int, int] | None:
     """Validate a warm, contiguous delivery prefix before any GPU work. End is exclusive."""
     start = getattr(args, "readback_start_input", None)
@@ -139,6 +161,18 @@ def render_input(scene, card: dict, host, index: int, window: tuple[int, int] | 
         host.frames(1)
         return None
     return scene.read(card)  # HiddenHost.read renders one frame itself; never render twice for a hash.
+
+
+def render_verified_input(scene, card: dict, host, index: int, window: tuple[int, int] | None):
+    """One existing render must record exactly one native draw, including warm pre-roll."""
+    before = scene.mode.composite.content_status()
+    if before is None:
+        raise RuntimeError(f"native content status unavailable before input {index}")
+    pixels = render_input(scene, card, host, index, window)
+    after = scene.mode.composite.content_status()
+    if after is None or after.draws != before.draws + 1:
+        raise RuntimeError(f"native draw was not recorded exactly once at input {index}: {before} -> {after}")
+    return pixels
 
 
 def runtime_identity(core, host) -> dict:
@@ -184,7 +218,10 @@ def _child(args, cleanup) -> dict:
         header, inputs, records_path = {}, [], None
     window = readback_window(args, inputs)
     mode = header.get("mode")
+    presentation = None if probe else delivery_presentation(header, getattr(args, "scale", "card"))
     record: dict = {"api": api, "mode": mode, "inputs": len(inputs)}
+    if not probe:
+        record.update(presentation=presentation, warm_policy=WARM_POLICY)
     if api == "opengl":
         from rendering.quick.bootstrap import configure_quick_graphics
 
@@ -336,6 +373,8 @@ def _child(args, cleanup) -> dict:
                 entry = {"card": shown, "shown": shown, "settings": rescale_settings(settings, card, shown),
                          "sizes": shown_sizes, "variant": variant}
                 placed = scene.place(entry, dpr, stream)
+                if fresh:
+                    scene.mode.diagnostic_warm_all(True)  # place installs the generic mode; before the first record
                 if fresh and arena is not None:
                     scene.mode.geometry_arena(arena.name)  # after the bind, as the route's DriftStream tells it
                 published = current
@@ -343,7 +382,7 @@ def _child(args, cleanup) -> dict:
                     published = module.control_record(current)        # the mode's own record control
                 stream.publish(published, float(line["input"]))
                 scene.mode.update()
-                pixels = render_input(scene, placed, host, line["input"], window)
+                pixels = render_verified_input(scene, placed, host, line["input"], window)
                 row["drawn"] = True
                 if pixels is not None:
                     raw = pixels.tobytes()
@@ -523,8 +562,8 @@ def main(argv=None) -> int:
                         help="the take's mode-switch input (the layer L report's switch_input): halves of rule (b)")
     parser.add_argument("--module-dir", default="release/native_module")
     parser.add_argument("--scale", choices=("card", "1440p", "4k"), default=None,
-                        help="render the delivered card or an expanded product-size target (4k: 3840 x 2112); "
-                             "uses native_stream_cost's shared scaling, retaining delivered blur radii")
+                        help="use the delivered card or resize target allocation (4k: 3840 x 2112); "
+                             "settings remain delivered except the supported content-rect adjustment")
     parser.add_argument("--readback-start-input", type=int, default=None,
                         help="first hashed input; every preceding input is still rendered from input 0")
     parser.add_argument("--readback-end-input", type=int, default=None,
@@ -582,6 +621,7 @@ def main(argv=None) -> int:
     header, inputs, _records = read_deliveries(args.deliveries)
     try:
         readback_window(args, inputs)
+        delivery_presentation(header, args.scale)
     except ValueError as exc:
         parser.error(str(exc))
     mode = header["mode"]
@@ -593,7 +633,7 @@ def main(argv=None) -> int:
         from tools.visualizer_replay import reactivity_store
 
         try:
-            return store_play(args, out, mode, inputs)
+            return store_play(args, out, mode, inputs, header=header)
         except reactivity_store.Refused as refused:
             print(f"[PLAYER] refused: {refused}", flush=True)
             return 2
@@ -683,7 +723,7 @@ def multisampled(mode: str, inputs: list) -> bool:
     return judge is not None and any(judge(line["variant"]) for line in inputs if "variant" in line)
 
 
-def store_play(args, out: Path, mode: str, inputs: list) -> int:
+def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None = None) -> int:
     """``--store``: the take drawn per API, hashes only (no frame kept, no rule (b)); ``capture`` puts them into the
     store (OpenGL drawn twice: a multisampled run keeps the second as its noise floor; a single-sampled run whose two
     runs differ is kept the same way and reported), ``compare`` judges them (``reactivity_store.compare_p``)."""
@@ -693,7 +733,7 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
     rs.refuse_unjudged(mode, args.store, [args.key], args.apis, args.store_dir)
     meta = json.loads(Path(args.meta).read_text(encoding="utf-8")) if args.meta else {}
     window = readback_window(args, inputs)
-    render = {"scale": args.scale, "readback_window": list(window) if window else None}
+    render = render_definition(args.scale, window, header or {"mode": mode})
     if args.store == "capture" and not (args.reason or "").strip():
         raise rs.Refused("capture needs an explicit --reason before drawing")
     # A different target/window is a different oracle; never pay for drawing an incomparable run.
@@ -803,6 +843,9 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
                     # Judged over the frames it drew: the first differing one and the count up to it.
                     against = {"hashes": stored["hashes"][:2 * rs.DIGEST_BYTES * len(hashes)]}
                 result.update(rs.compare_p(against, hashes), stored_module=stored.get("module"), stopped_at=stopped)
+                if stopped is not None:
+                    result.update(first_difference_input=rows[-1]["input"],
+                                  first_difference_image=record.get("first_difference_image"))
                 result["pass"] = result["pass"] and stopped is None
                 failed = failed or not result["pass"]
             print(f"[PLAYER] {api} against the store: {json.dumps(result)[:400]}", flush=True)

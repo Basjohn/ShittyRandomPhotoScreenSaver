@@ -167,31 +167,23 @@ runs. After 8.11, order by reward:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [~] **C/E candidate:** reduce the full-canonical EB packer cost before permanent capture. The profile attributes
+  - [~] **C/E remaining cost:** reduce the full-canonical EB proof cost toward the <=1 min target before permanent
+    capture. Prepared packing reduces the actual 5,455-input/60 s human-heavy run to 166.16 s (ABI 55), still above
+    that budget. Fast guide 14.4 owns the receipts. The earlier profile attributes
     19.36 s self time / 546 calls to `mode_blocks` in a 6 s replay; do not tune simulation/cadence to compensate.
     Warm L windows already skip unused stateless packing: same 150 inputs 11.02 -> 4.74 s with every judged digest
     identical. Source/evidence: `.artifacts/handover/reactivity_windows/JOURNAL.md` and `eb_pack_ab.txt`.
     Reuse evidence; CPU smoke at most 3 min, serialize GPU work. Over 10 min needs --full; over 15 min per mode or
     30 min multi-mode needs an explicit milestone decision. The fixed-window/fixture/provenance L foundation is
     landed; the fast guide owns its contract and controls. No permanent replacement set has been captured.
-    Prepared packer is built and verified (fast guide 14.4). Next measure one full-canonical L replay with that
-    correction before permanent capture; the identical 546-input check establishes a bounded cost improvement,
-    not the full-take cost or timing acceptance.
-  - [ ] **D acceptance:** finish the deterministic startup policy and expanded-geometry correction below, then run
-    one bounded integrated temporary-store L/P capture/compare before another canonical full take. Selected-device
-    runtime preflight, complete-set publication and rejected-capture evidence are landed (fast guide D).
-    The canonical Oscilloscope attempt correctly refused 5,454/5,455 repeat differences in 620 s and published nothing
-    (`native_core/fast_proof/20261130_integrated_lp_capture2`). Short prefixes show different initial actual-draw
-    counts under ABI 53's elapsed-time pipeline warm-up: ordinary children draw after 1-2 warm records; one initial
-    target-read request finishes all 7 units and draws immediately, with matching repeated 46-input hashes. The cause
-    of persistent later differences is not yet isolated. Make preparation deterministic without advancing material
-    twice; prove full/warm-window equality and failure controls. Do not retune product startup or cadence.
-    Candidate correction: a per-native-mode, explicitly diagnostic warm-all policy, default off, finishes queued
-    pipelines in the current input's normal draw. Reuse the existing warm owner without target-texture readbacks,
-    extra frames, clocks or product requests. Query the flag only while warm work runs; preserve ordinary warm-up.
-    Scoped native/Python API is source-audited with 47 focused checks passing (ABI 55 candidate). Build on GitHub,
-    prove same-record actual drawing with zero target-read requests and unchanged ordinary warming, then integrate
-    the player and require actual native draw completion before hashing. No native acceptance yet.
+    Prepared packing is built and verified. Next use the existing post-fix profile to remove remaining proof-only
+    duplicate serialization/packing work; preserve every judged digest and owner tick. No inflated budget acceptance.
+  - [ ] **D acceptance:** the bounded expanded Oscilloscope proof passes (fast guide D): 46 repeated inputs,
+    identical 12-frame warm window, unchanged canonical L, exactly one native draw/frame and zero target-read
+    requests. ABI 55 GitHub run 46487816660 built checkpoint `fe845f102`. Next complete a temporary canonical
+    L/P capture/compare under this policy before admitting permanent references. Selected-device preflight,
+    complete-set publication and failed-capture evidence are landed. Preserve the earlier rejected canonical run's
+    evidence; its later pixel-drift mechanism was not independently isolated. Do not retune product startup/cadence.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
     Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Transport/replay each mode's actual
     resource state too: L's recording core currently counts mesh/texture calls without retaining their bytes; a
@@ -200,15 +192,15 @@ runs. After 8.11, order by reward:
     undrawn pre-roll and scene recreation. Neon terrain/marks and ES/Sphere's held wallpaper pixels must follow the
     actual route updates; settings or placeholder assets cannot reconstruct them. Spectrum needs its distinct native
     `spectrum_check.Scene/Stream` adapter, rather than a generic program alias.
-    Also correct scale provenance before canonical P: the 3840x2112 diagnostic Oscilloscope image still confines its
-    authored scene to roughly 445x250 pixels. Rescaling the card/targets alone does not regenerate layout-dependent
-    settings/record values. Oscilloscope points are normalized; its field/layout settings remain small. Generate
-    canonical deliveries at the actual expanded presentation, then prove geometry/placement;
-    the shared stream-cost rescale has the same limitation. No 4K product-parity claim is accepted here.
+    Extend verified expanded presentation to the remaining modes. Oscilloscope now uses production owners and
+    explicit presentation/warm policy provenance; acceptance P refuses modes without that policy before native work.
+    Target-allocation diagnostics remain available; the shared stream-cost consumer rejects double scaling too.
     Warm P readback and 4K target allocation are landed:
     Vulkan 12-frame window equals its continuous 112-frame reference; moved-record control stops at input 100 and
     retains only that frame. Evidence `native_core/fast_proof/20261130_player_window_equivalence` and
     `20261130_warm_player_control`. GPU-side tile hashing stays later work; retain full-frame coverage until proved.
+    Waveform's harness may issue extra texture-wait frames; the new exact-draw guard refuses them. Resolve its
+    resource readiness at the canonical owner without advancing a material input twice before certifying that mode.
   - [ ] **F/G:** scoped response diagnostics on failure, focused negative controls, and current help/reference routing.
     Select pending regime windows once from actual consumed response lanes; enumerate uncovered render branches.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
@@ -266,8 +258,8 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   the unchanged HEAD renderer reproduces it. Repair that source-scanner contract separately from the native warm
   policy; do not change renderer behavior to satisfy the scan.
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Next: build/verify ABI 55's diagnostic warm policy, integrate expanded Oscilloscope presentation, then complete
-  a bounded temporary L/P capture/compare. Measure C/E's corrected full-canonical cost before permanent capture.
+  Next: complete Oscilloscope's temporary canonical L/P capture/compare after the bounded ABI 55 checks; continue
+  C/E's remaining proof-cost reduction and T's trace identity at their existing owners.
   Terra 6.1 Medium implementation and Terra 6.1 High audits have returned; the lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
