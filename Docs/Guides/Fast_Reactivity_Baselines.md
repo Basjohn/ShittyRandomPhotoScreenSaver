@@ -523,6 +523,16 @@ cost before permanent capture; this bounded CPU result establishes neither produ
 The subsequent ABI 55 full-canonical `human_heavy1` L run completes all 5,455 inputs in 166.16 s, zero route/core
 refusals (`20261130_prepared_packer/full_canonical55/cost.json`). This remains above section 16's <=1 min L target;
 continue removing proof-only overhead before permanent Tier 1 capture. Do not accept a larger permanent budget.
+The next bounded correction serializes the current generic input's settings/card once for both the native packer and L
+digest, without retaining mutable values across inputs. Preserve the generic reference decoder's schema-header
+check, then unpack only the record fields used by pass draw predicates through the existing layout owner. The
+diagnostic native packer checks byte size; it does not provide the stream reader's full range admission. Generic
+reference decoders otherwise unpack fields, so their unused arrays need no second Python allocation.
+Require identical blocks, refusals, dynamic predicates and every selected L column before accepting this tool change.
+The final header-preserving candidate matches all columns of the same 546 EB inputs (14.17 s; measured alongside
+the separate P comparison, so not an isolated full-cost result). Focused predicate/layout/serialization tests include
+same-size corrupt schema/declared-length header refusals. Evidence:
+`20261130_prepared_packer/serialized_predicates_checked55.json`. Remeasure the full canonical cost in isolation.
 
 Pixel replay also needs deterministic diagnostic preparation. ABI 55 adds a default-off, per-mode warm-all policy:
 queued pipelines finish in the input's existing record, which can then draw, without another material frame or target

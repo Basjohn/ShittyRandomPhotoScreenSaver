@@ -9,6 +9,11 @@ import weakref
 import pytest
 
 from tools.visualizer_replay import native_record_identity as identity
+from core.visualizer_engine.native_schema import NativeLayout
+
+_FIELDS = ('on', 'groups', 'used', 'vertex_count', 'instance_count')
+_LAYOUT = NativeLayout.build(tuple((name, 'u32', 1) for name in _FIELDS))
+_SCHEMA_ID = 1
 
 
 class _Capsule:
@@ -46,7 +51,7 @@ def consumer(monkeypatch):
     from rendering.quick.visualizer import native_route
 
     mode_id = "prepared_consumer_test"
-    schema = SimpleNamespace(decode=lambda record: json.loads(record))
+    schema = SimpleNamespace(layout=_LAYOUT, schema_id=_SCHEMA_ID)
     monkeypatch.setattr(native_schema, "schema_for_mode", lambda value: schema)
     monkeypatch.setattr(mode, "schema_table_entry", lambda value: {"test_schema": "prepared"})
     monkeypatch.setattr(mode, "_card", lambda value: json.dumps(value, sort_keys=True))
@@ -74,8 +79,8 @@ def consumer(monkeypatch):
 
 
 def _input(**changed):
-    return json.dumps({"on": 1, "groups": 2, "used": 4, "vertex_count": 6, "instance_count": 3,
-                       **changed}).encode()
+    return _LAYOUT.pack(_SCHEMA_ID, {"on": 1, "groups": 2, "used": 4, "vertex_count": 6, "instance_count": 3,
+                                     **changed})
 
 
 def _call(packer, *, record=None, settings=None, card=None, sizes=None, variant=(1,)):
@@ -155,3 +160,50 @@ def test_missing_prepared_api_refuses_with_rebuild_instruction(consumer, missing
     with pytest.raises(RuntimeError, match="Build/deploy the matching native module"):
         _call(packer)
     assert module.preparations == module.packs == []
+
+
+def test_layout_selection_reads_exact_values_and_refuses_unknown_or_truncated_fields():
+    import math
+    import struct
+    from core.visualizer_engine.native_schema import NativeLayout
+
+    layout = NativeLayout.build((('count', 'u32', 1), ('phase', 'f64', 1), ('points', 'f32', 4096)))
+    record = layout.pack(1, {'count': 7, 'phase': -0.0, 'points': [float(i) for i in range(4096)]})
+    selected = layout.unpack(record, names=('count', 'phase'))
+    assert selected == {key: value for key, value in layout.unpack(record).items() if key in selected}
+    assert math.copysign(1, selected['phase']) == -1
+    assert layout.unpack(record, names=()) == {}
+    with pytest.raises(KeyError):
+        layout.unpack(record, names=('missing',))
+    with pytest.raises(struct.error):
+        layout.unpack(record[:8], names=('count',))
+
+
+@pytest.mark.parametrize('word,value', [(0, 0), (4, 0)])
+def test_corrupt_schema_header_still_refuses_after_prepared_packing(consumer, word, value):
+    import struct
+    from core.visualizer_engine.native_schema import PayloadRefused
+    packer, _, _ = consumer
+    corrupt = bytearray(_input())
+    struct.pack_into('<I', corrupt, word, value)
+    with pytest.raises(PayloadRefused):
+        _call(packer, record=bytes(corrupt))
+
+
+def test_serialized_input_reaches_packer_and_digest_without_reserializing(consumer, monkeypatch):
+    from rendering.native import mode, program_values
+    packer, module, _ = consumer
+    settings = {'gain': -0.0, 'setting_count': 2}
+    card = {'target_size': (32, 24), 'fade': 0.5}
+    settings_text, card_text = mode._settings(settings), mode._card(card)
+    monkeypatch.setattr(mode, '_settings', lambda *_: pytest.fail('settings serialized twice'))
+    monkeypatch.setattr(mode, '_card', lambda *_: pytest.fail('card serialized twice'))
+    blocks, _ = packer.native_blocks(_input(), settings, card, {}, (1,),
+                                     settings_json=settings_text, card_json=card_text)
+    assert module.packs[-1][1] == settings_text and module.packs[-1][3] == card_text
+    native = {'drawn': True, 'record': _input(), 'settings': settings, 'card': card, 'sizes': {}, 'blocks': blocks,
+              'settings_json': settings_text, 'card_json': card_text}
+    monkeypatch.setattr(program_values, 'settings_json', lambda *_: pytest.fail('digest serialized settings twice'))
+    digests = identity.NativeDigests(packer.declaration.mode_id)
+    digests.add(native)
+    assert digests.entry()['inputs'] == 1

@@ -659,7 +659,8 @@ class NativeBlocks:
         self._prepared_entry: dict | None = None
 
     def native_blocks(self, record: bytes, settings: dict, card: dict, sizes: dict,
-                      variant: Any = None) -> tuple[dict, dict]:
+                      variant: Any = None, *, settings_json: str | None = None,
+                      card_json: str | None = None) -> tuple[dict, dict]:
         """pass name -> block bytes (None: the pass draws nothing), and member -> source. ``variant``: the program
         variant the route built (``GENERIC_MODE_PROGRAM_VARIANTS``; None for a mode with one program)."""
         if self.core is None:
@@ -699,15 +700,33 @@ class NativeBlocks:
                                            unread=program.get("unread", ()))
             table = json.dumps(dict(schema_table_entry(self.schema)))
             capsule = self.core.module.mode_blocks_prepare(table, declared, packs)
-            cached = {"program": program, "capsule": capsule, "sources": None}
+            record_names = {field.name for field in self.schema.layout.fields}
+            predicate_names = set()
+            for ps in program["passes"]:
+                geometry = getattr(ps, "geometry", None)
+                counts = [getattr(geometry, "vertices", None), getattr(geometry, "instances", None)]
+                counts += list(getattr(ps, "groups", None) or ())
+                stream_name = getattr(geometry, "instance_from", None)
+                counts += [s.used for s in program["streams"] if s.name == stream_name]
+                predicate_names.update(name for name in counts if isinstance(name, str) and name in record_names)
+                when = getattr(ps, "when", None)
+                if when:
+                    predicate_names.add(when)
+            cached = {"program": program, "capsule": capsule, "sources": None,
+                      "predicate_names": tuple(sorted(predicate_names))}
             self._prepared_key, self._prepared_entry = key, cached
         program = cached["program"]
         target = tuple(int(v) for v in card.get("target_size") or (1, 1))
         need_sources = cached["sources"] is None
-        found, facts = self.core.module.mode_blocks_prepared(cached["capsule"], _settings(settings), bytes(record),
-                                                            _card(card), target, None, need_sources)
+        found, facts = self.core.module.mode_blocks_prepared(
+            cached["capsule"], _settings(settings) if settings_json is None else settings_json, bytes(record),
+            _card(card) if card_json is None else card_json, target, None, need_sources)
         facts = json.loads(facts) if need_sources else None
-        decoded = self.schema.decode(record)
+        # The diagnostic packer checks byte size, not the schema header. Preserve the reference decoder's head
+        # check; generic reference decoders otherwise only unpack fields. Only draw predicates need those values.
+        from core.visualizer_engine.native_schema import validate_record_head
+        validate_record_head(record, self.schema)
+        decoded = self.schema.layout.unpack(record, names=cached["predicate_names"])
         blocks, sources = {}, {} if need_sources else dict(cached["sources"])
         for index, (ps, block) in enumerate(zip(program["passes"], found)):
             geometry = getattr(ps, "geometry", None)
@@ -807,7 +826,9 @@ class NativeDigests:
                 self.columns[name].append(zero)
         else:
             self.columns["record"].append(digest(native["record"]))
-            self.columns["settings"].append(digest(settings_json(native["settings"])))
+            encoded_settings = native.get("settings_json")
+            self.columns["settings"].append(digest(settings_json(native["settings"]) if encoded_settings is None
+                                                   else encoded_settings))
             card = native.get("card") or {}
             sizes = json.dumps(_jsonable(native.get("sizes") or {}), sort_keys=True)
             if not card:
@@ -815,7 +836,9 @@ class NativeDigests:
             elif self.mode == "spectrum":
                 text = json.dumps(_jsonable({k: v for k, v in card.items() if k != "settings"}), sort_keys=True)
             else:
-                text = _card(card)
+                text = native.get("card_json")
+                if text is None:
+                    text = _card(card)
             self.columns["card"].append(digest(text, sizes,
                                                json.dumps(_jsonable(native.get("variant")))))
             parts: list[bytes | str] = []
@@ -1158,8 +1181,12 @@ class IdentityMirror:
             settings = dict(settings, **{name: float(settings[name]) + 0.25})
             self.applied["setting"] = self.index
             self.applied["setting_name"] = name
+        encoded = {}
+        if pack_blocks and self.blocks.core is not None and mode != "spectrum":
+            from rendering.native.mode import _card, _settings
+            encoded = {"settings_json": _settings(settings), "card_json": _card(card)}
         blocks, sources = (self.blocks.native_blocks(self._core_record, settings, card, sizes,
-                           getattr(content, "_program_variant", None)) if pack_blocks else ({}, {}))
+                           getattr(content, "_program_variant", None), **encoded) if pack_blocks else ({}, {}))
         at = self.controls.get("block")
         if at is not None and "block" not in self.applied and self.index >= at and blocks:
             # The block control: one packed member of the first drawn pass with a float member raised by 1.0 for this
@@ -1182,7 +1209,7 @@ class IdentityMirror:
         variant = getattr(content, "_program_variant", None)
         return {"drawn": True, "record": self._core_record, "settings": settings, "card": card, "blocks": blocks,
                 "sources": sources, "revision": revision, "sizes": sizes,
-                "variant": list(variant) if isinstance(variant, (tuple, list)) else variant}
+                "variant": list(variant) if isinstance(variant, (tuple, list)) else variant, **encoded}
 
     def close(self) -> None:
         if self.route is not None:

@@ -209,11 +209,15 @@ class NativeLayout:
                 struct.pack_into(f"<{element}", out, f.offset, value)
         return bytes(out)
 
-    def unpack(self, payload) -> dict[str, Any]:
-        """Every field by name (the header words included), read at its offset; the caller validated the size."""
+    def unpack(self, payload, *, names: tuple[str, ...] | None = None) -> dict[str, Any]:
+        """Fields by name (all, including headers, by default); the caller validated the size.
+
+        An admitted-record observer may select fields without allocating its unused arrays. Unknown names refuse.
+        """
         view = memoryview(payload)
         values: dict[str, Any] = {}
-        for f in self.fields:
+        selected = self.fields if names is None else tuple(self.field(name) for name in names)
+        for f in selected:
             element = _KINDS[f.kind][0]
             if f.kind == "f64x4" and f.count == 1:
                 values[f.name] = struct.unpack_from("<4d", view, f.offset)
