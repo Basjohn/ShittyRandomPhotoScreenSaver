@@ -1023,8 +1023,8 @@ def test_native_visualizer_draw_and_swap_share_the_actual_drawing_cycle() -> Non
 
     records = []
     counter = SimpleNamespace(draws=35, refused_run=0, failing=False)
-    composite = SimpleNamespace(content_status=lambda: counter)
-    route = SimpleNamespace(trace_composite=composite)
+    composite = SimpleNamespace(content_status=lambda: counter, trace_identity=lambda: None)
+    route = SimpleNamespace(trace_composite=composite, trace_draw_identity=lambda *_: None)
     scene = SimpleNamespace(
         _frame_trace=SimpleNamespace(record=lambda event, **fields: records.append((event, fields))),
         _window=SimpleNamespace(screen_index=1, runtime_generation=5),

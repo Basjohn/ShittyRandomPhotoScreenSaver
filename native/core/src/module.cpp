@@ -1930,6 +1930,49 @@ PyObject *composite_content_status(PyObject *, PyObject *args)
                          (long long)s.totalCreated, (long long)s.totalCreateNs);
 }
 
+srpss_core::StreamSource *traceSource(long long handle)
+{
+    srpss_core::CompositeItem *item = compositeOf(handle);
+    if (!item)
+        return nullptr;
+    srpss_core::StreamSource *source = item->spectrum();
+    return source ? source : item->mode();
+}
+
+PyObject *composite_trace_identity_enable(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    int enabled = 0;
+    if (!PyArg_ParseTuple(args, "Lp", &handle, &enabled))
+        return nullptr;
+    srpss_core::StreamSource *source = traceSource(handle);
+    if (!source) {
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_RuntimeError, "the composite has no stream source to trace");
+        return nullptr;
+    }
+    source->setTraceIdentityEnabled(enabled != 0);
+    Py_RETURN_NONE;
+}
+
+PyObject *composite_trace_identity(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    if (!PyArg_ParseTuple(args, "L", &handle))
+        return nullptr;
+    const srpss_core::StreamSource *source = traceSource(handle);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    srpss_core::ContentTraceIdentity identity;
+    if (!source || !source->traceIdentity(&identity))
+        Py_RETURN_NONE;
+    const srpss_core::SlotHead &head = identity.head;
+    return Py_BuildValue("(LLOKIIII)", (long long)identity.draws, (long long)identity.bind,
+                         identity.valid ? Py_True : Py_False, (unsigned long long)head.sequence,
+                         (unsigned int)head.runtimeGeneration, (unsigned int)head.engineGeneration,
+                         (unsigned int)head.activationId, (unsigned int)head.modeCode);
+}
+
 PyObject *composite_mode_unbind(PyObject *, PyObject *args)
 {
     long long handle = 0;
@@ -3530,6 +3573,12 @@ PyMethodDef methods[] = {
       "(handle) -> (draws, failures, refused_run, failing) | None: the item's content health, read without JSON (the "
       "route's failure edge, N29 round 2 M4 and M5): records that drew, build failures, frames refused since the last "
       "drawn one, and whether a build failed with nothing recorded since. None when the item draws no mode." },
+    { "composite_trace_identity_enable", composite_trace_identity_enable, METH_VARARGS,
+      "(handle, enabled) -> None: opt this stream source into admitted/drawn packet identity tracking (default off); "
+      "no frame request, clock or readback. Re-enabling starts with the next admission." },
+    { "composite_trace_identity", composite_trace_identity, METH_VARARGS,
+      "(handle) -> (draws, bind, valid, sequence, runtime, engine, activation, mode) | None: one coherent successful-"
+      "draw stamp, never the latest packet/watermark; None while disabled or without a stream source." },
     { "composite_window_pixels", composite_window_pixels, METH_VARARGS,
       "(handle) -> (width, height) | None: the item's window's framebuffer, from Qt's swapchain or redirect target." },
     { "composite_mode_unbind", composite_mode_unbind, METH_VARARGS,

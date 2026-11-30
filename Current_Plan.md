@@ -168,7 +168,8 @@ runs. After 8.11, order by reward:
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
   - [~] **C/E remaining cost:** reduce the full-canonical EB proof cost toward the <=1 min target before permanent
-    capture. Prepared packing reduces the actual 5,455-input/60 s human-heavy run to 166.16 s (ABI 55), still above
+    capture. Prepared packing plus serialization/predicate reuse reduces the actual 5,455-input/60 s human-heavy run
+    to 114.25 s (ABI 55; previous prepared result 166.16 s), still above
     that budget. Fast guide 14.4 owns the receipts. The earlier profile attributes
     19.36 s self time / 546 calls to `mode_blocks` in a 6 s replay; do not tune simulation/cadence to compensate.
     Warm L windows already skip unused stateless packing: same 150 inputs 11.02 -> 4.74 s with every judged digest
@@ -176,9 +177,9 @@ runs. After 8.11, order by reward:
     Reuse evidence; CPU smoke at most 3 min, serialize GPU work. Over 10 min needs --full; over 15 min per mode or
     30 min multi-mode needs an explicit milestone decision. The fixed-window/fixture/provenance L foundation is
     landed; the fast guide owns its contract and controls. No permanent replacement set has been captured.
-    Prepared packing is built and verified. The next source-audited slice reuses each current input's settings/card
+    Prepared packing is built and verified. The source-audited slice reuses each current input's settings/card
     JSON and unpacks only pass-predicate fields while retaining canonical header refusal: all 546 EB digests match.
-    Next measure its full-canonical cost in isolation, then use the profile for remaining proof-only work; preserve
+    Next use the isolated full-canonical result and profile for remaining proof-only work; preserve
     every judged digest and owner tick. No inflated budget acceptance.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
     Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Transport/replay each mode's actual
@@ -211,7 +212,7 @@ runs. After 8.11, order by reward:
     never substitute the current GUI snapshot or reader watermark for the drawn record.
     Source candidate and re-audit are ready: admitted packet identity is latched at a successful draw, resolved
     through bounded per-bind provenance and carried to its same-cycle swap. Raw cycle events remain distinct.
-    Next: build ABI 56 after the isolated ABI 55 CPU cost run releases the module, then prove actual native
+    Next: build ABI 56 (the isolated ABI 55 CPU cost run has ended), then prove actual native
     admission/coalescing/refusal/warming, policy epochs and teardown. Native report values are observed samples;
     capture coverage stays unknown and freshness acceptance unavailable until persisted loss/chain provenance
     exists. No trace-disabled clocks, queries, maps or polling. Fast guide section 12 owns source/audit details.

@@ -155,6 +155,10 @@ class FrameTraceEvent(IntEnum):
     # window's cycle as revision and runtime generation as auxiliary, never a Visualizer logical revision.
     NATIVE_VISUALIZER_DRAW = 84
     NATIVE_VISUALIZER_SWAP = 85
+    # Resolved packet provenance at the same timestamp as its 84/85 cycle companion. revision is the logical revision,
+    # logical_timestamp_ns its simulation time, auxiliary its runtime generation. Missing companions are unavailable.
+    NATIVE_VISUALIZER_LOGICAL_DRAW = 86
+    NATIVE_VISUALIZER_LOGICAL_SWAP = 87
 
 
 _MAGIC: Final[bytes] = b"SRPSSFT1"

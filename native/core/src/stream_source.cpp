@@ -167,6 +167,7 @@ bool StreamSource::syncStream()
             // cleared it, so a first frame the admission rejected left the old mode's record in place: the next record
             // packed it under the new schema, was refused, and the target showed the old mode's last frame.
             m_hasFrame = false;
+            m_frameTracePolicy = 0;
             changed = true;
         }
         const ReadResult read = current->read(); // the accept edge (D2), on the render thread
@@ -190,10 +191,16 @@ bool StreamSource::syncStream()
             m_framePlaying = (head.flags & fa::kFlagPlaying) != 0; // ABI 53 (H1): a playing frame's stream goes on
             m_hasFrame = true;
             m_frameBind = bind;
+            const quint64 tracePolicy = m_traceIdentityPolicy.loadAcquire();
+            if (tracePolicy & 1u) {
+                m_frameTraceHead = head;
+                m_frameTracePolicy = tracePolicy;
+            }
             accepted = true;
             changed = true;
         } else if (m_hasFrame && !holds) {
             m_hasFrame = false; // dropped (R-184's edge), or another stream bound: nothing of the old one is drawn
+            m_frameTracePolicy = 0;
             changed = true;
         }
         // The reader's counters, copied on its own thread when the read did something (audit L9), never per idle
@@ -233,6 +240,14 @@ void StreamSource::noteRecorded(bool drawn, const QString &reason, const QJsonOb
         m_refusedRun = 0;
         if (m_hasFrame)
             m_drawnBind = m_frameBind; // ABI 53: the drawn edge (this render thread wrote both at the accept)
+        const quint64 tracePolicy = m_traceIdentityPolicy.loadAcquire();
+        if (tracePolicy & 1u) {
+            m_traceIdentity.draws = m_draws;
+            m_traceIdentity.bind = m_frameBind;
+            m_traceIdentity.valid = m_hasFrame && m_streamBound && m_frameTracePolicy == tracePolicy;
+            if (m_traceIdentity.valid)
+                m_traceIdentity.head = m_frameTraceHead;
+        }
     }
     m_lastReason = reason;
     m_lastFacts = facts;
@@ -294,6 +309,29 @@ ContentStatus StreamSource::status() const
     s.totalCreated = m_warm.totalCreated;
     s.totalCreateNs = m_warm.totalCreateNs;
     return s;
+}
+
+void StreamSource::setTraceIdentityEnabled(bool enabled)
+{
+    // Serialize GUI configuration with the report getter/draw latch. No current packet is reconstructed: tracking
+    // starts with the next actual admission, and disabling/re-enabling invalidates the previous policy epoch.
+    QMutexLocker lock(&m_mutex);
+    QMutexLocker report(&m_reportMutex);
+    const quint64 policy = m_traceIdentityPolicy.loadRelaxed();
+    if (((policy & 1u) != 0) == enabled)
+        return;
+    m_traceIdentity = ContentTraceIdentity();
+    m_traceIdentityPolicy.storeRelease(policy + 1u);
+}
+
+bool StreamSource::traceIdentity(ContentTraceIdentity *out) const
+{
+    QMutexLocker lock(&m_reportMutex);
+    if (!(m_traceIdentityPolicy.loadAcquire() & 1u))
+        return false;
+    *out = m_traceIdentity;
+    out->draws = m_draws; // one coherent counter + last-draw stamp; enabled before any draw reports valid=false
+    return true;
 }
 
 QJsonObject StreamSource::stateJson() const

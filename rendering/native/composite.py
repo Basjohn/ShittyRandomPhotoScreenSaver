@@ -71,6 +71,19 @@ class ContentStatus(NamedTuple):
     total_create_ns: int = 0
 
 
+class ContentTraceIdentity(NamedTuple):
+    """Trace-only identity retained with the record and latched with its actual native draw."""
+
+    draws: int
+    bind: int
+    valid: bool
+    sequence: int
+    runtime_generation: int
+    engine_generation: int
+    activation_id: int
+    mode_code: int
+
+
 def _on_device_grid(rect: Sequence[float], ratio: float | tuple[float, float], *, quad_aligned: bool = False) -> Rect:
     """The smallest rect on whole device pixels containing ``rect`` (display-logical); ``ratio``: the window's
     logical-to-framebuffer ratio (one for both axes, or per axis); ``quad_aligned``: every edge on an even device
@@ -236,6 +249,17 @@ class CompositeItem:
             return None
         return ContentStatus(int(status[0]), int(status[1]), int(status[2]), bool(status[3]),
                              *(int(value) for value in status[4:17]))
+
+    def enable_trace_identity(self, enabled: bool) -> None:
+        """Explicit frame trace only: track this source's next admitted packets, without requesting a frame."""
+        self._module.composite_trace_identity_enable(self._live(), bool(enabled))
+
+    def trace_identity(self) -> ContentTraceIdentity | None:
+        """Trace-only coherent draw counter/packet stamp; unavailable when tracking has not been enabled."""
+        stamp = self._module.composite_trace_identity(self._live())
+        if stamp is None:
+            return None
+        return ContentTraceIdentity(int(stamp[0]), int(stamp[1]), bool(stamp[2]), *(int(v) for v in stamp[3:]))
 
     def destroy(self) -> bool:
         """Deletes the item (Qt Quick releases its node on the render thread at the next sync). Idempotent; False

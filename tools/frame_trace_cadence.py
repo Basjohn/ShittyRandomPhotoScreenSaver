@@ -11,8 +11,10 @@ Two views, both from the binary trace (read through ``tools/frame_trace_report.p
 
 A draw is the Python node's (``RENDER_DRAW``) or the native core's (``NATIVE_VISUALIZER_DRAW``: the bound composite's
 draw count moved in that Qt frame, Vulkan and OpenGL's native modes), and a swap is either's (``FRAME_SWAP``,
-``NATIVE_VISUALIZER_SWAP``). A native draw carries the Qt frame cycle, not the drawn revision, so its repeat rate is
-unavailable. The fresh-presentation view reads Python draws only and reports that limitation.
+``NATIVE_VISUALIZER_SWAP``). Native logical companion events resolve the actual admitted packet in the same Qt
+cycle. Missing or ambiguous companions leave revision metrics explicitly unavailable; cycle counts remain useful.
+Native logical metrics describe observed samples only. This binary trace has no persisted capture-health/chain
+provenance, so even matching companions cannot establish complete coverage or native freshness acceptance.
 
 Current_Plan "Next up" N1 (Bubble micro-flicker, DevCurve travel jerk) starts here.
 """
@@ -31,7 +33,44 @@ from tools.frame_trace_report import HEADER, RECORD, _read_trace_chain  # noqa: 
 LOGICAL_PUBLISH, RENDER_DRAW, FRAME_SWAP, BACKGROUND_RENDER_BEGIN = 1, 5, 6, 19
 NATIVE_DRAW = int(FrameTraceEvent.NATIVE_VISUALIZER_DRAW)
 NATIVE_SWAP = int(FrameTraceEvent.NATIVE_VISUALIZER_SWAP)
+NATIVE_LOGICAL_DRAW = int(FrameTraceEvent.NATIVE_VISUALIZER_LOGICAL_DRAW)
+NATIVE_LOGICAL_SWAP = int(FrameTraceEvent.NATIVE_VISUALIZER_LOGICAL_SWAP)
 DRAWS, SWAPS = (RENDER_DRAW, NATIVE_DRAW), (FRAME_SWAP, NATIVE_SWAP)
+
+
+def _native_identities(rows):
+    """Raw row index -> logical companion, requiring an unambiguous same-stamp pair and same-cycle draw/swap.
+
+    A dropped companion cannot borrow the next event's revision. Runtime and screen scope both joins; duplicate
+    cycles or conflicting draw/swap identities are unavailable rather than resolved by event ordering.
+    """
+    stamps, cycles = defaultdict(list), defaultdict(list)
+    for i, row in enumerate(rows):
+        ts, event, screen, cycle, _logical, runtime = row
+        if event in (NATIVE_DRAW, NATIVE_SWAP, NATIVE_LOGICAL_DRAW, NATIVE_LOGICAL_SWAP):
+            stamps[(ts, screen, runtime)].append(i)
+        if event in (NATIVE_DRAW, NATIVE_SWAP):
+            cycles[(screen, runtime, cycle, event)].append(i)
+    resolved = {}
+    for raw_event, logical_event in ((NATIVE_DRAW, NATIVE_LOGICAL_DRAW), (NATIVE_SWAP, NATIVE_LOGICAL_SWAP)):
+        for indices in stamps.values():
+            raw = [i for i in indices if rows[i][1] == raw_event]
+            logical = [i for i in indices if rows[i][1] == logical_event]
+            if len(raw) != 1 or len(logical) != 1:
+                continue
+            i, j = raw[0], logical[0]
+            row = rows[i]
+            if len(cycles[(row[2], row[5], row[3], raw_event)]) == 1 and rows[j][3] > 0:
+                resolved[i] = rows[j]
+    for i in list(resolved):
+        row = rows[i]
+        if row[1] != NATIVE_SWAP:
+            continue
+        draw = cycles.get((row[2], row[5], row[3], NATIVE_DRAW), ())
+        if (len(draw) != 1 or draw[0] not in resolved or rows[draw[0]][0] > row[0]
+                or resolved[draw[0]][3:] != resolved[i][3:]):
+            del resolved[i]
+    return resolved
 
 
 def _records(path: Path):
@@ -46,7 +85,9 @@ def per_second(rows, *, verbose: bool) -> None:
     t0 = rows[0][0]
     windows = defaultdict(lambda: defaultdict(int))
     seen = defaultdict(set)
-    for ts, event, screen, revision, _logical, aux in rows:
+    native_identities = _native_identities(rows)
+    unresolved_screens = {row[2] for i, row in enumerate(rows) if row[1] == NATIVE_DRAW and i not in native_identities}
+    for i, (ts, event, screen, revision, _logical, aux) in enumerate(rows):
         key = (int((ts - t0) / 1e9), screen)
         if event == LOGICAL_PUBLISH:
             windows[key]["pub"] += 1
@@ -58,19 +99,28 @@ def per_second(rows, *, verbose: bool) -> None:
             seen[screen].add((aux, revision))
         elif event == NATIVE_DRAW:
             windows[key]["draw"] += 1
-            windows[key]["native"] += 1         # the Qt cycle cannot establish revision repetition
+            windows[key]["native"] += 1
+            identity = native_identities.get(i)
+            if screen in unresolved_screens:
+                # A missing earlier draw can also make a later revision look falsely fresh in repeat statistics.
+                windows[key]["native_unresolved"] += 1
+            if identity is not None:
+                revision = identity[3]
+                if (aux, revision) in seen[screen]:
+                    windows[key]["repeat"] += 1
+                seen[screen].add((aux, revision))
         elif event == BACKGROUND_RENDER_BEGIN:
             windows[key]["bg"] += 1
     screens = sorted({screen for _second, screen in windows})
     seconds = sorted({second for second, _screen in windows})
     if verbose:
         print("sec | " + " | ".join(f"s{s} pub draw rep bg" for s in screens))
-    by_state = defaultdict(lambda: [0, 0, 0, 0])
+    by_state = defaultdict(lambda: [0, 0, 0, 0, 0])
     for second in seconds:
         cells = [windows[(second, screen)] for screen in screens]
         if verbose:
             print(f"{second:4d} | " + " | ".join(
-                f"{c['pub']:4d} {c['draw']:4d} {str(c['repeat']) if not c['native'] else 'n/a':>4} {c['bg']:4d}"
+                f"{c['pub']:4d} {c['draw']:4d} {str(c['repeat']) if not c['native_unresolved'] else 'n/a':>4} {c['bg']:4d}"
                 for c in cells))
         for screen, cell in zip(screens, cells):
             if cell["pub"] < 50:
@@ -80,12 +130,16 @@ def per_second(rows, *, verbose: bool) -> None:
             state[0] += 1
             state[1] += cell["draw"]
             state[2] += cell["repeat"]
-            state[3] += cell["native"]
+            state[3] += cell["native_unresolved"]
+            state[4] += cell["native"]
     print("repeats by (screen, own transition, other transition): seconds, draws/s, repeats/s")
-    for (screen, own, other), (n, draws, repeats, native) in sorted(by_state.items()):
-        repeat_rate = f"{repeats / n:6.1f}" if not native else "unavailable(native revision missing)"
+    for (screen, own, other), (n, draws, repeats, unresolved, native) in sorted(by_state.items()):
+        repeat_rate = f"{repeats / n:6.1f}" if not unresolved else "unavailable(native revision missing)"
+        draw_label = "observed_draws/s" if native else "draws/s"
+        repeat_label = "observed_repeats/s" if native else "repeats/s"
+        coverage = " native_capture_coverage=unknown" if native else ""
         print(f"  screen={screen} own={own!s:5} other={other!s:5} seconds={n:4d} "
-              f"draws/s={draws / n:6.1f} repeats/s={repeat_rate}")
+              f"{draw_label}={draws / n:6.1f} {repeat_label}={repeat_rate}{coverage}")
 
 
 LONG_GAP_MS = 1000.0
@@ -198,24 +252,47 @@ def gaps(rows, *, publish_ms: float, swap_ms: float) -> None:
 
 
 def fresh_presentation(rows, refresh_hz: dict[int, float]) -> None:
-    """What the viewer sees: for each revision's first swap, publish -> swap age, the spacing of fresh swaps
+    """For each revision's first corresponding Qt swap: publish -> swap age, the spacing of fresh swaps
     against the spacing of their logical times, and (given the display refresh) how many refreshes each
-    state is held for at the display. Seconds containing a transition or extra frames are included."""
-    for screen in sorted({row[2] for row in rows if row[1] in (NATIVE_DRAW, NATIVE_SWAP)}):
-        print(f"fresh native screen={screen} unavailable: native events carry Qt cycles, not logical revisions; "
-              "any revision-age figures below cover Python events only")
-    published, first_swap, logical = {}, {}, {}
+    state spans. Native results are observed samples only: capture coverage and native freshness acceptance remain
+    unavailable without persisted loss/chain provenance. This is not input-to-photon proof."""
+    identities = _native_identities(rows)
+    native_swaps = defaultdict(list)
+    for i, row in enumerate(rows):
+        if row[1] == NATIVE_DRAW:
+            native_swaps.setdefault(row[2], [])
+        if row[1] == NATIVE_SWAP:
+            native_swaps[row[2]].append(i)
+    covered = set()
+    for screen, indices in sorted(native_swaps.items()):
+        count = sum(i in identities for i in indices)
+        if indices and count == len(indices):
+            covered.add(screen)
+        print(f"fresh native screen={screen} unavailable: capture coverage unknown; "
+              f"observed logical companions={count}/{len(indices)}")
+    published, first_swap, logical, ambiguous = {}, {}, {}, set()
     for ts, event, screen, revision, logical_ns, aux in rows:
         key = (screen, aux, revision)
         if event == LOGICAL_PUBLISH:
+            if key in published and (published[key], logical[key]) != (ts, logical_ns):
+                ambiguous.add(key)
             published.setdefault(key, ts)
             logical[key] = logical_ns
-        elif event == FRAME_SWAP and key in published and key not in first_swap:
-            first_swap[key] = ts
+    for i, row in enumerate(rows):
+        ts, event, screen, revision, logical_ns, aux = row
+        if event == NATIVE_SWAP and screen in covered and i in identities:
+            ts, _event, screen, revision, logical_ns, aux = identities[i]
+        elif event != FRAME_SWAP:
+            continue
+        key = (screen, aux, revision)
+        swap_key = (*key, event == NATIVE_SWAP)
+        if (key in published and key not in ambiguous and ts >= published[key]
+                and (event == FRAME_SWAP or logical_ns == logical[key]) and swap_key not in first_swap):
+            first_swap[swap_key] = ts
     by_screen = defaultdict(list)
     for key, swap in first_swap.items():
-        by_screen[key[0]].append((swap, published[key], logical[key]))
-    for screen, items in sorted(by_screen.items()):
+        by_screen[(key[0], key[3])].append((swap, published[key[:3]], logical[key[:3]]))
+    for (screen, native), items in sorted(by_screen.items()):
         items.sort()
         ages = sorted((swap - pub) / 1e6 for swap, pub, _ in items)
         errors = []
@@ -224,9 +301,11 @@ def fresh_presentation(rows, refresh_hz: dict[int, float]) -> None:
             if 0 < logical_gap < 40 and 0 < swap_gap < 60:
                 errors.append(abs(swap_gap - logical_gap))
         errors.sort()
-        line = (f"fresh screen={screen} n={len(items)} publish->swap median={statistics.median(ages):.2f}ms "
-                f"p95={ages[int(0.95 * (len(ages) - 1))]:.2f}ms | spacing error vs logical median="
-                f"{statistics.median(errors):.2f}ms p95={errors[int(0.95 * (len(errors) - 1))]:.2f}ms")
+        label = "observed native" if native else "fresh"
+        line = (f"{label} screen={screen} n={len(items)} publish->swap median={statistics.median(ages):.2f}ms "
+                f"p95={ages[int(0.95 * (len(ages) - 1))]:.2f}ms | spacing error vs logical "
+                + (f"median={statistics.median(errors):.2f}ms p95={errors[int(0.95 * (len(errors) - 1))]:.2f}ms"
+                   if errors else "unavailable(no comparable intervals)"))
         hz = refresh_hz.get(screen)
         if hz:
             period = 1000.0 / hz

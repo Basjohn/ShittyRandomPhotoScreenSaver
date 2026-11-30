@@ -541,7 +541,9 @@ Require identical blocks, refusals, dynamic predicates and every selected L colu
 The final header-preserving candidate matches all columns of the same 546 EB inputs (14.17 s; measured alongside
 the separate P comparison, so not an isolated full-cost result). Focused predicate/layout/serialization tests include
 same-size corrupt schema/declared-length header refusals. Evidence:
-`20261130_prepared_packer/serialized_predicates_checked55.json`. Remeasure the full canonical cost in isolation.
+`20261130_prepared_packer/serialized_predicates_checked55.json`. The isolated full-canonical run completes all 5,455
+inputs in 114.25 s (`full_serialized55/cost.json`), down from 166.16 s. It still misses the <=1 min target; use the
+profile to remove further proof-only overhead without changing simulation or tick ownership.
 
 Pixel replay also needs deterministic diagnostic preparation. ABI 55 adds a default-off, per-mode warm-all policy:
 queued pipelines finish in the input's existing record, which can then draw, without another material frame or target

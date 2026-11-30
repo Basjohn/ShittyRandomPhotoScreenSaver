@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
 from core.logging.logger import get_logger
-from core.performance.frame_trace import FrameTraceEvent, current_frame_trace
+from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
 
 logger = get_logger(__name__)
@@ -52,6 +52,81 @@ class NativeHudReading(NamedTuple):
     draws: int               # the core's records of it that drew a frame
     revision: int            # the last published frame's logical revision (0: none published yet)
     logical_timestamp: float
+
+
+class NativeTracePublication(NamedTuple):
+    revision: int
+    logical_timestamp_ns: int
+    runtime_generation: int
+    engine_generation: int
+    activation_id: int
+    mode_code: int
+    bind: int
+    sequence: int
+
+
+class _NativeTracePublications:
+    """Bounded explicit-trace provenance. Missing, conflicting or evicted entries never borrow a newer snapshot."""
+
+    CAPACITY = 4096
+
+    def __init__(self) -> None:
+        self.composite = None
+        self.binding: tuple | None = None
+        self.entries: dict[tuple, NativeTracePublication | None] = {}
+
+    def prepare(self, composite: Any, identity: Any, code: int) -> None:
+        packet_identity = tuple(int(value) & 0xffffffff for value in
+                                (identity.runtime_generation, identity.engine_generation, identity.activation_id, code))
+        if self.composite is composite and self.binding is not None and self.binding[1:] == packet_identity:
+            return
+        self.reset()
+        composite.enable_trace_identity(True)
+        try:
+            status = composite.content_status()
+            if status is None or status.binds <= 0:
+                raise RuntimeError("native frame trace requires a bound stream source before publication")
+        except BaseException:
+            composite.enable_trace_identity(False)
+            raise
+        self.composite = composite
+        self.binding = (int(status.binds), *packet_identity)
+
+    def remember(self, sequence: int, snapshot: Any) -> None:
+        if self.binding is None:
+            raise RuntimeError("native frame trace publication has no prepared stream binding")
+        bind, runtime, engine, activation, code = self.binding
+        key = (bind, int(sequence), runtime, engine, activation, code)
+        publication = NativeTracePublication(int(snapshot.logical_revision),
+                                            logical_timestamp_ns(snapshot.logical.logical_timestamp),
+                                            runtime, engine, activation, code, bind, int(sequence))
+        if publication.revision <= 0:
+            return
+        if key in self.entries and self.entries[key] != publication:
+            self.entries[key] = None  # conflicting provenance remains ambiguous, even if a later value matches
+        else:
+            self.entries[key] = publication
+        while len(self.entries) > self.CAPACITY:
+            del self.entries[next(iter(self.entries))]
+
+    def resolve(self, composite: Any, stamp: Any) -> NativeTracePublication | None:
+        if composite is not self.composite or self.binding is None or stamp is None or not stamp.valid:
+            return None
+        key = (stamp.bind, stamp.sequence, stamp.runtime_generation, stamp.engine_generation,
+               stamp.activation_id, stamp.mode_code)
+        if (key[0], *key[2:]) != self.binding:
+            return None
+        return self.entries.get(key)
+
+    def reset(self) -> None:
+        try:
+            if self.composite is not None:
+                self.composite.enable_trace_identity(False)
+        finally:
+            self.composite = None
+            self.binding = None
+            self.entries.clear()
+
 
 def _devcurve_settings(snapshot: Any, card: dict) -> dict:
     """Spline Curve's Settings- and card-derived members of the drawn frame (N5.1): the Python renderer's own
@@ -827,6 +902,7 @@ class NativeVisualizerRoute:
         self._request_update: Callable[[], Any] | None = None
         self._edges: dict[str, _WindowEdge] = {}
         self._frame_trace = current_frame_trace()   # --frame-trace only (None otherwise): the route's update requests
+        self._trace_publications = _NativeTracePublications() if self._frame_trace is not None else None
         self.failures = 0
         self.waits = 0
         self.published = 0
@@ -853,6 +929,11 @@ class NativeVisualizerRoute:
     def trace_composite(self) -> Any:
         """The bound composite's actual native draw counter, read only by the window trace."""
         return None if self._content is None else self._content.composite
+
+    def trace_draw_identity(self, composite: Any, stamp: Any) -> NativeTracePublication | None:
+        """Resolve only the exact successful-draw packet stamp; never the route's latest GUI snapshot."""
+        provenance = self._trace_publications
+        return provenance.resolve(composite, stamp) if provenance is not None else None
 
     def hud_reading(self) -> NativeHudReading | None:
         """``--perf`` HUD only, read once a HUD second on the GUI thread (never per frame): the bound mode, its
@@ -988,7 +1069,11 @@ class NativeVisualizerRoute:
             if content is not None:
                 # The hide first, on its own (L3); at once, as the Python item (rule (a)).
                 self._guarded(lambda: content.composite.set(visible=False, fade_ms=0))
-                content.unbind()
+                try:
+                    content.unbind()
+                finally:
+                    if self._trace_publications is not None:
+                        self._trace_publications.reset()
         finally:
             # The route's own mapping goes whatever the native item said (N29 L2): nothing of it outlives the unbind.
             try:
@@ -1269,12 +1354,17 @@ class NativeVisualizerRoute:
                 # (render_host: prepare, not render, at a folded content fade of 0): a record's drawn frame and its
                 # held history (Sphere's drawn, Extruded Spectrum's reached) follow the fade Python draws at.
                 payload, payload_schema = content.encode(scene_faded_snapshot(snapshot, scene_opacity))
-                self._writer.publish(payload, payload_schema=payload_schema,
+                provenance = self._trace_publications
+                if provenance is not None:
+                    provenance.prepare(content.composite, identity, self._code)
+                sequence = self._writer.publish(payload, payload_schema=payload_schema,
                                      logical_timestamp=float(logical.logical_timestamp or 0.0),
                                      flags=self.admission_flags(logical), mode_code=self._code,
                                      runtime_generation=int(identity.runtime_generation),
                                      engine_generation=int(identity.engine_generation),
                                      activation_id=int(identity.activation_id))
+                if provenance is not None:
+                    provenance.remember(sequence, snapshot)
                 if identity.mode_id in GENERIC_MODE_HELD and content.resources(drawn):
                     # The record just stepped the held history (a wallpaper change mid-crossfade: checkpoint audit
                     # 14 F2), so its textures follow in this sync, before the core draws the record.

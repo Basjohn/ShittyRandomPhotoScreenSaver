@@ -542,6 +542,7 @@ class QuickSceneController(QObject):
         self._frame_trace_render_cycle_sequence = 0
         self._frame_trace_native_baseline: tuple[Any, int] | None = None
         self._frame_trace_native_draw_cycle = 0
+        self._frame_trace_native_draw_identity = None
         self._perf_pacer_state_provider: Callable[[], Mapping[str, object]] | None = None
         perf_now_ns = time.perf_counter_ns()
         self._perf_window_started_ns = perf_now_ns
@@ -3597,6 +3598,7 @@ class QuickSceneController(QObject):
         event: FrameTraceEvent,
         *,
         advance_cycle: bool = False,
+        timestamp_ns: int | None = None,
     ) -> None:
         """Record one Qt-native scenegraph phase for explicit frame tracing.
 
@@ -3623,6 +3625,7 @@ class QuickSceneController(QObject):
             revision=int(cycle),
             logical_timestamp_ns=0,
             auxiliary=int(self._window.runtime_generation),
+            timestamp_ns=timestamp_ns,
         )
 
     def _trace_before_frame_begin(self) -> None:
@@ -3631,6 +3634,7 @@ class QuickSceneController(QObject):
             advance_cycle=True,
         )
         self._frame_trace_native_baseline = None
+        self._frame_trace_native_draw_identity = None
         self._trace_capture_native_baseline()
 
     def _trace_before_synchronizing(self) -> None:
@@ -3676,13 +3680,33 @@ class QuickSceneController(QObject):
         status = composite.content_status()
         if status is not None and status.draws > before:
             self._frame_trace_native_draw_cycle = self._frame_trace_render_cycle_sequence
-            self._trace_render_cycle_boundary(FrameTraceEvent.NATIVE_VISUALIZER_DRAW)
+            stamp = time.perf_counter_ns()
+            self._trace_render_cycle_boundary(FrameTraceEvent.NATIVE_VISUALIZER_DRAW, timestamp_ns=stamp)
+            item = self._visualizer_item
+            route = item.native_route if item is not None else None
+            drawn = composite.trace_identity() if route is not None and status.draws == before + 1 else None
+            identity = (route.trace_draw_identity(composite, drawn)
+                        if drawn is not None and drawn.draws == status.draws else None)
+            if identity is not None and identity.runtime_generation == (int(self._window.runtime_generation) & 0xffffffff):
+                self._frame_trace_native_draw_identity = identity
+                self._frame_trace.record(FrameTraceEvent.NATIVE_VISUALIZER_LOGICAL_DRAW,
+                                         screen_index=int(self._window.screen_index), revision=identity.revision,
+                                         logical_timestamp_ns=identity.logical_timestamp_ns,
+                                         auxiliary=identity.runtime_generation, timestamp_ns=stamp)
 
     def _trace_native_visualizer_swap(self) -> None:
         cycle = self._frame_trace_native_draw_cycle
         self._frame_trace_native_draw_cycle = 0
+        identity = self._frame_trace_native_draw_identity
+        self._frame_trace_native_draw_identity = None
         if cycle > 0 and cycle == self._frame_trace_render_cycle_sequence:
-            self._trace_render_cycle_boundary(FrameTraceEvent.NATIVE_VISUALIZER_SWAP)
+            stamp = time.perf_counter_ns()
+            self._trace_render_cycle_boundary(FrameTraceEvent.NATIVE_VISUALIZER_SWAP, timestamp_ns=stamp)
+            if identity is not None:
+                self._frame_trace.record(FrameTraceEvent.NATIVE_VISUALIZER_LOGICAL_SWAP,
+                                         screen_index=int(self._window.screen_index), revision=identity.revision,
+                                         logical_timestamp_ns=identity.logical_timestamp_ns,
+                                         auxiliary=identity.runtime_generation, timestamp_ns=stamp)
 
     def _trace_frame_swapped(self) -> None:
         """Record a swap only for a native Visualizer draw completed in this frame (``frameSwapped`` is a

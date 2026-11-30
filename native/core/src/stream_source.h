@@ -81,6 +81,15 @@ struct ContentStatus
     qint64 totalCreateNs = 0;
 };
 
+// Explicit frame trace only. This snapshot is latched with the successful content draw, never a reader watermark.
+struct ContentTraceIdentity
+{
+    qint64 draws = 0;
+    qint64 bind = 0;
+    bool valid = false;
+    SlotHead head;
+};
+
 // ABI 53: a pipeline create under this is counted as served from a cache (a cold compile of this program set takes
 // tens to hundreds of milliseconds; a cache's hit well under one).
 constexpr qint64 kFastPipelineCreateNs = 2000000;
@@ -149,6 +158,8 @@ public:
 
     QJsonObject stateJson() const;
     ContentStatus status() const;           // any thread
+    void setTraceIdentityEnabled(bool enabled); // GUI thread; no frame request or generation change
+    bool traceIdentity(ContentTraceIdentity *out) const; // any thread; false while tracking is disabled
 
 protected:
     // GUI thread, under m_mutex: a subclass's refusal of a stream (the generic mode's schema against its program).
@@ -182,6 +193,11 @@ private:
     bool m_hasFrame = false;
     qint64 m_frameBind = 0;                 // ABI 27: the bind (m_binds) whose stream the frame came from
     bool m_streamBound = false;
+    // Trace policy epochs alternate disabled (even) / enabled (odd). A record admitted while disabled cannot acquire
+    // a synthetic identity on enable. At rest there is no policy load; only accepted/drawn edges check it.
+    QAtomicInteger<quint64> m_traceIdentityPolicy { 0 };
+    quint64 m_frameTracePolicy = 0;         // render thread, with the admitted record
+    SlotHead m_frameTraceHead;
 
     mutable QMutex m_reportMutex;           // guards the report
     qint64 m_syncs = 0;
@@ -191,6 +207,7 @@ private:
     qint64 m_records = 0;
     qint64 m_draws = 0;
     qint64 m_drawnBind = 0;                 // ABI 53: the bind whose frame the last drawn record drew
+    ContentTraceIdentity m_traceIdentity;   // under m_reportMutex, only written while tracing or at policy edges
     WarmCounts m_warm;                      // ABI 53
     qint64 m_refusedFrames = 0;
     bool m_refusing = false;

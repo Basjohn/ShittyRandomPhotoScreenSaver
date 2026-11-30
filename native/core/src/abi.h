@@ -357,4 +357,6 @@
 // 55 (diagnostic material preparation): composite_mode_diagnostic_warm_all selects a default-off per-ModeSource
 // policy, reported by diagnostic_warm_all in mode state, that completes queued pipelines and allows the same normal
 // record to draw without requesting target readbacks or extra frames. Ordinary product warming is unchanged.
-#define SRPSS_NATIVE_CORE_ABI 55
+// 56 (explicit frame trace): default-off per-source admitted packet identity, latched only at a successful draw;
+// separate composite_trace_identity_enable/composite_trace_identity APIs leave product content health unchanged.
+#define SRPSS_NATIVE_CORE_ABI 56
