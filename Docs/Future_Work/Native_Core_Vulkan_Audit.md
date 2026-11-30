@@ -88,14 +88,76 @@ was within 1 % of the process's own figure, so the GPU was ours:
 | 05:40:27-41:12 | Extruded Bubble | 2760-2775 | 71-79 | 71-79 |
 | 05:41:27-57 | Waveform Ribbon (collapsed from 05:41:33) | 1095-1770 | 35-59 | 36-59 |
 
-Extruded Bubble at the top clock and 78 % busy is about 8.7 ms of GPU per 11.1 ms frame. The hidden 4K takes measured
-it at 4.7-5.0 ms. Shockwave Grid at 2625 MHz and 62 % is far above its hidden 19-21 % at the same mode.
+The two Extruded Bubble windows are clean. 05:40:27-42 (76.3 %, 2775 MHz) and 05:40:57-41:12 (78.5 %, 2760 MHz)
+are both steady `T_idle_last`: no photo transition, no switch, and the HUD at 89-90 scene and 89-90 visualizer fps
+throughout. Process and all-process 3D differ by 0.4 points, so the load is ours. On Vulkan, PDH agrees with
+nvidia-smi on this machine (H1: 43.8 against 43 %), so the figures are real, though this session had no nvidia-smi
+alongside. At 90 fps that is 8.5-8.7 ms of GPU busy per frame, against 4.7-5.0 ms in the controlled hidden 4K
+takes: **a visibility-associated delta of ~3.7-4.0 ms a frame, the first GPU question to answer.**
 
-This is one session with photo transitions running. A 15 s sample can also include part of a switch. So it is not a
-measurement. It is the strongest hint yet that a visible window costs much more GPU than a hidden one: the 4K swap
-chain and its present are not in the hidden takes. **That makes E item 3 (the visible against hidden pair, measured
-with nvidia-smi) the first GPU job when the displays are back,** ahead of the Bubble successor's measurement.
-Diagnosis only: the present path is the CORE RULE's.
+Delivery stayed excellent at that load. Over ~58 s of Extruded Bubble the swap gap's median was 11.12 ms, with at
+most one gap over 25 ms outside the switches. Draw-to-swap had a median of 0.27 ms and a maximum of 6.4 ms
+(`present_and_swap.txt`). High GPU busy and clean delivery coexist while there is headroom.
+
+**What the delta is, is open.** The hidden takes leave out the whole visible-window path. That covers the swap chain
+and its present, Qt Quick scene work that only runs when visible, full-window composition and render targets, and
+anything visibility makes the native layer do differently. Steady Extruded Bubble's draw-to-swap is tiny, so nothing
+yet says the present itself burns ~4 ms of GPU. The controlled visible-against-hidden pair (E item 3, I5 rank 1)
+must separate these: the same mode, settings, display state and clock, with nvidia-smi alongside and the whole-window
+frame timer. Diagnosis only: the present path is the CORE RULE's, and nothing changes the swap chain.
+
+### I5. The outside review of I1-I4 (30 Nov), checked, and the ranking it changes
+
+The operator passed on an outside review of this section. Each claim was checked against the session's logs, its
+trace and the code, and timed offline where it could be.
+
+- **Agreed, and strengthened in I4:** the two Extruded Bubble windows are clean steady state. The delta is real
+  (~3.7-4.0 ms a frame). It is phrased as "the visible-window path", not "the swap chain", until the pair is done.
+- **Agreed: Extruded Bubble's delivery** (I4's second paragraph, the trace's figures).
+- **Agreed: the Waveform Ribbon switch includes a GUI-thread PNG decode.** The 776 ms first-frame gap's 136 ms of
+  GUI time is `NativeRoute._resources_for` → `send` → `waveform_plan.floor_images()`. It decodes the three floor PNGs
+  with Pillow (`Image.open` → `convert("RGBA")` → `np.asarray`) and bakes the slope map. Offline, on a quiet
+  machine, one call is 114-167 ms for three 1254x1254 maps (25.2 MB of pixels); `tobytes` adds 4 ms. Nothing is
+  kept, so every re-entry decodes again. The fix is lossless.
+  The other ~640 ms of that gap is not GUI time and is still unattributed. A candidate is the upload of those 25 MB
+  with `mips=True`, unverified.
+- **Agreed in direction, with a size correction: Shockwave Grid's switch includes a GUI-thread mesh build.** The
+  508 ms gap held a 372 ms GUI block. Its one sample, 41 ms in, is in `shockwave_grid_program._resources_of` →
+  `send` → `neon_lake_basin_mesh.basin_mesh_vertices` → `quads` (`array.extend`).
+  - Timed offline with the operator's own grid ((180, 120) cells, ×√1.1 for Vertices: (189, 126), 416k vertices),
+    the build is 48 ms, the float64 to float32 conversion (`upload_bytes`) 37 ms, and the marks 13 ms. That is
+    ~100 ms in all on a quiet machine.
+  - So the mesh is the largest named part, but not the whole 372 ms. The rest (terrain textures, the heightfield
+    normaliser sampled in the cycle at 05:39:48, contention at that moment) is to be timed part by part before the
+    fix.
+  - The generator is uncached on purpose: the old cache held 22-30 MB of Python float tuples per entry (its
+    docstring). A fix must not bring that back.
+  - Levers: build float32 directly. Each coordinate is one double rounded once either way, so the bytes are equal,
+    and the 37 ms conversion goes. Vectorise the lattice with numpy. If a cache is wanted, keep only the compact
+    final bytes, with a tightly bounded key lifetime.
+- **Agreed: G2 point 3 was too categorical.** It is corrected in place. The governor explains the high readings on a
+  quiet machine and the fall under added load. It does not explain visible Extruded Bubble at 76-79 % at the top
+  clock. Read GPU % only with the clock.
+- **Agreed: VRAM is healthy.** It follows the mode: Extruded Bubble 2,260.6 MB, falling to 2,029 then 1,036 MB after
+  the switch away. No leak.
+- **Agreed: the switch fixes worked.** The cycle block is one 41-50 ms hit, against ~140 ms on 29-30 Nov, and the
+  blanket menu rebuild is gone. What remains is a set of named owners, each removable on its own.
+
+**The ranking from here** (it supersedes G6's order and E's GPU items; none of these is a cadence or presentation
+change):
+
+1. **Visible against hidden 4K Extruded Bubble, a controlled pair** (E item 3). Locate the ~4 ms a frame. Needs
+   the displays.
+2. **Shockwave Grid's switch-time resource build:** time each part of `_resources_of`'s send, then cut the basin
+   mesh (float32 direct, vectorised, no Python-object cache).
+3. **Waveform Ribbon's floor assets:** no synchronous PNG decode at each entry. Bake the decoded and derived maps
+   once, or decode off the GUI thread before the first frame needs them. No resident 25 MB cache by default.
+   Then attribute the gap's non-GUI ~640 ms.
+4. **Waveform Ribbon's steady route wait** (G3d): still the only mode that does not hold 90.
+5. **The remaining generic activation work** (G6 item 1's remainder: normalisation, defaults, preset resolution,
+   ~40-70 ms; `_announce_expanded_overlay_preset`'s whole-section read). In flight with an agent.
+6. **The hover Rotate outside Edit** (G6 item 6, I3): 160-180 ms per click. A real bug, not a rendering one.
+7. **The cadence tool's `gui_starved` label** (G6 item 4): tooling.
 
 ## 30 Nov, the displays-on pass, 05:08-05:19: Vulkan and OpenGL cost the same; Windows' counters under-read OpenGL
 
@@ -314,7 +376,10 @@ What this shows:
    picked. With only the saver running, the NVIDIA governor holds the core low (C's quiet table logged 285-1500 MHz
    for the light modes). The same 11.1 ms frame's work then fills more of the frame, and the percentage reads high. The
    operator's load pushed the clock up, the saver's work finished sooner, and its share fell while 90 fps held. So
-   **80 % at idle never meant the saver was short of GPU.** It meant the GPU had been allowed to idle down.
+   **a high % at a low clock does not mean the saver is short of GPU.** It can mean the GPU was allowed to idle
+   down. (Corrected 30 Nov, I5: this was first written as "80 % at idle never meant...". The governor does not
+   explain the 05:38 session's visible Extruded Bubble at 76-79 % at the top clock. Read GPU % only with the
+   clock.)
 4. **The clock does not explain all of it.** EB's quiet cost at the top clock was 5.04 ms a frame (C, at 2775 MHz),
    which is 45 % at 90 fps. Shockwave normalised to 2775 MHz is ~3.3 ms, about 30 %. So even at full clock, the
    04:52:57 window should read ~35-40 %, not 12.2 %. The remainder is either the process PDH counter under-reading
@@ -438,7 +503,7 @@ explain any of G2 or G3.
   - **Side defect, recorded only:** the heap frozen at the second reveal (04:53:19) has 242,531 objects against
     190,067 at the first. **28,563 of them are `ui.settings_theme_spec.Rgba`.** The settings dialog's theme objects
     outlive the dialog and are frozen into the permanent generation. That is memory retained per settings visit, not
-    frame time. It is QoL suggestion 1.
+    frame time. The operator accepted it (30 Nov). It is now a QoL round box in `Current_Plan.md` item 9.
 
 ### G6. What to do with this, ranked
 

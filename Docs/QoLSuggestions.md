@@ -19,17 +19,4 @@ Area: where it lives.
 Comment (optional):
 ```
 
-### 1. Settings dialog theme objects outlive the dialog
-
-Suggestion: in the operator's 04:49 session, the heap frozen at the second reveal held 242,531 objects against
-190,067 at the first, 28,563 of them `ui.settings_theme_spec.Rgba`. The settings dialog's theme values survive its
-close and are frozen into the permanent generation. Each settings visit keeps them in memory (not frame time). Find
-the holder and release them with the dialog.
-Area: `ui/settings_theme_spec.py` and whatever caches its `Rgba` values; evidence in
-`.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`
-(`[GC_POLICY] heap at reveal`).
-
-- [ ] Accept
-- [ ] Reject
-
-Comment (optional):
+No open suggestions.
