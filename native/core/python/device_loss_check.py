@@ -35,8 +35,8 @@ Rounds (one child process per API):
             crosses one with, each frame after a loss equal to the frame before (nothing published): "program", one mode
             program with a compute kernel writing mode storage, a scene target with depth, a mesh, a bloom step and the
             composite (mix_spec; the mesh sent again by its owner, which has no lost edge; the storage's lost edge told
-            once a loss); "spectrum", the native Spectrum on a frame the Python renderer drew (captured by the OpenGL
-            child, spectrum_check's capture, shared with the Vulkan child); "background", the background layer with a
+            once a loss); "spectrum", the native Spectrum on a frame the product route delivered (``delivered_records``,
+            taken by the OpenGL child and shared with the Vulkan child); "background", the background layer with a
             backdrop pyramid and material cards over it (the layer sends its photo again through its own lost edge).
   lost      (Vulkan; checkpoint audit 11 M1) the rebuild round's LOSSES losses, each a real one Qt's own QRhi reports
             (``HiddenHost.inject_device_loss``: Qt's queue answers its next ``vkQueueSubmit`` with
@@ -372,7 +372,7 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
 SCENES =("program", "spectrum", "background", "transition")
 MIX_CODE = 239                 # outside the product's mode table and every harness scene's code
 SCENE_SETTLE_FRAMES = 6        # frames after the re-send: the commit, the pyramid's rebuild, Spectrum's record
-SPECTRUM_RECORD_INDEX = 45     # the captured Spectrum frame (its bars up)
+SPECTRUM_RECORD_INDEX = 45     # the delivered Spectrum frame (its bars up)
 
 
 def mix_packs(folder: Path) -> dict:
@@ -520,60 +520,16 @@ def scene_program(core, engine, app, api: str, folder: Path, tiles: list) -> dic
 
 
 def spectrum_capture(out: Path) -> Path:
-    """One Spectrum frame of the Python renderer (spectrum_check's capture, its first run only, the frame
-    SPECTRUM_RECORD_INDEX): the record and the card, saved for both APIs' children (the OpenGL child runs it)."""
+    """One delivered Spectrum frame (``delivered_records``: the product route's records on the shipped clip, GPU-free;
+    the frame SPECTRUM_RECORD_INDEX): the record and the card with its settings, saved for both APIs' children (the
+    OpenGL child takes it)."""
     import base64
 
-    from core.visualizer_engine import spectrum_native_schema
-    from rendering.native.composite import composite_geometry
-    from rendering.native.spectrum import spectrum_presentation
-    from rendering.quick.visualizer.implementations import spectrum as python_spectrum
-    from tools import conventions_identity
-    import tools.expanded_visualizer_evidence as evidence
-    from tools.visualizer_replay import owner_render_parity as parity
-    from tools.visualizer_replay import owner_worker_gate as gate
-    from widgets.spotify_visualizer import engine_worker_link
+    import delivered_records
 
-    clip = evidence.shipped_clip(5.5)
-    found: dict = {}
-    renderer = python_spectrum.QuickSpectrumRenderer
-    original = renderer.render
-    seen = {"index": 0}
-
-    def capturing(self, frame):
-        original(self, frame)
-        if found:
-            return
-        logical = frame.snapshot.logical
-        if int(logical.common.bar_count) <= 0:
-            return
-        if seen["index"] < SPECTRUM_RECORD_INDEX:
-            seen["index"] += 1
-            return
-        presentation = frame.snapshot.presentation
-        dpr = float(presentation.dpr)
-        pixels = (int(frame.viewport[2]), int(frame.viewport[3]))
-        card = spectrum_presentation(presentation, composite_geometry(presentation),
-                                     window_size=(pixels[0] / dpr, pixels[1] / dpr), window_pixels=pixels)
-        card["settings"] = python_spectrum.spectrum_settings_values(
-            logical, presentation, item_size=card["item_size"], oriented_size=card["oriented_size"],
-            content_rotation_quarters=card["quarters"], content_rect=card["content_rect"],
-            item_from_window=card["item_from_window"], window_from_target=card["window_from_target"],
-            target_px=card["target_size"])
-        found.update(card=card, record=base64.b64encode(spectrum_native_schema.encode(logical)).decode("ascii"))
-
-    renderer.render = capturing
-    try:
-        _suffix, settings = conventions_identity.mode_runs("spectrum", False)[0]
-        engine_worker_link.reset_run_state_for_testing()
-        script = parity.parity_script(clip.frames, "spectrum")
-        with parity.single_sample_scene_targets():
-            gate.identity_run("spectrum", script, worker=False, supervisor=None, namespace=None, settings=settings,
-                              scene_mirror=parity.SceneMirror())
-    finally:
-        renderer.render = original
-    if not found:
-        raise RuntimeError("the Python Spectrum renderer drew no frame with bars to capture")
+    entries = delivered_records.delivered("spectrum", out / "work" / "deliveries")
+    entry = entries[min(SPECTRUM_RECORD_INDEX, len(entries) - 1)]
+    found = {"card": entry["card"], "record": base64.b64encode(entry["record"]).decode("ascii")}
     path = out / "work" / "spectrum_frame.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(found, default=list), encoding="utf-8")

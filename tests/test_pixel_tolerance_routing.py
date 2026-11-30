@@ -1,5 +1,7 @@
-"""The six harnesses that judged Vulkan against OpenGL (or a photo) at "max level at most 1 everywhere" now judge
-pixel by pixel through ``tools/pixel_tolerance.py`` (D12 "The pixel tolerance"; Current_Plan.md item 8b side defect).
+"""The harnesses that judged Vulkan against OpenGL (or a photo) at "max level at most 1 everywhere" now judge pixel by
+pixel through ``tools/pixel_tolerance.py`` (D12 "The pixel tolerance"; Current_Plan.md item 8b side defect). (Spectrum's
+and the generic curves' Vulkan-against-OpenGL rounds are gone with the Python renderer: their rule (b) is the stored
+baselines' and ``native_stream_player.py``'s.)
 
 Each harness's own verdict function is driven on its own saved frame format with the audits' regressions: a uniform
 one-level shift, a fixed 10-pixel artefact of 3 levels and 8 pixels off by up to 207 levels must fail it, and the
@@ -67,75 +69,6 @@ def _scatter(image: np.ndarray, count: int, seed: int = 3) -> np.ndarray:
         r, c = cells[index]
         out[r, c, :3] += 1
     return out.astype(np.uint8)
-
-
-# ----------------------------------------------------------------------------------------------------- spectrum
-
-def _spectrum(tmp_path: Path, frames: dict, shifted: dict | None = None):
-    sc = _harness("spectrum_check")
-    work = tmp_path / "work"
-    work.mkdir(exist_ok=True)
-    np.savez_compressed(work / "native_opengl.npz", **frames)
-    np.savez_compressed(work / "native_vulkan.npz", **(shifted if shifted is not None else frames))
-    return sc.vulkan_against_opengl(tmp_path)
-
-
-def _spectrum_frames(sc) -> dict:
-    return {f"{k}" if name == sc.PLACEMENTS[0][0] else f"{k}@{name}": _card()
-            for name, _o, _f in sc.PLACEMENTS for k in range(3)}
-
-
-def test_spectrum_rule_b_admits_scatter_and_refuses_the_regressions(tmp_path):
-    sc = _harness("spectrum_check")
-    frames = _spectrum_frames(sc)
-    assert _spectrum(tmp_path, frames)["pass"]
-    cap = sc.VULKAN_RULE_B.scatter_pixels
-    near = {k: _scatter(v, 20) for k, v in frames.items()}
-    assert 20 <= cap
-    assert _spectrum(tmp_path, frames, near)["pass"]
-    for regression in REGRESSIONS:
-        moved = {k: (regression(v) if k == "0" else v) for k, v in frames.items()}
-        assert not _spectrum(tmp_path, frames, moved)["pass"], regression.__name__
-    # Control: one frame more scatter than the cap fails; a frame set missing a placement fails.
-    over = dict(frames)
-    over["1"] = _scatter(frames["1"], 1)
-    assert _spectrum(tmp_path, frames, over)["pass"]
-    many = frames["1"].astype(np.int16)
-    many[::2, ::2, :3] += 1
-    over["1"] = many.astype(np.uint8)
-    assert not _spectrum(tmp_path, frames, over)["pass"]
-
-
-# ------------------------------------------------------------------------------------------------- spline curve
-
-def test_devcurve_rule_b_explains_translucent_pixels_by_the_references_alpha(tmp_path):
-    dc = _harness("devcurve_check")
-    work = tmp_path / "work"
-    work.mkdir()
-    reference = _card()
-    reference[70:90, 20:180, 3] = 128                           # a translucent stroke: the mask
-    frames = {"0@1.0": reference.copy(), "1@1.5": reference.copy()}
-    np.savez_compressed(work / "references.npz", **frames)
-    np.savez_compressed(work / "native_opengl.npz", **frames)
-
-    def verdict(transform):
-        np.savez_compressed(work / "native_vulkan.npz", **{k: transform(v) for k, v in frames.items()})
-        return dc.vulkan_against_opengl(tmp_path)["pass"]
-
-    def stroke(image):
-        out = image.copy()
-        out[70:90, 20:180, :3] += 1
-        return out
-
-    assert verdict(lambda v: v)
-    assert verdict(stroke)                                      # every translucent pixel one level off: explained
-    # Controls: the same level on the opaque bar and the bare fill (a uniform shift), the artefact, the wild pixels.
-    for regression in REGRESSIONS:
-        assert not verdict(regression), regression.__name__
-    assert not verdict(lambda v: _shift(stroke(v)))
-    # Without its references (the mask's source) the rule cannot be judged: it fails.
-    (work / "references.npz").unlink()
-    assert not dc.vulkan_against_opengl(tmp_path)["pass"]
 
 
 # ------------------------------------------------------------------------------------------ fullscreen pass

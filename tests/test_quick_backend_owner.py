@@ -857,20 +857,19 @@ _HIDDEN_HOST_HARNESSES = frozenset({
     "native/core/python/backdrop_pyramid_check.py",
     "native/core/python/transition_route_check.py",     # its hosts through background_layer_check._host
     "native/core/python/devcurve_check.py",
-    "native/core/python/bubble_check.py",               # its cost round's 4K host
     "native/core/python/bubble_cost_matrix.py",         # its 4K-class cost hosts (one per card shape and ratio)
-    "native/core/python/oscilloscope_check.py",         # its cost round's 1440p and 4K hosts
     "native/core/python/device_loss_check.py",          # N3.6: its forced losses rebuild a host's own QRhi and device
     "native/core/python/scene_target_check.py",
     "native/core/python/mesh_buffer_check.py",
     "tools/visualizer_replay/native_stream_player.py",  # rule (b) harness: replays a take's delivery stream on each backend
+    "tools/visualizer_replay/owner_render_parity.py",   # --native --api vulkan: one kept host per process (e7a304d59)
     "native/core/python/post_stage_check.py",
-    # N5.6's core children, the same shape as mesh_buffer_check and bubble_check above (audit 28 Nov item 2, kept here
-    # by decision): each Vulkan child creates its instance with validation before any host, and each round makes and
-    # closes hosts at sizes it measures (EB's card-sized and margin hosts; Waveform's cost host at each dpr's scene
-    # size), which the owner's one kept, never-rebuilt, unvalidated host cannot be.
+    # N5.6's core children, the same shape as mesh_buffer_check above (audit 28 Nov item 2, kept here by decision):
+    # each Vulkan child creates its instance with validation before any host, and each round makes and closes hosts at
+    # sizes it measures (EB's card-sized and margin hosts), which the owner's one kept, never-rebuilt, unvalidated host
+    # cannot be. (bubble_check, oscilloscope_check and waveform_check lost their cost rounds' hosts with the Python
+    # renderer: their item rounds draw on devcurve_check's.)
     "native/core/python/eb_core_check.py",
-    "native/core/python/waveform_check.py",
 })
 _SKIPPED_DIRS = frozenset({"tests", "release", "build", "dist", "node_modules", "__pycache__"})
 
