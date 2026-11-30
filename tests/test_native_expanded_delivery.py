@@ -110,8 +110,9 @@ def test_delivery_only_preserves_undrawn_prefix_resource_order_epochs_and_arena_
 
 
 @pytest.mark.qt
+@pytest.mark.parametrize('end_input', [None, 5])
 def test_bubble_real_owner_expands_before_seed_and_first_tick_without_l_work_and_preserves_ordinary(
-        qt_app, tmp_path, monkeypatch):
+        qt_app, tmp_path, monkeypatch, end_input):
     import tools.expanded_visualizer_evidence as evidence
     import rendering.native.mode as mode_api
     from rendering.quick.window import QuickDisplayWindow
@@ -167,11 +168,13 @@ def test_bubble_real_owner_expands_before_seed_and_first_tick_without_l_work_and
         patch.setattr(mode_api, "_settings", forbidden)
         patch.setattr(evidence, "frame_digest", forbidden)
         expanded = capture.run("bubble", recording="test_owned", seconds=0.2, delivery_only=True,
-                               deliveries=tmp_path / "delivery", delivery_presentation=requested)
+                               deliveries=tmp_path / "delivery", delivery_presentation=requested,
+                               capture_end_input=end_input)
     ordinary_after = capture.run("bubble", recording="test_owned", seconds=0.2, acceptance=True)
     assert ordinary_before["digests"] == ordinary_after["digests"]
     assert expanded["complete"] and "digests" not in expanded and "L" not in expanded
-    assert seen["ticks"] == expanded["captured_inputs"] == len(clip.frames)
+    expected_count = len(clip.frames) if end_input is None else end_input
+    assert seen["ticks"] == expanded["captured_inputs"] == expected_count
     assert seen["metrics"] == ((800.0, 400.0), (1200, 600))
     assert seen["host"] == seen["scene"] == seen["metrics"][0]
     assert seen["identity"].geometry == (0, 0, 800, 400)
@@ -181,8 +184,10 @@ def test_bubble_real_owner_expands_before_seed_and_first_tick_without_l_work_and
     assert world[0] > ordinary[0] and world[1] == ordinary[1]
     assert math.isclose(world[0] / world[1], seen["scene"][0] / seen["scene"][1])
     header, *rows = [json.loads(line) for line in (tmp_path / "delivery/deliveries.jsonl").read_text().splitlines()]
-    assert [r["input"] for r in rows] == list(range(len(clip.frames)))
-    assert header["presentation"] == requested and header["capture"]["input_clip_sha256"] == clip.sha256()
+    assert [r["input"] for r in rows] == list(range(expected_count))
+    from dataclasses import replace
+    assert header["presentation"] == requested
+    assert header["capture"]["input_clip_sha256"] == replace(clip, frames=clip.frames[:expected_count]).sha256()
 
 
 @pytest.mark.parametrize("outcome", ["success", "refusal", "close_failure"])
@@ -232,10 +237,11 @@ def test_expanded_run_restores_global_eb_revision_owner_on_success_and_failure(m
 @pytest.mark.parametrize("extra", [
     [], ["--store", "capture"], ["--control", "drop@1"], ["--variant", "b"], ["--placement", "odd"],
     ["--start-input", "2", "--end-input", "3"], ["--no-blocks"], ["--layers", "P"], ["--apis", "opengl"],
+    ["--capture-end-input", "0"],
 ])
 def test_delivery_only_refuses_missing_or_contradictory_selection_before_replay(tmp_path, monkeypatch, extra):
     monkeypatch.setattr(capture, "run", lambda *args, **kwargs: pytest.fail("invalid selection reached replay"))
-    args = ["--mode", "bubble", "--out", str(tmp_path), "--delivery-only"]
+    args = ["--mode", "bubble", "--out", str(capture.ROOT / '.artifacts/scratch/packer_design/cli'), "--delivery-only"]
     if extra:
         args += ["--recording", "test_owned", "--deliveries", str(tmp_path / "delivery"), "--presentation", "expanded",
                  "--display-pixels", "1200", "750", "--dpr", "1.5", "--display-style", "hide_borders", *extra]
@@ -246,5 +252,33 @@ def test_delivery_only_refuses_missing_or_contradictory_selection_before_replay(
 
 def test_display_options_cannot_be_silently_ignored_in_l(tmp_path):
     with pytest.raises(SystemExit) as error:
-        capture.main(["--mode", "bubble", "--out", str(tmp_path), "--dpr", "1.5"])
+        capture.main(["--mode", "bubble", "--out", str(capture.ROOT / '.artifacts/scratch/packer_design/cli'),
+                      "--dpr", "1.5"])
     assert error.value.code == 2
+
+
+def test_capture_end_requires_enough_original_inputs_before_owner_is_built(tmp_path, monkeypatch):
+    import tools.expanded_visualizer_evidence as evidence
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    clip = evidence.shipped_clip(0.05)
+    monkeypatch.setattr(evidence, 'load_recording', lambda *args: clip)
+    monkeypatch.setattr(gate, 'identity_run', lambda *a, **k: pytest.fail('short prefix reached owner'))
+    with pytest.raises(ValueError, match='shorter'):
+        capture.run('bubble', recording='test_owned', delivery_only=True, deliveries=tmp_path,
+                    delivery_presentation=descriptor(), capture_end_input=len(clip.frames) + 1)
+
+
+def test_cli_passes_explicit_capture_end_without_hash_window(qt_app, tmp_path, monkeypatch):
+    def run(mode, **kwargs):
+        assert mode == 'bubble' and kwargs['delivery_only'] and kwargs['capture_end_input'] == 5
+        assert kwargs['window'] is None and kwargs['module_dir'] is None
+        return {'captured_inputs': 5, 'drawn_inputs': 1, 'undrawn_inputs': 4, 'route_failures': 0,
+                'resource_failures': 0, 'complete': True, 'elapsed_s': 0.1}
+
+    monkeypatch.setattr(capture, 'run', run)
+    assert capture.main(['--mode', 'bubble', '--out', str(capture.ROOT / '.artifacts/scratch/packer_design/cli'),
+        '--recording', 'test_owned',
+        '--deliveries', str(tmp_path / 'delivery'), '--delivery-only', '--presentation', 'expanded',
+        '--display-pixels', '1200', '750', '--dpr', '1.5', '--display-style', 'hide_borders',
+        '--capture-end-input', '5']) == 0
