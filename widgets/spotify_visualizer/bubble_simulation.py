@@ -68,9 +68,12 @@ DISPLAY_REVERSAL_BAND = 0.08
 # Extra Calm (Current_Plan 8.15): the band widens by up to DISPLAY_CALM_GAIN x the recent wobble, the wobble at most
 # DISPLAY_CALM_CAP x the band (``display_radius_filter.calm_band``). samesea and human_heavy1 replayed 60 s each (Preset
 # 2, Small Bubble Visual Smoothing .5) at full Extra Calm: visible flips down 32-44 % for heroes and small bubbles, p90
-# rise and fall lag unchanged (11-12 ms, one 90 Hz tick), no swell missed.
-DISPLAY_CALM_GAIN = 2.0
-DISPLAY_CALM_CAP = 1.0
+# rise and fall lag unchanged (11-12 ms, one 90 Hz tick), no swell missed. Raised from 2.0 / 1.0 (operator, 30 Nov: "too
+# weak ... by a small portion, the hold needs a bit more upper power"): the same takes at 1080 px, flips per frame
+# heroes .065/.072 -> .055/.062, small .110/.085 -> .083/.074; p90 rise/fall of sustained swells unchanged, none
+# missed. Gain 3.0 cost the heroes' p90 rise a tick.
+DISPLAY_CALM_GAIN = 2.5
+DISPLAY_CALM_CAP = 1.5
 
 
 @dataclass

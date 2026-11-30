@@ -191,7 +191,8 @@ runs. Order by reward:
   flips down 32-44 %, p90 rise/fall unchanged (11-12 ms), none missed. Extruded Bubble (`extruded_bubble_extra_calm`,
   small bubbles only, gain .75, cap .5; big ones gained under 5 % for a tick): Preset 1, at 100 %: small flips down
   18-19 %, medians unchanged, p90 at most one tick later (samesea), none missed. Default 0 everywhere (the plain filter
-  exactly); presets filled by the repair tool. Tests: `tests/test_display_radius_extra_calm.py`.
+  exactly); presets filled by the repair tool. Tests: `tests/test_display_radius_extra_calm.py`. Bubble's clamps later raised to
+  gain 2.5, cap 1.5 (operator: "a bit more upper power"): flips per frame a further 13-25 % down, p90 unchanged.
 - [x] 8.16 Oscilloscope trace steadiness (operator, 30 Nov: "essentially unwatchable because the noise moves so fast it
   looks like static"). Cause: the trigger searched only the newest ~11 ms (512 samples) against 10 ms capture blocks, so
   it never found the previous trace again and each frame drew an unrelated slice of the music. It now reaches back

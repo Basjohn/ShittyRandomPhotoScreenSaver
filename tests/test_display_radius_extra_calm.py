@@ -104,10 +104,11 @@ def test_extra_calm_hides_wobble_just_wider_than_the_band(mode):
 def test_a_beat_after_wobble_still_arrives_at_once_both_ways(mode):
     for calm in (0.0, 1.0):
         up = _path(_wobble(mode, 180) + [1.8] * 3, mode, calm)[180:]
-        # The widened band holds back at most its own width on the first tick; by the third the beat is drawn.
-        assert up[0] - 1.2 > 0.4 * 0.6 and 1.8 - up[2] < 0.05 * 0.6, (calm, up)
+        # The widened band holds back at most its own width on the first tick (wobble of a tenth of the radius every
+        # tick widens Bubble's to about a third); the second tick draws most of the beat, the third all of it.
+        assert up[0] - 1.2 > 0.15 * 0.6 and up[1] - 1.2 > 0.85 * 0.6 and 1.8 - up[2] < 0.05 * 0.6, (calm, up)
         down = _path(_wobble(mode, 180, centre=1.8) + [1.2] * 3, mode, calm)[180:]
-        assert 1.8 - down[0] > 0.4 * 0.6 and down[2] - 1.2 < 0.05 * 0.6, (calm, down)
+        assert 1.8 - down[0] > 0.15 * 0.6 and 1.8 - down[1] > 0.85 * 0.6 and down[2] - 1.2 < 0.05 * 0.6, (calm, down)
 
 
 def test_extruded_bubble_extra_calm_draws_only_small_bubbles_differently():
