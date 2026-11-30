@@ -176,12 +176,15 @@ runs. After 8.11, order by reward:
     Reuse evidence; CPU smoke at most 3 min, serialize GPU work. Over 10 min needs --full; over 15 min per mode or
     30 min multi-mode needs an explicit milestone decision. The fixed-window/fixture/provenance L foundation is
     landed; the fast guide owns its contract and controls. No permanent replacement set has been captured.
-    Prepared packing is built and verified. Next use the existing post-fix profile to remove remaining proof-only
-    duplicate serialization/packing work; preserve every judged digest and owner tick. No inflated budget acceptance.
+    Prepared packing is built and verified. The next source-audited slice reuses each current input's settings/card
+    JSON and unpacks only pass-predicate fields while retaining canonical header refusal: all 546 EB digests match.
+    Next measure its full-canonical cost in isolation, then use the profile for remaining proof-only work; preserve
+    every judged digest and owner tick. No inflated budget acceptance.
   - [ ] **D acceptance:** the bounded expanded Oscilloscope proof passes (fast guide D): 46 repeated inputs,
     identical 12-frame warm window, unchanged canonical L, exactly one native draw/frame and zero target-read
-    requests. ABI 55 GitHub run 46487816660 built checkpoint `fe845f102`. Next complete a temporary canonical
-    L/P capture/compare under this policy before admitting permanent references. Selected-device preflight,
+    requests. ABI 55 GitHub run 46487816660 built checkpoint `fe845f102`. Temporary canonical capture now passes
+    all 5,455 inputs on L and both P draws (591.4 s); comparison is running in `20261130_integrated_lp55_compare`.
+    Require that complete comparison before admitting permanent references. Selected-device preflight,
     complete-set publication and failed-capture evidence are landed. Preserve the earlier rejected canonical run's
     evidence; its later pixel-drift mechanism was not independently isolated. Do not retune product startup/cadence.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
@@ -213,6 +216,11 @@ runs. After 8.11, order by reward:
     at the trace owner before claiming native newest-state acceptance. Fast guide section 12 owns the measured
     transport gap and required controls: retain the admitted packet identity through an actual draw and its matched swap;
     never substitute the current GUI snapshot or reader watermark for the drawn record.
+    Next bounded slice: a trace-enabled `StreamSource` retains the admitted head with its record and latches it only
+    at a successful draw; expose a separate scalar snapshot. Resolve it through a bounded per-bind publication map,
+    then preserve the immutable result through the matching Qt cycle/swap. Keep old cycle events distinct and report
+    unresolved coverage. Prepare source/tests now, but keep ABI 55 while its canonical replay children are running;
+    coordinate ABI 56/build only after that native validation ends. No trace-disabled clocks, queries, maps or polling.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
