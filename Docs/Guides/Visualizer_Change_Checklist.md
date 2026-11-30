@@ -305,7 +305,9 @@ BTF is binding. Geometry changes are configuration, never another clock. Do not 
 presentation, configuration-ownership or resize defects. Preserve continuous positional evolution, collisions, trails, ghosts/pop/transients,
 protected renderer-visible consequences and source freshness.
 
-- [ ] `bubble_group_drift`, `bubble_collision_pop_mode` and `bubble_big_visual_smoothing` reach controller-owned logical state from resolved settings/presets.
+- [ ] `bubble_group_drift`, `bubble_collision_pop_mode`, `bubble_big_visual_smoothing` and `bubble_small_visual_smoothing` reach controller-owned logical state from resolved settings/presets.
+- [ ] Visual smoothing is display-only (`_apply_display_radius_smoothing`: a reversal deadband, then a speed-adaptive low-pass); a swell is never held back (most of it drawn on its first frame). At 0 the drawn radius is the target.
+- [ ] Border width (`bubble_big_border_width`, `bubble_small_border_width`) and `bubble_border_scaling` are presentation-only; a thicker shell widens `u_border_reach_px`, which bounds both the hero reject in `bubble.frag` and the tile pass.
 - [ ] Active music magnitude is traced before/after `reactive_source_ready`; intentional idle-energy motion is not mistaken for healthy live response.
 
 ## 9. Fade / readiness

@@ -86,6 +86,14 @@ layout(std140, binding = 18) uniform BubbleDraw {
     // position/strength; this shader adds no second pass or clock.
     float u_ghost_alpha;
     float u_ghost_decay;
+
+    // Shell (outline and ghost) thickness per class (Big / Small Bubble Border, 1 = the standard shell), how much of
+    // the shell's growth on larger viewports and fullscreen is kept (Border Scaling, 1 = the standard growth), and
+    // how far past its radius a hero's shell can reach, in px (bubble_border_reach_px: 4 at the standard shell).
+    float u_big_border_scale;
+    float u_small_border_scale;
+    float u_border_scaling;
+    float u_border_reach_px;
 };
 // The native core's tile pass (bubble_tiles.frag, Current_Plan.md 8.2): per 16 x 16 tile of this pass's target, six
 // texels of four bytes, the bits of the bubbles that can reach the tile (the rest every loop below rejects there). Read
@@ -486,7 +494,11 @@ void main() {
             float ghost_r = brad * 1.18;
             vec2 gdelta = uv - ghost_xy;
             gdelta.x *= aspect;
-            float ghost_stroke = max(0.3 * px, clamp(1.0 * (bpos.z * 1.18 / 0.04), 0.4, 1.5) * style_px - 0.5 / inner_h);
+            uint ghost_class_word = (i < 128) ? u_big_class_bits[i >> 5] : u_big_class_bits_hi[(i >> 5) - 4];
+            float ghost_scale = ((ghost_class_word & (1u << uint(i & 31))) != 0u)
+                ? u_big_border_scale : u_small_border_scale;
+            float ghost_stroke = max(0.3 * px, clamp(1.0 * (bpos.z * 1.18 / 0.04), 0.4, 1.5) * style_px - 0.5 / inner_h)
+                * ghost_scale;
             float ghost_bound = ghost_r + ghost_stroke + 2.0 * px;
             if (abs(gdelta.x) > ghost_bound || abs(gdelta.y) > ghost_bound) continue;
 
@@ -538,11 +550,12 @@ void main() {
         delta.x *= aspect;
         // Output-preserving square reject (item 8b's measured offender: this loop ran its whole body for every
         // fragment x live hero, about 55 % of the pass at 4K). Past r + 4 px along either axis the fragment lies
-        // outside the outline's outer edge (r + stroke + 0.5 px, the stroke at most 2.6 px), the body's and the
-        // dot's edge (r + 0.5 px) and the big heroes' own reject below (r + px): the ring, the dot, the specular and
-        // the coverage are each exactly 0 there, mix() leaves both layers unchanged, and skipping is byte-identical
-        // (tests/test_bubble_hero_reject.py).
-        if (abs(delta.x) > brad + 4.0 * px || abs(delta.y) > brad + 4.0 * px) continue;
+        // outside the outline's outer edge (r + stroke + 0.5 px, the stroke at most 2.6 px at the standard shell; the
+        // reach grows with the Border settings, bubble_border_reach_px), the body's and the dot's edge (r + 0.5 px) and
+        // the big heroes' own reject below (r + px): the ring, the dot, the specular and the coverage are each exactly 0
+        // there, mix() leaves both layers unchanged, and skipping is byte-identical (tests/test_bubble_hero_reject.py).
+        float hero_reach = brad + u_border_reach_px * px;
+        if (abs(delta.x) > hero_reach || abs(delta.y) > hero_reach) continue;
         float dist = length(delta);
 
         // Radius in aspect-corrected space
@@ -567,6 +580,13 @@ void main() {
         float stroke = max(0.80 * px, min(r * 0.0375, 1.8 * style_px)) + big_extra_half_px * px;
         stroke = min((2.35 + big_extra_half_px) * px,
             stroke + viewport_stroke_extra_half_px * px);
+        // Border Scaling: the shell's growth over the same bubble's on a standard card (style at 1 px, no viewport
+        // firming), kept in that proportion. The standard growth (1) skips it, so the standard shell is unchanged.
+        if (u_border_scaling != 1.0) {
+            float card_stroke = max(0.80 * px, min(r * 0.0375, 1.8 * px)) + big_extra_half_px * px;
+            stroke = max(0.30 * px, card_stroke + (stroke - card_stroke) * u_border_scaling);
+        }
+        stroke *= hero_big ? u_big_border_scale : u_small_border_scale;
 
         // --- Tiny bubble shortcut (< ~4px radius) ---
         float tiny_threshold = 4.0 * px;

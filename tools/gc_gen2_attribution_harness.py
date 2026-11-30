@@ -69,7 +69,7 @@ def _payloads():
     pulse = {
         "bass": 0.4, "mid_high": 0.25, "big_bass_pulse": 0.5,
         "small_freq_pulse": 0.5, "big_specular_max_size": 2.5,
-        "big_visual_smoothing": 0.5, "big_contraction_bias": 1.0,
+        "big_visual_smoothing": 0.5, "small_visual_smoothing": 0.0, "big_contraction_bias": 1.0,
         "big_size_clamp": 4.0,
     }
     return energy, settings, pulse

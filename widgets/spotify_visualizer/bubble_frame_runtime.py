@@ -295,6 +295,7 @@ class BubbleFrameRuntime:
             small_freq_pulse=float(pulse_payload["small_freq_pulse"]),
             big_specular_max_size=float(pulse_payload["big_specular_max_size"]),
             big_visual_smoothing=float(pulse_payload["big_visual_smoothing"]),
+            small_visual_smoothing=float(pulse_payload["small_visual_smoothing"]),
             big_contraction_bias=float(pulse_payload["big_contraction_bias"]),
             big_size_clamp=float(pulse_payload["big_size_clamp"]),
         )

@@ -33,6 +33,8 @@ layout(std140, binding = 18) uniform BubbleTiles {
     vec3 u_item_from_frag_y;
     vec3 u_window_from_target_x;  // the card's surface pixel -> the window's
     vec3 u_window_from_target_y;
+    float u_border_reach_px;      // bubble.frag's: how far past its radius a hero's shell can reach, in px
+    float u_border_scale_max;     // the thicker of the two classes' shells (this pass does not read the classes)
 };
 
 const int BUBBLE_TILE_PX = 16;
@@ -101,12 +103,12 @@ void main() {
         if (bpos.w < 0.01) continue;          // every loop of the card's pass skips it
         float brad = bpos.z * response_scale;
         vec2 centre = vec2(bpos.x * aspect, bpos.y);
-        float hero = brad + 4.0 * px;
+        float hero = brad + u_border_reach_px * px;
         vec2 lo = centre - hero;
         vec2 hi = centre + hero;
         if (ghost_on) {
             vec2 ghost_xy = mix(bpos.xy, u_bubbles_trail[i * 3].xy, ghost_history_weight);
-            float ghost = brad * 1.18 + max(0.3 * px, 1.5 * style_px) + 2.0 * px;
+            float ghost = brad * 1.18 + max(0.3 * px, 1.5 * style_px) * u_border_scale_max + 2.0 * px;
             vec2 g = vec2(ghost_xy.x * aspect, ghost_xy.y);
             lo = min(lo, g - ghost);
             hi = max(hi, g + ghost);

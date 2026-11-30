@@ -98,6 +98,7 @@ def neutral_bubble_pulse(**overrides: Any) -> dict:
         "small_freq_pulse": 0.0,
         "big_specular_max_size": 1.0,
         "big_visual_smoothing": 0.0,
+        "small_visual_smoothing": 0.0,
         "big_contraction_bias": 0.0,
         "big_size_clamp": 1.0,
     }

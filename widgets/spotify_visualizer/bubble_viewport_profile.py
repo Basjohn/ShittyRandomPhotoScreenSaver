@@ -67,6 +67,32 @@ def _smoothstep01(value: float) -> float:
     return x * x * (3.0 - 2.0 * x)
 
 
+# The shell's settings (bubble.frag): per-class thickness (Big / Small Bubble Border) and how much of its growth on larger
+# viewports is kept (Border Scaling); 1 is the standard shell. The hero reject and the tile pass reach this far past a
+# radius: HERO_REACH_PX at the standard shell, more as the settings thicken it.
+BUBBLE_BORDER_SCALE_RANGE = (0.25, 3.0)
+BUBBLE_BORDER_SCALING_RANGE = (0.0, 2.0)
+BUBBLE_HERO_REACH_PX = 4.0
+# The thinnest card-standard shell (0.80 px per side plus the big heroes' 0.25 px): the most growth Border Scaling
+# can multiply is the ceiling less this.
+_CARD_MIN_HALF_STROKE_PX = BUBBLE_BASE_HALF_STROKE_PX + BUBBLE_BIG_EXTRA_HALF_STROKE_PX
+
+
+def bubble_border_values(big_scale: float, small_scale: float, scaling: float) -> dict[str, float]:
+    """The shell's members of bubble.frag (and its tile pass) from the three Settings, clamped to their ranges: each
+    class's thickness, the growth kept, the reach past a radius (px) and the thicker class's scale."""
+    lo, hi = BUBBLE_BORDER_SCALE_RANGE
+    big = min(hi, max(lo, float(big_scale)))
+    small = min(hi, max(lo, float(small_scale)))
+    keep = min(BUBBLE_BORDER_SCALING_RANGE[1], max(BUBBLE_BORDER_SCALING_RANGE[0], float(scaling)))
+    ceiling = BUBBLE_MAX_HALF_STROKE_PX + BUBBLE_BIG_EXTRA_HALF_STROKE_PX
+    widest = ceiling + (ceiling - _CARD_MIN_HALF_STROKE_PX) * max(0.0, keep - 1.0)
+    # The outer edge is the half stroke plus 0.5 px of antialiasing; 0.4 px more of margin.
+    reach = max(BUBBLE_HERO_REACH_PX, widest * max(big, small) + 0.9)
+    return {"u_big_border_scale": big, "u_small_border_scale": small, "u_border_scaling": keep,
+            "u_border_reach_px": reach, "u_border_scale_max": max(big, small)}
+
+
 def bubble_stroke_extra_half_px(world_scale: float) -> float:
     """Extra physical half-stroke for heroes drawn ``world_scale`` times the canonical size."""
 
@@ -181,6 +207,10 @@ def scale_bubble_population(big: int, small: int, population_scale: float,
 
 __all__ = [
     "BUBBLE_BIG_EXTRA_HALF_STROKE_PX",
+    "BUBBLE_BORDER_SCALE_RANGE",
+    "BUBBLE_BORDER_SCALING_RANGE",
+    "BUBBLE_HERO_REACH_PX",
+    "bubble_border_values",
     "BUBBLE_CARD_CAPACITY",
     "DISPLAY_WIDE_LIVE_CAPACITY",
     "DISPLAY_WIDE_BREATH_GAIN_SHARE",

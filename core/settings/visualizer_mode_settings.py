@@ -1729,8 +1729,12 @@ _BUBBLE = ModeSettings(
                logical=True, percent=True, tick=50, truncate=True, runtime_high=1.0),
         Slider("bubble_big_visual_smoothing", "Hero Visual Smoothing:", 0.0, 1.0, bucket="reactivity",
                logical=True, percent=True, tick=10, truncate=True,
-               tooltip="Display-only smoothing for big/hero bubble size. Lower = rawer motion, higher = softer visual settling. "
-                       "Does not smooth the audio signal or Bubble loud-path authority."),
+               tooltip="Display-only smoothing for big/hero bubble size: hides frame-to-frame wobble while swells on a beat "
+                       "still arrive at once. 0% = the raw size. Does not smooth the audio signal or Bubble loud-path authority."),
+        Slider("bubble_small_visual_smoothing", "Small Bubble Visual Smoothing:", 0.0, 1.0, bucket="reactivity",
+               logical=True, percent=True, tick=10, truncate=True,
+               tooltip="Display-only smoothing for small bubble size, the same filter as Hero Visual Smoothing. "
+                       "0% = the raw size (no smoothing); raise it if small bubbles judder."),
         Slider("bubble_big_size_max", "Big Bubble Size:", 0.010, 0.060, bucket="population",
                logical=True, scale=1000, decimals=0, tick=10, truncate=True, display_multiplier=1000,
                tooltip="Base starting radius for big bubbles. Actual size varies ±40% around this value."),
@@ -1749,6 +1753,16 @@ _BUBBLE = ModeSettings(
                logical=True, percent=True, tick=10, truncate=True, admission_high=2.0,
                tooltip="How much big bubbles shrink during quiet passages. "
                        "100% = no contraction (default). Lower values make bubbles visibly breathe."),
+        Slider("bubble_big_border_width", "Big Bubble Border:", 0.25, 3.0, bucket="population",
+               decimals=2, scale=100, suffix="x", tick=25, truncate=True,
+               tooltip="Thickness of the big bubbles' shell (outline and ghost). 1.00x = the standard shell."),
+        Slider("bubble_small_border_width", "Small Bubble Border:", 0.25, 3.0, bucket="population",
+               decimals=2, scale=100, suffix="x", tick=25, truncate=True,
+               tooltip="Thickness of the small bubbles' shell (outline and ghost). 1.00x = the standard shell."),
+        Slider("bubble_border_scaling", "Border Scaling:", 0.0, 2.0, bucket="population",
+               decimals=2, scale=100, suffix="x", tick=25, truncate=True,
+               tooltip="How much thicker the shell gets on larger viewports and fullscreen. 1.00x = the standard growth; "
+                       "0.00x keeps the shell as on a standard card; higher values thicken it faster."),
         Slider("bubble_big_count", "Big Bubbles:", 0, 30, bucket="population",
                logical=True, scale=1, integer=True, decimals=0, truncate=True),
         Slider("bubble_small_count", "Small Bubbles:", 5, 80, bucket="population",

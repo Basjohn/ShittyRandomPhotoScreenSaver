@@ -15,6 +15,7 @@ from core.settings.bubble_gradient_semantics import (
 )
 from widgets.spotify_visualizer.bubble_viewport_profile import (
     BUBBLE_RENDER_CAPACITY,
+    bubble_border_values,
     bubble_stroke_extra_half_px,
 )
 from widgets.spotify_visualizer.render_state import (
@@ -252,6 +253,9 @@ def bubble_settings_values(logical, layout: QuickBubbleLayout, dpr: float) -> di
         "u_ghost_decay": max(0.1, min(1.0, float(parameter(parameters, "bubble_ghost_decay")))),
         # The ambient target's content size (ambient_target_size): where its content lies in the texture sampled.
         "u_ambient_px": (float(width), float(height)),
+        **bubble_border_values(parameter(parameters, "bubble_big_border_width"),
+                               parameter(parameters, "bubble_small_border_width"),
+                               parameter(parameters, "bubble_border_scaling")),
     }
     for uniform_name, parameter_name in (
         ("u_outline_color", "bubble_outline_color"),

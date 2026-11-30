@@ -707,6 +707,7 @@ def dispatch_bubble_simulation(widget: Any, now_ts: float) -> None:
         'small_freq_pulse': widget._bubble_small_freq_pulse,
         'big_specular_max_size': widget._bubble_big_specular_max_size,
         'big_visual_smoothing': widget._bubble_big_visual_smoothing,
+        'small_visual_smoothing': widget._bubble_small_visual_smoothing,
         'big_contraction_bias': widget._bubble_big_contraction_bias,
         'big_size_clamp': widget._bubble_big_size_clamp,
     })

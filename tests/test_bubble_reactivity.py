@@ -205,107 +205,59 @@ def test_authored_bubble_drift_controls_keep_lower_lows():
     assert _shape_authored_bubble_control(0.20, low_power=1.95, high_power=0.78) < 0.09
 
 
-@pytest.mark.parametrize(
-    ("target_radius", "direction"),
-    ((0.072, -1.0), (0.088, 1.0)),
-)
-def test_big_visual_smoothing_continuously_settles_inside_high_smoothing_band(
-    target_radius,
-    direction,
-):
-    """The observed 100% visual-smoothing path must not freeze then jump."""
+def _smoothed_path(targets, *, amount, start=0.040, base=0.037, is_big=True):
     sim = BubbleSimulation()
     sim._last_tick_dt = 1.0 / 90.0
-    bubble = BubbleState(
-        radius=0.037,
-        is_big=True,
-        display_radius=0.080,
-    )
-
-    outputs = [
-        sim._apply_big_display_radius_smoothing(
-            bubble,
-            target_radius,
-            1.0,
-        )
-        for _ in range(8)
-    ]
-
-    path = [0.080, *outputs]
-    assert all(
-        direction * (current - previous) > 1e-9
-        for previous, current in zip(path, path[1:])
-    )
-    assert abs(outputs[0] - 0.080) < abs(target_radius - 0.080) * 0.20
-    assert min(0.080, target_radius) < outputs[-1] < max(0.080, target_radius)
+    bubble = BubbleState(radius=base, is_big=is_big, display_radius=start)
+    return [sim._apply_display_radius_smoothing(bubble, target, amount) for target in targets]
 
 
-@pytest.mark.parametrize("direction", (-1.0, 1.0))
-def test_big_visual_smoothing_blends_rate_across_settle_transition(direction):
-    """One retained hero must not alternate between micro and macro rates."""
-    sim = BubbleSimulation()
-    dt = 1.0 / 90.0
-    sim._last_tick_dt = dt
-    bubble = BubbleState(
-        radius=0.037,
-        is_big=True,
-        display_radius=0.080,
-    )
-    effective_rates = []
-
-    for error_ratio in (0.92, 1.08, 0.93, 1.07, 0.94, 1.06):
-        previous = bubble.display_radius
-        settle_band = max(0.00340, max(bubble.radius, previous) * 0.160)
-        target = previous + direction * settle_band * error_ratio
-        output = sim._apply_big_display_radius_smoothing(
-            bubble,
-            target,
-            1.0,
-            track_diagnostics=True,
-        )
-        effective_rates.append(
-            abs(output - previous) / abs(target - previous) / dt
-        )
-
-    adjacent_jumps = [
-        abs(current - previous)
-        for previous, current in zip(effective_rates, effective_rates[1:])
-    ]
-    assert max(adjacent_jumps) < 4.0, effective_rates
-    assert all(rate > 0.0 for rate in effective_rates)
+@pytest.mark.parametrize("is_big", (True, False))
+def test_visual_smoothing_off_draws_the_target_exactly(is_big):
+    targets = [0.040, 0.052, 0.047, 0.061, 0.033]
+    assert _smoothed_path(targets, amount=0.0, is_big=is_big) == targets
 
 
-@pytest.mark.parametrize(
-    ("start_radius", "target_radius", "expected_rate_hz"),
-    ((0.040, 0.120, 40.0), (0.120, 0.030, 22.0)),
-)
-def test_big_visual_smoothing_preserves_macro_play_pause_endpoints(
-    start_radius,
-    target_radius,
-    expected_rate_hz,
-):
-    """Continuous settling must not weaken the newly-good large edge path."""
-    sim = BubbleSimulation()
-    dt = 1.0 / 90.0
-    sim._last_tick_dt = dt
-    bubble = BubbleState(
-        radius=0.037,
-        is_big=True,
-        display_radius=start_radius,
-    )
+@pytest.mark.parametrize("amount", (0.5, 1.0))
+def test_visual_smoothing_lets_a_swell_through_at_once(amount):
+    """A rise on a beat is never held back: most of it is drawn on its first frame, nearly all within three."""
+    start, target = 0.040, 0.052
+    path = _smoothed_path([target] * 3, amount=amount, start=start)
+    assert path[0] - start > 0.5 * (target - start)
+    assert target - path[2] < 0.1 * (target - start)
+    assert all(b >= a for a, b in zip([start, *path], path))
 
-    output = sim._apply_big_display_radius_smoothing(
-        bubble,
-        target_radius,
-        1.0,
-        track_diagnostics=True,
-    )
-    effective_rate_hz = (
-        abs(output - start_radius) / abs(target_radius - start_radius) / dt
-    )
 
-    assert effective_rate_hz == pytest.approx(expected_rate_hz)
-    assert sim._tracked_big_smoothing_rate_hz == pytest.approx(expected_rate_hz)
+@pytest.mark.parametrize(("amount", "wobble"), ((0.5, 0.0006), (1.0, 0.0012)))
+def test_visual_smoothing_hides_frame_to_frame_wobble(amount, wobble):
+    """A target wobbling about a level by less than the amount's deadband never turns the drawn radius back and forth."""
+    base = 0.037
+    targets = [0.040 + (wobble if i % 2 else -wobble) for i in range(60)]
+    path = _smoothed_path(targets, amount=amount, start=0.040, base=base)
+    steps = [b - a for a, b in zip(path, path[1:]) if abs(b - a) > 1e-9]
+    flips = sum(1 for a, b in zip(steps, steps[1:]) if (a > 0) != (b > 0))
+    raw_flips = len(targets) - 2
+    assert flips <= raw_flips // 10
+    assert max(path) - min(path) < 2.0 * wobble
+
+
+@pytest.mark.parametrize(("start", "target"), ((0.040, 0.120), (0.120, 0.030)))
+def test_visual_smoothing_keeps_play_pause_edges_fast(start, target):
+    path = _smoothed_path([target] * 3, amount=1.0, start=start)
+    assert abs(target - path[1]) < 0.1 * abs(target - start)
+
+
+def test_small_visual_smoothing_reaches_small_bubbles_only():
+    """Small Bubble Visual Smoothing smooths the small bubbles' drawn radius; Hero smoothing leaves them alone."""
+    def drawn(small_amount):
+        sim = BubbleSimulation()
+        sim._last_tick_dt = 1.0 / 90.0
+        small = BubbleState(radius=0.010, is_big=False, display_radius=0.010)
+        return [sim._apply_display_radius_smoothing(small, t, small_amount)
+                for t in (0.010, 0.0104, 0.0098, 0.0104, 0.0098)]
+    assert drawn(0.0) == [0.010, 0.0104, 0.0098, 0.0104, 0.0098]
+    smoothed = drawn(1.0)
+    assert max(smoothed) - min(smoothed) < 0.0006 * 0.5
 
 
 def test_big_render_diagnostics_follow_one_stable_bubble_until_retirement():

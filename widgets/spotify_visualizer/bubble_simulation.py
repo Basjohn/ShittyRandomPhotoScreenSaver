@@ -61,6 +61,15 @@ RUNTIME_SPAWN_FADE_ACTIVE_S = 0.20
 RUNTIME_SPAWN_FADE_IDLE_S = 0.50
 RUNTIME_SPAWN_IDLE_ENERGY = 0.10
 POP_FADE_S = 0.40
+# Display-only radius smoothing (``_apply_display_radius_smoothing``), at a smoothing amount of 1: a reversal must exceed
+# this share of the bubble's base radius before the drawn radius turns back; the speed-aware low-pass runs at
+# DISPLAY_MIN_CUTOFF_HZ while the size is still (DISPLAY_MAX_CUTOFF_HZ near an amount of 0) and opens by
+# DISPLAY_SPEED_BETA Hz per base radius a second of movement, the movement itself low-passed at DISPLAY_SPEED_CUTOFF_HZ.
+DISPLAY_REVERSAL_BAND = 0.08
+DISPLAY_MIN_CUTOFF_HZ = 3.0
+DISPLAY_MAX_CUTOFF_HZ = 30.0
+DISPLAY_SPEED_BETA = 1.0
+DISPLAY_SPEED_CUTOFF_HZ = 8.0
 
 
 @dataclass
@@ -96,7 +105,10 @@ class BubbleState:
     exiting: bool = False       # bubble head left the card; trail draining out
     exit_timer: float = 0.0     # time since exit began (safety destroy after grace)
     bounce_glide: float = 0.0   # short post-collision window where drift/stream are damped
-    display_radius: float = 0.0  # display-only rendered radius state for hero smoothing
+    display_radius: float = 0.0  # display-only drawn radius (_apply_display_radius_smoothing)
+    display_latch: float = 0.0   # the reversal deadband's held radius
+    display_dir: int = 0         # the way the drawn radius last moved (+1 grow, -1 shrink)
+    display_speed: float = 0.0   # low-passed drawn movement, base radii per second
     size_gate_energy: float = 0.0  # size gate as drawn: instant open, RENDER_SIZE_RELEASE_S close (hero render seam)
     fade_in_duration: float = 0.0  # alpha-only birth fade; never a geometry/reactivity authority
 
@@ -304,8 +316,7 @@ class BubbleSimulation:
         self._smoothed_speed_energy: float = 0.0  # smoothed bass for travel speed reactivity
         self._sustained_loud_energy: float = 0.0  # Bubble loudness proxy; may exceed 1.0 for supra-unit hot windows
         self._render_body_energy: float = 0.0  # clean body proxy for visible hero sizing
-        self._drawn_loud_energy: float = 0.0  # the two above as the drawn radius reads them (RENDER_SIZE_RELEASE_S)
-        self._drawn_body_energy: float = 0.0
+        self._drawn_body_energy: float = 0.0  # the body proxy as the drawn radius reads it (RENDER_SIZE_RELEASE_S)
         # Optional ambience reads these already admitted signals without altering
         # the hero solver's own slow breathing or group movement.
         self._ambient_small_breathing_target: float = 0.0
@@ -364,7 +375,6 @@ class BubbleSimulation:
         self._smoothed_speed_energy = 0.0
         self._sustained_loud_energy = 0.0
         self._render_body_energy = 0.0
-        self._drawn_loud_energy = 0.0
         self._drawn_body_energy = 0.0
         self._hot_crest_energy = 0.0
         self._bass_running_avg = 0.0
@@ -676,12 +686,11 @@ class BubbleSimulation:
             self._sustained_loud_energy,
             pulse_bass + pulse_mid * 0.12 + pulse_high * 0.06,
         )
-        # The drawn radius reads these as they rise at once and fall over RENDER_SIZE_RELEASE_S (see there).
+        # The drawn radius reads this as it rises at once and falls over RENDER_SIZE_RELEASE_S (see there).
         release = 1.0 - math.exp(-dt / RENDER_SIZE_RELEASE_S)
-        for name, value in (("_drawn_loud_energy", self._sustained_loud_energy),
-                            ("_drawn_body_energy", self._render_body_energy)):
-            held = getattr(self, name)
-            setattr(self, name, value if value >= held else held + (value - held) * release)
+        held = self._drawn_body_energy
+        value = self._render_body_energy
+        self._drawn_body_energy = value if value >= held else held + (value - held) * release
 
         # --- Small→big promotion on every beat ---
         if beat_detected:
@@ -2186,7 +2195,7 @@ class BubbleSimulation:
         )
         return base_radius * clamp_factor * (1.0 + loud_headroom + supra_headroom)
 
-    def _apply_big_display_radius_smoothing(
+    def _apply_display_radius_smoothing(
         self,
         bubble: BubbleState,
         target_radius: float,
@@ -2194,113 +2203,59 @@ class BubbleSimulation:
         *,
         track_diagnostics: bool = False,
     ) -> float:
-        """Smooth only the rendered hero radius; audio/pulse authority stays raw."""
-        if not bubble.is_big:
-            bubble.display_radius = target_radius
-            return target_radius
+        """Smooth only the drawn radius (hero or small); the audio/pulse authority stays raw.
 
+        Two stages, both display-only and per bubble. A reversal deadband first: while the target keeps moving the way
+        the drawn radius last moved it is followed at once (a swell on a beat is never held back), and it may turn
+        back only once the target has reversed by more than the band, so frame-to-frame wobble never reaches the
+        screen. Then a speed-aware low-pass (the One Euro filter): heavy while the size barely changes, letting fast
+        changes (beats, Play/Pause edges) through almost at once. The earlier filter slowed small moves instead (its
+        rate fell with the error), which held moderate swells back 155-187 ms at the 90th percentile and lost about
+        11 % of quick rises (operator, 30 Nov). ``visual_smoothing`` 0 draws the target exactly.
+        """
         amount = _clamp01(visual_smoothing)
-        if amount <= 0.001:
+        if amount <= 0.001 or bubble.display_radius <= 0.0:
             bubble.display_radius = target_radius
-            return target_radius
-
-        # Loud passages still need fast truthful size authority, but completely
-        # disabling smoothing this early makes the authored setting feel like a
-        # lie. Blend smoothing down instead of hard-bypassing it.
-        hot_blend = _clamp01(
-            max(
-                (self._drawn_loud_energy - 0.64) / 0.26,
-                (bubble.pulse_energy - 0.74) / 0.22,
-            )
-        )
-        hot_smoothing_floor = 0.62 + amount * 0.16
-        amount *= max(hot_smoothing_floor, 1.0 - hot_blend * 0.24)
-        if amount <= 0.001:
-            bubble.display_radius = target_radius
-            return target_radius
-
-        current = bubble.display_radius if bubble.display_radius > 0.0 else target_radius
-        dt = min(0.05, max(1.0 / 240.0, float(self._last_tick_dt or 0.016)))
-
-        if amount <= 0.5:
-            t = amount / 0.5
-            rise_hz = 196.0 + (112.0 - 196.0) * t
-            micro_rise_hz = 28.0 + (14.0 - 28.0) * t
-            sharp_drop_hz = 92.0 + (42.0 - 92.0) * t
-            soft_drop_hz = 42.0 + (18.0 - 42.0) * t
-            micro_drop_hz = 20.0 + (9.0 - 20.0) * t
-            micro_drop_ratio = 0.018 + (0.070 - 0.018) * t
-            settle_band_abs = 0.00032 + (0.00120 - 0.00032) * t
-            settle_band_ratio = 0.020 + (0.060 - 0.020) * t
-            snap_abs = 0.00035 + (0.0010 - 0.00035) * t
-            snap_ratio = 0.008 + (0.032 - 0.008) * t
-        else:
-            t = (amount - 0.5) / 0.5
-            rise_hz = 112.0 + (40.0 - 112.0) * t
-            micro_rise_hz = 14.0 + (4.0 - 14.0) * t
-            sharp_drop_hz = 42.0 + (22.0 - 42.0) * t
-            soft_drop_hz = 18.0 + (8.0 - 18.0) * t
-            micro_drop_hz = 9.0 + (3.0 - 9.0) * t
-            micro_drop_ratio = 0.070 + (0.150 - 0.070) * t
-            settle_band_abs = 0.00120 + (0.00340 - 0.00120) * t
-            settle_band_ratio = 0.060 + (0.160 - 0.060) * t
-            snap_abs = 0.0010 + (0.0015 - 0.0010) * t
-            snap_ratio = 0.032 + (0.055 - 0.032) * t
-
-        delta = target_radius - current
-        delta_abs = abs(delta)
-        settle_band = max(settle_band_abs, max(bubble.radius, current) * settle_band_ratio)
-
-        # Smoothing must remain continuous. The former percentage-sized hard
-        # hold band froze a hero radius through roughly 13-19% target error at
-        # the high-smoothing presets, then released it as a visible jump. Keep
-        # only a numerical epsilon; the existing micro rates own gentle visual
-        # settling without delaying or latching the underlying audio response.
-        if delta_abs <= 1e-7:
-            bubble.display_radius = max(0.001, target_radius)
+            bubble.display_latch = target_radius
+            bubble.display_dir = 0
+            bubble.display_speed = 0.0
             if track_diagnostics:
                 self._tracked_big_smoothing_rate_hz = 0.0
                 self._tracked_big_smoothing_mix = 0.0
                 self._tracked_big_smoothing_step = 0.0
-            return bubble.display_radius
+            return target_radius
 
-        # The old two-rate switch made the visual filter discontinuous exactly
-        # where a live target tends to hover: one frame used the gentle micro
-        # rate and the next used the much faster macro rate. Interpolate over a
-        # bounded error region instead. Large Play/Pause and hot-passage edges
-        # still reach the original macro endpoints; only settling is blended.
-        error_mix = _smoothstep01(delta_abs / max(1e-9, settle_band * 3.0))
-        if delta >= 0.0:
-            smoothing_mix = error_mix
-            rate_hz = micro_rise_hz + (rise_hz - micro_rise_hz) * smoothing_mix
+        base = max(bubble.radius, 1e-6)
+        dt = min(0.05, max(1.0 / 240.0, float(self._last_tick_dt or 0.016)))
+        band = DISPLAY_REVERSAL_BAND * amount * base
+        latch = bubble.display_latch if bubble.display_latch > 0.0 else bubble.display_radius
+        error = target_radius - latch
+        direction = bubble.display_dir
+        holding = 0.0
+        if (direction >= 0 and error >= 0.0) or (direction <= 0 and error <= 0.0):
+            latch = target_radius
+            if error > 0.0:
+                direction = 1
+            elif error < 0.0:
+                direction = -1
+        elif abs(error) > band:
+            latch = target_radius - math.copysign(band, error)
+            direction = 1 if error > 0.0 else -1
         else:
-            drop_ratio = (current - target_radius) / max(current, 1e-6)
-            ratio_mix = _smoothstep01(
-                (drop_ratio - micro_drop_ratio * 0.5)
-                / max(1e-9, micro_drop_ratio)
-            )
-            smoothing_mix = min(error_mix, ratio_mix)
-            sharp_mix = _smoothstep01((drop_ratio - 0.16) / 0.12)
-            macro_drop_hz = soft_drop_hz + (
-                sharp_drop_hz - soft_drop_hz
-            ) * sharp_mix
-            rate_hz = micro_drop_hz + (
-                macro_drop_hz - micro_drop_hz
-            ) * smoothing_mix
+            holding = 1.0
+        bubble.display_latch = latch
+        bubble.display_dir = direction
 
-        rate = min(1.0, dt * rate_hz)
-        previous = current
-        current += (target_radius - current) * rate
-        if (
-            amount < 0.45
-            and target_radius < current
-            and (current - target_radius) <= max(snap_abs, bubble.radius * snap_ratio)
-        ):
-            current = target_radius
-        bubble.display_radius = max(0.001, current)
+        previous = bubble.display_radius
+        speed_alpha = 1.0 - math.exp(-dt * 2.0 * math.pi * DISPLAY_SPEED_CUTOFF_HZ)
+        bubble.display_speed += ((latch - previous) / (dt * base) - bubble.display_speed) * speed_alpha
+        min_cutoff = DISPLAY_MAX_CUTOFF_HZ + (DISPLAY_MIN_CUTOFF_HZ - DISPLAY_MAX_CUTOFF_HZ) * amount
+        cutoff = min_cutoff + DISPLAY_SPEED_BETA * abs(bubble.display_speed)
+        alpha = 1.0 - math.exp(-dt * 2.0 * math.pi * cutoff)
+        bubble.display_radius = max(0.001, previous + (latch - previous) * alpha)
         if track_diagnostics:
-            self._tracked_big_smoothing_rate_hz = rate_hz
-            self._tracked_big_smoothing_mix = smoothing_mix
+            self._tracked_big_smoothing_rate_hz = cutoff
+            self._tracked_big_smoothing_mix = holding
             self._tracked_big_smoothing_step = abs(bubble.display_radius - previous)
         return bubble.display_radius
 
@@ -2803,6 +2758,7 @@ class BubbleSimulation:
                  small_freq_pulse: float = 0.5,
                  big_specular_max_size: float = 2.5,
                  big_visual_smoothing: float = 0.5,
+                 small_visual_smoothing: float = 0.0,
                  big_contraction_bias: float = 1.0,
                  big_size_clamp: float = 4.0) -> Tuple[List[float], List[float], List[float]]:
         """Return flat lists for uniform upload.
@@ -2918,16 +2874,12 @@ class BubbleSimulation:
                 target_radius = min(target_radius, clamp_limit)
 
             resolved_target_radius = max(0.001, target_radius)
-            if b.is_big:
-                r = self._apply_big_display_radius_smoothing(
-                    b,
-                    resolved_target_radius,
-                    big_visual_smoothing,
-                    track_diagnostics=b is tracked_big,
-                )
-            else:
-                r = resolved_target_radius
-                b.display_radius = r
+            r = self._apply_display_radius_smoothing(
+                b,
+                resolved_target_radius,
+                big_visual_smoothing if b.is_big else small_visual_smoothing,
+                track_diagnostics=b.is_big and b is tracked_big,
+            )
 
             if b.is_big:
                 big_render_diag["big_render_count"] += 1.0

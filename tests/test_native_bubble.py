@@ -42,7 +42,8 @@ def _parameters(**overrides) -> dict:
         "rainbow_enabled": True, "rainbow_speed": 0.7, "bubble_particle_glow_spread": 1.2,
         "bubble_particle_color": (255, 180, 90, 255), "bubble_particle_glow": True,
         "bubble_microbubble_stream": True, "bubble_microbubble_drift": False, "bubble_particle_stream": False,
-        "bubble_particle_drift": True,
+        "bubble_particle_drift": True, "bubble_big_border_width": 1.0, "bubble_small_border_width": 1.0,
+        "bubble_border_scaling": 1.0,
     }
     values.update(overrides)
     return values
@@ -209,12 +210,14 @@ def test_every_member_of_every_pass_has_exactly_one_source():
     record = set(schema_module.FIELD_NAMES)
     core = set(MODE_CORE_MEMBERS)
     assert not (set(settings) & record) and not (set(settings) & core) and not (record & core)
-    for filename, block in (("bubble.frag", "BubbleDraw"), ("bubble_ambient_points.vert", "BubbleAmbientPoints"),
+    for filename, block in (("bubble.frag", "BubbleDraw"), ("bubble_tiles.frag", "BubbleTiles"),
+                            ("bubble_ambient_points.vert", "BubbleAmbientPoints"),
                             ("bubble_ambient_mask.vert", "BubbleAmbientMask")):
         members = _members(filename, block)
         assert members <= set(settings) | record | core, (filename, members - (set(settings) | record | core))
     # Every setting and every block field has a reader (the streams' fields are the streams').
     declared = set().union(*(_members(f, b) for f, b in (("bubble.frag", "BubbleDraw"),
+                                                         ("bubble_tiles.frag", "BubbleTiles"),
                                                          ("bubble_ambient_points.vert", "BubbleAmbientPoints"),
                                                          ("bubble_ambient_mask.vert", "BubbleAmbientMask"))))
     assert set(settings) <= declared
