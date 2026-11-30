@@ -114,6 +114,21 @@ def _control_pack(filename: str, line: str, replacement: str, *more: tuple[str, 
     return probe_rings.bake(text, filename, folder)
 
 
+def use_control_pack(filename: str, baked: bytes) -> None:
+    """The program draws ``baked`` for ``filename`` (``native_stream_player.py``'s shader controls): the card's pass
+    (``bubble.frag``) through ``program_values.mode_fragment_pack``, any other pass (the tile pass's
+    ``bubble_tiles.frag``, Current_Plan.md 8.2) through the route's ``_shader_pack``."""
+    from rendering.native import program_values
+    from rendering.quick.visualizer import native_route
+
+    if filename == "bubble.frag":
+        original = program_values.mode_fragment_pack
+        program_values.mode_fragment_pack = lambda mode_id, _o=original: baked if mode_id == MODE_ID else _o(mode_id)
+        return
+    shader_pack = native_route._shader_pack
+    native_route._shader_pack = lambda name, _o=shader_pack: baked if name == filename else _o(name)
+
+
 #: The child's evidence folder (the control packs are baked under its work folder).
 _OUT: dict = {"dir": "."}
 

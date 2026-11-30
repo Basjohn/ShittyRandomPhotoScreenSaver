@@ -8,7 +8,8 @@ frames, drawn by the native stream player's harness (``native_stream_player.py``
 ``--scale``: ``card`` draws the delivered card as delivered; ``1440p`` and ``4k`` the expanded card filling a 2560 x
 1440 or 3840 x 2160 display at the delivered ratio (item 2560 x 1408 or 3840 x 2112 device pixels, the shell's inset
 kept: Current_Plan's 4K expanded card), its shafts targets at half the item (the delivered rule: 315 x 210 for 630 x
-420), its probe as delivered. The delivered settings are kept as they are: the card-derived ones (the defocus radius
+420), its probe as delivered, an item-local content rect (Bubble's) scaled onto the card. The other delivered settings
+are kept as they are: the card-derived ones (the defocus radius
 and level, the bloom's radius in pixels) are the delivered card's, so a rescaled run times the rescaled targets with the
 delivered card's blur radii (stated in the report).
 
@@ -68,6 +69,18 @@ def rescale(card: dict, sizes: dict, scale: str) -> tuple[dict, dict]:
 
         sizes["bubble_tiles"] = list(bubble_tile_target_size(pixels))
     return card, sizes
+
+
+def rescale_settings(settings: dict | None, delivered: dict, shown: dict) -> dict | None:
+    """The delivered settings with the item-local content rect (``u_content_rect``, Bubble's) moved onto the rescaled
+    card, so a rescaled run draws the content over the whole card, not in the delivered card's corner (8.2: at 4K the
+    unscaled rect left Bubble's pass at ~0.1 ms). Every other setting is kept as delivered."""
+    if not settings or "u_content_rect" not in settings or shown is delivered:
+        return settings
+    sx = float(shown["oriented_size"][0]) / max(float(delivered["oriented_size"][0]), 1e-6)
+    sy = float(shown["oriented_size"][1]) / max(float(delivered["oriented_size"][1]), 1e-6)
+    x, y, w, h = (float(v) for v in settings["u_content_rect"])
+    return dict(settings, u_content_rect=[x * sx, y * sy, w * sx, h * sy])
 
 
 def run(args) -> dict:
@@ -152,7 +165,8 @@ def run(args) -> dict:
                 host.set_device_pixel_ratio(float(shown["dpr"]))
                 scene = base.Scene(core, engine, host)
                 stream = base.Stream()
-            entry = {"card": shown, "shown": shown, "settings": settings, "sizes": shown_sizes, "variant": variant}
+            entry = {"card": shown, "shown": shown, "settings": rescale_settings(settings, card, shown),
+                     "sizes": shown_sizes, "variant": variant}
             placed_card = scene.place(entry, float(shown["dpr"]), stream)
             if drawn == 0 and arena is not None:
                 scene.mode.geometry_arena(arena.name)

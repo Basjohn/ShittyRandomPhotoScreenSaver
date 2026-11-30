@@ -55,7 +55,25 @@ CHILD_TIMEOUT_S = 7200
 SHADER_CONTROLS = {
     "bubble": {"ulp_ring": ("bubble.frag",
                             "        ring_alpha *= balpha;\n",
-                            "        ring_alpha *= balpha * 1.00000012;\n")},
+                            "        ring_alpha *= balpha * 1.00000012;\n"),
+               # The tile pass's controls (Current_Plan.md 8.2; each must change frames, so the card's pass reads the
+               # tiles and each part of a bubble's box is needed): ``tiles_drop_first`` clears bubble 0 of every
+               # word (0, 32, ...) in every tile; ``tiles_no_wake`` and ``tiles_no_ghost`` leave the wake's or the
+               # ghost's square out of the union box.
+               "tiles_drop_first": ("bubble_tiles.frag",
+                                    "            bits |= 1u << uint(i - first);\n",
+                                    "            bits |= uint(i != first) << uint(i - first);\n"),
+               "tiles_no_wake": ("bubble_tiles.frag",
+                                 "    bool wake_on = u_trail_strength > 0.001 && u_tail_opacity > 0.001;\n",
+                                 "    bool wake_on = false;\n"),
+               "tiles_no_ghost": ("bubble_tiles.frag",
+                                  "    bool ghost_on = u_ghost_alpha > 0.001;\n",
+                                  "    bool ghost_on = false;\n"),
+               # ``tiles_unread``: the card's pass keeps the tiled loops but never reads the tiles (every live bubble
+               # visited): a diagnostic, not a control (8.2: on Vulkan it splits the driver's codegen from the culling).
+               "tiles_unread": ("bubble.frag",
+                                "    if (srpssConventions.z > 0.5) {\n",
+                                "    if (false) {\n")},
     # ``ulp_water``: the backdrop's water colour one float ulp up (x 1.00000012), under every pixel of the scene.
     "extruded_bubble": {"ulp_water": ("eb_backdrop.frag",
                                       "    vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);\n",

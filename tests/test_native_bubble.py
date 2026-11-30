@@ -594,3 +594,35 @@ def test_the_tile_target_covers_the_card_in_either_orientation_in_bucket_steps()
     tiles = GENERIC_MODE_TARGET_SIZES["bubble"](snapshot, settings)["bubble_tiles"]
     assert tiles == bubble_tile_target_size(waveform_card_size(presentation))
     assert tiles[1] * 16 >= max(waveform_card_size(presentation))
+
+
+def test_the_tile_passs_shader_controls_each_edit_one_line_of_the_current_shaders():
+    # Current_Plan.md 8.2: the player's Bubble controls (and the tiles_unread diagnostic) must each find their line
+    # exactly once in today's shader sources, or a control run would fail instead of proving the tiles are read.
+    from pathlib import Path
+
+    from tools.visualizer_replay.native_stream_player import SHADER_CONTROLS
+    from widgets.spotify_visualizer import shaders
+
+    folder = Path(shaders.__file__).resolve().parent
+    controls = SHADER_CONTROLS["bubble"]
+    assert {"tiles_drop_first", "tiles_no_wake", "tiles_no_ghost", "tiles_unread"} <= set(controls)
+    for name, (filename, line, replacement) in controls.items():
+        text = (folder / filename).read_text(encoding="utf-8")
+        assert text.count(line) == 1, name
+        assert replacement != line, name
+
+
+def test_the_cost_tools_rescaled_card_carries_bubbles_content_rect_onto_the_card():
+    # 8.2: at --scale 4k the delivered item-local content rect would leave Bubble drawn in the card's corner.
+    from tools.visualizer_replay.native_stream_cost import rescale, rescale_settings
+
+    card = {"dpr": 1.5, "quarters": 0, "item_size": [420.0, 280.0], "oriented_size": [420.0, 280.0]}
+    shown, _sizes = rescale(card, {}, "4k")
+    settings = {"u_content_rect": [4.0, 4.0, 412.0, 272.0], "u_ghost_alpha": 0.37}
+    moved = rescale_settings(settings, card, shown)
+    sx, sy = shown["oriented_size"][0] / 420.0, shown["oriented_size"][1] / 280.0
+    assert moved["u_content_rect"] == pytest.approx([4.0 * sx, 4.0 * sy, 412.0 * sx, 272.0 * sy])
+    assert moved["u_ghost_alpha"] == 0.37 and settings["u_content_rect"] == [4.0, 4.0, 412.0, 272.0]
+    same, _ = rescale(card, {}, "card")
+    assert rescale_settings(settings, card, same) is settings
