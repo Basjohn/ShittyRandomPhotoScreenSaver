@@ -328,6 +328,15 @@ explain any of G2 or G3.
    menu. **Left at the click:** the canonical request's own activation build, ~55 ms (section read 8.3,
    `resolve_visualizer_activation_payload` 30.7, `SpotifyVisualizerSettings.from_mapping` 11.0, the rest 4). **Left at
    completion:** `_announce_expanded_overlay_preset` reads the whole section for the preset name, 13 ms when expanded.
+   **What was left, done (30 Nov, branch worktree-agent-afd5d89c12160aaa5).** The activation and its model are the
+   Settings owner's: `SettingsManager.resolve_visualizer_mode_activation` keeps each mode's result per store
+   (`core/settings/visualizer_mode_activation.py`) while the stored section differs only in `mode` and its Rainbow
+   mirrors and the preset catalogue's lists are the same objects; any other change drops them all. The announce reads
+   only `mode`, the mode's preset index and the preset references. `SettingsManager.get` copies a nested value once
+   (the section copy 7.6 -> 0.7 ms). Offscreen, the same profile copy, 9 modes x 3 rounds: a revisit's request
+   61-65 -> 4.9 ms (the memo 0.2, technical cache 1.3, `asdict` 1.5, presentation kwargs 1.5); the announce
+   8.5 -> 0.2 ms. Every payload, model, cache, kwargs and announced name is identical to before. **Still left:** the
+   first visit to each mode after a Settings change, ~55 ms (resolve 37, `from_mapping` 13).
 2. **Add `gpu_clock_mhz` and `gpu_3d_system_pct` to `[USAGE] sample`** (G2 point 4). Opt-in diagnostic cost is one
    NVML/PDH read per 15 s. It turns every operator session into a usable reading.
    **Done (30 Nov, merged in 3fdfd7861).** The fields are `gpu_clock_mhz` (NVML, in process, the value at the

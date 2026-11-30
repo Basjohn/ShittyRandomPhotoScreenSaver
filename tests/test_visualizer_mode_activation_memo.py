@@ -1,0 +1,125 @@
+"""Audit G6 item 1 (what remained): a mode switch's activation is resolved once per set of inputs at the Settings
+owner, ``SettingsManager.get`` copies a stored value once, and the expanded preset announce reads only its keys.
+
+Every input here is written by the test (a mode-enable set, a mode, a cache-only catalogue replacement); no preset
+contents are asserted: results are compared with the uncached resolution of the same stored section.
+"""
+from __future__ import annotations
+
+import uuid
+from copy import deepcopy
+from dataclasses import asdict
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+import core.settings.visualizer_presets as visualizer_presets
+from core.settings.default_contract import require_canonical_default
+from core.settings.settings_manager import SettingsManager
+from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
+from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, is_mode_active
+from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
+
+SECTION = "widgets.spotify_visualizer"
+MODES = tuple(mode for mode in VISUALIZER_MODE_IDS if is_mode_active(mode))
+
+
+def _manager(root: Path) -> SettingsManager:
+    return SettingsManager(organization="TestOrg", application=f"TestApp_{uuid.uuid4().hex}", storage_base_dir=root)
+
+
+def _uncached(manager: SettingsManager, mode: str):
+    return resolve_visualizer_mode_activation(manager.get(SECTION), mode)
+
+
+def _same_result(a, b) -> bool:
+    return a.activation == b.activation and asdict(a.model) == asdict(b.model)
+
+
+def test_a_mode_write_keeps_every_modes_resolved_activation(tmp_path):
+    manager = _manager(tmp_path)
+    first = {mode: manager.resolve_visualizer_mode_activation(mode) for mode in MODES[:3]}
+    for mode in MODES[:3]:
+        manager.set(f"{SECTION}.mode", mode)                 # what each completed switch persists
+        for target, resolved in first.items():
+            again = manager.resolve_visualizer_mode_activation(target)
+            assert again.activation is resolved.activation and again.model is resolved.model
+            assert _same_result(again, _uncached(manager, target))
+
+
+def test_a_settings_edit_drops_the_resolved_activations(tmp_path):
+    manager = _manager(tmp_path)
+    mode = MODES[0]
+    before = manager.resolve_visualizer_mode_activation(mode)
+    enabled = dict(require_canonical_default(f"{SECTION}.mode_activation"))
+    enabled[MODES[-1]] = not bool(enabled.get(MODES[-1], True))   # TEST INPUT, NOT A DEFAULT GOLDEN
+    manager.set(f"{SECTION}.mode_activation", enabled)
+    after = manager.resolve_visualizer_mode_activation(mode)
+    assert after.model is not before.model
+    assert _same_result(after, _uncached(manager, mode))
+
+
+def test_a_catalogue_rebuild_drops_the_resolved_activations(tmp_path, monkeypatch):
+    manager = _manager(tmp_path)
+    mode = MODES[0]
+    before = manager.resolve_visualizer_mode_activation(mode)
+    # A rebuild replaces a mode's list; the same entries in a new list stand for it without touching any preset.
+    monkeypatch.setitem(visualizer_presets._PRESETS, mode, list(visualizer_presets._PRESETS[mode]))
+    after = manager.resolve_visualizer_mode_activation(mode)
+    assert after.model is not before.model
+    assert _same_result(after, _uncached(manager, mode))
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_the_activation_never_reads_the_shared_rainbow_mirrors(tmp_path, mode):
+    manager = _manager(tmp_path)
+    section = manager.get(SECTION)
+    flipped = deepcopy(section)
+    flipped["rainbow_enabled"] = not bool(section["rainbow_enabled"])
+    flipped["rainbow_speed"] = float(section["rainbow_speed"]) + 1.25
+    assert set(ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS) == {"rainbow_enabled", "rainbow_speed"}
+    assert _same_result(resolve_visualizer_mode_activation(flipped, mode),
+                        resolve_visualizer_mode_activation(section, mode))
+
+
+def test_get_returns_one_plain_copy_that_cannot_change_the_store(tmp_path):
+    manager = _manager(tmp_path)
+    stored = manager._settings.peek("widgets")["spotify_visualizer"]
+    expected = SettingsManager._to_plain_value(deepcopy(stored))   # what get returned before: two copies
+    value = manager.get(SECTION)
+    assert value == expected and type(value) is dict
+
+    def _no_shared_containers(copy, original):
+        if isinstance(original, (dict, list)):
+            assert copy is not original
+            items = zip(copy.values(), original.values()) if isinstance(original, dict) else zip(copy, original)
+            for a, b in items:
+                _no_shared_containers(a, b)
+
+    _no_shared_containers(value, stored)
+    value["mode_activation"][MODES[0]] = "mutated"
+    value["mode"] = "mutated"
+    assert manager.get(SECTION) == expected
+    assert manager.get(f"{SECTION}.mode_activation") == expected["mode_activation"]
+
+
+def test_the_expanded_preset_announce_reads_only_its_keys(tmp_path):
+    from tests._display_manager_doubles import bare_display_manager
+    from widgets.spotify_visualizer.expanded_overlays import resolve_active_preset_display_name
+
+    manager = _manager(tmp_path)
+    manager.set(f"{SECTION}.mode", MODES[1])
+    announced: list[str] = []
+    scene = SimpleNamespace(announce_visualizer_preset=lambda name, reveal=False: announced.append(name))
+    display = bare_display_manager(settings_manager=manager)
+    display._quick_visualizer_unit = SimpleNamespace(is_retired=False, runtime=SimpleNamespace(scene_controller=scene))
+    expected = resolve_active_preset_display_name(manager.get(SECTION))
+
+    reads: list[str] = []
+    real_get = manager.get
+    manager.get = lambda key, *args: reads.append(key) or real_get(key, *args)
+    display._announce_expanded_overlay_preset()
+
+    assert reads and SECTION not in reads
+    assert announced == [expected]

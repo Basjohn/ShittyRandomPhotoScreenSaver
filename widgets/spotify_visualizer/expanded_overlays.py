@@ -73,6 +73,18 @@ def resolve_expanded_overlay_config(section: Mapping[str, Any] | None, *, card_t
     }
 
 
+def active_preset_display_name_keys(mode: Any) -> tuple[str, ...]:
+    """The section keys ``resolve_active_preset_display_name`` reads for ``mode`` (the section's stored ``mode``):
+    the mode, its preset index and the stored preset references. A caller can hand it just these instead of a copy
+    of the whole section."""
+
+    from core.settings.visualizer_mode_registry import coerce_visualizer_mode_id, get_preset_key
+    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
+
+    mode_id = coerce_visualizer_mode_id(str(mode if mode is not None else ""))
+    return ("mode", get_preset_key(mode_id), PRESET_REFERENCES_KEY)
+
+
 def resolve_active_preset_display_name(section: Mapping[str, Any] | None, mode: str | None = None) -> str:
     """The active preset's name for ``mode`` (default: the section's mode) in Title Case; "" when there is none."""
 
@@ -93,4 +105,4 @@ def resolve_active_preset_display_name(section: Mapping[str, Any] | None, mode: 
     return title_case(str(names[index]).strip())
 
 
-__all__ = ["resolve_active_preset_display_name", "resolve_expanded_overlay_config"]
+__all__ = ["active_preset_display_name_keys", "resolve_active_preset_display_name", "resolve_expanded_overlay_config"]

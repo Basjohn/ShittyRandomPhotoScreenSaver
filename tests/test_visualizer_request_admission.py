@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 import core.settings.visualizer_presets as visualizer_presets
+from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
 from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     build_visualizer_mode_activation,
@@ -32,15 +33,22 @@ class _Owner:
         return True
 
 
+class _SectionSettings:
+    """The stored Visualizer section, read per key, and its uncached activation (SettingsManager's seam)."""
+
+    def __init__(self, section: dict) -> None:
+        self.section = section
+
+    def get(self, key, default=None):
+        prefix = "widgets.spotify_visualizer."
+        return self.section.get(key[len(prefix):], default) if key.startswith(prefix) else default
+
+    def resolve_visualizer_mode_activation(self, mode):
+        return resolve_visualizer_mode_activation(dict(self.section), mode)
+
+
 def _make_manager(section: dict, owner: _Owner) -> DisplayManager:
-    return bare_display_manager(
-        _quick_visualizer_owner=owner,
-        settings_manager=SimpleNamespace(
-            get=lambda key, default=None: (
-                section if key == "widgets.spotify_visualizer" else default
-            )
-        ),
-    )
+    return bare_display_manager(_quick_visualizer_owner=owner, settings_manager=_SectionSettings(section))
 
 
 def test_request_rejects_disabled_mode_without_activation():

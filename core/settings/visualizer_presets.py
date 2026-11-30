@@ -1051,6 +1051,15 @@ def get_presets(mode: str) -> List[VisualizerPreset]:
         raise KeyError(f"unknown visualizer preset mode: {mode!r}") from exc
 
 
+def catalogue_token() -> tuple:
+    """Every mode's loaded preset list, in mode order: compared by identity, it says whether any catalogue changed.
+
+    A build or reload of a mode replaces its list (``_rebuild_mode``, a Studio save's reload, a pending mode's first
+    read); nothing changes a loaded list or its presets in place. Holding the lists keeps their identities unique.
+    Results derived from the catalogue (``visualizer_mode_activation``) hold while the token is the same."""
+    return tuple(_PRESETS.get(mode) for mode in MODES)
+
+
 def get_preset_file_path(mode: str, preset_index: int) -> Path | None:
     """Return the authored JSON backing one compact runtime preset position."""
     custom_idx = get_custom_preset_index(mode)

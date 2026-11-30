@@ -994,6 +994,12 @@ preset persistence replaces only `widgets.spotify_visualizer` plus the canonical
 Settings transaction; it must not refresh the whole widgets map or disturb Media. A same-mode preset activation reuses the
 one Visualizer owner, controller, BeatEngine/source, logical-runtime slot, retained presentation and display frame pacer.
 
+A mode request (double-click, context menu) takes the target's canonical activation and settings model from the
+Settings owner, `SettingsManager.resolve_visualizer_mode_activation`. It resolves each mode once per stored section
+(modulo `mode` and the active mode's shared Rainbow mirrors, which a mode write rewrites and no activation reads) and
+preset catalogue, per store, and drops every result on any other change (`core/settings/visualizer_mode_activation.py`).
+A completed switch's preset toast reads only the mode, its preset index and the preset references.
+
 ## Visualizer display routing
 
 Display Settings presents one row per current monitor and observes Qt topology changes while its page exists.
