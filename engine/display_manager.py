@@ -1984,22 +1984,20 @@ class DisplayManager(QObject):
         settings = self.settings_manager
         if owner is None or settings is None or owner.is_retired:
             return False
-        from core.settings.models import SpotifyVisualizerSettings
         from core.settings.visualizer_mode_registry import (
             coerce_visualizer_mode_id,
             is_mode_active,
             resolve_effective_enabled_modes,
-        )
-        from core.settings.visualizer_presets import (
-            resolve_visualizer_activation_payload,
         )
         from widgets.spotify_visualizer.technical_config import build_technical_cache
 
         target = str(mode_id or "").strip().lower()
         if coerce_visualizer_mode_id(target) != target or not is_mode_active(target):
             return False
-        section = settings.get("widgets.spotify_visualizer")
-        if not isinstance(section, dict):
+        # The activation is the Settings authority's (resolved once per set of inputs, audit G6 item 1); one that
+        # cannot resolve one (no stored section) admits no request, as a missing section did.
+        resolve_activation = getattr(settings, "resolve_visualizer_mode_activation", None)
+        if not callable(resolve_activation):
             return False
         # Deepest request-admission gate (pre-V5/V6): a normal runtime/UI request
         # must never silently route to, or re-enable, a mode outside the effective
@@ -2007,7 +2005,7 @@ class DisplayManager(QObject):
         # persisted selection substitutes at the startup resolver with an explicit
         # log; this seam rejects instead. With every mode enabled (today's
         # default) this never rejects.
-        enabled_modes = resolve_effective_enabled_modes(section.get("mode_activation"))
+        enabled_modes = resolve_effective_enabled_modes(settings.get("widgets.spotify_visualizer.mode_activation"))
         if target not in enabled_modes:
             logger.info(
                 "[VISUALIZER] Rejected runtime request for disabled mode=%s "
@@ -2035,14 +2033,10 @@ class DisplayManager(QObject):
                     self._finish_quick_visualizer_gesture()
                     if layout.is_active:
                         return False
-        candidate = dict(section)
-        candidate["mode"] = target
-        activation = resolve_visualizer_activation_payload(candidate)
-        model = SpotifyVisualizerSettings.from_mapping(
-            activation.resolved_config,
-            apply_preset_overlay=False,
-            resolve_preset_indices=False,
-        )
+        resolved = resolve_activation(target)
+        if resolved is None:
+            return False
+        activation, model = resolved
         technical_cache = build_technical_cache(None, model)
         on_complete: Callable[[str], None] = self._complete_quick_visualizer_mode_change
         if completion_observer is not None:
@@ -3833,9 +3827,20 @@ class DisplayManager(QObject):
         announce = getattr(unit.runtime.scene_controller, "announce_visualizer_preset", None)
         if not callable(announce):
             return
-        from widgets.spotify_visualizer.expanded_overlays import resolve_active_preset_display_name
+        from widgets.spotify_visualizer.expanded_overlays import (
+            active_preset_display_name_keys,
+            resolve_active_preset_display_name,
+        )
 
-        announce(resolve_active_preset_display_name(self._visualizer_section()), reveal=True)
+        # Only the keys the name is resolved from (mode, its preset index, the stored references), not a copy of the
+        # whole section (~8.5 ms a read on a real profile, audit G6 item 1).
+        mode = self._visualizer_setting("mode")
+        section: dict[str, Any] = {}
+        for key in active_preset_display_name_keys(mode):
+            value = mode if key == "mode" else self._visualizer_setting(key)
+            if value is not None:
+                section[key] = value
+        announce(resolve_active_preset_display_name(section), reveal=True)
 
     def _route_expanded_overlay_transport(self, unit: QuickDisplayUnit, key: str) -> bool:
         """A Media Controls press on the full-display Now Playing: the Media card's own transport owner, through the

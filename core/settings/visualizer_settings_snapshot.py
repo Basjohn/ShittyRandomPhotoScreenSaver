@@ -174,6 +174,13 @@ def _lookup_scoped_value(
     return None
 
 
+#: The legacy shared Rainbow keys of a canonical section: mirrors of the active mode's own Rainbow keys, written by
+#: every normalisation (the model reads ``<mode prefix>rainbow_*``, never these, and ``_resolve_per_mode_rainbow_mapping``
+#: takes the mirror from the model's output). No normalisation reads them back from its input, so with ``mode`` they
+#: are the section keys a mode write changes that no activation depends on (``visualizer_mode_activation``).
+ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS: tuple[str, ...] = ("rainbow_enabled", "rainbow_speed")
+
+
 def _resolve_per_mode_rainbow_mapping(
     data: Mapping[str, Any],
     normalized: Dict[str, Any],

@@ -48,6 +48,11 @@ from core.settings.visualizer_settings_snapshot import (
 )
 from core.settings.visualizer_preset_indices import catalogue_state
 from core.settings.stored_values import same_stored_value, share_unchanged
+from core.settings.visualizer_mode_activation import (
+    ResolvedModeActivation,
+    VisualizerModeActivationMemo,
+    resolve_visualizer_mode_activation,
+)
 from core.settings.transition_retired import RETIRED_ROOT_SETTING_KEYS, strip_retired_transition_settings
 from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
 from core.settings.visualizer_settings_contract import (
@@ -72,6 +77,11 @@ _MANAGERS_BY_STORE: "weakref.WeakKeyDictionary[object, weakref.WeakSet[SettingsM
 _NO_EXPLICIT_DEFAULT = object()
 # Per store: (preset catalogue, ((input, canonical) Visualizer section, ...)) - see _normalize_visualizer_section_locked.
 _VISUALIZER_NORMALIZATION_MEMOS: "weakref.WeakKeyDictionary[object, tuple[Any, tuple]]" = weakref.WeakKeyDictionary()
+# Per store: each Visualizer mode's activation from the stored section - see resolve_visualizer_mode_activation.
+_VISUALIZER_ACTIVATION_MEMOS: "weakref.WeakKeyDictionary[object, VisualizerModeActivationMemo]" = (
+    weakref.WeakKeyDictionary()
+)
+_PLAIN_SCALARS = frozenset((str, int, float, bool, type(None)))   # immutable: a copy may share them
 
 
 class SettingsManager(QObject):
@@ -1032,16 +1042,19 @@ class SettingsManager(QObject):
                 if cached is not self._MISSING:
                     return cached
 
-            structured_value = self._get_structured_value_locked(key)
-            if structured_value is not self._MISSING:
-                value = structured_value
+            # A nested value is the stored object itself (never changed in place, ``JsonSettingsStore.peek``),
+            # copied once here: a mapping as plain containers, anything else deep-copied. It used to be deep-copied
+            # and then rebuilt as plain containers, two copies of every nested value (~8.5 ms a Visualizer section).
+            stored = self._peek_structured_value_locked(key)
+            if stored is not self._MISSING:
+                if isinstance(stored, Mapping):
+                    return self._plain_copy(stored)
+                value = deepcopy(stored)
             else:
                 value = self._settings.value(key, default)
 
             if isinstance(value, Mapping):
-                # A recursive closure defined in ``get`` used to make one
-                # reference cycle per settings read for the cyclic GC.
-                return self._to_plain_value(value)
+                return self._plain_copy(value)
 
             # Some QSettings backends (notably on Windows) round-trip
             # QVariantList items as strings. Normalize critical list-valued
@@ -1142,6 +1155,25 @@ class SettingsManager(QObject):
     def get_organization_name(self) -> str:
         """Return the organization identity owned by this manager."""
         return self._organization
+
+    @staticmethod
+    def _plain_copy(value: Any) -> Any:
+        """One copy of a value for a caller to keep or change, in one pass: every mapping a new plain dict, every list
+        a new list, plain scalars as they are (immutable), anything else deep-copied. The same result as
+        ``_to_plain_value(deepcopy(value))``, which copied every nested value twice."""
+        cls = type(value)
+        copy = SettingsManager._plain_copy
+        if cls is dict:
+            return {key: item if type(item) in _PLAIN_SCALARS else copy(item) for key, item in value.items()}
+        if cls is list:
+            return [item if type(item) in _PLAIN_SCALARS else copy(item) for item in value]
+        if cls in _PLAIN_SCALARS:
+            return value
+        if isinstance(value, Mapping):
+            return {key: copy(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [copy(item) for item in value]
+        return deepcopy(value)
 
     @staticmethod
     def _to_plain_value(value: Any) -> Any:
@@ -1520,6 +1552,34 @@ class SettingsManager(QObject):
     def get_spotify_visualizer_settings(self) -> SpotifyVisualizerSettings:
         """Return typed settings for the Spotify visualizer widget."""
         return SpotifyVisualizerSettings.from_settings(self)
+
+    def resolve_visualizer_mode_activation(self, mode: str) -> ResolvedModeActivation | None:
+        """The stored Visualizer section's canonical activation with ``mode`` active, and its settings model.
+
+        What a mode request hands the runtime (``DisplayManager._request_quick_visualizer_mode``). Resolved once per
+        set of inputs and kept per store (``core.settings.visualizer_mode_activation``): a mode switch writes only
+        ``mode``, so cycling back to a mode reads its result again instead of paying ~45 ms of normalisation and
+        model build on the GUI thread. The result is shared with later calls: read it, never change it. None when the
+        store holds no Visualizer section.
+        """
+        target = str(mode)
+        with self._lock:
+            widgets = self._peek_locked('widgets')
+            section = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
+            if not isinstance(section, Mapping):
+                return None
+            memo = _VISUALIZER_ACTIVATION_MEMOS.get(self._settings)
+            if memo is None:
+                memo = _VISUALIZER_ACTIVATION_MEMOS[self._settings] = VisualizerModeActivationMemo()
+            hit = memo.lookup(section, target)
+            if hit is not None:
+                return hit
+            candidate = self._plain_copy(section)
+        # Resolved outside the store lock (pure: it reads only its own copy and the preset catalogue).
+        resolved = resolve_visualizer_mode_activation(candidate, target)
+        with self._lock:
+            memo.remember(section, target, resolved)
+        return resolved
 
     def set_spotify_visualizer_settings(self, model: SpotifyVisualizerSettings) -> None:
         """Persist one typed visualizer snapshot as an atomic widgets-root write.
@@ -2139,9 +2199,10 @@ class SettingsManager(QObject):
                 return self._MISSING
         return current
 
-    def _get_structured_value_locked(self, key: str) -> Any:
-        """A copy of the value under ``key``: only that value is copied, never its whole root (a copy of the widgets
-        root cost every read of one of its keys 2 ms and of the Visualizer section 9 ms on a real profile, 29 Nov)."""
+    def _peek_structured_value_locked(self, key: str) -> Any:
+        """The stored value under ``key`` itself, for reading only (``get`` copies it): never a copy of its whole root
+        (a copy of the widgets root cost every read of one of its keys 2 ms and of the Visualizer section 9 ms on a
+        real profile, 29 Nov)."""
         split = self._split_structured_key(key)
         if split is None:
             return self._MISSING
@@ -2151,8 +2212,7 @@ class SettingsManager(QObject):
         mapping = self._peek_locked(root)
         if not isinstance(mapping, Mapping):
             return self._MISSING
-        value = self._traverse_structured(mapping, parts)
-        return value if value is self._MISSING else deepcopy(value)
+        return self._traverse_structured(mapping, parts)
 
     def _set_structured_value_locked(self, key: str, value: Any) -> tuple[bool, Any]:
         split = self._split_structured_key(key)

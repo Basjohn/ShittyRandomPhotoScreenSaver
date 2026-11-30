@@ -99,6 +99,12 @@ class _Settings:
     def get_bool(self, key: str) -> bool:
         return bool(self.get(key, require_canonical_default(key)))
 
+    def resolve_visualizer_mode_activation(self, mode: str):
+        from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
+
+        section = self.widgets.get("spotify_visualizer")
+        return resolve_visualizer_mode_activation(deepcopy(section), mode) if isinstance(section, dict) else None
+
     def set(self, key: str, value) -> None:
         if key == "widgets":
             self.widgets = deepcopy(value)
