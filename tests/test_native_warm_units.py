@@ -73,7 +73,7 @@ def _record_never_draws_while_warming(record: str) -> bool:
     decided = record.find("const bool draw = m_draw && withPasses && !warming;")
     pending = "const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !readbackAsked);"
     noted = record.find("m_source->noteRecorded(draw, m_reason, m_facts);")
-    kept = record.find("if (m_draw && warming && holdsFrame(target)) {")
+    kept = record.find("if (m_draw && warming && holdsFrame(target) && m_drawnFrameBind == m_source->frameBind()) {")
     return 0 <= step < decided < noted and pending in record and decided < kept < noted
 
 
