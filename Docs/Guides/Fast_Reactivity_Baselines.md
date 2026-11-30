@@ -869,6 +869,20 @@ new expensive captures.
 - [x] Remove/retire old OpenGL routine baseline instructions where Vulkan is the sole judge.
 - [ ] Tests cover missing/mutated recording, manifest mismatch, moved challenge window, uncovered branch, accidental
   re-baseline, too-costly run, worktree retirement, and protected-master immutability.
+- [ ] Close the remaining production-program coverage gaps using actual resolved snapshots and observed draws,
+  rather than enumerating an impossible Cartesian product of settings. `reactivity_store.uncovered_variants`
+  currently fails closed for ES, Sphere, Neon Lake and Waveform. Reuse each mode's production `variant_of`/builder;
+  verify the canonical fixture's observed tuple before assigning a sentinel. The mode-local controls must cover:
+  - ES: sample policy, bar pass family (opaque/translucent/no bars), reflection and ghost dependencies. A no-bar
+    tuple or skipped pass cannot establish pixel coverage of a drawn branch.
+  - Sphere: sample policy, shadow eligibility, soft-shadow dependency, incoming/outtake selection and Vulkan winding.
+    Selecting the outtake program alone does not prove a departing cohort actually drew.
+  - Neon Lake: detail-dependent post effects, style-dependent marks, sun-dependent rays, water lines/reflection,
+    reflected-stage dependencies and terrain delta presence. A present all-zero terrain delta is distinct from None.
+  - Waveform: the program tuple carries backdrop identity; dynamic fog/stray/burst/floor-give pass gates are separate
+    draw coverage. Do not invent quality variants or enumerate arbitrary continuous backdrop colours.
+  Synthetic one-predicate CPU controls prove builder dependencies; short fixed native sentinels cover only branches
+  not already exercised by admitted canonical material. Supporting a builder does not establish observed coverage.
 - [ ] Only after A–G are green: capture the replacement Tier 1 sets and each Tier 2 mode once.
 
 ---
