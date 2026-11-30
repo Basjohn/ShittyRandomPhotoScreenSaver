@@ -30,7 +30,74 @@ percentages to ms at 90 Hz, which hidden and loaded windows do not reach.
 Separately, every GPU timestamp taken while another process uses the GPU reads about 2x high. This applies to the
 survey's 6.69 ms surface and to 8.4's pass ms.
 
-## 30 Nov, the displays-on pass, 05:08-05:19: Vulkan and OpenGL cost the same; Windows' counters under-read OpenGL (read this first)
+## 30 Nov, the operator's session on merged main, 05:38:54-05:42:06 (read this first)
+
+**What it was.** The operator ran a visible session on Vulkan from `logs/evidence_chest/logs61ae337caa.zip`. The
+logs give source head 8b73de1c5, so both G6 merges are in: the one-key settings read and the deferred menu rows. It
+ran on Display 1 at 4K, with the card expanded until 05:41:33. One lap of double-clicks went Waveform Ribbon,
+Spectrum, Oscilloscope, Bubble, Spline Curve, Shockwave Grid, Extruded Bubble and back to Waveform Ribbon. They then
+used the card's hover Rotate three or four times. There were no errors, no native faults and no Qt messages, and no
+garbage collection took 10 ms or more.
+
+Evidence: `.artifacts/evidence/performance/native_audit/20261130_operator_session_0538/` holds `logs/`, the frame
+trace and `stall_map.txt`. The script `20261130_tools/gui_stalls.py <gui_stall_stacks.log>` lists each GUI stall
+with its entry point and its leaf frame.
+
+### I1. Frame rate: every mode held 90 except Waveform Ribbon
+
+Every mode drew at 89-90 fps between switches. That includes Extruded Bubble, which held 89.5-90.5 for a minute,
+with a steady dt_max of 15-20 ms. Waveform Ribbon alternated in both of its stints: about 10 s at 68-80 draws a
+second with the scene at the same rate, then about 8 s at 89-90 draws with the scene at 140-150 frames. That is
+G3d's route wait again, and it is unchanged by the merges.
+
+### I2. The mode switch, after the merges
+
+- **The cycle's own GUI block is smaller.** The double-click (`_semantic_double_click_hit_test` →
+  `_cycle_quick_visualizer_mode`) now shows as a single 41-50 ms sampler hit per switch. Its leaves are the settings
+  normaliser, the canonical default, `SpotifyVisualizerSettings._get` and `get_preset_file_path`: G6 item 1's
+  "left at the click", which the running agent is removing. In the 04:49 session the block was ~140 ms.
+- **The first frame into the new mode** is still late: 508 ms into Shockwave Grid and 776 ms into Waveform Ribbon,
+  against 170 ms into Extruded Bubble and under 110 ms elsewhere. For the 776 ms gap the GUI thread was busy for only
+  136 ms of it. So most of the wait is not Python on the GUI thread. This is G6 item 3, unchanged, and still the
+  largest visible hitch per switch.
+- **Completion** still shows `_announce_expanded_overlay_preset` and `_publish_quick_view_orbit_admission` at 59-65 ms
+  gaps (the preset-name read, G6 item 1's remainder).
+
+### I3. New: each hover Rotate outside Edit blocks the GUI thread for 160-180 ms
+
+At 05:41:39, 05:41:45, 05:41:46 and 05:41:50, swap gaps were 161-179 ms, with the GUI thread busy for 113-165 ms of
+each. Every one runs `_publish_hover_edit_glyph` → `_route_hover_edit_glyph` →
+`_rotate_quick_visualizer_outside_edit` → `_finish_direct_visualizer_session` → `CustomLayoutOwner.save` →
+`set_widgets_map`. That path then runs `clear_custom_layout_session` → `set_custom_layout_input_blocked` →
+`_apply_input_state` on every widget. Each one logs `Section changed (silent): widgets: {...}` with the whole widgets
+section, and `SettingsManager` copies it.
+
+So one Rotate click commits the whole widget map and re-applies every widget's input state on the GUI thread. That is
+the same kind of whole-section copy as G6 item 1, at a different owner. It is ranked as G6 item 6.
+
+### I4. Usage on the new fields: the visible GPU load is far above the hidden takes
+
+The `[USAGE]` samples now carry the clock (G6 item 2). On Vulkan, PDH reads right (H1), and `gpu_pdh_3d_system_pct`
+was within 1 % of the process's own figure, so the GPU was ours:
+
+| Window (15 s) | Mode | Clock MHz | Process GPU % | All-process 3D % |
+| --- | --- | --- | --- | --- |
+| 05:39:12-27 | Waveform Ribbon, Spectrum | 885-900 | 52-53 | 52-53 |
+| 05:39:42-57 | Spline Curve, Shockwave Grid | 720-2430 | 45-55 | 46-56 |
+| 05:40:12 | Shockwave Grid | 2625 | 62 | 63 |
+| 05:40:27-41:12 | Extruded Bubble | 2760-2775 | 71-79 | 71-79 |
+| 05:41:27-57 | Waveform Ribbon (collapsed from 05:41:33) | 1095-1770 | 35-59 | 36-59 |
+
+Extruded Bubble at the top clock and 78 % busy is about 8.7 ms of GPU per 11.1 ms frame. The hidden 4K takes measured
+it at 4.7-5.0 ms. Shockwave Grid at 2625 MHz and 62 % is far above its hidden 19-21 % at the same mode.
+
+This is one session with photo transitions running. A 15 s sample can also include part of a switch. So it is not a
+measurement. It is the strongest hint yet that a visible window costs much more GPU than a hidden one: the 4K swap
+chain and its present are not in the hidden takes. **That makes E item 3 (the visible against hidden pair, measured
+with nvidia-smi) the first GPU job when the displays are back,** ahead of the Bubble successor's measurement.
+Diagnosis only: the present path is the CORE RULE's.
+
+## 30 Nov, the displays-on pass, 05:08-05:19: Vulkan and OpenGL cost the same; Windows' counters under-read OpenGL
 
 This resolves section E item 2 and changes how sections C and E read. Every take was 20 s, hidden on Display 1, with
 the Usu wallpaper and the recorded take `anything_mixed2`, the card expanded and the operator's profile. Each take
@@ -362,6 +429,16 @@ explain any of G2 or G3.
   session. `hang_stacks.log` armed only for the settings dialog. `screensaver_qml.log` has 0 warnings.
 - **Slow but outside the visualizer:** one `[MEDIA_RUNTIME] slow shared refresh total_ms=1534` at start-up, and a
   settings `_admit_settings_requested` UI callback of 247 ms when the settings dialog opened.
+- **From the operator's full bundle** (`logs/evidence_chest/logs85cde57130.zip`, the same session, byte-identical
+  trace and stall log; its 12 extra logs are now in the evidence folder's `logs/`):
+  - The cache, feeds, geometry, handles, lifecycle, settings, Spotify, Steam and verbose logs carry no errors.
+    There is one feed cache delivery of 22 ms, and image-load and feed callbacks of 17-24 ms on the GUI thread.
+  - The one slow garbage collection (81.1 ms, gen 2) is the designed barrier after the settings dialog closed
+    (`event=settings`, 04:53:16), not during the visualizer.
+  - **Side defect, recorded only:** the heap frozen at the second reveal (04:53:19) has 242,531 objects against
+    190,067 at the first. **28,563 of them are `ui.settings_theme_spec.Rgba`.** The settings dialog's theme objects
+    outlive the dialog and are frozen into the permanent generation. That is memory retained per settings visit, not
+    frame time. It is QoL suggestion 1.
 
 ### G6. What to do with this, ranked
 
@@ -387,6 +464,10 @@ explain any of G2 or G3.
    wait that dominates. Diagnose with the existing trace events first.
 4. **Teach `frame_trace_cadence.py` to check draw-to-swap before labelling `gui_starved`** (G3b). Tooling only.
 5. **Waveform Ribbon's route wait** (G3d), already on the plan from 29 Nov.
+6. **The hover Rotate outside Edit** (I3, 30 Nov 05:38 session): 160-180 ms on the GUI thread per click.
+   `CustomLayoutOwner.save` commits the whole widget map, and `clear_custom_layout_session` re-applies every
+   widget's input state. Commit only the visualizer's changed geometry, and touch only that widget's input state.
+   Pure Python, no presentation change.
 
 None of these is a cadence or presentation change. Section E's GPU items (Bubble on Vulkan, the retakes, the visible
 pair) are unchanged and still need the displays.
