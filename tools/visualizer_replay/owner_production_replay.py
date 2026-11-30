@@ -89,7 +89,7 @@ class _Presenter:
 class _Host:
     """A host unit around the unshown runtime: only the binding's host surface."""
 
-    def __init__(self, runtime: Any) -> None:
+    def __init__(self, runtime: Any, *, display_bounds: tuple[float, float] | None = None) -> None:
         from rendering.quick.widgets.host import OverlayWidgetGeometry
 
         self.screen_index = 0
@@ -97,7 +97,8 @@ class _Host:
         self.runtime = _Runtime(runtime)
         self.presenter = _Presenter()
         self.visualizer_owner = None
-        self._bounds = OverlayWidgetGeometry(0.0, 0.0, 1920.0, 1080.0)
+        width, height = (1920.0, 1080.0) if display_bounds is None else display_bounds
+        self._bounds = OverlayWidgetGeometry(0.0, 0.0, width, height)
 
     def display_bounds(self):
         return self._bounds

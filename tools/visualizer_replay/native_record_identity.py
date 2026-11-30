@@ -963,7 +963,8 @@ class DeliveryStream:
     not alter L's digests or the independent arena format."""
 
     def __init__(self, folder: Path, mode: str, keep: tuple[int, int] | None = None,
-                 arena: dict | None = None, presentation: dict | None = None) -> None:
+                 arena: dict | None = None, presentation: dict | None = None,
+                 capture: dict | None = None) -> None:
         """``keep``: only the inputs in ``[start, end)`` are written (a window run), the first with its whole state.
         ``arena``: the geometry arena's layout and writer namespace (format 2; ``write`` records each write)."""
         self.folder = Path(folder)
@@ -983,6 +984,8 @@ class DeliveryStream:
                         "resources": {"version": VERSION, "file": "resources.bin"}}
         if presentation is not None:
             header["presentation"] = dict(presentation)
+        if capture is not None:
+            header["capture"] = dict(capture)
         if arena is not None:
             header["arena"] = dict(arena)
         self._lines.write(json.dumps(header) + "\n")
@@ -1052,10 +1055,16 @@ class IdentityMirror:
     columns) it stops at the first input that differs (``FirstDifference``)."""
 
     def __init__(self, declaration: LMode, core: Any, *, switch_input: int, out: Path | None,
-                 controls: tuple[tuple[str, int], ...] = (), window: tuple[int, int] | None = None) -> None:
+                 controls: tuple[tuple[str, int], ...] = (), window: tuple[int, int] | None = None,
+                 delivery_only: bool = False, virtual_display: Any = None) -> None:
         self.declaration = declaration
-        self.blocks = NativeBlocks(declaration, core)
-        self.digests = NativeDigests(declaration.mode_id)
+        self.delivery_only = delivery_only
+        self.virtual_display = virtual_display
+        self.blocks = None if delivery_only else NativeBlocks(declaration, core)
+        self.digests = None if delivery_only else NativeDigests(declaration.mode_id)
+        self.captured_inputs = 0
+        self.resource_failures = 0
+        self.runtime: Any = None
         self.expect: dict | None = None
         self.window = window
         self.selected_drawn = 0
@@ -1121,19 +1130,32 @@ class IdentityMirror:
         scene = runtime.scene_controller
         with owner_render_parity.product_route_withheld():   # the item takes the recording route, not the product's
             self.item = scene._ensure_visualizer_items()
-        dpr = float(runtime.window.devicePixelRatio())
+        self.runtime = runtime
+        dpr = (float(runtime.window.devicePixelRatio()) if self.virtual_display is None
+               else self.virtual_display.dpr)
 
         owner_render_parity._PLACED["dpr"] = dpr          # a half-pixel placement's grid (card_placement)
         Route = _route_class()
-        self.route = Route(_Core(None if self.deliveries is None else self.deliveries.resources.record),
+        self.route = Route(_Core(None if self.deliveries is None else self._record_resource),
                            self.item.parentItem())
-        self.route.metrics = ((float(DISPLAY[0]), float(DISPLAY[1])), (round(DISPLAY[0] * dpr), round(DISPLAY[1] * dpr)))
+        self.route.metrics = (
+            ((float(DISPLAY[0]), float(DISPLAY[1])), (round(DISPLAY[0] * dpr), round(DISPLAY[1] * dpr)))
+            if self.virtual_display is None else self.virtual_display.metrics)
         self.route.observer = self
         self.item.attach_native_route(self.route)
         self.route.prepare()
 
+    def _record_resource(self, operation):
+        try:
+            self.deliveries.resources.record(operation)
+        except Exception:
+            self.resource_failures += 1
+            raise
+
     def frame(self, index: int) -> dict:
         """One input: what reached the core digested (``NativeDigests.add``)."""
+        if self.delivery_only:
+            return self._capture_frame(index)
         self.index = index
         selected = self.window is None or self.window[0] <= index < self.window[1]
         # The native packer is stateless. Warm the entire owner, but do not pack blocks that neither L nor P uses.
@@ -1164,6 +1186,22 @@ class IdentityMirror:
                             "elapsed_s": round(time.perf_counter() - self.started, 1)})
             self.write_report({"partial": True})
         return {"input": index, "identical": True}
+
+    def _capture_frame(self, index: int) -> dict:
+        """Actual expanded route delivery, including undrawn prefix; no L packer/serializers/digests."""
+        if index != self.captured_inputs or self.deliveries is None:
+            raise RuntimeError("delivery-only capture requires a contiguous input-zero stream")
+        self.virtual_display.check(self.runtime)
+        self.index = index
+        native = self._native(pack_blocks=False)
+        self.deliveries.add(index, native)
+        self.captured_inputs += 1
+        self.selected_drawn += int(bool(native["drawn"]))
+        self.index = index + 1
+        if self.captured_inputs % PROGRESS_EVERY == 0:
+            self._progress(self.summary())
+            self.write_report({"partial": True})
+        return {"input": index, "captured": True, "drawn": bool(native["drawn"])}
 
     def _expanded_delivery(self, native: dict) -> dict:
         """Project Oscilloscope P from the observed sync; never mutate its canonical L values."""
@@ -1205,7 +1243,7 @@ class IdentityMirror:
                 and item.card_values is not None):
             return {"drawn": False, **diagnostic}
         if self.declaration.drawn is not None and not self.declaration.drawn(
-                self.blocks.schema.decode(self._core_record)):
+                self._decode_record(self._core_record)):
             return {"drawn": False, **diagnostic}         # shown, but the program draws no pass this frame
         settings, card = item.settings_values, item.card_values
         sizes = dict(getattr(content, "_sizes", None) or {})
@@ -1248,6 +1286,13 @@ class IdentityMirror:
                 "sources": sources, "revision": revision, "sizes": sizes,
                 "variant": list(variant) if isinstance(variant, (tuple, list)) else variant, **encoded, **diagnostic}
 
+    def _decode_record(self, record):
+        if self.blocks is not None:
+            return self.blocks.schema.decode(record)
+        from core.visualizer_engine.native_schema import schema_for_mode
+
+        return schema_for_mode(self.declaration.mode_id).decode(record)
+
     def close(self) -> None:
         if self.route is not None:
             self.route_failures = int(self.route.failures)
@@ -1260,6 +1305,12 @@ class IdentityMirror:
             stream.write(json.dumps(line, default=str) + "\n")
 
     def summary(self) -> dict:
+        if self.delivery_only:
+            return {"captured_inputs": self.captured_inputs, "drawn_inputs": self.selected_drawn,
+                    "undrawn_inputs": self.captured_inputs - self.selected_drawn,
+                    "publications": self.publications, "refused_by_core": self.refused_by_core,
+                    "route_failures": self.route_failures, "resource_failures": self.resource_failures,
+                    "elapsed_s": round(time.perf_counter() - self.started, 1)}
         halves = {}
         for name, counts in self.counts.items():
             judged = counts["compared"] + counts["both_undrawn"]
@@ -1320,7 +1371,13 @@ def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict |
 
 
 def normalize_delivery_presentation(mode: str, value: dict) -> dict:
-    """Validate and canonicalize an opt-in expanded Oscilloscope delivery descriptor."""
+    """Canonical expanded-owner diagnostic provenance, or the existing admitted Oscilloscope projection."""
+    from tools.visualizer_replay.virtual_display import METHOD, normalize
+
+    if isinstance(value, dict) and value.get("method") == METHOD:
+        if mode not in MODES:
+            raise ValueError("expanded delivery requires a declared native mode")
+        return normalize(value)
     if mode != "oscilloscope":
         raise ValueError("expanded delivery requires Oscilloscope")
     if not isinstance(value, dict) or set(value) not in (
@@ -1349,7 +1406,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         window: tuple[int, int] | None = None, restart: bool = False, run_key: str | None = None,
         placement: str = "display", expect: dict | None = None, settings_file: Path | None = None,
         acceptance: bool = False, full_deliveries: bool = False,
-        delivery_presentation: dict | None = None) -> dict:
+        delivery_presentation: dict | None = None, delivery_only: bool = False) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only): each input's native digests (``NativeDigests``, the stored baselines' layer L) in the report's
     ``digests``, judged against a stored run by ``reactivity_store.compare_l`` (``baseline_runs``). ``module_dir``: the
@@ -1370,7 +1427,23 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
 
     if mode not in MODES:
         raise ValueError(f"layer L declares {sorted(MODES)}, not {mode!r}")
-    if delivery_presentation is not None:
+    virtual_display = None
+    if delivery_only:
+        from tools.visualizer_replay.virtual_display import VirtualDisplay, normalize
+
+        if (not recording or deliveries is None or delivery_presentation is None or module_dir is not None
+                or controls or restart or placement != "display" or window is not None or expect is not None
+                or variant != "a" or not math.isfinite(seconds) or seconds <= 0):
+            raise ValueError("delivery-only requires a real recording, deliveries and explicit expanded display; "
+                             "positive duration and no native block module, controls, restart, placement, input window, "
+                             "variant override or L expectation (select a sentinel with run_key)")
+        delivery_presentation = normalize(delivery_presentation)
+        virtual_display = VirtualDisplay.from_descriptor(delivery_presentation)
+        acceptance = True                  # immutable original input order, without parity-script events
+        full_deliveries = True
+    elif delivery_presentation is not None:
+        if delivery_presentation.get("method") == "expanded_production_owner_v1":
+            raise ValueError("expanded production-owner presentation requires delivery-only capture")
         if mode != "oscilloscope" or deliveries is None or controls:
             raise ValueError("expanded delivery requires Oscilloscope, deliveries, and no controls")
         delivery_presentation = normalize_delivery_presentation(mode, delivery_presentation)
@@ -1421,8 +1494,9 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         (out / PROGRESS_NAME).write_text("", encoding="utf-8")
     if keep is not None and not (0 <= keep[0] < keep[1]):
         raise ValueError(f"invalid input window {keep!r}")
-    mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls, window=keep)
-    mirror.delivery_presentation = delivery_presentation
+    mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls, window=keep,
+                            delivery_only=delivery_only, virtual_display=virtual_display)
+    mirror.delivery_presentation = None if delivery_only else delivery_presentation
     mirror.expect = expect
     stopped = None
     mirror.meta = {"mode": mode, "variant": variant, "clip": clip.name, "seconds": seconds,
@@ -1432,10 +1506,25 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                    "positional": dict(MODES[mode].positional), "controls": [list(c) for c in controls]}
     if run_key is not None:
         mirror.meta["run"] = run_key
+    if delivery_only:
+        from widgets.spotify_visualizer.feature_replay import REPLAY_SEED
+        from widgets.spotify_visualizer.feature_frame import canonical_json
+
+        clip_hash = hashlib.sha256()
+        for frame in clip.frames:           # the immutable consumed prefix, without retaining another full clip copy
+            clip_hash.update(canonical_json(frame.to_dict()) + b"\n")
+        mirror.meta = {"mode": mode, "purpose": "expanded_delivery_diagnostic", "clip": clip.name,
+                       "seconds": seconds, "clip_frames": len(clip.frames), "run": run_key,
+                       "presentation": delivery_presentation, "seed": REPLAY_SEED,
+                       "input_clip_sha256": clip_hash.hexdigest(),
+                       "settings_sha256": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()}
     engine_worker_link.reset_run_state_for_testing()
     register = MODES[mode].register
     try:
         with contextlib.ExitStack() as stack:
+            if delivery_only:
+                previous_dpr = parity._PLACED["dpr"]
+                stack.callback(parity._PLACED.__setitem__, "dpr", previous_dpr)
             arena = None
             if mode == "extruded_bubble":
                 # The worker's D3 side in process (the run has no worker): the drift families named as the product's
@@ -1445,9 +1534,11 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                 layout = None if arena is None else {"families": list(arena._names), "bank_bytes": arena._bank_bytes,
                                                      "namespace": arena.namespace}
                 mirror.deliveries = DeliveryStream(Path(deliveries), mode, keep=None if full_deliveries else keep,
-                                                   arena=layout, presentation=delivery_presentation)
+                                                   arena=layout, presentation=delivery_presentation,
+                                                   **({"capture": mirror.meta} if delivery_only else {}))
             if arena is not None:
-                mirror.digests.arena = True
+                if mirror.digests is not None:
+                    mirror.digests.arena = True
                 _record_writes(arena, *[s for s in (mirror.deliveries, mirror.digests) if s is not None])
             if register is not None:
                 stack.enter_context(register())
@@ -1458,8 +1549,9 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                 stack.enter_context(parity.card_placement(placement))
                 mirror.meta["placement"] = placement
             try:
+                options = ({"virtual_display": virtual_display, "collect_logical": False} if delivery_only else {})
                 run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
-                                               settings=settings, scene_mirror=mirror)
+                                               settings=settings, scene_mirror=mirror, **options)
             except FirstDifference as difference:
                 stopped = {"input": difference.index, "column": difference.column}
                 run_report = {"inputs": difference.index + 1, "final_mode": None}
@@ -1467,6 +1559,16 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         if mirror.deliveries is not None:
             mirror.deliveries.close()
     summary = mirror.summary()
+    if delivery_only:
+        complete = (summary["captured_inputs"] == run_report["inputs"] == len(clip.frames) > 0
+                    and summary["drawn_inputs"] > 0 and not summary["route_failures"]
+                    and not summary["resource_failures"])
+        report = {**mirror.meta, **summary, "inputs": run_report["inputs"],
+                  "final_mode": run_report["final_mode"], "complete": complete}
+        if out is not None:
+            mirror.write_report({"partial": False, "complete": complete, "inputs": run_report["inputs"],
+                                 "final_mode": report["final_mode"]})
+        return report
     halves = summary["halves"]
     # Expected: every input of the mode's shown span (the halves); judged: digested drawn or undrawn.
     complete = (sum(h["judged"] for h in halves.values()) == run_report["inputs"] and run_report["inputs"] > 0
@@ -1891,6 +1993,14 @@ def main(argv=None) -> int:
     parser.add_argument("--deliveries", type=Path, default=None,
                         help="a folder to write the run's delivery stream to (what reached the native core per input), "
                              "for tools/visualizer_replay/native_stream_player.py")
+    parser.add_argument("--delivery-only", action="store_true",
+                        help="CPU diagnostic: actual expanded production-owner deliveries from input zero; no L judgment")
+    parser.add_argument("--presentation", choices=("expanded",),
+                        help="with --delivery-only: explicit production-owner expansion before the first seeded input")
+    parser.add_argument("--display-pixels", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"),
+                        help="with --delivery-only: virtual display's physical pixels")
+    parser.add_argument("--dpr", type=float, help="with --delivery-only: explicit virtual display pixel ratio")
+    parser.add_argument("--display-style", help="with --delivery-only: production expanded display style")
     parser.add_argument("--placement", default="display",
                         choices=("display", "odd", "turned1", "turned2", "turned3"),
                         help="the owner's card (owner_render_parity.EXTRA_PLACEMENTS): odd, an odd-sided card; "
@@ -1921,6 +2031,26 @@ def main(argv=None) -> int:
     parser.add_argument("--scratch", type=Path, default=None,
                         help=f"with --store and P: where the delivery streams are written (default {SCRATCH})")
     args = parser.parse_args(argv)
+    presentation = None
+    if args.delivery_only:
+        if (args.store is not None or not args.recording or args.deliveries is None
+                or args.presentation != "expanded" or args.display_pixels is None or args.dpr is None
+                or args.display_style is None or args.control or args.placement != "display"
+                or args.start_input is not None or args.end_input is not None or args.variant != "a"
+                or args.no_blocks or args.module_dir != parser.get_default("module_dir")):
+            parser.error("--delivery-only needs one recording, --deliveries, --presentation expanded, --display-pixels, "
+                         "--dpr and --display-style; no store, control, placement, input window, variant or block options")
+        from tools.visualizer_replay.virtual_display import normalize
+
+        try:
+            presentation = normalize({"display_pixels": args.display_pixels, "dpr": args.dpr,
+                                      "style": args.display_style})
+            if not math.isfinite(args.seconds) or args.seconds <= 0:
+                raise ValueError("delivery-only duration must be finite and positive")
+        except ValueError as error:
+            parser.error(str(error))
+    elif any(v is not None for v in (args.presentation, args.display_pixels, args.dpr, args.display_style)):
+        parser.error("presentation/display-pixels/dpr/display-style require --delivery-only")
     if args.store is None and (args.stored or args.shader_control or args.reason or args.full):
         parser.error("--stored, --shader-control, --reason and --full need --store")
     if args.store is None and (args.window is not None or args.role is not None or args.apis is not None
@@ -1974,9 +2104,18 @@ def main(argv=None) -> int:
         del app
         return 0 if report["pass"] else 1
     report = run(args.mode, recording=args.recording, seconds=args.seconds, variant=args.variant, out=args.out,
-                 module_dir=None if args.no_blocks else args.module_dir.resolve(), controls=tuple(args.control),
+                 module_dir=None if args.no_blocks or args.delivery_only else args.module_dir.resolve(),
+                 controls=tuple(args.control),
                  deliveries=args.deliveries, run_key=args.run, placement=args.placement, settings_file=args.settings_file,
-                 window=None if args.start_input is None else (args.start_input, args.end_input))
+                 window=None if args.start_input is None else (args.start_input, args.end_input),
+                 delivery_only=args.delivery_only, delivery_presentation=presentation)
+    if args.delivery_only:
+        print(f"[P DELIVERY DIAGNOSTIC] {args.mode}: captured {report['captured_inputs']} inputs from zero "
+              f"({report['drawn_inputs']} drawn, {report['undrawn_inputs']} undrawn); "
+              f"route/resource failures {report['route_failures']}/{report['resource_failures']}; "
+              f"{'COMPLETE' if report['complete'] else 'INCOMPLETE'} in {report['elapsed_s']} s", flush=True)
+        del app
+        return 0 if report["complete"] else 1
     halves = report["halves"]
     for name in ("first", "second", "switch"):
         h = halves[name]

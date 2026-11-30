@@ -164,12 +164,15 @@ class OwnerRig:
 
     def __init__(self, mode: str, *, worker: bool | None, supervisor: Any = None, playing: bool = True,
                  clock: list | None = None, cadence: str = "manual", paced: Any = None, extra_modes=(),
-                 settings: Any = None, scene_mirror: Any = None) -> None:
+                 settings: Any = None, scene_mirror: Any = None, virtual_display: Any = None,
+                 collect_logical: bool = True) -> None:
         self.mode = mode
         #: ``settings``: Settings-section values laid over the rig's section before the binding resolves the
         #: activation (non-default controls, a preset index). ``scene_mirror``: ``owner_render_parity.SceneMirror``,
         #: attached to the unshown runtime's scene before the owner is built (it draws what the owner commits).
         self.scene_mirror = scene_mirror
+        self.virtual_display = virtual_display
+        self.collect_logical = collect_logical
         self.default_path = worker is None
         if worker is None:
             from core.diagnostics.experiment_flags import visualizer_engine_worker_admitted
@@ -312,12 +315,14 @@ class OwnerRig:
         self._stack.callback(app.processEvents)
         self._stack.callback(factory.deleteLater)
         self._stack.callback(runtime.close_runtime)
+        if self.virtual_display is not None:
+            self.virtual_display.install(runtime, self._stack)
         if self.scene_mirror is not None:
             self.scene_mirror.attach(runtime)           # before the owner binds its render source to the scene
         manager = ThreadManager()
         self._stack.callback(manager.shutdown, wait=True, timeout=30.0)
         self._stack.callback(self._stop_engines)
-        host = _Host(runtime)
+        host = _Host(runtime, display_bounds=None if self.virtual_display is None else self.virtual_display.visible)
         record: dict = {"owner": None, "unit": None}
         services = VisualizerHostServices(
             admitted_owner=lambda: record["owner"], admitted_unit=lambda: record["unit"],
@@ -403,7 +408,7 @@ class OwnerRig:
 
         def recording(logical, presentation, *, logical_revision):
             published = publish(logical, presentation, logical_revision=logical_revision)
-            if published:
+            if published and self.collect_logical:
                 self.published.append(logical)
                 self.phases.append((self.owner._mode_transition_phase, round(float(presentation.content_fade), 6)))
             return published
@@ -455,7 +460,8 @@ def rig_reflect_source(mode: str) -> str | None:
 
 
 def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = None,
-                 namespace: int | None = None, settings: Any = None, scene_mirror: Any = None) -> dict:
+                 namespace: int | None = None, settings: Any = None, scene_mirror: Any = None,
+                 virtual_display: Any = None, collect_logical: bool = True) -> dict:
     """One owner through ``script`` (``("input", frame)``, ``("display", on)``, ``("mode", target)``, ``("preset",
     mode)``, ``("orbit", (turn, tilt) | None)``, ``("reflect", True)``, ``("present", presentation kwargs)``,
     ``("settings", Settings-section values)``); the digests of the logical frames it published to its render bridge. ``worker``
@@ -474,7 +480,8 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
     first = next(value for kind, value in script if kind == "input")
     partner = next((value for kind, value in script if kind == "mode"), None)
     rig = OwnerRig(mode, worker=worker, supervisor=supervisor, playing=bool(first.playing), clock=clock,
-                   extra_modes=(partner,) if partner else (), settings=settings, scene_mirror=scene_mirror)
+                   extra_modes=(partner,) if partner else (), settings=settings, scene_mirror=scene_mirror,
+                   virtual_display=virtual_display, collect_logical=collect_logical)
     worker = rig.worker
     stream = CaptureHistoryStream()
     saved_revisions = extruded_bubble_drift_log._REVISIONS
@@ -491,6 +498,10 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                 extruded_bubble_drift_log._REVISIONS = itertools.count((int(namespace or 0) << 32) + 1)
             owner = rig.build()
             controller = owner.controller
+            if virtual_display is not None:
+                owner.set_expanded_display_style(virtual_display.style)
+                if not owner.set_expanded_display(True, animate=False):
+                    raise RuntimeError("the production owner refused diagnostic expansion before input zero")
             if not worker:
                 # The worker session's mode-generator seed (Bubble's spawn), on this owner's own controller: built,
                 # configured and started, nothing ticked yet, so the first draw is the seed's first, as in the session.
@@ -574,15 +585,20 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                 raise TransitionDeadlineFired(
                     f"the owner's wall-clock activation deadline acted during the replay ({deadlines or record_failure(rig)}"
                     "): the harness held the owner's frame loop past it, so this is not the logical run")
-            report["digests"] = [evidence.frame_digest(logical) for logical in rig.published]
-            report["phases"] = list(rig.phases)
+            if collect_logical:
+                report["digests"] = [evidence.frame_digest(logical) for logical in rig.published]
+                report["phases"] = list(rig.phases)
             if scene_mirror is not None:
                 report["pixels"] = pixels
     finally:
-        if scene_mirror is not None:
-            scene_mirror.close()                        # its GL goes while the owner's bridge is still alive
-        rig.close()
-        extruded_bubble_drift_log._REVISIONS = saved_revisions
+        try:
+            if scene_mirror is not None:
+                scene_mirror.close()                    # its GL goes while the owner's bridge is still alive
+        finally:
+            try:
+                rig.close()
+            finally:
+                extruded_bubble_drift_log._REVISIONS = saved_revisions
     return report
 
 

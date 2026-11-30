@@ -1009,5 +1009,41 @@ and a changed-threshold negative control. Host/composite teardown and Vulkan val
 Target readback for this static field control occurs only after its first-record verdict and is separate from the
 material player's one-draw contract. Native freshness, physical response and complete expanded-mode P admission remain open.
 
+### 18.4 Actual expanded production-owner diagnostic
+
+Geometry-dependent presentation must start with a separate production owner expanded before seeding and input
+zero. Its explicit virtual display descriptor supplies physical pixels, DPR and display style to the runtime
+identity, exact scene rectangle, host bounds and recording route. The descriptor refuses dimensions whose integer
+logical identity cannot round-trip to the requested physical pixels. It never infers proof dimensions from the
+operator's monitor. The delivery header identifies `expanded_production_owner_v1` and normalized metrics.
+
+This CPU-only path retains the original ordered recording prefix, route records/settings/card, resource operations,
+program epochs and any EB arena writes. It does not run an ordinary owner or L block packing, JSON packing or
+digests. A separate ordinary L run retains its existing meaning. The diagnostic command requires every display fact:
+
+```powershell
+python -m tools.visualizer_replay.native_record_identity --mode oscilloscope --recording human_heavy1 --seconds 0.5 --delivery-only --presentation expanded --display-pixels 3840 2160 --dpr 1 --display-style default --deliveries .artifacts/scratch/osc_expanded_delivery --out .artifacts/evidence/native_core/fast_proof/osc_expanded_delivery
+python -m tools.visualizer_replay.native_stream_player --deliveries .artifacts/scratch/osc_expanded_delivery --apis vulkan --scale card --readback-start-input 20 --readback-end-input 32 --out .artifacts/evidence/native_core/fast_proof/osc_expanded_player
+```
+
+Unlike the older port script, delivery-only preserves original inputs without injected pauses or mode switches, so
+the short duration above can exercise its startup. Select one changed mode and an explicitly meaningful range; a
+mode with later first draw needs a longer prefix. A header is written before completion and cannot certify a whole
+capture; require the producer's complete report and the player's expected input/hash coverage. This path alone
+does not admit a mode into acceptance P. Migration of acceptance orchestration, measured delivery cost and each
+mode's verified presentation remains a separate gate; old projected-delivery provenance is not interchangeable.
+
+Slice A's selected ABI 57 native controls pass in
+`native_core/fast_proof/20261130_expanded_owner57/`: `osc_capture` completes 46 original inputs, `osc_full` and
+`osc_repeat` match all 46 native hashes, and `osc_window` matches inputs 34–45 against that continuous replay.
+`osc_negative` deliberately drops alpha and changes all 12 judged images (expected exit 1); this diagnostic
+`--against` check compares the selected range after replay, rather than claiming stored-compare early stopping.
+`es_capture` completes the same 46-input prefix at explicit DPR 1.5; `es_window` and `es_repeat` match all 12 hashes
+at inputs 20–31, with exactly 32 material draws each. Both captures report zero route/resource failures.
+These short runs prove the actual expanded-owner delivery/native plumbing, not complete mode branches, physical
+presentation or permanent admission. The focused root CPU gate passes 64 checks with two older full Bubble/EB
+repeat controls deliberately deselected; it includes malformed selectors, real Bubble display-wide world before
+seed/input zero, operator-DPR independence, no L work and identical subsequent ordinary L digests.
+
 The standard is unchanged: **accepted behavior must not drift unnoticed**. The process is changed so the standard is
 cheap enough to run when it matters instead of becoming a two-hour ritual that people learn to avoid.

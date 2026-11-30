@@ -732,7 +732,9 @@ def test_compare_refuses_if_reference_changes_during_replay(tmp_path, monkeypatc
 def test_unimplemented_p_mode_refuses_before_probe_or_replay(tmp_path, monkeypatch):
     from tools.visualizer_replay import native_record_identity as identity
     from tools.visualizer_replay import native_stream_player as player
-    mode = next(mode for mode in rs.TIERS if mode not in player.MODES)
+    mode = next(iter(rs.TIERS))
+    # Adapter coverage can be complete. Deliberately remove one to exercise the refusal contract.
+    monkeypatch.delitem(player.MODES, mode)
     monkeypatch.setattr(identity, '_probe_runtime', lambda *a: pytest.fail('probe started'))
     monkeypatch.setattr(identity, '_baseline_runs', lambda *a, **kw: pytest.fail('replay started'))
     with pytest.raises(rs.Refused, match='no native stream player adapter'):
