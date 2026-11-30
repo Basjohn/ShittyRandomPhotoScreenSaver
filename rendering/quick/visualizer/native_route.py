@@ -1,5 +1,5 @@
-"""The Visualizer's native route (Current_Plan.md item 8b, N2.5 box 7; D10 point 4): on the Vulkan backend the
-Visualizer item draws nothing itself; a native mode's frames are drawn by the native core's item in its content host.
+"""The Visualizer's native route (Current_Plan.md item 8b, N2.5 box 7; D10 point 4; NF): on either API the Visualizer
+item draws nothing itself; every mode's frames are drawn by the native core's item in its content host.
 
 Route (N2.5 box 1): ``VisualizerRenderItem`` keeps everything the scene and its owner read from it (the bound
 identity, the committed presentation record, the prewarm and drop edges); with a route attached it never creates a
@@ -786,15 +786,6 @@ FAILURE_FADE_MS = round(ACTIVATION_SCENE_FADE_DURATION_S * 1000.0)
 REFUSED_RUN_FADE = 30
 
 
-def native_route_wanted(backend: str | None = None) -> bool:
-    """Whether the Visualizer draws through the native route on ``backend`` (the process's when None): Vulkan. The
-    owner is ``rendering.quick.bootstrap.native_visualizer_route_wanted``, which the scene asks before importing this
-    module."""
-    from rendering.quick.bootstrap import native_visualizer_route_wanted
-
-    return native_visualizer_route_wanted(backend)
-
-
 class NativeVisualizerRoute:
     """One Visualizer item's native drawing: a native item in ``content_host`` and the frame stream it reads."""
 
@@ -878,6 +869,38 @@ class NativeVisualizerRoute:
             mode_id=str(identity.mode_id), composite=content.composite, draws=int(status.draws),
             revision=int(getattr(self._snapshot, "logical_revision", 0) or 0),
             logical_timestamp=float(getattr(logical, "logical_timestamp", 0.0) or 0.0))
+
+    def renderer_prepared(self, identity: Any) -> bool:
+        """GUI thread, the prepared reveal's edge (step 6, the 3D swap fade): whether the core has drawn a frame of
+        ``identity``'s stream, its build's pipelines all made (ABI 53: a record that still makes one draws nothing). The
+        owner reads it at its presents while it holds the target's fade at zero, so the fade starts on the first drawn
+        frame, never at the swap. False while another identity (or none) is bound; True once the content fails (the
+        route fades its card itself) or reports nothing."""
+        content = self._content
+        if self.closed or content is None or identity != self._identity:
+            return False
+        status = content.composite.content_status()
+        if status is None or status.failing:
+            return True
+        return status.binds > 0 and status.drawn_bind == status.binds
+
+    def renderer_preparation_progress(self, identity: Any) -> int:
+        """The warm units the bound content has run (ABI 53): the prepared reveal's bound runs from the last one, so a
+        warm-up that keeps going is never cut short by the deadline. 0 while ``identity`` is not the bound one."""
+        content = self._content
+        if self.closed or content is None or identity != self._identity:
+            return 0
+        status = content.composite.content_status()
+        return 0 if status is None else int(status.warm_done)
+
+    def bound_content_status(self) -> tuple[str, Any] | None:
+        """GUI thread, a reading (the live check's per-switch warm report): (the bound mode's id, its content's
+        ``ContentStatus`` from ``rendering.native.composite``, None when the core reports none), or None with nothing
+        bound. Nothing is changed."""
+        content = self._content
+        if self.closed or content is None or self._identity is None:
+            return None
+        return str(self._identity.mode_id), content.composite.content_status()
 
     def prepare(self) -> None:
         """At attach (long before an activation): each kind's native item made and its synchronisation asked for, so it
@@ -1805,25 +1828,20 @@ def _placement_key(presentation: Any) -> tuple:
         "outer_rect", "content_rect", "content_rotation_quarters", "dpr"))
 
 
-def attach_native_route(item: Any, content_host: Any, backend: str | None = None) -> NativeVisualizerRoute | None:
-    """On the native route's backend: the route of ``item`` (a ``VisualizerRenderItem``) in ``content_host``, from the
-    process's native core (``rendering.quick.bootstrap.native_core``). Elsewhere None, and nothing is created."""
-    if not native_route_wanted(backend):
-        return None
-    from rendering.quick.bootstrap import native_core
-
-    from rendering.quick.bootstrap import window_hosted
+def attach_native_route(item: Any, content_host: Any) -> NativeVisualizerRoute | None:
+    """The route of ``item`` (a ``VisualizerRenderItem``) in ``content_host``, from the process's native core
+    (``rendering.quick.bootstrap.native_core``), on either API. None, and nothing created, when no core is loaded or the
+    core did not host the window (the degraded display: no Visualizer is drawn there)."""
+    from rendering.quick.bootstrap import native_core, window_hosted
 
     core = native_core()
-    if core is None:
-        raise RuntimeError("the Visualizer's native route needs the native core (start_quick_backend on Vulkan)")
-    if not window_hosted(content_host.window()):
-        return None                    # a window the core did not host (its degraded display): nothing to draw on
+    if core is None or not window_hosted(content_host.window()):
+        return None
     route = NativeVisualizerRoute(core, content_host)
     item.attach_native_route(route)                # the item hands the route its update (round 2, M3, M4)
     route.prepare()
     return route
 
 
-__all__ = ["GENERIC_MODE_SETTINGS", "NATIVE_MODE_IDS", "NativeVisualizerRoute", "attach_native_route", "content_host_origin",
-           "native_route_wanted"]
+__all__ = ["GENERIC_MODE_SETTINGS", "NATIVE_MODE_IDS", "NativeVisualizerRoute", "attach_native_route",
+           "content_host_origin"]

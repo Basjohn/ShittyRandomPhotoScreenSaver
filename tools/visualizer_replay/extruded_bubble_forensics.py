@@ -2,7 +2,7 @@
 
 Never writes Settings/presets or installs product instrumentation. Recorded post-DSP
 bands are immutable: technical sensitivity/floor overrides cannot reanalyse them.
-Use --capture for native production-host pixels and same-frame zero-swell controls.
+(Its ``--capture`` pixels and zero-swell controls were the Python renderer's, deleted with it.)
 """
 from __future__ import annotations
 
@@ -72,7 +72,6 @@ def run(args):
         'rendering/gl_programs/scene3d_optics.py',
         'rendering/quick/scene3d/defocus.py',
         'rendering/quick/visualizer/implementations/extruded_bubble.py',
-        'tools/extruded_bubble_capture.py',
         'tools/visualizer_replay/driver.py',
         'tools/visualizer_replay/extruded_bubble_forensics.py')]
     paths.extend((root / 'rendering/gl_programs').glob('extruded_bubble*.py'))
@@ -130,7 +129,6 @@ def run(args):
         return
     observed = {}
     rows = []
-    bases_at_time = {}
     original_accept = ReplayBeatEngine.accept_feature_frame
     original_advance = ExtrudedBubbleFrameRuntime.advance
     origin = clip.frames[0].timestamp_us / 1e6
@@ -167,7 +165,6 @@ def run(args):
         eligible = records[(records[:, 7] < 0) & (records[:, 4] > 0.)]
         mapped = {int(rec[6]): shell for rec, shell in zip(eligible, shells)}
         bases = {bubble.ident: bubble for bubble in runtime._simulation._bubbles}
-        bases_at_time[snapshot.time] = {ident: bubble.radius for ident, bubble in bases.items()}
         objects = []
         view_matrix = np.asarray(world_to_view).reshape(3, 3).T
         for rec in records:
@@ -205,7 +202,6 @@ def run(args):
                          objects=objects))
         return snapshot
 
-    pixel_records = []
     # Explicit PCM mode recomputes the production body-band DSP only. Recorded onsets,
     # loudness and cadence remain unchanged; this is a controlled hybrid, not a live run.
     band_getter = (_SpotifyBeatEngine.get_bubble_energy_bands if args.reanalyze_pcm
@@ -218,42 +214,7 @@ def run(args):
             patch.object(ReplayBeatEngine, 'get_bubble_energy_bands', band_getter), \
             patch.object(ReplayBeatEngine, eb_body_name, eb_body_getter, create=True), \
             patch.object(ExtrudedBubbleFrameRuntime, 'advance', advance):
-        if args.capture:
-            from tools import extruded_bubble_capture as capture_tool
-            from PIL import Image
-            original_draw = capture_tool._draw
-
-            def paired_draw(host, target, snapshot, size, window, passes=None):
-                rgba, gpu_ms = original_draw(host, target, snapshot, size, window, passes)
-                state = snapshot.logical.mode_state
-                recs = np.asarray(state.bubbles).reshape(-1, 8).copy()
-                # Same world, camera, lighting, time, population and alpha; remove only musical swell.
-                recs[:, 3] -= np.array([bases_at_time[state.time][int(rec[6])] for rec in recs]) * recs[:, 5]
-                recs[:, 5] = 0
-                neutral_state = replace(state, bubbles=tuple(map(float, recs.ravel())))
-                neutral = replace(snapshot, logical=replace(snapshot.logical, mode_state=neutral_state))
-                # Keep the normal-frame pass ledger separate from counterfactual costs.
-                before = dict(passes.frame) if passes else None
-                plain, _ = original_draw(host, target, neutral, size, window, passes)
-                if passes:
-                    passes.frame = before
-                index = len(pixel_records)
-                Image.fromarray(plain).save(output / f'zero_swell_{index:04d}.png')
-                diff = np.abs(rgba[..., :3].astype(float) - plain[..., :3].astype(float))
-                heat = np.clip(diff * 6, 0, 255).astype('uint8')
-                Image.fromarray(heat).save(output / f'swell_difference_{index:04d}.png')
-                pixel_records.append(dict(frame=index, logical_time=state.time,
-                                          mean_abs_rgb=float(diff.mean()),
-                                          pixels_rgb_delta_gt3=int((diff.max(axis=2) > 3).sum()),
-                                          scope='same-frame all-bubble swell intervention; not musical correlation or a segmented radius measurement'))
-                return rgba, gpu_ms
-
-            with patch.object(capture_tool, '_draw', paired_draw):
-                capture_tool.capture(output, args.clip, size=size, window=size, overrides=overrides,
-                                     start=args.start, duration=args.duration, fps=args.fps,
-                                     gif=args.gif, passes=args.passes, preset=args.preset)
-        else:
-            replay_clip(clip, 'extruded_bubble', settings=settings)
+        replay_clip(clip, 'extruded_bubble', settings=settings)
     selected = [row for row in rows if row['time_s'] >= args.start]
     if not selected:
         raise ValueError('requested interval contains no recorded frames')
@@ -289,8 +250,7 @@ def run(args):
                    stable_ids=stable,
                    mature_large_swell=distribution([o['record'][5] for o in mature if o['large']]),
                    mature_small_swell=distribution([o['record'][5] for o in mature if not o['large']]),
-                   musical_radius_delta_px=distribution([o['musical_radius_delta_px'] for o in mature]),
-                   pixels=pixel_records)
+                   musical_radius_delta_px=distribution([o['musical_radius_delta_px'] for o in mature]))
     with (output / 'custody.jsonl').open('w', encoding='utf-8') as stream:
         for row in rows:
             stream.write(json.dumps(row, separators=(',', ':')) + '\n')
@@ -310,25 +270,17 @@ def main():
     parser.add_argument('--duration', type=float, default=60)
     parser.add_argument('--size', default='1672x941')
     parser.add_argument('--set', action='append', default=[])
-    parser.add_argument('--capture', action='store_true')
     parser.add_argument('--probe-controls', action='store_true', help='paired sustained/idle interventions; no GPU')
     parser.add_argument('--reanalyze-pcm', action='store_true',
                         help='production body-band DSP from native PCM; recorded onsets/loudness/cadence retained')
-    parser.add_argument('--passes', action='store_true')
-    parser.add_argument('--gif', action='store_true')
-    parser.add_argument('--fps', type=float, default=6)
     args = parser.parse_args()
     evidence_media.redirect_output(args, "output", "extruded_bubble_forensics")
     from core.settings.visualizer_presets import get_custom_preset_index
     art_count = get_custom_preset_index('extruded_bubble')
-    if args.duration <= 0 or args.start < 0 or args.fps <= 0 or not 1 <= args.preset <= art_count:
-        parser.error(f'duration/fps must be positive, start nonnegative, preset 1..{art_count}')
-    if args.probe_controls and (args.capture or args.reanalyze_pcm):
-        parser.error('--probe-controls is separate from --capture/--reanalyze-pcm')
-    if args.capture:
-        from rendering.gl_error_policy import disable_per_call_gl_error_checking
-        if not disable_per_call_gl_error_checking():
-            raise RuntimeError('GL imported before production policy')
+    if args.duration <= 0 or args.start < 0 or not 1 <= args.preset <= art_count:
+        parser.error(f'duration must be positive, start nonnegative, preset 1..{art_count}')
+    if args.probe_controls and args.reanalyze_pcm:
+        parser.error('--probe-controls is separate from --reanalyze-pcm')
     run(args)
 
 

@@ -48,7 +48,7 @@ meets it before the operator does.
 * **Report** (``summary.json`` and a table, steady window only: startup and teardown are reported apart): logical
   tick time and its share of its thread's time, revisions/s, the age chain (publish -> sync -> render -> swap, the
   consumed revision's age at sync and how many newer ones were waiting), render-mode time, swap pacing, the first 2 s
-  after startup, the HUD age, and for Extruded Bubble the render stages (``tools/eb_live_phases.py``). Lines starting
+  after startup, the HUD age, and the native route's take of each published frame (``tools/eb_live_phases.py``). Lines starting
   ``FLAG`` name a known trap; see ``Docs/Guides/Visualizer_Change_Checklist.md`` "Live-shape performance".
   On the engine worker the same age chain is read from the worker's own publish stamps (each frame
   slot's ``publish_ns``, on the clock every process shares; the main side records a frame's publish when it takes
@@ -1324,10 +1324,15 @@ def _measure(args, out: Path, clip: Path | None) -> int:
         return EXIT_DEADLINE
     switches = None
     if args.mode_switch:
-        state_path = out / "mode_switch.json"
+        from tools.live_check_view_orbit import trace_swaps
+
+        state_path, trace = out / "mode_switch.json", out / "logs" / "screensaver_frame_trace.bin"
+        # Step 6 (ABI 53): each switch's native warm-up reading (the runner's) beside its largest swap gap (the
+        # trace's), in mode_switch_summary.json and summary.json's mode_switch_native.
         switches = analyse_mode_switches(json.loads(state_path.read_text(encoding="utf-8"))
                                          if state_path.exists() else None,
-                                         times=args.mode_switch, returncode=runner.returncode)
+                                         times=args.mode_switch, returncode=runner.returncode,
+                                         swaps_by_screen=trace_swaps(trace) if trace.exists() else None)
         (out / "mode_switch_summary.json").write_text(json.dumps(switches, indent=1), encoding="utf-8")
         print_mode_switches(switches)
     resource_summary = None
@@ -1376,7 +1381,8 @@ def _measure(args, out: Path, clip: Path | None) -> int:
             return 3
     if runner.returncode != 0:
         raise RuntimeError(f'Live runner exited {runner.returncode}; see {out / "runner.txt"}')
-    result = _report(args, out, clip, overrides, summarise_environment(conditions), power_samples, tree, roundtrips)
+    result = _report(args, out, clip, overrides, summarise_environment(conditions), power_samples, tree, roundtrips,
+                     switches)
     if resource_summary is not None and (resource_summary["growth"] or resource_summary["exact_not_flat"]):
         print(f"FAILED: resource growth {resource_summary['growth']}, exact counts not flat "
               f"{resource_summary['exact_not_flat']}; see {out / 'resource_summary.json'}")
@@ -1385,7 +1391,7 @@ def _measure(args, out: Path, clip: Path | None) -> int:
 
 
 def _report(args, out: Path, clip: Path | None, overrides: dict, conditions: dict, power_samples: list,
-            tree, roundtrips) -> int:
+            tree, roundtrips, switches=None) -> int:
     trace = out / "logs" / "screensaver_frame_trace.bin"
     if not trace.exists():
         print(f"no frame trace; see {out / 'runner.txt'}")
@@ -1430,19 +1436,22 @@ def _report(args, out: Path, clip: Path | None, overrides: dict, conditions: dic
     summary["process_tree"] = tree
     if roundtrips is not None:
         summary["settings_roundtrip"] = {k: v for k, v in roundtrips.items() if k != "gc_policy_lines"}
+    if switches is not None:
+        summary["mode_switch_native"] = [{key: row.get(key) for key in ("index", "from", "to", "total_ms", "expanded",
+                                                                       "native_warm", "largest_swap_gap")}
+                                         for row in switches["switches"]]
     phases_path = out / "phases.json"
-    # Waveform's receipts (renderer stages, admitted configuration, PCM) are the Python renderer's; on Vulkan the core
-    # draws it (N5.4, 22 Nov) and the run is judged on the frame figures like every native mode.
-    python_waveform = (measure_visualizer and "visualizer_timing_failure" not in summary
-                       and args.mode == 'waveform_ribbon'
-                       and run_backend_request(args.app_arg, out) != 'vulkan')
-    if python_waveform and not phases_path.exists():
+    # Waveform's receipts (the frames main published to the native route, the admitted configuration, the PCM), on
+    # either API: the core draws every mode on both.
+    waveform_receipts = (measure_visualizer and "visualizer_timing_failure" not in summary
+                         and args.mode == 'waveform_ribbon')
+    if waveform_receipts and not phases_path.exists():
         raise RuntimeError('Waveform run has no phase/admission receipt')
     if phases_path.exists():
         phases = json.loads(phases_path.read_text(encoding="utf-8"))
         actual=phases.get('waveform_configuration')
-        if python_waveform:
-            if not phases.get('waveform_render'):raise RuntimeError('Waveform run has no steady renderer measurements')
+        if waveform_receipts:
+            if not phases.get('route_take'):raise RuntimeError('Waveform run has no steady route measurements')
             if not actual:raise RuntimeError('Waveform run did not admit a configured logical scene')
             mismatch={key:(value,actual.get(key)) for key,value in overrides.items()
                       if key not in actual or actual[key]!=value}
@@ -1460,7 +1469,7 @@ def _report(args, out: Path, clip: Path | None, overrides: dict, conditions: dic
     (out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     for key, value in summary.items():
         if key not in ("render_stages_ms", "process_tree", "actual_waveform_configuration", "display_power",
-                       "settings_roundtrip", "steady_window_ns", "transition_session"):
+                       "settings_roundtrip", "steady_window_ns", "transition_session", "mode_switch_native"):
             print(f"{key:28s} {value}")
     for key, limit, message in _FLAGS:
         if key == "main_wall_share" and summary.get("tick_process") == "main":

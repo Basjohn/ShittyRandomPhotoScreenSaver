@@ -166,9 +166,12 @@ def test_schema_v8_migrates_cached_custom_sphere_payload_too() -> None:
 
 
 def test_sphere_descriptor_points_only_at_voxel_renderer() -> None:
+    # The descriptor names no renderer module since the one renderer: the Voxel Sphere's terms and shaders are
+    # ``implementations/sphere_voxel.py``, drawn by the native route; the retired smooth Sphere stays gone.
     descriptor = get_visualizer_mode_descriptor("sphere")
-    assert descriptor.renderer_module == "rendering.quick.visualizer.implementations.sphere_voxel"
+    assert not hasattr(descriptor, "renderer_module")
     root = Path(__file__).resolve().parents[1]
+    assert (root / "rendering/quick/visualizer/implementations/sphere_voxel.py").is_file()
     assert not (root / "rendering/quick/visualizer/implementations/sphere.py").exists()
 
 

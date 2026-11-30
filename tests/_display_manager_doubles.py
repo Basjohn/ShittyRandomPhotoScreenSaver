@@ -26,7 +26,7 @@ from functools import lru_cache
 from types import SimpleNamespace
 from typing import Any
 
-_EMPTY_CALLS = {"list": list, "dict": dict, "set": set, "tuple": tuple}
+_EMPTY_CALLS = {"list": list, "dict": dict, "set": set, "tuple": tuple, "frozenset": frozenset}
 
 
 def _plain_default(node: ast.expr) -> tuple[bool, Any]:

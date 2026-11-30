@@ -14,7 +14,7 @@ it (``QuickShockwaveGridRenderer.render``), split by what decides it:
 The members the renderer flips between draws of one program (``VARIANT_MEMBERS``: ``uPass``, ``uMarks``,
 ``uDepthOnly``, ``uSkyPass``) are neither: each native pass is compiled with its own value (the program's variants).
 
-The arithmetic is the renderer's own: its binders (``_bind_wave``, ``_bind_reaction``, ``_bind_celestial``) write
+The arithmetic is the mode module's own: its binders (``bind_wave``, ``bind_reaction``, ``bind_celestial``) write
 into plain dicts here and its module's helpers are called, never copied. The Python renderer keeps each program's
 values between frames and leaves an array's tail as an earlier frame left it (``_set_array``); the tails past the
 live count are never read (the shaders loop to ``uBarCount``, ``uBeatStarCount``), so here they are zero.
@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-#: The Python programs (``QuickShockwaveGridRenderer._BLOCKS``), in the renderer's order of a frame.
+#: The programs, in the order of a frame.
 PROGRAMS = ("sky", "basin", "skyline")
 #: The per-draw flips, each a compile-time variant of the native pass (never a record or settings value).
 VARIANT_MEMBERS = frozenset({"uPass", "uMarks", "uDepthOnly", "uSkyPass"})
@@ -209,7 +209,6 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     terrain = parameter(parameters, "shockwave_grid_terrain")
     samples, glow, cells = ng.shockwave_quality(parameters)
     style = ng._wire_display(parameters)
-    renderer = ng.QuickShockwaveGridRenderer
 
     def bind_view(values):
         values.update(_terrain_place(terrain))
@@ -217,7 +216,7 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
                        "uUp": tuple(view.up), "uBack": tuple(view.back), "uTan": tuple(view.tan)})
 
     def reaction(values, program):
-        renderer._bind_reaction(values, parameters, state, terrain)
+        ng.bind_reaction(values, parameters, state, terrain)
         # The std140 forms the renderer packs (``_set_array``, ``_reaction_tables``) as their numbers.
         values["uReactionBands"] = _padded(state.terrain_bands, _array_numbers(program, "uReactionBands"))
         tables = parameter(parameters, "shockwave_grid_terrain_shaper")
@@ -228,7 +227,7 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     sky, basin, skyline = out["sky"], out["basin"], out["skyline"]
 
     bind_view(sky)
-    body_position, body_size = renderer._bind_celestial(sky, parameters, half_width, state.animation_time, view)
+    body_position, body_size = ng.bind_celestial(sky, parameters, half_width, state.animation_time, view)
     sky["uMidband"] = terms["midband"]
     sky["uHalfWidth"] = half_width
     sky["uLand"] = (float(parameter(parameters, "shockwave_grid_terrain_height")),
@@ -247,10 +246,10 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     sky["uShaftSpread"] = float(parameter(parameters, "shockwave_grid_sun_rays_spread"))
 
     bind_view(basin)
-    renderer._bind_celestial(basin, parameters, half_width, state.animation_time, view)
+    ng.bind_celestial(basin, parameters, half_width, state.animation_time, view)
     basin["uHalfWidth"] = half_width
     basin["uEventCount"] = len(terms["events"])
-    renderer._bind_wave(basin, parameters, state, half_width)
+    ng.bind_wave(basin, parameters, state, half_width)
     basin["uHorizon"] = SHOCKWAVE_MAX_RIDGE * float(parameter(parameters, "shockwave_grid_horizon"))
     basin["uBarCount"] = terms["count"]
     basin["uBars"] = _padded(terms["levels"], _array_numbers("basin", "uBars"))

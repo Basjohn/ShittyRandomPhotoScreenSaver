@@ -27,7 +27,7 @@ import time
 
 import pytest
 
-pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="native Windows window state")
+pytestmark = [pytest.mark.skipif(sys.platform != "win32", reason="native Windows window state"), pytest.mark.usefixtures("native_core")]
 
 from PySide6.QtCore import QCoreApplication, QEvent, Qt  # noqa: E402
 
@@ -244,12 +244,30 @@ def test_an_opaque_window_needed_no_re_expose_control(probe, monkeypatch):
 def _studio_session(window):
     from ui.studio.controller import StudioController
     from ui.studio.presence import WindowPresence
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from tests.test_waveform_studio_second_mode import ToyAdapter, ToyStore
+    from PySide6.QtGui import QWindow
     surfaces = []
 
+    class RetiringWindowSurface(HiddenStudioSurface):
+        """The visible surface destroys its window when it retires, and the controller's exit hooks (the reveal
+        record's "studio window destroyed", Settings brought forward) hang on that window's ``destroyed``. The
+        hidden host's window is the process's one and outlives the session, so the window the controller sees here
+        is a never-shown stand-in that this surface destroys on retire, as the visible surface does its own."""
+
+        def __init__(self, controller, **kwargs) -> None:
+            super().__init__(controller, **kwargs)
+            self.window = QWindow()                   # read by the controller only at teardown
+
+        def retire(self) -> None:
+            stand_in, retired = self.window, self.retired
+            super().retire()
+            if not retired:
+                stand_in.deleteLater()
+                QCoreApplication.sendPostedEvents(stand_in, QEvent.Type.DeferredDelete)
+
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(900, 600), present_on_show=False))
+        surfaces.append(RetiringWindowSurface(controller, size=(900, 600), present_on_show=False))
         return surfaces[-1]
     controller = StudioController(ToyAdapter(), ToyStore(), WindowPresence(window.dialog), factory)
     assert controller.open()

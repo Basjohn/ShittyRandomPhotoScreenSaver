@@ -2,8 +2,8 @@
 
 Everything mode-specific lives behind this interface: which values exist and how
 to author them (schema), how the mode's real logical model turns inputs and values
-into an immutable frame (evaluator), which preview inputs exist (fixtures) and how
-the mode's production renderer draws that frame on the Quick render thread.
+into an immutable frame (evaluator) and which preview inputs exist (fixtures). The
+screensaver's own native route draws that frame (``ui.studio.native_viewport``).
 
 The Studio never assumes a framed 3D scene. What the viewport offers is declared by the
 adapter through ``capabilities()`` (see ``StudioCapabilities``): a flat 2D mode (Spectrum,
@@ -37,19 +37,6 @@ class StudioFixture:
     description: str = ""
     loop: bool = False         # a seamless loop (``ui/studio/clip_loop.py``): ``duration`` is its period and the
                                # evaluator plays on through the wrap instead of restarting
-
-
-@dataclass(frozen=True)
-class RenderCard:
-    """What a render-thread renderer receives from the viewport node for one draw."""
-
-    viewport: tuple[int, int, int, int]       # render-target pixels
-    logical_size: tuple[float, float]         # item size in logical (device-independent) pixels
-    matrix_values: tuple[float, ...]          # item pixels -> clip space (Qt column-major)
-    quad_vao: int                             # a unit quad for item-space composition
-    extent: tuple[float, float] | None = None # the world extent presented (letterboxed), when framed
-    style: tuple = ()                         # the framing's (key, value) presentation style (e.g. card chrome)
-    content_rotation_quarters: int = 0        # preview presentation only; never an authored/camera value
 
 
 @dataclass(frozen=True)
@@ -109,17 +96,6 @@ class StudioEvaluator(Protocol):
     def release(self) -> None: ...
 
 
-class StudioRenderer(Protocol):
-    """Lives on the Quick render thread; owns its GL resources in that context only."""
-
-    def prepare(self, card: RenderCard, frame: Any) -> bool:
-        """One bounded preparation step; True once the frame can be drawn."""
-
-    def render(self, card: RenderCard, frame: Any) -> None: ...
-
-    def release(self) -> None: ...
-
-
 class StudioModeAdapter(ABC):
     """One mode's Studio plug-in. The framework never imports a concrete mode."""
 
@@ -134,11 +110,6 @@ class StudioModeAdapter(ABC):
 
     @abstractmethod
     def create_evaluator(self) -> StudioEvaluator: ...
-
-    @abstractmethod
-    def create_renderer(self) -> StudioRenderer:
-        """Called on the render thread with the scene-graph context current (only when the
-        capabilities declare a viewport)."""
 
     def capabilities(self) -> StudioCapabilities:
         """What the viewport supports; override to declare a camera and/or scene handles."""
@@ -289,8 +260,8 @@ def fill_extent(extent, aspect: float) -> tuple[float, float]:
 
 
 __all__ = [
-    "NavAxis", "RECORDED", "REFERENCE", "SYNTHETIC", "RenderCard", "StudioCapabilities", "StudioEvaluator",
+    "NavAxis", "RECORDED", "REFERENCE", "SYNTHETIC", "StudioCapabilities", "StudioEvaluator",
     "StudioFixture", "StudioPreview", "control_condition", "fill_extent",
     "StudioFraming", "StudioNavigation",
-    "StudioModeAdapter", "StudioRenderer",
+    "StudioModeAdapter",
 ]

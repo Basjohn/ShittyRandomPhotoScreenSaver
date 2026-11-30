@@ -25,7 +25,7 @@ Truthfulness: the Studio changes no DevCurve solver, timing, engine or render co
   (mean undulation over its geometric ceiling) and the strongest swell; Audio Analysis the band shares and loudness
   the step was served. All are read-only Studio reads of the evaluator's own runtime and served answers: the saver
   does no work for them.
-* The production ``QuickDevCurveRenderer`` draws the resulting ``VisualizerLogicalFrame`` at the live card's
+* The screensaver's native route draws the resulting ``VisualizerLogicalFrame`` at the live card's
   presentation (Fill by default).
 
 The schema follows DevCurve's Settings buckets: Shaper (one group per layer, Settings' Custom layer row and shape
@@ -477,16 +477,6 @@ class DevCurveStudioEvaluator(EngineAnswerEvaluator):
         return float(level[0]) if level else 0.0
 
 
-# ------------------------------------------------------------------------------------- renderer
-class DevCurveStudioRenderer(framed.ContractModeRenderer):
-    """The production ``QuickDevCurveRenderer`` handed the production render-frame contract (the full logical
-    frame), the live card's presentation and the item mapping."""
-
-    def __init__(self) -> None:
-        from rendering.quick.visualizer.implementations.devcurve import create_visualizer_renderer
-        super().__init__(MODE, create_visualizer_renderer)
-
-
 # -------------------------------------------------------------------------------------- adapter
 class DevCurveStudioAdapter(StudioModeAdapter):
     mode_id = MODE
@@ -512,9 +502,6 @@ class DevCurveStudioAdapter(StudioModeAdapter):
     def create_evaluator(self) -> DevCurveStudioEvaluator:
         return DevCurveStudioEvaluator()
 
-    def create_renderer(self):
-        return DevCurveStudioRenderer()
-
     def framings(self, card_extent, card_style=None):
         return framed.card_framings(card_extent, card_style)
 
@@ -537,7 +524,7 @@ class DevCurveStudioAdapter(StudioModeAdapter):
 
 __all__ = [
     "ACTIVE_LAYER", "ADD_NODE", "DEVCURVE", "DevCurveStudioAdapter", "DevCurveStudioEvaluator",
-    "DevCurveStudioRenderer", "REMOVE_NODE", "added_node", "admit_nodes", "build_schema", "engine_key",
+    "REMOVE_NODE", "added_node", "admit_nodes", "build_schema", "engine_key",
     "engine_values", "follow", "layer_key", "layer_label", "layers", "node_limits", "normalized_orders",
     "owned_keys", "structure_edit",
 ]

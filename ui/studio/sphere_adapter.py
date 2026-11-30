@@ -4,8 +4,8 @@ Truthfulness: the Studio changes no Sphere simulation, timing or render code and
 Sphere's logical step *is* its production capture: every logical tick the production
 ``capture_visualizer_logical_frame`` resolves the Sphere frame runtime (``sphere_capture.capture_sphere`` ->
 ``SphereFrameRuntime.resolve``) from the engine's answers. The evaluator calls exactly that, once per input tick, on
-a ``VisualizerRuntimeController`` configured by the production offline path, and the production
-``QuickSphereVoxelRenderer`` draws the resulting logical frame. Synthetic fixtures tick at the production logical
+a ``VisualizerRuntimeController`` configured by the production offline path, and the screensaver's
+native route draws the resulting logical frame. Synthetic fixtures tick at the production logical
 cadence (90 Hz), recorded clips at the production replay's own captures. Sphere draws no randomness.
 
 The only Studio-owned pieces are on the engine side (``ui.studio.replay_engine``): the production replay engine
@@ -531,33 +531,6 @@ class SphereStudioEvaluator(PassRestart):
 
 
 # --------------------------------------------------------------------------- adapter
-class SphereStudioRenderer(framed.ContractModeRenderer):
-    """The production ``QuickSphereVoxelRenderer`` handed the production render-frame contract.
-
-    Mirror Cubes fade a newly displayed wallpaper in over the renderer's blend time from when it first sees it
-    (``BackdropEnvironment.textures``). In the saver the photograph has been on screen for a while; a Studio frame
-    is one instant of a fixture, so the renderer's public ``settle_backdrop`` seam introduces the environment as
-    already faded in at the frame's logical time, exactly as if the saver had already shown it. Nothing else changes."""
-
-    def __init__(self) -> None:
-        from rendering.quick.visualizer.implementations.sphere_voxel import create_visualizer_renderer
-        super().__init__(MODE, create_visualizer_renderer)
-        self._settled = None
-
-    def _settle_environment(self, frame) -> None:
-        from rendering.quick.visualizer.implementations.sphere_voxel import sphere_mirror
-        from ui.studio.environment import settle_backdrop
-        self._settled = settle_backdrop(self._impl, frame, sphere_mirror, self._settled)
-
-    def prepare(self, card, frame) -> bool:
-        self._settle_environment(frame)
-        return super().prepare(card, frame)
-
-    def render(self, card, frame) -> None:
-        self._settle_environment(frame)
-        super().render(card, frame)
-
-
 class SphereStudioAdapter(StudioModeAdapter):
     mode_id = MODE
     title = studio_title(MODE)
@@ -582,9 +555,6 @@ class SphereStudioAdapter(StudioModeAdapter):
 
     def create_evaluator(self) -> SphereStudioEvaluator:
         return SphereStudioEvaluator()
-
-    def create_renderer(self):
-        return SphereStudioRenderer()
 
     def framings(self, card_extent, card_style=None):
         return framed.card_framings(card_extent, card_style)
@@ -625,6 +595,6 @@ class SphereStudioAdapter(StudioModeAdapter):
 
 
 __all__ = [
-    "RecordedInputs", "SphereStudioAdapter", "SphereStudioEvaluator", "SphereStudioRenderer", "SyntheticInputs",
+    "RecordedInputs", "SphereStudioAdapter", "SphereStudioEvaluator", "SyntheticInputs",
     "build_schema", "finish_presets", "resolved_settings",
 ]

@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstring>
 #include <optional>
+#include <type_traits>
 
 namespace srpss_core {
 
@@ -4802,6 +4803,12 @@ void ModeSource::texturesReady(const QStringList &names)
     m_notifier->texturesReady(names); // ABI 43: queued to the GUI thread (item_notifier.h)
 }
 
+void ModeSource::askWarmRecord()
+{
+    m_warmRecordAsked = true;
+    m_notifier->requestFrame(); // the coalesced item update() (item_notifier.h)
+}
+
 bool ModeSource::setTargetSize(const QByteArray &name, const QSize &size, QString *error)
 {
     if (size.width() < 1 || size.height() < 1 || size.width() > 16384 || size.height() > 16384) {
@@ -5027,6 +5034,11 @@ bool ModeSource::sync()
     // the first frame past it (the owner asks a frame per tick while it waits; at rest nothing is in flight).
     if (m_fieldsWaiting.loadRelaxed())
         changed = true;
+    // ABI 53 (H1): a warming record asked for the next one (askWarmRecord): it records, once per ask.
+    if (m_warmRecordAsked) {
+        m_warmRecordAsked = false;
+        changed = true;
+    }
     if (syncStream())
         changed = true;
     return changed;
@@ -5092,6 +5104,7 @@ void ModeSource::stateInto(QJsonObject &o) const
     o.insert(QStringLiteral("texture_jobs"), jobs);
     o.insert(QStringLiteral("still_kept"), double(r.stillKept));
     o.insert(QStringLiteral("waiting_kept"), double(r.waitingKept)); // black flicker: the held frame while waiting
+    o.insert(QStringLiteral("warming_kept"), double(r.warmingKept)); // ABI 53: the held frame while the pipelines warm
     QJsonObject fields;                       // ABI 43 (N5.2g)
     fields.insert(QStringLiteral("submitted"), double(r.fieldsSubmitted));
     fields.insert(QStringLiteral("committed"), double(r.fieldsCommitted));
@@ -5252,6 +5265,12 @@ int ModeContent::liveResources() const
 
 void ModeContent::releasePipelines()
 {
+    // ABI 53: the queued creates name the pipelines going below (the stages' too): they go first.
+    const bool warming = m_warmNext < m_warmUnits.size();
+    m_warmUnits.clear();
+    m_warmNext = 0;
+    if (warming)
+        noteWarm();                           // nothing pending any more (an edge, never per record)
     m_post.releasePipelines();                // N3.4: the stages' pipelines and bindings (made at the build)
     m_cubePrefilter.release();                // ABI 42: its bindings name a cube, its pipeline a stage's descriptor
     if (!m_res)
@@ -6137,6 +6156,7 @@ bool ModeContent::ensure(QRhi *rhi, ColorTarget &target, bool withPasses, QStrin
     if (build(rhi, target, withPasses, error)) {
         m_latch.succeeded();
         ++m_report.builds;                    // ABI 48 (N5.5): published with the next texture report
+        noteWarm();                           // ABI 53: the build's queued creates (run from the next records)
         return true;
     }
     releasePipelines();                       // the frame in the target stays (M4): the route fades the card over it
@@ -6694,10 +6714,12 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
         pipeline->setVertexInputLayout(input);
         pipeline->setShaderResourceBindings(p.bindings.get());
         pipeline->setRenderPassDescriptor(renderPass);
-        if (!pipeline->create()) {
-            *reason = QStringLiteral("pass '%1': its pipeline could not be created").arg(label);
-            return false;
-        }
+        // ABI 53 (step 6): configured here, created by a warm-up unit (warmStep), never all at the first record.
+        QRhiGraphicsPipeline *const queued = pipeline.get();
+        WarmUnit unit;
+        unit.graphics = queued;
+        unit.what = QStringLiteral("pass '%1': its pipeline could not be created").arg(label);
+        m_warmUnits.push_back(unit);
         ++*objects;
         (variant ? p.pipelineCw : p.pipeline) = std::move(pipeline);
     }
@@ -7405,6 +7427,29 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
     res->scissorEnabled = sceneScissorEnabled();
     int objects = 0;
     QString reason;                           // a specific refusal (N3.1), else the generic failure below
+    // ABI 53 (step 6, N3.6 Lifetime): every pipeline below but the surface's clear is configured here and its create
+    // queued as a warm-up unit (warmStep runs them at the next records, none of which draws), counted as an object now
+    // (released with the build either way). The surface's clear is created here: a record that draws nothing uses it.
+    m_warmUnits.clear();
+    m_warmNext = 0;
+    // Audit M2: the warm reading is this build's own (a Stale rebuild's too); the lifetime totals stay.
+    ++m_warm.builds;
+    m_warm.buildUnits = 0;
+    m_warm.records = 0;
+    m_warm.created = 0;
+    m_warm.createNs = 0;
+    m_warm.maxCreateNs = 0;
+    m_warm.fast = 0;
+    const auto queued = [this](auto *pipeline, const QString &what) {
+        WarmUnit unit;
+        if constexpr (std::is_same_v<std::remove_pointer_t<decltype(pipeline)>, QRhiComputePipeline>)
+            unit.compute = pipeline;
+        else
+            unit.graphics = pipeline;
+        unit.what = what;
+        m_warmUnits.push_back(unit);
+        return true;
+    };
     // Counted as each is created, so a failure part-way releases (and uncounts) exactly what exists.
     auto created = [&objects](bool ok) {
         objects += ok ? 1 : 0;
@@ -7547,7 +7592,8 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
         c.pipeline->setCullMode(QRhiGraphicsPipeline::None);
         c.pipeline->setShaderResourceBindings(c.bindings.get());
         c.pipeline->setRenderPassDescriptor(scene->renderPass.get());
-        ok = ok && created(c.pipeline->create());
+        ok = ok && created(queued(c.pipeline.get(), QStringLiteral("scene target '%1': its clear pipeline could not be "
+                                                                   "created").arg(QString::fromLatin1(scene->decl.name))));
         // D14 point 10: the target's nearest resolves (one R32F output, blending off, one sample).
         for (int s = 0; ok && s < kNearestSlots; ++s) {
             if (!scene->nearestActive(s))
@@ -7580,7 +7626,9 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
             n.pipeline->setCullMode(QRhiGraphicsPipeline::None);
             n.pipeline->setShaderResourceBindings(n.bindings.get());
             n.pipeline->setRenderPassDescriptor(scene->nearestRenderPass[s].get());
-            ok = ok && created(n.pipeline->create());
+            ok = ok && created(queued(n.pipeline.get(), QStringLiteral("scene target '%1': a nearest resolve's pipeline "
+                                                                       "could not be created")
+                                                            .arg(QString::fromLatin1(scene->decl.name))));
         }
     }
     for (int i = 0; ok && i < res->passCount; ++i) {
@@ -7637,7 +7685,8 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
             p.pipeline->setSampleCount(scene->samples);
             p.pipeline->setShaderResourceBindings(p.bindings.get());
             p.pipeline->setRenderPassDescriptor(scene->renderPass.get());
-            ok = ok && created(p.pipeline->create());
+            ok = ok && created(queued(p.pipeline.get(), QStringLiteral("resolve step '%1': its pipeline could not be "
+                                                                       "created").arg(QString::fromLatin1(pass.name))));
             continue;
         }
         if (pass.capture) {
@@ -7663,7 +7712,8 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
             p.pipeline->setCullMode(QRhiGraphicsPipeline::None);
             p.pipeline->setShaderResourceBindings(p.bindings.get());
             p.pipeline->setRenderPassDescriptor(scene->captureRenderPass.get());
-            ok = ok && created(p.pipeline->create());
+            ok = ok && created(queued(p.pipeline.get(), QStringLiteral("capture '%1': its pipeline could not be "
+                                                                       "created").arg(QString::fromLatin1(pass.name))));
             continue;
         }
         if (pass.compute) {
@@ -7703,7 +7753,9 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
             p.computePipeline->setName(label);
             p.computePipeline->setShaderStage({ QRhiShaderStage::Compute, pass.computeShader });
             p.computePipeline->setShaderResourceBindings(p.bindings.get());
-            ok = ok && created(p.computePipeline->create());
+            ok = ok && created(queued(p.computePipeline.get(), QStringLiteral("compute entry '%1': its pipeline could "
+                                                                              "not be created")
+                                                                   .arg(QString::fromLatin1(pass.name))));
             continue;
         }
         // N3.4 (D17 choice D): the sorted fallback's fragment and outputs on the owner.
@@ -7773,7 +7825,8 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
         } else {
             p.pipeline->setRenderPassDescriptor(res->pass);
         }
-        ok = ok && created(p.pipeline->create());
+        ok = ok && created(queued(p.pipeline.get(), QStringLiteral("pass '%1': its pipeline could not be created")
+                                                        .arg(QString::fromLatin1(pass.name))));
     }
     if (ok && withPasses && (!m_bloomSpecs.isEmpty() || !m_defocusSpecs.isEmpty() || !m_environmentSpecs.isEmpty())) {
         // N3.4 (D17 points 4 and 6): the bloom chains' and the defocus steps' pipelines and bindings (the stages' own
@@ -7785,9 +7838,11 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
         }
         int made = 0;
         ok = m_post.build(rhi, m_targets, vertexFor(PassUv::Up), layout(PassUv::Up), m_streams.arena(), quint32(sizeof(ConventionsBlock)),
-                          defocusBlock, &reason, &made);
+                          defocusBlock, &reason, &made, &m_warmUnits); // ABI 53: their creates queued too
         m_postObjectsSeen = m_post.objectGeneration();
     }
+    m_warmPostReleases = m_post.pipelineReleases(); // ABI 53: the stages' objects the queued creates name
+    m_warm.buildUnits = qint64(m_warmUnits.size()); // M2
     return finish(ok);
 }
 
@@ -8377,6 +8432,66 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
     }
 }
 
+// ABI 53: a record's warm-up budget past its first unit: units go on in the same record only while they stay under it
+// (a cache's hits, well under a millisecond each), so a cold compile runs one a record.
+constexpr qint64 kWarmRecordBudgetNs = 2000000;
+
+// ABI 53 (audit H1): whether a warming record asks for the next one. A still has no next frame; a stream asks only when
+// no next frame is coming: this record brought none accepted since the previous record (the stream rests: paused, or a
+// rebuild under a held frame), or the frame it holds is not a playing one (a paused publication: none follows it). A
+// playing stream publishes every record (each brings a fresh playing frame): it never asks, its cadence is its own.
+constexpr bool warmAsksNextRecord(bool still, bool freshFrame, bool playing)
+{
+    return still || !freshFrame || !playing;
+}
+
+ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bool all, QString *error)
+{
+    if (m_warmNext >= m_warmUnits.size())
+        return Warm::Idle;                    // at rest: one comparison
+    if (m_post.pipelineReleases() != m_warmPostReleases) {
+        // A stage's pipelines went under the warming build (its sync made the stage again): the queued creates name
+        // objects that are gone, so the build goes and the record makes it again (nothing is latched).
+        releasePipelines();
+        return Warm::Stale;
+    }
+    QElapsedTimer spent;
+    spent.start();
+    ++m_warm.records;                         // M2: a record the build spent warming (it draws nothing)
+    do {
+        const WarmUnit &unit = m_warmUnits.at(m_warmNext++);
+        QElapsedTimer one;
+        one.start();
+        const bool ok = unit.create();
+        const qint64 ns = one.nsecsElapsed();
+        ++m_warm.done;
+        if (!ok) {
+            // The build's failure, as one in build() is: released and latched for the same key; the frame in the
+            // target stays (M4) for the route to fade the card out over.
+            *error = unit.what + m_post.warmFailureNote();
+            releasePipelines();
+            const qint64 failures = m_latch.failed(latchKey(rhi, target), *error);
+            m_source->noteFailure(*error, failures);
+            noteWarm();
+            return Warm::Failed;
+        }
+        ++m_warm.created;                     // the build's (M2)
+        m_warm.createNs += ns;
+        m_warm.maxCreateNs = qMax(m_warm.maxCreateNs, ns);
+        m_warm.fast += ns < kFastPipelineCreateNs ? 1 : 0;
+        ++m_warm.totalCreated;                // the content's lifetime
+        m_warm.totalCreateNs += ns;
+    } while (m_warmNext < m_warmUnits.size() && (all || spent.nsecsElapsed() < kWarmRecordBudgetNs));
+    noteWarm();
+    return Warm::Ran;
+}
+
+void ModeContent::noteWarm()
+{
+    m_warm.pending = qint64(m_warmUnits.size() - m_warmNext);
+    m_source->noteWarm(m_warm);
+}
+
 bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, QString *error)
 {
     if (!target.isValid()) {
@@ -8385,6 +8500,10 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     }
     QElapsedTimer recordTimer;                // N3.8: the render thread's cost of a record that changes an image
     recordTimer.start();
+    // ABI 53 (H1): whether this record brings a frame the stream accepted since the previous record (a publication).
+    const quint64 frameSerial = m_source->frameSerial();
+    const bool freshFrame = frameSerial != m_recordedSerial;
+    m_recordedSerial = frameSerial;
     QRhiResourceUpdateBatch *updates = rhi->nextResourceUpdateBatch();
     qint64 imageBytes = 0;
     // N4.a, N3.8: each new image once, before the passes that sample it: handed to a job, or uploaded in the frame;
@@ -8439,7 +8558,36 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
         return false;
     }
-    const bool draw = m_draw && withPasses;   // packed by keepsTarget for this record
+    // ABI 53 (step 6, N3.6 Lifetime): the build's pipelines are created at the records after it, a record that ran one
+    // draws nothing (kept or cleared below), so no record both compiles and draws. The harness's target readback runs
+    // every one in its record, which then draws.
+    const bool readbackAsked = m_source->targetReadRequests() != m_targetReadsDone;
+    Warm warm = warmStep(rhi, target, readbackAsked, error);
+    if (warm == Warm::Stale) {
+        // The build went under a stage's sync (warmStep): made again now, its creates from the next record on.
+        if (!ensure(rhi, target, withPasses, error)) {
+            cb->resourceUpdate(updates);      // the uploads stand (their images are taken): nothing is lost
+            return false;
+        }
+        warm = Warm::Ran;
+    }
+    if (warm == Warm::Failed) {
+        cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
+        return false;
+    }
+    // Never drawn with a create still queued; a record that ran one draws only for the harness's readback.
+    const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !readbackAsked);
+    const bool draw = m_draw && withPasses && !warming; // packed by keepsTarget for this record
+    if (warming && warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {
+        // Audit H1: a warming content with no next frame coming asks for the warm-up's next record, one edge per
+        // warming record (the coalesced update() a publication makes; its sync records: askWarmRecord). A still has no
+        // frames; a stream at rest (paused, a settings edit, a relayout or a device change under a held frame) brought
+        // none since the previous record, or its frame is not a playing one. A playing stream's records come with its
+        // frames and ask for nothing: the Visualizer's cadence is unchanged. Bounded by the build's units. A still's ask
+        // at each warming record is accepted (audit L1): it finishes an admitted build of the drawn layer, never R138's
+        // idle repaint-for-warm-up.
+        m_source->askWarmRecord();
+    }
     if (m_draw && !withPasses) {
         // The waiting reason, made only at its edge (audit 4's side defect: a string and a mesh list every record while
         // the content waits): what it names is compared in place (the program, the jobs in flight, the lost textures,
@@ -8481,6 +8629,8 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         m_reason = m_waitingReason;           // a shared copy: nothing allocated while the content waits
     } else {
         m_waitingValid = false;               // the next wait is an edge again
+        if (m_draw && warming)
+            m_reason = QStringLiteral("warming: the build's pipelines are made at the records before it draws");
     }
     noteMeshBuffers();                        // N3.2: only when the meshes' or streams' objects changed
     Resources &r = *m_res;
@@ -8509,6 +8659,19 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
         m_keptTarget = true;
         ++m_report.waitingKept;
+        reportTextures();
+        return true;
+    }
+    if (m_draw && warming && holdsFrame(target) && m_drawnFrameBind == m_source->frameBind()) {
+        // ABI 53: a record that made the build's pipelines keeps the frame its target holds (a rebuild under a shown
+        // card: a settings or target edge), as a waiting content does; the record after the last unit draws. Only a
+        // frame of the stream drawn now is kept (gate 2, 30 Nov): after a mode switch the target still holds the
+        // previous mode's last frame, which the new build's warming record showed under the new card (one stale frame,
+        // and which one depended on how many of the retiring stream's frames were recorded, so the worker and in-process
+        // paths differed). Such a record draws nothing over the cleared target, as a warming record without a frame does.
+        cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
+        m_keptTarget = true;
+        ++m_report.warmingKept;
         reportTextures();
         return true;
     }
@@ -8617,6 +8780,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     if (draw) {
         m_drawnTexture = target.texture.get();
         m_drawnSize = size;
+        m_drawnFrameBind = m_source->frameBind();
     } else {
         m_drawnTexture = nullptr;
     }

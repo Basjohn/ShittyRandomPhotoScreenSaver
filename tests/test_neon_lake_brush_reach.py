@@ -17,6 +17,8 @@ import time
 import numpy as np
 import pytest
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 MODE = "shockwave_grid"
 TERRAIN = "shockwave_grid_terrain"
 
@@ -80,7 +82,7 @@ def neon(qt_app):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
     opened = []
 
@@ -90,7 +92,7 @@ def neon(qt_app):
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(1600, 900), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(1600, 900), present_on_show=False))
             return surfaces[0]
         controller = StudioController(adapter, _Store(terrain, overrides), _Presence(), factory)
         assert controller.open()

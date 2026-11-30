@@ -25,12 +25,6 @@ def test_analysis_bands_admit_no_more_than_the_renderer_reads() -> None:
     assert control.admit_runtime(control.high + 30, control.low) == NEON_LAKE_MAX_BANDS
 
 
-def test_the_shader_array_holds_the_maximum() -> None:
-    from rendering.quick.visualizer.implementations import shockwave_grid
-
-    assert shockwave_grid._BARS_SIZE == NEON_LAKE_MAX_BANDS
-
-
 def test_every_rendered_band_limit_matches_its_spec() -> None:
     for mode_id, limit in RENDERED_BAND_LIMITS.items():
         controls = [control for control in require_mode_settings(mode_id).controls

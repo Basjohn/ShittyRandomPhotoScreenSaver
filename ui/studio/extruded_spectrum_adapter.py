@@ -1,4 +1,4 @@
-"""Extruded Spectrum's Studio adapter (Rainbow Ghost included): schema, evaluator, fixtures and renderer.
+"""Extruded Spectrum's Studio adapter (Rainbow Ghost included): schema, evaluator and fixtures.
 
 Truthfulness: the Studio changes no Extruded Spectrum simulation, timing, engine or render code and re-implements
 none of it.
@@ -17,8 +17,8 @@ none of it.
   Mirror Faces reflect the saver's own photograph (``ui.studio.environment``) through production's reflection rule.
 * **Camera.** A free-orbit mode (not the framed camera: no lens, dolly or pan): viewport drags orbit the
   descriptor's live view pose (turn, tilt), a preview view saved only through the store's camera policy.
-* The production ``QuickExtrudedSpectrumRenderer`` draws the resulting ``VisualizerLogicalFrame`` at the live card's
-  presentation (Fill by default), its reflection settled as on a photograph already on screen.
+* The screensaver's own native route (``ui.studio.native_viewport``) draws the resulting ``VisualizerLogicalFrame``
+  at the live card's presentation (Fill by default), its reflection settled as on a photograph already on screen.
 """
 from __future__ import annotations
 
@@ -259,36 +259,6 @@ class ExtrudedSpectrumStudioEvaluator(EngineAnswerEvaluator):
         super().__init__(EXTRUDED_SPECTRUM, loader)
 
 
-# ------------------------------------------------------------------------------- renderer
-def face_mirror(parameters) -> float:
-    """The production renderer's own Mirror Faces amount for a frame (0 without a tier reflection or backdrop)."""
-    from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_quality
-    return extruded_quality(parameters)[1]
-
-
-class ExtrudedSpectrumStudioRenderer(framed.ContractModeRenderer):
-    """The production ``QuickExtrudedSpectrumRenderer`` handed the production render-frame contract (the full logical
-    frame), the live card's presentation and the item mapping. Mirror Faces show the photograph settled, as on one
-    already on screen (``environment.settle_backdrop``)."""
-
-    def __init__(self) -> None:
-        from rendering.quick.visualizer.implementations.extruded_spectrum import create_visualizer_renderer
-        super().__init__(MODE, create_visualizer_renderer)
-        self._settled = None
-
-    def _settle(self, frame) -> None:
-        from ui.studio.environment import settle_backdrop
-        self._settled = settle_backdrop(self._impl, frame, face_mirror, self._settled)
-
-    def prepare(self, card, frame) -> bool:
-        self._settle(frame)
-        return super().prepare(card, frame)
-
-    def render(self, card, frame) -> None:
-        self._settle(frame)
-        super().render(card, frame)
-
-
 # --------------------------------------------------------------------------------- adapter
 class ExtrudedSpectrumStudioAdapter(StudioModeAdapter):
     mode_id = MODE
@@ -313,9 +283,6 @@ class ExtrudedSpectrumStudioAdapter(StudioModeAdapter):
 
     def create_evaluator(self) -> ExtrudedSpectrumStudioEvaluator:
         return ExtrudedSpectrumStudioEvaluator()
-
-    def create_renderer(self):
-        return ExtrudedSpectrumStudioRenderer()
 
     def navigation(self):
         return framed.orbit_navigation(MODE)
@@ -342,6 +309,5 @@ class ExtrudedSpectrumStudioAdapter(StudioModeAdapter):
 
 __all__ = [
     "EXTRUDED_SPECTRUM", "ExtrudedSpectrumStudioAdapter", "ExtrudedSpectrumStudioEvaluator",
-    "ExtrudedSpectrumStudioRenderer", "build_schema", "control_available", "engine_key", "engine_values",
-    "face_mirror", "owned_keys", "structure_edit",
+    "build_schema", "control_available", "engine_key", "engine_values", "owned_keys", "structure_edit",
 ]

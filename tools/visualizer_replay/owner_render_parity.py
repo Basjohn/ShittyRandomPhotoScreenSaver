@@ -51,8 +51,12 @@ Controls (``--skip-controls`` omits them): the in-process run repeated (``single
 oracle's noise floor is zero), and the mode's Sliders moved a further step must change the drawn frames (the
 oracle sees a Settings change; ``single`` only).
 
-``--native`` (rule (a) of N2.5) draws the widened run set at the rig's own placement and variants a and b again at
-``overscan`` (``PLACEMENTS``: Display 1's R-63 window with the card half a device pixel off the grid, N2.8 R-NEW).
+``--native`` draws the widened run set through the native route at the rig's own placement and variants a and b again
+at ``overscan`` (``PLACEMENTS``: Display 1's R-63 window with the card half a device pixel off the grid, N2.8 R-NEW),
+each frame's hash written as it is drawn; with ``--against``, every frame whose hash changed from an accepted run's
+(native before against native after). Rule (a) of N2.5, the native item against the Python renderer under the
+composite's tolerance, went with the Python renderer (one renderer); its tolerance (``composite_tolerance``,
+``rule_a_frame``, ``RULE_A_*``) stays the shared judge of two drawn frames.
 
 Offscreen GL on this machine's GPU: not physical acceptance (no real window, display timing, device or load).
 """
@@ -177,25 +181,10 @@ def run_script(clip_frames, mode: str, suffix: str, settings: dict) -> list:
     return parity_script(clip_frames, mode) if scripted is None else scripted(clip_frames, mode, settings)
 
 
-def reference_suffix(mode: str, suffix: str) -> str:
-    """The run name a Python reference is keyed by: a scripted run's carries its script's digest (its code and data,
-    ``native_record_identity._module_closure``), so an edit to the script draws its reference again and no other
-    run's key changes."""
-    scripted = scripted_runs(mode).get(suffix)
-    if scripted is None:
-        return suffix
-    from tools.visualizer_replay import native_record_identity
-    from tools.visualizer_replay import reactivity_store as rs
-
-    closure = native_record_identity._module_closure([scripted])
-    return f"{suffix}#{rs.digest(*(part for pair in closure for part in pair))[:16]}"
-
-
 @contextlib.contextmanager
 def native_single_sampled(mode: str):
     """The native program variant single-sampled for the block where the mode's program reads its tier's samples on the
-    native side (Neon Lake's and Extruded Spectrum's ``single_sampled``); entered around the native run alone, so no
-    Python reference's key or drawing changes."""
+    native side (Neon Lake's and Extruded Spectrum's ``single_sampled``); entered around the native run alone."""
     import importlib
 
     owner = _NATIVE_SAMPLES.get(mode)
@@ -334,9 +323,6 @@ class SceneMirror:
         #: The inputs drawn (None: every one): a windowed run (``coverage_windows``) skips the drawing of the rest, while
         #: the owner's simulation ticks every input (guide section 3: never restarted at a window).
         self.draw_inputs: set | None = None
-        #: A backdrop run's (``content_backdrop``) frames of the reference's own background, index-aligned with
-        #: ``frames``: each frame's region with the cleared rectangle as it stood before the clear (``under_frame``).
-        self.under = _SpilledFrames() if _UNDER_CAPTURE["active"] else None
         self._fbo = 0
         #: GL error codes the drawn frames left pending, by code (``_read`` takes them before its own calls). Qt's GL
         #: backend applies sampler state to a multisample texture a binding samples (the core's transparency resolve),
@@ -423,50 +409,18 @@ class SceneMirror:
         raw = data if isinstance(data, (bytes, bytearray)) else numpy.asarray(data).tobytes()
         return numpy.flipud(numpy.frombuffer(raw, dtype=numpy.uint8).reshape(height, width, 4))
 
-    def under_frame(self, pixels, region: tuple[int, int, int, int], captures: list):
-        """The frame's region (``pixels``, top-down RGBA) with each rectangle a backdrop clear took
-        (``content_backdrop``'s captures, GL bottom-up in the scene's target) put back as it stood before the clear: what
-        the reference's own draw shows there where nothing is drawn. Outside the cleared rectangles both draws are the
-        same, so the frame's own pixels stand. The first capture of a frame wins (it is what the reference drew over); a
-        capture from a target other than the hidden texture fails, never maps wrong."""
-        import numpy
-
-        out = numpy.array(pixels, copy=True)
-        left, top, width, height = region
-        full_w, full_h = self.host.pixels
-        for capture in reversed(captures):
-            if tuple(capture["target"]) != (full_w, full_h):
-                raise RuntimeError(f"a backdrop clear in a target of {capture['target']}, the hidden texture is "
-                                   f"{(full_w, full_h)}: its rectangle cannot be placed")
-            c_left, c_bottom, c_width, c_height = capture["rect"]
-            c_top = full_h - c_bottom - c_height
-            rows = (max(top, c_top), min(top + height, c_top + c_height))
-            cols = (max(left, c_left), min(left + width, c_left + c_width))
-            if rows[0] >= rows[1] or cols[0] >= cols[1]:
-                continue
-            taken = numpy.flipud(capture["pixels"])
-            out[rows[0] - top:rows[1] - top, cols[0] - left:cols[1] - left] = \
-                taken[rows[0] - c_top:rows[1] - c_top, cols[0] - c_left:cols[1] - c_left]
-        return out
-
     def frame(self, index: int) -> dict:
         """Draw the hidden scene and record what it drew: the card's region, and the whole display when due."""
         if self.draw_inputs is not None and index not in self.draw_inputs:
             self.frames.append(((0,), b""))              # outside every window: nothing drawn, indices kept
-            if self.under is not None:
-                self.under.append(((0,), b""))
             self.modes.append(None)
             return {"region": None, "hash": None, "skipped": True}
         host = self.host
-        _UNDER_CAPTURE["captures"] = []
         host.render()
         if self._region is None:
             raise RuntimeError("the owner committed no presentation record before its first frame")
         region = self._region
         pixels = self._read(region)
-        if self.under is not None:
-            under = self.under_frame(pixels, region, _UNDER_CAPTURE["captures"])
-            self.under.append((under.shape, zlib.compress(under.tobytes(), 1)))
         raw = pixels.tobytes()
         record = {"region": list(region), "hash": hashlib.sha256(raw).hexdigest()}
         self.modes.append(self._drawing_mode())  # the mode whose frame this is: judged under its own bounds
@@ -602,7 +556,7 @@ def card_placement(name: str):
 #: the per-pixel proof: .artifacts/evidence/native_core/n5_1_devcurve/20261115_rule_a_per_pixel/, D12 "As built: Spline
 #: Curve"), judged pixel by pixel by the shared tolerance (``tools/pixel_tolerance.py``, D12 "The pixel tolerance";
 #: checkpoint audit 3 M1). The Python node rounds once, round(s8 a8 / 255 + d (1 - a8 / 255)); the native item rounds the
-#: premultiplied product into its surface first, so a pixel the reference draws translucent (the mask: ``rule_a_masks``)
+#: premultiplied product into its surface first, so a pixel the reference draws translucent (the mask)
 #: may sit RULE_A_FILL_LEVEL off. Opaque content and the card's own background are exact. Edge pixels flip on float32
 #: interpolation between the core's triangle and the Python quad (each within 4e-3 of a device pixel of its rounding
 #: boundary): ties, within RULE_A_EDGE_LEVEL, at most RULE_A_EDGE_PIXELS_PER_FRAME a frame (the measured worst, 7 in one
@@ -612,9 +566,6 @@ def card_placement(name: str):
 RULE_A_FILL_LEVEL = 1
 RULE_A_EDGE_LEVEL = 3
 RULE_A_EDGE_PIXELS_PER_FRAME = 10
-#: The colour the translucency run draws under the mode's content (``content_backdrop``): magenta, so that no content
-#: pixel short of a near-zero alpha can equal it in all three channels.
-MASK_BACKDROP = (255, 0, 255)
 #: Rule (a)'s scatter per mode (D12 bounds, lead's decisions 17 Nov for Bubble): pixels outside the mask exactly one
 #: level off, the NativeFragmentPass two-compiler case (Python's driver-compiled composed GLSL against the qsb pack).
 #: Bubble: measured worst 45 a frame on the four 60 s recorded takes (38, 36, 40 and 45; n5_1_bubble/
@@ -694,120 +645,8 @@ def rule_a_verdict(frames, mode: str | None = None) -> dict:
             "edge_pixels_worst_frame": summary["ties_worst_frame"]}
 
 
-#: The backdrop run's capture (``content_backdrop``): while ``active``, each mode draw's cleared rectangle as it stood
-#: before the clear (what the reference's own draw shows there where nothing is drawn), for ``SceneMirror.frame``.
-_UNDER_CAPTURE: dict = {"active": False, "captures": []}
-
-
-def _read_bound_framebuffer(gl, left: int, bottom: int, width: int, height: int):
-    """Bottom-up RGBA of a rectangle of the framebuffer bound for drawing (GL coordinates); the read binding, pack
-    alignment and pack buffer restored."""
-    import numpy
-
-    draw_fbo = int(gl.glGetIntegerv(gl.GL_DRAW_FRAMEBUFFER_BINDING))
-    read_fbo = int(gl.glGetIntegerv(gl.GL_READ_FRAMEBUFFER_BINDING))
-    pack_buffer = int(gl.glGetIntegerv(gl.GL_PIXEL_PACK_BUFFER_BINDING))
-    alignment = int(gl.glGetIntegerv(gl.GL_PACK_ALIGNMENT))
-    gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, draw_fbo)
-    gl.glBindBuffer(gl.GL_PIXEL_PACK_BUFFER, 0)
-    gl.glPixelStorei(gl.GL_PACK_ALIGNMENT, 1)
-    try:
-        data = gl.glReadPixels(left, bottom, width, height, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-    finally:
-        gl.glPixelStorei(gl.GL_PACK_ALIGNMENT, alignment)
-        gl.glBindBuffer(gl.GL_PIXEL_PACK_BUFFER, pack_buffer)
-        gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, read_fbo)
-    raw = data if isinstance(data, (bytes, bytearray)) else numpy.asarray(data).tobytes()
-    return numpy.frombuffer(raw, dtype=numpy.uint8).reshape(height, width, 4)
-
-
-@contextlib.contextmanager
-def content_backdrop(colour: tuple[int, int, int] = MASK_BACKDROP):
-    """For the block, the Python render host clears its viewport (inside any scissor already set) to ``colour`` before
-    each mode draw: the reference drawn over a second background (``rule_a_masks``). Before each clear the rectangle is
-    read as it stands (``_UNDER_CAPTURE``): the reference's own background there, so a pixel is judged bare only where
-    it equals its background in both draws (``pixel_tolerance.translucent_by_backgrounds``). Nothing else about a draw
-    changes; the GL state it touches is restored."""
-    from OpenGL import GL as gl
-
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-
-    render = QuickVisualizerRenderHost.render
-
-    def backdrop(self, *, viewport, **kwargs):
-        x, y, w, h = (int(v) for v in viewport)
-        scissor = bool(gl.glIsEnabled(gl.GL_SCISSOR_TEST))
-        box = [int(v) for v in gl.glGetIntegerv(gl.GL_SCISSOR_BOX)]
-        clear = [float(v) for v in gl.glGetFloatv(gl.GL_COLOR_CLEAR_VALUE)]
-        mask = [bool(v) for v in gl.glGetBooleanv(gl.GL_COLOR_WRITEMASK)]
-        left, bottom = (max(x, box[0]), max(y, box[1])) if scissor else (x, y)
-        right = min(x + w, box[0] + box[2]) if scissor else x + w
-        top = min(y + h, box[1] + box[3]) if scissor else y + h
-        if right > left and top > bottom:
-            if _UNDER_CAPTURE["active"]:
-                _UNDER_CAPTURE["captures"].append({
-                    "rect": (left, bottom, right - left, top - bottom), "target": (x + w, y + h),
-                    "pixels": _read_bound_framebuffer(gl, left, bottom, right - left, top - bottom)})
-            gl.glEnable(gl.GL_SCISSOR_TEST)
-            gl.glScissor(left, bottom, right - left, top - bottom)
-            gl.glColorMask(True, True, True, True)
-            gl.glClearColor(colour[0] / 255.0, colour[1] / 255.0, colour[2] / 255.0, 1.0)
-            gl.glClear(gl.GL_COLOR_BUFFER_BIT)
-            gl.glColorMask(*mask)
-            gl.glClearColor(*clear)
-            gl.glScissor(*box)
-            if not scissor:
-                gl.glDisable(gl.GL_SCISSOR_TEST)
-        return render(self, viewport=viewport, **kwargs)
-
-    QuickVisualizerRenderHost.render = backdrop
-    _UNDER_CAPTURE["active"] = True
-    _UNDER_CAPTURE["captures"] = []
-    try:
-        yield
-    finally:
-        QuickVisualizerRenderHost.render = render
-        _UNDER_CAPTURE["active"] = False
-        _UNDER_CAPTURE["captures"] = []
-
-
-def rule_a_masks(python: dict, backdrop: dict) -> dict:
-    """Per input, the pixels the Python renderer draws translucent: its run against the same run drawn over
-    ``MASK_BACKDROP`` (``content_backdrop``), ``pixel_tolerance.translucent_by_backgrounds``, with the backdrop run's
-    ``under`` frames as the first draw's own background (a pixel is bare only where it equals its background in both
-    draws). An input whose two draws have different regions has no mask (every pixel exact)."""
-    from tools import pixel_tolerance
-
-    under = backdrop["under"]
-    masks = {}
-    for index, (x, y) in enumerate(zip(python["pixels"], backdrop["pixels"])):
-        if x["region"] != y["region"]:
-            continue
-        masks[index] = pixel_tolerance.translucent_by_backgrounds(_pixels(python, index), _pixels(backdrop, index),
-                                                                  MASK_BACKDROP, _pixels({"frames": under}, index))
-    return masks
-
-
-def rule_a_frames(native: dict, python: dict, masks: dict, mode: str | None = None) -> list[dict]:
-    """``rule_a_frame`` for every input whose drawn region differs between the native run and the Python run."""
-    frames = []
-    for index, (x, y) in enumerate(zip(native["pixels"], python["pixels"])):
-        if x["hash"] == y["hash"]:
-            continue
-        if x["region"] != y["region"]:
-            frames.append({"pass": False, "reasons": [f"input {index}: the regions differ"], "max_level": None,
-                           "input": index})
-            continue
-        verdict = rule_a_frame(_pixels(native, index), _pixels(python, index), masks.get(index), mode)
-        verdict["input"] = index
-        frames.append(verdict)
-    return frames
-
-
 #: ``--surface-format``: the native item's surface texels for this run (None: the route's own choice).
 NATIVE_SURFACE_FORMAT: str | None = None
-#: ``--judge-workers``: rule (a)'s frames judged in this many worker processes (0: in this one), merged in input order.
-JUDGE_WORKERS = 0
 #: ``--native-control``: a negative control on the native frames (``shift``: one level up on every colour channel).
 NATIVE_CONTROL: str | None = None
 #: ``--shader-control``: the native item draws this ``native_stream_player.SHADER_CONTROLS`` pack (``native_shader_control``).
@@ -819,6 +658,10 @@ NATIVE_STAGE_CONTROL: str | None = None
 #: N29 round 2, M3: the product's unprimed path, its first frame waiting on the window's edge), a reported case, not a
 #: gate.
 NATIVE_UNPRIMED = False
+#: ``--api``: the graphics API the native frames are drawn on. "opengl": the owner's scene in a hidden GL texture
+#: (``NativeSceneMirror``); "vulkan": the native route in the module's own hidden host (``VulkanNativeSceneMirror``;
+#: ``native_only`` runs only, at the card's own placement).
+NATIVE_API = "opengl"
 
 
 class NativeRouteRefused(RuntimeError):
@@ -840,18 +683,13 @@ def refused_setup(route) -> BaseException | None:
 
 
 class _ParityRoute:
-    """``NativeVisualizerRoute`` for the parity runs. With the mapping check, each card's window map is compared with
-    the Python renderer's own rows of the same frame (``_python_mappings_run``), as float32 (what the GPU reads). A
-    setup failure with the window's metrics in hand is kept (``refused``) for ``refused_setup``."""
+    """``NativeVisualizerRoute`` for the parity runs. A setup failure with the window's metrics in hand is kept
+    (``refused``) for ``refused_setup``."""
 
     @staticmethod
     def make(core, content_host, mirror):
-        import struct
-
+        del mirror
         from rendering.quick.visualizer.native_route import NativeVisualizerRoute
-
-        def f32(values):
-            return struct.pack(f"<{len(values)}f", *values)
 
         class Route(NativeVisualizerRoute):
             refused: BaseException | None = None
@@ -863,18 +701,9 @@ class _ParityRoute:
                     self.refused = exc
                 return super()._fail(inputs, exc, stage=stage)
 
-            def card(self, presentation, snapshot, geometry, metrics=None):
-                card = super().card(presentation, snapshot, geometry, metrics)
-                mappings = mirror.python_mappings
-                if mappings is not None and self.published < len(mappings):
-                    row_x, row_y, _height = mappings[self.published]
-                    mirror.mapping_compared += 1
-                    mirror.mapping_identical += int(f32(card["item_from_window"]) == f32((*row_x, *row_y)))
-                return card
-
         route = Route(core, content_host)
         if NATIVE_SURFACE_FORMAT is not None:
-            route.surface_format = NATIVE_SURFACE_FORMAT      # rule (a)'s target-format measurement (round 5)
+            route.surface_format = NATIVE_SURFACE_FORMAT      # the target-format measurement (round 5)
 
             def checking(make):                                # checked on each item the route creates
                 def checked(parent):
@@ -891,11 +720,10 @@ class _ParityRoute:
 
 
 class NativeSceneMirror(SceneMirror):
-    """``SceneMirror`` whose hidden production scene draws Spectrum through the product's native route (N2.5 rule (a),
-    D10 point 4): the module's frame driver attached to its window and a ``NativeVisualizerRoute`` attached to its
-    Visualizer item, as ``QuickSceneController`` attaches one on Vulkan. The item's own update requests are the
-    route's takes (``VisualizerRenderItem.update``); another mode's activation draws through the item's Python node
-    (the mixed window)."""
+    """``SceneMirror`` whose hidden production scene draws through a parity route (``_ParityRoute``: the product's
+    ``NativeVisualizerRoute`` with its setup refusals kept, D10 point 4): the module's frame driver attached to its
+    window and the route attached to its Visualizer item, as ``QuickSceneController`` attaches the product's. The
+    item's own update requests are the route's takes (``VisualizerRenderItem.update``)."""
 
     def __init__(self, core, *, keep_frames: bool = True) -> None:
         super().__init__()
@@ -905,11 +733,7 @@ class NativeSceneMirror(SceneMirror):
         self.window_host = None
         self.route = None
         self.native_frames = 0
-        # The mapping control: the Python renderer's window-pixel map per drawn frame (``_python_mappings_run``).
-        self.python_mappings: list | None = None
-        self.mapping_compared = 0
-        self.mapping_identical = 0
-        #: Called with (input, its record, its compressed frame) as each frame is drawn (``LiveJudge.frame``).
+        #: Called with (input, its record, its compressed frame) as each frame is drawn (``native_only``'s hashes).
         self.on_frame = None
         self.refusals: dict[str, int] = {}
 
@@ -918,10 +742,12 @@ class NativeSceneMirror(SceneMirror):
         return 0 if self.route is None else self.route.published
 
     def attach(self, runtime: Any) -> None:
-        super().attach(runtime)
-        hidden = self.host.scene
-        self.window_host = self.core.attach_host(self.host.window)
-        item = hidden._ensure_visualizer_items()
+        # The hidden scene's item takes the parity route instead of the product's, once.
+        with product_route_withheld():
+            super().attach(runtime)
+            hidden = self.host.scene
+            self.window_host = self.core.attach_host(self.host.window)
+            item = hidden._ensure_visualizer_items()
         self.route = _ParityRoute.make(self.core, item.parentItem(), self)
         item.attach_native_route(self.route)
         if not NATIVE_UNPRIMED:
@@ -975,6 +801,298 @@ class NativeSceneMirror(SceneMirror):
         super().close()
 
 
+#: The Vulkan mirror's backing scene (the content host lies in it, over black).
+_VULKAN_SCENE_QML = b"""import QtQuick
+Rectangle {
+    color: "#000000"
+}
+"""
+#: The process's module hidden host: {"host": (key, host)}, one at a time, kept across runs (``vulkan_process`` closes it).
+_VULKAN_HOSTS: dict = {}
+
+
+def _close_vulkan_host() -> None:
+    held = _VULKAN_HOSTS.pop("host", None)
+    if held is not None and not held[1].closed:
+        held[1].frames(2)
+        held[1].close()
+
+
+def _vulkan_hidden_host(core, pixels: tuple[int, int], dpr: float):
+    """The module's hidden host of ``pixels`` device pixels at ``dpr`` (made once and kept across the runs of a process,
+    as the product keeps its one)."""
+    key = (int(pixels[0]), int(pixels[1]), float(dpr))
+    held = _VULKAN_HOSTS.get("host")
+    if held is not None and held[0] == key and not held[1].closed:
+        return held[1]
+    _close_vulkan_host()
+    host = core.hidden_host(key[0], key[1], dpr=key[2])
+    _VULKAN_HOSTS["host"] = (key, host)
+    return host
+
+
+@contextlib.contextmanager
+def vulkan_process(core):
+    """The process's Vulkan instance for a run on Vulkan (the module's own, as ``native_stream_player`` makes it); the
+    kept hidden host closes before the instance is destroyed."""
+    instance = core.vulkan_instance(validation=False)
+    if not instance.get("ok"):
+        raise RuntimeError(f"the module's Vulkan instance was not created: {instance}")
+    try:
+        yield
+    finally:
+        _close_vulkan_host()
+        core.destroy_vulkan_instance()
+
+
+class _VulkanHost:
+    """What ``VulkanNativeSceneMirror`` draws in, in the face ``SceneMirror`` reads of ``HiddenDisplayHost`` (``dpr``,
+    ``pixels``, ``scene_offset``, ``render``, ``close``): the module's own hidden host with a backing scene whose content
+    item lies where the product's scene puts the Visualizer's content host, and the production native route in it
+    (``NativeVisualizerRoute``, the route the product draws on Vulkan). A frame is the route's syncs of the input
+    followed by hidden frames until the core has drawn the record they published (``DrawWatch``), read back whole."""
+
+    def __init__(self, core, dpr: float) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtQml import QQmlComponent, QQmlEngine
+        from PySide6.QtQuick import QQuickItem
+
+        from rendering.quick.visualizer.native_capture import DrawWatch, hidden_window
+
+        self.core = core
+        self.dpr = float(dpr)
+        self.scene_offset = (0.0, 0.0)
+        self.pixels = (round(DISPLAY[0] * self.dpr), round(DISPLAY[1] * self.dpr))
+        self.host = _vulkan_hidden_host(core, self.pixels, self.dpr)
+        window = hidden_window(self.host)
+        self.engine = QQmlEngine()
+        self.component = QQmlComponent(self.engine)
+        self.component.setData(_VULKAN_SCENE_QML, QUrl())
+        self.root = self.component.create()
+        if self.root is None:
+            raise RuntimeError(f"the Vulkan mirror's scene did not load: {self.component.errorString()}")
+        self.root.setParentItem(window.contentItem())
+        self.root.setWidth(float(DISPLAY[0]))
+        self.root.setHeight(float(DISPLAY[1]))
+        self.content = QQuickItem(self.root)
+        self.route: Any = None
+        self.watch = DrawWatch()
+        self.armed = False                         # the watch is armed for the frame the next ``render`` draws
+        self.seen = 0                              # the route's published count at the last draw
+        self.rejected = 0                          # published frames the core's admission rule turned away
+        self.retired = 0                           # published frames whose stream retired before the core drew them
+        self.published_for: Any = None             # the stream identity of the last published frame
+        self.rows: Any = None                      # the last frame, top-down RGBA, ``pixels`` in size
+
+    def open_route(self, mirror) -> None:
+        """The route in the content item, prepared as the product's is at attach, and the window rendered before any
+        Visualizer activates (the OpenGL mirror's primed start)."""
+        route = _ParityRoute.make(self.core, self.content, mirror)
+        route.late_first_frame_fades = False       # a frame is shown as it is, never faded in for a late framebuffer
+        request = getattr(route, "set_update_request", None)
+        if request is not None:
+            request(mirror._sync)                  # what the window's edges re-run, as the item's own update is
+        route.prepare()
+        self.route = route
+        self._frames(2)
+
+    def _frames(self, count: int) -> None:
+        from PySide6.QtCore import QCoreApplication
+
+        QCoreApplication.processEvents()
+        self.host.frames(count)
+
+    def place(self, presentation: Any) -> None:
+        """The content item at the card the scene draws (``resolve_card_drawn_rect``: where the scene puts the loader)."""
+        from widgets.spotify_visualizer.presentation_geometry import resolve_card_drawn_rect
+
+        x, y, width, height = resolve_card_drawn_rect(presentation)
+        self.content.setX(float(x))
+        self.content.setY(float(y))
+        self.content.setWidth(float(width))
+        self.content.setHeight(float(height))
+
+    def _rejected(self, route: Any) -> bool:
+        """Whether the core's admission rule rejected a frame since the watch was armed."""
+        from rendering.quick.visualizer.native_capture import _source_counts
+
+        composite = route.trace_composite
+        return composite is not None and composite is self.watch._composite \
+            and _source_counts(composite)[1] > self.watch._rejected
+
+    def render(self) -> None:
+        import numpy
+        from PySide6.QtCore import QCoreApplication
+
+        from rendering.quick.visualizer.native_capture import CAPTURE_FRAMES
+
+        route = self.route
+        if route.published != self.seen:
+            # A frame was published since the last draw: hidden frames until the core drew the record of a frame it
+            # accepted after the watch was armed (a retained older record drawing does not count).
+            frames = 0
+            while True:
+                QCoreApplication.processEvents()
+                self.host.frames(1)
+                if self.watch.drew(route):
+                    break
+                if route.failed:
+                    raise RuntimeError("the native route failed (its failure is logged)")
+                if route.identity != self.published_for:
+                    # The stream the frame was published for retired in the same input (the owner's mode switch commits
+                    # after the frame's sync): nothing draws that record, and the hidden frame shows what is held.
+                    self.retired += 1
+                    break
+                self.core.wait_jobs_idle(2000)
+                frames += 1
+                if frames >= 2 and self._rejected(route):
+                    # The core's admission rule turned the published frame away (a new stream's first frame, as at
+                    # the mode switch): it draws nothing for it, and the hidden frame shows what the target holds.
+                    self.rejected += 1
+                    break
+                if frames > CAPTURE_FRAMES:
+                    raise RuntimeError(f"the native record did not draw within {CAPTURE_FRAMES} hidden frames")
+        else:
+            self._frames(1)                        # nothing new: the retained record, drawn again
+        self.seen = route.published
+        self.armed = False
+        self.watch.armed = False
+        frame = self.host.read()
+        rows = numpy.frombuffer(frame.rgba, dtype=numpy.uint8).reshape(frame.height, frame.width, 4)
+        if frame.y_up_in_framebuffer:
+            rows = rows[::-1]
+        self.rows = numpy.ascontiguousarray(rows[:self.pixels[1], :self.pixels[0]])
+
+    def close(self) -> None:
+        import shiboken6
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        route, self.route = self.route, None
+        if route is not None:
+            route.close()
+        root, self.root = self.root, None
+        self.content = None
+        if root is not None and shiboken6.isValid(root):
+            root.setParentItem(None)
+            root.deleteLater()
+        engine, self.engine = self.engine, None
+        self.component = None
+        if engine is not None:
+            engine.deleteLater()
+        if not self.host.closed:
+            self.host.frames(1)                    # the route's nodes are released by one more host frame
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        QCoreApplication.processEvents()
+
+
+class VulkanNativeSceneMirror(NativeSceneMirror):
+    """``NativeSceneMirror`` on Vulkan (``--api vulkan``): the owner's scene commands that decide what the Visualizer
+    draws (the render source it binds, each presentation record, each present request, a retained-frame drop) drive the
+    production ``NativeVisualizerRoute`` in the module's own hidden host (``_VulkanHost``), each as the item's own
+    update does it (a route sync at once). The hidden production scene of the OpenGL mirror draws OpenGL only
+    (``HiddenDisplayHost``), so this draws the native item over a plain backing: the Visualizer's content at the card's
+    place, not the card's shell or the photograph under it. The frames' hashes are the native frames' own."""
+
+    def __init__(self, core, *, keep_frames: bool = True) -> None:
+        super().__init__(core, keep_frames=keep_frames)
+        self._bridge: Any = None
+        self._identity: Any = None
+        self._presentation: Any = None
+        self._opacity = 1.0
+
+    def attach(self, runtime: Any) -> None:
+        scene = runtime.scene_controller
+        dpr = float(runtime.window.devicePixelRatio())
+        _PLACED["dpr"] = dpr                      # the owner built next places its card on this grid (card_placement)
+        if _PLACED["name"] != "display":
+            raise ValueError(f"--api vulkan draws the card at the display placement, not {_PLACED['name']!r}")
+        self._scene = scene
+        self.host = _VulkanHost(self.core, dpr)
+        self.host.open_route(self)
+        self.route = self.host.route
+        mirror = self
+        handlers = {"set_visualizer_render_source": self._bind, "apply_visualizer_presentation": self._apply,
+                    "request_visualizer_present": self._request, "drop_visualizer_retained_frame": self._drop}
+        for name, handler in handlers.items():
+            if not hasattr(scene, name):
+                continue
+            own = getattr(scene, name)
+            self._saved[name] = own
+
+            def call(*args, _own=own, _handler=handler, **kwargs):
+                result = _own(*args, **kwargs)
+                if mirror.host is not None:
+                    _handler(*args, **kwargs)
+                return result
+
+            setattr(scene, name, call)
+
+    def _sync(self) -> None:
+        """The item's ``update`` on the native route: the route's take, at once. The watch is armed at the first sync
+        after a draw, before anything is published (``DrawWatch.arm``)."""
+        host = self.host
+        if host is None or host.route is None:
+            return
+        if not host.armed:
+            host.watch.arm(host.route)
+            host.armed = True
+        before = host.route.published
+        host.route.sync(bridge=self._bridge, identity=self._identity, presentation=self._presentation,
+                        authority=False, scene_opacity=self._opacity)
+        if host.route.published != before:
+            host.published_for = host.route.identity     # the stream the frame just published is for
+
+    def _bind(self, bridge: Any, identity: Any) -> None:
+        if bridge is self._bridge and identity == self._identity:
+            return
+        self._bridge, self._identity = bridge, identity
+        self._sync()
+
+    def _apply(self, presentation: Any, *, active: bool = True) -> None:
+        del active
+        self._note_presentation(presentation)
+        opacity = max(0.0, min(1.0, float(presentation.scene_fade)))
+        opacity_changed = opacity != self._opacity
+        self._opacity = opacity
+        if presentation == self._presentation:
+            if opacity_changed:
+                self._sync()
+            return
+        self._presentation = presentation
+        self.host.place(presentation)
+        self._sync()
+
+    def _request(self) -> None:
+        self._sync()
+
+    def _drop(self) -> None:
+        if self._identity is None:
+            return
+        self.route.drop()
+        self._sync()
+
+    def _read(self, region: tuple[int, int, int, int]):
+        left, top, width, height = region
+        return self.host.rows[top:top + height, left:left + width]
+
+    def _drawing_mode(self) -> str | None:
+        return None if self._identity is None else str(self._identity.mode_id)
+
+    def close(self) -> None:
+        for reason, frames in self.refusals.items():
+            print(f"[PARITY] native refusal at {_PLACED['name']}, read after {frames} frame(s): {reason}", flush=True)
+        host, self.host = self.host, None
+        if host is None:
+            return
+        if host.rejected or host.retired:
+            print(f"[PARITY] the core's admission rejected {host.rejected} published frame(s) and {host.retired} "
+                  "retired with their stream before a draw (a mode switch); each shows what the target held", flush=True)
+        for name, own in self._saved.items():
+            setattr(self._scene, name, own)
+        self._saved.clear()
+        host.close()
+
+
 def _pixels(run: dict, index: int):
     import numpy
 
@@ -982,43 +1100,92 @@ def _pixels(run: dict, index: int):
     return numpy.frombuffer(zlib.decompress(data), dtype=numpy.uint8).reshape(shape)
 
 
+#: The module ``drawn_run`` draws with when its caller passes none (``default_core``), loaded once.
+_DEFAULT_CORE: list = []
+
+
+def default_core():
+    """The native core of ``release/native_module`` (the one renderer: the hidden scene draws the Visualizer only
+    through a route). Raises ``FileNotFoundError`` when the module is not built in this checkout."""
+    if not _DEFAULT_CORE:
+        from rendering.native import load
+        from rendering.native.loader import MODULE_NAME
+
+        module_dir = ROOT / "release" / "native_module"
+        if not (module_dir / f"{MODULE_NAME}.pyd").is_file():
+            raise FileNotFoundError(f"the native core is not built in {module_dir}")
+        _DEFAULT_CORE.append(load(module_dir))
+    return _DEFAULT_CORE[0]
+
+
 def drawn_run(mode: str, script, *, worker: bool, supervisor: Any, namespace: int | None, settings: dict,
-              lit: bool = True) -> dict:
-    """``owner_worker_gate.identity_run`` with the owner's scene drawn: its report plus ``frames`` and ``lit`` (empty
-    when ``lit`` is False: a run whose lit share nobody reads)."""
+              lit: bool = True, core=None) -> dict:
+    """``owner_worker_gate.identity_run`` with the owner's scene drawn through the parity route
+    (``NativeSceneMirror``; ``core`` default ``default_core()``): its report plus ``frames`` and ``lit`` (empty when
+    ``lit`` is False: a run whose lit share nobody reads). The hidden scene's own item draws nothing without a route
+    (the Python renderer is gone), so a plain ``SceneMirror`` would compare the card's chrome alone. An in-process run
+    stands in for the worker's drift arena (``in_process_drift_arena``), as ``run_native`` does; the worker opens its
+    own."""
     from tools.visualizer_replay import owner_worker_gate as gate
 
-    mirror = SceneMirror()
+    mirror = NativeSceneMirror(default_core() if core is None else core)
     mirror.measure_lit = bool(lit)
-    report = gate.identity_run(mode, script, worker=worker, supervisor=supervisor, namespace=namespace,
-                               settings=settings, scene_mirror=mirror)
+    with contextlib.ExitStack() as stack:
+        if not worker:
+            # Under the label namespace the run numbers its drift revisions in (the worker run's, for a comparison).
+            stack.enter_context(in_process_drift_arena(namespace or 0))
+        report = gate.identity_run(mode, script, worker=worker, supervisor=supervisor, namespace=namespace,
+                                   settings=settings, scene_mirror=mirror)    # the gate closes the mirror
     report["lit"] = mirror.lit
     report["modes"] = mirror.modes
     report["frames"] = mirror.frames
-    if mirror.under is not None:
-        report["under"] = mirror.under                     # a backdrop run's (``content_backdrop``)
+    report["native_published"] = mirror.native_published
     return report
 
 
-def pair_difference(a: dict, b: dict) -> dict:
+#: Native draws accepted as not repeating byte for byte (the operator, 30 Nov; not a defect): Extruded Bubble's speckle
+#: around its bright glints and drifting clusters. Its published payloads, warm schedule, records, draws and every
+#: process counter of the core are equal run to run (gate 2's probes 2-5, evidence
+#: native_core/one_renderer/20261130_gate2_cause), and the GPU's output differs as speckle clusters that the scene
+#: carries on from there. From the first frame either run drew with such a mode, the pixels are reported and not judged
+#: (``pair_difference``'s ``accepted``), as a multisampled run's are; regions and frame counts still are.
+NONREPEATING_MODES = {"extruded_bubble": "the glint speckle (operator, 30 Nov)"}
+
+
+def accepted_from(*runs: dict) -> int | None:
+    """The first frame any of ``runs`` (``drawn_run``'s reports) drew with a mode of ``NONREPEATING_MODES``, else
+    None."""
+    indices = [index for run in runs for index, mode in enumerate(run.get("modes") or ())
+               if mode in NONREPEATING_MODES]
+    return min(indices) if indices else None
+
+
+def pair_difference(a: dict, b: dict, accepted: int | None = None) -> dict:
     """Two drawn runs, frame for frame: the first differing input, how many inputs differ, the most pixels differing
-    in one of them and the largest 8-bit level difference (``None`` / 0 when every frame is equal)."""
+    in one of them and the largest 8-bit level difference (``None`` / 0 when every frame is equal). ``accepted``: the
+    frames from this index on (``accepted_from``) are sized under ``accepted`` and not counted in ``first`` or
+    ``frames``; a region that differs there still clears ``regions_equal``."""
     import numpy
 
     records_a, records_b = a["pixels"], b["pixels"]
     differing = [index for index, (x, y) in enumerate(zip(records_a, records_b)) if x != y]
-    result = {"first": differing[0] if differing else (None if len(records_a) == len(records_b)
-                                                       else min(len(records_a), len(records_b))),
-              "frames": len(differing), "max_pixels": 0, "max_level": 0, "regions_equal": True}
+    judged = [index for index in differing if accepted is None or index < accepted]
+    result = {"first": judged[0] if judged else (None if len(records_a) == len(records_b)
+                                                 else min(len(records_a), len(records_b))),
+              "frames": len(judged), "max_pixels": 0, "max_level": 0, "regions_equal": True}
+    if accepted is not None:
+        result["accepted"] = {"from": accepted, "frames": len(differing) - len(judged), "max_pixels": 0,
+                              "max_level": 0, "why": sorted(set(NONREPEATING_MODES.values()))}
     for index in differing:
+        sized = result if accepted is None or index < accepted else result["accepted"]
         if records_a[index]["region"] != records_b[index]["region"]:
             result["regions_equal"] = False
             continue
         if records_a[index]["hash"] == records_b[index]["hash"]:
             continue                                        # only the whole-display hash differs: counted, not sized
         delta = numpy.abs(_pixels(a, index).astype(numpy.int16) - _pixels(b, index)).max(axis=2)
-        result["max_pixels"] = max(result["max_pixels"], int((delta > 0).sum()))
-        result["max_level"] = max(result["max_level"], int(delta.max()))
+        sized["max_pixels"] = max(sized["max_pixels"], int((delta > 0).sum()))
+        sized["max_level"] = max(sized["max_level"], int(delta.max()))
     return result
 
 
@@ -1037,15 +1204,23 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
     difference, both paths' frames of the first differing input and their difference map) are written."""
     if sampling not in SAMPLINGS:
         raise ValueError(f"unknown sampling {sampling!r}")
+    from tools.visualizer_replay.owner_worker_gate import PARTNER
+
     script = parity_script(clip_frames, mode)
     settings = section_settings(mode, variant)
     with contextlib.ExitStack() as stack:
         if sampling == "single":
             stack.enter_context(single_sample_scene_targets())
+            # The native programs that read their tier's samples on the native side (Neon Lake, Sphere, Extruded
+            # Spectrum) single-sampled too, for the mode and the mode its script switches to: a multisampled native
+            # draw does not repeat byte for byte, so the in-process repeat itself differed (gate 2, 30 Nov).
+            for drawn_mode in dict.fromkeys((mode, PARTNER.get(mode, "spectrum"))):
+                stack.enter_context(native_single_sampled(drawn_mode))
         worker = drawn_run(mode, script, worker=True, supervisor=supervisor, namespace=None, settings=settings)
         in_process = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
                                settings=settings)
-        paths = pair_difference(worker, in_process)
+        accepted = accepted_from(worker, in_process)        # NONREPEATING_MODES: reported from there, not judged
+        paths = pair_difference(worker, in_process, accepted)
         digest_difference = next((i for i, (x, y) in enumerate(zip(worker["digests"], in_process["digests"]))
                                   if x != y), None)
         drawn = worker["pixels"]
@@ -1071,7 +1246,7 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
         if controls or sampling == "product":
             repeat = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
                                settings=settings)
-            verdict["repeat"] = pair_difference(in_process, repeat)
+            verdict["repeat"] = pair_difference(in_process, repeat, accepted_from(in_process, repeat))
             verdict["reproducible"] = verdict["repeat"]["first"] is None
             del repeat
         if sampling == "single":
@@ -1096,18 +1271,17 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
     return verdict
 
 
-def native_drawn_run(mode: str, script, *, settings: dict, core, python_mappings: list | None = None,
-                     on_frame=None, draw_inputs: set | None = None, keep_frames: bool = True) -> dict:
-    """``drawn_run`` in process with the native Spectrum drawing Spectrum's activations (``NativeSceneMirror``).
+def native_drawn_run(mode: str, script, *, settings: dict, core, on_frame=None, draw_inputs: set | None = None,
+                     keep_frames: bool = True) -> dict:
+    """``drawn_run`` in process through the parity route (``NativeSceneMirror``).
     ``on_frame``: called as each frame is drawn (``NativeSceneMirror.on_frame``); ``draw_inputs``: only these inputs are
     drawn (``SceneMirror.draw_inputs``). ``keep_frames`` False: no frame is stored (a hash-only run, ``native_only``)."""
     from tools.visualizer_replay import owner_worker_gate as gate
 
-    mirror = NativeSceneMirror(core, keep_frames=keep_frames)
-    mirror.measure_lit = False                       # no native run reads it
+    mirror = (VulkanNativeSceneMirror if NATIVE_API == "vulkan" else NativeSceneMirror)(core, keep_frames=keep_frames)
+    mirror.measure_lit = False                      # no native run reads it
     mirror.draw_inputs = draw_inputs
     mirror.on_frame = on_frame
-    mirror.python_mappings = python_mappings
     report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings,
                                scene_mirror=mirror)
     report["lit"] = mirror.lit
@@ -1115,487 +1289,30 @@ def native_drawn_run(mode: str, script, *, settings: dict, core, python_mappings
     report["frames"] = mirror.frames
     report["native_frames"] = mirror.native_frames
     report["native_published"] = mirror.native_published
-    report["mapping"] = {"compared": mirror.mapping_compared, "identical": mirror.mapping_identical}
     report["outer_origin"] = mirror.first_outer_origin
     report["left_gl_errors"] = {hex(code): count for code, count in mirror.left_gl_errors.items()}
     return report
 
 
-def frame_differences(a: dict, b: dict) -> list[dict]:
-    """Every input whose drawn region differs: its pixel count, largest 8-bit level and the differing pixels' bounding
-    box (left, top, right, bottom in the region's device pixels)."""
-    import numpy
-
-    rows = []
-    for index, (x, y) in enumerate(zip(a["pixels"], b["pixels"])):
-        if x["hash"] == y["hash"] or x["region"] != y["region"]:
-            continue
-        delta = numpy.abs(_pixels(a, index).astype(numpy.int16) - _pixels(b, index)).max(axis=2)
-        row = _difference_row(index, delta)
-        if row is not None:
-            rows.append(row)
-    return rows
-
-
-def _difference_row(index: int, delta) -> dict | None:
-    """``frame_differences``' row of one input from its per-pixel ``delta`` (None: no pixel differs)."""
-    import numpy
-
-    ys, xs = numpy.nonzero(delta)
-    if not len(xs):
-        return None
-    return {"input": index, "pixels": int(len(xs)), "max_level": int(delta.max()),
-            "bbox": [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())],
-            "levels": {str(level): int((delta == level).sum()) for level in sorted(set(delta[delta > 0].tolist()))[:8]}}
-
-
-def judged_pass(native: dict, python: dict, masks: dict, switch_input: int, mode: str | None = None) -> dict:
-    """``pair_difference``, ``frame_differences``, ``rule_a_frames`` and ``classify_differences`` of one native run
-    against its Python run in a single pass (fast-proof part 2, step 1): each differing input decompressed once and its
-    delta computed once and shared; the same results, value for value (``tests/test_owner_render_parity_judge.py``)."""
-    judge = LiveJudge(python, masks, switch_input, mode)
-    for index, record in enumerate(native["pixels"]):
-        judge.frame(index, record, native["frames"][index])
-    return judge.result()
-
-
-def _judge_one(index: int, record: dict, reference_record: dict, frame: tuple, reference_frame: tuple, mask,
-               switch_input: int, mode: str | None) -> dict:
-    """One differing native input against its Python input (records, compressed frames, mask), alone: what it adds to
-    rule (a)'s result. Pure, so it may run in a worker process (``LiveJudge(workers=...)``)."""
-    import numpy
-
-    from tools import pixel_tolerance
-
-    def pixels(item):
-        shape, data = item
-        return numpy.frombuffer(zlib.decompress(data), dtype=numpy.uint8).reshape(shape)
-
-    out: dict = {"index": index, "region_differs": False, "verdict": None, "failed": None, "row": None,
-                 "classes": None, "max_pixels": 0, "max_level": 0}
-    if record["region"] != reference_record["region"]:
-        out["region_differs"] = True
-        if record["hash"] != reference_record["hash"]:
-            verdict = {"pass": False, "reasons": [f"input {index}: the regions differ"], "max_level": None,
-                       "input": index}
-            out["verdict"] = verdict
-            out["failed"] = _failed_record(verdict, pixels(frame), pixels(reference_frame), mask)
-        return out
-    if record["hash"] == reference_record["hash"]:
-        return out                                          # only the whole-display hash differs: counted, not sized
-    drawn, reference = pixels(frame), pixels(reference_frame)
-    delta = numpy.abs(drawn.astype(numpy.int16) - reference).max(axis=2)
-    out["max_pixels"] = int((delta > 0).sum())
-    out["max_level"] = int(delta.max())
-    out["row"] = _difference_row(index, delta)
-    verdict = pixel_tolerance.judge(drawn, reference, composite_tolerance(mode), mask=mask, delta=delta)
-    verdict["input"] = index
-    out["verdict"] = verdict
-    if not verdict["pass"]:
-        out["failed"] = _failed_record(verdict, drawn, reference, mask)
-    classes = _new_classes()
-    _classify_frame(classes, index, reference, delta, switch_input)
-    out["classes"] = classes
-    return out
-
-
-class LiveJudge:
-    """Rule (a)'s judge, one native frame at a time as it is drawn (fast-proof part 2, steps 4 and 5): against the
-    Python run (drawn or cached first) and its masks, each frame is judged when it arrives (``_judge_one``), its
-    failing record kept with its pixels (every failing frame, not the first eight), and with ``progress`` one line per
-    frame appended to that file in input order (its hash, and a failing frame's verdict), so a killed run keeps what it
-    judged. ``workers``: frames judged in that many worker processes, merged in input order (the same result as one
-    process, ``tests/test_owner_render_parity_judge.py``). ``result`` is ``judged_pass``'s."""
-
-    def __init__(self, python: dict, masks, switch_input: int, mode: str | None = None,
-                 progress: Path | None = None, workers: int = 0, accepted: dict | None = None,
-                 hash_lines: bool = True) -> None:
-        self.python = python
-        #: An accepted native run against the same Python reference (``accepted_entry``): a frame whose native hash is
-        #: that run's keeps its accepted verdict (and failing record) instead of being judged again.
-        self.accepted = accepted
-        self.carried: list[int] = []
-        #: False: progress lines only for failing frames (the drawing wrote each frame's hash line already).
-        self.hash_lines = bool(hash_lines)
-        self.masks = masks
-        self.switch_input = int(switch_input)
-        self.mode = mode
-        self.progress = progress
-        self.count = 0
-        self.differing: list[int] = []
-        self.paths = {"max_pixels": 0, "max_level": 0, "regions_equal": True}
-        self.rows: list[dict] = []
-        self.judged: list[dict] = []
-        self.failed: list[dict] = []
-        self.classes = _new_classes()
-        self.skipped: set[int] = set()
-        self._pool = None
-        if workers and int(workers) > 0:
-            from concurrent.futures import ProcessPoolExecutor
-
-            self._pool = ProcessPoolExecutor(max_workers=int(workers))
-        self._pending: list = []                     # (index, its record, a future or a done result), input order
-
-    def frame(self, index: int, record: dict, frame: tuple) -> None:
-        """Judge native input ``index`` (its record and its compressed frame): at once, or in a worker."""
-        self.count = max(self.count, index + 1)
-        records = self.python["pixels"]
-        if record.get("skipped"):
-            self.skipped.add(index)                   # outside every window: not drawn, not judged
-            self._pending.append((index, record, None))
-        elif index < len(records) and record != records[index]:
-            self.differing.append(index)
-            # Each frame under the bounds of the mode that drew it (the partner's after the switch: its own).
-            carried = self._carried(index, record)
-            if carried is not None:
-                self.carried.append(index)
-                self._pending.append((index, record, carried))
-                self._drain(block=False)
-                return
-            modes = self.python.get("modes") or ()
-            drawn_by = (modes[index] if index < len(modes) else None) or self.mode
-            arguments = (index, record, records[index], frame, self.python["frames"][index], self.masks.get(index),
-                         self.switch_input, drawn_by)
-            done = self._pool.submit(_judge_one, *arguments) if self._pool is not None else _judge_one(*arguments)
-            self._pending.append((index, record, done))
+def changed_runs(changed: list[int]) -> list[list[int]]:
+    """The changed inputs as ``[first, last]`` runs of consecutive inputs: where in the take the change lies, in a few
+    numbers (the before frames are hashes, so a pixel map of the change cannot be made from them)."""
+    runs: list[list[int]] = []
+    for index in changed:
+        if runs and index == runs[-1][1] + 1:
+            runs[-1][1] = index
         else:
-            self._pending.append((index, record, None))
-        self._drain(block=False)
-
-    def _carried(self, index: int, record: dict) -> dict | None:
-        """The accepted run's result for input ``index`` when the native frame is hash-identical to that run's (None:
-        judge it)."""
-        accepted = self.accepted
-        if accepted is None:
-            return None
-        hashes = accepted["hashes"]
-        verdict = accepted["verdicts"].get(index)
-        if index >= len(hashes) or hashes[index] != record.get("hash") or verdict is None:
-            return None
-        return {"region_differs": False, "verdict": dict(verdict), "failed": accepted["failed"].get(index),
-                "row": None, "classes": None, "max_pixels": 0, "max_level": 0}
-
-    def _drain(self, *, block: bool) -> None:
-        """Merge the pending frames' results in input order, as far as they are done (all, when ``block``)."""
-        while self._pending:
-            index, record, done = self._pending[0]
-            if done is not None and hasattr(done, "result"):
-                if not block and not done.done():
-                    return
-                done = done.result()
-            self._pending.pop(0)
-            verdict = None
-            if done is not None:
-                if done["region_differs"]:
-                    self.paths["regions_equal"] = False
-                self.paths["max_pixels"] = max(self.paths["max_pixels"], done["max_pixels"])
-                self.paths["max_level"] = max(self.paths["max_level"], done["max_level"])
-                if done["row"] is not None:
-                    self.rows.append(done["row"])
-                verdict = done["verdict"]
-                if verdict is not None:
-                    self.judged.append(verdict)
-                if done["failed"] is not None:
-                    self.failed.append(done["failed"])
-                if done["classes"] is not None:
-                    for name, entry in done["classes"].items():
-                        total = self.classes[name]
-                        total["pixels"] += entry["pixels"]
-                        total["max_level"] = max(total["max_level"], entry["max_level"])
-                        total["inputs"] += entry["inputs"]
-            failing = verdict is not None and not verdict["pass"]
-            if self.progress is not None and (self.hash_lines or failing):
-                line = {"input": index, "hash": record.get("hash")}
-                if failing:
-                    line["failed"] = {k: verdict.get(k) for k in ("reasons", "max_level", "scatter", "ties",
-                                                                  "scatter_group", "scatter_window")}
-                with Path(self.progress).open("a", encoding="utf-8") as stream:
-                    stream.write(json.dumps(line) + "\n")
-
-    def result(self) -> dict:
-        self._drain(block=True)
-        if self._pool is not None:
-            self._pool.shutdown()
-            self._pool = None
-        python_frames = len(self.python["pixels"])
-        differing = self.differing
-        first = differing[0] if differing else (None if self.count == python_frames else min(self.count,
-                                                                                              python_frames))
-        paths = {"first": first, "frames": len(differing), **self.paths}
-        result = {"paths": paths, "rows": self.rows, "judged": self.judged, "classes": self.classes,
-                  "failed": self.failed, "carried": list(self.carried)}
-        if self.skipped:
-            result["skipped"] = sorted(self.skipped)
-        return result
-
-
-def _write_native_crops(out: Path, name: str, native: dict, python: dict, row: dict) -> list[str]:
-    """The worst differing input's crops (the differing pixels' box with 12 px around it, 4x nearest): Python, native
-    and the difference x64; plus the whole region of each."""
-    import numpy
-    from PIL import Image
-
-    out.mkdir(parents=True, exist_ok=True)
-    index = row["input"]
-    a, b = _pixels(python, index), _pixels(native, index)
-    left, top, right, bottom = row["bbox"]
-    pad = 12
-    box = (max(0, left - pad), max(0, top - pad), min(a.shape[1], right + pad + 1), min(a.shape[0], bottom + pad + 1))
-    written = []
-    for label, image in (("python", a[..., :3]), ("native", b[..., :3]),
-                         ("difference_x64", numpy.clip(numpy.abs(a[..., :3].astype(numpy.int16) - b[..., :3]) * 64,
-                                                       0, 255).astype(numpy.uint8))):
-        crop = image[box[1]:box[3], box[0]:box[2]]
-        path = out / f"{name}_input{index}_{label}_crop_x4.png"
-        Image.fromarray(numpy.ascontiguousarray(crop), "RGB").resize(
-            (crop.shape[1] * 4, crop.shape[0] * 4), Image.NEAREST).save(path)
-        written.append(str(path))
-        whole = out / f"{name}_input{index}_{label}.png"
-        Image.fromarray(numpy.ascontiguousarray(image), "RGB").save(whole)
-        written.append(str(whole))
-    return written
-
-
-def _split_rows(rows: list[dict], switch_input: int) -> dict:
-    """The per-input rows split at the mode switch: ``steady`` (Spectrum shown) and ``fade`` (its fade-out and the
-    next mode's arrival); for each, the inputs that differ, the largest level, and the pixels differing by more
-    than one level."""
-    def summary(part: list[dict]) -> dict:
-        above_one = sum(count for row in part for level, count in row["levels"].items() if int(level) > 1)
-        return {"differing_inputs": len(part), "max_level": max((row["max_level"] for row in part), default=0),
-                "pixels": sum(row["pixels"] for row in part), "pixels_above_one_level": above_one,
-                "inputs_above_one_level": sum(1 for row in part if row["max_level"] > 1)}
-    return {"steady": summary([row for row in rows if row["input"] < switch_input]),
-            "fade": summary([row for row in rows if row["input"] >= switch_input])}
-
-
-def _python_mappings_run(mode: str, script, settings: dict) -> tuple[dict, list]:
-    """``drawn_run`` in process, also recording the Python Spectrum renderer's own window-pixel map per drawn frame
-    (``u_item_from_frag_x``/``_y`` and its target's height): the input of the mapping control."""
-    from rendering.quick.visualizer.implementations import spectrum as python_spectrum
-
-    mappings: list = []
-    renderer = python_spectrum.QuickSpectrumRenderer
-    original = renderer.render
-
-    def recording(self, frame):
-        original(self, frame)
-        if int(frame.snapshot.logical.common.bar_count) > 0 and self._values.get("u_item_from_frag") == 1:
-            mappings.append((tuple(self._values["u_item_from_frag_x"]), tuple(self._values["u_item_from_frag_y"]),
-                             float(frame.viewport[3])))
-
-    renderer.render = recording
-    try:
-        run = drawn_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings, lit=False)
-    finally:
-        renderer.render = original
-    return run, mappings
-
-
-#: Lit: a pixel whose brightest channel is this far above the card's dark fill (the classification's mask).
-_LIT_LEVEL = 40
-
-
-def classify_differences(native: dict, python: dict, switch_input: int) -> dict:
-    """Every pixel more than one level off, by class (the lead's rule (a) reading, 14 Nov): ``fade_frame`` (an input
-    at or after the mode switch), ``card_edge_column`` (within 2 device columns of the frame's leftmost or rightmost
-    lit column: the outermost bars' outer edges), ``peak_row`` (within a row of a column's topmost lit run when a
-    gap separates it from the bar below: the peak marker), ``cap_arc`` (the top 4 rows of the bar's own run in that
-    column: its rounded cap), ``other``. Each class: its pixel count and largest level."""
-    import numpy
-
-    classes = _new_classes()
-    for index, (a, b) in enumerate(zip(native["pixels"], python["pixels"])):
-        if a["hash"] == b["hash"] or a["region"] != b["region"]:
-            continue
-        drawn, reference = _pixels(native, index), _pixels(python, index)
-        delta = numpy.abs(drawn.astype(numpy.int16) - reference).max(axis=2)
-        _classify_frame(classes, index, reference, delta, switch_input)
-    return classes
-
-
-def _new_classes() -> dict:
-    return {name: {"pixels": 0, "max_level": 0, "inputs": 0} for name in
-            ("card_edge_column", "peak_row", "cap_arc", "fade_frame", "other")}
-
-
-def _classify_frame(classes: dict, index: int, reference, delta, switch_input: int) -> None:
-    """``classify_differences`` for one differing input (its reference pixels and per-pixel ``delta``)."""
-    import numpy
-
-    ys, xs = numpy.nonzero(delta > 1)
-    if not len(ys):
-        return
-    labels = numpy.full(len(ys), "other", dtype=object)
-    if index >= switch_input:
-        labels[:] = "fade_frame"
-    else:
-        lit = reference[..., :3].max(axis=2) > _LIT_LEVEL
-        # The card's own frame (its border rows and columns, lit nearly edge to edge) is not a bar: without this
-        # every column's first lit row is the border's (the round-3 report's classes were taken that way).
-        lit[lit.mean(axis=1) > 0.8, :] = False
-        lit[:, lit.mean(axis=0) > 0.8] = False
-        columns = numpy.nonzero(lit.any(axis=0))[0]
-        edge = numpy.zeros(len(ys), dtype=bool)
-        if len(columns):
-            edge = (numpy.abs(xs - columns[0]) <= 2) | (numpy.abs(xs - columns[-1]) <= 2)
-        for k in range(len(ys)):
-            if edge[k]:
-                labels[k] = "card_edge_column"
-                continue
-            column = lit[:, xs[k]]
-            runs = numpy.flatnonzero(numpy.diff(numpy.concatenate(([0], column.view(numpy.int8), [0]))))
-            starts, ends = runs[0::2], runs[1::2]          # lit runs [start, end) from the top
-            if not len(starts):
-                continue
-            y = ys[k]
-            if len(starts) > 1 and starts[0] - 1 <= y <= ends[0]:
-                labels[k] = "peak_row"
-                continue
-            bar = 1 if len(starts) > 1 else 0
-            if starts[bar] - 1 <= y < starts[bar] + 4:
-                labels[k] = "cap_arc"
-    levels = delta[ys, xs]
-    for name in classes:
-        chosen = labels == name
-        if chosen.any():
-            entry = classes[name]
-            entry["pixels"] += int(chosen.sum())
-            entry["max_level"] = max(entry["max_level"], int(levels[chosen].max()))
-            entry["inputs"] += 1
-
-
-def failed_frame_records(judged: list[dict], native: dict, python: dict, masks: dict, limit: int = 8) -> list[dict]:
-    """The first ``limit`` failing frames of ``rule_a_frames``, each with its reasons and up to 40 pixels past one level
-    (where, how far, the reference's own 3x3 range and both colours), so a long run's rare failure is classified
-    without a rerun. A frame whose regions differ is kept with its reasons and no pixels (checkpoint audit 7 L1)."""
-    failed = []
-    for entry in (f for f in judged if not f.get("pass")):
-        if limit is not None and len(failed) >= limit:
-            break
-        index = entry.get("input")
-        if index is None:
-            failed.append({"input": index, "reasons": entry.get("reasons", []), "pixels_past_one_level": []})
-            continue
-        failed.append(_failed_record(entry, _pixels(native, index), _pixels(python, index), masks.get(index)))
-    return failed
-
-
-def _failed_record(entry: dict, native, python, mask) -> dict:
-    """One failing frame's record: its reasons and up to 40 pixels past one level (where, how far, the reference's own
-    3x3 range and both colours); frames of other shapes keep their shapes and no pixels."""
-    import numpy
-
-    record = {"input": entry.get("input"), "reasons": entry.get("reasons", []), "pixels_past_one_level": []}
-    a, b = numpy.asarray(native).astype(int), numpy.asarray(python).astype(int)
-    if a.shape != b.shape:
-        record["shapes"] = [list(a.shape), list(b.shape)]
-        return record
-    delta = numpy.abs(a - b)[..., :3].max(axis=2)
-    ys, xs = numpy.nonzero(delta > 1)
-    for y, x in list(zip(ys.tolist(), xs.tolist()))[:40]:
-        patch = b[max(0, y - 1):y + 2, max(0, x - 1):x + 2, :3]
-        record["pixels_past_one_level"].append({
-            "x": x, "y": y, "level": int(delta[y, x]),
-            "reference_range": int((patch.max(axis=(0, 1)) - patch.min(axis=(0, 1))).max()),
-            "masked": bool(mask[y, x]) if mask is not None else False,
-            "python": b[y, x].tolist(), "native": a[y, x].tolist()})
-    return record
-
-
-def rule_a_halves(judged: list[dict], switch_input: int, mode: str | None = None) -> dict:
-    """The mode's shown span (before the switch) in halves: adaptive state (Dynamic Floor, normalisers) drifts with a
-    clip's length, so a late divergence shows in the second half's figures, not in the whole run's worst. Every judged
-    frame carries its input (a region mismatch included, checkpoint audit 7 L1); one without fails both halves."""
-    half = switch_input // 2
-    orphans = [f for f in judged if "input" not in f]
-    return {name: {"inputs": [lo, hi],
-                   **rule_a_verdict([f for f in judged if "input" in f and lo <= f["input"] < hi] + orphans, mode)}
-            for name, lo, hi in (("first", 0, half), ("second", half, switch_input))}
-
-
-def _python_reference(mode: str, script, settings: dict) -> tuple[dict, list]:
-    """The Python side of a rule (a) run: its drawn run and (Spectrum) its window maps."""
-    if mode == "spectrum":
-        return _python_mappings_run(mode, script, settings)
-    # A generic mode's card maps nothing per fragment (its uv is the core's, N29 round 2 M6): no mapping control.
-    return drawn_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings, lit=False), []
-
-
-def _python_masks(mode: str, script, settings: dict, python: dict) -> tuple[dict, int]:
-    """Rule (a)'s mask: the same Python run over a second background (its translucent pixels); and that run's frame
-    count."""
-    with content_backdrop():
-        backdrop = drawn_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings, lit=False)
-    return rule_a_masks(python, backdrop), len(backdrop["pixels"])
-
-
-def _recorded_python_reference(mode: str, script, settings: dict) -> tuple[dict, list, dict, int, dict]:
-    """The Python run, its window maps, its masks and the backdrop's frame count (``_python_reference``,
-    ``_python_masks``), with what drew them (``python_references.recording``: the sources a cached reference is
-    checked against)."""
-    from tools.visualizer_replay import python_references
-
-    with python_references.recording() as used:
-        python, mappings = _python_reference(mode, script, settings)
-        masks, backdrop_frames = _python_masks(mode, script, settings, python)
-    return python, mappings, masks, backdrop_frames, used.drawing()
-
-
-def python_references_root() -> Path:
-    from tools.visualizer_replay.python_references import DEFAULT_ROOT
-    return DEFAULT_ROOT
-
-
-def references_only(out: Path, *, mode: str, offers: bool, seconds: float, recording: str, references: Path,
-                    placements: tuple[str, ...], only: tuple[str, ...] = ()) -> dict:
-    """Port preparation (the guide's section 3, P): draw and store the cached Python references of ``mode``'s run set
-    (``conventions_identity.mode_runs``, ``OVERSCAN_RUNS`` again at each other placement) for one take, before the mode
-    has a native route. The same Python run, masks and cache key as ``native_parity`` (single-sampled scene targets,
-    the placement's card), so the port's first native run reads them; a reference that already exists is kept. Each
-    run's key, folder, frame count and wall time are reported."""
-    import tools.expanded_visualizer_evidence as evidence
-    from PySide6.QtGui import QGuiApplication
-    from tools import conventions_identity
-    from tools.visualizer_replay import python_references
-    from widgets.spotify_visualizer import engine_worker_link
-
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    clip = evidence.load_recording(recording, seconds)
-    runs = conventions_identity.mode_runs(mode, offers)
-    planned = _placed_runs(mode, runs, placements, only)
-    report: dict = {"mode": mode, "clip": clip.name, "clip_frames": len(clip.frames), "seconds": seconds,
-                    "references": str(references), "results": {}}
-    dpr = float(QGuiApplication.primaryScreen().devicePixelRatio())
-    for key_name, suffix, settings, placement in planned:
-        engine_worker_link.reset_run_state_for_testing()
-        key, made_of = python_references.reference_key(mode, reference_suffix(mode, suffix), settings, clip.name,
-                                                       clip.frames, placement, dpr)
-        folder = Path(references) / key
-        started = time.perf_counter()
-        if python_references.load(folder, made_of) is not None:
-            state, frames = "kept (already stored)", None
-        else:
-            script = run_script(clip.frames, mode, suffix, settings)
-            with single_sample_scene_targets(), card_placement(placement):
-                python, mappings, masks, backdrop_frames, drawing = _recorded_python_reference(mode, script,
-                                                                                               settings)
-                python_references.store(folder, made_of, python, masks, mappings, backdrop_frames, drawing=drawing)
-            state, frames = "drawn and stored", len(python["pixels"])
-        report["results"][key_name] = {"key": key, "folder": str(folder), "state": state, "frames": frames,
-                                       "seconds": round(time.perf_counter() - started, 1)}
-        (out / "python_references.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-        print(key_name, report["results"][key_name], flush=True)
-    return report
+            runs.append([index, index])
+    return runs
 
 
 def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: Path, placement: str = "display", *,
-                against: dict | None = None) -> dict:
-    """Native before against native after (the guide's section 3, an optimisation of a landed port): the native run
-    alone, each frame's hash written to the run's progress file as it is drawn, against ``against`` (an accepted run's
-    entry with ``native_hashes``) when given: no Python render and no tolerance, every frame whose hash changed is
-    listed, and a different frame count fails."""
+                against: dict | None = None, windows: dict | None = None) -> dict:
+    """Native before against native after (the guide's section 3, an optimisation): the native run, each frame's hash
+    written to the run's progress file as it is drawn, against ``against`` (an accepted run's entry with
+    ``native_hashes``) when given: no tolerance, every frame whose hash changed is listed, and a different frame count
+    fails. ``windows``: a ``coverage_windows`` document; only its windows (with their warm-up) are drawn, the
+    simulation ticks every input, and an input outside them is hashed None on both sides."""
     script = run_script(clip_frames, mode, suffix, settings)
     switch_at = next(i for i, (kind, _v) in enumerate(script) if kind == "mode")
     switch_input = sum(1 for kind, _value in script[:switch_at] if kind == "input")
@@ -1605,6 +1322,11 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
     progress.write_text("", encoding="utf-8")
     baseline = None if against is None else list(against.get("native_hashes") or [])
     changed: list[int] = []
+    draw_inputs = None
+    if windows is not None:
+        from tools.visualizer_replay.coverage_windows import window_inputs
+
+        draw_inputs = window_inputs(windows)
 
     def hashed(index: int, record: dict, _frame) -> None:
         line = {"input": index, "hash": record["hash"]}
@@ -1614,17 +1336,27 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
         with progress.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(line) + "\n")
 
-    with single_sample_scene_targets(), card_placement(placement), native_single_sampled(mode):
-        native = native_drawn_run(mode, script, settings=settings, core=core, on_frame=hashed, keep_frames=False)
+    # On Vulkan the native frames are drawn as the product draws them (its tier's samples): its multisampled frames are
+    # byte-reproducible there (the guide's section 3), so nothing is single-sampled for the run.
+    with contextlib.ExitStack() as scope:
+        if NATIVE_API != "vulkan":
+            scope.enter_context(single_sample_scene_targets())
+            scope.enter_context(native_single_sampled(mode))
+        scope.enter_context(card_placement(placement))
+        scope.enter_context(native_shader_control(mode, NATIVE_SHADER_CONTROL, Path(out)))
+        native = native_drawn_run(mode, script, settings=settings, core=core, on_frame=hashed, keep_frames=False,
+                                  draw_inputs=draw_inputs)
     hashes = [entry["hash"] for entry in native["pixels"]]
     verdict = {"mode": mode, "run": run, "placement": placement, "native_only": True, "inputs": native["inputs"],
                "switch_input": switch_input, "native_frames": native["native_frames"],
                "native_published": native["native_published"], "native_hashes": hashes,
                "region": native["pixels"][0]["region"] if native["pixels"] else None, "progress": str(progress),
-               "frames_drawn": [None, len(hashes)]}
+               "frames_drawn": [None, len(hashes)], "left_gl_errors": native["left_gl_errors"],
+               "outer_origin": native["outer_origin"]}
     if baseline is not None:
         half = switch_input // 2
         verdict["against"] = {"frames": [len(baseline), len(hashes)], "changed": changed,
+                              "changed_runs": changed_runs(changed),
                               "changed_halves": {"first": sum(1 for i in changed if i < half),
                                                  "second": sum(1 for i in changed if half <= i < switch_input),
                                                  "switch": sum(1 for i in changed if i >= switch_input)}}
@@ -1637,27 +1369,60 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
     return verdict
 
 
-def accepted_entry(entry: dict) -> dict:
-    """An accepted report's run entry as ``LiveJudge(accepted=...)`` reads it: its native hashes, every judged frame's
-    verdict and every failing frame's record, by input."""
-    if "judged_verdicts" not in entry:
-        raise ValueError("the accepted run has no judged_verdicts (a report written before --accepted existed)")
-    failed = list(entry["rule_a"].get("failed_frames") or [])
-    for section in (entry.get("partner") or {}).values():
-        failed += list(section.get("failed_frames") or [])
-    return {"hashes": list(entry["native_hashes"]),
-            "verdicts": {int(v["input"]): v for v in entry["judged_verdicts"]},
-            "failed": {int(f["input"]): f for f in failed},
-            "reference": (entry.get("python_reference") or {}).get("folder")}
+#: ``--shader-control`` for a mode whose fragment packs are made per pass from texts in memory (Neon Lake's,
+#: ``shockwave_grid_shaders.shader_files``): name -> (the line, which every fragment text holds exactly once, and its
+#: replacement). ``level_surface``: the lake surface's colour at 99 % (a change of a level or so on every lit water pixel).
+PACK_CONTROLS = {"shockwave_grid": {"level_surface": (
+    "    FragColor=vec4(min(premult/max(alpha,1e-4),vec3(1.0)),alpha*distanceFade);\n",
+    "    FragColor=vec4(min(premult/max(alpha,1e-4),vec3(1.0))*0.99,alpha*distanceFade);\n")}}
+
+
+@contextlib.contextmanager
+def _pack_control(mode: str, line: str, replacement: str, out: Path):
+    """The mode's fragment packs holding ``line`` baked with ``replacement`` instead, each when the program first asks
+    for it (``shockwave_grid_shaders.pack``)."""
+    import probe_rings
+
+    from rendering.native import shockwave_grid_shaders as shaders
+
+    if mode != "shockwave_grid":
+        raise ValueError(f"no pack control for {mode!r}")
+    texts = {source: text for source, text in shaders.shader_files().items()
+             if source.endswith(".frag") and text.count(line) == 1}
+    if not texts:
+        raise RuntimeError("the pack control's line is in no fragment text exactly once")
+    original, baked = shaders.pack, {}
+
+    def control(source: str) -> bytes:
+        if source not in texts:
+            return original(source)
+        if source not in baked:
+            baked[source] = probe_rings.bake(texts[source].replace(line, replacement), source,
+                                             Path(out) / "work" / "control_packs")
+        return baked[source]
+
+    shaders.pack = control
+    try:
+        yield
+    finally:
+        shaders.pack = original
 
 
 @contextlib.contextmanager
 def native_shader_control(mode: str, name: str | None, out: Path):
     """The native item draws ``mode``'s pack baked with one line changed (``native_stream_player.SHADER_CONTROLS``):
-    the route's ``mode_fragment_pack`` is the control's for ``mode`` while this holds; the Python reference is not
-    touched (it compiles the shader source itself)."""
+    the route's ``mode_fragment_pack`` is the control's for ``mode`` while this holds (with ``--against``, the run
+    must differ from the accepted one)."""
     if name is None:
         yield
+        return
+    harness = str(ROOT / "native" / "core" / "python")
+    if harness not in sys.path:
+        sys.path.insert(0, harness)
+    pack_control = PACK_CONTROLS.get(mode, {}).get(name)
+    if pack_control is not None:
+        with _pack_control(mode, *pack_control, Path(out)):
+            yield
         return
     from rendering.native import program_values
     from tools.visualizer_replay import native_stream_player
@@ -1676,157 +1441,6 @@ def native_shader_control(mode: str, name: str | None, out: Path):
         yield
     finally:
         program_values.mode_fragment_pack = original
-
-
-def native_parity(core, mode: str, suffix: str, settings: dict, clip_frames, out: Path,
-                  placement: str = "display", *, references: Path | None = None, clip_name: str = "",
-                  windows: dict | None = None, accepted: dict | None = None) -> dict:
-    """Rule (a) of the port (N2.5): the owner in process drawn by the Python renderer and by the native item, single-
-    sampled, frame for frame over the card's region and its margin. Each native card's window map is checked against
-    the Python renderer's own rows of the same frame (``mapping``), and every pixel more than a level off is
-    classified (``classes``). ``placement``: where both runs put the card (``PLACEMENTS``). ``references``: the root of
-    the cached Python references (``python_references``): the Python run and its masks are read from there when a
-    reference made of exactly this run exists, and stored there when not. ``accepted``: an accepted run of the same
-    reference (``accepted_entry``): native frames hash-identical to it keep its verdicts.
-
-    The native run is drawn first, each frame's hash line written as it is drawn, and judged after: the owner's
-    activation deadline is on the wall clock, so judging inside its frame loop could cancel a mode switch
-    (``owner_worker_gate.TransitionDeadlineFired``)."""
-    from tools.visualizer_replay import python_references
-
-    script = run_script(clip_frames, mode, suffix, settings)
-    cached = folder = made_of = None
-    reference_state = "not used"
-    if references is not None:
-        from PySide6.QtGui import QGuiApplication
-
-        dpr_now = float(QGuiApplication.primaryScreen().devicePixelRatio())
-        key, made_of = python_references.reference_key(mode, reference_suffix(mode, suffix), settings, clip_name,
-                                                       clip_frames, placement, dpr_now)
-        folder = Path(references) / key
-        cached = python_references.load(folder, made_of)
-        reference_state = "read" if cached is not None else "drawn and stored"
-    switch_at = next(i for i, (kind, _v) in enumerate(script) if kind == "mode")
-    switch_input = sum(1 for kind, _value in script[:switch_at] if kind == "input")
-    run = f"{mode}{suffix}" if placement == "display" else f"{mode}{suffix}@{placement}"
-    # One line per native frame as it is drawn, then one per failing frame as it is judged (fast-proof part 2
-    # step 4): a killed run keeps what it had.
-    progress = Path(out) / f"progress_{run.replace(':', '_').replace('=', '-').replace('@', '_at_')}.jsonl"
-    Path(out).mkdir(parents=True, exist_ok=True)
-    progress.write_text("", encoding="utf-8")
-    with single_sample_scene_targets(), card_placement(placement):
-        # The Python reference and its masks first (read or drawn), so each native frame is judged as it is drawn.
-        if cached is not None:
-            python, masks, mappings, backdrop_frames = cached
-        else:
-            python, mappings, masks, backdrop_frames, drawing = _recorded_python_reference(mode, script, settings)
-            if references is not None:
-                python_references.store(folder, made_of, python, masks, mappings, backdrop_frames, drawing=drawing)
-        draw_inputs = None
-        if windows is not None:
-            from tools.visualizer_replay.coverage_windows import window_inputs
-
-            draw_inputs = window_inputs(windows)
-
-        def drawn(index: int, record: dict, _frame) -> None:
-            line = {"input": index, "hash": record.get("hash")}
-            if record.get("skipped"):
-                line["skipped"] = True
-            with progress.open("a", encoding="utf-8") as stream:
-                stream.write(json.dumps(line) + "\n")
-
-        with native_shader_control(mode, NATIVE_SHADER_CONTROL, Path(out)), native_single_sampled(mode):
-            native = native_drawn_run(mode, script, settings=settings, core=core,
-                                      python_mappings=mappings if mode == "spectrum" else None, on_frame=drawn,
-                                      draw_inputs=draw_inputs)
-        if cached is not None and python["digests"] != native["digests"]:
-            # The simulation moved since the reference was drawn: never judged against it; drawn again.
-            reference_state = "stale (logical digests differ): drawn again and stored"
-            python_references.release(cached)             # the stale reference's open files (audit 9 M2)
-            python, mappings, masks, backdrop_frames, drawing = _recorded_python_reference(mode, script, settings)
-            python_references.store(folder, made_of, python, masks, mappings, backdrop_frames, drawing=drawing)
-        if accepted is not None and (reference_state != "read" or accepted.get("reference") != str(folder)):
-            accepted = None                               # another reference: every frame is judged
-            reference_state += "; the accepted run's reference differs: every frame judged"
-        judge = LiveJudge(python, masks, switch_input, mode, progress=progress, workers=JUDGE_WORKERS,
-                          accepted=accepted, hash_lines=False)
-        for index, record in enumerate(native["pixels"]):
-            judge.frame(index, record, native["frames"][index])
-    single = judge.result()
-    paths, rows = single["paths"], single["rows"]
-    origin = native.get("outer_origin")
-    dpr = float(_PLACED["dpr"])
-    fraction = None if origin is None else [round((v * dpr) % 1.0, 4) for v in origin]
-    verdict = {"mode": mode, "run": run, "inputs": python["inputs"], "placement": placement,
-               "outer_origin": origin, "outer_origin_device_fraction": fraction, "dpr": dpr,
-               "frames_drawn": [len(python["pixels"]), len(native["pixels"])],
-               "native_frames": native["native_frames"], "native_published": native["native_published"],
-               "left_gl_errors": native["left_gl_errors"],
-               "switch_input": switch_input, "paths": paths, "differing_inputs": len(rows),
-               "differing_pixels_total": sum(row["pixels"] for row in rows),
-               "max_level": max((row["max_level"] for row in rows), default=0),
-               "differences": rows[:200], "region": python["pixels"][0]["region"] if python["pixels"] else None,
-               "digests_identical": python["digests"] == native["digests"],
-               # Each drawn frame's pixel hash on both paths: a later run is bit-identical to this one where its
-               # native hashes are (``against_baseline``), whatever the Python reference did meanwhile.
-               "native_hashes": [entry["hash"] for entry in native["pixels"]],
-               "python_hashes": [entry["hash"] for entry in python["pixels"]]}
-    verdict["identical"] = bool(paths["first"] is None and verdict["digests_identical"]
-                                and verdict["native_published"] > 0)
-    # Rule (a)'s verdict: the composite's tolerance (RULE_A_*), pixel by pixel with the translucency mask.
-    # Each frame was judged under the bounds of the mode that drew it; the tested mode's frames make rule (a), the
-    # partner's (after the switch) their own section under their own bounds.
-    drew = {i: (m or mode) for i, m in enumerate(python.get("modes") or ())}
-    all_judged = single["judged"]
-    # Every judged frame's verdict: a later run against the same reference keeps them for its unchanged frames
-    # (``accepted_entry``); and which of this run's came from an accepted run instead of a rejudge.
-    verdict["judged_verdicts"] = all_judged
-    verdict["carried_from_accepted"] = single["carried"]
-    verdict["rejudged"] = len(all_judged) - len(single["carried"])
-    judged = [v for v in all_judged if drew.get(v.get("input"), mode) == mode]
-    partner_judged = [v for v in all_judged if drew.get(v.get("input"), mode) != mode]
-    verdict["rule_a"] = rule_a_verdict(judged, mode)
-    # Every failing frame, with its pixels (fast-proof part 2 step 4; the first eight before).
-    own_inputs = {v.get("input") for v in judged}
-    verdict["rule_a"]["failed_frames"] = [f for f in single["failed"] if f.get("input") in own_inputs]
-    verdict["progress"] = str(progress)
-    verdict["rule_a_halves"] = rule_a_halves(judged, switch_input, mode)
-    partners = sorted({drew[i] for i in drew if drew[i] != mode})
-    verdict["partner"] = {
-        name: {"inputs": [v.get("input") for v in partner_judged if drew.get(v.get("input")) == name][:1] +
-               [v.get("input") for v in partner_judged if drew.get(v.get("input")) == name][-1:],
-               "frames": sum(1 for i in drew if drew[i] == name),
-               **rule_a_verdict([v for v in partner_judged if drew.get(v.get("input")) == name], name),
-               "failed_frames": [f for f in single["failed"] if drew.get(f.get("input")) == name]}
-        for name in partners}
-    if windows is not None:
-        # Each window's figures with its position in the take (guide section 3).
-        drawn = [i for i, r in enumerate(native["pixels"]) if not r.get("skipped")]
-        verdict["windows"] = []
-        for window in windows["windows"]:
-            lo, hi = window["inputs"]
-            inside = [v for v in judged if lo <= v.get("input", -1) < hi]
-            verdict["windows"].append({"inputs": [lo, hi], "seconds": window.get("seconds"),
-                                       "reasons": list(window.get("reasons") or ()),
-                                       "drawn": sum(1 for i in drawn if lo <= i < hi),
-                                       "failed": [v["input"] for v in inside if not v.get("pass")],
-                                       **rule_a_verdict(inside, mode)})
-        verdict["drawn_inputs"] = len(drawn)
-    verdict["rule_a"]["mask_inputs"] = len(masks)
-    verdict["rule_a"]["backdrop_frames"] = backdrop_frames
-    verdict["python_reference"] = {"state": reference_state, "folder": None if folder is None else str(folder)}
-    verdict["pass"] = bool(verdict["rule_a"]["pass"] and verdict["digests_identical"] and verdict["native_published"] > 0
-                           and paths["regions_equal"] and len(python["pixels"]) == len(native["pixels"])
-                           == backdrop_frames and all(p["pass"] for p in verdict["partner"].values()))
-    verdict["split"] = _split_rows(rows, switch_input)
-    verdict["mapping"] = dict(native["mapping"], python_frames=len(mappings))
-    verdict["classes"] = single["classes"]
-    if rows:
-        worst = max(rows, key=lambda row: (row["max_level"], row["pixels"]))
-        verdict["worst"] = worst
-        verdict["crops"] = _write_native_crops(Path(out), run.replace(":", "_").replace("=", "-").replace("@", "_at_"),
-                                               native, python, worst)
-    return verdict
 
 
 def harness_registration(mode: str):
@@ -1860,11 +1474,28 @@ IN_PROCESS_WRITER_NAMESPACE = 0x5E5D_0001
 
 
 @contextlib.contextmanager
-def in_process_drift_arena():
+def product_route_withheld():
+    """While a harness builds its scene: the scene controller attaches the product's route to every Visualizer item of
+    a window the process's core hosts (on either API since the one renderer); a harness that draws through its own
+    route (the parity route, layer L's recording route) withholds it, so its item takes that route instead, once."""
+    from rendering.quick.visualizer import native_route as route_module
+
+    product_attach = route_module.attach_native_route
+    route_module.attach_native_route = lambda _item, _content_host: None
+    try:
+        yield
+    finally:
+        route_module.attach_native_route = product_attach
+
+
+@contextlib.contextmanager
+def in_process_drift_arena(label_namespace: int = 0):
     """The engine worker's D3 side, in process (N5.6): the owner replay runs without a worker, so no session opened
     Extruded Bubble's geometry arena and the route names no drift family (``DriftStream.project``: every family absent,
-    the drift held). For the run the harness stands in for the worker: the session's arena opened under the in-process
-    label namespace (0) as ``engine_worker_link.configure`` opens it, and each logical frame's new keys written by the
+    the drift held). For the run the harness stands in for the worker: the session's arena opened under the run's
+    label namespace (0 in process; the worker run's own when an in-process run numbers its revisions as that run did,
+    ``owner_worker_gate.identity_run``'s ``namespace``) as ``engine_worker_link.configure`` opens it, and each logical
+    frame's new keys written by the
     worker's own ``GeometryArenaWriter`` before the route projects that frame (as ``PacketMailbox.publish`` writes them
     before the slot), the previous frame counted consumed (the in-process route takes every frame it projects).
 
@@ -1877,7 +1508,7 @@ def in_process_drift_arena():
     from core.visualizer_engine import geometry_arena as ga
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
-    owner = schema.open_stream_arena(0, _largest_geometry_bank())
+    owner = schema.open_stream_arena(int(label_namespace), _largest_geometry_bank())
     writer = ga.GeometryArenaWriter(owner.name, families=FAMILIES)
     writer.namespace = IN_PROCESS_WRITER_NAMESPACE
     ga._WRITER_NAMESPACE.pack_into(writer._memory.buf, ga._WRITER_NAMESPACE_AT, writer.namespace)
@@ -1915,16 +1546,13 @@ def run_native(out: Path, **kwargs) -> dict:
 
 def _run_native(out: Path, *, module_dir: Path, offers: bool, seconds: float = 5.5, only: tuple[str, ...] = (),
                 against: Path | None = None, placements: tuple[str, ...] = PLACEMENTS, mode: str = "spectrum",
-                recording: str | None = None, references: Path | None = None,
-                native_only_run: bool = False, windows: dict | None = None, accepted: Path | None = None,
-                run_context=None) -> dict:
-    """``native_parity`` over ``mode``'s widened run set (``conventions_identity.mode_runs``; a mode of the route's
+                recording: str | None = None, windows: dict | None = None, run_context=None) -> dict:
+    """``native_only`` over ``mode``'s widened run set (``conventions_identity.mode_runs``; a mode of the route's
     ``NATIVE_MODE_IDS``) at the rig's own placement, and ``OVERSCAN_RUNS`` again at each other placement of
-    ``placements`` (keyed ``run@placement``); the report. ``against``: an accepted report this one is compared with
-    (``against_baseline``). ``native_only_run``: ``native_only`` instead (no Python render; with ``against``, each
-    run's native hashes against that report's). ``run_context``: a context manager factory entered around each run."""
+    ``placements`` (keyed ``run@placement``); the report. ``against``: an accepted report whose runs' native hashes
+    each run is compared with (``against_baseline`` over the report). ``run_context``: a context manager factory
+    entered around each run."""
     baseline = json.loads(Path(against).read_text(encoding="utf-8")) if against is not None else None
-    accepted_report = json.loads(Path(accepted).read_text(encoding="utf-8")) if accepted is not None else None
     import tools.expanded_visualizer_evidence as evidence
     from rendering.native import load
     from tools import conventions_identity
@@ -1943,54 +1571,36 @@ def _run_native(out: Path, *, module_dir: Path, offers: bool, seconds: float = 5
     if mode not in NATIVE_MODE_IDS:
         raise ValueError(f"the native route draws {sorted(NATIVE_MODE_IDS)}, not {mode!r}")
     report: dict = {"mode": mode, "offers": offers, "seconds": seconds, "display": list(DISPLAY), "clip": clip.name,
-                    "clip_frames": len(clip.frames), "native_only": bool(native_only_run), "api": "opengl",
-                    "stage_control": NATIVE_STAGE_CONTROL, "results": {}}
+                    "clip_frames": len(clip.frames), "native_only": True, "api": NATIVE_API,
+                    "stage_control": NATIVE_STAGE_CONTROL, "shader_control": NATIVE_SHADER_CONTROL, "results": {}}
     started = time.perf_counter()
     runs = conventions_identity.mode_runs(mode, offers)
     planned = _placed_runs(mode, runs, placements, only)
     run_scope = contextlib.ExitStack()
+    process_scope = contextlib.ExitStack()
+    if NATIVE_API == "vulkan":
+        process_scope.enter_context(vulkan_process(core))
     try:
         for key, suffix, settings, placement in planned:
             run_scope.close()                  # the previous run's context (its drift arena) ends before this one's
             if run_context is not None:
                 run_scope.enter_context(run_context())
             engine_worker_link.reset_run_state_for_testing()
-            if native_only_run:
-                entry = None if baseline is None else (baseline.get("results") or {}).get(key)
-                if baseline is not None and entry is None:
-                    raise ValueError(f"the baseline {against} has no run {key!r}")
-                verdict = native_only(core, mode, suffix, settings, clip.frames, out, placement=placement,
-                                      against=entry)
-                report["results"][key] = verdict
-                changed = verdict.get("against", {}).get("changed")
-                print(f"[NATIVE ONLY] {key:40s} {len(verdict['native_hashes'])} frames, native "
-                      f"{verdict['native_published']} published; "
-                      + ("no baseline" if changed is None else
-                         f"{len(changed)} frames changed {verdict['against']['changed_halves']} "
-                         f"(first {changed[:10]}): {'IDENTICAL' if verdict['identical'] else 'CHANGED'}"), flush=True)
-                continue
-            entry = None
-            if accepted_report is not None:
-                entry = (accepted_report.get("results") or {}).get(key)
-                if entry is None:
-                    raise ValueError(f"the accepted report {accepted} has no run {key!r}")
-                entry = accepted_entry(entry)
-            verdict = native_parity(core, mode, suffix, settings, clip.frames, out, placement=placement,
-                                    references=references, clip_name=clip.name, windows=windows, accepted=entry)
+            entry = None if baseline is None else (baseline.get("results") or {}).get(key)
+            if baseline is not None and entry is None:
+                raise ValueError(f"the baseline {against} has no run {key!r}")
+            verdict = native_only(core, mode, suffix, settings, clip.frames, out, placement=placement,
+                                  against=entry, windows=windows)
             report["results"][key] = verdict
-            carried = len(verdict["carried_from_accepted"])
-            print(f"[NATIVE] {key:48s} {verdict['frames_drawn']} frames, native {verdict['native_published']}"
-                  + (f" published; {verdict['rejudged']} judged, {carried} kept from the accepted run (hash-"
-                     f"identical: their verdicts, not sized here); of the judged, differing inputs "
-                     if entry is not None else " published; differing inputs ")
-                  + f"{verdict['differing_inputs']}, pixels "
-                  f"{verdict['differing_pixels_total']}, max level {verdict['max_level']}; card origin "
-                  f"{verdict['outer_origin']} (device fraction {verdict['outer_origin_device_fraction']}); "
-                  f"{'bit-identical' if verdict['identical'] else 'not bit-identical'}; edge pixels in the worst "
-                  f"frame {verdict['rule_a']['edge_pixels_worst_frame']}; rule (a) {verdict['rule_a']['bound']}: "
-                  f"{'PASS under tolerance' if verdict['pass'] else 'FAIL'}", flush=True)
+            changed = verdict.get("against", {}).get("changed")
+            print(f"[NATIVE ONLY] {key:40s} {len(verdict['native_hashes'])} frames, native "
+                  f"{verdict['native_published']} published; "
+                  + ("no baseline" if changed is None else
+                     f"{len(changed)} frames changed {verdict['against']['changed_halves']} "
+                     f"(first {changed[:10]}): {'IDENTICAL' if verdict['identical'] else 'CHANGED'}"), flush=True)
     finally:
         run_scope.close()
+        process_scope.close()
         report["elapsed_s"] = round(time.perf_counter() - started, 1)
         report["identical"] = bool(report["results"]) and all(v["identical"] for v in report["results"].values())
         report["pass"] = bool(report["results"]) and all(v["pass"] for v in report["results"].values())
@@ -2009,16 +1619,16 @@ def _run_native(out: Path, *, module_dir: Path, offers: bool, seconds: float = 5
     return report
 
 
-#: What a rule (a) report shares with an accepted one, run by run, when the native frames are bit-identical to that
-#: run's (the Python renderer is the same, so the same differences mean the same native pixels).
+#: What a report of the retired rule (a) shares with an accepted one, run by run, when the native frames are
+#: bit-identical to that run's (an accepted report of that time keeps its differences rows).
 BASELINE_KEYS = ("frames_drawn", "native_frames", "differing_inputs", "differing_pixels_total", "max_level",
                  "differences")
 
 
 def against_baseline(baseline: dict, report: dict) -> dict:
     """``report`` (``run_native``'s) against an accepted ``baseline`` report: per run, what differs (a run on one side
-    only differs). Where both keep frame hashes, the native frames' hashes decide (``native_hashes``; whether the Python
-    reference's own frames moved is reported beside, ``python_same``): ``same`` is bit-identical native frames. Else
+    only differs). Where both keep frame hashes, the native frames' hashes decide (``native_hashes``; whether an older
+    report's Python frames moved is reported beside, ``python_same``): ``same`` is bit-identical native frames. Else
     only the keys of ``BASELINE_KEYS`` are compared, which proves equal difference rows, never equal frames (audit N29
     round 2, L8): such a run is ``difference_identical`` at best and never ``same``. ``same``: every run of both
     compared by hashes, nothing differing; ``difference_identical``: every run's differences equal, by either."""
@@ -2122,6 +1732,19 @@ def run(out: Path, *, modes=None, variants=("a", "b"), samplings=SAMPLINGS, seco
     return report
 
 
+def vulkan_refusal(args) -> str | None:
+    """Why ``--api vulkan`` cannot run ``args`` (None when it can, and always for OpenGL): Vulkan draws the native
+    frames through the production route in the module's own hidden host (``VulkanNativeSceneMirror``), and the card
+    stands at the display placement."""
+    if args.api != "vulkan":
+        return None
+    if not (args.native or args.native_only):
+        return "--api vulkan: only the native compare is drawn on Vulkan (--native [--against native_render_parity.json])"
+    if any(name != "display" for name in args.placements):
+        return "--api vulkan draws the card at the display placement only (--placements display)"
+    return None
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
@@ -2131,8 +1754,8 @@ def main(argv=None) -> int:
     parser.add_argument("--seconds", type=float, default=5.5)
     parser.add_argument("--skip-controls", action="store_true")
     parser.add_argument("--native", action="store_true",
-                        help="rule (a) of N2.5: Spectrum drawn by the native item against the Python renderer, in "
-                             "process, single-sampled (needs --module-dir)")
+                        help="the widened run set drawn through the native route in process, single-sampled, each "
+                             "frame's hash written as it is drawn (needs --module-dir); with --against, compared")
     parser.add_argument("--module-dir", type=Path, default=Path("release/native_module"))
     parser.add_argument("--offers", action="store_true",
                         help="with --native: the widened run set (both variants and every Choice offer)")
@@ -2145,65 +1768,45 @@ def main(argv=None) -> int:
     parser.add_argument("--unprimed", action="store_true",
                         help="with --native: no render before the owner exists and no route prepare at attach (the "
                              "product's unprimed path, N29 round 2 M3; reported, not a gate)")
-    parser.add_argument("--placements", nargs="+", default=list(PLACEMENTS), choices=PLACEMENTS + EXTRA_PLACEMENTS,
+    parser.add_argument("--placements", nargs="+", default=None, choices=PLACEMENTS + EXTRA_PLACEMENTS,
                         help="with --native: the card's placements (display: the rig's own; overscan: Display 1's R-63 "
                              "window with the card's origin half a device pixel off the grid, variants a and b; named "
                              "only: odd, an odd-sided card at overscan, and turned1-3, that card turned; "
-                             "EXTRA_PLACEMENTS)")
+                             "EXTRA_PLACEMENTS). Default: display and overscan; with --api vulkan, display only")
     parser.add_argument("--against", type=Path, default=None,
                         help="with --native: an accepted native_render_parity.json; the run passes when every run's "
-                             "differences equal it (bit-identical native frames)")
+                             "native frames are bit-identical to it")
     parser.add_argument("--recording", default=None,
                         help="with --native: one of the operator's recorded takes (logs/visualizer_recordings/<name>"
                              ".jsonl, its first --seconds) instead of the shipped Studio clip")
-    parser.add_argument("--references", nargs="?", type=Path, default=None, const=Path("default"),
-                        help="with --native: cached Python references (tools/visualizer_replay/python_references.py): "
-                             "read when one made of exactly this run exists, else drawn and stored; the folder "
-                             "(default D:\\Temp\\Scratch\\SRPSS\\fast_proof\\references)")
-    parser.add_argument("--references-only", action="store_true",
-                        help="draw and store the cached Python references of --mode's runs for --recording (port "
-                             "preparation, before the mode has a native route); with --runs, only those run keys")
     parser.add_argument("--native-only", action="store_true",
-                        help="with --native: the native runs alone, each frame's hash written as it is drawn; with "
-                             "--against, every frame whose hash changed from that report's (native before against "
-                             "native after: no Python render, no tolerance)")
+                        help="the same as --native (kept for older recipes: every --native run is native only)")
     parser.add_argument("--windows", type=Path, default=None,
                         help="with --native: a coverage_windows.json; the native run draws only its windows (with "
                              "their warm-up), the simulation ticks every input, each window reported with its position")
     parser.add_argument("--native-control", choices=("shift",), default=None,
-                        help="with --native: a negative control on the native frames (shift: one level up); rule (a) "
-                             "must fail")
-    parser.add_argument("--accepted", type=Path, default=None,
-                        help="with --native --references: an accepted native_render_parity.json of the same runs and "
-                             "references; a native frame hash-identical to it keeps its accepted verdict, every other "
-                             "frame is judged (the guide's section 7 split: full-take native runs)")
+                        help="with --native: a negative control on the native frames (shift: one level up); with "
+                             "--against, every frame must change")
     parser.add_argument("--shader-control", default=None,
                         help="with --native: the native item draws a shader control (native_stream_player's "
-                             "SHADER_CONTROLS, e.g. ulp_ring); the Python reference is untouched")
+                             "SHADER_CONTROLS, e.g. ulp_ring); with --against, the run must change")
     parser.add_argument("--stage-control", default=None,
                         help="with --native: the module's harness control of this name held on for the run "
                              "(stage_control; card_triangle: the full triangle instead of the card's quad, ABI 32)")
-    parser.add_argument("--judge-workers", type=int, default=0,
-                        help="with --native: rule (a)'s frames judged in this many worker processes (0: in this one; "
-                             "the same verdicts either way)")
     parser.add_argument("--api", choices=("opengl", "vulkan"), default="opengl",
-                        help="with --native: the graphics API the owner's scene and the native item draw on")
+                        help="with --native: the graphics API the native frames are drawn on. vulkan: the native-only "
+                             "compare (--native --native-only [--against]) through the production native route in the "
+                             "module's own hidden host, as the product draws it (its samples); no Python reference, "
+                             "display placement only")
     parser.add_argument("--lens-shift", nargs=2, type=float, default=None, metavar=("X", "Y"),
-                        help="extruded_bubble: the shafts' and backdrop's lens shift both routes draw at (the Python "
-                             "owner's LENS_SHIFT, zero in the product; N5.6's odd-target bullet); Python is drawn live, "
-                             "so --references is refused with it")
+                        help="extruded_bubble: the shafts' and backdrop's lens shift the route draws at (the owner's "
+                             "LENS_SHIFT, zero in the product; N5.6's odd-target bullet)")
     args = parser.parse_args(argv)
-    if args.lens_shift is not None:
-        if args.references is not None or args.references_only:
-            parser.error("--lens-shift: a cached Python reference is drawn at the product's zero shift; draw it live")
-    if args.api != "opengl":
-        parser.error("--api vulkan: the owner replay's hidden host draws OpenGL only; the native item on Vulkan is "
-                     "drawn from the take's delivery stream by tools/visualizer_replay/native_stream_player.py "
-                     "(native_record_identity.py --deliveries writes the stream)")
-    if args.references is not None and str(args.references) == "default":
-        from tools.visualizer_replay.python_references import DEFAULT_ROOT
-
-        args.references = DEFAULT_ROOT
+    if args.placements is None:
+        args.placements = ["display"] if args.api == "vulkan" else list(PLACEMENTS)
+    refused = vulkan_refusal(args)
+    if refused is not None:
+        parser.error(refused)
     # The stills (contact sheets, difference maps) and the report are written into owner scratch and published to
     # ``--out`` by the evidence publisher (``tools/evidence_media.py``); stills stay PNG, lossless.
     evidence_media.redirect_output(args, "out", "owner_render_parity")
@@ -2215,6 +1818,13 @@ def main(argv=None) -> int:
     from rendering.quick.bootstrap import configure_quick_graphics
 
     configure_quick_graphics(reason="owner-render-parity")      # Qt Quick on OpenGL, as the product selects it
+    if args.api == "vulkan":
+        # Qt Quick's API is the process's: the module's hidden host renders on Vulkan (its own device), while the
+        # owner's unshown scene is never rendered and the bootstrap's backend stays the OpenGL one the owner replay
+        # builds its scene on (nothing there draws a native route).
+        from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
+
+        QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan)
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["owner-render-parity"])
@@ -2223,20 +1833,12 @@ def main(argv=None) -> int:
 
         eb_owner.LENS_SHIFT = (float(args.lens_shift[0]), float(args.lens_shift[1]))
     try:
-        if args.references_only:
-            report = references_only(args.out, mode=args.mode, offers=args.offers, seconds=args.seconds,
-                                     recording=args.recording,
-                                     references=args.references or python_references_root(),
-                                     placements=tuple(args.placements), only=tuple(args.runs))
-            del app
-            evidence_media.finish(0)
-            return 0
-        if args.native:
-            global NATIVE_SURFACE_FORMAT, NATIVE_UNPRIMED, JUDGE_WORKERS, NATIVE_CONTROL, NATIVE_SHADER_CONTROL
-            global NATIVE_STAGE_CONTROL
+        if args.native or args.native_only:
+            global NATIVE_SURFACE_FORMAT, NATIVE_UNPRIMED, NATIVE_CONTROL, NATIVE_SHADER_CONTROL
+            global NATIVE_STAGE_CONTROL, NATIVE_API
+            NATIVE_API = args.api
             NATIVE_SHADER_CONTROL = args.shader_control
             NATIVE_STAGE_CONTROL = args.stage_control
-            JUDGE_WORKERS = max(0, int(args.judge_workers))
             NATIVE_CONTROL = args.native_control
             NATIVE_SURFACE_FORMAT = args.surface_format
             NATIVE_UNPRIMED = bool(args.unprimed)
@@ -2244,10 +1846,8 @@ def main(argv=None) -> int:
                                 seconds=args.seconds, only=tuple(args.runs),
                                 against=None if args.against is None else args.against.resolve(),
                                 placements=tuple(args.placements), mode=args.mode, recording=args.recording,
-                                references=args.references, native_only_run=bool(args.native_only),
                                 windows=None if args.windows is None else json.loads(
-                                    args.windows.read_text(encoding="utf-8")),
-                                accepted=None if args.accepted is None else args.accepted.resolve())
+                                    args.windows.read_text(encoding="utf-8")))
         else:
             report = run(args.out, modes=args.modes, variants=tuple(args.variants), samplings=tuple(args.sampling),
                          seconds=args.seconds, controls=not args.skip_controls)
@@ -2259,7 +1859,7 @@ def main(argv=None) -> int:
     evidence_media.finish(0)
     if "against" in report:
         return 0 if report["against"]["same"] else 1
-    if "pass" in report:                                  # --native: rule (a)'s verdict (rule_a_verdict)
+    if "pass" in report:                                  # --native: nothing compared without --against
         if report["pass"] is None:
             return 0                                      # nothing compared: neither a pass nor a failure
         return 0 if report["pass"] else 1

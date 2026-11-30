@@ -120,13 +120,13 @@ def _common_and_mode_roots() -> set[str]:
     roots = {
         "main", "engine.display_manager", "engine.screensaver_engine", "engine.engine_handlers",
         "rendering.quick.scene_controller", "rendering.quick.runtime", "rendering.quick.display_presenter",
-        "rendering.quick.visualizer.implementation_registry",
+        "rendering.quick.visualizer.item", "rendering.quick.visualizer.native_route",
         "widgets.spotify_visualizer.quick_display_visualizer_owner",
         "widgets.spotify_visualizer.visualizer_host_binding",
         "core.settings.visualizer_mode_registry", "core.settings.settings_manager",
     }
     for descriptor in iter_all_visualizer_mode_descriptors():
-        roots.update(m for m in (descriptor.frame_runtime_module, descriptor.renderer_module,
+        roots.update(m for m in (descriptor.frame_runtime_module,
                                  descriptor.settings_builder_module, descriptor.capture_module,
                                  descriptor.logical_tick_hook_module) if m)
     return roots

@@ -1,4 +1,4 @@
-"""Qt Quick Spline Curve renderer consuming one immutable authored snapshot.
+"""Spline Curve's layout, settings and per-frame values, as the native route draws them (``devcurve.frag``).
 
 Spline Curve is mode id ``devcurve`` (code name DevCurve); its sibling owners are mapped in
 ``Docs/Reference/Naming.md``.
@@ -9,37 +9,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from collections.abc import Mapping, Sequence
 
-from OpenGL import GL as gl
-
-from rendering.gl_programs.portable import block_declaration, block_layout_from_glsl, pack_block
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.uniforms import PassBlocks
 from widgets.spotify_visualizer.render_state import DevCurveFrame
-from widgets.spotify_visualizer.shaders import load_fragment_shader
 
-from ..implementation_values import parameter, rgba, safe_hue
-from ..render_contract import (
-    QuickVisualizerRenderFrame,
-    quick_visualizer_vertex_source,
-)
+from ..implementation_values import parameter, rgba, safe_hue, shader_block
 
 
+#: The block's layout from ``devcurve.frag``'s own declaration (``shader_block``).
+DEVCURVE_BLOCK = shader_block("devcurve.frag", "DevCurveDraw")
 _LAYER_NAMES = ("bass", "vocals", "mids", "transients")
 _LAYER_IDS = {name: index for index, name in enumerate(_LAYER_NAMES)}
 _MAX_SAMPLES = 96
 
-
-def _devcurve_program_parts():
-    """(the quad's vertex stage, the block layout) from ``devcurve.frag``'s own ``DevCurveDraw`` declaration (N1.6):
-    one declaration for both stages and for the packing. (None, None) when the shader file is unavailable."""
-    fragment = load_fragment_shader("devcurve")
-    if fragment is None:
-        return None, None
-    declaration = block_declaration(fragment, "DevCurveDraw")
-    return quick_visualizer_vertex_source(declaration), block_layout_from_glsl(declaration)
-
-
-DEVCURVE_VERTEX_SOURCE, DEVCURVE_BLOCK = _devcurve_program_parts()
 
 @dataclass(frozen=True, slots=True)
 class QuickDevCurveLayout:
@@ -209,8 +189,7 @@ DEVCURVE_FRAME_MEMBERS = (
 
 
 def devcurve_settings_values(logical, layout: QuickDevCurveLayout) -> dict[str, object]:
-    """Every DevCurveDraw member that comes from Settings or the card, by name, as the Python renderer writes it
-    (``QuickDevCurveRenderer.render`` calls this): the values the native core packs by reflected name (N5.1, D12).
+    """Every DevCurveDraw member that comes from Settings or the card, by name: the values the native core packs by reflected name (N5.1, D12).
     ``layout``: ``devcurve_presentation_layout`` of the drawn card. The draw order and the foreground layer follow the
     layer Settings alone (their order and enabled state); the core members (``MODE_CORE_MEMBERS``) are not here."""
     mode_state = _mode_state(logical)
@@ -266,8 +245,8 @@ def devcurve_settings_values(logical, layout: QuickDevCurveLayout) -> dict[str, 
 
 def devcurve_frame_values(logical) -> dict[str, object]:
     """DevCurveDraw's per-frame members (``DEVCURVE_FRAME_MEMBERS``) of ``logical`` (a Spline Curve
-    ``VisualizerLogicalFrame``), by name, as the Python renderer writes them (it calls this): the native record's field
-    values, in double precision (the core rounds each to float as the Python block packer does)."""
+    ``VisualizerLogicalFrame``), by name: the native record's field values, in double precision (the core rounds each to
+    float)."""
     mode_state = _mode_state(logical)
     parameters = mode_state.parameters
     curves = _curve_mapping(mode_state.curves)
@@ -293,140 +272,11 @@ def devcurve_frame_values(logical) -> dict[str, object]:
     return values
 
 
-class QuickDevCurveRenderer:
-    mode_id = "devcurve"
-
-    def __init__(self) -> None:
-        self._program = 0
-        # The block's values as the program's uniforms held them: zero at link, kept between frames (N1.6).
-        self._values: dict[str, object] = {}
-        self._blocks = PassBlocks("Quick DevCurve", block_bytes=DEVCURVE_BLOCK.size if DEVCURVE_BLOCK else 256)
-        self._last_content_rotation_quarters: int | None = None
-
-    @property
-    def has_resources(self) -> bool:
-        return bool(self._program) or self._blocks.has_resources
-
-    def render(self, frame: QuickVisualizerRenderFrame) -> None:
-        snapshot = frame.snapshot
-        mode_state = snapshot.logical.mode_state
-        if not isinstance(mode_state, DevCurveFrame):
-            raise TypeError("DevCurve renderer received another mode frame")
-        presentation = snapshot.presentation
-        layout = devcurve_presentation_layout(presentation, frame.logical_content_rect)
-        if not self._program:
-            self._initialize()
-        # The Settings- and card-derived members and the per-frame ones: the functions the native core's values come
-        # from too (N5.1), so the two renderers share one arithmetic. Resolved before the program is used: a frame
-        # that breaks its contract raises with nothing bound.
-        settings = devcurve_settings_values(snapshot.logical, layout)
-        per_frame = devcurve_frame_values(snapshot.logical)
-
-        # The program's values persist between frames as its uniforms did; the whole block is bound for the draw
-        # (N1.6).
-        values = self._values
-
-        gl.glUseProgram(self._program)
-        values["uMatrix"] = frame.matrix_values
-        values["uItemSize"] = tuple(frame.logical_size)
-        content_rotation_quarters = frame.content_rotation_quarters
-        if content_rotation_quarters != self._last_content_rotation_quarters:
-            values["uContentRotationQuarters"] = content_rotation_quarters
-            self._last_content_rotation_quarters = content_rotation_quarters
-        values["u_resolution"] = tuple(frame.oriented_logical_size)
-        values["u_dpr"] = presentation.dpr
-        values["u_viewport_origin_px"] = (0.0, 0.0)
-        values["u_quick_item_coords"] = 1
-        # fragPixel's target (the window's framebuffer here; its row flip is 0 in this renderer, N1.4).
-        values["u_target_px"] = (float(frame.viewport[2]), float(frame.viewport[3]))
-        values["u_border_width"] = presentation.border_width
-        values["u_fade"] = presentation.content_fade
-        values.update(settings)
-        values.update(per_frame)
-        with self._blocks.bound(pack_block(DEVCURVE_BLOCK, values)):
-            gl.glBindVertexArray(frame.quad_vao)
-            gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
-
-    def release_resources(self) -> None:
-        if not self._program and not self._blocks.has_resources:
-            return
-        if self._program:
-            delete_program(self._program)
-        self._program = 0
-        self._blocks.release()
-        self._last_content_rotation_quarters = None
-        self._values = {}    # a new program's values start at zero, as its uniforms did
-
-    def _initialize(self) -> None:
-        fragment_source = load_fragment_shader("devcurve")
-        if fragment_source is None or DEVCURVE_VERTEX_SOURCE is None:
-            raise RuntimeError("canonical DevCurve shader is unavailable")
-        written = [
-            "uMatrix",
-            "uItemSize",
-            "uContentRotationQuarters",
-            "u_resolution",
-            "u_dpr",
-            "u_viewport_origin_px",
-            "u_quick_item_coords",
-            "u_target_px",
-            "u_content_rect",
-            "u_devcurve_normalized_scale",
-            "u_devcurve_x_to_y_scale",
-            "u_border_width",
-            "u_fade",
-            "u_rainbow_hue_offset",
-            "u_devcurve_sample_count",
-            "u_devcurve_order0",
-            "u_devcurve_order1",
-            "u_devcurve_order2",
-            "u_devcurve_order3",
-            "u_devcurve_foreground_layer_id",
-            "u_devcurve_foreground_shadow_enabled",
-            "u_devcurve_foreground_shadow_alpha",
-            "u_devcurve_foreground_shadow_darken",
-            "u_devcurve_foreground_shadow_offset",
-            "u_devcurve_foreground_specular_enabled",
-            "u_devcurve_foreground_specular_alpha",
-            "u_devcurve_foreground_specular_width",
-            "u_devcurve_foreground_specular_offset",
-            "u_devcurve_foreground_specular_crest_bias",
-            "u_devcurve_specular_slot0",
-            "u_devcurve_specular_slot1",
-            "u_devcurve_specular_slot2",
-        ]
-        for name in _LAYER_NAMES:
-            written.extend(
-                (
-                    f"u_devcurve_layer_{name}_color",
-                    f"u_devcurve_layer_{name}_outline_color",
-                    f"u_devcurve_layer_{name}_outline_width",
-                    f"u_devcurve_layer_{name}_enabled",
-                    f"u_devcurve_layer_{name}_alpha",
-                    f"u_devcurve_curve_{name}",
-                )
-            )
-        held = {name for name, _kind in DEVCURVE_BLOCK.fields}
-        missing = [name for name in written if name not in held]
-        if missing:
-            raise RuntimeError("Quick DevCurve's block is incomplete: " + ", ".join(missing))
-        self._program = compile_program(DEVCURVE_VERTEX_SOURCE, fragment_source, label="Quick DevCurve")
-        self._values = {}
-        # The block's ring, allocated with the program (the first frame compiles it anyway).
-        self._blocks.warm()
-
-
-def create_visualizer_renderer() -> QuickDevCurveRenderer:
-    return QuickDevCurveRenderer()
-
-
 __all__ = [
     "DEVCURVE_FRAME_MEMBERS",
     "DEVCURVE_UNWRITTEN_MEMBERS",
     "QuickDevCurveLayout",
-    "QuickDevCurveRenderer",
     "compute_quick_devcurve_layout",
-    "create_visualizer_renderer",
     "devcurve_frame_values",
     "devcurve_presentation_layout",
     "devcurve_settings_values",

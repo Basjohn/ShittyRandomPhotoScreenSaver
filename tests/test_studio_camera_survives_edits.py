@@ -19,6 +19,8 @@ import pytest
 from ui.studio.registry import create_adapter, studio_modes
 from tests.test_studio_exit_every_mode import light_adapter
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 CAMERA_MODES = sorted(entry.mode_id for entry in studio_modes() if create_adapter(entry.mode_id).capabilities().camera)
 AXES = ("orbit_h", "orbit_v", "zoom", "dolly", "pan_x", "pan_y")
 
@@ -85,11 +87,11 @@ class Session:
 
     def __init__(self, tab, mode: str) -> None:
         from ui.studio.settings_link import open_mode_studio
-        from ui.studio.surface import OffscreenStudioSurface
+        from ui.studio.surface import HiddenStudioSurface
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(1280, 760), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(1280, 760), present_on_show=False))
             return surfaces[-1]
         self.controller = open_mode_studio(tab, mode, adapter=light_adapter(mode), surface_factory=factory)
         self.surface = surfaces[0]

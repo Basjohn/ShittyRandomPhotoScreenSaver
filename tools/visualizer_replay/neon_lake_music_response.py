@@ -2,7 +2,8 @@
 
 The Neon Lake sibling of ``waveform_music_response`` (whose ``music`` step it reuses unchanged: the recording's own
 PCM envelope beside the pipeline's real-music loudness). The ``response`` step replays recorded clips through the
-production runtime and renders sampled frames offscreen through the production host (no window), measuring per
+production runtime and draws sampled frames through the screensaver's native route in the hidden host (no shown
+window; ``neon_lake_capture``), measuring per
 frame, on masks taken once from the preset's own geometry:
 
   lake_lines   the visible line mesh over the lake: mean positive luminance above a 9 px local mean (lines and
@@ -26,8 +27,9 @@ drives (fixed scale).
 ``heights`` is the land's own motion near the camera (judder): every logical frame of the take, the production
 vertex surface (``basinSurface``) evaluated over a patch of ground in front of the eye, bound as the renderer binds
 it; per clip the reaction's peak and trough heights and the frame-to-frame height steps (``land_height_summary``).
+It is a lab probe on the basin's GLSL text (``rendering/gl_programs``) in an offscreen GL context, not the native draw.
 
-Offscreen pixels are real GPU output of the production renderer. By default the clips are replayed per song from a
+The response pixels are real GPU output of the native core. By default the clips are replayed per song from a
 fresh activation (as the capture tool does); ``--continuous`` chains them into one replay instead (one activation,
 the songs back to back with ``CHAIN_GAP`` seconds between them, as a playlist plays), so whatever the drives carry
 from one song into the next shows (``chain_clips``).
@@ -163,17 +165,13 @@ def chain_clips(clips):
 
 
 def response(clips, preset, size, fps, out: Path, overrides, start=0.0, duration=None, continuous=False) -> None:
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
     import numpy as np
     from bisect import bisect_left
     from dataclasses import replace
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_DECAY, SHOCKWAVE_LIFETIME
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tools.neon_lake_capture import _draw
+    from tools.neon_lake_capture import _draw, open_capture
     from tools.onboarding_preview_foundry import _build_spectrum_preview_snapshot
-    from tools.labs.render_target import OffscreenRenderTarget
     from tools.visualizer_replay.driver import replay_clip
     from widgets.spotify_visualizer.feature_frame import load_jsonl
 
@@ -181,13 +179,12 @@ def response(clips, preset, size, fps, out: Path, overrides, start=0.0, duration
     activation = resolve_visualizer_activation_payload(
         {"mode": "shockwave_grid", "preset_shockwave_grid": preset - 1}, mode="shockwave_grid")
     settings = {**activation.resolved_config, **overrides}
-    target = OffscreenRenderTarget(width, height)
-    host = QuickVisualizerRenderHost()
+    native = open_capture((width, height), 1.0)        # one native route kept across the run's frames
     rows = []
     try:
         still = _build_spectrum_preview_snapshot(width=width, height=height, mode="shockwave_grid",
                                                  settings={**settings, **_MASK_OVERRIDES})
-        rgba, _ = _draw(host, target, still, width, height, (width, height))
+        rgba = _draw(native, still, width, height, (width, height))
         lake, island, shore = region_masks(water_mask(rgba))
         print(f"masks: lake {lake.sum()} px, island {island.sum()} px, shore {shore.sum()} px", flush=True)
         np.savez_compressed(out.with_suffix(".masks.npz"), lake=lake, island=island, shore=shore)
@@ -223,7 +220,7 @@ def response(clips, preset, size, fps, out: Path, overrides, start=0.0, duration
             for ordinal, global_index in enumerate(wanted):
                 index = global_index - base
                 snapshot = replace(result["snapshots"][global_index], presentation=presentation)
-                rgba, _ = _draw(host, target, snapshot, width, height, (width, height))
+                rgba = _draw(native, snapshot, width, height, (width, height))
                 lum = _luma(rgba)
                 lines = np.maximum(0.0, lum - _box_mean(lum, 4))
                 logical = snapshot.logical
@@ -247,8 +244,7 @@ def response(clips, preset, size, fps, out: Path, overrides, start=0.0, duration
             if chain_start is None:
                 t_total += times[-1] + 1.0
     finally:
-        host.release_resources()
-        target.close()
+        native.close()
     out.parent.mkdir(parents=True, exist_ok=True)
     np.save(out, np.asarray(rows, np.float64))
     print("response rows", len(rows), "->", out)
@@ -265,6 +261,8 @@ void main() {
     FragColor = vec4(surface.y, sceneHeightfieldWater(basinBase(uv)) ? 1.0 : 0.0, 0.0, 1.0);
 }
 """
+#: The shader-storage binding of the basin text's ``SHOCKWAVE_EVENTS`` (the one the Python renderer bound).
+_EVENT_BINDING = 3
 _FULLSCREEN = """#version 460 core
 void main() {
     vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
@@ -376,8 +374,8 @@ class _LandHeights:
         values["uHalfWidth"] = self.half_width
         events = shockwave_event_records(tuple(mode_state.events), self.half_width) if reaction else []
         values["uEventCount"] = len(events)
-        renderer.QuickShockwaveGridRenderer._bind_wave(values, parameters, mode_state, self.half_width)
-        renderer.QuickShockwaveGridRenderer._bind_reaction(values, parameters, mode_state, terrain)
+        renderer.bind_wave(values, parameters, mode_state, self.half_width)
+        renderer.bind_reaction(values, parameters, mode_state, terrain)
         if not reaction:
             values["uReaction"] = (0.0, *values["uReaction"][1:])
         values["uHorizon"] = 0.0     # the far ridge's bars are lighting only, never the land's height
@@ -415,7 +413,7 @@ class _LandHeights:
             stack.enter_context(self.texture.bound(0))
             if self.overlay is not None:
                 stack.enter_context(self.overlay.bound(1))
-            stack.enter_context(self.stream.bound(gl.GL_SHADER_STORAGE_BUFFER, renderer._EVENT_BINDING, records))
+            stack.enter_context(self.stream.bound(gl.GL_SHADER_STORAGE_BUFFER, _EVENT_BINDING, records))
             gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
         raw = gl.glReadPixels(0, 0, self.size, self.size, gl.GL_RGBA, gl.GL_FLOAT)
         data = np.frombuffer(bytes(raw), dtype=np.float32).reshape(self.size, self.size, 4)

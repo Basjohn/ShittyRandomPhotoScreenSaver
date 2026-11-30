@@ -91,10 +91,10 @@ MODE_SPELLINGS: dict[str, tuple[Claim, ...]] = {
               (_p("Docs/**/*.md", r"original Bubble"), _p("Docs/**/*.md", r"2D Bubble"))),
     ),
     "devcurve": (
-        Claim("DevCurve / Dev Curve, the code name: `DevCurveFrameRuntime`, `QuickDevCurveRenderer`, "
+        Claim("DevCurve / Dev Curve, the code name: `DevCurveFrameRuntime`, `QuickDevCurveLayout`, "
               "`DevCurveStudioAdapter`",
               (_p("widgets/spotify_visualizer/devcurve_frame_runtime.py", r"^class DevCurveFrameRuntime\b"),
-               _p("rendering/quick/visualizer/implementations/devcurve.py", r"^class QuickDevCurveRenderer\b"),
+               _p("rendering/quick/visualizer/implementations/devcurve.py", r"^class QuickDevCurveLayout\b"),
                _p("ui/studio/devcurve_adapter.py", r"^class DevCurveStudioAdapter\b"))),
         Claim("solver `widgets/spotify_visualizer/devcurve_runtime.py` (`solve_devcurve_frame`)",
               (_p("widgets/spotify_visualizer/devcurve_runtime.py", r"^def solve_devcurve_frame\b"),)),
@@ -102,8 +102,9 @@ MODE_SPELLINGS: dict[str, tuple[Claim, ...]] = {
               (_p("widgets/spotify_visualizer/shaders/devcurve.frag"),)),
     ),
     "sphere": (
-        Claim('"Sphere" (short name); renderer `sphere_voxel.py` (`QuickSphereVoxelRenderer`)',
-              (_p("rendering/quick/visualizer/implementations/sphere_voxel.py", r"^class QuickSphereVoxelRenderer\b"),)),
+        Claim('"Sphere" (short name); its terms and shaders `sphere_voxel.py` (`sphere_reach`), drawn by the native '
+              "route",
+              (_p("rendering/quick/visualizer/implementations/sphere_voxel.py", r"^def sphere_reach\b"),)),
     ),
     "extruded_spectrum": (),
     "shockwave_grid": (
@@ -309,11 +310,10 @@ def _visualizers(lines: list[str]) -> None:
         lines.append(f"| {d.display_name} | `{d.mode_id}` | {prefixes} | {_cell(MODE_SPELLINGS[d.mode_id])} |")
 
     lines += ["", "### Owners per mode", "",
-              "| Mode id | Frame runtime | Renderer | Settings builder | Studio | Framed camera |",
-              "|---|---|---|---|---|---|"]
+              "| Mode id | Frame runtime | Settings builder | Studio | Framed camera |",
+              "|---|---|---|---|---|"]
     for d in descriptors:
         runtime = f"`{_module_path(d.frame_runtime_module)}` `{d.frame_runtime_class}`"
-        renderer = _code(_module_path(d.renderer_module))
         builder = _code(_module_path(d.settings_builder_module)) if d.settings_builder_module else "none"
         if has_studio(d.mode_id):
             module, _, cls = factories[d.mode_id].partition(":")
@@ -321,7 +321,7 @@ def _visualizers(lines: list[str]) -> None:
         else:
             studio = "none"
         camera = _code(_module_path(d.framed_camera.partition(":")[0])) if d.framed_camera else "none"
-        lines.append(f"| `{d.mode_id}` | {runtime} | {renderer} | {builder} | {studio} | {camera} |")
+        lines.append(f"| `{d.mode_id}` | {runtime} | {builder} | {studio} | {camera} |")
 
     from core.settings.visualizer_retired_modes import (
         _RETIRED_VISUALIZER_PREFIXES,

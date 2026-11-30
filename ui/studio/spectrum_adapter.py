@@ -16,7 +16,7 @@ Truthfulness: the Studio changes no Spectrum simulation, timing, engine or rende
   no tick hook) with ``RecordedEngineAnswers`` standing in for the engine. A Spectrum-owned edit therefore replays
   exactly and at once; an engine-owned edit changes the answers' key and re-runs the worker (about a second), the
   previous answers (with their own engine values) staying on screen meanwhile.
-* The production ``QuickSpectrumRenderer`` draws the resulting ``VisualizerLogicalFrame``.
+* The screensaver's native route draws the resulting ``VisualizerLogicalFrame``.
 
 The recorder, inputs and evaluator are the Spectrum family's shared ``ui.studio.engine_answers`` and the shape (its
 rules and its instrument) ``ui.studio.spectrum_shape``; this module supplies Spectrum's schema and names.
@@ -295,16 +295,6 @@ class SpectrumStudioEvaluator(EngineAnswerEvaluator):
         super().__init__(SPECTRUM, loader)
 
 
-# ------------------------------------------------------------------------------- renderer
-class SpectrumStudioRenderer(framed.ContractModeRenderer):
-    """The production ``QuickSpectrumRenderer`` handed the production render-frame contract (the full logical
-    frame: common bars and style plus the Spectrum frame), the live card's presentation and the item mapping."""
-
-    def __init__(self) -> None:
-        from rendering.quick.visualizer.implementations.spectrum import create_visualizer_renderer
-        super().__init__(MODE, create_visualizer_renderer)
-
-
 # --------------------------------------------------------------------------------- adapter
 class SpectrumStudioAdapter(StudioModeAdapter):
     mode_id = MODE
@@ -330,9 +320,6 @@ class SpectrumStudioAdapter(StudioModeAdapter):
     def create_evaluator(self) -> SpectrumStudioEvaluator:
         return SpectrumStudioEvaluator()
 
-    def create_renderer(self):
-        return SpectrumStudioRenderer()
-
     def framings(self, card_extent, card_style=None):
         return framed.card_framings(card_extent, card_style)
 
@@ -355,6 +342,6 @@ class SpectrumStudioAdapter(StudioModeAdapter):
 
 __all__ = [
     "RecordedInputs", "RestInputs", "ServedTick", "SpectrumStudioAdapter", "SpectrumStudioEvaluator",
-    "SpectrumStudioRenderer", "build_schema", "engine_key", "engine_values", "resolved_settings",
+    "build_schema", "engine_key", "engine_values", "resolved_settings",
     "spectrum_owned_keys", "synthetic_fixtures",
 ]

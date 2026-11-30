@@ -3,24 +3,13 @@
 from __future__ import annotations
 
 import threading
-from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
-from core.settings.visualizer_mode_registry import (
-    VISUALIZER_MODE_IDS,
-    get_visualizer_presentation_policy,
-)
-import rendering.quick.visualizer.implementations.bubble as quick_bubble_module
-from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
-from rendering.quick.visualizer.implementations.bubble import (
-    QuickBubbleRenderer,
-    compute_quick_bubble_layout,
-    resolve_quick_bubble_payload,
-)
+from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+from rendering.quick.visualizer.implementations.bubble import compute_quick_bubble_layout, resolve_quick_bubble_payload
 from widgets.spotify_visualizer.bubble_frame_runtime import BubbleFrameRuntime
 from widgets.spotify_visualizer.config_applier import (
     _populate_shared_visualizer_extras,
@@ -611,24 +600,10 @@ def test_bubble_layout_scales_uniformly_and_keeps_circle_radii_isotropic() -> No
     assert "stroke - 0.5 / inner_h" not in shader
 
 
-
 def test_bubble_zero_big_count_is_valid_authored_state() -> None:
     host = SimpleNamespace()
     apply_logical_vis_mode_kwargs(host, {"bubble_big_count": 0})
     assert host._bubble_big_count == 0
-
-
-def test_quick_bubble_registry_is_static_lazy_and_resource_dormant() -> None:
-    from rendering.quick.visualizer.implementation_registry import (
-        iter_quick_visualizer_implementations,
-        resolve_quick_visualizer_renderer,
-    )
-
-    descriptors = iter_quick_visualizer_implementations()
-    assert tuple(descriptor.mode_id for descriptor in descriptors) == VISUALIZER_MODE_IDS
-    renderer = resolve_quick_visualizer_renderer("bubble")
-    assert isinstance(renderer, QuickBubbleRenderer)
-    assert renderer.has_resources is False
 
 
 @pytest.mark.parametrize("scale", (0.4, 0.65, 1.0, 2.0))
@@ -640,76 +615,3 @@ def test_bubble_local_specular_reference_preserves_canonical_scale_and_inset(sca
         assert resized.specular_reference_aspect == pytest.approx(canonical.aspect_ratio)
 
 
-def test_quick_bubble_bulk_arrays_use_reused_float32_transport(monkeypatch) -> None:
-    """PyOpenGL never recursively converts immutable Bubble tuples in render: the payload reaches the pass block
-    (N1.6) through the persistent float32 transport buffers, in std140 form (a vec3 trail sample takes 16 bytes)."""
-    renderer = QuickBubbleRenderer()
-    renderer._program = 1
-
-    for name in ("glUseProgram", "glBindVertexArray", "glDrawArrays"):
-        monkeypatch.setattr(quick_bubble_module.gl, name, lambda *_args, **_kwargs: None)
-    packed = []
-
-    @contextmanager
-    def bound(data):
-        packed.append(data)
-        yield lambda _values: None
-
-    monkeypatch.setattr(renderer._blocks, "bound", bound)
-
-    frame = QuickVisualizerRenderFrame(
-        snapshot=_snapshot(
-            trails=(
-                0.25, 0.50, 0.040,
-                0.24, 0.49, 0.038,
-                0.23, 0.48, 0.036,
-            )
-        ),
-        matrix_values=tuple(float(i == j) for i in range(4) for j in range(4)),
-        logical_size=(420.0, 280.0),
-        viewport=(0, 0, 420, 280),
-        quad_vao=1,
-    )
-
-    renderer.render(frame)
-    assert len(packed) == 1
-    layout = quick_bubble_module.BUBBLE_BLOCK
-    offsets = {name: offset for (name, _kind), offset in zip(layout.fields, layout.offsets)}
-    assert len(packed[0]) == layout.size
-    np.testing.assert_allclose(
-        np.frombuffer(packed[0], dtype=np.float32, count=4, offset=offsets["u_bubbles_pos"]),
-        np.asarray((0.25, 0.5, 0.04, 1.0), dtype=np.float32),
-    )
-    trail = np.frombuffer(packed[0], dtype=np.float32, count=12, offset=offsets["u_bubbles_trail"]).reshape(3, 4)
-    np.testing.assert_allclose(
-        trail[:, :3].reshape(-1),
-        np.asarray(frame.snapshot.logical.mode_state.trails, dtype=np.float32),
-    )
-    assert not trail[:, 3].any()
-    assert np.frombuffer(packed[0], dtype=np.int32, count=1, offset=offsets["u_bubble_count"])[0] == 1
-
-    transport = (renderer._position_uniform_buffer, renderer._extra_uniform_buffer,
-                 renderer._trail_uniform_buffer, renderer._trail_block)
-    first_ids = tuple(id(values) for values in transport)
-    for values in transport:
-        assert isinstance(values, np.ndarray)
-        assert values.dtype == np.float32
-        assert values.flags.c_contiguous
-
-    renderer.render(frame)
-    second_ids = tuple(id(values) for values in (renderer._position_uniform_buffer, renderer._extra_uniform_buffer,
-                                                 renderer._trail_uniform_buffer, renderer._trail_block))
-    assert second_ids == first_ids
-    assert packed[1] == packed[0]
-
-
-def test_quick_bubble_renderer_has_no_live_widget_or_simulation_dependency() -> None:
-    module = __import__(
-        QuickBubbleRenderer.__module__,
-        fromlist=["QuickBubbleRenderer"],
-    )
-    source = module.__loader__.get_source(QuickBubbleRenderer.__module__)
-    assert "SpotifyVisualizerWidget" not in source
-    assert "BubbleSimulation" not in source
-    assert "QWidget" not in source
-    assert "gl_FragCoord" not in source

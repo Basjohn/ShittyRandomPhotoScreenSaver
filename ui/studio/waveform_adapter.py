@@ -1,9 +1,9 @@
-"""Waveform Ribbon's Studio adapter: schema, deterministic evaluator, fixtures, renderer.
+"""Waveform Ribbon's Studio adapter: schema, deterministic evaluator, fixtures, handles.
 
 Truthfulness: every preview frame comes from the production logical owner
 (``WaveformRibbonFrameRuntime`` -> its own ``WaveformDynamics``, configured through
-``CompiledWaveformSettings``) and is drawn by the production
-``QuickWaveformRibbonRenderer``. The evaluator owns its *own* instances; it never
+``CompiledWaveformSettings``) and is drawn by the screensaver's own native route
+(``ui.studio.native_viewport``). The evaluator owns its *own* instances; it never
 touches the desktop visualizer's runtime, history or GL objects. Synthetic fixtures
 and recorded clips both feed the exact keyword inputs the production capture passes
 to ``WaveformRibbonFrameRuntime.advance``.
@@ -21,7 +21,7 @@ from core.settings.visualizer_mode_settings import (
 )
 from ui.studio.registry import studio_title
 from ui.studio.adapter import (
-    RECORDED, REFERENCE, SYNTHETIC, RenderCard, StudioCapabilities, StudioFixture, StudioModeAdapter,
+    RECORDED, REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter,
 )
 from ui.studio import clip_loop, framed
 from ui.studio.exact_replay import ExactReplay
@@ -974,50 +974,6 @@ def ribbon_handles(frame, values, object_id, size, extent, style):
     return {"outline": outline, "handles": handles}
 
 
-# -------------------------------------------------------------------------- renderer
-class WaveformStudioRenderer:
-    """Render-thread adapter around the production Quick renderer (own scene instance)."""
-
-    def __init__(self) -> None:
-        from rendering.quick.visualizer.implementations.waveform_ribbon import QuickWaveformRibbonRenderer
-        self._impl = QuickWaveformRibbonRenderer()
-        self._presentation_key = None
-        self._presentation = None
-
-    def _resolved_presentation(self, card: RenderCard):
-        """The production presentation of the presented card extent at this viewport's size.
-
-        Same resolver the runtime uses, so ``framed_aperture_scale`` (lens aperture, edge-resize
-        reveal/crop) is production's. Card chrome (border/inset) is not drawn by the Studio."""
-        key = (card.logical_size, card.extent, card.style, card.content_rotation_quarters)
-        if key != self._presentation_key:
-            from ui.studio.framed import presentation
-            self._presentation = presentation(MODE, card.logical_size, card.extent, card.style,
-                                               content_rotation_quarters=card.content_rotation_quarters)
-            self._presentation_key = key
-        return self._presentation
-
-    def _frame(self, card: RenderCard, state):
-        from ui.studio.framed import render_frame
-        return render_frame(card, state, self._resolved_presentation(card))
-
-    def _preview_layers(self, card: RenderCard) -> None:
-        """Studio-only layer omission for rendered cards (``preview_hidden`` in the card style); the live
-        viewport's style never carries it, so the production scene draws everything there."""
-        self._impl._scene.preview_hidden = frozenset(dict(card.style or ()).get("preview_hidden", ()))
-
-    def prepare(self, card: RenderCard, frame) -> bool:
-        self._preview_layers(card)
-        return bool(self._impl.prepare_step(self._frame(card, frame)))
-
-    def render(self, card: RenderCard, frame) -> None:
-        self._preview_layers(card)
-        self._impl.render(self._frame(card, frame))
-
-    def release(self) -> None:
-        self._impl.release_resources()
-
-
 # --------------------------------------------------------------------------- adapter
 def recordings_directory():
     from pathlib import Path
@@ -1181,9 +1137,6 @@ class WaveformStudioAdapter(StudioModeAdapter):
     def create_evaluator(self) -> WaveformStudioEvaluator:
         return WaveformStudioEvaluator()
 
-    def create_renderer(self) -> WaveformStudioRenderer:
-        return WaveformStudioRenderer()
-
     def navigation(self):
         """Orbit = turn/tilt; wheel zoom = the lens field of view (a saved Camera setting); Shift+wheel =
         the framed camera's grounded dolly (scene_scale); pan = scene pan. Bounds are the registry's."""
@@ -1242,5 +1195,5 @@ class WaveformStudioAdapter(StudioModeAdapter):
 
 __all__ = [
     "AdvanceInput", "RecordedInputs", "SyntheticInputs", "WaveformStudioAdapter", "WaveformStudioEvaluator",
-    "WaveformStudioRenderer", "build_frame", "build_schema", "display_hex", "linear_from_hex",
+    "build_frame", "build_schema", "display_hex", "linear_from_hex",
 ]

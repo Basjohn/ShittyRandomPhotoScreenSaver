@@ -11,7 +11,6 @@ baseline is required), `Docs/Reference/Harness_Index.md` (all harnesses), `Docs/
 |---|---|---|
 | `tools/overhead_baseline.py` | What every showcase transition and Visualizer mode costs, before and after a change | 4-8 min (all), seconds (`--match`) |
 | `tools/preflip_pack.py` | The live-saver matrix (every mode and transition, two sizes, idle or `--load game60`) stored as a named baseline and compared per row; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes; about 64 min a size idle, 79 loaded (lead, real displays) |
-| `tools/visualizer_cost_probe.py` | What one Visualizer mode costs with given parameters | ~10 s |
 | `tests/test_transition_lifecycle_contract.py` | Whether warm-up, park and release keep their contract (no timing) | ~6 s |
 | `tools/gl_object_ledger.py` | Which GL objects are alive (used by the contract; usable in any harness) | n/a |
 
@@ -22,7 +21,6 @@ python tools/overhead_baseline.py --size 2560x1440                              
 python tools/overhead_baseline.py --size 2560x1440 --compare tools/baselines/overhead/<older>.json
 python tools/overhead_baseline.py --size 2560x1440 --match liquid_lens --compare <older>.json   # one effect
 python tools/overhead_baseline.py --compare-only OLD.json NEW.json
-python tools/visualizer_cost_probe.py shockwave_grid shockwave_grid_glow=0.8 --size 2560x1440 --calls
 python -m pytest tests/test_transition_lifecycle_contract.py
 ```
 

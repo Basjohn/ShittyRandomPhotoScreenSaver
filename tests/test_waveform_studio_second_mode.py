@@ -1,9 +1,10 @@
 """The Studio framework without Waveform: a tiny test-only mode drives shell, session, transport and save.
 
 Proves the reuse contract for every visualizer (framed 3D like Extruded Bubble and flat 2D like Spectrum,
-Oscilloscope or Bubble): a mode supplies only a schema, evaluator, fixtures, scene objects and a renderer,
-and declares what its viewport supports. The toy mode is a flat 2D, camera-less adapter: no navigation,
-no scene handles, no inspector extras. Nothing in the shell is copied.
+Oscilloscope or Bubble): a mode supplies only a schema, evaluator, fixtures and scene objects, and declares what its
+viewport supports; its scene is the screensaver's native route (the one renderer), which the toy mode has none of, so
+its frames are read where the controller evaluated them (``last_frame``). The toy mode is a flat 2D, camera-less
+adapter: no navigation, no scene handles, no inspector extras. Nothing in the shell is copied.
 """
 from __future__ import annotations
 
@@ -16,6 +17,8 @@ from ui.studio.adapter import (NavAxis, REFERENCE, SYNTHETIC, StudioCapabilities
                                StudioModeAdapter, StudioNavigation)
 from ui.studio.schema import (QUIET_PEAK, SCALAR, SWITCH, ResponseCell, ResponseSource, ResponseTarget,
                               SceneObject, StudioProperty, StudioResponse, StudioSchema, Workspace)
+
+pytestmark = pytest.mark.usefixtures("native_core")
 
 
 @dataclass(frozen=True)
@@ -50,20 +53,6 @@ class ToyEvaluator:
 
     def release(self):
         self.released = True
-
-
-class ToyRenderer:
-    drawn: list = []
-    released = 0
-
-    def prepare(self, card, frame):
-        return True
-
-    def render(self, card, frame):
-        type(self).drawn.append(frame)
-
-    def release(self):
-        type(self).released += 1
 
 
 class ToyAdapter(StudioModeAdapter):
@@ -108,9 +97,6 @@ class ToyAdapter(StudioModeAdapter):
     def create_evaluator(self):
         return ToyEvaluator()
 
-    def create_renderer(self):
-        return ToyRenderer()
-
     def framings(self, card_extent, card_style=None):
         return (StudioFraming("square", "Square", (300., 300.)),)
 
@@ -148,12 +134,11 @@ class Presence:
 @pytest.fixture
 def toy_studio(qt_app):
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
-    ToyRenderer.drawn, ToyRenderer.released = [], 0
+    from ui.studio.surface import HiddenStudioSurface
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(900, 600), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(900, 600), present_on_show=False))
         return surfaces[-1]
     store, presence = ToyStore(), Presence()
     controller = StudioController(ToyAdapter(), store, presence, factory)
@@ -170,7 +155,7 @@ def test_a_non_waveform_mode_runs_the_whole_shell(toy_studio):
     assert controller.bridge.modes == [{"id": "toy_mode", "title": "Toy Studio"}]
     assert surfaces[0].viewport.extent == (300., 300.)
     assert surfaces[0].viewport.width() == pytest.approx(surfaces[0].viewport.height())
-    assert ToyRenderer.drawn and isinstance(ToyRenderer.drawn[-1], ToyFrame)
+    assert isinstance(controller.last_frame, ToyFrame)
     bridge = controller.bridge
     assert [row["id"] for group in bridge.inspector for row in group["rows"]] == ["toy_gain", "toy_glow", "toy_on"]
     # Session + canonical save path: one save per gesture, named undo, A/B endpoint edits.
@@ -188,7 +173,7 @@ def test_a_non_waveform_mode_runs_the_whole_shell(toy_studio):
     # Transport: deterministic scrub, playback driven only by frames.
     controller.seek(3.0)
     surfaces[0].pump()
-    assert ToyRenderer.drawn[-1].time == 3.0
+    assert controller.last_frame.time == 3.0
     controller.select_fixture("pulse")
     assert controller.transport.duration == 6.0 and bridge.fixtureId == "pulse"
     controller.set_playing(True)
@@ -196,7 +181,7 @@ def test_a_non_waveform_mode_runs_the_whole_shell(toy_studio):
     assert bridge.traces["Glow"]
     controller.close()
     assert not presence.concealed and presence.reveals == 1 and surfaces[0].retired
-    assert ToyRenderer.released == 1 and controller.evaluator.released and controller.transport.stopped
+    assert controller.evaluator.released and controller.transport.stopped
 
 
 def _walk(item):
@@ -229,8 +214,8 @@ def test_a_flat_2d_mode_gets_no_camera_navigation_or_handles(toy_studio):
     assert store.values == before and store.commits == [] and not bridge.viewModified
     assert bridge.viewReadout == [] and bridge.handles["handles"] == []
     assert ToyAdapter.navigation_calls == 0 and ToyAdapter.handle_calls == 0
-    # The 2D preview still renders through the mode's renderer, letterboxed by its framing.
-    assert ToyRenderer.drawn and surfaces[0].viewport.extent == (300., 300.)
+    # The 2D preview is still evaluated and letterboxed by its framing.
+    assert isinstance(controller.last_frame, ToyFrame) and surfaces[0].viewport.extent == (300., 300.)
     # The help overlay lists only the gestures a 2D mode has (no camera or handle gestures).
     overlay = named["helpOverlay"]
     gestures = overlay.property("gestures").toVariant()
@@ -240,21 +225,18 @@ def test_a_flat_2d_mode_gets_no_camera_navigation_or_handles(toy_studio):
     controller.close()
 
 
-def test_an_inspector_only_mode_creates_no_renderer(qt_app):
+def test_an_inspector_only_mode_draws_no_scene(qt_app):
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
 
     class InspectorOnly(ToyAdapter):
         def capabilities(self):
             return StudioCapabilities(viewport=False)
 
-        def create_renderer(self):
-            raise AssertionError("no viewport declared: the renderer must never be created")
-
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(800, 500), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(800, 500), present_on_show=False))
         return surfaces[-1]
     store, presence = ToyStore(), Presence()
     controller = StudioController(InspectorOnly(), store, presence, factory)
@@ -275,7 +257,7 @@ def test_an_inspector_only_mode_creates_no_renderer(qt_app):
 def test_the_registry_and_mode_switch_rebuild_the_session_without_revealing_settings(qt_app, monkeypatch):
     from ui.studio import registry
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     monkeypatch.setattr(registry, "_ENTRIES", dict(registry._ENTRIES))
     registry.register_studio_adapter("toy_mode", __name__ + ":ToyAdapter")
     assert {e.mode_id for e in registry.studio_modes()} >= {"waveform_ribbon", "toy_mode"}
@@ -290,7 +272,7 @@ def test_the_registry_and_mode_switch_rebuild_the_session_without_revealing_sett
     presence = Presence()
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(800, 500), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(800, 500), present_on_show=False))
         return surfaces[-1]
     controller = StudioController(ToyAdapter(), stores["toy_mode"], presence, factory,
                                   mode_switcher=lambda mode: (OtherToy(), stores[mode]),

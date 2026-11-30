@@ -35,6 +35,8 @@ from ui.studio.shockwave_grid_adapter import (
 )
 from ui.studio.shockwave_grid_recorded_inputs import extract, frame_digest, to_inputs
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 MODE = "shockwave_grid"
 PREFIX = MODE + "_"
 ROOT = Path(__file__).resolve().parents[1]
@@ -685,10 +687,10 @@ class LightAdapter(InlineAdapter):
 
 
 def _surfaces(store, size=(1280, 760)):
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
 
     def factory(controller):
-        surface = OffscreenStudioSurface(controller, size=size, present_on_show=False)
+        surface = HiddenStudioSurface(controller, size=size, present_on_show=False)
         store.append(surface)
         return surface
     return factory
@@ -937,9 +939,12 @@ def test_the_production_renderer_draws_the_production_frame_identically(qt_app, 
         frames[f"{variant}/live"], frames[f"{variant}/studio"] = live, studio
         evaluator.release()
     images = _snapshots(surface, frames, controller.presented_extent())
-    noise = _draw_noise(surface, frames["reactive/live"], controller.presented_extent())
-    assert noise[0] <= 1                                             # the renderer's own draw noise stays tiny
     for variant in ("normal", "reactive"):
+        # The native renderer's own draw noise for this frame, over a few draws: up to a 2/255 step on single pixels
+        # (the Python renderer this test was written against stayed within 1/255; see the one-renderer report).
+        draws = [_draw_noise(surface, frames[f"{variant}/live"], controller.presented_extent()) for _ in range(3)]
+        noise = (max(d[0] for d in draws), max(d[1] for d in draws))
+        assert noise[0] <= 2 and noise[1] <= images[f"{variant}/live"].shape[0] * images[f"{variant}/live"].shape[1] // 100
         assert images[f"{variant}/live"][..., :3].std() > 2.0
         assert _same_picture(images[f"{variant}/live"], images[f"{variant}/studio"], noise), variant
     assert np.abs(images["normal/live"] - images["reactive/live"]).max() > 20

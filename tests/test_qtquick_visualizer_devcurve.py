@@ -6,14 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.settings.visualizer_mode_registry import (
-    VISUALIZER_MODE_IDS,
-    get_visualizer_presentation_policy,
-)
-from rendering.quick.visualizer.implementations.devcurve import (
-    QuickDevCurveRenderer,
-    compute_quick_devcurve_layout,
-)
+from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+from rendering.quick.visualizer.implementations.devcurve import compute_quick_devcurve_layout
 from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
 from widgets.spotify_visualizer.logical_frame_capture import capture_visualizer_logical_frame
 from widgets.spotify_visualizer.devcurve_frame_runtime import (
@@ -478,43 +472,3 @@ def test_devcurve_layout_reflows_domain_and_keeps_authored_stroke_scale() -> Non
     assert tall.normalized_y_scale < 1.0
 
 
-def test_quick_devcurve_registry_is_static_lazy_and_resource_dormant(
-    monkeypatch,
-) -> None:
-    from rendering.quick.visualizer import implementation_registry
-
-    descriptors = implementation_registry.iter_quick_visualizer_implementations()
-    assert tuple(descriptor.mode_id for descriptor in descriptors) == VISUALIZER_MODE_IDS
-    imported: list[str] = []
-    real_import = implementation_registry.import_module
-
-    def _tracked_import(name: str):
-        imported.append(name)
-        return real_import(name)
-
-    monkeypatch.setattr(implementation_registry, "import_module", _tracked_import)
-    implementation_registry.iter_quick_visualizer_implementations()
-    assert imported == []
-
-    renderer = implementation_registry.resolve_quick_visualizer_renderer(
-        "devcurve"
-    )
-    assert isinstance(renderer, QuickDevCurveRenderer)
-    assert renderer.has_resources is False
-    assert imported == [
-        "rendering.quick.visualizer.implementations.devcurve"
-    ]
-
-
-def test_quick_devcurve_renderer_has_no_legacy_presentation_dependency() -> None:
-    module = __import__(
-        QuickDevCurveRenderer.__module__,
-        fromlist=["QuickDevCurveRenderer"],
-    )
-    source = module.__loader__.get_source(QuickDevCurveRenderer.__module__)
-
-    assert "SpotifyVisualizerWidget" not in source
-    assert "spotify_bars_gl_overlay" not in source
-    assert "renderers.devcurve" not in source
-    assert "devcurve_growth" not in source
-    assert "gl_FragCoord" not in source

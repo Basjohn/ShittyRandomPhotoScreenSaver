@@ -459,6 +459,9 @@ class DisplayManager(QObject):
         # The resolved batch's seed: each display's run re-draws its run seeds from it and that display's stable
         # identity (plan 1D.15), so seeded transitions differ per display under one shared type and Settings.
         self._quick_transition_batch_seed: int | None = None
+        # The open batch's displays under the Expanded Visualizer, read once as it opens: their run is a Crossfade
+        # (plan 01 E0, option C; covered_crossfade_screens).
+        self._quick_batch_crossfade_screens: frozenset[int] = frozenset()
         # Engine-made Random pick for the next resolved batch; kept until the
         # engine replaces it so Previous (no new pick) reuses the current one.
         self._random_transition_selection: RandomTransitionSelection | None = None
@@ -2953,7 +2956,7 @@ class DisplayManager(QObject):
         from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
 
         unit = self._quick_visualizer_unit
-        committed = normalize_fullscreen_overlays(self._visualizer_section().get("fullscreen_overlays"))
+        committed = normalize_fullscreen_overlays(self._visualizer_setting("fullscreen_overlays"))
         try:
             started = bool(unit is not None and not unit.is_retired
                            and self._quick_custom_layout_owner.start_fullscreen(unit, committed))
@@ -3641,17 +3644,30 @@ class DisplayManager(QObject):
             section = self._widgets_config_snapshot.get("spotify_visualizer", {})
         return section if isinstance(section, Mapping) else {}
 
+    def _visualizer_setting(self, key: str, default: Any = None) -> Any:
+        """One key of the Visualizer section, copying only that key's value.
+
+        ``_visualizer_section`` copies the whole section (every mode's settings, presets and references): ~14 ms a
+        read on a real profile. The double-click cycle asked it once per candidate mode for ``mode_activation`` alone,
+        ~140 ms of GUI block per switch (audit G3a part 1). A manager that has no value (None) falls back to the
+        engine's snapshot, as the section read did."""
+
+        settings = self.settings_manager
+        value = None if settings is None else settings.get(f"widgets.spotify_visualizer.{key}")
+        if value is None:
+            snapshot = self._widgets_config_snapshot.get("spotify_visualizer", {})
+            value = snapshot.get(key, default) if isinstance(snapshot, Mapping) else default
+        return value
+
     def _expanded_display_mode_capable(self, mode_id: object) -> bool:
         from core.settings.visualizer_mode_registry import resolve_expanded_display_capable
 
-        return bool(resolve_expanded_display_capable(mode_id, self._visualizer_section().get("mode_activation")))
+        return bool(resolve_expanded_display_capable(mode_id, self._visualizer_setting("mode_activation")))
 
     def _expanded_display_requested(self) -> bool:
         from core.settings.models import normalize_expanded_display_requested
 
-        return normalize_expanded_display_requested(
-            self._visualizer_section().get("expanded_display_requested", False)
-        )
+        return normalize_expanded_display_requested(self._visualizer_setting("expanded_display_requested", False))
 
     def _persist_expanded_display_requested(self, requested: bool) -> None:
         """The intent's one narrow canonical write (only the reducer asks for it)."""
@@ -3798,7 +3814,7 @@ class DisplayManager(QObject):
             return False
         from core.settings.fullscreen_overlays import resolve_display_style
 
-        return bool(setter(resolve_display_style(self._visualizer_section().get("fullscreen_overlays"))))
+        return bool(setter(resolve_display_style(self._visualizer_setting("fullscreen_overlays"))))
 
     def _publish_expanded_overlay_media(self, model: Any) -> None:
         unit = self._quick_visualizer_unit
@@ -4844,6 +4860,7 @@ class DisplayManager(QObject):
         self._quick_transition_batch_spec = None
         self._quick_transition_batch_seed = None
         self._quick_transition_spec_resolved = False
+        self._quick_batch_crossfade_screens = frozenset()
         self._quick_transition_paths.clear()
         self._quick_batch_expected_screens.clear()
         self._quick_batch_published_screens.clear()
@@ -4874,6 +4891,9 @@ class DisplayManager(QObject):
                 else self._selected_destination_screen_indices()
             )
         }
+        # Coverage is read once, here: a display covered after this batch opened keeps the authored effect for it
+        # (it then runs under the card and finishes intact), one uncovered after it keeps its Crossfade.
+        self._quick_batch_crossfade_screens = self.covered_crossfade_screens()
         self._transition_work_pending = True
 
     def _finish_quick_transition_batch_if_complete(self) -> bool:
@@ -4956,8 +4976,12 @@ class DisplayManager(QObject):
         spec: ResolvedQuickTransitionSpec | None,
         batch_seed: int | None,
     ) -> ResolvedQuickTransitionSpec | None:
-        """One display's copy of a batch spec: its own run seeds (plan 1D.15), the batch's type and Settings."""
+        """One display's copy of a batch spec: its own run seeds (plan 1D.15), the batch's type and Settings. The
+        display under the Expanded Visualizer runs the batch as a Crossfade of the batch's duration (plan 01 E0,
+        option C): the same request path, timing and accounting, only the effect differs."""
 
+        if spec is not None and int(getattr(display, "screen_index", -1)) in self._crossfade_only_screens():
+            return spec.as_crossfade()
         if spec is None or batch_seed is None or not spec.has_run_seed:
             return spec
         key = self._display_seed_key(display)
@@ -5095,7 +5119,8 @@ class DisplayManager(QObject):
                 # The display warms its own run (its own seed, so its own geometry upload).
                 own = self._display_transition_spec(display, self._idle_warm_spec, self._idle_warm_seed)
                 admitted = bool(request(
-                    self._idle_warm_transition_id,
+                    # A covered display warms the Crossfade it will run, never the authored effect.
+                    self._idle_warm_transition_id if own is None else own.transition_id,
                     self._idle_warm_parameters if own is None else dict(own.parameters),
                     self._idle_warm_reporter, ticket,
                 ))
@@ -5164,6 +5189,8 @@ class DisplayManager(QObject):
                 continue
             if width > 0.0 and height > 0.0:
                 own = self._display_transition_spec(display, spec, batch_seed)
+                if own.transition_id != spec.transition_id:
+                    continue  # the covered display's Crossfade has no run geometry
                 jobs.append((dict(own.parameters), width / height))
         if not jobs:
             return
@@ -5276,8 +5303,16 @@ class DisplayManager(QObject):
                 f"screen {screen_index} image batch has no admissible transition"
             )
         if not startup_desktop_transition:
-            # This display's own run seeds (plan 1D.15); the native route takes them in the same request.
+            # This display's own run seeds (plan 1D.15); the native route takes them in the same request. Under the
+            # Expanded Visualizer the run is the batch's Crossfade (plan 01 E0, option C).
             spec = self._display_transition_spec(display, spec, self._quick_transition_batch_seed)
+            if screen_index in self._quick_batch_crossfade_screens:
+                logger.info(
+                    "[EXPANDED_VIS][BATCH] covered screen=%s runs Crossfade duration_ms=%s (batch effect %s)",
+                    screen_index,
+                    spec.duration_ms,
+                    getattr(self._quick_transition_batch_spec, "transition_id", None),
+                )
 
         request = spec.build_request(
             runtime_generation=int(self._runtime_generation or 0),
@@ -6095,14 +6130,15 @@ class DisplayManager(QObject):
         elif not destination_screens:
             self._transition_work_pending = bool(pending)
 
-    def covered_image_destination_screens(self) -> frozenset[int]:
-        """Screens left out of the next image batch: covered by the Expanded Visualizer and already showing an image.
+    def covered_crossfade_screens(self) -> frozenset[int]:
+        """Screens whose image transitions run as a Crossfade: the one the Expanded Visualizer covers.
 
-        Plan 01 E0 (``02_E0_Covered_Display_Admission.md``), M4: a covered display keeps its pre-cover wallpaper, still
-        under the translucent display-wide card, and takes no queue advance, decode, upload, transition or material
-        refresh. A display with no authoritative image yet is never left out (its first image is a direct publish, and
-        nothing would sit under the card). Read once per batch, synchronously with its admission, by the image paths;
-        prefetch and monitor replay still see every display.
+        Plan 01 E0 (``02_E0_Covered_Display_Admission.md``), option C (operator, 30 Nov 2026): the covered display stays
+        an ordinary destination of every batch (same rotation edge, queue, decode, stagger, accounting and the batch
+        spec's duration) and only its effect differs, a Crossfade, so the wallpaper under a translucent card still
+        changes gently while no authored effect's geometry, 3D scene or multi-pass work competes with the expanded
+        Visualizer's frame. Other displays keep the authored effect. The batch reads it once as it opens
+        (``_quick_batch_crossfade_screens``); the idle warm-up reads it for the next run.
         """
 
         coordinator = self._expanded_display_coordinator
@@ -6110,18 +6146,16 @@ class DisplayManager(QObject):
         if unit is None:
             return frozenset()
         screen_index = int(getattr(unit, "screen_index", -1))
-        if (
-            screen_index in self.current_images
-            and screen_index in self._selected_destination_screen_indices()
-        ):
+        if screen_index in self._selected_destination_screen_indices():
             return frozenset({screen_index})
         return frozenset()
 
-    def has_admitted_image_destination(self) -> bool:
-        """Whether an image batch would have any destination (False only when every selected display is covered)."""
+    def _crossfade_only_screens(self) -> frozenset[int]:
+        """The open batch's covered screens while it runs, else the current cover (the idle warm-up's next run)."""
 
-        selected = self._selected_destination_screen_indices()
-        return not selected or bool(selected - self.covered_image_destination_screens())
+        if self._transition_work_pending:
+            return self._quick_batch_crossfade_screens
+        return self.covered_crossfade_screens()
 
     def has_transition_work_pending(self) -> bool:
         """Return True if image-change work is pending or any transition is running."""

@@ -115,10 +115,14 @@ def test_a_drawn_run_does_not_depend_on_the_wall_time_it_takes(qt_app, no_device
     from tools.visualizer_replay.owner_worker_gate import PARTNER
 
     assert reference["final_mode"] == hurried["final_mode"] == PARTNER[mode]
-    a =[entry["hash"] for entry in reference["pixels"]]
-    b = [entry["hash"] for entry in hurried["pixels"]]
-    assert len(a) == len(b) == reference["inputs"] > 300
-    assert [index for index, (x, y) in enumerate(zip(a, b)) if x != y] == []
+    assert len(reference["pixels"]) == len(hurried["pixels"]) == reference["inputs"] > 300
+    # The partner (Extruded Bubble) does not repeat its own draw byte for byte: from its first frame its pixels are
+    # reported, not judged (``parity.NONREPEATING_MODES``, the operator's acceptance); Spectrum's frames before it are,
+    # and a target failed at the deadline is still caught by ``failures`` above.
+    accepted = parity.accepted_from(reference, hurried)
+    assert accepted is not None and accepted > 300
+    difference = parity.pair_difference(reference, hurried, accepted)
+    assert difference["first"] is None and difference["regions_equal"], difference
     assert reference["digests"] == hurried["digests"]
 
 
@@ -148,7 +152,7 @@ def test_the_non_default_settings_move_every_ranged_control_and_differ_between_v
 
 
 def test_a_native_run_is_compared_with_its_accepted_baseline_run_by_run():
-    # Rule (a) after a build round: the native frames bit-identical to the accepted run's (``--against``).
+    # A native run after a build round: its frames bit-identical to the accepted run's (``--against``).
     import copy
 
     from tools.visualizer_replay import owner_render_parity as parity
@@ -186,6 +190,40 @@ def test_a_native_run_is_compared_with_its_accepted_baseline_run_by_run():
     assert verdict["same"] is False and verdict["runs"]["spectrum"]["native_changed"] == [1]
 
 
+def test_a_nonrepeating_modes_frames_are_reported_and_the_frames_before_them_judged():
+    # The accepted speckle (``NONREPEATING_MODES``): from the first frame either run drew with such a mode, a
+    # difference is sized under "accepted", not counted; every frame before it is judged exactly.
+    import zlib
+
+    import numpy
+
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    accepted_mode = next(iter(parity.NONREPEATING_MODES))
+
+    def run(levels, modes, regions=None):
+        frames = [numpy.full((2, 3, 4), level, dtype=numpy.uint8) for level in levels]
+        regions = regions or [[0, 0, 3, 2]] * len(levels)
+        return {"frames": [(f.shape, zlib.compress(f.tobytes())) for f in frames], "modes": modes,
+                "pixels": [{"region": r, "hash": f"{level}"} for level, r in zip(levels, regions)]}
+
+    modes = ["plain", "plain", accepted_mode, accepted_mode]
+    a = run([0, 1, 2, 3], modes)
+    b = run([0, 1, 9, 3], ["plain", "plain", "plain", accepted_mode])     # the other run bound it a frame later
+    assert parity.accepted_from(a, b) == 2 and parity.accepted_from(run([0], ["plain"])) is None
+    verdict = parity.pair_difference(a, b, parity.accepted_from(a, b))
+    assert verdict["first"] is None and verdict["frames"] == 0 and verdict["regions_equal"]
+    assert verdict["accepted"]["frames"] == 1 and verdict["accepted"]["max_level"] == 7
+    # Controls: a difference before the accepted frames is judged; a moved region there still counts; no acceptance
+    # without the mode.
+    early = run([0, 5, 2, 3], modes)
+    assert parity.pair_difference(a, early, parity.accepted_from(a, early))["first"] == 1
+    moved = run([0, 1, 2, 3], modes, regions=[[0, 0, 3, 2]] * 3 + [[1, 0, 3, 2]])
+    moved["pixels"][3]["hash"] = "moved"
+    assert parity.pair_difference(a, moved, parity.accepted_from(a, moved))["regions_equal"] is False
+    assert parity.pair_difference(a, b)["first"] == 2
+
+
 def test_parity_script_switches_near_the_end_of_a_long_clip_and_at_4_2_s_otherwise():
     # A long recorded take shows the mode for its whole length (Bubble's 60 s rule-(a) clips): the switch comes 1.3 s
     # before the clip's end; the 5.5 s clip's script is exactly the gate's own (switch at 4.2 s).
@@ -209,105 +247,3 @@ def test_parity_script_switches_near_the_end_of_a_long_clip_and_at_4_2_s_otherwi
     assert span > 10.0
     assert switch_s(parity.parity_script(long, "bubble")) > span - 2.0
     assert switch_s(gate.identity_script(long, "bubble")) < 5.0          # the gate's default stays 4.2 s
-
-
-def _drawn(frames: list) -> dict:
-    """A drawn run as ``drawn_run`` keeps it: per input its region and hash, and the compressed pixels."""
-    import hashlib
-    import zlib
-
-    import numpy as np
-
-    return {"pixels": [{"region": list(f.shape[:2]), "hash": hashlib.sha256(f.tobytes()).hexdigest()} for f in frames],
-            "frames": [(f.shape, zlib.compress(np.ascontiguousarray(f).tobytes())) for f in frames]}
-
-
-def test_rule_a_halves_and_failed_frames_keep_every_failing_input():
-    # Checkpoint audit 7 L1: a frame whose regions differ fails the run; it must also fail its half and be listed
-    # among the failed frames, never drop out of both for want of an input.
-    import numpy as np
-
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    base = np.full((12, 16, 4), 90, np.uint8)
-    base[..., 3] = 255
-    off = base.copy()
-    off[5, 5, 1] = 120                                           # a 30-level pixel: fails anywhere
-    small = np.full((10, 16, 4), 90, np.uint8)                   # another region
-    python = _drawn([base, base, base, base, base, base])
-    native = _drawn([base, off, base, base, small, base])
-    judged = parity.rule_a_frames(native, python, {}, "bubble")
-    assert [f["input"] for f in judged] == [1, 4]
-    halves = parity.rule_a_halves(judged, switch_input=6)
-    assert not halves["first"]["pass"] and not halves["second"]["pass"]       # input 1 and input 4
-    failed = parity.failed_frame_records(judged, native, python, {})
-    assert [f["input"] for f in failed] == [1, 4]
-    assert failed[0]["pixels_past_one_level"][0]["level"] == 30
-    assert "regions differ" in failed[1]["reasons"][0] and failed[1]["pixels_past_one_level"] == []
-    # A clean second half passes; a judged frame without an input fails both halves.
-    assert parity.rule_a_halves(judged[:1], switch_input=6)["second"]["pass"]
-    orphan = [{"pass": False, "reasons": ["no input"], "max_level": None}]
-    assert not any(h["pass"] for h in parity.rule_a_halves(orphan, switch_input=6).values())
-
-
-@pytest.mark.qt
-@pytest.mark.skipif(sys.platform != "win32", reason="the hidden production scene needs the Windows QPA GL")
-def test_judging_never_holds_the_owners_frame_loop_past_its_wall_clock_deadline(qt_app, no_device, monkeypatch,
-                                                                                 tmp_path):
-    """The shift control's defect (21 Nov): rule (a) judged each native frame inside the owner's frame loop, and a
-    run whose every frame failed (the one-level shift) spent seconds a frame there. The owner's activation deadline
-    is wall time, so it cancelled the fade-out and the outgoing mode stayed live: the native route published every
-    input and the logical digests left the Python reference's. ``native_parity`` now draws first and judges after,
-    and a replay whose deadline acted raises ``TransitionDeadlineFired``. Here the judge is slow around the switch
-    (what an all-failing frame costs) under a short deadline: the switch must complete as in a quick run. Control:
-    the same slowness inside the owner's frame loop is caught."""
-    from pathlib import Path as _Path
-
-    import time
-
-    import tools.expanded_visualizer_evidence as evidence
-    from rendering import native
-    from rendering.native import loader
-    from tools.visualizer_replay import owner_render_parity as parity
-    from tools.visualizer_replay.owner_worker_gate import PARTNER, TransitionDeadlineFired
-    from widgets.spotify_visualizer import engine_worker_link
-    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
-
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
-    module_dir = _Path(__file__).resolve().parents[1] / "release" / "native_module"
-    if not (module_dir / f"{loader.MODULE_NAME}.pyd").is_file():
-        pytest.skip("the native core is not built in this checkout")
-    core = native.load(module_dir)
-    mode = "spectrum"
-    # The switch must leave the native route (the route unbinding is how a completed switch shows here): a partner the
-    # core does not draw. Spectrum's own partner, Extruded Bubble, became native at N5.6 and kept the route bound.
-    from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
-
-    python_only = sorted(set(PARTNER.values()) - NATIVE_MODE_IDS)
-    if not python_only:
-        pytest.skip("every partner mode is drawn by the native core: no switch leaves the route")
-    monkeypatch.setitem(PARTNER, mode, python_only[0])
-    frames = evidence.shipped_clip(5.5).frames
-    script = parity.parity_script(frames, mode)
-    settings = parity.section_settings(mode, "a")
-    switch = sum(1 for kind, _v in script[:next(i for i, (k, _v) in enumerate(script) if k == "mode")]
-                 if kind == "input")
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 2000)
-
-    def slow(index: int) -> None:
-        if switch <= index < switch + 40:
-            time.sleep(0.15)                       # 40 frames: 6 s, three times the deadline
-
-    judged = parity.LiveJudge.frame
-    monkeypatch.setattr(parity.LiveJudge, "frame", lambda self, i, r, f: (slow(i), judged(self, i, r, f))[1])
-    verdict = parity.native_parity(core, mode, "", settings, frames, tmp_path)
-    assert verdict["digests_identical"], {k: verdict[k] for k in ("native_published", "differing_inputs")}
-    assert 0 < verdict["native_published"] < verdict["inputs"]          # the route unbound at the switch
-    # Control: the same slowness inside the owner's frame loop cancels the fade-out, and the replay says so.
-    engine_worker_link.reset_run_state_for_testing()
-    with parity.single_sample_scene_targets(), parity.card_placement("display"):
-        with pytest.raises(TransitionDeadlineFired, match="cancelled fading_out"):
-            parity.native_drawn_run(mode, script, settings=settings, core=core,
-                                    on_frame=lambda index, record, frame: slow(index))
-    assert PARTNER[mode]

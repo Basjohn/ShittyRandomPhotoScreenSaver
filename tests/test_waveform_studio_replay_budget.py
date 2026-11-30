@@ -18,6 +18,8 @@ from ui.studio.waveform_adapter import WaveformStudioEvaluator
 
 from tests.test_waveform_studio_evaluator import canonical_section
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 AT = 6.0
 
 
@@ -152,13 +154,13 @@ def no_gl_checks():
 def test_the_studio_sets_the_budget_and_requests_frames_until_the_replay_lands(qt_app, no_gl_checks):
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     adapter = create_adapter("waveform_ribbon")
     adapter.recorded_clips = lambda: ()
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(1280, 760), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(1280, 760), present_on_show=False))
         return surfaces[0]
     controller = StudioController(adapter, _Store(), _Presence(), factory)
     try:

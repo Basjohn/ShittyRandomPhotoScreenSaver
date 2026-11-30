@@ -1,10 +1,9 @@
 """N2.5 box 7: the Visualizer's native route (``rendering.quick.visualizer.native_route``, D10 point 4).
 
-On Vulkan the Visualizer item never makes a Python render node; each of its update requests is the route's GUI-thread
-take. These tests hold the item's side of that seam with a recording route (no native module): the backend decides
-whether a route is attached at all, a native mode's update is the route's sync (never Qt's), another mode's activation
-draws through the item's own node again (the mixed window) and retires the route's stream, and the preparation and
-retained-snapshot queries answer for the route. The route's own drawing is proved on the module by
+On either API the Visualizer item never draws itself; each of its update requests is the route's GUI-thread take (NF:
+one renderer). These tests hold the item's side of that seam with a recording route (no native module): a route is
+attached whenever a core hosts the window, every mode's update is the route's sync (never Qt's), and the preparation
+and retained-snapshot queries answer for the route. The route's own drawing is proved on the module by
 ``tools/visualizer_replay/owner_render_parity.py --native`` (its hidden production scene attaches this route).
 """
 from __future__ import annotations
@@ -34,6 +33,16 @@ class _RecordingRoute:
     def retained_snapshot(self, identity):
         return ("retained", identity)
 
+    prepared = False
+    progress = 0
+
+    def renderer_prepared(self, identity):
+        self.calls.append(("prepared", identity))
+        return self.prepared
+
+    def renderer_preparation_progress(self, identity):
+        return self.progress
+
     def close(self):
         self.calls.append(("close", None))
 
@@ -42,18 +51,34 @@ def _identity(mode_id: str):
     return SimpleNamespace(mode_id=mode_id, runtime_generation=1, engine_generation=1, activation_id=1)
 
 
-@pytest.mark.parametrize("backend,wanted", (("vulkan", True), ("opengl", False)))
-def test_the_route_is_the_vulkan_backends_only(backend, wanted):
+@pytest.mark.parametrize("api", ("vulkan", "opengl"))
+def test_the_route_is_attached_on_either_api_and_never_without_a_core(api, monkeypatch):
+    """NF: one renderer. The route draws the Visualizer on both APIs; a process without a native core (the degraded
+    display) gets no route and creates nothing."""
     from rendering.quick import bootstrap
     from rendering.quick.visualizer import native_route
 
-    assert native_route.native_route_wanted(backend) is wanted
-    # The scene asks the bootstrap's owner before importing the route (an OpenGL scene never loads it, N5.6).
-    assert bootstrap.native_visualizer_route_wanted(backend) is wanted
+    made: list = []
+
+    class _Route:
+        def __init__(self, core, host):
+            made.append(core)
+
+        def prepare(self):
+            pass
+
+    window = object()
+    host = SimpleNamespace(window=lambda: window)
+    monkeypatch.setattr(native_route, "NativeVisualizerRoute", _Route)
+    monkeypatch.setattr(bootstrap._owner, "backend", bootstrap.QuickBackend(api, api))
     attached: list = []
     item = SimpleNamespace(attach_native_route=attached.append)
-    if not wanted:
-        assert native_route.attach_native_route(item, object(), backend) is None and attached == []
+    monkeypatch.setattr(bootstrap._owner, "core", None)
+    assert native_route.attach_native_route(item, host) is None and attached == [] and made == []
+    core = object()
+    monkeypatch.setattr(bootstrap._owner, "core", core)
+    assert native_route.attach_native_route(item, host) is not None
+    assert made == [core] and len(attached) == 1
 
 
 def test_a_window_the_core_did_not_host_gets_no_route(monkeypatch):
@@ -89,9 +114,9 @@ def test_a_window_the_core_did_not_host_gets_no_route(monkeypatch):
     attached: list = []
     item = SimpleNamespace(attach_native_route=attached.append)
     try:
-        assert native_route.attach_native_route(item, _Host(refused), "vulkan") is None
+        assert native_route.attach_native_route(item, _Host(refused)) is None
         assert made == [] and attached == []
-        assert native_route.attach_native_route(item, _Host(hosted), "vulkan") is not None   # control
+        assert native_route.attach_native_route(item, _Host(hosted)) is not None   # control
         assert len(made) == 1 and len(attached) == 1
     finally:
         bootstrap._owner.unhosted_windows.discard(refused)
@@ -151,36 +176,50 @@ def test_vulkan_offers_exactly_the_modes_the_route_draws(monkeypatch):
 
 
 @pytest.mark.qt
-def test_a_native_modes_update_is_the_routes_take_and_another_mode_draws_through_the_item(qt_app, monkeypatch):
+def test_every_update_is_the_routes_take_and_the_item_never_draws(qt_app, monkeypatch):
     from PySide6.QtQuick import QQuickItem
 
+    from core.settings import visualizer_mode_registry as modes
     from rendering.quick.visualizer.item import VisualizerRenderItem
 
     qt_updates: list = []
     monkeypatch.setattr(QQuickItem, "update", lambda self: qt_updates.append(self))
     item = VisualizerRenderItem()
-    route = _RecordingRoute()
-    item.attach_native_route(route)
     has_contents = lambda: bool(item.flags() & QQuickItem.Flag.ItemHasContents)   # noqa: E731
     assert not has_contents()
+    item.update()                                                           # no route (degraded): nothing at all
+    assert qt_updates == []
+    route = _RecordingRoute()
+    item.attach_native_route(route)
+    assert not has_contents()
 
+    for descriptor in modes.iter_all_visualizer_mode_descriptors():         # every registered mode, one renderer
+        identity = _identity(descriptor.mode_id)
+        item._identity = identity
+        route.calls.clear()
+        item.update()
+        assert route.calls == [("sync", identity)] and qt_updates == []    # the route's take, never a Qt sync
+        assert not has_contents()                                           # never a Python render node
     spectrum = _identity("spectrum")
     item._identity = spectrum
+    route.calls.clear()
     item.update()
     assert route.calls == [("sync", spectrum)] and qt_updates == []         # the route's take, never a Qt sync
-    assert item.updatePaintNode(None, None) is None                         # never a Python render node
+    assert not has_contents()                                               # never a Python render node
+    # Step 6: the bound activation's prepared reveal is the route's drawn edge, asked for that identity; another
+    # activation (one the route has not bound, a prewarm) reports prepared as before.
+    route.progress = 7
+    assert item.renderer_prepared("spectrum", 1) is False and route.calls[-1] == ("prepared", spectrum)
+    assert item.renderer_preparation_progress("spectrum", 1) == 7
+    route.prepared = True
     assert item.renderer_prepared("spectrum", 1) is True
+    assert item.renderer_prepared("spectrum", 2) is True and item.renderer_preparation_progress("spectrum", 2) == 0
+    del route.calls[1:]
     item._presentation = object()
     assert item.retained_snapshot(spectrum) == ("retained", spectrum)
     item._drop_retained = True
     item.update()
     assert route.calls[-2:] == [("drop", None), ("sync", spectrum)] and not item._drop_retained
-
-    # The mixed window: another mode's activation draws through the item's own node; the native stream retires.
-    route.calls.clear()
-    item._identity = _identity(_not_drawn_natively(monkeypatch))
-    item.update()
-    assert route.calls == [("unbind", None)] and qt_updates == [item] and has_contents()
 
     item.close_native_route()
     assert route.calls[-1] == ("close", None)
@@ -622,20 +661,19 @@ def test_the_routes_teardown_branches_never_raise_and_a_missing_window_logs_at_d
     assert native and all(record.levelno == logging.DEBUG for record in native)
 
 
-def test_the_parity_tools_route_takes_the_routes_own_card_call(route_world):
-    # rule (a)'s route (owner_render_parity) overrides card(); the route calls it with the window's metrics. When the
-    # two disagreed, every parity run's native item failed closed and drew nothing (found 14 Nov, N2.9 round 2).
+def test_the_parity_tools_route_draws_as_the_products_route(route_world):
+    # The owner replay's route (owner_render_parity) is the product's with its setup refusals kept: it draws a card as
+    # the product's does (an override of card() that disagreed with the route's call once failed every parity run's
+    # native item closed, found 14 Nov, N2.9 round 2).
     from tools.visualizer_replay.owner_render_parity import _ParityRoute
 
     probe, core = route_world.make()
-    mirror = SimpleNamespace(python_mappings=[((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0)], mapping_compared=0,
-                             mapping_identical=0)
-    route = _ParityRoute.make(core, probe._content_host, mirror)
+    route = _ParityRoute.make(core, probe._content_host, None)
     try:
         bridge = _Bridge()
         bridge.snapshots = [_snapshot(route_world.presentation, 1)]
         assert _sync(route, bridge, _identity("spectrum"), route_world.presentation) is True and not route.failed
-        assert mirror.mapping_compared == 1
+        assert route.published == 1
     finally:
         route.close()
 
@@ -647,9 +685,8 @@ def test_the_parity_tools_route_names_a_latched_setup_failure_at_once(route_worl
     from tools.visualizer_replay.owner_render_parity import _ParityRoute, refused_setup
 
     probe, _core = route_world.make()
-    mirror = SimpleNamespace(python_mappings=None, mapping_compared=0, mapping_identical=0)
-    refusing = _ParityRoute.make(_Core(fail_bind=1), probe._content_host, mirror)
-    healthy = _ParityRoute.make(_Core(), probe._content_host, mirror)
+    refusing = _ParityRoute.make(_Core(fail_bind=1), probe._content_host, None)
+    healthy = _ParityRoute.make(_Core(), probe._content_host, None)
     try:
         bridge = _Bridge()
         bridge.snapshots = [_snapshot(route_world.presentation, 1)]
@@ -888,6 +925,40 @@ def test_a_lasting_run_of_refused_frames_fades_the_card_out(route_world):
     assert _places(core)[-1][2] == {"visible": True, "fade_ms": FAILURE_FADE_MS}
 
 
+def test_the_prepared_reveal_waits_for_the_cores_drawn_frame_of_the_bound_stream(route_world):
+    # Step 6 (the 3D swap fade): the owner holds a prepared reveal's fade at zero until the renderer is prepared, so on
+    # the native route that is the core's drawn edge (ABI 53): a frame of the stream this activation bound, drawn with
+    # every pipeline of its build made. Before it the warm units it ran are the reveal's progress (its bound's liveness).
+    from rendering.native.composite import ContentStatus
+
+    route, core = route_world.make()
+    bridge = _Bridge()
+    identity = _identity("spectrum")
+    other = SimpleNamespace(mode_id="spectrum", runtime_generation=1, engine_generation=1, activation_id=2)
+    presentation = route_world.presentation
+    assert route.renderer_prepared(identity) is False and route.renderer_preparation_progress(identity) == 0
+    bridge.snapshots = [_snapshot(presentation, 1)]
+    assert _sync(route, bridge, identity, presentation) is True
+    composite = core.made[0].composite
+
+    def status(**values):
+        composite.status = ContentStatus(**{"draws": 0, "failures": 0, "refused_run": 0, "failing": False, **values})
+
+    status(binds=2, drawn_bind=0, warm_done=3, warm_pending=9)        # bound, its build still warming: held
+    assert route.renderer_prepared(identity) is False and route.renderer_preparation_progress(identity) == 3
+    status(draws=40, binds=2, drawn_bind=1, warm_done=12)             # the content's earlier stream was drawn: held
+    assert route.renderer_prepared(identity) is False
+    status(draws=41, binds=2, drawn_bind=2, warm_done=12)             # this stream's frame drawn: the fade starts
+    assert route.renderer_prepared(identity) is True
+    # Another activation is never prepared by this one's frame, and reports no progress.
+    assert route.renderer_prepared(other) is False and route.renderer_preparation_progress(other) == 0
+    # A failing content reveals at once: the route fades its card out itself (M4), never a held reveal.
+    status(failures=1, failing=True, binds=2, drawn_bind=1)
+    assert route.renderer_prepared(identity) is True
+    route.unbind()
+    assert route.renderer_prepared(identity) is False
+
+
 def test_an_unbind_hides_the_card_even_when_the_native_unbind_raises(route_world):
     # L3: the hide is its own step, before the stream retires; a raising native unbind still leaves the card hidden,
     # never shown with its last frame. At once, as the Python item stops drawing the activation at this edge (the
@@ -930,21 +1001,6 @@ def test_the_item_hands_the_route_its_update(qt_app):
     item = VisualizerRenderItem()
     item.attach_native_route(route)
     assert handed == [item.update]
-
-
-@pytest.mark.qt
-def test_control_an_item_without_a_route_takes_qts_sync(qt_app, monkeypatch):
-    # Negative control: the same update with no route attached is Qt's own request (the Python node's sync).
-    from PySide6.QtQuick import QQuickItem
-
-    from rendering.quick.visualizer.item import VisualizerRenderItem
-
-    qt_updates: list = []
-    monkeypatch.setattr(QQuickItem, "update", lambda self: qt_updates.append(self))
-    item = VisualizerRenderItem()
-    item._identity = _identity("spectrum")
-    item.update()
-    assert qt_updates == [item] and bool(item.flags() & QQuickItem.Flag.ItemHasContents)
 
 
 # ----------------------------------------------- a cleared source releases the held history (Sphere audit F2)

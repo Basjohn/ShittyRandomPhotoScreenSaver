@@ -7,23 +7,22 @@ are EB's, the methods apply to any mode. Reactivity has its own guide
 
 ## 1. Render the real thing, offscreen
 
-Never judge a look from code, a lab, or a single mental model. Render production through the production host on
-real recorded music, with no window and no settings writes:
+Never judge a look from code, a lab, or a single mental model. Render production through the native core on real
+recorded music, with no window and no settings writes:
 
 ```
-.venv/Scripts/python tools/extruded_bubble_capture.py --output <dir> --clip logs/visualizer_recordings/<clip>.jsonl \
-    --preset 4 --size 1672x941 --start 30 --duration 1 --fps 1 [--set extruded_bubble_<key>=<json> ...]
+.venv/Scripts/python tools/waveform_studio_capture.py --mode extruded_bubble --output <dir> --clip <clip> \
+    --source-time 30 --preset 4 --size 1672x941 [--set extruded_bubble_<key>=<json> ...]
 ```
 
-- `--preset N` renders a preset file as shipped; `--set` overrides any key for a trial without touching the file.
+- `--preset N` renders a preset copy in memory; `--set` overrides any key for a trial without touching the file.
   Iterate on `--set` and write the preset only when the render is right.
-- `--size 1672x941` matches the mocks, so crops line up. One frame at a loud moment (`--start 30` on ragdoll) is
-  enough for composition and colour; use `--fps 24 --duration 10` for motion, encoded as WebP (quality 96 for
-  sharing; frames are PNG in the output directory).
-- `capture.json` records every frame's simulation scalars (count, rays, speed, emission...) and its GPU time.
-- **GPU time:** the first frame of a run includes shader compiles and warm-up (hundreds of ms). Measure steady
-  cost with `--duration 3 --fps 4`, twice, and read the median; compare against a control on the same machine
-  state (absolute ms swing with clocks).
+- `--size 1672x941` matches the mocks, so crops line up. One frame at a loud moment (`--source-time 30` on ragdoll)
+  is enough for composition and colour; judge motion on the live saver with recorded music
+  (`tools/visualizer_live_check.py`).
+- **GPU time:** measure it on the native core (`tools/overhead_baseline.py`, or the live check's GPU figures), never
+  from a single capture; the first frames of a run include shader compiles and warm-up. Compare against a control on
+  the same machine state (absolute ms swing with clocks).
 - Mode capture probes stay offscreen. Native Settings/interaction verification is a separate bounded window exercise;
   follow [Qt/QML observability](Qt_QML_Observability.md). Future mode labs share the context/target and lifecycle contract
   in [Visualizer Labs](Visualizer_Labs.md), rather than creating diagnostic fullscreen windows.

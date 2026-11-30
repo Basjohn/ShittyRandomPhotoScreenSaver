@@ -25,6 +25,8 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import get_preset_key
 from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY, preset_identity
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 _PREFIX = "widgets.spotify_visualizer"
 
 
@@ -226,7 +228,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
     from ui.settings_dialog import SettingsDialog
     from ui.studio.controller import StudioController
     from ui.studio.settings_link import open_mode_studio
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
 
     mode = "spectrum"
     tree = _Tree(tmp_path, monkeypatch, mode)
@@ -269,7 +271,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(960, 600), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(960, 600), present_on_show=False))
             return surfaces[-1]
         controller = open_mode_studio(tab, mode, adapter=LightAdapter(), surface_factory=factory)
         surfaces[0].pump(2)

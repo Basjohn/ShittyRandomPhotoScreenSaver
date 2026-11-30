@@ -27,6 +27,8 @@ from ui.studio.spectrum_adapter import (
 )
 from ui.studio.spectrum_recorded_inputs import extract, frame_digest, to_inputs
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 MODE = "spectrum"
 PREFIX = MODE + "_"
 ROOT = Path(__file__).resolve().parents[1]
@@ -539,10 +541,10 @@ class LightAdapter(InlineAdapter):
 
 
 def _surfaces(store, size=(1280, 760)):
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
 
     def factory(controller):
-        surface = OffscreenStudioSurface(controller, size=size, present_on_show=False)
+        surface = HiddenStudioSurface(controller, size=size, present_on_show=False)
         store.append(surface)
         return surface
     return factory

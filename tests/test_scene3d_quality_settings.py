@@ -22,7 +22,6 @@ from core.settings.scene3d_quality import (
 )
 from core.settings.settings_manager import SettingsManager
 from rendering.gl_programs.scene3d import SCENE3D_DETAIL_NAMES
-from tests._visualizer_frozen_settings import frozen_visualizer_settings
 
 DISCRETE = ("NVIDIA Corporation", "NVIDIA GeForce RTX 4090/PCIe/SSE2")
 
@@ -201,61 +200,6 @@ def test_an_activation_carries_each_modes_tier_from_the_3d_settings(tmp_path):
                                runtime_controller=SimpleNamespace(mode_id=mode))
         apply_presentation_vis_mode_kwargs(host, kwargs[mode])
         assert parameters(host)["scene3d_detail"] == kwargs[mode]["scene3d_detail"]
-
-
-@pytest.fixture
-def render_rig(qt_app):
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tests.test_qtquick_extruded_spectrum import _Target
-
-    target = _Target()
-    host = QuickVisualizerRenderHost()
-    yield target, host
-    host.release_resources()
-    target.close()
-
-
-def _snapshot(mode, **parameters):
-    import dataclasses
-
-    from tests.test_qtquick_extruded_spectrum import H, W
-    from tools.onboarding_preview_foundry import _build_spectrum_preview_snapshot
-
-    snapshot = _build_spectrum_preview_snapshot(width=W, height=H, mode=mode, settings=frozen_visualizer_settings(mode))
-    state = snapshot.logical.mode_state
-    state = dataclasses.replace(state, parameters={**dict(state.parameters), **parameters})
-    return dataclasses.replace(snapshot, logical=dataclasses.replace(snapshot.logical, mode_state=state))
-
-
-@pytest.mark.qt
-@pytest.mark.parametrize("tier", SCENE3D_DETAIL_NAMES)
-def test_a_3d_visualizer_draws_with_its_tiers_levers(render_rig, tier):
-    from rendering.gl_programs.scene3d import scene3d_detail
-    from rendering.quick.visualizer.implementations.shockwave_grid import shockwave_quality
-
-    from tests.test_qtquick_extruded_spectrum import _wallpaper
-
-    target, host = render_rig
-    detail = scene3d_detail(tier)
-    wallpaper = _wallpaper("tier", (200, 120, 40))
-    for smooth in (False, True):
-        target.render(host, _snapshot("extruded_spectrum", scene3d_detail=tier, extruded_spectrum_smooth_edges=smooth,
-                                      extruded_spectrum_face_mirror=0.6, backdrop=wallpaper))
-        extruded = host._implementations["extruded_spectrum"]
-        expected = max(1, detail.overlay_samples * (2 if smooth else 1))
-        assert extruded._target.allocation[2] == expected, (tier, smooth)
-        assert extruded._backdrop.has_resources == detail.reflections   # Mirror Faces off at KAK
-    snapshot = _snapshot("shockwave_grid", scene3d_detail=tier, shockwave_grid_glow=0.8)
-    target.render(host, snapshot)
-    shockwave = host._implementations["shockwave_grid"]
-    assert shockwave._target.allocation[2] == max(1, detail.overlay_samples)
-    assert bool(shockwave._target._names["emission"]) == detail.post_effects        # glow only with post effects
-    # Neon tessellation includes its style/density lever on the one basin mesh.
-    _, _, (columns, rows) = shockwave_quality(snapshot.logical.mode_state.parameters)
-    # The mesh is keyed by tessellation and the authored grid's reach past the basin.
-    from rendering.quick.visualizer.implementations.shockwave_grid import _mesh_key
-    assert shockwave._mesh_cells[0] == (columns, rows)
-    assert shockwave._resources.has_mesh(_mesh_key(shockwave._mesh_cells))
 
 
 @pytest.mark.qt

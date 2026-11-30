@@ -1,15 +1,16 @@
-"""Capture current Neon Lake art through the production GL host, without settings writes.
+"""Capture current Neon Lake art through the screensaver's native route, without settings writes.
 
     .venv/Scripts/python tools/neon_lake_capture.py --output logs/neon_before --suite
     .venv/Scripts/python tools/neon_lake_capture.py --output logs/neon_dpr --size 650x375 --dpr 2
     .venv/Scripts/python tools/neon_lake_capture.py --output logs/neon_song --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --size 650x375 --duration 8 --gif
     .venv/Scripts/python tools/neon_lake_capture.py --output logs/neon_resize --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --window 2560x1440 --resize 2100x1200,1300x750,650x375 --duration 8 --gif
 
-PNG pixels are actual GPU output, not a golden test. The JSON records the current mutable
-Preset 1, canonical resolved settings, physical viewport, logical item and scene allocation.
-Single stills use deterministic foundry analyser output. ``--clip`` uses the original
-recorded feature frames through replay_clip; the GIF is silent. Offscreen output does
-not establish physical-window resize timing or listening acceptance.
+PNG pixels are actual GPU output (the native core's, read back from the process's hidden host;
+never a shown window), not a golden test. The JSON records the current mutable Preset 1,
+canonical resolved settings, physical viewport and logical item. Single stills use
+deterministic foundry analyser output. ``--clip`` uses the original recorded feature frames
+through replay_clip, drawn by one route kept across the frames; the GIF is silent. Offscreen
+output does not establish physical-window resize timing or listening acceptance.
 """
 from __future__ import annotations
 
@@ -19,39 +20,34 @@ import math
 from pathlib import Path
 import subprocess
 import sys
-from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-# Match the production GL policy before importing any GL module.
-from rendering.gl_error_policy import disable_per_call_gl_error_checking
 from tools import artifact_paths  # noqa: E402
 from tools import evidence_media  # noqa: E402
 
+#: The frame around the card (the capture's background).
+BACKGROUND = (26, 31, 41)
 
-def _draw(host, target, snapshot, width, height, window):
-    """Draw onto an existing capture/context; callers may retain the production host."""
-    from OpenGL import GL as gl
-    import numpy as np
-    from rendering.gl_error_policy import raise_pending_gl_error
+
+def open_capture(window, dpr):
+    """The native capture a run keeps (its route holds the mode's program and state across frames)."""
+    from tools import _native_snapshot_capture as native
+
+    return native.open_capture(round(window[0] * dpr), round(window[1] * dpr), background=BACKGROUND)
+
+
+def _draw(capture, snapshot, width, height, window, dpr=1.0):
+    """``snapshot``'s card (``width`` x ``height`` logical) centred in a ``window`` drawn by the kept ``capture``:
+    top-down RGBA rows of the window's physical pixels."""
+    from tools import _native_snapshot_capture as native
+
     window_width, window_height = window
     offset_x, offset_y = (window_width - width) / 2, (window_height - height) / 2
-    matrix = (2 / window_width, 0, 0, 0, 0, -2 / window_height, 0, 0, 0, 0, 1, 0,
-              -1 + 2 * offset_x / window_width, 1 - 2 * offset_y / window_height, 0, 1)
-    gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, target.fbo)
-    gl.glViewport(0, 0, target.width, target.height)
-    gl.glDisable(gl.GL_SCISSOR_TEST)
-    gl.glDepthMask(gl.GL_TRUE)
-    gl.glClearColor(.1, .12, .16, 1.)
-    gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
-    host.render(snapshot=snapshot, viewport=(0, 0, target.width, target.height),
-                logical_size=(float(width), float(height)), matrix_values=matrix)
-    raise_pending_gl_error(gl, "Neon Lake capture")
-    gl.glFinish()
-    pixels = gl.glReadPixels(0, 0, target.width, target.height, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-    return (np.frombuffer(bytes(pixels), dtype=np.uint8).reshape(target.height, target.width, 4)[::-1].copy(),
-            matrix)
+    size = (round(window_width * dpr), round(window_height * dpr))
+    return native.draw(capture, snapshot, size, mode="shockwave_grid",
+                       item_rect=(offset_x, offset_y, float(width), float(height)), dpr=dpr)
 
 
 def capture(output: Path, *, width=1300, height=750, dpr=1.0, overrides=None, window=None, preset=1,
@@ -59,10 +55,7 @@ def capture(output: Path, *, width=1300, height=750, dpr=1.0, overrides=None, wi
     from PySide6.QtGui import QImage
 
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from rendering.quick.scene3d.frame import item_pixel_rect
     from tools.onboarding_preview_foundry import _build_spectrum_preview_snapshot
-    from tools.labs.render_target import OffscreenRenderTarget
 
     activation = resolve_visualizer_activation_payload(
         {"mode": "shockwave_grid", "preset_shockwave_grid": preset - 1}, mode="shockwave_grid")
@@ -76,32 +69,26 @@ def capture(output: Path, *, width=1300, height=750, dpr=1.0, overrides=None, wi
             logical.mode_state, events=tuple(tuple(float(v) for v in event) for event in events))))
     window_width, window_height = window or (width, height)
     pixel_width, pixel_height = round(window_width * dpr), round(window_height * dpr)
-    target = OffscreenRenderTarget(pixel_width, pixel_height)
-    host = QuickVisualizerRenderHost()
+    native = open_capture((window_width, window_height), dpr)
     try:
         offset_x, offset_y = (window_width - width) / 2, (window_height - height) / 2
-        rgba, matrix = _draw(host, target, snapshot, width, height, (window_width, window_height))
+        rgba = _draw(native, snapshot, width, height, (window_width, window_height), dpr)
         output.parent.mkdir(parents=True, exist_ok=True)
         image = QImage(rgba.data, pixel_width, pixel_height, 4 * pixel_width, QImage.Format.Format_RGBA8888)
         if not image.save(str(output.with_suffix(".png"))):
             raise OSError(f"could not save {output}")
-        renderer = host._implementations["shockwave_grid"]
         render_parameters = dict(snapshot.logical.mode_state.parameters)
-        item_rect = item_pixel_rect(SimpleNamespace(viewport=(0, 0, pixel_width, pixel_height),
-                                                   logical_size=(width, height), matrix_values=matrix))
         metadata = {
             "commit": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                      capture_output=True, text=True, check=True).stdout.strip(),
-            "renderer": target.driver,
+            "renderer": "native route (hidden host)",
             "preset_name": activation.preset_name, "preset_path": activation.preset_path,
             "logical_size": [width, height], "requested_dpr": dpr,
             "effective_dpr": [pixel_width / window_width, pixel_height / window_height],
             "physical_viewport": [0, 0, pixel_width, pixel_height],
             "physical_card_rect": [round(offset_x * dpr), round(offset_y * dpr),
                                    round(width * dpr), round(height * dpr)],
-            "projected_item_pixel_rect_gl": item_rect,
-            "logical_window": [window_width, window_height], "matrix": matrix,
-            "scene_allocation_width_height_samples": renderer._target.allocation,
+            "logical_window": [window_width, window_height],
             "overrides": overrides or {}, "resolved_settings": settings,
             "effective_pose": {key: render_parameters[key] for key in (
                 "shockwave_grid_tilt", "shockwave_grid_turn", "shockwave_grid_scene_scale",
@@ -114,22 +101,19 @@ def capture(output: Path, *, width=1300, height=750, dpr=1.0, overrides=None, wi
         print(f"captured {output.with_suffix('.png')} ({pixel_width}x{pixel_height}, DPR {dpr})", flush=True)
         return metadata
     finally:
-        host.release_resources()
-        target.close()
+        native.close()
 
 
 def capture_motion(output: Path, clip_path: Path, *, width, height, dpr, window, overrides,
                    start=0., duration=8., fps=12., resize=(), gif=False, resize_smooth=False,
                    rgb_roi=None, all_frames=False, preset=1):
-    """Replay native recorded features, retaining one real GL context and mode host."""
+    """Replay native recorded features, retaining one native route (its program and state) across the frames."""
     from bisect import bisect_left
     from dataclasses import replace
     from PIL import Image, ImageDraw
     import numpy as np
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from widgets.spotify_visualizer.feature_frame import FeatureClip, FeatureFrame
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tools.labs.render_target import OffscreenRenderTarget
     from tools.onboarding_preview_foundry import _build_spectrum_preview_snapshot
     from tools.visualizer_replay.driver import replay_clip
 
@@ -155,18 +139,13 @@ def capture_motion(output: Path, clip_path: Path, *, width, height, dpr, window,
     activation = resolve_visualizer_activation_payload(
         {"mode": "shockwave_grid", "preset_shockwave_grid": preset - 1}, mode="shockwave_grid")
     settings = {**activation.resolved_config, **overrides}
-    target = OffscreenRenderTarget(round(window[0]*dpr), round(window[1]*dpr))
-    host = QuickVisualizerRenderHost()
+    physical = (round(window[0]*dpr), round(window[1]*dpr))
+    native = open_capture(window, dpr)
     output.mkdir(parents=True, exist_ok=True)
     try:
         result = replay_clip(clip, "shockwave_grid", settings=settings, snapshots_at=wanted)
         presentations = {size: _build_spectrum_preview_snapshot(
             width=size[0], height=size[1], mode="shockwave_grid", settings=settings).presentation for size in sizes}
-        first = result["snapshots"][wanted[0]]
-        # Establish maximum scene allocation before measuring reuse while resizing.
-        for size in sorted(set(sizes), key=lambda size: size[0]*size[1], reverse=True):
-            _draw(host, target, replace(first, presentation=presentations[size]), *size, window)
-        renderer = host._implementations["shockwave_grid"]
         records, animation, contacts = [], [], []
         for ordinal, index in enumerate(wanted):
             elapsed = times[index]-start
@@ -181,7 +160,7 @@ def capture_motion(output: Path, clip_path: Path, *, width, height, dpr, window,
             else:
                 size = sizes[int(elapsed) % len(sizes)]
             snapshot = replace(result["snapshots"][index], presentation=presentations[size])
-            rgba, _matrix = _draw(host, target, snapshot, *size, window)
+            rgba = _draw(native, snapshot, *size, window, dpr)
             image = Image.fromarray(rgba, "RGBA").convert("RGB")
             sampled_still = ordinal % max(1, round(fps)) == 0 or ordinal == len(wanted)-1
             if all_frames or sampled_still:
@@ -200,16 +179,10 @@ def capture_motion(output: Path, clip_path: Path, *, width, height, dpr, window,
             records.append({"source_index": index, "source_time_s": times[index], "logical_size": size,
                             "events": list(state.events), "terrain_bands": list(state.terrain_bands), "terrain_phase": state.terrain_phase,
                             "animation_time": state.animation_time,
-                            "bars_mean": sum(snapshot.logical.common.bars)/max(1, len(snapshot.logical.common.bars)),
-                            "scene_allocation": renderer._target.allocation,
-                            "scene_handles": dict(renderer._target._names),
-                            "terrain_uploads": renderer._heightfield.uploads,
-                            "terrain_texture": renderer._heightfield.texture_id,
-                            "point_mesh": renderer._points_data,
-                            "terrain_mesh": renderer._mesh_data})
+                            "bars_mean": sum(snapshot.logical.common.bars)/max(1, len(snapshot.logical.common.bars))})
             if rgb_roi:
                 left, top, right, bottom = [round(value*extent) for value,extent in
-                                           zip(rgb_roi,(target.width,target.height,target.width,target.height))]
+                                           zip(rgb_roi,(physical[0],physical[1],physical[0],physical[1]))]
                 region = rgba[top:bottom,left:right,:3]
                 if not region.size:
                     raise ValueError("RGB ROI has no physical pixels")
@@ -230,22 +203,17 @@ def capture_motion(output: Path, clip_path: Path, *, width, height, dpr, window,
                     "commit": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                              capture_output=True, text=True, check=True).stdout.strip(),
                     "source_schema": sorted({frame.schema_version for frame in clip.frames}),
-                    "start_s": start, "stop_s": stop, "fps": fps, "renderer": target.driver,
+                    "start_s": start, "stop_s": stop, "fps": fps, "renderer": "native route (hidden host)",
                     "resize_smooth": resize_smooth,
                     "rgb_roi_normalized": rgb_roi, "saved_all_rgb_frames": all_frames,
-                    "physical_viewport": [target.width, target.height], "requested_dpr": dpr,
+                    "physical_viewport": list(physical), "requested_dpr": dpr,
                     "preset_path": activation.preset_path, "resolved_settings": settings, "frames": records,
-                    "same_scene_handles": all(row["scene_handles"] == records[0]["scene_handles"] for row in records),
-                    "same_meshes": all((row["point_mesh"], row["terrain_mesh"]) ==
-                                       (records[0]["point_mesh"], records[0]["terrain_mesh"]) for row in records),
-                    "same_terrain_uploads": all(row["terrain_uploads"] == records[0]["terrain_uploads"] for row in records),
-                    "scope": "native recorded-feature replay; silent GIF, sampled frames, offscreen host; no physical resize timing"}
+                    "scope": "native recorded-feature replay; silent GIF, sampled frames, hidden host; no physical resize timing"}
         (output / "motion.json").write_text(json.dumps(document, indent=2)+"\n", encoding="utf-8")
         print(f"saved {output / 'contact.png'} and motion metadata" + (" + GIF" if gif else ""), flush=True)
         return document
     finally:
-        host.release_resources()
-        target.close()
+        native.close()
 
 
 def main():
@@ -287,8 +255,6 @@ def main():
         if not separator:
             parser.error("--set requires KEY=JSON")
         overrides[key] = json.loads(value)
-    if not disable_per_call_gl_error_checking():
-        raise RuntimeError("OpenGL.GL imported before production error policy")
     if args.clip:
         if not all(math.isfinite(value) for value in (args.start, args.duration, args.fps)) or args.start < 0 or min(args.duration, args.fps) <= 0:
             parser.error("motion start must be nonnegative; duration and fps finite and positive")

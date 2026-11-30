@@ -6,7 +6,7 @@ Every check runs the real Studio controller, bridge and mode adapter (schema, ad
 background analysis worker and the scene renderer are stood in for, since no check here looks at the scene. Inputs
 are the code-owned canonical defaults, expectations are derived from the session's own values and the schema's
 ``ShapeSpec``: no preset value, default value or wording is pinned. The pointer checks send real mouse events to the
-real shell on the hidden ``OffscreenStudioSurface``; nothing shows a window. Each behaviour has a negative control.
+real shell on the hidden ``HiddenStudioSurface``; nothing shows a window. Each behaviour has a negative control.
 """
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ import pytest
 from ui.studio.registry import create_adapter, studio_modes
 from ui.studio.schema import SHAPE, SHAPE_BANDS
 from ui.studio.session import read_path
+
+pytestmark = pytest.mark.usefixtures("native_core")
 
 FAMILY = ("spectrum", "extruded_spectrum", "shockwave_grid")
 
@@ -111,7 +113,7 @@ class _NeverLands:
 def studio(qt_app):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.studio.theme import studio_theme
     disable_per_call_gl_error_checking()
     opened = []
@@ -130,7 +132,7 @@ def studio(qt_app):
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=size, present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=size, present_on_show=False))
             return surfaces[0]
         store = Store(mode, adapter.schema())
         controller = StudioController(adapter, store, _Presence(), factory, theme_provider=studio_theme)
@@ -916,7 +918,7 @@ def settings_studio(qt_app, tmp_path, monkeypatch):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.settings_link import open_mode_studio
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.tabs.visualizers_tab import VisualizersTab
     disable_per_call_gl_error_checking()
     manager = SettingsManager(organization="SRPSSFocusedTests", application="StudioShapeInstrument",
@@ -953,7 +955,7 @@ def settings_studio(qt_app, tmp_path, monkeypatch):
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(1280, 760), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(1280, 760), present_on_show=False))
             return surfaces[-1]
         controller = open_mode_studio(tab, mode, adapter=adapter, surface_factory=factory)
         surfaces[0].pump(3)

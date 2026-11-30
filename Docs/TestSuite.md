@@ -93,14 +93,9 @@ so a finite MRT value alone cannot conceal a white-clipped Moon after bloom.
 round-trip and real-GL bounded halo response, zero-reactivity stability and phase-limited marks.
 Its production exterior-annulus check requires source emission in all four quadrants
 at New, thin crescents, quarters and Full, separately from illuminated-only rim marks.
-`tests/test_neon_fidelity_controls.py` checks Depth Scale (near marks grow, far keep size), Shore Glow (stays
-on the shoreline, colour by alpha), Sun / Moon Path (water only, none without a body) and the wet fringe
-shining as water, through the production renderer.
 `tests/test_neon_water_layers.py` also proves the water's mirror shows only land, never the water's own rest level
 from a swell trough (all-water basin under heavy waves at a low view; negative control: counting water as land
 changes about 6% of pixels).
-`tests/test_neon_ridge_shape.py` keeps skyline ridges thin bands over near dunes (bloom off, every column's crest
-band at most 16 px; negative control: the rejected 2.35x near-ridge lift fails at 42 px).
 `tests/test_neon_visible_stars_and_horizon.py` also proves a lit beat star keeps its world direction when the
 camera later turns or tilts (negative control: choosing again from the new view lands it on different sky).
 `tests/test_neon_lake_camera_limits.py` pushes the loosened Neon camera (27 extreme turn/tilt/scale poses, four
@@ -733,8 +728,7 @@ fail by more than 50%; it also pins the canonical-extent renderer projection to 
 `test_bubble_viewport_reflow.py` and `test_visualizer_viewport_scaling_contracts.py` pin the per-bubble laws
 (impulse, swirl, trail, collision, overlap, entry depth, margins) in canonical-unit pixels at 1e-9, area-only
 population and the capacity zoom. Measure on recorded music with
-`python -m tools.visualizer_replay.bubble_shape_invariance --report <path>` and review frames with
-`python -m tools.visualizer_replay.bubble_shape_strip --out-dir <dir>` (offscreen, no window).
+`python -m tools.visualizer_replay.bubble_shape_invariance --report <path>`.
 
 Bubble's own generator (native core P2b slice 5.6): `test_bubble_own_generator.py` — the simulation never draws from
 the process RNG (its state is unchanged across a spawning, drifting run), its own seed alone decides the frames
@@ -769,28 +763,21 @@ User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runti
   feeds the analysis spectrum and asks for no music when the land cannot move. `tests/test_neon_lake_reaction.py` GL
   probe: the reaction reshapes dry land both up and down while water, its membership and the shoreline stay exact, and
   dry land stays within the floor share and the bounded lift.
-- `tests/test_scene3d_sky.py`, `tests/test_neon_sky_effects.py` — the shared sky library's noise and octave sums equal
+- `tests/test_scene3d_sky.py` — the shared sky library's noise and octave sums equal
   their CPU mirrors on the GPU (negative cells included, a drifted mirror caught); clouds follow coverage and opacity,
   stay premultiplied and off the ground, drift moves them and the light side shades them; the nebula comes in regions
   with empty sky between them (nothing outside its region), shows both rim and core colours, is linear in intensity,
-  changes with scale and filaments, gathers around its focus, and its dust absorbs and only ever dims. Through the
-  production renderer, clouds and nebula change the sky only when on and nothing without a sky, their other settings
-  alone change nothing, each moves over the animation clock only while its drift is set (water motion held still so
-  drift is the only clock-driven change), Nebula Position turns it around the sky, and the same beat's star bursts
-  cover more of the sky as Star Size rises. `tests/test_neon_glow_and_sky_composition.py` and
+  changes with scale and filaments, gathers around its focus, and its dust absorbs and only ever dims.
+  `tests/test_neon_glow_and_sky_composition.py` and
   `tests/test_neon_skyline_occlusion_and_starscape.py` hold the beat stars' swell-in (zero at the onset, rising to a
   peak, then fading); `tests/test_neon_lake_renderer.py` keeps a star behind the solid Moon from showing any of its
   burst.
 - `tests/test_scene3d_target.py` (light shafts) holds the shafts composite to one transform of the overlay composite
   that adds rays only where the scene drew, and its program list to a superset of the shafts-off list (frames without
-  a light warmed too). `tests/test_neon_scene_materials.py` drives Neon's rays through production: no source pass
-  and no allocation while rays cannot show (pixel-identical at zero strength), the source pass when on and never the
-  retired haze pass, Strength, Length, Spread and Colour each change the picture, and turning rays off restores it.
-- `tests/test_neon_water_line_glow.py` — production GL: the water lines' glow rises with Water Line Glow strength,
-  turns to its colour at full alpha and keeps the ripple colours at alpha 0, and nothing glows while Surface Glow is
-  zero (frames compared within the renderer's own one-level draw-to-draw variation). `tests/test_neon_celestial.py`
-  also holds beat stars to the Stars colour at Star Glow Colour alpha 0, to that colour at alpha 1, linearly between.
-- `tests/test_neon_celestial.py`, `tests/test_heightfield_volume.py`, `tests/test_neon_scene_materials.py` — actual GL
+  a light warmed too).
+- `tests/test_neon_celestial.py` holds beat stars to the Stars colour at Star Glow Colour alpha 0, to that colour at
+  alpha 1, linearly between.
+- `tests/test_neon_celestial.py`, `tests/test_heightfield_volume.py` — actual GL
   Sun/Moon colour/phase, logical-clock orbit, bounded premultiplied scattering, controlled world-height falloff and land
   occlusion; all seven surface styles and authored material colours, no warm static allocation, and actual QSG glass/ray
   clipping. Pixel regressions protect foreground partial-alpha/AA body blending and rear-body transmission through
@@ -838,9 +825,8 @@ User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runti
   GPU), the `transitions.detail_3d` bridge, each tier's levers in the renderers;
 - `tests/test_visualizer_profile_lender_presets.py`, `tests/test_3d_curated_preset_ownership.py` — descriptor-declared
   borrowing, one-time ownership promotion and complete preset isolation through persisted startup and production callers;
-- `tests/test_sphere_authoring_contract.py`, `tests/test_sphere_analysis_consumers.py`,
-  `tests/test_sphere_render_authoring.py` — consumed technical ownership, RAW startup/Custom/SST promotion, real PCM analysis
-  and GL proof for direct alpha plus Rainbow speed/extent;
+- `tests/test_sphere_authoring_contract.py`, `tests/test_sphere_analysis_consumers.py` — consumed technical ownership,
+  RAW startup/Custom/SST promotion and real PCM analysis;
 - `tests/test_gl_error_policy.py` — per-call PyOpenGL error checking off at every entry, one check per node frame.
 
 **Waveform reaction gates** (`core/waveform_ribbon_dynamics.py`; contract in
@@ -1153,6 +1139,13 @@ shell renders through `OffscreenStudioSurface` and Settings dialogs are never sh
   display's refresh-edge clock (the production `RefreshStateGlyph.qml` settles at once, no phase callback) and
   animates again after uncover. Negative controls: no host call at the cover edge (3 red), the Clock not bound to
   the cover (2 red), refresh edges animating while covered (1 red), a transfer ignoring the target's cover (1 red).
+- `tests/test_expanded_visualizer_covered_crossfade.py` — plan 01 E0 option C: the display under the Expanded
+  Visualizer runs each batch as Crossfade with the batch's own duration (stagger included), requested name, Random
+  record and images, compared with the same seed's uncovered run; the other display keeps the authored run unchanged;
+  coverage is frozen as the batch opens (both directions); idle preparation warms Crossfade there and builds no run
+  geometry for it; through the real image pipeline the covered display stays an ordinary destination (work, queue,
+  publication, history, batch close). Negative controls: no cover, a cover on an unselected display, idle preparation
+  without a cover, the pipeline uncovered. Disabling the Crossfade branch turns 4 of 11 red.
 - `tests/test_qrhi_texture_formats.py` — N1.7: no texture, render target or storage image under `rendering/` uses a
   format QRhi lacks (RG16F, RG32F, R11G11B10F, as a GL enum or a GLSL image layout), except the targets D5.3's
   formats service takes (the scene target's multisampled velocity attachment); a stale service entry fails too. A
@@ -1180,7 +1173,7 @@ shell renders through `OffscreenStudioSurface` and Settings dialogs are never sh
   goes stale while not admitted) turns the two Edit Reset Camera cases red. Card-level fixtures without a frame
   loop lay the row out with `tests/test_framed_scene_input.polish_glyph_row`.
 
-Cost: `tools/visualizer_cost_probe.py` (one mode) and `tools/overhead_baseline.py` (everything): offscreen, production host, control-relative GPU/CPU, GL and Python call counts and recorded system conditions; how to run and read them and the expected results are in `Docs/Reference/Benchmarks.md`.
+Cost: `tools/overhead_baseline.py` (everything, or one mode with `--match`): offscreen, production host, control-relative GPU/CPU, GL and Python call counts and recorded system conditions; how to run and read them and the expected results are in `Docs/Reference/Benchmarks.md`.
 
 ### 6.5 Visualizer performance/trace authority
 
@@ -1417,8 +1410,7 @@ High-value permanent guards include:
   (tick-exact chains, no mote recycled on another tick, within 1e-4; keep these in the suite), no 64-bit type in
   any program, a frame with no new step dispatching and uploading nothing, the step ring sized to the chain rows,
   and the warm-up pair check (a broken compile is reported). Today's `double` programs live test-only in
-  `tests/_eb_drift_solver_fp64_baseline.py` as the comparison baseline. `tests/test_extruded_bubble_drift_gpu.py`
-  also traces a drift program that fails to compile (a loud, repeated error; drift-free frames still draw).
+  `tests/_eb_drift_solver_fp64_baseline.py` as the comparison baseline.
   `tests/test_visualizer_engine_frame_capacity.py` covers non-default/schema-maximum controls in every mode, maximum
   EB geometry/step/wake/body payload, activation-time admission, matching hidden-edge remaps and read quiescence,
   stale/failed/retired mappings, initial IPC allocation cleanup, and terminal overflow reporting without execution-path
@@ -1454,8 +1446,8 @@ High-value permanent guards include:
   30 s a mode; fails for Sphere, Extruded Spectrum and Waveform Ribbon without R-184's fix; the settings generator
   must move every ranged control and differ between its variants). The tool behind it,
   `tools/visualizer_replay/owner_render_parity.py`, also reports the product's sampling beside a same-path repeat and
-  is never in the suite. `tests/test_qtquick_visualizer_item.py` holds R-184's edge (a retained-frame drop clears the
-  node at the next sync and keeps the source). `tests/test_live_check_resources.py` (M5: memory over mode switches is
+  is never in the suite; both draw the Visualizer through the native route (the one renderer).
+  `tests/test_live_check_resources.py` (M5: memory over mode switches is
   judged per mode from the second visit; a memory-map file never names an NTFS alternate data stream).
   `tests/test_visualizer_live_check.py` (L2: wall and CPU shares under their own names, the waiting count None on the
   worker path). `tests/test_usage_sampler.py` (L3: the collector never runs psutil's GIL-held working-set walk, the
@@ -1816,7 +1808,7 @@ This paragraph records the historical pre-acceptance state. EB is now accepted; 
 - [~] `tools/extruded_bubble_source_audit.py` is a **read-only diagnostic with expected negative findings** (camera-origin relocation, projected size cancellation, alpha-as-radius and double Particles Range). Run it as an investigation, **not** in the green test suite, and do not relabel its documented violations as passing assertions.
 - [~] `test_extruded_bubble_renderer.py::test_a_bubble_keeps_its_share_of_the_view_at_any_depth_and_fades_by_shrinking` currently **asserts the wrong product behavior**, and `test_turning_a_full_circle_never_wraps_a_bubble_on_screen` permits camera-dependent world relocations because it only measures onscreen seam continuity. These are **false visual oracles**; neither is proof of proper 3D perspective, material birth/death fade or fixed world-space orbit. When rebuilding camera/opacity, replace these with identity-stable physical coordinates and actual pixel/opacity measures; preserve the old failure history.
 - [~] A playback capture-capable agent or the operator must observe full-res images/video of a constant snapshot while turning the camera, and a fixed camera through quiet→onset→sustained→silence. Sample tracked IDs, projected radius, opacity, stream heading, rays and emission across several presets. Do not equate live `get_musical_intensity`/onset wiring or snapshot scalars with perceived reactivity: the user reports **no visible large/mid breathing at all**. Preserve all open EB checklists and mutable presets.
-- [~] Micro-glass shader performance requires A/B capture on the **pre-micro-glass** and current full trees using `tools/extruded_bubble_capture.py --passes` with identical clip/Settings/size/tier, plus warmed-frame total GPU median/p90 and source call counts where available. Required at 1672×941 and 2560×1440, notably dense beads and Presets 1/7; compare both image quality (some chains shimmer) and costs. Rendering quality and GPU budget remain **unmeasured**, regardless of pass/link success. Source audit and source-only math do not justify a performance conclusion.
+- [~] Micro-glass shader performance requires A/B capture on the **pre-micro-glass** and current full trees through the native core (`tools/overhead_baseline.py`; the Python capture `extruded_bubble_capture.py --passes` went with the Python renderer) with identical clip/Settings/size/tier, plus warmed-frame total GPU median/p90 and source call counts where available. Required at 1672×941 and 2560×1440, notably dense beads and Presets 1/7; compare both image quality (some chains shimmer) and costs. Rendering quality and GPU budget remain **unmeasured**, regardless of pass/link success. Source audit and source-only math do not justify a performance conclusion.
 
 
 
@@ -1833,7 +1825,7 @@ Settings timeout independent gate: the 2026-10-19 `logs3a0d4fa1175.zip` has a fa
 - [~] **Decode existing trace, do not pretend it contains bubble geometry.** With the supplied `screensaver_frame_trace.bin` extracted to a local file, run `& .\.venv\Scripts\python.exe tools\frame_trace_report.py <full-path-to-extracted-screensaver_frame_trace.bin>`. This repo decoder reports 614,364 records, 15,012 logical publications, 12,693 Quick syncs, 12,245 draws/swaps and 11,572 audio-analysis pairs; screen-1 lifecycle-aware steady median 11.503 ms, p99 19.202 ms, 23 gaps >25 ms, max 124.832 ms. Its ~348.70-s monotonic span includes lifecycle and possible unrendered intervals. Frame trace v1 tracks timestamps/event/revision/aux rather than real bass/mid/high, per-ID radii, instance attributes or pixel appearance. Never infer FPS from minute-bucket counts across lifecycle windows, or classify this as accepted reactivity.
 - [~] **Prove mode config and per-feature ownership independently.** Crosscheck the archived `screensaver_spotify_vis.log` `[VIS_TECH_CONFIG] mode=extruded_bubble` lines with actual Settings-model/typed Range and capture at each logical publication. The archived 02:25–02:30 run includes Sensitivity 2.160, 0.910, 0.770, 2.070 and Dynamic Floor-on, all without accepted visual changes. A technical-config line is not evidence that final `Breathing`, `Small Pulse`, stream, rays or particle uniform reached a GPU draw. Confirm per-source playback/generation/activation identity; do not use an extra audio-reader or timer.
 - [~] **Use actual radius custody.** `extruded_bubble_traces.py` now provides required `body_bands` and uses stable population class rather than radius thresholds, but its default-control population mean remains illustrative only. `snapshot.breath` is the kick follower; signed per-object `swell` is the offset from nominal radius. Use `extruded_bubble_forensics` for actual input/Range/per-ID nominal and current radius, packed instances, view depth and first-order projected radius plus paired native pixels. The basic capture's `capture.json` has scalars/count/GPU/images, not this complete custody chain.
-- [~] **Matched visual A/B is the actual admission gate.** On Windows with native Qt/OpenGL 4.6 and real recorded music in `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`, use `tools/extruded_bubble_capture.py --output <output-folder> --clip <real-clip.jsonl> --size 1672x941 --duration 6 --fps 12 --preset 1` as the existing offscreen image path, and repeat for other clips/Presets 7, fixed camera and fixed operator-authored Settings; the script uses `replay_clip` and the production render host, but is not by itself a per-bubble trace and requires a usable local git working tree for its provenance call. Add explicit opt-in, bounded matching band/instance/pixel diagnostics and a contact/video artifact. Run silence→onset→sustained→release with Dynamic Floor off, then Floor-on as **failed-behavior comparison only**, and normal versus extreme Sensitivity. Compare the original accepted 2D Bubble's response as a reference, without editing it. Require large/small per-ID pixel-size/opacity series, ray ROI variation, water/bead movement in pixels/s, speck count/intensity and first loss-of-response stage. **Only operator approval or visual-agent capture evidence can resolve `[~]`**; synthetics alone are known false positives.
+- [~] **Matched visual A/B is the actual admission gate.** On Windows with native Qt/OpenGL 4.6 and real recorded music in `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`, use `tools/waveform_studio_capture.py --mode extruded_bubble --clip <clip> --size 1672x941 --preset 1` as the offscreen image path (native core; the Python `extruded_bubble_capture.py` went with the Python renderer), and repeat for other clips/Presets 7, fixed camera and fixed operator-authored Settings; it is not by itself a per-bubble trace. Add explicit opt-in, bounded matching band/instance/pixel diagnostics and a contact/video artifact. Run silence→onset→sustained→release with Dynamic Floor off, then Floor-on as **failed-behavior comparison only**, and normal versus extreme Sensitivity. Compare the original accepted 2D Bubble's response as a reference, without editing it. Require large/small per-ID pixel-size/opacity series, ray ROI variation, water/bead movement in pixels/s, speck count/intensity and first loss-of-response stage. **Only operator approval or visual-agent capture evidence can resolve `[~]`**; synthetics alone are known false positives.
 - [~] **Independent failures/budgets remain nonnegotiable.** Camera world-wrap/29.49-unit relocation, false perspective, radius-as-opacity birth/death, bead direction, fused-cluster near DoF, source-retirement wakes and micro-glass shimmer continue to contaminate image tests and retain their detailed target/ledger requirements. Compare micro-glass A/B warmed GPU pass and whole-frame median/p90 at 1672×941 and 2560×1440 and watch source-read CPU tick cost. Separately obtain Settings failure-only owner-referrer attribution for the retained `QuickDisplayVisualizerOwner`; do not relax the lifecycle barrier. When a concrete EB regression is reopened, acceptance evidence belongs in that focused target/investigation record rather than a chronological progress log. The `[~]` markers in this historical checkpoint record the state at that time; they do not reopen the accepted baseline by themselves.
 
 
@@ -1995,13 +1987,6 @@ control and independent painted coverage mask prevent black-only/vacuous passes.
 in unobstructed sky, not by placing the distant Sun/Moon in front of terrain. The shared geometry tests use
 `basin_project`, the actual style/density-dependent basin mesh, framed card clipping and live Sphere Edit orbit.
 
-`test_extruded_bubble_accepted_beam_gpu.py` compiles the frozen a556657d custom shader body and production
-fragment against the same current shared GLSL. Surface/Deep, poses and softness values must match at default
-width1x, and a positive-energy guard rejects black-only comparisons. The fixture records the explicitly
-requested pre-regression equations; it does not authorize preset or full-image golden changes.
-Both sides currently use current shared uniforms, so the test alone cannot establish historical knob-mapping
-or complete-backdrop parity. Independent coverage of those boundaries remains open in G06a.
-
 `test_extruded_bubble_shaft_extent_gpu.py` checks the restored Source/End axial fades, broad footprint,
 rigid/camera independence, degenerate effective paths and actual source ownership. The rejected finite-cone
 assertions/helpers are retired. Width is a rendered footprint control, protected by production fan/backdrop
@@ -2045,9 +2030,7 @@ exception must not strand an existing exclusive owner in its pressed state.
 
 `test_extruded_bubble_light_gain_gpu.py` executes the production particle vertex and real scene/uniform mapping:
 zero-strength ambient, linear direct delta, Surface strength1 parity, physical Deep particle direction and
-CPU-lit proxy bypass. `test_extruded_bubble_backdrop_light_gpu.py` executes the full production backdrop main
-for water glow, shaft compositing and caustics in Surface/Deep, preserving ambient with0/.5/1/2 linear deltas.
-World-GPU tests additionally cover ordinary subpixel, stable bead and marine-snow glints, retaining ambient and
+CPU-lit proxy bypass. World-GPU tests additionally cover ordinary subpixel, stable bead and marine-snow glints, retaining ambient and
 opacity. Renderer-upload checks protect specks1/proxies0 admission. Investigation §61 records exact prior-source
 P1/P7 native scope. These do not prove positional distance falloff, physical emitter size or final preset fidelity.
 

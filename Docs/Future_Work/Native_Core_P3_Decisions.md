@@ -452,8 +452,8 @@ History file ("D7").
 immutable `PresentationImage` (`rendering/quick/image_state.py`: RGBA8, rows top first) per display generation, owned
 by the scene's `BackgroundRenderItem.presentation_image` (one identity, one content). The fit and crop (FILL, FIT,
 SHRINK) happen in the image worker at the display's device pixels; the presenter's own rule is the processed image's
-whole pixel rect over the item's whole logical rect (linear, no mips, opaque). Covered displays are left out upstream
-(`image_pipeline._leave_out_covered_destinations`). `QuickDisplayRuntime.set_presentation_image` publishes the base
+whole pixel rect over the item's whole logical rect (linear, no mips, opaque). A display under the Expanded Visualizer stays a
+destination and runs the batch as Crossfade (`DisplayManager._display_transition_spec`, plan 01 E0 option C, 30 Nov). `QuickDisplayRuntime.set_presentation_image` publishes the base
 and a run's finalization publishes its destination. The protected retained-background path (07486d83, in the lineage
 of ce07b991 and 985b9d53) at rest is a `QSGImageNode` under an opacity node retained by Qt with no Python per frame;
 the custom `BackgroundRenderNode` sits behind an opacity-0 node, drawn only for a run, a proof or a pixel oracle. On

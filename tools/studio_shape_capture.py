@@ -1,7 +1,7 @@
 """Hidden capture of the Studio's shape instrument (the node curve with its frequency lanes) in its states.
 
-No window is shown: the real Studio shell renders through QQuickRenderControl into a GL texture (the hidden
-``OffscreenStudioSurface``) against an in-memory store, so nothing is saved. The pointer is real mouse events sent to
+No window is shown: the real Studio shell renders in the native core's hidden host (``HiddenStudioSurface``)
+against an in-memory store, so nothing is saved. The pointer is real mouse events sent to
 that hidden window. For each shape instrument of the mode it writes the instrument alone and at twice its pixels
 (nearest neighbour: what the pixels are), at rest and with a node hovered, a node held mid-drag (before release), a
 node selected, a lane's strength held, and the hint where a click would add a node; the whole Studio too at rest and
@@ -146,7 +146,7 @@ def capture(output: Path, *, mode: str = "spectrum", theme: Path | None = None, 
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
     from ui.studio.schema import SHAPE
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.studio.theme import studio_theme
 
     original = get_active_settings_theme()
@@ -169,8 +169,8 @@ def capture(output: Path, *, mode: str = "spectrum", theme: Path | None = None, 
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=size, dpr=dpr, present_on_show=False,
-                                               transparent=True))
+        surfaces.append(HiddenStudioSurface(controller, size=size, dpr=dpr, present_on_show=False,
+                                            transparent=True))
         return surfaces[0]
 
     controller = StudioController(adapter, store, NoPresence(), factory, theme_provider=studio_theme)
@@ -309,12 +309,14 @@ def main() -> int:
     configure_quick_graphics(reason="studio-shape-capture")
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv)
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
-    record = capture(args.output, mode=args.mode, theme=args.theme, dpr=args.dpr, size=(width, height),
-                     preset=args.preset, overrides=overrides, states=tuple(args.states.split(",")),
-                     whole=tuple(args.whole.split(",")), tag=args.tag)
-    app.processEvents()
+    from rendering.quick import bootstrap
+    try:
+        record = capture(args.output, mode=args.mode, theme=args.theme, dpr=args.dpr, size=(width, height),
+                         preset=args.preset, overrides=overrides, states=tuple(args.states.split(",")),
+                         whole=tuple(args.whole.split(",")), tag=args.tag)
+        app.processEvents()
+    finally:
+        bootstrap.close_native_hidden_host()     # no event loop runs, so nothing else closes the host's render thread
     print(json.dumps(record, indent=1))
     return 0
 

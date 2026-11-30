@@ -3,48 +3,38 @@
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way, in one child process per graphics
 API (Qt Quick's API is process-wide): OpenGL first, then Vulkan on the module's own instance and devices (D6). No window
-is ever visible: the Python renderer draws into hidden targets and the native item into the module's hidden host.
+is ever visible: the native item draws into the module's hidden host.
 
 It is also the generic modes' harness: another mode's (``bubble_check.py``) loads its own copy of this module and
-replaces the mode's pieces through ``use_mode`` (its capture, block round, program, item-round changes, rule (b)
-bound, negative controls and extra rounds); the rounds, the children and the verdicts stay this file's.
+replaces the mode's pieces through ``use_mode`` (its program, item-round changes, rule (b) bound, negative controls and
+extra rounds); the rounds, the children and the verdicts stay this file's. ``native_stream_player.py`` plays the
+delivered streams through the same pieces (``Scene``, ``Stream``, ``program_item``, ``VULKAN_RULE_B``,
+``peer_frame_mask``).
 
-The OpenGL child captures the frames first: the production owner draws Spline Curve in process through every run of
-the widened set (``tools/conventions_identity.mode_runs("devcurve", offers=True)``: variants a and b and every Choice
-offer; settings from the spec, never presets) with the Python renderer, on recorded music (the shipped clip), and every
-frame it draws is kept: its record (``devcurve_native_schema.encode``), its card (the route's own), its settings (the
-route's ``GENERIC_MODE_SETTINGS``) and the DevCurveDraw block the Python renderer bound.
+The records are the product route's own (one renderer, Current_Plan.md phase 4): the OpenGL child runs the mode's span
+of the parity script on the shipped clip GPU-free (``delivered_records``: the deliveries ``native_record_identity.py``
+writes) and keeps them for the Vulkan child. The block, the drawn pixels and Vulkan against OpenGL are judged by the
+stored baselines (``tools/visualizer_replay/reactivity_store.py``, layers L and P); the Python renderer they were once
+compared with is gone, and its rounds with it.
 
 Rounds:
-  block   (OpenGL child; GPU-free on the native side) the module's ``mode_blocks`` for each captured frame against the
-          Python renderer's block, member by member at the Python packer's offsets (uMatrix aside: the Python quad's
-          matrix, the core's zeros, read by no fragment). Every member filled from one source. Controls: a curve sample
-          raised and the card's fade nudged each change the module's block.
   item    (each API) the item's contract in the hidden host: one record per accepted frame, nothing recorded at rest,
           the drop edge clears the card and a newer frame draws again, a refused frame (a NaN in the record) keeps the
           card, counted with its reason, an unbind keeps the last frame for the route's fade; no Python thread state on
           the render thread (control: a host rendering on the GUI thread counts them). Rule (g): a Settings change (a
           layer colour, its outline width) and a Studio-shaped change (the record's curves) each show on the same module
           with the same program (its generation unchanged).
-  pixels  (each API) a sample of the captured frames drawn by the native item against the Python renderer's own draw
-          of the same frame into a transparent target of the item's size (OpenGL child; premultiplied over black is the
-          same colour), at dpr 1 and 1.5: on OpenGL within the composite's tolerance for a translucent mode
-          (``owner_render_parity.rule_a_verdict``: rule (a)'s first form, before the owner-level run
-          ``owner_render_parity.py --native --mode devcurve``); on Vulkan, against the native OpenGL frames within
-          VULKAN_RULE_B, pixel by pixel with the reference's alpha as the mask (rule (b)). The surface's GPU time per pass (N2.6's timer) at each dpr.
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/devcurve_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
-  [--apis opengl vulkan] [--rounds block item pixels] [--sample-every 40] [--label n51_devcurve]
-Evidence: .artifacts/evidence/native_core/n5_1_devcurve/<date>_<label>/ (summary.json; one PNG sheet per API and dpr of
-a few samples beside their reference). Exit 0 whenever the harness ran; the verdict is the last printed line
-("N51 VERDICT PASS" or "N51 VERDICT FAIL: ...").
+  [--apis opengl vulkan] [--rounds item] [--label n51_devcurve]
+Evidence: .artifacts/evidence/native_core/n5_1_devcurve/<date>_<label>/ (summary.json). Exit 0 whenever the harness ran;
+the verdict is the last printed line ("N51 VERDICT PASS" or "N51 VERDICT FAIL: ...").
 """
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import math
 import struct
@@ -66,19 +56,18 @@ if str(ROOT) not in sys.path:
 
 import vk_validation  # noqa: E402  (native/core/python)
 import host_check  # noqa: E402
+import delivered_records  # noqa: E402
 from tools import pixel_tolerance as pt  # noqa: E402
 
 MODE_ID = "devcurve"
 APIS = ("opengl", "vulkan")
-ROUNDS = ("block", "item", "pixels")
+ROUNDS = ("item",)
 CHILD_TIMEOUT_S = 1800
 MARGIN = 8                       # logical pixels between the display's corner and the item
-DPRS = (1.0, 1.5)
 HOST_PIXELS = (int(math.ceil((1920 + 2 * MARGIN) * 1.5)), int(math.ceil((1080 + 2 * MARGIN) * 1.5)))
 REST_FRAMES = 3
 #: Rule (b), judged pixel by pixel by the shared tolerance (``tools/pixel_tolerance.py``, D12 "The pixel tolerance"):
-#: the two drivers round a translucent pixel (the reference's own alpha strictly between 0 and 255: the mask, saved by
-#: the OpenGL child as work/references.npz) one level apart, and a few opaque ones where a value lies within float
+#: the two drivers round a translucent pixel (the reference's own alpha strictly between 0 and 255) one level apart, and a few opaque ones where a value lies within float
 #: error of a half level. Measured over the 90 sampled frames (dpr 1 and 1.5): 14 differ, by at most 2 pixels, every
 #: one exactly one level off; at most 1 of them outside the mask (scatter, 1 times 1.5 rounded up). No tie.
 VULKAN_RULE_B = pt.Tolerance("spline curve, Vulkan against OpenGL (rule b)", masked_level=1, scatter_pixels=2)
@@ -96,7 +85,7 @@ SCRIPT = Path(__file__).resolve()
 EVIDENCE_TOPIC = "n5_1_devcurve"
 DEFAULT_LABEL = "n51_devcurve"
 #: The mode's negative controls: name -> the rounds its Vulkan child runs and what it breaks. Each runs in its own
-#: process (Native Port Playbook checklist 6) against a finished run's kept OpenGL frames (``--control``).
+#: process (Native Port Playbook checklist 6) against a finished run's kept records (``--control``).
 CONTROLS: dict[str, dict] = {}
 #: The control this child runs (``--control``), else None.
 CONTROL: str | None = None
@@ -107,7 +96,7 @@ EXTRA_ROUNDS: dict = {}
 
 def use_mode(**hooks) -> None:
     """Run this harness for another generic mode: replace the named module-level pieces (``MODE_ID``, ``_schema``,
-    ``SLOT_BYTES``, ``capture_runs``, ``round_block``, ``program_item``, the item round's changes, ``VULKAN_RULE_B``,
+    ``SLOT_BYTES``, ``program_item``, the item round's changes, ``VULKAN_RULE_B``,
     ``SCRIPT``, the evidence names and ``CONTROLS``). An unknown name is refused."""
     unknown = sorted(name for name in hooks if name not in globals())
     if unknown:
@@ -135,8 +124,8 @@ def control_record(record: bytes) -> bytes:
 
 
 def reference_mask(reference):
-    """The one-level class's mask of a sampled frame, derived from the Python reference drawn into a transparent
-    target (D12 "The pixel tolerance"): its translucent pixels, read from its own alpha. A mode whose layers sum light
+    """The one-level class's mask of a frame drawn into a transparent target (D12 "The pixel tolerance"): its
+    translucent pixels, read from its own alpha. A mode whose layers sum light
     into pixels its alpha does not cover (the Oscilloscope's glow) names its own."""
     return pt.translucent_by_alpha(reference)
 
@@ -195,168 +184,6 @@ def _shown(card: dict, presentation) -> dict:
     from rendering.quick.visualizer.native_route import _ModeContent
 
     return _ModeContent.shown_card(None, card, SimpleNamespace(presentation=presentation))
-
-
-# --------------------------------------------------------------------------------------------------------- capture
-
-def capture_runs(sample_every: int) -> tuple[list[dict], list]:
-    """Every frame the Python renderer draws through the widened run set: (records, the snapshots sampled for pixels).
-    Each record: run key, frame index, the native record, the route's card, the settings, the core card and the
-    Python block."""
-    from core.visualizer_engine import devcurve_native_schema
-    from rendering.gl_programs.portable import pack_block
-    from rendering.native.composite import composite_geometry
-    from rendering.native.spectrum import spectrum_presentation
-    from rendering.quick.visualizer.implementations import devcurve as python_devcurve
-    from rendering.quick.visualizer.native_route import GENERIC_MODE_SETTINGS
-    from tools import conventions_identity
-    import tools.expanded_visualizer_evidence as evidence
-    from tools.visualizer_replay import owner_render_parity as parity
-    from tools.visualizer_replay import owner_worker_gate as gate
-    from widgets.spotify_visualizer import engine_worker_link
-
-    clip = evidence.shipped_clip(5.5)
-    records: list[dict] = []
-    samples: list = []
-    renderer = python_devcurve.QuickDevCurveRenderer
-    original = renderer.render
-    current: dict = {"key": "", "index": 0}
-
-    def capturing(self, frame):
-        original(self, frame)
-        snapshot = frame.snapshot
-        presentation = snapshot.presentation
-        dpr = float(presentation.dpr)
-        pixels = (int(frame.viewport[2]), int(frame.viewport[3]))
-        card = spectrum_presentation(presentation, composite_geometry(presentation),
-                                     window_size=(pixels[0] / dpr, pixels[1] / dpr), window_pixels=pixels)
-        values = dict(self._values)
-        values["uMatrix"] = (0.0,) * 16
-        entry = {"key": current["key"], "index": current["index"], "card": card,
-                 "shown": _shown(card, presentation),
-                 "settings": GENERIC_MODE_SETTINGS[MODE_ID](snapshot, card),
-                 "record": devcurve_native_schema.encode(snapshot.logical),
-                 "python_block": pack_block(python_devcurve.DEVCURVE_BLOCK, values),
-                 "logical_content_rect": list(frame.logical_content_rect)}
-        records.append(entry)
-        if current["index"] % sample_every == 0:
-            samples.append((len(records) - 1, snapshot, tuple(frame.logical_size), frame.content_rotation_quarters))
-        current["index"] += 1
-
-    renderer.render = capturing
-    try:
-        for suffix, settings in conventions_identity.mode_runs(MODE_ID, True):
-            current["key"], current["index"] = f"{MODE_ID}{suffix}", 0
-            engine_worker_link.reset_run_state_for_testing()
-            script = parity.parity_script(clip.frames, MODE_ID)
-            mirror = parity.SceneMirror()
-            try:
-                with parity.single_sample_scene_targets():
-                    gate.identity_run(MODE_ID, script, worker=False, supervisor=None, namespace=None,
-                                      settings=settings, scene_mirror=mirror)
-            finally:
-                mirror.close()
-    finally:
-        renderer.render = original
-    return records, samples
-
-
-#: The Python reference's window margin (device pixels; ``spectrum_check.python_references``): 0 draws it in a window
-#: the item's size. A mode whose renderer draws past its item into a SceneTarget sets it (the Oscilloscope).
-REFERENCE_MARGIN = 0
-
-
-def python_references(samples, dpr: float) -> list:
-    """The Python renderer's own draw of each sampled frame at ``dpr`` into a transparent target the item's size
-    (top-down RGBA): ``spectrum_check.python_references`` with the snapshot's presentation at that ratio."""
-    import dataclasses
-
-    import spectrum_check
-
-    moved = []
-    for index, snapshot, logical_size, quarters in samples:
-        presentation = dataclasses.replace(snapshot.presentation, dpr=float(dpr))
-        moved.append((index, dataclasses.replace(snapshot, presentation=presentation), logical_size, quarters))
-    return spectrum_check.python_references(moved, REFERENCE_MARGIN)
-
-
-# --------------------------------------------------------------------------------------------------------- block
-
-def round_block(core, records: list[dict]) -> dict:
-    from rendering.gl_programs.scene3d import _std140_type
-    from rendering.quick.visualizer.implementations.devcurve import DEVCURVE_BLOCK
-    from tools import conventions_identity
-
-    schema = _schema()
-    passes = _passes()
-    sizes = {"float": 4, "int": 4, "vec2": 8, "vec4": 16, "mat4": 64}
-    members = {}
-    for (name, glsl_type), offset in zip(DEVCURVE_BLOCK.fields, DEVCURVE_BLOCK.offsets):
-        _element, count, _alignment, stride = _std140_type(glsl_type)
-        members[name] = (offset, count * stride if "[" in glsl_type else sizes[glsl_type])
-    curve_offset = schema.layout.field("u_devcurve_curve_bass").offset
-    mismatched: dict[str, int] = {}
-    first_mismatch = None
-    layout_differs: dict = {}
-    sources: dict = {}
-    compared = refused = 0
-    mutated_differs = fade_differs = 0
-    for entry in records:
-        target = tuple(int(v) for v in entry["card"]["target_size"])
-        try:
-            (block,), facts = core.mode_blocks(schema, passes, entry["settings"], entry["record"], entry["shown"],
-                                               target)
-        except ValueError as exc:
-            refused += 1
-            first_mismatch = first_mismatch or {"key": entry["key"], "index": entry["index"], "refused": str(exc)}
-            continue
-        if not sources:
-            sources = dict(facts["passes"][0]["sources"])
-            rows = {row[0]: row for row in facts["program"]["passes"][0]["block"]["members"]}
-            layout_differs = {name: {"python": offset, "module": (rows.get(name) or [None, None, None])[2]}
-                              for name, (offset, _size) in members.items()
-                              if (rows.get(name) or [None, None, None])[2] != offset}
-        compared += 1
-        expected = entry["python_block"]
-        if "u_target_px" in members:
-            # fragPixel's target is the render target's pixels (N1.4): the window's on the Python route, the core's own
-            # target on the native one (as tests/test_native_devcurve.py's _python_block expects).
-            offset = members["u_target_px"][0]
-            if len(expected) >= offset + 8:
-                patched = bytearray(expected)
-                struct.pack_into("<2f", patched, offset, float(target[0]), float(target[1]))
-                expected = bytes(patched)
-        names = [name for name, (offset, size) in members.items() if name != "uMatrix"
-                 and (len(expected) < offset + size or block[offset:offset + size] != expected[offset:offset + size])]
-        for name in names:
-            mismatched[name] = mismatched.get(name, 0) + 1
-        if names and first_mismatch is None:
-            first_mismatch = {"key": entry["key"], "index": entry["index"], "members": names[:12]}
-        mutated = bytearray(entry["record"])
-        struct.pack_into("<d", mutated, curve_offset, struct.unpack_from("<d", mutated, curve_offset)[0] + 0.25)
-        other = core.mode_blocks(schema, passes, entry["settings"], bytes(mutated), entry["shown"], target)[0][0]
-        mutated_differs += int(other != block)
-        faded = dict(entry["shown"], content_fade=float(entry["shown"]["content_fade"]) * 0.5 + 0.25)
-        fade_block = core.mode_blocks(schema, passes, entry["settings"], entry["record"], faded, target)[0][0]
-        fade_differs += int(fade_block != block)
-    runs = sorted({entry["key"] for entry in records})
-    by_source: dict = {}
-    for name, source in sources.items():
-        by_source.setdefault(source, []).append(name)
-    checks = {
-        "every_run_drew": len(runs) == len(conventions_identity.mode_runs(MODE_ID, True)),
-        "frames_compared": compared > 0 and compared == len(records),
-        "module_layout_is_the_python_layout": not layout_differs,
-        "identical": not mismatched and not refused,
-        "every_member_has_one_source": set(sources) == set(members),
-        "control_mutated_record_differs": mutated_differs == compared,
-        "control_fade_differs": fade_differs == compared,
-    }
-    return {"pass": all(checks.values()), "checks": checks, "runs": runs, "frames": len(records),
-            "compared": compared, "refused": refused, "mismatched_members": mismatched,
-            "first_mismatch": first_mismatch, "layout_differs": layout_differs,
-            "members_by_source": {key: sorted(value) for key, value in by_source.items()},
-            "controls": {"mutated_record_differs": mutated_differs, "fade_differs": fade_differs}}
 
 
 # --------------------------------------------------------------------------------------------------------- the stream
@@ -491,130 +318,6 @@ class Scene:
         host_check._drop_item(app, self.root)
 
 
-# --------------------------------------------------------------------------------------------------------- pixels
-
-def round_pixels(core, engine, app, host, api: str, records: list[dict], references: dict, out: Path) -> dict:
-    import numpy as np
-
-    by_dpr: dict = {}
-    native_frames = {}
-    for dpr in DPRS:
-        scene = None
-        stream = Stream()
-        stats = {"compared": 0, "differing": 0, "max_level": 0, "worst": None}
-        judged: list[dict] = []
-        timings = []
-        from tools import pixel_tolerance
-        from tools.visualizer_replay import owner_render_parity as parity
-        try:
-            host.set_device_pixel_ratio(float(dpr))
-            scene = Scene(core, engine, host)
-            host.set_gpu_timer(True)
-            for step, (index, reference, _quarters) in enumerate(references[dpr]):
-                entry = records[index]
-                card = scene.place(entry, dpr, stream)
-                stream.publish(control_record(entry["record"]) if CONTROL else entry["record"], float(step))
-                scene.mode.update()
-                drawn = scene.read(card)
-                native_frames[f"{index}@{dpr}"] = drawn
-                if drawn.shape[:2] != reference.shape[:2]:
-                    stats["differing"] += 1
-                    stats["worst"] = stats["worst"] or {"index": index, "shape": [list(drawn.shape),
-                                                                                  list(reference.shape)]}
-                    continue
-                stats["compared"] += 1
-                delta = np.abs(drawn[..., :3].astype(np.int16) - reference[..., :3]).max(axis=2)
-                level = int(delta.max())
-                if level:
-                    # The reference is drawn into a transparent target: its own alpha is the translucency mask.
-                    verdict = parity.rule_a_frame(drawn[..., :3], reference[..., :3], reference_mask(reference), MODE_ID)
-                    verdict["index"] = index
-                    judged.append(verdict)
-                    stats["differing"] += 1
-                    if level > stats["max_level"]:
-                        stats["max_level"] = level
-                        stats["worst"] = {"index": index, "key": entry["key"], "frame": entry["index"],
-                                          "level": level, "pixels": int((delta > 0).sum())}
-            timings = [sample.nanoseconds for sample in host.gpu_samples() if sample.kind == 2]
-            host.set_gpu_timer(False)
-        finally:
-            stream.close()
-            if scene is not None:
-                scene.close(app)
-            host.frames(2)
-            host_check._flush_deletes(app)
-        ordered = sorted(timings)
-        stats["gpu"] = {"surface_passes": len(ordered),
-                        "median_ms": round(ordered[len(ordered) // 2] / 1e6, 4) if ordered else None,
-                        "p90_ms": round(ordered[int(len(ordered) * 0.9)] / 1e6, 4) if ordered else None}
-        # Rule (a) under the composite's tolerance for a translucent mode (owner_render_parity.rule_a_verdict, the
-        # lead's decision on N5.1's per-pixel proof), pixel by pixel through the shared tolerance.
-        stats["rule_a"] = parity.rule_a_verdict(judged, MODE_ID)
-        by_dpr[str(dpr)] = stats
-        if not CONTROL:
-            _sheet(out, api, dpr, references[dpr][:4], native_frames)
-    np.savez_compressed(_work(out) / native_frames_name(api), **native_frames)
-    checks = {f"samples_compared_dpr{dpr}": by_dpr[str(dpr)]["compared"] == len(references[dpr]) > 0 for dpr in DPRS}
-    if api == "opengl":
-        for dpr in DPRS:
-            checks[f"rule_a_within_the_composite_tolerance_dpr{dpr}"] = by_dpr[str(dpr)]["rule_a"]["pass"]
-    return {"pass": all(checks.values()), "checks": checks, "by_dpr": by_dpr}
-
-
-def _sheet(out: Path, api: str, dpr: float, references, native_frames) -> None:
-    import numpy as np
-    from PIL import Image
-
-    rows = []
-    for index, reference, _quarters in references:
-        drawn = native_frames.get(f"{index}@{dpr}")
-        if drawn is None or drawn.shape != reference.shape:
-            continue
-        delta = np.clip(np.abs(drawn[..., :3].astype(np.int16) - reference[..., :3]) * 64, 0, 255).astype(np.uint8)
-        rows.append(np.concatenate([reference[..., :3], drawn[..., :3], delta], axis=1))
-    if rows:
-        width = max(row.shape[1] for row in rows)
-        sheet = np.concatenate([np.pad(row, ((0, 4), (0, width - row.shape[1]), (0, 0))) for row in rows], axis=0)
-        Image.fromarray(sheet, "RGB").save(out / f"pixels_{api}_dpr{dpr}_python_native_difference_x64.png")
-
-
-def native_frames_name(api: str, control: str | None = None) -> str:
-    """The work file of ``api``'s native frames (a control's Vulkan frames apart from the run's)."""
-    control = CONTROL if control is None else control
-    return f"native_{api}_{control}.npz" if control else f"native_{api}.npz"
-
-
-def vulkan_against_opengl(out: Path, control: str | None = None) -> dict:
-    """Rule (b): the Vulkan frames (``control``'s, when given) against the native OpenGL frames of the same samples."""
-    import numpy as np
-
-    work = _work(out)
-    gl_path, vk_path = work / "native_opengl.npz", work / native_frames_name("vulkan", control or "")
-    ref_path = work / "references.npz"
-    if not gl_path.exists() or not vk_path.exists() or not ref_path.exists():
-        return {"pass": False, "error": "a native frame set or the references (the mask's source) is missing"}
-    gl, vk, refs = np.load(gl_path), np.load(vk_path), np.load(ref_path)
-    compared = differing = max_level = missing = 0
-    judged: list[dict] = []
-    for key in gl.files:
-        if key not in vk.files or key not in refs.files or gl[key].shape != vk[key].shape \
-                or refs[key].shape[:2] != gl[key].shape[:2]:
-            missing += 1
-            continue
-        compared += 1
-        # Rule (b)'s mask is the union over the peers and the reference (the lead, 21 Nov; ``pt.peer_mask``).
-        verdict = pt.judge(vk[key][..., :3], gl[key][..., :3], VULKAN_RULE_B,
-                           mask=pt.peer_mask(reference_mask(refs[key]), peer_frame_mask(vk[key]),
-                                             peer_frame_mask(gl[key])))
-        judged.append(verdict)
-        differing += int(verdict["differing"] > 0)
-        max_level = max(max_level, int(verdict["max_level"]))
-    tolerance = pt.summarise(judged)
-    return {"pass": compared > 0 and not missing and tolerance["pass"], "compared": compared,
-            "differing": differing, "missing": missing, "max_level": max_level, "tolerance": tolerance,
-            "bound": VULKAN_RULE_B.bound()}
-
-
 # --------------------------------------------------------------------------------------------------------- item
 
 def _record_with(base: bytes, **fields) -> bytes:
@@ -640,7 +343,7 @@ def _find_key(value, key: str) -> list:
 
 
 def item_key(records: list) -> str:
-    """The run the item round draws (and ``_save`` keeps for the other API): the mode's default run; a run set without
+    """The run the item round draws: the mode's default run; a run set without
     one (the Oscilloscope's Glow 0 runs, keyed by their change) its first run."""
     drawn = [entry for entry in records if entry is not None]
     if any(entry["key"] == MODE_ID for entry in drawn):
@@ -786,36 +489,11 @@ def _gui_thread_probe(core, engine, app, chosen: list[dict]) -> dict:
 
 # --------------------------------------------------------------------------------------------------------- the child
 
-def _save(out: Path, records: list[dict], references: dict) -> None:
-    import numpy as np
-
-    work = _work(out)
-    # Only the frames another API draws: the sampled ones and the item round's (the rest are held as None).
-    kept = {index for refs in references.values() for index, _rows, _q in refs}
-    key = item_key(records)
-    kept |= {index for index in [i for i, entry in enumerate(records) if entry["key"] == key][:ITEM_FRAMES]}
-    rows = [None if index not in kept else
-            {key: (base64.b64encode(value).decode("ascii") if isinstance(value, bytes) else value)
-             for key, value in entry.items() if key != "python_block"} for index, entry in enumerate(records)]
-    (work / "records.json").write_text(json.dumps(rows), encoding="utf-8")
-    np.savez_compressed(work / "references.npz", **{f"{index}@{dpr}": rows_ for dpr, refs in references.items()
-                                                     for index, rows_, _q in refs})
-
-
-def _load(out: Path) -> tuple[list[dict], dict]:
-    import numpy as np
-
-    work = _work(out)
-    rows = json.loads((work / "records.json").read_text(encoding="utf-8"))
-    records = [None if row is None else dict(row, record=base64.b64decode(row["record"])) for row in rows]
-    data = np.load(work / "references.npz")
-    references: dict = {dpr: [] for dpr in DPRS}
-    for key in data.files:
-        index, dpr = key.split("@")
-        references[float(dpr)].append((int(index), data[key], 0))
-    for dpr in DPRS:
-        references[dpr].sort(key=lambda item: item[0])
-    return records, references
+def deliver_records(out: Path) -> list[dict]:
+    """The mode's delivered records (``delivered_records``), kept in the work folder for the Vulkan child."""
+    records = delivered_records.delivered(MODE_ID, _work(out) / "deliveries")
+    delivered_records.save(_work(out) / "records.json", records)
+    return records
 
 
 def child(args) -> dict:
@@ -858,32 +536,22 @@ def child(args) -> dict:
             return record
         record["instance_created"] = True
     if args.api == "opengl":
-        records, samples = capture_runs(args.sample_every)
-        references = {dpr: python_references(samples, dpr) for dpr in DPRS}
-        _save(out, records, references)
-        del samples
-        record["captured"] = {"frames": len(records), "samples": len(references[DPRS[0]])}
-        if "block" in args.rounds:
-            try:
-                record["block"] = round_block(core, records)
-            except Exception:
-                record["block"] = {"pass": False, "error": traceback.format_exc()}
+        records = deliver_records(out)
+        record["delivered"] = {"frames": len(records)}
     else:
-        records, references = _load(out)
+        records = delivered_records.load(_work(out) / "records.json")
     engine = QQmlEngine()
     host = None
     try:
         host = core.hidden_host(*HOST_PIXELS)
-        for name in [n for n in args.rounds if n != "block"]:
+        for name in args.rounds:
             if vulkan:
                 core.set_vulkan_phase(f"n51 {name}")
             try:
                 if name == "item":
                     record[name] = round_item(core, engine, app, host, records)
-                elif name in EXTRA_ROUNDS:
-                    record[name] = EXTRA_ROUNDS[name](core, engine, app, args.api, records, out)
                 else:
-                    record[name] = round_pixels(core, engine, app, host, args.api, records, references, out)
+                    record[name] = EXTRA_ROUNDS[name](core, engine, app, args.api, records, out)
             except Exception:
                 record[name] = {"pass": False, "error": traceback.format_exc()}
     finally:
@@ -905,8 +573,6 @@ def child(args) -> dict:
                                     **{k: v for k, v in summary.items() if k != "groups"},
                                     "attribution": summary["groups"]}
         del engine
-    if args.api != "opengl":
-        record["rounds"] = [n for n in record["rounds"] if n != "block"]
     return record
 
 
@@ -928,14 +594,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=".", help="the repository root (default: the current directory)")
     parser.add_argument("--apis", nargs="+", default=list(APIS), choices=APIS)
     parser.add_argument("--rounds", nargs="+", default=list(ROUNDS), choices=ROUNDS + tuple(EXTRA_ROUNDS))
-    parser.add_argument("--sample-every", type=int, default=40, help="every Nth drawn frame of each run is a pixel sample")
     parser.add_argument("--label", default=DEFAULT_LABEL)
     parser.add_argument("--layer-path", type=Path, default=None,
                         help="the folder holding VkLayer_khronos_validation.json (VK_ADD_LAYER_PATH for this run only)")
     parser.add_argument("--require-validation", action="store_true",
                         help="a Vulkan run whose validation layer did not load is a FAIL, never a pass")
     parser.add_argument("--control", choices=sorted(CONTROLS) or None, default=None,
-                        help="one negative control, in its own Vulkan child against the kept OpenGL frames of the "
+                        help="one negative control, in its own Vulkan child against the kept records of the "
                              "finished run --label names; its verdict must be FAIL")
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--api", choices=APIS, help=argparse.SUPPRESS)
@@ -953,19 +618,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.control:
-        # A control redraws Vulkan only, against the OpenGL frames and references a finished run kept.
+        # A control draws Vulkan only, the records a finished run kept.
         args.apis, args.rounds = ["vulkan"], list(CONTROLS[args.control]["rounds"])
     elif "opengl" not in args.apis:
-        parser.error("the OpenGL child captures the frames and the references every other API compares against")
+        parser.error("the OpenGL child delivers the records every other API draws")
     vk_validation.use_layer_path(args.layer_path, _ALLOWED_ENV)
     root = host_check._root(args.repo)
     from tools import artifact_paths
 
     out = artifact_paths.evidence_dir("native_core", EVIDENCE_TOPIC, args.label)
     out.mkdir(parents=True, exist_ok=True)
-    if args.control and not all((_work(out) / name).exists()
-                                for name in ("records.json", "references.npz", "native_opengl.npz")):
-        parser.error(f"--control needs the finished run {args.label}'s work folder (records, references, OpenGL frames)")
+    if args.control and not (_work(out) / "records.json").exists():
+        parser.error(f"--control needs the finished run {args.label}'s work folder (its records)")
     environment = vk_validation.environment_record(_ALLOWED_ENV)
     results: dict = {}
     for api in [a for a in APIS if a in args.apis]:
@@ -973,7 +637,7 @@ def main(argv: list[str] | None = None) -> int:
         child_json.unlink(missing_ok=True)  # discard any earlier child record before launch
         command = [sys.executable, str(SCRIPT), "--child", "--api", api, "--repo", str(root),
                    "--module-dir", args.module_dir, "--out-dir", str(out), "--child-json", str(child_json),
-                   "--sample-every", str(args.sample_every), "--rounds", *args.rounds]
+                   "--rounds", *args.rounds]
         if args.control:
             command += ["--control", args.control]
         started = time.monotonic()
@@ -993,25 +657,18 @@ def main(argv: list[str] | None = None) -> int:
 
     verdicts = {api: api_verdict(api, record, args.require_validation) for api, record in results.items()}
     failed = [reason for _ok, reasons in verdicts.values() for reason in reasons]
-    cross = None
-    if "vulkan" in results and "pixels" in args.rounds:
-        cross = vulkan_against_opengl(out, args.control)
-        if not cross.get("pass"):
-            failed.append(f"vulkan against opengl: {cross}")
     if not environment["clean"]:
         failed.append(f"environment: {', '.join(environment['contaminating_set'])} set")
     summary = {"apis": args.apis, "rounds": args.rounds, "environment": environment, "control": args.control,
                "control_breaks": CONTROLS[args.control]["breaks"] if args.control else None,
-               "require_validation": args.require_validation, "vulkan_against_opengl": cross,
+               "require_validation": args.require_validation,
                "verdicts": {api: {"pass": ok, "failed": reasons} for api, (ok, reasons) in verdicts.items()},
                "results": results, "pass": not failed}
     name = f"summary_control_{args.control}.json" if args.control else "summary.json"
     (out / name).write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
     for api, (ok, reasons) in verdicts.items():
         print(f"{api}: {'PASS' if ok else 'FAIL'}" + ("" if ok else " (" + "; ".join(reasons)[:2000] + ")"))
-    if cross is not None:
-        print(f"vulkan against opengl: {cross}")
-    print(f"evidence: {out / name} (the work folder holds the frames: delete it once judged)")
+    print(f"evidence: {out / name} (the work folder holds the deliveries: delete it once judged)")
     if args.control:
         # A control is seen failing or it proves nothing.
         print(f"N51 CONTROL {args.control} " + ("FAILED AS EXPECTED: " + "; ".join(failed)[:4000] if failed

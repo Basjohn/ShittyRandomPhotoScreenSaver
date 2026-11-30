@@ -20,8 +20,8 @@ Three pieces shared by the offscreen benchmarks (``tools/overhead_baseline.py`` 
   discarded, while the median over frames still reflects the whole run, not its cheapest moment.
 * ``spread``: the relative spread of a case's admitted pass medians, its own noise estimate, so a
   comparison can demand more than the noise before it calls a change real.
-* ``PairedBench`` / ``BenchCase``: the measurement itself, shared by ``tools/overhead_baseline.py``
-  (every transition and Visualizer mode) and ``tools/visualizer_cost_probe.py`` (one mode): cases
+* ``PairedBench`` / ``BenchCase``: the measurement itself, used by ``tools/overhead_baseline.py``
+  (every transition and Visualizer mode): cases
   measured round-robin on one offscreen context, every sampled frame rendered ``REPEATS`` times
   right after the control (``crossfade_control``) with the fastest repeat kept, figures relative to
   that control, passes gated on it, and system conditions sampled after every pass.

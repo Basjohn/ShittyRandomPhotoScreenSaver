@@ -77,8 +77,10 @@ def test_only_declared_consumers_read_common_waveform_in_their_renderer() -> Non
 
     readers: set[str] = set()
     for mode in _ALL_MODES:
-        descriptor = get_visualizer_mode_descriptor(mode)
-        renderer_path = ROOT / (descriptor.renderer_module.replace(".", "/") + ".py")
+        get_visualizer_mode_descriptor(mode)                   # a registered mode
+        # The mode's terms and sources (the descriptor's renderer module went with the Python renderer).
+        renderer_path = ROOT / "rendering/quick/visualizer/implementations" / (
+            "sphere_voxel.py" if mode == "sphere" else f"{mode}.py")
         source = renderer_path.read_text(encoding="utf-8").replace(
             "common.waveform_count", ""
         )

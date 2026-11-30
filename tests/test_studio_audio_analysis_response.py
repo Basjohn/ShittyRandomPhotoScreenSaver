@@ -27,7 +27,7 @@ from unittest.mock import patch
 
 import pytest
 
-pytestmark = pytest.mark.qt
+pytestmark = [pytest.mark.qt, pytest.mark.usefixtures("native_core")]
 
 ENGINE_ANSWER_MODES = {"devcurve": "DEVCURVE", "oscilloscope": "OSCILLOSCOPE", "shockwave_grid": "NEON_LAKE"}
 RECORDED_INPUT_MODES = ("bubble", "extruded_bubble", "sphere")
@@ -179,7 +179,7 @@ def _studio(mode, *, reanalyse=True):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
     adapter = create_adapter(mode)
     adapter.create_renderer = _QuietRenderer
@@ -205,7 +205,7 @@ def _studio(mode, *, reanalyse=True):
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(800, 500), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(800, 500), present_on_show=False))
         return surfaces[0]
     controller = StudioController(adapter, _Store(values), _NoPresence(), factory)
     assert controller.open()

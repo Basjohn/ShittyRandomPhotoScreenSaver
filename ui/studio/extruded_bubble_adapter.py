@@ -1,8 +1,8 @@
-"""Extruded Bubble's Studio adapter: schema, deterministic evaluator, fixtures, handles, renderer.
+"""Extruded Bubble's Studio adapter: schema, deterministic evaluator, fixtures, handles.
 
 Truthfulness: every preview frame comes from EB's production logical owner (``ExtrudedBubbleFrameRuntime`` -> its
-own ``ExtrudedBubbleSimulation``, configured by ``controls_from_parameters``) and is drawn by the production
-``QuickExtrudedBubbleRenderer`` (``ui.studio.framed.QuickModeRenderer``). The renderer parameters are built by the
+own ``ExtrudedBubbleSimulation``, configured by ``controls_from_parameters``) and is drawn by the screensaver's own
+native route (``ui.studio.native_viewport``). The renderer parameters are built by the
 production presentation path (``config_applier``: spec admission, scene pan envelope, the framed camera's joint
 admission) on a bare presentation host, so no runtime controller is needed. The evaluator owns its *own* runtime;
 it never touches the desktop visualizer's runtime, engine or GL objects. Synthetic fixtures feed exactly the keyword
@@ -741,10 +741,6 @@ class ExtrudedBubbleStudioAdapter(StudioModeAdapter):
 
     def create_evaluator(self) -> ExtrudedBubbleStudioEvaluator:
         return ExtrudedBubbleStudioEvaluator()
-
-    def create_renderer(self):
-        from rendering.quick.visualizer.implementations.extruded_bubble import QuickExtrudedBubbleRenderer
-        return framed.QuickModeRenderer(MODE, QuickExtrudedBubbleRenderer)
 
     def navigation(self):
         return framed.camera_navigation(MODE, PREFIX)

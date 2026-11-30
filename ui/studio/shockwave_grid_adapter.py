@@ -24,7 +24,7 @@ Truthfulness: the Studio changes no Neon Lake simulation, timing, engine or rend
   the frame's production framed camera (``basin_view``: the ray from the eye through the point, met with the scene's
   land, ``rendering.gl_programs.neon_terrain_surface``). The session carries the record (Undo, saving, Save To
   <Preset>) and the whole-record edits (Reset Terrain, Extend Toward Horizon) are structural actions.
-* The production ``QuickShockwaveGridRenderer`` draws the resulting ``VisualizerLogicalFrame`` at the live card's
+* The screensaver's native route draws the resulting ``VisualizerLogicalFrame`` at the live card's
   presentation (Fill by default).
 """
 from __future__ import annotations
@@ -423,7 +423,7 @@ _RING_POINTS = 72
 
 
 def terrain_view(frame, geometry):
-    """The frame's production framed camera at the presented frame (``QuickShockwaveGridRenderer._view``: the card's
+    """The frame's production framed camera at the presented frame (the native route's view: the card's
     content field and its aperture), for the brush's picks and footprint."""
     from rendering.gl_programs.neon_lake_basin_program import basin_view
     from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
@@ -630,12 +630,6 @@ class NeonLakeStudioAdapter(StudioModeAdapter):
 
     def create_evaluator(self) -> NeonLakeStudioEvaluator:
         return NeonLakeStudioEvaluator()
-
-    def create_renderer(self):
-        """The production ``QuickShockwaveGridRenderer`` handed the production render-frame contract (no backdrop:
-        the mode draws its own sky)."""
-        from rendering.quick.visualizer.implementations.shockwave_grid import create_visualizer_renderer
-        return framed.ContractModeRenderer(MODE, create_visualizer_renderer)
 
     def navigation(self):
         return framed.camera_navigation(MODE, PREFIX)

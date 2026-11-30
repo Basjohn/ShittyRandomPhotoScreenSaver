@@ -229,8 +229,8 @@ def test_studio_view_and_projection_equal_production_for_the_same_card(extent):
     import numpy as np
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
-    from ui.studio.adapter import RenderCard
-    from ui.studio.waveform_adapter import WaveformStudioRenderer, camera_parameters
+    from ui.studio.native_viewport import studio_presentation
+    from ui.studio.waveform_adapter import camera_parameters
     from widgets.spotify_visualizer.presentation_geometry import (framed_aperture_scale,
                                                                  resolve_visualizer_presentation)
     values = canonical_section()
@@ -245,11 +245,9 @@ def test_studio_view_and_projection_equal_production_for_the_same_card(extent):
         content_inset=0.0, background_color=(0, 0, 0, 0), border_color=(0, 0, 0, 0), shadow_enabled=False,
         shadow_color=(0, 0, 0, 0), shadow_blur=0.0, shadow_offset=(0.0, 0.0), shadow_spread=0.0,
         shadow_extensions=(0.0, 0.0, 0.0, 0.0))
-    renderer = object.__new__(WaveformStudioRenderer)
-    renderer._presentation_key = None
-    card = RenderCard((0, 0, int(width), int(height)), (width, height), (0.0,) * 16, 1, extent,
-                      (("border_width", border), ("content_inset", 0.0)))
-    studio = renderer._resolved_presentation(card)
+    # The presentation the Studio's viewport hands the native route for that card at its frame size.
+    studio = studio_presentation("waveform_ribbon", (width, height), extent,
+                                 (("border_width", border), ("content_inset", 0.0)), dpr=1.0)
     aperture_p = framed_aperture_scale(production, content=True)
     aperture_s = framed_aperture_scale(studio, content=True)
     assert aperture_s == pytest.approx(aperture_p, rel=1e-9)

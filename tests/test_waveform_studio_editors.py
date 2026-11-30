@@ -14,7 +14,8 @@ from core.settings.visualizer_mode_registry import build_visualizer_mode_activat
 from core.settings.visualizer_presets import get_custom_preset_index
 from ui.studio.colour import display_hex, linear_from_hex
 from ui.studio.waveform_adapter import WaveformStudioAdapter, build_schema
-from tests._msaa_render_noise import assert_same_msaa_render
+
+pytestmark = pytest.mark.usefixtures("native_core")
 
 MODE = "waveform_ribbon"
 
@@ -112,7 +113,7 @@ def studio(qt_app, tmp_path):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.settings_link import open_mode_studio
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.tabs.visualizers_tab import VisualizersTab
     disable_per_call_gl_error_checking()
     manager = SettingsManager(organization="SRPSSFocusedTests", application="WaveformStudioEditors",
@@ -127,7 +128,7 @@ def studio(qt_app, tmp_path):
     surfaces = []
 
     def factory(controller):
-        surface = OffscreenStudioSurface(controller, size=(1280, 760), present_on_show=False)
+        surface = HiddenStudioSurface(controller, size=(1280, 760), present_on_show=False)
         surfaces.append(surface)
         return surface
 
@@ -483,7 +484,7 @@ def test_preset_tiles_are_drawn_by_the_production_renderer_and_differ(qt_app, tm
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
 
     class Store:
@@ -514,7 +515,7 @@ def test_preset_tiles_are_drawn_by_the_production_renderer_and_differ(qt_app, tm
 
     surfaces = []
     controller = StudioController(RealAdapter(), Store(), Presence(), lambda c: (
-        surfaces.append(OffscreenStudioSurface(c, size=(1100, 700), present_on_show=False)) or surfaces[-1]))
+        surfaces.append(HiddenStudioSurface(c, size=(1100, 700), present_on_show=False)) or surfaces[-1]))
     assert controller.open()
     surface = surfaces[0]
     try:
@@ -612,7 +613,7 @@ def test_floor_card_render_is_the_production_floor_and_tracks_floor_values(qt_ap
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
 
     class Store:
@@ -643,7 +644,7 @@ def test_floor_card_render_is_the_production_floor_and_tracks_floor_values(qt_ap
 
     surfaces = []
     controller = StudioController(RealAdapter(), Store(), Presence(), lambda c: (
-        surfaces.append(OffscreenStudioSurface(c, size=(1100, 700), present_on_show=False)) or surfaces[-1]))
+        surfaces.append(HiddenStudioSurface(c, size=(1100, 700), present_on_show=False)) or surfaces[-1]))
     assert controller.open()
     surface = surfaces[0]
 
@@ -673,7 +674,9 @@ def test_floor_card_render_is_the_production_floor_and_tracks_floor_values(qt_ap
 
 
 def test_preview_only_layer_omission_is_unreachable_from_production():
-    """The scene's preview-only omission defaults off and only the Studio sets it (never settings or runtime)."""
+    """The scene's preview-only omission defaults off and nothing in settings or runtime sets it. (The Studio's Mist
+    and Floor cards set it through the deleted Python Studio renderer; the native route does not apply the card style's
+    ``preview_hidden`` yet, so no writer is left but the default.)"""
     import ast
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
@@ -690,81 +693,4 @@ def test_preview_only_layer_omission_is_unreachable_from_production():
                     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                     if any(isinstance(t, ast.Attribute) and t.attr == "preview_hidden" for t in targets):
                         writers.append(path.relative_to(root).as_posix())
-    assert sorted(set(writers)) == ["rendering/quick/scene3d/waveform.py", "ui/studio/waveform_adapter.py"]
-
-
-def test_preview_layer_omission_changes_only_flagged_renders(qt_app):
-    """Real renderer: the same frame drawn through the Studio snapshot path with no flag equals a second
-    unflagged draw (the production path is deterministic and untouched), while hiding the actors changes it."""
-    import numpy as np
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    from core.settings.visualizer_presets import resolve_visualizer_activation_payload
-    from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
-    disable_per_call_gl_error_checking()
-
-    class Store:
-        def __init__(self):
-            self.values = dict(resolve_visualizer_activation_payload(
-                {"mode": MODE, f"preset_{MODE}": 0}, mode=MODE).resolved_config)
-
-        def snapshot(self):
-            return dict(self.values)
-
-        def commit(self, values, changed):
-            self.values.update(values)
-            return dict(self.values)
-
-        def preset_label(self):
-            return "Test"
-
-    class Presence:
-        def conceal(self):
-            pass
-
-        def reveal(self):
-            pass
-
-    class RealAdapter(WaveformStudioAdapter):
-        def recorded_clips(self):
-            return ()
-
-    surfaces = []
-    controller = StudioController(RealAdapter(), Store(), Presence(), lambda c: (
-        surfaces.append(OffscreenStudioSurface(c, size=(900, 600), present_on_show=False)) or surfaces[-1]))
-    assert controller.open()
-    surface = surfaces[0]
-    shots = {}
-    controller.viewport.snapshotReady.connect(
-        lambda key, w, h, pixels: shots.__setitem__(key, np.frombuffer(pixels, np.uint8).reshape(h, w, 4).astype(float)))
-    try:
-        controller.select_fixture("peak")
-        controller.seek(4.0)
-        for _ in range(300):
-            surface.pump()
-            if controller.bridge.viewportStatus == "live":
-                break
-        frame = controller.last_frame
-        extent = controller.framings[0].extent
-        for key, style in (("plain_a", ()), ("plain_b", ()),
-                           ("haze", (("preview_hidden", ("actors", "reflected_actors")),))):
-            controller.viewport.request_snapshot(key, frame, (240, 160), (120.0, 80.0), extent, style)
-        for _ in range(200):
-            surface.pump()
-            qt_app.processEvents()
-            if len(shots) == 3:
-                break
-        assert set(shots) == {"plain_a", "plain_b", "haze"}
-        # Two requests of one frame: equal up to the driver's 4x MSAA quantization noise (tests/_msaa_render_noise.py:
-        # with every input identical the multisampled colour still flips a level on a pixel or two, so exact equality
-        # flaked); the flagged render is a real change the same check rejects.
-        assert_same_msaa_render(shots["plain_a"], shots["plain_b"])
-        with pytest.raises(AssertionError):
-            assert_same_msaa_render(shots["haze"], shots["plain_a"])
-        assert shots["plain_a"].mean() > 8.0
-        assert np.abs(shots["haze"] - shots["plain_a"]).mean() > 2.0
-        # The live viewport kept drawing with the actors (its style never carries the flag).
-        assert not dict(controller.framings[0].style).get("preview_hidden")
-    finally:
-        controller.close()
-        qt_app.processEvents()
+    assert sorted(set(writers)) == ["rendering/quick/scene3d/waveform.py"]

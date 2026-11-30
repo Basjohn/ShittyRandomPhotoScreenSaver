@@ -10,7 +10,9 @@ import pytest
 
 from ui.studio.adapter import RECORDED, StudioFixture
 
-from tests.test_waveform_studio_second_mode import Presence, ToyAdapter, ToyEvaluator, ToyRenderer, ToyStore
+from tests.test_waveform_studio_second_mode import Presence, ToyAdapter, ToyEvaluator, ToyStore
+
+pytestmark = pytest.mark.usefixtures("native_core")
 
 CLIPS = (StudioFixture("clip:first", "First", RECORDED, 5.0, "first.srclip"),
          StudioFixture("clip:second", "Second", RECORDED, 7.0, "second.srclip"))
@@ -54,12 +56,11 @@ class ClipAdapter(ToyAdapter):
 @pytest.fixture
 def clip_studio(qt_app):
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
-    ToyRenderer.drawn, ToyRenderer.released = [], 0
+    from ui.studio.surface import HiddenStudioSurface
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(900, 600), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(900, 600), present_on_show=False))
         return surfaces[-1]
     adapter = ClipAdapter()
     controller = StudioController(adapter, ToyStore(), Presence(), factory)
@@ -234,11 +235,11 @@ def test_a_job_that_finished_inside_the_loader_never_blocks_the_clip(qt_app):
     """A job that already finished when the loader returned is not running: the clip reports its failure, and the
     next selection of it (Retry) starts a new analysis instead of being ignored as "already analysing"."""
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     surfaces = []
     adapter = SyncFailAdapter()
     controller = StudioController(adapter, ToyStore(), Presence(), lambda c: surfaces.append(
-        OffscreenStudioSurface(c, size=(900, 600), present_on_show=False)) or surfaces[-1])
+        HiddenStudioSurface(c, size=(900, 600), present_on_show=False)) or surfaces[-1])
     try:
         assert controller.open()
         surfaces[0].pump(2)
@@ -283,12 +284,12 @@ class FailingEvaluator(ClipEvaluator):
 
 def test_a_failed_evaluator_analysis_is_shown_once_with_retry(qt_app):
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     surfaces = []
     adapter = ClipAdapter()
     adapter.create_evaluator = FailingEvaluator
     controller = StudioController(adapter, ToyStore(), Presence(), lambda c: surfaces.append(
-        OffscreenStudioSurface(c, size=(900, 600), present_on_show=False)) or surfaces[-1])
+        HiddenStudioSurface(c, size=(900, 600), present_on_show=False)) or surfaces[-1])
     assert controller.open()
     surfaces[0].pump(2)
     bridge = controller.bridge

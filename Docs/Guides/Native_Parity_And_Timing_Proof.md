@@ -14,8 +14,8 @@ Decided with the operator on 17 Nov 2026, after Bubble's parity had been resting
 
 | Layer | Question | How | Runs on |
 |---|---|---|---|
-| **L, logic and reactivity** | Does the native path receive exactly what the Python renderer uses? | Per frame, the packed record and settings must be byte-identical between the two paths. No rendering. | CPU only, every frame of every take and reaction mode |
-| **P, pixels** | Is anything drawn differently? | Every frame is drawn and its readback hashed. Images are kept only for failing frames. Rule (a) is native OpenGL vs Python; rule (b) is Vulkan vs native OpenGL. | Hidden host, both backends |
+| **L, logic and reactivity** | Does the native core receive exactly what it received before? | Per frame, the packed record, settings, card, blocks and geometry digests must be byte-identical to the stored ones (`native_record_identity.py --store compare`). No rendering. | CPU only, every frame of every take and reaction mode |
+| **P, pixels** | Is anything drawn differently? | Every frame is drawn and its readback hashed against the stored native hashes. Images are kept only for failing frames. Rule (b) is Vulkan vs native OpenGL; rule (a), native OpenGL vs the Python renderer, went with the Python renderer (one renderer). | Hidden host, both backends |
 | **T, timing and smoothness** | Is anything drawn later or less evenly? | Live cadence and presentation in the real process (section 4). | Invisible saver on Display 1, never Display 0 |
 | **C, cost** | What does it cost? | GPU time per pass, median and p90 of 240 frames, with the GPU state and display state recorded. | Hidden host plus the invisible saver |
 
@@ -44,11 +44,9 @@ L, response tools, timing parity) applies to it.
 - **L:** every frame of every take and reaction mode, once, on the module that merges. A fix found along the way
   is confirmed on a subset: the runs that showed the difference, plus one other take. The full set is not rerun
   after each build, because a later C++ change would invalidate it again.
-- **P:** the Python reference hashes are rendered once per take, reaction mode and placement, then cached. The Python
-  renderers are frozen until N5.2h deletes them, so the references never need re-rendering, except after a
-  checklist-16 conversion (a port's decided change to the Python renderer): its references redraw once through the
-  cache key, with stills before and after and the port's showcase WebP. Each native run renders
-  only the native path against the cache.
+- **P:** (the ports, until the Python renderers were deleted) the Python reference hashes were rendered once per take,
+  reaction mode and placement, then cached, and each native run rendered only the native path against the cache. Since
+  the one renderer, P compares native frames with stored native hashes only.
 - **Rendering defects found during a port:** reproduce the failure and fix it at the rendering boundary. Record
   the expected visual change and a control that distinguishes the correction from the defect. Use the corrected
   output as the reference and check unaffected paths for drift. After the Vulkan-default flip (NF), Vulkan is the
@@ -158,6 +156,15 @@ L, response tools, timing parity) applies to it.
 - **No coverage sampling:** P hashes every frame of all three takes.
 - **Native before against native after, per backend.** There is no Python render and no tolerance: any hash change
   fails, and byte identity is the acceptance.
+- **P on Vulkan, fast:** `owner_render_parity.py --native --native-only --api vulkan --mode M --recording TAKE
+  --seconds 30 --runs M [--against BEFORE/native_render_parity.json] --out <evidence dir>`. It draws the take through
+  the production native route in the module's own hidden host (product sampling, byte-reproducible on Vulkan) and
+  hashes every frame; with `--against` it lists every changed frame (`changed`, `changed_runs`) and passes on none.
+  Run it once before the change (the hashes are the baseline), once after on the same module build for a no-change
+  control (0 changed), and `--shader-control` is the negative control. It draws the Visualizer's content at the
+  display placement (not the card's shell or the photograph under it), and the frames after the mode switch are the
+  partner's, which the core's admission may reject (counted in the run's output). Proved on Neon Lake, 30 s of
+  nightsolong: 81-84 s a run. Evidence: `.artifacts/evidence/visualizers/shockwave_grid/vulkan_native_compare/20261130_*`.
 - **L** reruns if the change touches the simulation, settings or packing, as native before against native after (record,
   settings and block digests per frame; no Python renderer). A logic change also needs Bubble's BTF
   section 24 lock, or the mode's equivalent, plus its response tools.

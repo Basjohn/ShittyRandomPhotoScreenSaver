@@ -322,3 +322,125 @@ def test_a_mode_switch_that_never_completes_fails_the_run(qt_app, qtbot, monkeyp
     record = driver.switches[0]
     assert summary["failures"] == [
         f"mode switch 0 ({record['from_mode']} -> {record['expected_mode']}) never completed"]
+
+
+# The live run of 30 Nov (evidence 20261130_step6_swaps_vulkan): an expanded Dashboard view cycled devcurve ->
+# shockwave_grid, and the tool expected sphere. The product is right (while expanded the cycle skips modes that cannot
+# be expanded, operator 7 Nov); the tool's expectation is now the production rule.
+_RUN_ACTIVATION = {"bubble": False, "devcurve": True, "extruded_bubble": True, "extruded_spectrum": True,
+                   "oscilloscope": False, "shockwave_grid": True, "spectrum": False, "sphere": True,
+                   "waveform_ribbon": True}
+
+
+class _ReducerCoordinator:
+    """The coordinator's cycle surface over the real takeover reducer (phase, the services' capability)."""
+
+    def __init__(self, phase, capable) -> None:
+        self._phase, self._services, self._retired = phase, SimpleNamespace(mode_capable=capable), False
+
+    @property
+    def phase(self):
+        return self._phase
+
+    def mode_cycle_requested(self, order, request) -> bool:
+        from core import expanded_visualizer_takeover as takeover
+
+        candidates = tuple((str(mode), bool(self._services.mode_capable(str(mode)))) for mode in order)
+        step = takeover.reduce(takeover.TakeoverState(phase=self._phase, generation=1),
+                               takeover.ModeCycleRequested(1, 1, candidates))
+        forwards = [a for a in step.actions if isinstance(a, takeover.ForwardModeRequest)]
+        return bool(forwards) and bool(request(forwards[0].mode_id))
+
+
+def _cycling_manager(phase):
+    from engine.display_manager import DisplayManager
+    from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
+
+    controller = SimpleNamespace(mode_id="devcurve", settings_model=SimpleNamespace(mode_activation=_RUN_ACTIVATION))
+    manager = bare_display_manager(settings_manager=None,
+                                   _widgets_config_snapshot={"spotify_visualizer": {"mode_activation": _RUN_ACTIVATION}},
+                                   _quick_visualizer_owner=visualizer_owner_double(controller))
+    requested: list[str] = []
+    manager._request_quick_visualizer_mode = lambda target, **_kw: requested.append(str(target)) or True
+    if phase is not None:
+        manager._expanded_display_coordinator = _ReducerCoordinator(
+            phase, lambda mode: DisplayManager._expanded_display_mode_capable(manager, mode))
+    return manager, requested
+
+
+@pytest.mark.parametrize("phase_name", ["EXPANDED", "ORDINARY", None])
+def test_the_switch_expects_the_mode_the_production_cycle_requests(phase_name):
+    from core.expanded_visualizer_takeover import Phase
+    from engine.display_manager import DisplayManager
+    from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
+
+    phase = getattr(Phase, phase_name) if phase_name else None
+    manager, requested = _cycling_manager(phase)
+    DisplayManager._cycle_quick_visualizer_mode(manager)             # the production gesture
+    expected, expanded = mode_switch.expected_cycle_mode(manager, "devcurve", _RUN_ACTIVATION)
+    assert requested == [expected]
+    assert expanded is (phase is Phase.EXPANDED)
+    plain = next_visualizer_mode_id("devcurve", _RUN_ACTIVATION)
+    if phase is Phase.EXPANDED:
+        # The run's reading: sphere and extruded_spectrum cannot be expanded, so the cycle lands on shockwave_grid.
+        assert (plain, expected) == ("sphere", "shockwave_grid")
+    else:
+        assert expected == plain == "sphere"
+
+
+def test_the_old_expectation_disagrees_with_the_expanded_cycle():
+    # Negative control: the tool's former expectation (next enabled mode, ignoring the takeover) is not what the
+    # production gesture requests while expanded; it is the failure the 30 Nov run reported.
+    from core.expanded_visualizer_takeover import Phase
+    from engine.display_manager import DisplayManager
+    from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
+
+    manager, requested = _cycling_manager(Phase.EXPANDED)
+    DisplayManager._cycle_quick_visualizer_mode(manager)
+    assert requested != [next_visualizer_mode_id("devcurve", _RUN_ACTIVATION)]
+
+
+def _route_owner(status, mode="devcurve"):
+    route = SimpleNamespace(bound_content_status=lambda: (mode, status))
+    item = SimpleNamespace(_native_route=route)
+    return SimpleNamespace(_presentation_runtime=SimpleNamespace(scene_controller=SimpleNamespace(
+        visualizer_item=item)))
+
+
+def test_the_warm_reading_reports_the_bound_build_and_marks_a_pre_m2_module():
+    from rendering.native.composite import ContentStatus
+
+    build = ContentStatus(10, 0, 0, False, binds=2, drawn_bind=2, warm_done=14, warm_pending=0,
+                          pipelines_created=5, create_ns=12_500_000, max_create_ns=6_000_000, fast_creates=2,
+                          warm_build=3, build_units=5, warm_records=4, total_created=11, total_create_ns=30_000_000)
+    reading = mode_switch.native_warm_reading(_route_owner(build))
+    assert reading["per_build"] is True and reading["drawn"] is True
+    assert (reading["build"], reading["units"], reading["records_warming"], reading["created"], reading["fast"],
+            reading["max_create_ms"], reading["create_ms"]) == (3, 5, 4, 5, 2, 6.0, 12.5)
+    old = build._replace(warm_build=0, build_units=0, warm_records=0, total_created=0, total_create_ns=0)
+    assert mode_switch.native_warm_reading(_route_owner(old))["per_build"] is False
+    assert mode_switch.native_warm_reading(_route_owner(build._replace(drawn_bind=1)))["drawn"] is False
+    # Off the native route (no route, no bound content) there is no reading.
+    assert mode_switch.native_warm_reading(SimpleNamespace()) is None
+    no_content = SimpleNamespace(_presentation_runtime=SimpleNamespace(scene_controller=SimpleNamespace(
+        visualizer_item=SimpleNamespace(_native_route=SimpleNamespace(bound_content_status=lambda: None)))))
+    assert mode_switch.native_warm_reading(no_content) is None
+
+
+def test_each_switch_reports_its_largest_swap_gap_inside_the_switch():
+    ms = 1_000_000
+    swaps = {0: [0, 11 * ms, 22 * ms, 70 * ms, 81 * ms, 92 * ms, 300 * ms, 311 * ms], 1: [5 * ms, 16 * ms, 40 * ms]}
+    gap = mode_switch.largest_swap_gap(swaps, 20 * ms, 90 * ms)
+    assert gap == {"gap_ms": 48.0, "at_ms": 2.0, "screen": 0}
+    # A gap that begins after the window is not the switch's; one that overlaps its end is (a stall at the edge).
+    assert mode_switch.largest_swap_gap(swaps, 82 * ms, 95 * ms)["gap_ms"] == 208.0
+    assert mode_switch.largest_swap_gap(swaps, 312 * ms, 400 * ms) is None
+    assert mode_switch.largest_swap_gap(None, 0, 1) is None
+    state = {"switches": [{"index": 0, "from_mode": "devcurve", "expected_mode": "sphere", "completed": True,
+                           "completed_mode": "sphere", "fired_ns": 20 * ms, "completed_ns": 90 * ms,
+                           "native_warm": {"mode": "sphere"}, "expanded": False}],
+             "events": [{"event": "exit_after_stop"}]}
+    summary = mode_switch.analyse_mode_switches(state, times=[1.0], returncode=0, swaps_by_screen=swaps)
+    assert summary["failures"] == []
+    assert summary["switches"][0]["largest_swap_gap"]["gap_ms"] == 48.0
+    assert summary["switches"][0]["native_warm"] == {"mode": "sphere"}

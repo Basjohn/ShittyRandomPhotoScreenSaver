@@ -1,5 +1,4 @@
 """Actual opaque world-plane coverage, coordinates, occlusion and actor-clip negative controls."""
-from dataclasses import replace
 import numpy as np
 import pytest
 from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
@@ -172,31 +171,3 @@ def test_negative_control_larger_plane_and_disabled_depth_test_cannot_remove_act
 
 # At the steepest grounded pose. Under the long-lens grounded orbit (51f7723d) the scene's mirror image
 # lies below the near-level (tilt .5) frame, so the floor's reflection is physically out of view there.
-def test_production_floor_material_and_specular_cap_share_coverage_and_reflection(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.visualizer.implementations.waveform_ribbon import QuickWaveformRibbonRenderer
-    from tests.test_waveform_ribbon_mode import frame_for
-    from widgets.spotify_visualizer.render_state import freeze_render_fields
-    target=OffscreenRenderTarget(240,160);renderer=QuickWaveformRibbonRenderer()
-    try:
-        frame=frame_for(target);state=frame.snapshot.logical.mode_state
-        # Slightly zoomed out: at the authored framing the mirror image sits at the very edge of this steepest pose,
-        # so any small rise of the sheets would push the measured reflection out of frame.
-        values={**dict(state.parameters),'waveform_ribbon_tilt':-1.,'waveform_ribbon_scene_scale':.8}
-        # Isolate receiver/cap behavior from the rejected finite old haze.
-        environment=replace(state.scene.environment,mist={**state.scene.environment.mist,'uMistShape':(0.,0.,0.,0.)})
-        state=replace(state,parameters=freeze_render_fields(values),scene=replace(state.scene,fog=None,environment=environment))
-        def draw(cap,reflection):
-            floor=replace(state.scene.floor,specular_max_height=cap,reflection=reflection)
-            frame.snapshot.logical.mode_state=replace(state,scene=replace(state.scene,floor=floor))
-            target.bind();renderer.render(frame)
-            return target.read_rgba()[:,:,:3].astype(float)
-        plain=draw(10000,0.);capped_plain=draw(80,0.)
-        np.testing.assert_allclose(capped_plain,plain,atol=1.)  # capped specular cannot replace the roughness map
-        inline=draw(10000,4.5)-plain
-        capped=draw(80,4.5)-capped_plain
-        a,b=inline.clip(0).mean(),capped.clip(0).mean()
-        assert a>.2 and .8<b/a<1.2,(a,b,b/a)
-    finally:renderer.release_resources();target.close()

@@ -97,13 +97,13 @@ def test_editing_a_curated_preset_never_moves_the_golden(golden, monkeypatch):
 
 
 def test_sphere_renders_visible_distinct_cases_from_frozen_test_settings(qt_app):
-    """Check actual GL output and effect behaviour, not historical artist-chosen pixels.
+    """Check actual native route output (the hidden host) and effect behaviour, not historical
+    artist-chosen pixels.
 
     The prior pixel golden failed whenever the renderer's intentional reflection filter
     changed. A fixed image is optional REVIEW evidence, not an automatic acceptance oracle.
     Curated preset files have no influence on these frozen test-owned captures.
     """
-    pytest.importorskip("OpenGL")
     import numpy as np
     from tools.visualizer_replay.sphere_golden import VISUAL_CASES, render_visual_cases
 

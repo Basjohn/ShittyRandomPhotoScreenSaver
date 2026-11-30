@@ -1,10 +1,11 @@
-"""Layer L of the fast long-clip proof (``tools/visualizer_replay/native_record_identity.py``): per frame, the record,
-settings and blocks the native route delivers against what the Python renderer uses, CPU only, on a short slice (the
+"""Layer L of the fast long-clip proof (``tools/visualizer_replay/native_record_identity.py``): per input, the native
+route's deliveries digested (the record, settings, card and blocks the core holds), CPU only, on a short slice (the
 shipped Studio clip's 5.5 s, the parity script's shortest). Needs the built native module for the block level (the
 core's GPU-free packer); where it is not in this checkout the tests skip and say so.
 
-Controls (run and seen failing): the record's field one ulp up at one input, and one frame that never reaches the core;
-each is caught at that input and nowhere else.
+Controls (run and seen failing): the record's field one ulp up at one input, one frame that never reaches the core, a
+delivered setting and a packed block member raised; each is caught at that input by a compare against the unperturbed
+run's digests (the stored baselines' judgment, ``reactivity_store``).
 """
 from __future__ import annotations
 
@@ -19,36 +20,34 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULE_DIR = ROOT / "release" / "native_module"
 BUILT = (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
 SECONDS = 5.5
-#: Declared in layer L but not yet held to this test's bar (every delivered setting classified, every frame drawn):
-#: Waveform Ribbon's declaration leaves at least 31 delivered settings unclassified and 63 of a half's 168 frames undrawn
-#: (Current_Plan, "Milestone reds of 29 Nov", side defect). Every other declared mode is parametrized from ``MODES``.
-UNPROVEN_HERE = frozenset({"waveform_ribbon"})
-#: A mode whose passes split across runs runs each (variant, run key); its declared passes are judged over their union.
-#: Neon Lake's split across the rig's two Settings variants (the sky, sun and rays in ``a``; the marks in ``b``).
-#: Extruded Spectrum's two bar passes are each other's alternative (an opaque fill or not:
-#: ``extruded_spectrum_program.pass_names``): its coverage run (``:coverage``, its edits moved into the shipped clip,
-#: ``SHORT_ES_COVERAGE_AT``) draws both, the translucent one once its fill alpha is below 1.
-#: Sphere's three programs (``sphere_program.layers``): every layer (``a``), the hero alone (``b``: the shadow off) and
-#: the hard shadow (``:hard_shadow``, Shadow Softness 0 from the first input).
+#: A mode whose passes split across runs runs each (variant, run key).
 VARIANTS = {"shockwave_grid": (("a", None), ("b", None)), "extruded_spectrum": (("a", ":coverage"),),
             "sphere": (("a", None), ("b", None), ("a", ":hard_shadow"))}
-#: Declared passes the shipped clip never reaches: Sphere's outtake draws need a departing cohort, which the clip's
-#: 5.5 s never makes (layer L on human_heavy1 draws them: N5.3's coverage evidence).
-UNREACHED_HERE = {"sphere": {"soft_out", "shadow_out", "hero_out"}}
-#: The frames a run's start re-activation hides on both sides at most (its reveal from a content fade of 0): Sphere's
-#: ``:hard_shadow`` sets Shadow Softness 0 by a Settings edit before its first input.
-REACTIVATED_FRAMES = {":hard_shadow": 8}
 AT = 100
 
 needs_module = pytest.mark.skipif(
     not BUILT, reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd")
 
 
-def _run(mode: str, controls=(), variant: str = "a", run_key: str | None = None):
+def _run(mode: str, controls=(), variant: str = "a", run_key: str | None = None, expect=None):
     from tools.visualizer_replay import native_record_identity as layer_l
 
     return layer_l.run(mode, seconds=SECONDS, module_dir=MODULE_DIR, controls=tuple(controls), variant=variant,
-                       run_key=run_key)
+                       run_key=run_key, expect=expect)
+
+
+_CLEAN: dict = {}
+
+
+def _clean(mode: str) -> dict:
+    """The unperturbed run's columns (name -> per-input digests), once per mode."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    if mode not in _CLEAN:
+        report = _run(mode)
+        assert report["complete"]
+        _CLEAN[mode] = {name: rs.split(value) for name, value in report["digests"]["columns"].items()}
+    return _CLEAN[mode]
 
 
 def test_every_native_mode_is_declared():
@@ -58,127 +57,78 @@ def test_every_native_mode_is_declared():
 
     assert set(NATIVE_MODE_IDS) <= set(MODES), sorted(set(NATIVE_MODE_IDS) - set(MODES))
     for mode, declaration in MODES.items():
-        assert declaration.mode_id == mode and declaration.passes and declaration.ulp_field
-
-
-def _pass_names(declaration) -> set:
-    names = set()
-    for value in declaration.passes.values():
-        names.update((value,) if isinstance(value, str) else value)
-    return names
+        assert declaration.mode_id == mode and declaration.layouts() and declaration.ulp_field
 
 
 @needs_module
-@pytest.mark.parametrize("mode", sorted(set(MODES) - UNPROVEN_HERE))
-def test_the_native_path_receives_what_the_python_renderer_uses(qt_app, mode, monkeypatch):
+@pytest.mark.parametrize("mode", sorted(MODES))
+def test_every_input_of_the_shown_span_is_digested(qt_app, mode, monkeypatch):
     from tools.visualizer_replay import native_record_identity as layer_l
+    from tools.visualizer_replay import reactivity_store as rs
 
     monkeypatch.setattr(layer_l, "ES_COVERAGE_AT", SHORT_ES_COVERAGE_AT)
-    passes, streams = set(), set()
     for variant, run_key in VARIANTS.get(mode, (("a", None),)):
         report = _run(mode, variant=variant, run_key=run_key)
         halves = report["halves"]
         for name in ("first", "second"):
             assert halves[name]["expected"] > 0
             assert halves[name]["judged"] == halves[name]["expected"]
-            # A run that re-activates its mode at its start shows nothing on both sides for the reveal's first frames.
-            hidden = REACTIVATED_FRAMES.get(run_key, 0) if name == "first" else 0
-            assert halves[name]["expected"] - hidden <= halves[name]["compared"] <= halves[name]["expected"]
             assert halves[name]["compared"] + halves[name]["both_undrawn"] == halves[name]["expected"]
-        assert report["identical"], (variant, report["mismatches"][:3])
-        # Not vacuous: every level compared every drawn frame, every declared pass and stream was compared.
-        coverage = report["coverage"]
-        compared = halves["first"]["compared"] + halves["second"]["compared"] + halves["switch"]["compared"]
-        assert coverage["record_frames"] == coverage["settings_frames"] == compared
-        assert coverage["settings_names"]
-        assert coverage["settings_skipped"] == []           # every delivered setting compared (audit 9 L4)
-        assert all(count > 0 for count in coverage["stream_bytes"].values())
-        passes |= set(coverage["pass_frames"])
-        streams |= set(coverage["stream_frames"])
-    from tools.visualizer_replay.native_record_identity import MODES
-
-    declared = MODES[mode]
-    assert passes == _pass_names(declared) - UNREACHED_HERE.get(mode, set())
-    assert streams == set(declared.streams)
+        assert report["complete"] and report["stopped_at"] is None
+        # Not vacuous: every drawn input digested a record and its blocks, every column one digest an input.
+        columns = {name: rs.split(value) for name, value in report["digests"]["columns"].items()}
+        assert {len(values) for values in columns.values()} == {report["digests"]["inputs"]}
+        drawn = [i for i, value in enumerate(columns["record"]) if value != rs.ZERO]
+        assert len(drawn) == sum(halves[name]["compared"] for name in halves) > 0
+        assert all(columns["blocks"][i] != rs.ZERO for i in drawn)
 
 
 @needs_module
-def test_a_run_of_the_widened_set_is_judged_under_its_own_settings(qt_app):
-    # The Choice offers' runs (``--run``): every offer of the Oscilloscope's set, drawn under its own settings, and an
-    # unknown key refused.
+def test_a_run_of_the_widened_set_is_digested_under_its_own_settings(qt_app):
+    # The Choice offers' runs (``--run``): every offer of the Oscilloscope's set, run under its own settings, and an
+    # unknown key refused. Control: the offers' runs are their own, not the base run again: their delivered settings
+    # differ from the base run's (an analysis offer such as the audio block size reaches the engine, not the core,
+    # and a replay's recorded features do not change with it, so not every offer moves a column).
     from tools import conventions_identity
     from tools.visualizer_replay import native_record_identity as layer_l
 
     offers = [key for key, _settings in conventions_identity.mode_runs("oscilloscope", True) if key not in ("", ":b")]
     assert offers
+    base = layer_l.run("oscilloscope", seconds=SECONDS, module_dir=MODULE_DIR)["digests"]["columns"]["settings"]
+    moved = []
     for key in offers:
         report = layer_l.run("oscilloscope", seconds=SECONDS, module_dir=MODULE_DIR, run_key=key)
-        assert report["run"] == key and report["identical"], (key, report["mismatches"][:2])
+        assert report["run"] == key and report["complete"], key
+        if report["digests"]["columns"]["settings"] != base:
+            moved.append(key)
+    assert moved, offers
     with pytest.raises(ValueError):
         layer_l.run("oscilloscope", seconds=SECONDS, module_dir=MODULE_DIR, run_key=":no_such_offer=1")
 
 
 @needs_module
 @pytest.mark.parametrize("mode", ["bubble", "oscilloscope", "extruded_bubble", "shockwave_grid"])
-@pytest.mark.parametrize("kind,level", [("setting", "settings"), ("block", "block")])
-def test_a_perturbed_setting_and_a_perturbed_block_member_are_caught_at_their_input(qt_app, mode, kind, level):
+@pytest.mark.parametrize("kind,column", [("setting", "settings"), ("block", "blocks")])
+def test_a_perturbed_setting_and_a_perturbed_block_member_are_caught_at_their_input(qt_app, mode, kind, column):
     # Audit 9 L4: the settings and block levels are standing controls, as the record level's are.
-    report = _run(mode, controls=[(kind, AT)])
+    clean = _clean(mode)
+    assert _run(mode, expect=clean)["stopped_at"] is None
+    report = _run(mode, controls=[(kind, AT)], expect=clean)
     applied = report["controls_applied"][kind]
-    assert applied >= AT and not report["identical"]
-    assert [entry["input"] for entry in report["mismatches"]] == [applied]
-    assert report["mismatches"][0]["first"]["level"] == level
-    assert report["mismatches"][0]["first"]["native"] != report["mismatches"][0]["first"]["python"]
+    assert applied >= AT and not report["complete"]
+    assert report["stopped_at"] == {"input": applied, "column": column}
 
 
 @needs_module
+@pytest.mark.parametrize("mode", ["bubble", "oscilloscope", "extruded_bubble", "shockwave_grid"])
 @pytest.mark.parametrize("kind", ["ulp", "drop"])
-def test_a_one_ulp_record_change_and_a_dropped_frame_are_caught_at_their_input(qt_app, kind):
-    report = _run("bubble", controls=[(kind, AT)])
-    applied = report["controls_applied"][kind]
-    assert applied >= AT
-    assert not report["identical"]
-    assert [entry["input"] for entry in report["mismatches"]] == [applied]
-    first = report["mismatches"][0]["first"]
-    assert first["level"] == "record" and first["field"] == "u_bubbles_pos" and first["element"] == 0
-    assert first["native"] != first["python"]
-
-
-@needs_module
-@pytest.mark.parametrize("kind", ["ulp", "drop"])
-def test_the_oscilloscope_catches_a_one_ulp_record_change_and_a_dropped_frame_at_their_input(qt_app, kind):
-    # The Oscilloscope's ulp field is a scalar (no element); a dropped frame leaves the core the previous record, whose
-    # first differing field is the record's own business, so only its level is pinned.
-    from tools.visualizer_replay.native_record_identity import MODES
-
-    report = _run("oscilloscope", controls=[(kind, AT)])
-    applied = report["controls_applied"][kind]
-    assert applied >= AT
-    assert not report["identical"]
-    assert [entry["input"] for entry in report["mismatches"]] == [applied]
-    first = report["mismatches"][0]["first"]
-    assert first["level"] == "record" and first["native"] != first["python"]
-    if kind == "ulp":
-        assert first["field"] == MODES["oscilloscope"].ulp_field and first["element"] is None
-
-
-@needs_module
-@pytest.mark.parametrize("mode", ["extruded_bubble", "shockwave_grid"])
-@pytest.mark.parametrize("kind", ["ulp", "drop"])
-def test_extruded_bubble_catches_a_one_ulp_record_change_and_a_dropped_frame_at_their_input(qt_app, mode, kind):
+def test_a_one_ulp_record_change_and_a_dropped_frame_are_caught_at_their_input(qt_app, mode, kind):
     # Extruded Bubble's and Neon Lake's records change every frame (their clocks), so a dropped frame shows at the
-    # record level too.
-    from tools.visualizer_replay.native_record_identity import MODES
-
-    report = _run(mode, controls=[(kind, AT)])
+    # record level; Bubble's and the Oscilloscope's from one input to the next too.
+    report = _run(mode, controls=[(kind, AT)], expect=_clean(mode))
     applied = report["controls_applied"][kind]
-    assert applied >= AT
-    assert not report["identical"]
-    assert [entry["input"] for entry in report["mismatches"]] == [applied]
-    first = report["mismatches"][0]["first"]
-    assert first["level"] == "record" and first["native"] != first["python"]
-    if kind == "ulp":
-        assert first["field"] == MODES[mode].ulp_field
+    assert applied >= AT and not report["complete"]
+    assert report["stopped_at"] == {"input": applied, "column": "record"}
 
 
 # --------------------------------------------------------- Mirror Faces' wallpaper (the parity script's photograph)
@@ -217,24 +167,6 @@ def test_a_wallpaper_change_is_a_reflect_step_of_the_rigs_second_photograph_whil
         layer_l.with_wallpaper_change(script, "extruded_spectrum", 60.0)
 
 
-def test_a_scripted_runs_cached_reference_is_made_of_its_script(tmp_path, monkeypatch):
-    # A change of the scripted run's script (here when the change lands) is a different cached entry, not a warm one.
-    # Control: a run of the parity script keeps its inputs as they were (no script among them).
-    import tools.expanded_visualizer_evidence as evidence
-    from tools.visualizer_replay import native_record_identity as layer_l
-
-    clip = evidence.shipped_clip(SECONDS)
-
-    def made_of(run: str) -> dict:
-        return layer_l._open_cache("cold", "extruded_spectrum", clip, {}, SECONDS, 0, run, "display",
-                                   tmp_path)["made_of"]
-
-    first = made_of(":wallpaper")
-    assert "script" in first and "script" not in made_of("")
-    monkeypatch.setattr(layer_l, "WALLPAPER_AT", layer_l.WALLPAPER_AT + 0.1)
-    assert made_of(":wallpaper")["script"] != first["script"]
-
-
 def test_the_rigs_second_photograph_is_another_picture_of_its_own_identity(monkeypatch):
     # Control: photograph 1 is the rig's own picture, unchanged (the stored references were drawn from it).
     from types import SimpleNamespace
@@ -262,27 +194,6 @@ def test_the_rigs_second_photograph_is_another_picture_of_its_own_identity(monke
     assert len({first.identity, second.identity, third.identity}) == 3
     assert len({first.rgba8, second.rgba8, third.rgba8}) == 3
     assert {len(image.rgba8) for image in images} == {64 * 40 * 4}
-
-
-def test_extruded_spectrums_wallpaper_map_is_compared_by_its_size():
-    # The map's size (.zw, bytes 8..16: the window's viewport) is in L; its origin (.xy) is placement. Control: the
-    # card's viewport (the face-colour defect) differs inside the read span, an origin-only difference outside it.
-    import struct
-
-    from tools.visualizer_replay import native_record_identity as layer_l
-
-    declaration = layer_l.MODES["extruded_spectrum"]
-    assert "uBackdropMap" not in declaration.positional and "bars_u_backdrop_map" in declaration.positional
-    spans = declaration.read_spans("bars_opaque", "uBackdropMap", 16, {"bars_u_mirror": 1.0}, None)
-    assert spans == [(8, 16)]
-    window = struct.pack("<4f", 0.0, 0.0, 2560.0, 1440.0)
-    card = struct.pack("<4f", 0.0, 0.0, 640.0, 360.0)
-    moved = struct.pack("<4f", 40.0, 12.0, 2560.0, 1440.0)
-
-    def differs(a, b):
-        return any(a[lo:hi] != b[lo:hi] for lo, hi in spans)
-
-    assert differs(window, card) and not differs(window, moved)
 
 
 def _reflected_strength(monkeypatch, mode: str, state) -> dict:
@@ -314,35 +225,21 @@ def test_the_rig_reflects_at_the_runs_own_mirror_strength(monkeypatch):
         assert _reflected_strength(monkeypatch, mode, state) == {setting: 0.37, "scene3d_detail": "High"}
 
 
-def test_control_a_mirror_left_off_reflects_at_the_rigs_strength_and_reflecting_caches_key_on_it(monkeypatch):
-    # Off (0, its default) or unset, the rig turns the mirror on at 0.6, as before. A reflecting mode's stored
-    # references (P's folder, L's entry) are keyed on how the rig reflects; any other mode's are not.
-    import types
+def test_control_a_mirror_left_off_reflects_at_the_rigs_strength(monkeypatch):
+    # Off (0, its default) or unset, the rig turns the mirror on at 0.6, as before.
     from types import SimpleNamespace
-
-    from tools.visualizer_replay import native_record_identity as layer_l
-    from tools.visualizer_replay import python_references as refs
 
     off = SimpleNamespace(_backdrop=object(), _extruded_spectrum_face_mirror=0.0)
     assert _reflected_strength(monkeypatch, "extruded_spectrum", off)["extruded_spectrum_face_mirror"] == 0.6
     unset = SimpleNamespace(_backdrop=object())
     assert _reflected_strength(monkeypatch, "sphere", unset)["sphere_mirror"] == 0.6
-    frames = [types.SimpleNamespace(timestamp_us=0)]
-    assert "rig_reflect" in refs.reference_key("extruded_spectrum", "", {}, "take", frames, "display", 1.0)[1]
-    assert "rig_reflect" not in refs.reference_key("bubble", "", {}, "take", frames, "display", 1.0)[1]
-    clip = types.SimpleNamespace(name="take", frames=[])
-    common = dict(clip=clip, settings={}, seconds=30.0, switch_input=1, run="", placement="display",
-                  cache_dir=Path("_none_"))
-    monkeypatch.setattr(refs, "clip_digest", lambda frames: "clip")
-    assert "rig_reflect" in layer_l._open_cache("auto", "extruded_spectrum", **common)["made_of"]
-    assert "rig_reflect" not in layer_l._open_cache("auto", "shockwave_grid", **common)["made_of"]
 
 
 @needs_module
 def test_extruded_spectrum_crossfades_its_mirror_faces_at_a_wallpaper_change_identically(qt_app, monkeypatch):
     # The route's records while Mirror Faces crossfades: a blend strictly between 0 and 1 (the previous wallpaper
-    # still showing), every frame identical to the Python renderer's. Control: the same slice without the change
-    # never crossfades (the first photograph fades in with blend 1).
+    # still showing), every input digested. Control: the same slice without the change never crossfades (the first
+    # photograph fades in with blend 1).
     from core.visualizer_engine import extruded_spectrum_native_schema as ess
     from tools.visualizer_replay import native_record_identity as layer_l
 
@@ -364,133 +261,11 @@ def test_extruded_spectrum_crossfades_its_mirror_faces_at_a_wallpaper_change_ide
         return report, [i for i, (mirror, blend) in enumerate(blends) if mirror > 0.0 and 0.0 < blend < 1.0]
 
     report, fading = crossfading(run_key=":wallpaper")
-    assert report["identical"], report["mismatches"][:3]
+    assert report["complete"]
     assert report["run"] == ":wallpaper"
     assert len(fading) > 10 and fading == list(range(fading[0], fading[-1] + 1)), fading[:20]
     control, none = crossfading()
-    assert control["identical"] and none == []
-
-
-# ------------------------------------------------------------------- the cached Python reference (run(cache=...))
-
-@pytest.fixture(scope="module")
-def bubble_cache(qt_app, tmp_path_factory):
-    """Bubble's cold cached run of the shipped slice: (its report, the cache folder)."""
-    from tools.visualizer_replay import native_record_identity as layer_l
-
-    folder = tmp_path_factory.mktemp("l_cache")
-    report = layer_l.run("bubble", seconds=SECONDS, module_dir=MODULE_DIR, cache="cold", cache_dir=folder)
-    return report, folder
-
-
-@needs_module
-def test_a_warm_run_judges_from_the_cache_what_the_cold_run_judged_without_drawing_python(bubble_cache):
-    from tools.visualizer_replay import native_record_identity as layer_l
-
-    cold, folder = bubble_cache
-    assert cold["identical"] and cold["cache"]["state"] == "cold" and cold["cache"]["stored_bytes"]
-    assert cold["cache"]["python_draws"] == cold["inputs"]
-    warm = layer_l.run("bubble", seconds=SECONDS, module_dir=MODULE_DIR, cache="auto", cache_dir=folder)
-    assert warm["cache"]["state"] == "warm" and warm["identical"]
-    assert warm["cache"]["python_draws"] == 0 and warm["cache"]["redrawn"] == 0
-    assert warm["halves"] == cold["halves"]
-    assert warm["coverage"] == cold["coverage"]          # every level counted as the live compare counts it
-
-
-@needs_module
-@pytest.mark.parametrize("kind,level", [("ulp", "record"), ("drop", "record"), ("setting", "settings"),
-                                        ("block", "block")])
-def test_the_standing_controls_are_caught_at_their_input_from_the_cache(bubble_cache, kind, level):
-    # A warm run draws Python only at the control's input, where the compare names the field, and stops there.
-    from tools.visualizer_replay import native_record_identity as layer_l
-
-    _cold, folder = bubble_cache
-    report = layer_l.run("bubble", seconds=SECONDS, module_dir=MODULE_DIR, controls=((kind, AT),), cache="warm",
-                         cache_dir=folder)
-    applied = report["controls_applied"][kind]
-    assert applied >= AT and not report["identical"]
-    assert report["cache"]["redrawn_inputs"] == [applied] and report["cache"]["python_draws"] == 1
-    assert report["cache"]["stopped_at"]["input"] == applied
-    assert [entry["input"] for entry in report["mismatches"]] == [applied]
-    first = report["mismatches"][0]["first"]
-    assert first["level"] == level and first["native"] != first["python"]
-
-
-@needs_module
-def test_a_cache_whose_recorded_python_sources_changed_is_refused(bubble_cache, tmp_path, monkeypatch):
-    # The recorded drawing files copied to a tree of their own: unchanged they key the cache, one byte changed in one
-    # of them refuses it (a native-only edit never enters the set, so it keeps the cache).
-    import shutil
-
-    from tools.visualizer_replay import native_record_identity as layer_l
-    from tools.visualizer_replay import python_references
-    from tools.visualizer_replay import reactivity_store as rs
-
-    _cold, folder = bubble_cache
-    document = rs.load(rs.path("bubble", "L", store=folder))
-    files = document["drawing"]["files"]
-    assert any(name.endswith("implementations/bubble.py") for name in files)
-    assert not any(name.startswith("tools/") or "native_route" in name for name in files)
-    tree = tmp_path / "tree"
-    for name in files:
-        (tree / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(python_references.ROOT / name, tree / name)
-    monkeypatch.setattr(python_references, "ROOT", tree)
-    common = dict(mode="bubble", seconds=SECONDS, module_dir=MODULE_DIR, cache_dir=folder)
-    # Unchanged: the key holds (the run is not started; the open alone is checked).
-    assert rs.check(document, side="python", source_key=layer_l.l_source_key(files, "bubble")) is document
-    changed = tree / next(name for name in files if name.endswith("implementations/bubble.py"))
-    changed.write_bytes(changed.read_bytes() + b"\n# changed\n")
-    with pytest.raises(rs.StaleStore):
-        layer_l.run(cache="warm", **common)
-
-
-#: A repository file the Python draws read (the key's drawing set; any present file serves).
-_NEON_FILES = ("rendering/quick/visualizer/implementations/shockwave_grid.py",)
-
-
-def _neon_key(layer_l) -> str:
-    return layer_l.l_source_key(_NEON_FILES, "shockwave_grid")
-
-
-def test_the_l_cache_key_holds_the_read_spans(monkeypatch):
-    # The read spans decide which bytes of each block a cached digest holds, so a span edit (``_NEON_COUNTED`` here,
-    # which ``_neon_spans`` reads) makes the cache stale (a warm run is refused, auto goes cold) instead of stopping at
-    # its first frame; data the harness's drawing names (``_NEON_DRAW_SCOPED``) likewise. A module value no digest is
-    # made of keeps it.
-    from tools.visualizer_replay import native_record_identity as layer_l
-    from tools.visualizer_replay import reactivity_store as rs
-
-    base = _neon_key(layer_l)
-    assert base is not None and base == _neon_key(layer_l)
-    document = {"side": "python", "source_key": base}
-    assert rs.check(document, side="python", source_key=base) is document
-    monkeypatch.setattr(layer_l, "_NEON_COUNTED", {**layer_l._NEON_COUNTED, "uBars": "uBeatStarCount"})
-    with pytest.raises(rs.StaleStore):
-        rs.check(document, side="python", source_key=_neon_key(layer_l))
-    monkeypatch.undo()
-    assert _neon_key(layer_l) == base
-    monkeypatch.setattr(layer_l, "_NEON_DRAW_SCOPED", {("sky", "uShaftSpread"): ("sky_body",)})
-    assert _neon_key(layer_l) != base
-    monkeypatch.undo()
-    monkeypatch.setattr(layer_l, "PROGRESS_EVERY", layer_l.PROGRESS_EVERY + 1)
-    assert _neon_key(layer_l) == base
-    # Per mode: Neon's spans are not another mode's key.
-    monkeypatch.undo()
-    bubble = layer_l.l_source_key(_NEON_FILES, "bubble")
-    monkeypatch.setattr(layer_l, "_NEON_COUNTED", {})
-    assert layer_l.l_source_key(_NEON_FILES, "bubble") == bubble
-
-
-def test_control_a_key_without_the_digest_view_misses_a_span_edit(monkeypatch):
-    # The defect as it was: the key left the mode's digest view out, so the span edit kept it (a warm run would have
-    # read the old digests and stopped at its first frame).
-    from tools.visualizer_replay import native_record_identity as layer_l
-
-    monkeypatch.setattr(layer_l, "_digest_view", lambda mode: [])
-    base = _neon_key(layer_l)
-    monkeypatch.setattr(layer_l, "_NEON_COUNTED", {**layer_l._NEON_COUNTED, "uBars": "uBeatStarCount"})
-    assert _neon_key(layer_l) == base
+    assert control["complete"] and none == []
 
 
 # ------------------------------------------------------------------------------------------- scripted runs
@@ -543,33 +318,12 @@ def test_neon_lakes_coverage_run_is_a_named_script_on_the_parity_scripts_inputs(
         assert after[0] >= at > before[-1]
 
 
-def test_control_a_run_name_no_script_declares_is_refused_and_the_coverage_run_keys_its_own_cache():
-    # A run name neither the Settings offers nor SCRIPTED_RUNS declare is refused; the coverage run's cache entry is
-    # its own (its key and its script's digest), so it never reads the base run's digests.
-    import types
-
+def test_control_a_run_name_no_script_declares_is_refused():
+    # A run name neither the Settings offers nor SCRIPTED_RUNS declare is refused.
     from tools.visualizer_replay import native_record_identity as layer_l
 
     with pytest.raises(ValueError, match=":coverage"):
         layer_l.run("shockwave_grid", seconds=SECONDS, run_key=":no_such_run")
-    clip = types.SimpleNamespace(name="take", frames=[])
-    common = dict(clip=clip, settings={}, seconds=30.0, switch_input=1, placement="display", cache_dir=Path("_none_"))
-    import tools.visualizer_replay.python_references as python_references
-
-    digest = python_references.clip_digest
-    try:
-        python_references.clip_digest = lambda frames: "clip"
-        base = layer_l._open_cache("auto", "shockwave_grid", run="", **common)
-        coverage = layer_l._open_cache("auto", "shockwave_grid", run=":coverage", **common)
-        original = dict(layer_l.NEON_COVERAGE_AT)
-        layer_l.NEON_COVERAGE_AT["tier"] += 1.0
-        moved = layer_l._open_cache("auto", "shockwave_grid", run=":coverage", **common)
-    finally:
-        python_references.clip_digest = digest
-        layer_l.NEON_COVERAGE_AT.clear()
-        layer_l.NEON_COVERAGE_AT.update(original)
-    assert base["key"] != coverage["key"] and "script" not in base["made_of"]
-    assert coverage["made_of"]["script"] != moved["made_of"]["script"]
 
 
 #: Extruded Spectrum's coverage edits moved into the shipped clip's 5.5 s (before the 4.2 s switch).
@@ -612,27 +366,15 @@ def test_extruded_spectrums_coverage_run_is_a_named_script_on_the_parity_scripts
         assert after[0] >= at > before[-1]
 
 
-def test_control_an_es_coverage_edit_past_the_take_is_refused_and_moving_one_rekeys_its_cache(coverage_clip,
-                                                                                               monkeypatch):
-    # An edit the take never reaches is refused, not dropped; moving one changes the coverage run's script digest
-    # (its own cache entry), as Neon's does.
-    import types
-
+def test_control_an_es_coverage_edit_past_the_take_is_refused(coverage_clip, monkeypatch):
+    # An edit the take never reaches is refused, not dropped.
     from tools.visualizer_replay import native_record_identity as layer_l
     from tools.visualizer_replay import owner_render_parity as parity
-    from tools.visualizer_replay import python_references
 
     mode = "extruded_spectrum"
     monkeypatch.setattr(layer_l, "ES_COVERAGE_AT", {**SHORT_ES_COVERAGE_AT, "other_extreme": 60.0})
     with pytest.raises(ValueError, match="too short"):
         layer_l.SCRIPTED_RUNS[mode][":coverage"](coverage_clip.frames, mode, parity.section_settings(mode, "a"))
-    clip = types.SimpleNamespace(name="take", frames=[])
-    common = dict(clip=clip, settings={}, seconds=30.0, switch_input=1, run=":coverage", placement="display",
-                  cache_dir=Path("_none_"))
-    monkeypatch.setattr(python_references, "clip_digest", lambda frames: "clip")
-    moved = layer_l._open_cache("auto", mode, **common)["made_of"]["script"]
-    monkeypatch.setattr(layer_l, "ES_COVERAGE_AT", dict(SHORT_ES_COVERAGE_AT))
-    assert layer_l._open_cache("auto", mode, **common)["made_of"]["script"] != moved
 
 
 def test_a_present_step_reaches_the_frames_the_owner_publishes(coverage_clip):

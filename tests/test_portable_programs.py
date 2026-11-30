@@ -182,12 +182,10 @@ def test_the_2d_modes_draw_one_block_declared_once_in_their_shader(mode, block):
     prefix = mode.upper()
     fragment = load_fragment_shader(mode)
     declaration = block_declaration(fragment, block)
-    assert declaration in getattr(module, f"{prefix}_VERTEX_SOURCE")
     assert getattr(module, f"{prefix}_BLOCK") == block_layout_from_glsl(declaration)
     loose = [line for line in fragment.splitlines()
              if line.startswith("uniform ") and not line.startswith(f"uniform {block}")]
     assert not loose
-    assert "uniform mat4 uMatrix" not in getattr(module, f"{prefix}_VERTEX_SOURCE")
 
 
 def test_spectrum_draws_one_block_declared_once_in_its_shader():
@@ -196,6 +194,5 @@ def test_spectrum_draws_one_block_declared_once_in_its_shader():
 
     fragment = load_fragment_shader("spectrum")
     declaration = block_declaration(fragment, "SpectrumDraw")
-    assert declaration in spectrum.SPECTRUM_VERTEX_SOURCE
     assert spectrum.SPECTRUM_BLOCK == block_layout_from_glsl(declaration)
     assert "\nuniform " not in fragment.replace("\nuniform SpectrumDraw", "")

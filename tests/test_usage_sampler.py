@@ -14,6 +14,7 @@ from core.performance.usage_sampler import (
     ProcessUsageSnapshot,
     UsageTelemetryService,
     WindowsGpuUsageCollector,
+    system_3d_engine_pct,
 )
 
 
@@ -302,6 +303,8 @@ class _GpuCollector:
             engine_counter_count=12,
             dedicated_counter_count=2,
             shared_counter_count=2,
+            clock_mhz=1950,
+            system_3d_pct=88.5,
         )
 
     def close(self) -> None:
@@ -370,6 +373,7 @@ def test_usage_service_logs_complete_sample_off_submitted_task(caplog):
     assert "uss_main_mb=300.0" in sample
     assert "uss_children_mb=60.0" in sample
     assert "gpu_busy_pct=67.0" in sample
+    assert "gpu_engine_sum_pct=71.0 gpu_clock_mhz=1950 gpu_pdh_3d_system_pct=88.5 vram_supported=1" in sample
     assert "gpu_query_generation=7" in sample
     assert "gpu_engine_counters=12" in sample
     assert "gpu_dedicated_counters=2" in sample
@@ -504,7 +508,7 @@ def test_gpu_collector_refresh_closes_old_query_and_replaces_counter_ownership(m
     now = iter((100.0, 401.0))
     monkeypatch.setattr(usage_module.time, "monotonic", lambda: next(now))
     pdh = _FakePdh()
-    collector = WindowsGpuUsageCollector(refresh_seconds=300.0)
+    collector = WindowsGpuUsageCollector(refresh_seconds=300.0, clock_reader=None)
     collector._pdh = pdh
 
     first = collector.collect((100,))
@@ -543,7 +547,7 @@ def test_gpu_collector_refresh_closes_old_query_and_replaces_counter_ownership(m
 
 
 def test_gpu_collector_negative_cache_does_not_rediscover_every_sample(monkeypatch):
-    collector = WindowsGpuUsageCollector(refresh_seconds=300.0)
+    collector = WindowsGpuUsageCollector(refresh_seconds=300.0, clock_reader=None)
     collector._pdh = object()
     collector._pids = (100,)
     collector._last_rebuild = time.monotonic()
@@ -559,6 +563,164 @@ def test_gpu_collector_negative_cache_does_not_rediscover_every_sample(monkeypat
 
     assert snapshot.status == "idle_no_counters"
     assert rebuilds == []
+
+
+def test_system_3d_share_sums_each_engine_over_every_process_and_takes_the_busiest_engine():
+    readings = {
+        "pid_100_luid_0x0_0x1_phys_0_eng_0_engtype_3D": 30.0,     # the saver
+        "pid_200_luid_0x0_0x1_phys_0_eng_0_engtype_3D": 45.0,     # another process, same engine
+        "pid_200_luid_0x0_0x1_phys_0_eng_1_engtype_Copy": 90.0,   # not 3D
+        "pid_300_luid_0x0_0x2_phys_0_eng_0_engtype_3D": 5.0,      # a second adapter's 3D engine
+    }
+    assert system_3d_engine_pct(readings) == 75.0
+    assert system_3d_engine_pct({"pid_1_luid_0x0_0x1_phys_0_eng_1_engtype_Copy": 9.0}) is None
+    assert system_3d_engine_pct({}) is None
+
+
+class _Clock:
+    def __init__(self, value):
+        self.value, self.reads, self.closed = value, 0, False
+
+    def read_mhz(self):
+        self.reads += 1
+        return self.value
+
+    def close(self):
+        self.closed = True
+
+
+def test_gpu_collector_reports_clock_every_sample_and_the_machines_3d_share_once_warm(monkeypatch):
+    import core.performance.usage_sampler as usage_module
+
+    now = iter((100.0, 115.0))
+    monkeypatch.setattr(usage_module.time, "monotonic", lambda: next(now))
+    pdh = _FakePdh()
+    arrays = []
+
+    def array(counter, _fmt):
+        arrays.append(counter)
+        return {"pid_100_luid_0x1_phys_0_eng_0_engtype_3D": 20.0, "pid_999_luid_0x1_phys_0_eng_0_engtype_3D": 50.5}
+
+    pdh.GetFormattedCounterArray = array
+    clock = _Clock(2775)
+    collector = WindowsGpuUsageCollector(refresh_seconds=300.0, clock_reader=clock)
+    collector._pdh = pdh
+
+    warming = collector.collect((100,))
+    assert warming.status == "warming" and warming.clock_mhz == 2775 and warming.system_3d_pct is None
+    assert warming.engine_counter_count == 2         # the wildcard is held apart: cardinality fields unchanged
+    sample = collector.collect((100,))
+    assert sample.status == "ok" and sample.clock_mhz == 2775 and sample.system_3d_pct == 70.5
+    assert arrays == [("query-1", ("GPU Engine", "*", "Utilization Percentage"))]
+    assert clock.reads == 2
+
+    collector.close()
+    assert clock.closed is True
+
+
+def test_gpu_collector_without_the_saver_counters_still_reports_the_machine_and_the_old_status(monkeypatch):
+    import core.performance.usage_sampler as usage_module
+
+    now = iter((100.0, 115.0))
+    monkeypatch.setattr(usage_module.time, "monotonic", lambda: next(now))
+    pdh = _FakePdh()
+    pdh.GetFormattedCounterArray = lambda _c, _f: {"pid_999_luid_0x1_phys_0_eng_0_engtype_3D": 12.0}
+    collector = WindowsGpuUsageCollector(refresh_seconds=300.0, clock_reader=None)
+    collector._pdh = pdh
+
+    assert collector.collect((4242,)).status == "idle_no_counters"     # no pid_4242 instance is listed
+    sample = collector.collect((4242,))
+    assert sample.status == "idle_no_counters" and sample.active is False
+    assert sample.system_3d_pct == 12.0 and sample.clock_mhz is None
+
+
+def test_a_refused_counter_array_is_na_for_that_sample_only(monkeypatch):
+    import core.performance.usage_sampler as usage_module
+
+    now = iter((100.0, 115.0, 130.0))
+    monkeypatch.setattr(usage_module.time, "monotonic", lambda: next(now))
+    pdh = _FakePdh()
+    results = iter((RuntimeError("PDH_CSTATUS_INVALID_DATA"), {"pid_1_luid_0x1_phys_0_eng_0_engtype_3D": 8.0}))
+
+    def array(_counter, _fmt):
+        result = next(results)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    pdh.GetFormattedCounterArray = array
+    collector = WindowsGpuUsageCollector(refresh_seconds=300.0, clock_reader=None)
+    collector._pdh = pdh
+    collector.collect((100,))
+    refused = collector.collect((100,))
+    assert refused.status == "ok" and refused.system_3d_pct is None and refused.busy_pct == 1.0
+    assert collector.collect((100,)).system_3d_pct == 8.0
+
+
+class _FakeNvml:
+    def __init__(self, clocks, init_code=0):
+        self.clocks, self.init_code, self.shutdowns, self.fail = list(clocks), init_code, 0, False
+
+    def nvmlInit_v2(self):
+        return self.init_code
+
+    def nvmlDeviceGetCount_v2(self, count):
+        count._obj.value = len(self.clocks)
+        return 0
+
+    def nvmlDeviceGetHandleByIndex_v2(self, index, handle):
+        handle._obj.value = index.value + 1
+        return 0
+
+    def nvmlDeviceGetClockInfo(self, device, clock_type, clock):
+        assert clock_type == 0                        # NVML_CLOCK_GRAPHICS
+        if self.fail:
+            return 15                                 # NVML_ERROR_GPU_IS_LOST
+        clock._obj.value = self.clocks[device.value - 1]
+        return 0
+
+    def nvmlShutdown(self):
+        self.shutdowns += 1
+        return 0
+
+
+def test_nvml_clock_reads_the_highest_device_clock_and_restarts_after_close():
+    from core.performance.nvml_clock import NvmlGraphicsClock
+
+    lib = _FakeNvml([210, 2775])
+    loads = []
+    reader = NvmlGraphicsClock(library_paths=("nvml.dll",), loader=lambda path: loads.append(path) or lib)
+    assert reader.read_mhz() == 2775 and reader.state == "ok"
+    assert reader.read_mhz() == 2775 and loads == ["nvml.dll"]       # one load, one init
+    reader.close()
+    assert lib.shutdowns == 1 and reader.state == "new"
+    assert reader.read_mhz() == 2775 and loads == ["nvml.dll", "nvml.dll"]
+
+
+def test_nvml_absence_and_read_failures_are_logged_once(caplog, tmp_path):
+    from core.performance.nvml_clock import NvmlGraphicsClock
+
+    def refuse(_path):
+        raise OSError("not found")
+
+    with caplog.at_level(logging.INFO, logger="core.performance.nvml_clock"):
+        missing = NvmlGraphicsClock(library_paths=(str(tmp_path / "absent" / "nvml.dll"), "nvml.dll"), loader=refuse)
+        assert [missing.read_mhz() for _ in range(3)] == [None, None, None]
+        assert missing.state == "unavailable"
+        failing_init = NvmlGraphicsClock(library_paths=("nvml.dll",), loader=lambda _p: _FakeNvml([1], init_code=9))
+        assert failing_init.read_mhz() is None and failing_init.read_mhz() is None
+        lib = _FakeNvml([900])
+        lost = NvmlGraphicsClock(library_paths=("nvml.dll",), loader=lambda _p: lib)
+        assert lost.read_mhz() == 900
+        lib.fail = True
+        assert [lost.read_mhz() for _ in range(3)] == [None, None, None]
+        lib.fail = False
+        assert lost.read_mhz() == 900
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert sum("reason=no_nvml_library" in m for m in messages) == 1
+    assert sum("reason=nvmlInit_9" in m for m in messages) == 1
+    assert sum("read_failed" in m for m in messages) == 1
 
 
 def test_handle_attribution_summary_groups_resolved_and_unresolved_types():

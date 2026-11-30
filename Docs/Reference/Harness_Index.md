@@ -71,7 +71,7 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
 - `tools/artifact_migration.py` is the one-off move of the pre-layout flat folders (`plan` / `refs` dry runs,
   `apply` copies, verifies size and count, then deletes; resumable).
 
-**Native Bubble owner diagnostics:** [Native Bubble Diagnostics](../Guides/Native_Bubble_Diagnostics.md) routes the bounded replay, fade-input and component captures, provenance guards and interpretation. The synthetic fixture does not replace the recorded-music and live optimization gates.
+**Native Bubble diagnostics:** [Native Bubble Diagnostics](../Guides/Native_Bubble_Diagnostics.md) names Bubble's own tool for each proof layer and its Display 1 timing control.
 
 ## 1. Targeted tests first
 
@@ -425,7 +425,6 @@ The post-switch performance investigation is closed, but two explicitly admitted
 
 ```powershell
 python tools\visualizer_switch_abc_harness.py auto --condition A --layout-slot 1 --workers 4 --log logs\screensaver_perf.log --out .artifacts\evidence\performance\visualizer_switch_abc\<YYYYMMDD>_a\abc_A.auto.json --rep-out .artifacts\evidence\performance\visualizer_switch_abc\<YYYYMMDD>_a\abc_A.json --run-cmd "python main_dashboard.py --usage --viz --perf --life"
-python tools\qtquick_visualizer_switch_smoke.py
 ```
 
 `visualizer_switch_abc_harness.py` uses the R-80 window-local event-loop oracle and fails old rolling-only causal logs closed. `--abc-drive` and `--viz-switch-telemetry` are explicit diagnostic admissions; the retained render-host ownership telemetry is boundary-only and allocates only when admitted. The closed P4 per-frame/per-draw presentation/fence timing hooks were removed and must not be restored without a new reproduced defect and a concrete missing fact.
@@ -507,10 +506,8 @@ response comparator, then quiet→loud/heavy/soft recordings.
 
 ```powershell
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.extruded_bubble_forensics --clip logs/visualizer_recordings/anything_mixed2.jsonl --output .artifacts/evidence/visualizers/extruded_bubble/forensics/<YYYYMMDD>_eb --duration 12 --preset 1 --size 1672x941 --capture --fps 12 --gif
-.\.venv\Scripts\python.exe -m tools.visualizer_replay.bubble_reference_capture --clip logs/visualizer_recordings/anything_mixed2.jsonl --output .artifacts/evidence/visualizers/bubble/reference/<YYYYMMDD>_2d --duration 12 --preset 1 --size 1672x941 --fps 12
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.extruded_bubble_forensics --clip logs/visualizer_recordings/anything_mixed2.jsonl --output .artifacts/evidence/visualizers/extruded_bubble/forensics/<YYYYMMDD>_controls --duration 8 --probe-controls
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.extruded_bubble_log_inventory --directory F:/Programming/Apps --output .artifacts/evidence/visualizers/extruded_bubble/log_inventory/<YYYYMMDD>_archive/archive_inventory.json
-.\.venv\Scripts\python.exe -m tools.visualizer_replay.extruded_bubble_ray_probe --clip logs/visualizer_recordings/anything_mixed2.jsonl --output .artifacts/evidence/visualizers/extruded_bubble/ray_probe/<YYYYMMDD>_p7 --preset 7 --at 3
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.extruded_bubble_held_bands --output .artifacts/evidence/visualizers/extruded_bubble/held_bands/<YYYYMMDD>_run/held_bands.json
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.extruded_bubble_coverage_probe --output .artifacts/evidence/visualizers/extruded_bubble/coverage/<YYYYMMDD>_run
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.extruded_bubble_world_probe --clip logs/visualizer_recordings/anything_mixed2.jsonl --output .artifacts/evidence/visualizers/extruded_bubble/world_probe/<YYYYMMDD>_p7 --preset 7 --at 4 --size 1672x941
@@ -592,8 +589,6 @@ Sidecars only; production never imports them. Recorded PCM is reanalysed through
 shifted to hide latency. Pixels are evidence, not visual or listening acceptance (`Current_Plan.md` §7.1).
 
 ```powershell
-# Native capture of the real logical/frame/retained-render path (Preset numbers are displayed 1-based)
-.\.venv\Scripts\python.exe tools\waveform_ribbon_capture.py --clip logs\visualizer_recordings\anything_mixed2.jsonl --preset 3 --start 20 --duration 4 --fps 24 --output <new dir>
 # Realised body motion against a same-clip paused control (no renderer)
 .\.venv\Scripts\python.exe tools\visualizer_replay\waveform_ribbon_motion_audit.py --clip logs\visualizer_recordings\anything_mixed2.jsonl --preset 3 --output <new dir>
 # Native-PCM floor A/B and pooled raw/music statistics; --mode-output also hashes every body/birth publication
@@ -601,8 +596,6 @@ shifted to hide latency. Pixels are evidence, not visual or listening acceptance
 # DevCurve: drive distributions (fraction of Range, time above .9), realised displacement vs a lockstep no-energy
 # twin, quiet/loud 2 s windows, slope-limiter/clamp occupancy, per-band accel/jerk and a space-time map PNG
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.devcurve_reactivity_audit --clip logs\visualizer_recordings\human_heavy1.jsonl --preset 1 --output <new dir>
-# DevCurve offscreen GL capture (uniform cadence dividing the 90 Hz clock, PNG frames + strip + stills; no window)
-.\.venv\Scripts\python.exe -m tools.visualizer_replay.devcurve_capture --clip logs\visualizer_recordings\human_heavy1.jsonl --preset 1 --start 26 --duration 2 --fps 45 --png-all --output <new dir>
 # DevCurve kicks in continuous play (recordings back to back, never reset; the same clip twice pairs identical kicks):
 # drive / visible-reaction jump within 150 ms vs the 300 ms before, by time in play and passage; `locked_*` are the
 # kick-locked synchronous averages (mean trace first: the per-kick max-minus-mean is biased upward on any noisy
@@ -756,17 +749,18 @@ no waiting read outside the control, the trace and its report, the Python face).
 ### Native Spectrum (N2.5)
 
 ```powershell
-# The native Spectrum item, an OpenGL child then a Vulkan child: block (OpenGL; the production owner draws Spectrum in
-# process through the widened run set, every drawn frame's SpectrumDraw values against the module's spectrum_block,
-# byte for byte; controls: the previous record and a nudged fade differ), item (frames accepted at the sync on the render
-# thread, nothing recorded at rest, the head read consumes nothing, the drop edge, an unbind released on the render
-# thread, D1's close during copy with its accept_after_retire control, a refused NaN frame keeping the card with a
-# no-bars frame clearing it as control), program (also the content failure recorded once and re-armed once by a changed
-# card), pixels (sampled frames drawn by the native item
-# against the Python renderer's own draw on OpenGL, and Vulkan against native OpenGL within 1 level; the surface's GPU
-# time per pass); Vulkan validated, only Qt 6.12.0's recorded defects excused
+# The native Spectrum item, an OpenGL child then a Vulkan child, on the product route's own records (delivered_records:
+# Spectrum's span of the parity script on the shipped clip, GPU-free, the deliveries native_record_identity.py writes;
+# the OpenGL child takes them, the Vulkan child reuses them): item (frames accepted at the sync on the render thread,
+# nothing recorded at rest, the head read consumes nothing, the drop edge, an unbind released on the render thread, D1's
+# close during copy with its accept_after_retire control, a refused NaN frame keeping the card with a no-bars frame
+# clearing it as control), seam (R-197's full-height bars at every count from 8 to 64 at each placement, R-217),
+# program (a Settings-only uniform with no build, the compiled-in copy drawing the pack's pixels exactly, the content
+# failure recorded once and re-armed once by a changed card); Vulkan validated, only Qt 6.12.0's recorded defects
+# excused. The block, the drawn pixels and Vulkan against OpenGL are the stored baselines' (reactivity_store layers L
+# and P) and native_stream_player.py's: the Python renderer those rounds compared with is gone, and the rounds with it.
 python native/core/python/spectrum_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis opengl vulkan] [--rounds block item pixels] [--sample-every 40] [--label n25_spectrum]
+    [--apis opengl vulkan] [--rounds item seam program] [--label n25_spectrum]
 
 # Rule (a): the production owner in the hidden production scene drawn by the Python renderer, then through the product's
 # native route (NativeVisualizerRoute on the Visualizer item), frame for frame at dpr 1.5; per input rows split at the
@@ -781,23 +775,24 @@ python tools/visualizer_replay/owner_render_parity.py --native --module-dir rele
     [--runs spectrum spectrum:b ...] [--against <accepted json>] [--unprimed]
 ```
 
-The work folder beside its summary holds the captured frames and references; delete it once the lead approves the step. Tests:
-`tests/test_native_core_spectrum.py` (no build: the card's target map at every quarter turn, the Python face, the shader
-baked from the product's file, the port's constants and block members against the Python renderer).
+The work folder beside its summary holds the deliveries and the kept records; delete it once the lead approves the step.
+Tests: `tests/test_native_core_spectrum.py` (no build: the card's target map at every quarter turn, the Python face, the
+shader baked from the product's file, the port's constants and block members).
 
 ### Native Spline Curve (N5.1)
 
 ```powershell
-# Spline Curve (devcurve) on the generic mode content, an OpenGL child then a Vulkan child; the OpenGL child captures
-# every frame the production owner draws through the widened run set (variants a and b, every Choice offer) with the
-# Python renderer: block (each frame's mode_blocks against the Python renderer's DevCurveDraw, member by member, uMatrix
-# aside; every member from one source; controls: a curve sample and the card's fade change the block), item (one record
-# per accepted frame, nothing at rest, the drop edge, a refused NaN frame keeping the card, an unbind keeping the frame,
-# a Settings and a record change shown on the same program, no Python thread state on the render thread with the
-# GUI-thread host as control, nothing left), pixels (samples against the Python renderer's own draw into a transparent
-# target at dpr 1 and 1.5 on OpenGL; Vulkan against native OpenGL within 1 level; GPU time per pass); Vulkan validated
+# Spline Curve (devcurve) on the generic mode content, an OpenGL child then a Vulkan child, on the product route's own
+# records (delivered_records, as Spectrum's above, each with its program variant and sizes): item (one record per
+# accepted frame, nothing at rest, the drop edge, a refused NaN frame keeping the card, an unbind keeping the frame, a
+# Settings and a record change shown on the same program, no Python thread state on the render thread with the
+# GUI-thread host as control, nothing left); Vulkan validated. The generic modes' shared harness: bubble_check.py,
+# oscilloscope_check.py, waveform_check.py and eb_stream_check.py load a copy and replace its pieces (use_mode), and
+# native_stream_player.py plays a take through their Scene, Stream and program_item. The block, pixel and
+# Vulkan-against-OpenGL rounds went with the Python renderer (the stored baselines and native_stream_player.py's rule
+# (b), VULKAN_RULE_B under reference_mask / peer_frame_mask, judge those).
 python native/core/python/devcurve_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis opengl vulkan] [--rounds block item pixels] [--sample-every 40] [--label n51_devcurve]
+    [--apis opengl vulkan] [--rounds item] [--label n51_devcurve] [--control skipped_release]
 
 # Rule (a) through the product's route for any native mode (Spectrum's run above with --mode spectrum, the default);
 # each run draws its Python reference a second time over a magenta backdrop (content_backdrop) for the translucency mask
@@ -814,7 +809,8 @@ program latched until an input changes).
 `tools/pixel_tolerance.py` judges every native parity harness's frames pixel by pixel (D12, "The pixel tolerance"):
 exact, except one level on a mask the harness derives from its reference (translucent or blended pixels), scatter
 capped per frame, ties capped in count and level (2; 3 for the composite's edge class) and isolated or on an edge, and
-flips only where a decision names them. Used by `owner_render_parity.py` (rule (a)), `devcurve_check.py`,
+flips only where a decision names them. Used by `owner_render_parity.py` (rule (a)), `devcurve_check.py` (the
+`VULKAN_RULE_B` `native_stream_player.py` judges by),
 `transition_route_check.py`, `mesh_buffer_check.py` and `scene_target_check.py`; each states its `Tolerance` beside its
 measured worst. Tests: `tests/test_pixel_tolerance.py` (the audits' probes fail every harness's tolerance; each
 harness's predicate on its own saved frame format).
@@ -1245,9 +1241,7 @@ Historical harnesses may describe QOpenGLWidget/QRhiWidget/GLCompositor paths. T
 Do not copy a historical presentation mechanism back into Qt Quick merely because its old harness is detailed.
 - `tools/labs/extruded_bubble_lab.py` - Extruded Bubble composition lab: the §4A primitives composed per operator mock, rendered offscreen beside the mocks for side-by-side judgement (`Docs/Reference/Extruded_Bubble/Target.md`).
 
-- `tools/extruded_bubble_capture.py`: Extruded Bubble drawn by the production render host from a real recording (`--clip`, `--start`, `--duration`, `--fps`, `--size`, `--window`, `--set KEY=JSON`, `--gif`, `--passes`, `--preset N`): sampled frames, contact sheet and `capture.json` (simulation scalars and GPU ms per frame; `--passes` times every draw by its program instead: read the shares, the sum runs slower than a frame); offscreen, not physical acceptance.
 - `tools/eb_logical_cost_probe.py`: Extruded Bubble's logical tick CPU cost by phase (Settings read, simulation, collisions, free drift per family, wakes, frame validation, mailbox, Quick sync), from the production tick replayed over a real recording (`--clip`, `--preset N`, `--set KEY=JSON`, `--duration`). `--alloc` reports peak allocation per tick and `--profile N` gives a cProfile top N. One thread, no render thread, so it shows no GL cost or GIL contention. Record machine CPU load with the figures: they move with it.
-- `tools/eb_gpu_stage_cost.py`: Extruded Bubble GPU cost per render stage (probe and its prefilter/glint parts, shafts, near layer, material draws, drift compute, background capture) by skip variants: whole-frame `GL_TIME_ELAPSED` only, round-robin in one process, since timers inside a frame charge each stage for the previous stage's draining work. Skipped variants look wrong by design. `--wall` scores submit-to-GPU-completion time, and `--throughput` the sustained frame interval with two frames in flight (the measure that matters under contention).
 - `tools/gpu_load_generator.py`: **lead only, rarely, after the operator's yes, at most 10 minutes: the end-of-chain worst-case proof, never a baseline; agents never run it.** game-like competing load in its own processes, shaped like the operator's reference game (Borderlands 4: GPU 60-68%, ~57% of 24 logical cores across 168 threads, 8.4 GB). `--profile game60` (the reference case) or `game85` (diagnosis only). Each GPU frame (`--passes` draws over two targets plus a 4 MB streamed upload, two frames in flight) is sized by timer query to `--gpu` percent of the frame period; frame-synced CPU workers (compute plus ~1 GB/s of memory streaming each) are steered to `--cpu` percent of all cores by their own measured CPU time. Measured alone: system CPU ~59%, GPU ~55-60%, 90 fps. `--compute-per-copy` sets worker memory intensity; `game60` uses 8000, calibrated so EB's single-thread tick slows exactly as under the operator's game at its menu (3.56 ms), and a live check then matches the game within ~2% on frame rate, publish to swap, render and tick (2026-10-31). Prints `ready` once calibrated; hard `--seconds` deadline; `--priority` for experiments. Check for stray instances before any idle measurement.
 - `tools/eb_live_phases.py`: the real Dashboard saver (`-- <main_dashboard args>`) with tool-only timers on Extruded Bubble's render stages, state reads and logical publish; writes medians/p90/p99 per frame plus drift-solver restarts to `--out` at exit. Pass `--log-dir=<scratch folder>` among the main_dashboard arguments so the operator's logs stay untouched (a product CLI argument, never an environment variable). This is the only harness that sees Qt's scene, the swap chain, the real driver queue and the other displays under real load. It runs `main.py`'s startup preamble first (before 2026-10-31 it left PyOpenGL's per-call error checking on, inflating render timings).
 - `tools/agent_handover.py`: **lead only** (workflow: `Docs/Guides/Orchestrator_Handbook.md`; also lists unmerged agent branches with no worktree). State of every agent worktree (branch, commits ahead of `main`, uncommitted files, the agent's progress journal `.artifacts/handover/JOURNAL.md`, processes still running from it) and, with `--commit`, a "WIP (handover)" commit of an interrupted agent's uncommitted work; prints what a successor's brief needs. `--retire <worktree...>` (after the merge) refuses a branch not merged into `main`, a worktree with uncommitted work and a worktree with a running process; otherwise it copies the worktree's whole `.artifacts/evidence` and `.artifacts/webp` trees into this checkout (a file that already exists here is never overwritten, a differing one is reported), then removes the worktree and deletes the branch (the handbook's merge steps use it instead of a bare `git worktree remove --force`, which loses untracked evidence). Never pushes, merges or stops anything; deletes only through `--retire`. Rules: `Docs/Guardrails/Agent_Worktree_Rules.md`.
@@ -1289,7 +1283,6 @@ docstring before running one. Anything that opens a window is operator-only (pro
 
 **Retained Quick widget captures (each opens one real Quick window; operator-only)**
 - `tools/qtquick_abandonment_issues_smoke.py`, `qtquick_achievement_pulse_smoke.py`, `qtquick_clock_smoke.py`, `qtquick_gmail_smoke.py`, `qtquick_media_smoke.py`, `qtquick_reddit_smoke.py`, `qtquick_weather_smoke.py`: render that widget's retained states for visual evidence.
-- `tools/qtquick_sphere_smoke.py`: bounded, frame-event-driven real Quick Sphere capture and callback-cost proof.
 - `tools/ordinary_widget_stack_capture.py`: real-Quick fixed-snapshot packing review; reuse the maintained resize harness (`Docs/Guides/Ordinary_Widget_Resize_Capture.md`).
 
 **Foundries and generators**
@@ -1303,15 +1296,14 @@ docstring before running one. Anything that opens a window is operator-only (pro
 
 **Visualizer replay (`python -m tools.visualizer_replay[.module]`, recorded music only)**
 - `tools/visualizer_replay/__main__.py`: the replay entry (`--candidate NEW.json`, `--report NEW.html`); `metrics.py` holds its presenter-independent metric definitions.
-- `mode_audit.py`: reactivity audit of the replayable modes; `cadence_parity.py`: behaviour at other logical cadences; `sphere_ramp.py`: Sphere reaction ramp; `devcurve_capture.py`: recorded music through DevCurve's production logical path and the Quick render host, offscreen; `pcm_reanalysis.py`: explicit hybrid replay that recomputes body-band DSP from recorded PCM tails.
-- Bubble: `bubble_judder.py`, `bubble_parity.py` (save/compare full replay outputs), `bubble_particle_glow.py` (light profiles, flicker metric, paired GPU cost), `bubble_reference_capture.py` (the accepted original Bubble as a response comparator), `bubble_response_comparison.py` (paired same-window 2D/EB custody), `bubble_breathing_continuity.py` and `bubble_breathing_overlay.py` (per-identity breathing from that comparison), `bubble_display_wide_response.py` (one recorded take on the card and display-wide: motion, breathing and the music envelope at both sizes, plus the pre-21-Nov stretched layout; `--render-fps N [--card-scale S --dpr D]` also draws both cards offscreen through the production render host and reads each big hero's drawn ring radius from pixels, against its own size and the drawn card's short and equal-area sides; `--candidates NAME:P:count|area|mid,...` replays tool-only capacity-zoom candidates beside fullscreen, `--moments` writes a sheet, `--motion START,SECONDS` an animated WebP, `--clearest NAME` that candidate alone at full size).
-- Extruded Bubble: `eb_screen_stats.py` (on-screen composition by size against the lab), `extruded_bubble_coverage_probe.py`, `extruded_bubble_forensics.py`, `extruded_bubble_held_bands.py`, `extruded_bubble_log_inventory.py` (reads log ZIPs without extracting), `extruded_bubble_ray_probe.py`, `extruded_bubble_world_probe.py`; `tools/labs/extruded_bubble_references.py` resolves the current EB target paths from their sole asset registry.
-- `tools/waveform_fidelity_frames.py`: Waveform before/after fidelity frames (capture consecutive production frames, then compare two captures).
-- Engine worker against in process (native core P2; real owner on an unshown runtime, recorded inputs, never a window or a device): `owner_worker_gate.py` (logical frames, phases and fades of the production owner on both paths: `OwnerRig`, `identity_run`), `live_engine_gate.py` (the session itself, input- and worker-paced), and `owner_render_parity.py` (**drawn pixels** of both paths at settings moved off every default: each presentation mirrored into the production `DisplayScene.qml`, drawn into a hidden texture and compared per frame; `--sampling single` is exact and judged, with a same-path repeat and a nudged-settings control; `--sampling product` reports the paths beside the repeat because a multisampled target is not reproducible draw to draw; contact sheets and `owner_render_parity.json` under `--out`). `.\.venv\Scripts\python.exe -m tools.visualizer_replay.owner_render_parity --out .artifacts/evidence/native_core/<YYYYMMDD>_<label> [--modes ...] [--variants a b] [--sampling single product]`. The hidden host (`tools/expanded_visualizer_evidence.py: HiddenDisplayHost`) needs `rendering.quick.bootstrap.configure_quick_graphics` before the application and refuses to start otherwise.
+- `mode_audit.py`: reactivity audit of the replayable modes; `cadence_parity.py`: behaviour at other logical cadences; `sphere_ramp.py`: Sphere reaction ramp; `pcm_reanalysis.py`: explicit hybrid replay that recomputes body-band DSP from recorded PCM tails.
+- Bubble: `bubble_judder.py`, `bubble_parity.py` (save/compare full replay outputs), `bubble_response_comparison.py` (paired same-window 2D/EB custody), `bubble_breathing_continuity.py` and `bubble_breathing_overlay.py` (per-identity breathing from that comparison).
+- Extruded Bubble: `eb_screen_stats.py` (on-screen composition by size against the lab), `extruded_bubble_coverage_probe.py`, `extruded_bubble_forensics.py`, `extruded_bubble_held_bands.py`, `extruded_bubble_log_inventory.py` (reads log ZIPs without extracting), `extruded_bubble_world_probe.py`; `tools/labs/extruded_bubble_references.py` resolves the current EB target paths from their sole asset registry.
+- Engine worker against in process (native core P2; real owner on an unshown runtime, recorded inputs, never a window or a device): `owner_worker_gate.py` (logical frames, phases and fades of the production owner on both paths: `OwnerRig`, `identity_run`), `live_engine_gate.py` (the session itself, input- and worker-paced), and `owner_render_parity.py` (**drawn pixels** of both paths at settings moved off every default: each presentation mirrored into the production `DisplayScene.qml`, drawn by the native route into a hidden texture and compared per frame; `--sampling single` is exact and judged, with a same-path repeat and a nudged-settings control; `--sampling product` reports the paths beside the repeat because a multisampled target is not reproducible draw to draw; contact sheets and `owner_render_parity.json` under `--out`). `.\.venv\Scripts\python.exe -m tools.visualizer_replay.owner_render_parity --out .artifacts/evidence/native_core/<YYYYMMDD>_<label> [--modes ...] [--variants a b] [--sampling single product]`. The hidden host (`tools/expanded_visualizer_evidence.py: HiddenDisplayHost`) needs `rendering.quick.bootstrap.configure_quick_graphics` before the application and refuses to start otherwise.
 
 **Native core: harnesses and helpers without a routed command above (inventory rows in [Tooling.md](Tooling.md) sections 3, 4, 5 and 8)**
-- `native/core/python/bubble_check.py`: Bubble on the native core as generic mode content (N5.1): `devcurve_check.py`'s rounds with Bubble's own pieces; `python native/core/python/bubble_check.py --module-dir release/native_module --require-validation --layer-path <layer dir> [--apis opengl vulkan] [--rounds block item pixels cost] [--sample-every 40] [--label n51_bubble]`; evidence `native_core/n5_1_bubble`.
-- `native/core/python/bubble_cost_matrix.py`: Bubble's GPU cost matrix (item 8b, layer C): the native surface's GPU time on OpenGL and Vulkan for decoration off, on and dense with glow at the canonical card, wide, tall and expanded 4K sizes, each ambient pass and each stage of the `bubble` pass (wake, ghost, heroes) by difference, the Python renderer's beside it, `--candidate` edits timed before they land; `python native/core/python/bubble_cost_matrix.py --label <label> [--apis opengl vulkan]`; evidence `native_core/bubble_gpu_optimisation`.
-- `tools/visualizer_replay/native_record_identity.py` (layer L) and `native_stream_player.py` (native-only pixel run, rule (b)), with `python_references.py` (the cached Python references for rule (a)): routed in `Docs/Guides/Native_Parity_And_Timing_Proof.md`; both take `--out` in the evidence layout and are hidden/CPU only.
+- `native/core/python/bubble_check.py`: Bubble on the native core as generic mode content (N5.1): `devcurve_check.py`'s item round on the delivered records with Bubble's own pieces (its record and program controls are `native_stream_player.py --control`'s; its `_native_cost` and `STAGE_VARIANTS` are `bubble_cost_matrix.py`'s); `python native/core/python/bubble_check.py --module-dir release/native_module --require-validation --layer-path <layer dir> [--apis opengl vulkan] [--rounds item] [--label n51_bubble]`; evidence `native_core/n5_1_bubble`.
+- `native/core/python/bubble_cost_matrix.py`: Bubble's GPU cost matrix (item 8b, layer C): the native surface's GPU time on OpenGL and Vulkan for decoration off, on and dense with glow at the canonical card, wide, tall and expanded 4K sizes, each ambient pass and each stage of the `bubble` pass (wake, ghost, heroes) by difference, `--candidate` edits timed before they land; `python native/core/python/bubble_cost_matrix.py --label <label> [--apis opengl vulkan]`; evidence `native_core/bubble_gpu_optimisation`.
+- `tools/visualizer_replay/native_record_identity.py` (layer L) and `native_stream_player.py` (native-only pixel run, rule (b)): routed in `Docs/Guides/Native_Parity_And_Timing_Proof.md`; both take `--out` in the evidence layout and are hidden/CPU only.
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure judgements their harnesses and tests import): libraries, no command.
 - `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time, starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in `tools/baselines/preflip/`.

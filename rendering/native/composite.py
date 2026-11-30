@@ -48,6 +48,27 @@ class ContentStatus(NamedTuple):
     failures: int       # build failures
     refused_run: int    # frames refused since the last drawn one
     failing: bool       # a build failed and nothing has recorded since
+    # ABI 53 (step 6): the drawn edge and the warm-up. ``binds``: the streams bound to the content so far;
+    # ``drawn_bind``: the bind whose frame the last drawn record drew (equal to ``binds`` once the bound stream's
+    # frame has been drawn: a native mode's reveal fade starts there). The warm units (one pipeline create each) run
+    # at the records after a build, which draw nothing until the last. ``warm_done`` is the content's lifetime count
+    # (the reveal's progress); the creates are the CURRENT build's (audit M2: never cumulative): a create under 2 ms
+    # counts as a fast one (a pipeline cache's hit). ``warm_build`` is the build's ordinal, ``build_units`` the units
+    # it queued, ``warm_records`` the records it spent warming; ``total_*`` the lifetime creates. A module before M2
+    # returns the first twelve (the rest read 0; its creates then were lifetime totals).
+    binds: int = 0
+    drawn_bind: int = 0
+    warm_done: int = 0
+    warm_pending: int = 0
+    pipelines_created: int = 0
+    create_ns: int = 0
+    max_create_ns: int = 0
+    fast_creates: int = 0
+    warm_build: int = 0
+    build_units: int = 0
+    warm_records: int = 0
+    total_created: int = 0
+    total_create_ns: int = 0
 
 
 def _on_device_grid(rect: Sequence[float], ratio: float | tuple[float, float], *, quad_aligned: bool = False) -> Rect:
@@ -211,8 +232,10 @@ class CompositeItem:
         refused since the last drawn one, and whether a build failed with nothing recorded since. None when the item
         draws no mode."""
         status = self._module.composite_content_status(self._live())
-        return None if status is None else ContentStatus(int(status[0]), int(status[1]), int(status[2]),
-                                                          bool(status[3]))
+        if status is None:
+            return None
+        return ContentStatus(int(status[0]), int(status[1]), int(status[2]), bool(status[3]),
+                             *(int(value) for value in status[4:17]))
 
     def destroy(self) -> bool:
         """Deletes the item (Qt Quick releases its node on the render thread at the next sync). Idempotent; False
