@@ -236,14 +236,17 @@ def _timed_store(folder: Path, mode: str, runs, wall_s: float) -> None:
                      entry={**_l_entry(columns), "seconds": seconds, "wall_s": wall_s})
         for api in rs.P_APIS[mode]:
             rs.store_run(rs.path(mode, "P", api, folder), mode=mode, layer="P", api=api, key=key,
-                         entry={"hashes": "".join(_column(4, "p")), "seconds": seconds, "wall_s": wall_s})
+                         entry={"hashes": "".join(_column(4, "p")), "seconds": seconds, "wall_s": wall_s,
+                                "delivery_wall_s": wall_s * 0.1,
+                                "render": {"presentation": rs._expanded_presentation(
+                                    {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"})}})
 
 
 def test_an_invocation_past_the_limit_is_refused_with_the_scoped_command_unless_full(tmp_path):
     mode = "bubble"
     runs = [{**item, 'layers': ['L', 'P'], '_seconds': rs.CANONICAL_SECONDS}
             for item in rs.material(mode) if item['role'] == 'canonical']
-    each = rs.FULL_LIMIT_S / (len(runs) * (1 + len(rs.P_APIS[mode]))) * 1.5     # the whole set over the limit
+    each = rs.FULL_LIMIT_S / (len(runs) * (1 + len(rs.P_APIS[mode]))) * 1.2     # over full, below milestone limit
     _timed_store(tmp_path, mode, runs, each)
     one = runs[:1]
     plan = rs.guard(mode, "compare", one, ["L"], rs.P_APIS[mode], store=tmp_path)
@@ -254,7 +257,8 @@ def test_an_invocation_past_the_limit_is_refused_with_the_scoped_command_unless_
         rs.guard(mode, "compare", runs, ["L", "P"], rs.P_APIS[mode], store=tmp_path)
     message = str(refused.value)
     assert "--full" in message and "--layers L" in message and f"--recording {runs[0]['recording']}" in message
-    assert rs.guard(mode, "compare", runs, ["L", "P"], rs.P_APIS[mode], store=tmp_path, full=True)["total_s"] > \
+    assert rs.guard(mode, "compare", runs, ["L", "P"], rs.P_APIS[mode], store=tmp_path, full=True,
+                    milestone_reason='test selected full milestone')["total_s"] > \
         rs.FULL_LIMIT_S
     # A capture draws Vulkan twice, and a run not stored is estimated at the mode's measured rate.
     capture = rs.estimate(mode, "capture", one, ["L", "P"], ("vulkan",), store=tmp_path)
@@ -410,14 +414,16 @@ def test_changed_module_artifact_fails_provenance(tmp_path):
         rs.module_identity({}, tmp_path)
 
 
-def test_structured_cost_uses_window_identity_and_p_only_logic_cost(tmp_path):
+def test_structured_cost_uses_window_identity_and_independent_p_only_delivery_cost(tmp_path):
     item = {'role': 'branch:x', 'recording': 'take', 'window': 'w', 'run': ':x', 'layers': ['P'], '_seconds': 40.0}
     key = rs.material_key(item)
     rs.store_run(rs.path('bubble', 'P', 'vulkan', tmp_path), mode='bubble', layer='P', api='vulkan', key=key,
-                 entry={'hashes': ''.join(_column(4, 'p')), 'wall_s': 12.0, 'l_wall_s': 8.0, 'seconds': 40.0})
+                 entry={'hashes': ''.join(_column(4, 'p')), 'wall_s': 12.0, 'delivery_wall_s': 8.0, 'seconds': 40.0,
+                        'render': {'presentation': rs._expanded_presentation(
+                            {'display_pixels': [3840, 2160], 'dpr': 1.0, 'style': 'default'})}})
     plan = rs.estimate('bubble', 'compare', [item], ['P'], ('vulkan',), store=tmp_path)
     assert plan['runs'][0]['key'] == key
-    assert plan['runs'][0]['parts_s'] == {'L': 8.0, 'vulkan': 12.0}
+    assert plan['runs'][0]['parts_s'] == {'delivery_cpu': 8.0, 'vulkan': 12.0}
     assert plan['total_s'] == 20.0
     another = {**item, 'window': 'other'}
     assert rs.material_key(another) != key
@@ -671,12 +677,21 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
     monkeypatch.setattr(identity, '_probe_runtime', lambda *a: runtime)
     observed = {}
     def replay(mode, **kwargs):
-        observed['full_deliveries'] = kwargs['full_deliveries']
+        observed['delivery_only'] = kwargs['delivery_only']
+        assert kwargs['module_dir'] is None and 'window' not in kwargs and 'expect' not in kwargs
         observed['presentation'] = kwargs['delivery_presentation']
-        kwargs['deliveries'].mkdir(parents=True)
-        halves = {name: {'expected': 1, 'compared': 1, 'both_undrawn': 0} for name in ('first', 'second', 'switch')}
-        return {'digests': {'inputs': 1, 'columns': {}}, 'complete': True, 'switch_input': 1,
-                'stopped_at': None, 'halves': halves, 'module': {'abi': 53}, 'clip_frames': 1}
+        count = kwargs['capture_end_input'] or 3
+        stream = identity.DeliveryStream(kwargs['deliveries'], mode, presentation=kwargs['delivery_presentation'])
+        for index in range(count):
+            stream.add(index, {'drawn': False})
+        stream.close()
+        path = kwargs['deliveries'] / 'deliveries.jsonl'
+        rows = path.read_text().splitlines()
+        rows[-1] = json.dumps({'input': count - 1, 'drawn': True})
+        path.write_text('\n'.join(rows) + '\n')
+        return {'complete': True, 'inputs': count, 'captured_inputs': count, 'clip_frames': count,
+                'drawn_inputs': 1, 'undrawn_inputs': count - 1, 'route_failures': 0, 'resource_failures': 0,
+                'presentation': kwargs['delivery_presentation']}
     monkeypatch.setattr(identity, 'run', replay)
     def player(command, **kwargs):
         output = Path(command[command.index('--out') + 1])
@@ -688,12 +703,15 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
         rs.store_run(rs.path(mode, 'P', 'vulkan', folder), mode=mode, layer='P',
                      api='vulkan', key=key, entry={**meta, 'hashes': ''.join(_column(1, 'p'))})
         (output / 'native_stream_player.json').write_text(json.dumps({'results': {'vulkan': {'frames': 1,
+            'pass': True, 'stored_bytes': 1,
             'file': str(rs.path(mode, 'P', 'vulkan', folder))}}, 'children': {}}), encoding='utf-8')
         return SimpleNamespace(returncode=0, stdout='', stderr='')
     monkeypatch.setattr(subprocess, 'run', player)
     report = identity.baseline_runs(mode, 'capture', [item], out=tmp_path / 'out', module_dir=tmp_path,
              store=tmp_path / 'store', scratch=tmp_path / 'scratch', layers=('P',), apis=('vulkan',), reason='test', full=True)
-    assert report['pass'] and observed['full_deliveries']
+    assert report['pass'] and observed['delivery_only']
+    assert 'L' not in report['runs'][rs.material_key(item)]
+    assert 'delivery_wall_s' in observed['meta'] and 'l_wall_s' not in observed['meta']
     assert observed['meta']['runtime_identity'] == runtime
     assert observed['presentation'] == rs.P_PRESENTATIONS.get(mode)
     assert observed['command'][observed['command'].index('--scale') + 1] == ('card' if observed['presentation'] else '4k')

@@ -583,33 +583,7 @@ def _route_class():
         def _window_metrics(self, presentation, mode_id="spectrum"):
             return self.metrics
 
-        def card(self, presentation, snapshot, geometry, metrics=None):
-            card = super().card(presentation, snapshot, geometry, metrics)
-            self.projection_context = (presentation, snapshot, metrics)
-            return card
-
-        def projected_card(self, presentation, snapshot, geometry, metrics):
-            # Avoid replacing the context captured from the production sync.
-            from rendering.quick.visualizer.native_route import content_host_origin
-
-            old_presentation = self.projection_context[0]
-            old_window_origin = super()._host_window_origin()
-            old_host_origin = content_host_origin(old_presentation)
-            new_host_origin = content_host_origin(presentation)
-            self._projection_origin = None if old_window_origin is None else tuple(
-                new_host_origin[i] + old_window_origin[i] - old_host_origin[i] for i in range(2))
-            try:
-                return super().card(presentation, snapshot, geometry, metrics)
-            finally:
-                del self._projection_origin
-
-        def _host_window_origin(self):
-            if hasattr(self, "_projection_origin"):
-                return self._projection_origin
-            return super()._host_window_origin()
-
         def bind(self, identity):
-            self.projection_context = None
             super().bind(identity)
             writer = self._writer
             publish = writer.publish
@@ -622,14 +596,12 @@ def _route_class():
             self.observer.bound(identity)
 
         def unbind(self):
-            self.projection_context = None
             was = self._identity
             super().unbind()
             if was is not None and self.observer is not None:
                 self.observer.bound(None)
 
         def drop(self):
-            self.projection_context = None
             super().drop()
             self.observer.dropped()
 
@@ -1084,7 +1056,6 @@ class IdentityMirror:
         self.refused_by_core = 0
         #: ``DeliveryStream``: what reached the native core per input, kept for a native-only replay (step 4b).
         self.deliveries: DeliveryStream | None = None
-        self.delivery_presentation: dict | None = None
 
     # ---------------------------------------------------------------------------------- the route's edges
     def bound(self, identity) -> None:
@@ -1162,8 +1133,7 @@ class IdentityMirror:
         skip_blocks = not selected and self.deliveries is None and not self.controls
         native = self._native(pack_blocks=False) if skip_blocks else self._native()
         if self.deliveries is not None:
-            delivered = self._expanded_delivery(native) if self.delivery_presentation is not None else native
-            self.deliveries.add(index, delivered)
+            self.deliveries.add(index, native)
         if selected:
             self.selected_drawn += int(bool(native['drawn']))
             self.digests.add(native)
@@ -1202,33 +1172,6 @@ class IdentityMirror:
             self._progress(self.summary())
             self.write_report({"partial": True})
         return {"input": index, "captured": True, "drawn": bool(native["drawn"])}
-
-    def _expanded_delivery(self, native: dict) -> dict:
-        """Project Oscilloscope P from the observed sync; never mutate its canonical L values."""
-        if not native["drawn"]:
-            return native
-        from dataclasses import replace
-        from rendering.native.composite import composite_geometry, window_pixel_ratio
-        from widgets.spotify_visualizer.presentation_geometry import resolve_expanded_visualizer_presentation
-
-        context = getattr(self.route, "projection_context", None)
-        if context is None:
-            raise ValueError("expanded delivery requires a production route sync context")
-        committed, drawn, _metrics = context
-        spec = self.delivery_presentation
-        width, height = spec["display_pixels"]
-        dpr = spec["dpr"]
-        logical_size = (width / dpr, height / dpr)
-        options = {"display_size": logical_size, "dpr": dpr, "display_style": spec["style"]}
-        committed = resolve_expanded_visualizer_presentation(committed, **options)
-        expanded = replace(drawn, presentation=resolve_expanded_visualizer_presentation(drawn.presentation, **options))
-        metrics = (logical_size, (width, height))
-        geometry = composite_geometry(committed, quad_aligned=True,
-                                      pixel_ratio=window_pixel_ratio(*metrics))
-        full = self.route.projected_card(committed, expanded, geometry, metrics)
-        card = self.route._content.shown_card(full, expanded)
-        settings = self.route.settings(expanded, full)
-        return dict(native, card=card, settings=settings, sizes={})
 
     def _native(self, *, pack_blocks: bool = True) -> dict:
         route = self.route
@@ -1371,33 +1314,14 @@ def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict |
 
 
 def normalize_delivery_presentation(mode: str, value: dict) -> dict:
-    """Canonical expanded-owner diagnostic provenance, or the existing admitted Oscilloscope projection."""
+    """Only actual expanded production-owner provenance; obsolete projected streams must be regenerated."""
     from tools.visualizer_replay.virtual_display import METHOD, normalize
 
-    if isinstance(value, dict) and value.get("method") == METHOD:
-        if mode not in MODES:
-            raise ValueError("expanded delivery requires a declared native mode")
-        return normalize(value)
-    if mode != "oscilloscope":
-        raise ValueError("expanded delivery requires Oscilloscope")
-    if not isinstance(value, dict) or set(value) not in (
-            {"display_pixels", "dpr", "style"}, {"kind", "method", "display_pixels", "dpr", "style"}):
-        raise ValueError("expanded delivery requires display_pixels, dpr and style")
-    if "kind" in value and (value["kind"] != "expanded" or value["method"] != "oscilloscope_owner_v1"):
-        raise ValueError("unknown expanded delivery method")
-    pixels = value["display_pixels"]
-    if isinstance(value["dpr"], bool) or not isinstance(value["dpr"], (float, int)):
-        raise ValueError("expanded delivery requires a finite positive dpr")
-    dpr = float(value["dpr"])
-    if (not isinstance(pixels, (list, tuple)) or len(pixels) != 2 or
-            any(isinstance(v, bool) or not isinstance(v, int) or v <= 0 for v in pixels) or
-            not math.isfinite(dpr) or dpr <= 0):
-        raise ValueError("expanded delivery requires positive integer display pixels and finite positive dpr")
-    from core.settings.fullscreen_overlays import DISPLAY_STYLES
-    if value["style"] not in DISPLAY_STYLES:
-        raise ValueError("unknown expanded delivery style")
-    return {"kind": "expanded", "display_pixels": list(pixels), "dpr": dpr,
-            "style": value["style"], "method": "oscilloscope_owner_v1"}
+    if mode not in MODES:
+        raise ValueError("expanded delivery requires a declared native mode")
+    if not isinstance(value, dict) or value.get("method") != METHOD:
+        raise ValueError("obsolete or unknown expanded delivery method; regenerate with the expanded production owner")
+    return normalize(value)
 
 
 def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, variant: str = "a",
@@ -1406,7 +1330,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         window: tuple[int, int] | None = None, restart: bool = False, run_key: str | None = None,
         placement: str = "display", expect: dict | None = None, settings_file: Path | None = None,
         acceptance: bool = False, full_deliveries: bool = False,
-        delivery_presentation: dict | None = None, delivery_only: bool = False) -> dict:
+        delivery_presentation: dict | None = None, delivery_only: bool = False,
+        capture_end_input: int | None = None) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only): each input's native digests (``NativeDigests``, the stored baselines' layer L) in the report's
     ``digests``, judged against a stored run by ``reactivity_store.compare_l`` (``baseline_runs``). ``module_dir``: the
@@ -1442,11 +1367,9 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         acceptance = True                  # immutable original input order, without parity-script events
         full_deliveries = True
     elif delivery_presentation is not None:
-        if delivery_presentation.get("method") == "expanded_production_owner_v1":
-            raise ValueError("expanded production-owner presentation requires delivery-only capture")
-        if mode != "oscilloscope" or deliveries is None or controls:
-            raise ValueError("expanded delivery requires Oscilloscope, deliveries, and no controls")
-        delivery_presentation = normalize_delivery_presentation(mode, delivery_presentation)
+        raise ValueError("expanded production-owner presentation requires delivery-only capture")
+    if capture_end_input is not None and (not delivery_only or type(capture_end_input) is not int or capture_end_input < 1):
+        raise ValueError("capture_end_input requires delivery-only and a positive exclusive input end")
     fixture_settings = load_settings_fixture(settings_file, mode) if settings_file is not None else None
     core = None
     if module_dir is not None:
@@ -1454,6 +1377,12 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
 
         core = load(Path(module_dir))
     clip = evidence.load_recording(recording, seconds) if recording else evidence.shipped_clip(seconds)
+    if capture_end_input is not None:
+        from dataclasses import replace
+
+        if len(clip.frames) < capture_end_input:
+            raise ValueError("recording prefix is shorter than the requested capture end")
+        clip = replace(clip, frames=clip.frames[:capture_end_input])
     scripted = SCRIPTED_RUNS.get(mode, {}).get(run_key) if run_key is not None and not acceptance else None
     if acceptance:
         settings = acceptance_settings(mode, run_key, fixture_settings)
@@ -1496,7 +1425,6 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         raise ValueError(f"invalid input window {keep!r}")
     mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls, window=keep,
                             delivery_only=delivery_only, virtual_display=virtual_display)
-    mirror.delivery_presentation = None if delivery_only else delivery_presentation
     mirror.expect = expect
     stopped = None
     mirror.meta = {"mode": mode, "variant": variant, "clip": clip.name, "seconds": seconds,
@@ -1712,6 +1640,36 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
         return report
 
 
+def _validate_expanded_capture(folder: Path, mode: str, presentation: dict, result: dict,
+                               expected_end: int | None) -> None:
+    """Require the completed owner result AND exact persisted input-zero prefix before launching native work."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    expected = result.get('clip_frames') if expected_end is None else expected_end
+    if (type(expected) is not int or expected < 1 or result.get('complete') is not True
+            or any(result.get(key) != expected for key in ('captured_inputs', 'inputs', 'clip_frames'))
+            or result.get('presentation') != presentation
+            or result.get('route_failures') != 0 or result.get('resource_failures') != 0):
+        raise rs.Refused('expanded delivery capture did not complete the exact expected prefix')
+    try:
+        with (Path(folder) / 'deliveries.jsonl').open(encoding='utf-8') as stream:
+            header = json.loads(next(stream))
+            if (header.get('mode') != mode or header.get('format') != 3 or header.get('keep') is not None
+                    or header.get('presentation') != presentation):
+                raise ValueError('mismatched expanded delivery header')
+            count = drawn = 0
+            for count, text in enumerate(stream, 1):
+                row = json.loads(text)
+                if type(row.get('input')) is not int or row['input'] != count - 1 or type(row.get('drawn')) is not bool:
+                    raise ValueError('noncontiguous, duplicate or malformed delivery input')
+                drawn += int(row['drawn'])
+            if (count != expected or drawn < 1 or drawn != result.get('drawn_inputs')
+                    or expected - drawn != result.get('undrawn_inputs')):
+                raise ValueError('delivery prefix/counts do not match the completed owner result')
+    except (OSError, ValueError, TypeError, StopIteration) as error:
+        raise rs.Refused(f'expanded delivery capture refused before native playback: {error}') from error
+
+
 def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
@@ -1754,6 +1712,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     if 'P' in layers and any('P' in item['layers'] for item in runs) and presentation is None:
         raise rs.Refused(f'{mode}: acceptance P needs a verified expanded presentation policy; '
                          'target-allocation playback is diagnostic only')
+    if controls and not ('L' in layers and any('L' in item['layers'] for item in runs)):
+        raise rs.Refused('record/settings/block controls require selected ordinary L; use shader controls for P')
     fixture = rs.fixture(mode)
     if fixture is not None:
         load_settings_fixture(fixture, mode)
@@ -1839,22 +1799,20 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
         if folder.exists():
             shutil.rmtree(folder)
         wants_p = "P" in active_layers
-        old = stored_l.get(key) if 'L' in active_layers else None
-        # A compare stops at the run's first input that differs from the stored run (a pass still runs every input).
-        expect = None if old is None else {name: rs.split(value) for name, value in old["columns"].items()}
-        t0 = time.perf_counter()
-        result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
-                     deliveries=folder if wants_p else None, run_key=run_key, expect=expect, window=window,
-                     settings_file=fixture, acceptance=True, full_deliveries=wants_p,
-                     delivery_presentation=presentation if wants_p else None)
-        digests = result["digests"]
-        stopped = result.get("stopped_at")
-        entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
-                      "complete": result["complete"], "switch_input": result["switch_input"],
-                      "stopped_at": stopped,
-                      "halves": {name: {k: h[k] for k in ("expected", "compared", "both_undrawn")}
-                                 for name, h in result["halves"].items()}}
         if "L" in active_layers:
+            old = stored_l.get(key)
+            # Ordinary L has its own owner; no expanded settings/resources/card or delivery capture reaches it.
+            expect = None if old is None else {name: rs.split(value) for name, value in old["columns"].items()}
+            t0 = time.perf_counter()
+            result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
+                         run_key=run_key, expect=expect, window=window, settings_file=fixture, acceptance=True)
+            digests = result["digests"]
+            stopped = result.get("stopped_at")
+            entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
+                          "complete": result["complete"], "switch_input": result["switch_input"],
+                          "stopped_at": stopped,
+                          "halves": {name: {k: h[k] for k in ("expected", "compared", "both_undrawn")}
+                                     for name, h in result["halves"].items()}}
             if action == "capture" and not result["complete"]:
                 entry["L"]["error"] = "the run did not judge every input of its shown span: not stored"
             elif action == "capture":
@@ -1886,9 +1844,9 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                      f"{entry['L'].get('differing_inputs')} differing"
                      + (f" (stopped there, {stopped['column']})" if stopped else "")
                      + f": {'IDENTICAL' if entry['L'].get('pass') else 'CHANGED'}"), flush=True)
-        if wants_p and (stopped is not None or not result['complete']):
-            # The delivery stream ends at L's first difference: P has nothing whole to play, and the run already failed.
-            reason_skip = (f"layer L stopped at input {stopped['input']}" if stopped else "layer L did not complete")
+        l_failed = ('L' in active_layers and not entry['L'].get('pass' if action == 'compare' else 'complete'))
+        if wants_p and l_failed:
+            reason_skip = "ordinary layer L failed; expanded owner was not started"
             entry["P"] = {"pass": False, "skipped": reason_skip, "results": None,
                           "errors": {}, "exit_code": None}
             print(f"[BASELINE P] {mode} {key}: not played ({entry['P']['skipped']})", flush=True)
@@ -1897,9 +1855,23 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             p_out = out / f"p_{rs.digest(key)}"
             meta = p_out / "meta.json"
             p_out.mkdir(parents=True, exist_ok=True)
-            meta.write_text(json.dumps({"seconds": seconds, "switch_input": result["switch_input"],
-                                       "l_wall_s": entry['L']['wall_s'],
-                                       "module": rs.module_identity(result["module"] or {}, module_dir),
+            t0 = time.perf_counter()
+            try:
+                delivery = run(mode, recording=take, seconds=seconds, module_dir=None, run_key=run_key,
+                               deliveries=folder, out=p_out / 'delivery_capture', settings_file=fixture,
+                               delivery_only=True, delivery_presentation=presentation,
+                               capture_end_input=None if window is None else window[1])
+                delivery_wall_s = round(time.perf_counter() - t0, 1)
+                _validate_expanded_capture(folder, mode, presentation, delivery, None if window is None else window[1])
+            except (OSError, ValueError, RuntimeError) as error:
+                entry['P'] = {'pass': False, 'exit_code': None, 'results': None, 'errors': {'delivery': str(error)},
+                              'delivery_wall_s': round(time.perf_counter() - t0, 1)}
+                print(f"[BASELINE P] {mode} {key}: capture refused ({error})", flush=True)
+                shutil.rmtree(folder, ignore_errors=True)
+                (out / 'reactivity_baselines.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+                break
+            meta.write_text(json.dumps({"seconds": seconds, "delivery_wall_s": delivery_wall_s,
+                                       "module": module,
                                        "provenance": identities[key], "runtime_identity": runtime}), encoding="utf-8")
             command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
                        "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
@@ -1913,17 +1885,23 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                 command += ["--shader-control", shader_control]
             if reason:
                 command += ["--reason", reason]
+            player = p_out / "native_stream_player.json"
+            player.unlink(missing_ok=True)       # an earlier successful report cannot certify this invocation
             t0 = time.perf_counter()
             proc = subprocess.run(command, capture_output=True, text=True, cwd=str(ROOT))
             (p_out / "player.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
-            player = p_out / "native_stream_player.json"
             played = json.loads(player.read_text(encoding="utf-8")) if player.is_file() else {}
-            entry["P"] = {"wall_s": round(time.perf_counter() - t0, 1), "exit_code": proc.returncode,
+            entry["P"] = {"render_wall_s": round(time.perf_counter() - t0, 1), "delivery_wall_s": delivery_wall_s,
+                          "delivery": {name: delivery[name] for name in ('captured_inputs', 'drawn_inputs',
+                                       'undrawn_inputs', 'complete', 'route_failures', 'resource_failures')},
+                          "exit_code": proc.returncode,
                           "results": played.get("results"),
                           "errors": {api: c.get("error") for api, c in (played.get("children") or {}).items()
                                      if c.get("error")}}
             results = played.get('results') or {}
-            if set(results) != set(apis) or any(r.get('pass') is False for r in results.values()):
+            if (set(results) != set(apis) or any(r.get('pass') is not True for r in results.values())
+                    or (action == 'capture' and any(type(r.get('stored_bytes')) is not int or r['stored_bytes'] < 1
+                                                   for r in results.values()))):
                 entry['P']['errors']['results'] = 'player did not successfully finish every requested API'
             if action == "compare":
                 entry["P"]["pass"] = proc.returncode == 0 and not entry['P']['errors'] and bool(played.get("results")) and all(
@@ -1945,15 +1923,18 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                 print(f"[BASELINE P] {mode} {key}: ERRORS {entry['P']['errors']}", flush=True)
             shutil.rmtree(folder, ignore_errors=True)
         (out / "reactivity_baselines.json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
+        if l_failed or (wants_p and (entry['P'].get('exit_code') != 0 or entry['P'].get('errors'))):
+            break
     report["elapsed_s"] = round(time.perf_counter() - started, 1)
     if action == "compare":
-        report["pass"] = bool(report["runs"]) and all(
+        report["pass"] = len(report["runs"]) == len(runs) > 0 and all(
             entry.get(layer, {}).get("pass") for item, entry in zip(runs, report["runs"].values())
             for layer in set(layers) & set(item['layers']))
     else:
         # A capture stores only whole runs: every input judged, and every API's player drawn without an error.
-        report["pass"] = bool(report["runs"]) and all(
-            entry["L"]["complete"] and ('P' not in (set(layers) & set(item['layers']))
+        report["pass"] = len(report["runs"]) == len(runs) > 0 and all(
+            ('L' not in (set(layers) & set(item['layers'])) or entry["L"]["complete"])
+                and ('P' not in (set(layers) & set(item['layers']))
                 or (entry["P"]["exit_code"] == 0 and entry["P"]["results"] and not entry["P"]["errors"]))
             for item, entry in zip(runs, report["runs"].values()))
     report["sizes"] = rs.sizes(store)
@@ -1995,6 +1976,8 @@ def main(argv=None) -> int:
                              "for tools/visualizer_replay/native_stream_player.py")
     parser.add_argument("--delivery-only", action="store_true",
                         help="CPU diagnostic: actual expanded production-owner deliveries from input zero; no L judgment")
+    parser.add_argument("--capture-end-input", type=int,
+                        help="with --delivery-only: capture the exact original prefix [0, END), exclusive")
     parser.add_argument("--presentation", choices=("expanded",),
                         help="with --delivery-only: explicit production-owner expansion before the first seeded input")
     parser.add_argument("--display-pixels", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"),
@@ -2047,10 +2030,13 @@ def main(argv=None) -> int:
                                       "style": args.display_style})
             if not math.isfinite(args.seconds) or args.seconds <= 0:
                 raise ValueError("delivery-only duration must be finite and positive")
+            if args.capture_end_input is not None and args.capture_end_input < 1:
+                raise ValueError("capture end input must be positive")
         except ValueError as error:
             parser.error(str(error))
-    elif any(v is not None for v in (args.presentation, args.display_pixels, args.dpr, args.display_style)):
-        parser.error("presentation/display-pixels/dpr/display-style require --delivery-only")
+    elif any(v is not None for v in (args.presentation, args.display_pixels, args.dpr, args.display_style,
+                                   args.capture_end_input)):
+        parser.error("presentation/display-pixels/dpr/display-style/capture-end-input require --delivery-only")
     if args.store is None and (args.stored or args.shader_control or args.reason or args.full):
         parser.error("--stored, --shader-control, --reason and --full need --store")
     if args.store is None and (args.window is not None or args.role is not None or args.apis is not None
@@ -2108,7 +2094,8 @@ def main(argv=None) -> int:
                  controls=tuple(args.control),
                  deliveries=args.deliveries, run_key=args.run, placement=args.placement, settings_file=args.settings_file,
                  window=None if args.start_input is None else (args.start_input, args.end_input),
-                 delivery_only=args.delivery_only, delivery_presentation=presentation)
+                 delivery_only=args.delivery_only, delivery_presentation=presentation,
+                 capture_end_input=args.capture_end_input)
     if args.delivery_only:
         print(f"[P DELIVERY DIAGNOSTIC] {args.mode}: captured {report['captured_inputs']} inputs from zero "
               f"({report['drawn_inputs']} drawn, {report['undrawn_inputs']} undrawn); "

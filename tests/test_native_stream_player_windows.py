@@ -60,24 +60,26 @@ def test_verified_render_requires_one_native_draw_without_extra_frames(advance):
 
 
 def test_expanded_descriptor_rejects_rescaling_and_malformed_values():
-    descriptor = {"kind": "expanded", "method": "oscilloscope_owner_v1", "display_pixels": [3840, 2160],
-                  "dpr": 1.5, "style": "default"}
+    from tools.visualizer_replay.virtual_display import normalize
+    descriptor = normalize({"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"})
     header = {"mode": "oscilloscope", "presentation": descriptor}
     assert player.delivery_presentation(header, "card") == descriptor
     with pytest.raises(ValueError, match="scale card"):
         player.delivery_presentation(header, "4k")
-    with pytest.raises(ValueError, match="canonical"):
+    with pytest.raises(ValueError, match="regenerate"):
         player.delivery_presentation({"mode": "oscilloscope", "presentation": {"display_pixels": [1, 2],
                                      "dpr": 1.0, "style": "default"}}, "card")
-    with pytest.raises(ValueError, match="Oscilloscope"):
-        player.delivery_presentation({"mode": "bubble", "presentation": descriptor}, "card")
+    with pytest.raises(ValueError, match="regenerate"):
+        player.delivery_presentation({"mode": "oscilloscope", "presentation": {
+            "kind": "expanded", "method": "oscilloscope_owner_v1", "display_pixels": [3840, 2160],
+            "dpr": 1.5, "style": "default"}}, "card")
 
 
 def test_cost_rejects_double_scale_before_native_work(monkeypatch, tmp_path):
     from tools.visualizer_replay import native_stream_cost
 
-    descriptor = {"kind": "expanded", "method": "oscilloscope_owner_v1", "display_pixels": [3840, 2160],
-                  "dpr": 1.5, "style": "default"}
+    from tools.visualizer_replay.virtual_display import normalize
+    descriptor = normalize({"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"})
     monkeypatch.setattr(player, "read_deliveries", lambda _: (
         {"mode": "oscilloscope", "presentation": descriptor}, [], tmp_path / "records.bin"))
     args = SimpleNamespace(deliveries=tmp_path, api="vulkan", scale="4k")
@@ -212,8 +214,8 @@ def test_capture_records_expanded_presentation_and_warm_policy(tmp_path, monkeyp
     out.mkdir()
     args = _args(tmp_path)
     args.scale = "card"
-    descriptor = {"kind": "expanded", "method": "oscilloscope_owner_v1", "display_pixels": [3840, 2160],
-                  "dpr": 1.5, "style": "default"}
+    from tools.visualizer_replay.virtual_display import normalize
+    descriptor = normalize({"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"})
     _children(monkeypatch, out)
     assert player.store_play(args, out, "oscilloscope", [{"input": 0, "drawn": True}],
                              header={"mode": "oscilloscope", "presentation": descriptor}) == 0

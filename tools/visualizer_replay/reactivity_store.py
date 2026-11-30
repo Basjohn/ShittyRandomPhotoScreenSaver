@@ -82,10 +82,12 @@ CANONICAL: dict[int, dict[str, tuple[str, ...]]] = {
 CANONICAL_OVERRIDES: dict[str, dict[str, tuple[str, ...]]] = {}
 CANONICAL_SECONDS = 60.0
 
-#: Explicit P presentation definitions; never infer display geometry from the operator's current desktop.
-#: Oscilloscope's normalized record can be reused; its layout-dependent settings are projected through production
-#: owners (Fast_Reactivity_Baselines section 17 D). Other modes retain target-allocation diagnostics pending proof.
-P_PRESENTATIONS = {"oscilloscope": {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"}}
+#: Explicit admitted P definitions. Each capture starts a separate expanded production owner at input zero.
+#: Other modes remain diagnostic until independently admitted; no operator-desktop geometry is inferred.
+from tools.visualizer_replay.virtual_display import normalize as _expanded_presentation
+
+P_PRESENTATIONS = {"oscilloscope": _expanded_presentation(
+    {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"})}
 
 FIXTURE_FOLDER = STORE / "settings"
 #: The frozen acceptance fixtures (section 8; never presets). A mode without one is fingerprinted on the code-defined
@@ -538,26 +540,37 @@ def refuse_unjudged(mode: str, action: str, keys, apis, store: Path | None = Non
 
 
 def estimate(mode: str, action: str, runs, layers, apis, store: Path | None = None) -> dict:
-    """Each run's estimated seconds from the measured times stored with its baselines (``wall_s``: its native-only L
-    run, which every invocation makes, and one P draw per backend; a capture draws OpenGL twice). A run not stored is
-    estimated at the mode's measured rate per take second; ``total_s`` None when the store has nothing to go by."""
-    files = {"L": _stored_runs(path(mode, "L", store=store))}
+    """Selected ordinary L, independent expanded delivery CPU and API render costs (capture renders twice).
+
+    Old projected-P/l_wall_s measurements cannot estimate the new owner run. Unknown components keep total unknown.
+    """
+    files = {"L": _stored_runs(path(mode, "L", store=store))} if "L" in layers else {}
     if "P" in layers:
-        files.update({api: _stored_runs(path(mode, "P", api, store)) for api in apis})
+        from tools.visualizer_replay.virtual_display import METHOD
+
+        for api in apis:
+            compatible = {}
+            for key, entry in _stored_runs(path(mode, "P", api, store)).items():
+                presentation = (entry.get('render') or {}).get('presentation')
+                if (isinstance(presentation, dict) and presentation.get('method') == METHOD
+                        and (mode not in P_PRESENTATIONS or presentation == P_PRESENTATIONS[mode])):
+                    compatible[key] = entry
+            files[api] = compatible
 
     def rate(stored: dict) -> float | None:
         timed = [(r["wall_s"], r.get("seconds")) for r in stored.values() if r.get("wall_s") and r.get("seconds")]
         return sum(w for w, _s in timed) / sum(s for _w, s in timed) if timed else None
 
     rates = {name: rate(stored) for name, stored in files.items()}
-    p_logic = {}
+    deliveries = {}
     for name, stored in files.items():
         if name != 'L':
             for key, entry in stored.items():
-                if entry.get('l_wall_s') is not None:
-                    p_logic.setdefault(key, {'wall_s': entry['l_wall_s'], 'seconds': entry.get('seconds')})
-    if rates['L'] is None:
-        rates['L'] = rate(p_logic)
+                if entry.get('delivery_wall_s') is not None:
+                    deliveries.setdefault(key, {'wall_s': entry['delivery_wall_s'], 'seconds': entry.get('seconds')})
+    if "P" in layers:
+        files['delivery_cpu'] = deliveries
+        rates['delivery_cpu'] = rate(deliveries)
     plan: dict = {"mode": mode, "action": action, "layers": list(layers), "apis": list(apis) if "P" in layers else [],
                   "runs": [], "total_s": 0.0, "limit_s": FULL_LIMIT_S}
     for item in runs:
@@ -572,11 +585,9 @@ def estimate(mode: str, action: str, runs, layers, apis, store: Path | None = No
             active = set(layers)
         parts: dict = {}
         for name, stored in files.items():
-            if name != 'L' and 'P' not in active:
+            if (name == 'L' and 'L' not in active) or (name != 'L' and 'P' not in active):
                 continue
             measured = (stored.get(key) or {}).get("wall_s")
-            if name == 'L' and measured is None:
-                measured = (p_logic.get(key) or {}).get('wall_s')
             if measured is None and rates[name] is not None:
                 measured = rates[name] * float(seconds)
             draws = 2 if action == "capture" and name in ("opengl", "vulkan") else 1

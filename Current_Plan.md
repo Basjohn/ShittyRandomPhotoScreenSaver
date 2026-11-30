@@ -169,12 +169,12 @@ runs. After 8.11, order by reward:
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
   - [ ] **D remaining:** extend verified expanded presentation to the remaining modes. Resource transport/adapters,
     selected native readiness and sparse CLI controls are proved; Fast guide 18.1–18.3 owns their contracts/receipts.
-    Oscilloscope now uses production owners and
-    explicit presentation/warm policy provenance; acceptance P refuses modes without that policy before native work.
-    For geometry-dependent modes, generate P through an actual expanded production owner from input zero with
-    explicit display/DPR/style and its own clock/simulation/resources. Preserve ordinary canonical L independently;
-    reusing ordinary logical frames or substituting only the expanded card/settings misses world/population and
-    geometry-dependent encoding, and a parallel route can double-mutate reflection/drift state.
+    The independent expanded production-owner capture and acceptance orchestration are proved for Oscilloscope;
+    Fast guide 18.4 owns the selected native receipts and separated cost accounting. For each remaining mode,
+    verify its actual expanded geometry/state and applicable branch fixtures before admitting its P policy.
+    Use explicit display/DPR/style and its own clock/simulation/resources from input zero; retain ordinary L
+    independently. Reusing ordinary logical frames misses world/population and geometry-dependent encoding,
+    and a parallel route can double-mutate reflection/drift state. Unsupported admission still refuses before native work.
     Target-allocation diagnostics remain available; the shared stream-cost consumer rejects double scaling too.
     Reuse the verified warm-window and first-difference controls in Fast guide 17 D. GPU-side tile hashing stays
     later work; retain full-frame coverage until proved.
@@ -255,9 +255,9 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Next: finish the separate expanded production-owner delivery path, prove one explicit short native window,
-  then migrate acceptance orchestration/cost accounting away from projected ordinary deliveries. Resource/player
-  packaging and selected native readiness are complete; do not repeat those checks without an affected change.
+  Next: integrate the accepted response view/failure-only replay, then close mode-local material/branch and P
+  admission gates. Independent expanded-owner delivery, acceptance orchestration, resource/player packaging and
+  selected native readiness are complete; do not repeat those checks without an affected change.
   Temporary canonical Oscilloscope L/P capture/compare is proved in the fast guide; reuse its controls.
   Further EB proof-cost cuts are not a gate (operator, 30 Nov). The lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,

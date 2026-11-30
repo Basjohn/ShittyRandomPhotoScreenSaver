@@ -776,9 +776,9 @@ new expensive captures.
   alone does not rescale layout-dependent settings/record values: the short Oscilloscope image occupies roughly 445 x 250
   pixels within its 3840 x 2112 target. `native_stream_cost` shares this rescale limitation. Existing target-scale
   equivalence/control evidence remains diagnostic, not proof of expanded product geometry. Oscilloscope points are
-  normalized. The candidate projects its field/layout settings and card through the production expansion and native
-  route owners, preserving the observed faded snapshot and rebasing the display-to-window offset. Independent CPU
-  checks cover nonzero origins, DPR and quarter turns without changing canonical L. The explicit P presentation
+  normalized. The first tool candidate projected its field/layout settings and card through production expansion
+  helpers; it is superseded by the actual expanded production-owner capture in 18.4. The projection implementation
+  is removed, and old projected provenance refuses rather than becoming a fallback. The explicit P presentation
   definition lives in `reactivity_store.P_PRESENTATIONS`: Oscilloscope uses a 3840 x 2160 display at DPR 1, default
   style. Its delivery header records the normalized method/dimensions/style; the player uses `--scale card` and
   refuses double scaling, as does the stream-cost consumer. Native 46-input proof now draws a 3812 x 2132 item from
@@ -846,7 +846,9 @@ new expensive captures.
 ### E. Cost guards
 
 - [x] Every admitted invocation prints components and measured/estimated wall time before replay; measured material
-  keys and per-material layers are retained, including L pre-roll for P-only material and repeated P capture.
+  keys and per-material layers are retained: selected ordinary L, independent expanded delivery CPU and repeated
+  native P capture. P-only work has no L replay; old `l_wall_s` does not estimate the new delivery path. Unknown
+  compatible component costs remain unknown and require the explicit budget acknowledgement.
 - [x] Keep the existing >10 min `--full` acknowledgement.
 - [x] Add a stronger per-mode guard: >15 min requires `--milestone-reason` as well as `--full`.
 - [ ] Enforce the >30 min aggregate milestone limit if a multi-mode command is introduced (current CLI is one mode).
@@ -1042,10 +1044,14 @@ python -m tools.visualizer_replay.native_stream_player --deliveries .artifacts/s
 
 Unlike the older port script, delivery-only preserves original inputs without injected pauses or mode switches, so
 the short duration above can exercise its startup. Select one changed mode and an explicitly meaningful range; a
-mode with later first draw needs a longer prefix. A header is written before completion and cannot certify a whole
-capture; require the producer's complete report and the player's expected input/hash coverage. This path alone
-does not admit a mode into acceptance P. Migration of acceptance orchestration, measured delivery cost and each
-mode's verified presentation remains a separate gate; old projected-delivery provenance is not interchangeable.
+mode with later first draw needs a longer prefix. `--capture-end-input END` truncates capture to exactly [0, END)
+when the recording contains that prefix; it never restarts simulation at the readback window. A header is written
+before completion and cannot certify a whole capture; require the producer's complete report and the player's
+expected input/hash coverage. Acceptance orchestration runs ordinary L only when selected, then starts the separate
+expanded owner only for selected P. It validates completion and exact persisted prefix before native work, and a
+failed ordinary L stops before that expanded owner. Reports/references record `delivery_wall_s` separately from
+native rendering; capture cost includes both native repeats. The verified acceptance allowlist remains mode-specific
+(currently Oscilloscope); diagnostic support for other modes does not admit them. Old projected provenance refuses.
 
 Slice A's selected ABI 57 native controls pass in
 `native_core/fast_proof/20261130_expanded_owner57/`: `osc_capture` completes 46 original inputs, `osc_full` and
@@ -1058,6 +1064,15 @@ These short runs prove the actual expanded-owner delivery/native plumbing, not c
 presentation or permanent admission. The focused root CPU gate passes 64 checks with two older full Bubble/EB
 repeat controls deliberately deselected; it includes malformed selectors, real Bubble display-wide world before
 seed/input zero, operator-DPR independence, no L work and identical subsequent ordinary L digests.
+
+Slice B's source audit is clear and its focused gate passes 119 checks (two older full Bubble/EB repeats excluded).
+The actual native wrapper also passes a scratch-only 0.5 s Oscilloscope P capture/compare with both L constructors
+forbidden. All 46 images match, no L result is produced, and the subsequent estimate separates measured delivery
+CPU from native render cost. Evidence: `20261130_expanded_owner57/integration_b/summary.json` beneath the same
+evidence root. The retained `.artifacts/handover/expanded_owner_integration.py` probe temporarily shortens the
+canonical duration for this tooling diagnostic only; its scratch references are not permanent material admission.
+Prefix/completion, serial owner ordering, explicit player success, positive stored bytes, stale-report refusal and
+unknown old-cost controls are covered by `tests/test_native_expanded_acceptance.py` and adjacent store/player tests.
 
 The standard is unchanged: **accepted behavior must not drift unnoticed**. The process is changed so the standard is
 cheap enough to run when it matters instead of becoming a two-hour ritual that people learn to avoid.
