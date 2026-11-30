@@ -55,7 +55,8 @@ G3d's route wait again, and it is unchanged by the merges.
 - **The cycle's own GUI block is smaller.** The double-click (`_semantic_double_click_hit_test` →
   `_cycle_quick_visualizer_mode`) now shows as a single 41-50 ms sampler hit per switch. Its leaves are the settings
   normaliser, the canonical default, `SpotifyVisualizerSettings._get` and `get_preset_file_path`: G6 item 1's
-  "left at the click", which the running agent is removing. In the 04:49 session the block was ~140 ms.
+  "left at the click", since merged (0a1577f0d: a revisit 4.9 ms offscreen). In the 04:49 session the block was
+  ~140 ms.
 - **The first frame into the new mode** is still late: 508 ms into Shockwave Grid and 776 ms into Waveform Ribbon,
   against 170 ms into Extruded Bubble and under 110 ms elsewhere. For the 776 ms gap the GUI thread was busy for only
   136 ms of it. So most of the wait is not Python on the GUI thread. This is G6 item 3, unchanged, and still the
@@ -154,8 +155,9 @@ change):
    once, or decode off the GUI thread before the first frame needs them. No resident 25 MB cache by default.
    Then attribute the gap's non-GUI ~640 ms.
 4. **Waveform Ribbon's steady route wait** (G3d): still the only mode that does not hold 90.
-5. **The remaining generic activation work** (G6 item 1's remainder: normalisation, defaults, preset resolution,
-   ~40-70 ms; `_announce_expanded_overlay_preset`'s whole-section read). In flight with an agent.
+5. **The remaining generic activation work** (G6 item 1's remainder). Merged 30 Nov (0a1577f0d): a revisit's
+   request 61-65 -> 4.9 ms, the announce 8.5 -> 0.2 ms. Still left: the first visit to each mode after a Settings
+   change, ~55 ms (normalisation 37, `from_mapping` 13). To confirm in the next operator session.
 6. **The hover Rotate outside Edit** (G6 item 6, I3): 160-180 ms per click. A real bug, not a rendering one.
 7. **The cadence tool's `gui_starved` label** (G6 item 4): tooling.
 
@@ -303,8 +305,8 @@ call. Ignore the mode label the script prints; one take is one mode.
   wake, ghost and hero loops then visit only the bubbles whose conservative boxes touch the tile, with the loop bodies
   unchanged. So it has to be exact against the current native frames. The lead builds it on GitHub, then measures
   nvidia-smi pairs on Display 1 at 90 Hz 4K.
-- **The rest of the mode-switch click (G6 item 1's "Left at the click"):** an agent is removing the ~55 ms activation
-  build and the 13 ms preset-name read at their owners.
+- **The rest of the mode-switch click (G6 item 1's "Left at the click"):** merged 30 Nov (0a1577f0d); see G6
+  item 1.
 
 ## 30 Nov late night: the operator's own Vulkan session, 04:49:24-04:53:37
 
@@ -519,7 +521,7 @@ explain any of G2 or G3.
    menu. **Left at the click:** the canonical request's own activation build, ~55 ms (section read 8.3,
    `resolve_visualizer_activation_payload` 30.7, `SpotifyVisualizerSettings.from_mapping` 11.0, the rest 4). **Left at
    completion:** `_announce_expanded_overlay_preset` reads the whole section for the preset name, 13 ms when expanded.
-   **What was left, done (30 Nov, branch worktree-agent-afd5d89c12160aaa5).** The activation and its model are the
+   **What was left, done (30 Nov, merged 0a1577f0d).** The activation and its model are the
    Settings owner's: `SettingsManager.resolve_visualizer_mode_activation` keeps each mode's result per store
    (`core/settings/visualizer_mode_activation.py`) while the stored section differs only in `mode` and its Rainbow
    mirrors and the preset catalogue's lists are the same objects; any other change drops them all. The announce reads
