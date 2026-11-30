@@ -252,8 +252,13 @@ runs. Order by reward:
   bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
   rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
 - [ ] 8.11 Reactivity baselines, two tiers (operator, 30 Nov): `Docs/Guides/Fast_Reactivity_Baselines.md`. Tier 1 (Bubble, Extruded Bubble: three 60 s takes + 8 s clips, frozen fixtures `tools/baselines/reactivity/settings/{bubble,extruded_bubble}_tier1_fixture.json`, re-baselined 30 Nov on the operator's settings after the smoothing work), Tier 2 (every other mode: nightsolong 60 s + three 6 s clips); native Vulkan only, warm clips, each take pinned by sha256. Tool changes in its section 11, then the captures; the stored sets are stale since the 30 Nov recording loss.
-  - [ ] Section 17 A (protect and identify the corpus) and B (tiers/material encoded), operator 30 Nov: "just do A and B
-    of the A-G work for now". C-G wait for the operator.
+  - [x] Section 17 A (protect and identify the corpus) and B (tiers/material encoded), operator 30 Nov: "just do A and B
+    of the A-G work for now". C-G wait for the operator. Done 30 Nov: manifest `tools/baselines/reactivity/recordings.json`
+    (nine recordings, no audio), protected master copied and verified (path in the git-ignored local config), verify/
+    restore/admit in `tools/recording_corpus.py`, recorder refuses admitted names, `worktree_prepare` links only verified
+    recordings; `reactivity_store.TIERS`/material/`SENTINELS`; samesea challenge inputs 3366-4085 (Bubble and EB, L).
+    Open for C: the Tier 1 regime and Tier 2 warm windows are declared, not selected; EB's two 3D Detail sentinels need a
+    tier run.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.

@@ -551,29 +551,57 @@ new expensive captures.
 
 ### A. Protect and identify the corpus first
 
-- [ ] Add committed `tools/baselines/reactivity/recordings.json` (or equivalent) with recording SHA/size/schema,
+- [x] Add committed `tools/baselines/reactivity/recordings.json` (or equivalent) with recording SHA/size/schema,
   semantic roles and fixed input-index windows; **no PCM/audio**.
-- [ ] Establish the operator's protected master corpus outside every checkout; copy/verify every currently admitted
+  Done 30 Nov: nine recordings (SHA-256, bytes, schema 2, inputs, duration, roles, admission reason, windows as input
+  indices; ~11 KB, no path, no audio); owner `tools/recording_corpus.py`.
+- [x] Establish the operator's protected master corpus outside every checkout; copy/verify every currently admitted
   recording into it before any further baseline work.
-- [ ] Treat `logs/visualizer_recordings/` as a replaceable working corpus. Add a verify/restore path from the protected
+  Done 30 Nov: `recording_corpus.py init-master` copied all nine (never linked: link count 1), both copies verified
+  against the manifest; the path lives only in the git-ignored `tools/baselines/reactivity/corpus.local.json`.
+- [x] Treat `logs/visualizer_recordings/` as a replaceable working corpus. Add a verify/restore path from the protected
   master; never restore automatically from an unverified file.
-- [ ] Recorder refuses to overwrite an admitted name. New recordings are staged, hashed, then explicitly admitted.
-- [ ] `worktree_prepare.py` keeps the no-folder-junction rule, never touches the protected master, and verifies admitted
+  Done 30 Nov: `recording_corpus.py verify [--master]`, `restore NAME|--missing` (only a missing file, only from a master
+  copy that verifies; a same-named file with another hash is refused, never replaced). Working copies are not marked
+  read-only: the attribute is shared by every hard link and `agent_handover.remove_tree` clears it to delete a link.
+- [x] Recorder refuses to overwrite an admitted name. New recordings are staged, hashed, then explicitly admitted.
+  Done 30 Nov: `record.clip_name` refuses every admitted name, even with its file missing (the GUI shows why); a take
+  under a new name is staged in the working folder and admitted by `recording_corpus.py admit NAME --roles --reason`.
+- [x] `worktree_prepare.py` keeps the no-folder-junction rule, never touches the protected master, and verifies admitted
   working hashes before exposing them to acceptance proof. Tests prove worktree retirement cannot alter the master.
-- [ ] Add a negative test showing that a write through a worktree hardlink would affect the working file, so future
+  Done 30 Nov: an admitted recording is linked only when its SHA-256 matches (missing or changed: reported as a hard
+  stop, not linked); a working folder overlapping the master is refused; `tests/test_recording_corpus.py` retires a
+  prepared worktree by `agent_handover` and by `git worktree remove` and the master's hashes and link counts hold.
+- [x] Add a negative test showing that a write through a worktree hardlink would affect the working file, so future
   maintainers do not mistake hardlinks for immutable protection.
+  Done 30 Nov: `test_a_write_through_a_worktree_hard_link_changes_the_working_file_but_never_the_master`.
 
 ### B. Encode tiers/material deterministically
 
-- [ ] `reactivity_store`: add `TIERS`, fixed canonical material, challenge windows and branch sentinels in place of the
+- [x] `reactivity_store`: add `TIERS`, fixed canonical material, challenge windows and branch sentinels in place of the
   old `ACCEPTED` shape.
-- [ ] New modes default Tier 1; demotion requires an explicit recorded decision.
-- [ ] Keep `nightsolong_acousticsoft1` as Tier 2 canonical take by default.
-- [ ] Admit `samesea_sustainedchallenge`; determine and commit the exact failure window from the current smoothing
+  Done 30 Nov: `TIERS`, `CANONICAL`, `FIXTURES` (Oscilloscope: Cobalt Terminal), `SENTINELS`, `material(mode)` (windows
+  from the manifest), `material_problems`; `ACCEPTED` is now derived (`accepted_runs`: canonical L takes plus selected
+  windows and sentinels warm from input 0) for `native_record_identity --stored`. The Tier 1 regime and Tier 2 warm
+  windows are declared in the manifest but not yet selected (section 6, with 17 C): `material_problems` names them.
+- [x] New modes default Tier 1; demotion requires an explicit recorded decision.
+  Done 30 Nov: `tier()` of an unlisted mode is 1; `tier_problems` fails a Tier 2 entry without `TIER_DECISIONS`.
+- [x] Keep `nightsolong_acousticsoft1` as Tier 2 canonical take by default.
+  Done 30 Nov: `CANONICAL[2]` (L and P); another take only through `CANONICAL_OVERRIDES` with a recorded decision.
+- [x] Admit `samesea_sustainedchallenge`; determine and commit the exact failure window from the current smoothing
   evidence. Map it only to the modes/layers it genuinely exercises.
-- [ ] Convert old Extruded Bubble alternate-offer coverage into short branch sentinels rather than deleting it.
-- [ ] Where possible, verify that every materially distinct native program/variant identity has a declared sentinel or
+  Done 30 Nov: inputs 3366-4085 (37.0-45.0 s, 720 inputs). From the replay traces that exposed the gap (Bubble's old hero
+  smoother against its unsmoothed twin, same recording SHA): the 8 s window with the largest smoothed-to-raw gap of
+  the big bubbles (.115; seconds 41-44 at .12-.15), lead-in included; on the same trace Extruded Bubble's busiest
+  big-bubble window (1 of 52). Bubble and Extruded Bubble, L only (simulation state, not presentation or delivery).
+- [x] Convert old Extruded Bubble alternate-offer coverage into short branch sentinels rather than deleting it.
+  Done 30 Nov: variant b and the three Choice offers, L and P, on `human_heavy1` inputs 2619-2978 (4 s, warm; the window
+  with the most drawn big bubbles); a test checks every alternate run of the old store has its sentinel.
+- [x] Where possible, verify that every materially distinct native program/variant identity has a declared sentinel or
   is covered by the canonical fixture.
+  Done 30 Nov: `uncovered_variants`: Extruded Bubble's programs (scene samples 4/2/1 by 3D Detail) are covered by the
+  canonical tier (High) and two P sentinels (Balanced, Performance; their capture needs a tier run, 17 C); a
+  multi-program mode without an enumerator (Neon Lake, Extruded Spectrum, Sphere, Waveform Ribbon) fails closed.
 
 ### C. Fast warm windows
 
