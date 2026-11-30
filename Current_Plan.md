@@ -184,8 +184,15 @@ runs. After 8.11, order by reward:
     mode or 30 min multi-mode needs an explicit milestone decision. No permanent replacement set is captured.
     Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
-  - [ ] **F/G:** scoped response diagnostics on failure, focused negative controls, and current help/reference routing.
-    Select pending regime windows once from actual consumed response lanes; enumerate uncovered render branches.
+  - [ ] **F:** integrate whitelisted pooled response measures from the actual native L record into accepted capture
+    publication, with schema/material/window provenance. Passing compares collect nothing; only a failed selected
+    take/window gets a bounded current-response replay against its saved accepted view. Refuse malformed or
+    nonfinite measures; retain no raw audio, records, positions or trajectories. Prove this with focused CPU
+    schema/ordering/privacy and orchestration controls, not another mode sweep.
+  - [ ] **G:** finish focused negative controls and help/reference routing. Select pending regime windows once from
+    actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
+    canonical/sentinel fixtures: ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
+    Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
     changes are resolved (Spectrum 8.14 still precedes its capture). Capture fresh Vulkan L/P references explicitly,
     establish P determinism, compare once; keep audio local and fixtures independent of mutable presets.
