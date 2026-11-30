@@ -35,7 +35,7 @@ survey's 6.69 ms surface and to 8.4's pass ms.
 This section supersedes the load-taken figures above where they disagree. Every run below was taken on a **quiet
 machine**: no other worktree's tests, Spotify and Firefox idle in the background. Each run was hidden on Display 1, used
 the Usu wallpaper folder and the recorded take `anything_mixed2`, with the card expanded at 4K. The operator's Dashboard
-profile applied and no preset was touched. The visible-against-hidden pair is still owed (section E, item 2).
+profile applied and no preset was touched. The visible-against-hidden pair is still owed (section E, item 3).
 
 ### A. What changed in main today, in order
 
@@ -74,7 +74,7 @@ How to read it:
   That is GPU work outside the window's timed command buffer: a second path. The mechanism was not isolated before the
   deletion removed it. The likeliest owner is the Python renderer's host, still built or ticked beside the native item
   on the Vulkan route. Do not spend time proving this now: the code is gone. Only re-open it if a mode on merged main
-  still shows process ms well above its frame timer (see C).
+  still shows process ms well above its frame timer. None does in C.
 - The three post-deletion figures (Vulkan 4.69, OpenGL 4.48, and Python OpenGL's old 5.32) agree with the audit's
   same-scene answer above: the core is not dearer than Python in total.
 
@@ -94,7 +94,7 @@ Vulkan EB render-thread cycle was 2.49 ms with a 16.82 ms interval. The deletion
 
 One CPU note found in passing: on the deletion branch's Vulkan EB take, the engine worker's tick was **3.9 ms median
 (p90 4.64), a 0.35 wall share**. Spectrum's tick is 0.57 ms. That is the EB simulation on the worker, not GPU, and it
-does not cost frames at 88.5 fps. It is on the list (E, item 5) only because it is 7x the other modes' tick.
+does not cost frames at 88.5 fps. It is on the list (E, item 7) only because it is 7x the other modes' tick.
 
 ### C. One pass on merged main: every mode, both APIs
 
@@ -103,7 +103,81 @@ Display 1, with the same profile, music and wallpaper as B. It ran on a quiet ma
 Results are in `D:/Temp/Scratch/SRPSS/allmodes.jsonl` (one JSON row per take) and, per take, in
 `.artifacts/evidence/visualizers/<mode>/live_check/20261130_allmodes_<mode>_<api>/`.
 
-<!-- ALLMODES_TABLE -->
+The table covers 18 takes from 04:32 to 04:43. Columns:
+- **Busy ms a frame**: the saver tree's 3D share × 1000 / fps. It is what Task Manager's percentage is made of.
+- **ms at 2775 MHz**: a crude linear clock normalisation (busy × clock / 2775). Treat it as a guide only: memory
+  clock and P-state behaviour are not linear.
+- **Vulkan / OpenGL**: the busy-ms ratio. It is only meaningful when both APIs ran at about the same clock.
+
+| Mode | API | Take ends | Swap gap median / p90 ms | fps | Late % | Saver 3D % | Busy ms a frame | Clock MHz | ms at 2775 MHz (linear) | Frame timer median / p90 ms (n) | dwm 3D % | Vulkan / OpenGL busy ms | Cadence |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| extruded_bubble | vulkan | 04:32:49 | 11.11 / 14.92 | 88.7 | 0.4 | 44.72 | 5.042 | 2775 | 5.04 | 7.17 / 7.76 (145) | 0.01 | 0.97 | 90 Hz (valid) |
+| extruded_bubble | opengl | 04:33:24 | 11.31 / 14.97 | 85.1 | 0.4 | 44.16 | 5.189 | 2760 | 5.16 | 8.09 / 10.67 (137) | 0.01 |  | 90 Hz (valid) |
+| bubble | vulkan | 04:33:59 | 11.13 / 13.85 | 88.2 | 0.3 | 51.68 | 5.859 | 1425 | 3.01 | 9.78 / 10.40 (156) | 0.0 | 2.40 | 90 Hz (valid) |
+| bubble | opengl | 04:34:34 | 11.13 / 12.89 | 88.8 | 0.1 | 21.64 | 2.437 | 1365 | 1.20 | 9.92 / 10.48 (106) | 0.0 |  | 90 Hz (valid) |
+| waveform_ribbon | vulkan | 04:35:08 | 15.84 / 21.99 | 61.6 | 1.9 | 51.57 | 8.372 | 855 | 2.58 | 8.00 / 8.93 (129) | 0.01 | 1.58 | ~64 Hz (suspect) |
+| waveform_ribbon | opengl | 04:35:43 | 27.42 / 33.78 | 39.8 | 59.0 | 21.14 | 5.312 | 780 | 1.49 | 9.18 / 9.46 (47) | 0.01 |  | ~64 Hz (suspect) |
+| spectrum | vulkan | 04:36:17 | 15.63 / 29.84 | 57.7 | 11.8 | 4.72 | 0.818 | 285 | 0.08 | 0.98 / 1.48 (79) | 0.02 | 1.93 | ~64 Hz (suspect) |
+| spectrum | opengl | 04:36:53 | 15.62 / 30.17 | 56.7 | 13.8 | 2.4 | 0.423 | 285 | 0.04 | 0.89 / 1.10 (63) | 0.02 |  | ~64 Hz (suspect) |
+| oscilloscope | vulkan | 04:37:27 | 15.54 / 19.66 | 59.1 | 9.1 | 18.23 | 3.085 | 450 | 0.50 | 3.39 / 3.87 (85) | 0.01 | 2.50 | ~64 Hz (suspect) |
+| oscilloscope | opengl | 04:38:03 | 15.54 / 17.52 | 58.9 | 9.4 | 7.28 | 1.236 | 457.5 | 0.20 | 3.01 / 3.53 (66) | 0.02 |  | ~64 Hz (suspect) |
+| devcurve | vulkan | 04:38:37 | 15.53 / 29.35 | 58.4 | 10.6 | 11.84 | 2.027 | 330 | 0.24 | 1.73 / 2.02 (88) | 0.0 | 1.73 | ~64 Hz (suspect) |
+| devcurve | opengl | 04:39:11 | 11.17 / 12.4 | 89.6 | 0.0 | 10.52 | 1.174 | 435 | 0.18 | 1.62 / 1.74 (211) | 0.01 |  | 90 Hz (valid) |
+| sphere | vulkan | 04:39:45 | 15.58 / 30.42 | 56.9 | 13.7 | 9.48 | 1.666 | 330 | 0.20 | 1.33 / 1.80 (80) | 0.03 | 1.41 | ~64 Hz (suspect) |
+| sphere | opengl | 04:40:19 | 15.66 / 30.37 | 56.0 | 15.2 | 6.62 | 1.182 | 330 | 0.14 | 2.74 / 3.81 (80) | 0.0 |  | ~64 Hz (suspect) |
+| extruded_spectrum | vulkan | 04:40:54 | 11.07 / 12.64 | 89.8 | 0.2 | 13.19 | 1.469 | 480 | 0.25 | 1.44 / 2.37 (132) | 0.12 | 1.35 | 90 Hz (valid) |
+| extruded_spectrum | opengl | 04:41:28 | 15.61 / 30.16 | 57.0 | 13.4 | 6.2 | 1.088 | 330 | 0.13 | 1.81 / 2.71 (69) | 0.02 |  | ~64 Hz (suspect) |
+| shockwave_grid | vulkan | 04:42:03 | 16.52 / 32.78 | 48.4 | 33.2 | 30.35 | 6.271 | 1470 | 3.32 | 6.80 / 11.09 (74) | 0.01 | 1.07 | ~64 Hz (suspect) |
+| shockwave_grid | opengl | 04:42:37 | 16.6 / 32.72 | 47.3 | 36.6 | 27.63 | 5.841 | 1530 | 3.22 | 6.82 / 7.14 (57) | 0.01 |  | ~64 Hz (suspect) |
+
+What the table says. Read the cadence column first.
+
+1. **From 04:35:08 on, 11 of the 14 takes swapped at a ~15.6 ms median, with p90 ~30 ms, on both APIs.** The first
+   four takes held 11.1 ms, which is 90 Hz.
+   - It hit both APIs, light and heavy modes alike, so it is not a mode's or an API's doing.
+   - Likely causes: the operator's displays powering down partway, which they said they would within 15-20
+     minutes, or the GPU's deep idle P-state at light load (285-480 MHz).
+   - Two takes after 04:35 still held 90 Hz (devcurve OpenGL, Extruded Spectrum Vulkan). So the cause is not a
+     clean display-off. It is unresolved.
+   - **The fps and late % of the "suspect" rows are not valid.** Retake those rows first when the displays are back
+     (E, item 1). Their busy ms a frame is still the saver's GPU busy per drawn frame. It compares across APIs only at
+     the same clock.
+2. **Extruded Bubble: parity, the canary fixed.** Vulkan takes 5.04 ms against OpenGL's 5.19 ms at full clock, both at
+   85-89 fps with 0.4 % late. That is B's result again in a 20 s take.
+3. **Bubble: the clearest all-modes lead, and the cadence is valid.** Vulkan's busy time is **5.86 ms a frame against
+   OpenGL's 2.44 ms at the same clock** (~1400 MHz): 2.4x. Both ran at 88 fps with 0.1-0.3 % late.
+   - In Task Manager terms that is **~52 % against ~22 %** of the 3D engine.
+   - Normalised, it is ~3.0 against ~1.2 ms at full clock.
+   - A fixed per-frame window extra is ~0.4 ms on Spectrum (item 4), so it cannot explain Bubble's +3.4 ms. **This is
+     Bubble's own Vulkan cost.**
+   - It also settles D's worry: merged main's native OpenGL Bubble (2.44 ms at 1365 MHz) is at or below Python's
+     (1.63 ms at 2775 MHz, about 3.3 ms at 1365 by the linear rule). So native OpenGL Bubble is fine. The earlier
+     6.48 ms reading at 1395 MHz on the deletion branch does not repeat and is unexplained; both runs logged
+     `backend=opengl`.
+4. **Vulkan is busier than OpenGL on every light mode at the same clock:** Spectrum 1.93x, Oscilloscope 2.50x,
+   devcurve 1.73x, Sphere 1.41x, Waveform 1.58x. On the heavy modes it is about equal: EB 0.97x, Shockwave Grid 1.07x.
+   (Extruded Spectrum's 1.35x is at different clocks.)
+   - This is finding 1's fixed per-frame Vulkan window extra: **+0.4 to +1.8 ms a frame at the idle clocks the GPU
+     chose.** Linear to full clock that is small, for example Spectrum +0.04 ms.
+   - But Task Manager shows the percentage at the clock the GPU chose, so on light modes Vulkan reads about **2x
+     OpenGL's percentage**. Lowering it means removing fixed work from the Vulkan frame, not making shaders cheaper.
+5. **Shockwave Grid is the heaviest mode after EB, and it is late on both APIs:** ~6 ms busy at ~1500 MHz (~3.3 ms at
+   full clock), 47-48 fps, 33-37 % late, 4.5 hitches a minute on OpenGL. Its takes fell in the suspect window, so retake
+   them. If it is still late at a 90 Hz cadence, it is a mode cost on both APIs and a candidate for its own item.
+6. **Waveform OpenGL is the worst row:** 39.8 fps, 59 % late, 8.9 hitches a minute, and a 27.4 ms median swap gap,
+   in the suspect window. Retake it first. For history: 29 Nov's step 4 had Waveform at 52.6 fps on Vulkan against
+   83.6 on OpenGL (Current_Plan, Waveform follow-ups).
+7. **The window frame timer is no use for Bubble's split.** It reads ~9.8 ms elapsed on both APIs (the surface pass
+   alone ~9.7 ms) against 2.4-5.9 ms busy. The window's command buffer stays open for most of the 11.1 ms interval
+   with the GPU idle inside it.
+   - That is a wait inside the frame: a dependency, a readback, or a query wait.
+   - It is sharper on Bubble (7 ms) and EB (~2 ms) than on Spectrum (~0.1 ms).
+   - It is worth finding (E, item 2). A frame whose command buffer spans the interval cannot overlap the next, and the
+     wait may be where Vulkan Bubble's extra work hides.
+8. **dwm.exe's 3D share is 0.0-0.12 % in every row** of the process samples, on both APIs. That differs from the
+   0.8 % in trap 8, which was a system-wide `Get-Counter` over a `d1_run --hidden` take. Hidden runs therefore do not
+   reliably show DWM's cost. The visible pair stays owed (E, item 3).
+
 
 ### D. How these were measured, and the traps (keep using exactly this)
 
@@ -153,12 +227,12 @@ Traps, each learned the hard way today:
    3D share was 5.10 % on Vulkan against 5.00 % on OpenGL, but **dwm.exe's 3D share was 0.80 % on Vulkan only** and
    absent on OpenGL (`D:/Temp/Scratch/SRPSS/gpu_attr_{vulkan,opengl}.txt`; evidence
    `display/d1_run/20261130_attr_spectrum_{vulkan,opengl}/`). So the Vulkan window costs DWM work even hidden. A
-   visible window will cost more. This is why the visible pair is owed (E, item 2).
+   visible window will cost more. This is why the visible pair is owed (E, item 3). The all-modes pass's own process samples read dwm at 0.0-0.12 % (C, item 8), so this is not settled.
 9. **WPA was not needed for the answer and is not installed.** The frame trace's bins give CPU phases, not GPU engine
    time per queue. The elevated `wpr -start GPU` trace (taken with the operator's yes, Spectrum Vulkan then OpenGL)
    is at `D:/Temp/Scratch/SRPSS/etw/vk_gl_spectrum.etl`, 3.9 GB, **unparsed**. `Get-WinEvent` is far too slow on it.
    Reading it needs WPA (Windows ADK, a download: the operator's yes first) or deleting it. The frame timer plus the
-   tree's process samples answered the question without it. Recommendation: delete it unless E item 2 points at DWM or
+   tree's process samples answered the question without it. Recommendation: delete it unless E item 3 points at DWM or
    the present path.
 
 Frame-timer readings for Spectrum, quiet, hidden (`visualizers/spectrum/live_check/20261130_gpuframe_spectrum_{vulkan,opengl}/`):
@@ -167,7 +241,7 @@ Vulkan **0.90 ms** a frame, OpenGL **1.25 ms**. Vulkan is cheaper inside the win
 Bubble, quiet, hidden, before the merge (`visualizers/bubble/live_check/20261130_quiet_bubble_{main_pygl,del_nativegl}/`):
 Python OpenGL 1.63 ms a frame at 2775 MHz, 90.4 fps. Native OpenGL 6.48 ms at **1395 MHz**, 89.0 fps. Normalised to
 2775 MHz that is ~3.3 ms, still about 2x Python. The frame timers read 9.6 and 10.1 ms, close to the 11.1 ms interval,
-which is trap 3. **Native Bubble may cost about 2x Python's Bubble on OpenGL.** Recheck it in C's table and E item 3.
+which is trap 3. C's table does not repeat this. Merged main's native OpenGL Bubble is 2.44 ms at 1365 MHz, at or below Python's, so this reading is unexplained and set aside. **Vulkan** Bubble is the outlier (C, item 3).
 
 Waveform Ribbon, Python OpenGL before the merge: 2.47 ms at 1890 MHz, 90 fps
 (`visualizers/waveform_ribbon/live_check/20261130_quiet_waveform_ribbon_main_pygl/`). The native take
@@ -175,37 +249,58 @@ Waveform Ribbon, Python OpenGL before the merge: 2.47 ms at 1890 MHz, 90 fps
 
 ### E. What to investigate next, ranked (pick up here when the displays are back)
 
-Each item names the critical path it serves: the all-modes GPU cost behind the operator's Task Manager 90 %.
+Every item serves one critical path: the all-modes GPU cost behind the operator's Task Manager 90 %. The ranking uses
+C's table.
 
-1. **Read C's table and pick the modes that are over.** A mode is over if its process ms a frame, normalised to
-   2775 MHz, is above ~3 ms on a light mode, or its Vulkan figure is well above its OpenGL one, or its process ms is
-   well above its frame timer. The last one is B's second-path signature. Take those modes first. Modes at parity
-   need no work.
-2. **The visible pair: owed, and relevant.** The operator reads Task Manager on a visible window, and trap 8 shows
-   DWM works for the Vulkan window even hidden. For EB plus the cheapest and the dearest mode from C, run 20 s
-   visible and 20 s hidden per API on Display 1 only (never Display 0). Use `tools/d1_run.py` without `--hidden`, or the
-   live check with its visible option. Use the same recipe, and include system-wide `all_3d_pct` and dwm's share
-   (`gpu_attr.ps1`'s approach: `Get-Counter '\GPU Engine(*)\Utilization Percentage'`, group by pid and engine).
-   The earlier load-taken pair said visible adds ~1.2 ms a frame (finding 1). Re-measure it quiet.
-   **CORE RULE: diagnosis only.** Present mode, swap interval, vsync, the pacer and the 90 Hz cadence are off limits.
-   If the cost is DWM composition of the Vulkan swapchain, report it with numbers and let the operator decide.
-3. **Bubble native against Python Bubble on OpenGL.** It is ~2x after clock normalisation (D). On merged main there
-   is no Python Bubble left to A/B. Compare against the stored figure (1.63 ms at 2775 MHz) and against Vulkan
-   Bubble from C. If native Bubble is the outlier, it goes to 8.2's successor (worktree `agent-a5574405d4ba1c409`, WIP
-   e2c928419 at ABI 52; merge main first, which is now ABI 53 plus the deletion). Also owed for Bubble: its P-layer
-   frame 0 against the store.
-4. **Finding 3d: EB shells ~3 ms, unattributed.** It is the largest single unit, and per-draw data is needed. That
-   takes RenderDoc or Nsight Graphics, which are downloads, so the operator's yes comes first. It is EB-only.
-5. **EB's engine-worker tick, 3.9 ms (B).** CPU, not GPU. Check it only if C or item 2 shows EB late on CPU.
-6. **The swap-gap attribution** (Current_Plan step 6 note: ~0.4-0.9 s gaps about 410 ms after a mode switch).
-   Separate from steady GPU cost. CPU side first.
-7. **Side defects from the deletion report:** the Mist/Floor `preview_hidden` native port, and the rest listed in
-   Current_Plan's resume block.
+1. **Retake C's 11 suspect rows first: ~6 minutes, 20 s each.** That is Waveform, Spectrum, Oscilloscope, devcurve
+   Vulkan, Sphere, Extruded Spectrum OpenGL and Shockwave Grid. Use `allmodes.py` with `MODES` cut down.
+   - Check that each take's `summary.json` → `swap_gap_ms.median` is ~11.1. If it is not, note the clock and whether
+     the displays are on, and do not interpret the take.
+   - Then rewrite C's table rows and items 4-6 from the retakes.
+2. **Bubble on Vulkan: 2.4x OpenGL's busy time at the same clock (C, item 3). This is the top lead now.**
+   - It is Bubble-specific. Its +3.4 ms a frame is too large for the fixed window extra.
+   - **Do this while the displays are off: a read-only code read.** Compare what Bubble records and submits per frame
+     on Vulkan against OpenGL in `native/core/src`: Bubble's mode content, its scene and backdrop passes, targets.cpp's
+     primeForLoad/colourBarriers on Bubble's targets, per-frame buffer and texture uploads, readbacks, query and fence
+     waits, and JobService use. Look for anything the Vulkan path does every frame that OpenGL does once.
+   - C item 7's in-frame wait (the window's command buffer spans ~9.8 ms against 2.4-5.9 ms busy) is part of the same
+     read.
+   - **When the displays are back:** a per-pass Vulkan/OpenGL A/B of Bubble at a locked scene. Use `tools/d1_run.py
+     --hidden --app-arg=--gpu-pass-timing` and the live check's `--gpu-units` units phase. Compare per-pass busy
+     time, not elapsed time (trap 3).
+   - The fix goes to the 8.2 Bubble successor (worktree `.claude/worktrees/agent-a5574405d4ba1c409`, WIP e2c928419
+     at ABI 52). It merges main first: ABI 53 plus the deletion.
+   - Also owed for Bubble: its P-layer frame 0 against the store.
+3. **The visible pair: owed, and relevant.**
+   - Why: the operator reads Task Manager on a visible window, and C item 8 shows the hidden runs do not reliably show
+     DWM's share.
+   - What: for Bubble, EB and Spectrum, run 20 s visible and 20 s hidden per API on Display 1 only (never Display 0).
+     Use `tools/d1_run.py`, without and with `--hidden`.
+   - Record system-wide `all_3d_pct` and dwm's share. Use
+     `.artifacts/evidence/performance/native_audit/20261130_tools/gpu_attr.ps1 -Api <api> -Out <file>` (a 45 s
+     hidden Spectrum take; drop its `--hidden` for the visible side). Its method is `Get-Counter '\GPU
+     Engine(*)\Utilization Percentage'`, grouped by pid and engine.
+   - The earlier load-taken pair said visible adds ~1.2 ms a frame (finding 1). Re-measure it quiet.
+   - **CORE RULE: diagnosis only.** Present mode, swap interval, vsync, the pacer and the 90 Hz cadence are off limits.
+     If the cost is DWM's composition of the Vulkan swapchain, report it with numbers and the operator decides.
+4. **The fixed Vulkan window extra on light modes:** +0.4 to +1.8 ms a frame at idle clocks, and ~2x OpenGL's Task
+   Manager percentage (C, item 4; finding 1).
+   - Read what the Vulkan window adds per frame and OpenGL does not: Qt Quick's own render pass around the native
+     item, the composite, the surface clear draw, rules B and C's barriers (at most ~0.3 ms), and the present.
+   - Keep the beginExternal/endExternal escape hatch (operator).
+   - This read can also run while the displays are off.
+5. **Shockwave Grid, late on both APIs** (C, item 5). Only if E item 1's retake keeps it late at 90 Hz.
+6. **Finding 3d: EB's shells, ~3 ms, unattributed.** This needs per-draw data, which means RenderDoc or Nsight
+   Graphics. Those are downloads, so the operator's yes comes first. EB-only, and EB is now at parity, so this is lower.
+7. **EB's engine-worker tick, 3.9 ms (B).** CPU. Check it only if EB is late on CPU.
+8. **The swap-gap attribution** (Current_Plan's step-6 note: ~0.4-0.9 s gaps about 410 ms after a mode switch). CPU
+   side first.
+9. **Side defects from the deletion report:** the Mist/Floor `preview_hidden` native port.
 
 Not on the list, deliberately:
 - **EB glint speckle:** accepted by the operator, never chase it.
-- **Rules B and C:** at most ~0.3 ms together. They exist because of Qt 6.12.0 QRhi defects (a137e1087) and the
-  beginExternal/endExternal escape hatch stays (operator).
+- **Rules B and C:** at most ~0.3 ms together. They exist because of Qt 6.12.0 QRhi defects (a137e1087); the escape
+  hatch stays.
 - **3a:** rejected.
 
 ### F. Tools and files
