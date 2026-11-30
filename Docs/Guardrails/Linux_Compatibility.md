@@ -61,8 +61,12 @@ that stay true.
 
 ## 6. Rendering
 
-- The OpenGL 4.6 Core production floor (`rendering/quick/bootstrap.py`) applies on
-  Linux unchanged. No GLES/4.5 renderer fallback.
+- The native Qt/QRhi renderer is shared across Windows and best-effort Linux. Port platform services behind their
+  existing owners; do not exclude the whole native core or create a separate Linux renderer. Preserve Windows
+  build reliability, pixels, performance, cadence, resource lifetime and validation strength.
+- Follow the shared backend policy (Vulkan default, explicitly selected OpenGL); unavailable devices/capabilities
+  refuse loudly, with no automatic renderer/API fallback. The OpenGL 4.6 Core floor remains for that selected path;
+  no GLES/4.5 renderer fallback. Linux compilation does not establish GPU/runtime acceptance.
 - Headless Linux harnesses may give their child process Mesa's 4.6 version
   override for llvmpipe (`tools/linux_headless.py` owns it). That is a test-environment
   knob, never product configuration, and software-rendered runs are never

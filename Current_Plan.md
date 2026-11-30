@@ -5,7 +5,8 @@ implicit pass). Remove completed work; retain only extremely brief, useful nativ
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
 **Operator sequencing (30 Nov, latest):** Spectrum smoothing (8.14), then finish reactivity hash/timing proof (8.11),
-then fix/optimise Waveform (8.5) using the completed proofing. These three override the older optimisation queue;
+then fix/optimise Waveform (8.5) using the completed proofing, then bounded best-effort Linux native-core
+compatibility (8.20). These four override the older optimisation queue;
 the remaining order below resumes afterward. Existing live/visible/load holds and the 95% usage checkpoint remain.
 **Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
@@ -34,7 +35,9 @@ not a routine agent gate; GitHub native-module builds have standing operator aut
 product builds/installers still need a request. Visual work is judged on rendered pixels against
 its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim of "fixed" needs the failure reproduced first.
 
-**Linux compatibility** runs as a separate operator-requested plan, `Linux_Plan.md`; it does not reorder this plan.
+**Linux compatibility:** `Linux_Plan.md` owns detailed Linux work. The operator has explicitly promoted its native-core
+compatibility port to priority 4 (8.20), after Spectrum, finished proofing and Waveform; other Linux work does not
+reorder this plan. This is bounded best effort and must not degrade Windows builds/core behavior or performance.
 New platform-facing work (power, display, input) still ships a basic Linux path or an explicit inert one alongside
 the Windows path, so it never needs its own Linux audit later (operator, 5 Nov).
 
@@ -58,10 +61,11 @@ optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proo
 tools are named in each mode's own guide.
 
 **Order (updated 30 Nov; the only global order in this plan; each step says why it sits there).**
-The latest operator order is **8.14 Spectrum smoothing → finish 8.11 proofing → 8.5 Waveform fixes/optimisation**.
+The latest operator order is **8.14 Spectrum smoothing → finish 8.11 proofing → 8.5 Waveform fixes/optimisation
+→ 8.20 bounded best-effort Linux native-core compatibility**.
 Waveform is promoted because the operator reports it is currently the slowest mode. Its fixes must use the completed
 proofing, rather than precede its reference/coverage gates. The older step 6/8 parallel queue resumes after these
-three; their live checklists and proof budgets are below. Operator, 29 Nov:
+four; their live checklists and proof budgets are below. Operator, 29 Nov:
 "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now are fixes that are
 needed ... and the optimizations because they are significantly needed. 90% Gpu usage is not a shippable screensaver,
 dashboard or SMP." So steps 6 and 8 run now, side by side, ahead of step 7: step 8 takes the slots it can use and step
@@ -82,7 +86,7 @@ The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its 
      and native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched.
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
    the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
-8. **The optimisations (Spectrum 8.14 first, completed proofing 8.11 next, Waveform 8.5 next; then alongside step 6)**: the Vulkan path's CPU cost (the Performance box), further measured GPU work, the general
+8. **The optimisations (latest four priorities above first; then alongside step 6)**: the Vulkan path's CPU cost (the Performance box), further measured GPU work, the general
    optimisation gates, the json and per-key settings residuals step 7 does not remove. GPU use per mode at 4K fullscreen is a
    headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90 %, Bubble 88 %, Extruded Bubble 95 %,
    Waveform 30-60 %, "absolutely mammoth figures for a 4090". Every take records the saver's GPU % and GPU ms per frame
@@ -124,7 +128,8 @@ Manager reads utilisation at the current clock (light modes run at 400-800 MHz, 
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
-runs. The latest operator sequence puts Waveform 8.5 immediately after completed 8.11; the remaining boxes then follow reward:
+runs. The latest operator sequence puts Waveform 8.5 immediately after completed 8.11, then Linux core compatibility
+8.20; the remaining boxes then follow reward:
 - [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
   Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
@@ -237,7 +242,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30
   Nov): at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before
-  any optimisation. After the promoted Waveform 8.5 pass, ahead of 8.3 round 2 in the remaining GPU queue.
+  any optimisation. After the promoted Waveform 8.5 and Linux core 8.20 passes, ahead of 8.3 round 2 in the remaining GPU queue.
   - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds
     a 4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
     saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
@@ -260,6 +265,15 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   - [ ] Run Waveform's complete admitted reactivity compare once at the end of its pass. Exact changes retain
     accepted identity; any intentional response or lossy visual change follows the existing review/reference
     replacement contract. Do not run unrelated modes or rebuild a separate proof workflow.
+- [ ] **8.20 Linux native-core compatibility — PRIORITY 4, AFTER WAVEFORM** (operator, 30 Nov): bounded best-effort
+  compatibility ports and build/distribution extensions. `Linux_Plan.md` section 2, Native core, owns the detailed
+  checklist. Reuse Qt/QRhi rendering, shaders/QSB, compute, buffers and visualizer arithmetic; audit actual platform
+  couplings before changing them. Port transport, Vulkan/platform loading/presentation, diagnostics and module
+  validation behind existing owners. No renderer rewrite, restored legacy renderer or silent fallback.
+  Windows builds/core must not degrade: preserve output, performance, cadence, lifecycle and validation strength;
+  shared changes need focused Windows regression proof and the native-module build gate. Linux compilation and
+  feasible automated checks support best-effort status; unavailable Linux hardware/runtime proof stays explicit
+  and is not an operator-machine requirement or a claim of runtime acceptance.
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
 - [ ] 8.7 Tools the boxes need: complete 8.11 D's resource/player mappings before claiming all-nine-mode stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
@@ -280,7 +294,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
-- [ ] Resume in the latest order: Spectrum 8.14, finish 8.11, then Waveform 8.5; their checklists above own next actions.
+- [ ] Resume in the latest order: Spectrum 8.14, finish 8.11, Waveform 8.5, then Linux core 8.20; their checklists above own next actions.
   For 8.11, close mode-local material/branch and P admission gates. Response capture/failure replay, independent
   expanded-owner delivery, acceptance orchestration, resource/player packaging and
   selected native readiness are complete; do not repeat those checks without an affected change.
@@ -292,7 +306,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into
   main and document remaining work at 95% used (latest operator instruction). Recording/replay wall time is separate
   from model allowance; do not stop a useful capture merely because it takes time. Check allowance before each dispatch.
-- [ ] After the promoted Waveform 8.5 pass, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
+- [ ] After the promoted Waveform 8.5 and Linux core 8.20 passes, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
   E rankings: nvidia-smi shows no material cross-API window overhead; PDH under-reports OpenGL. Bubble is landed.
   Remaining: EB visible/hidden attribution and fused near-lens fade (8.4), switch GUI/resource gaps (step 6), then
   Neon Lake's reflected-sky work (8.3 round 2). Retakes requiring real displays retain the existing operator hold.
@@ -354,7 +368,8 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Open work by slot**
 
-The latest sequence above owns dispatch: Spectrum 8.14 → finish proofing 8.11 → Waveform 8.5. Use the operator's Codex roster in Resume here;
+The latest sequence above owns dispatch: Spectrum 8.14 → finish proofing 8.11 → Waveform 8.5 → Linux core 8.20.
+Use the operator's Codex roster in Resume here;
 the lead audits every slice, with Terra 6.1 High only where critical risk justifies an independent audit.
 
 ### Item 0. Operator defects of 11 Nov: section 1B (backlog; its own internal order; see section 1's Order)

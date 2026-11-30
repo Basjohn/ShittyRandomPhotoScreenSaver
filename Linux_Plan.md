@@ -1,12 +1,14 @@
 # SRPSS | Linux Plan
 
-Live, ordered Linux compatibility work, kept separate from `Current_Plan.md` at the operator's request.
+Live Linux compatibility details. `Current_Plan.md` owns global sequencing; its priority 4 / 8.20 promotes the
+bounded native-core compatibility port after Spectrum smoothing, completed proofing and Waveform fixes.
 `[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated).
 Durable rules: [`Docs/Guardrails/Linux_Compatibility.md`](Docs/Guardrails/Linux_Compatibility.md); how-to:
 [`Docs/Guides/Linux_Guide.md`](Docs/Guides/Linux_Guide.md). Not a changelog.
 
 **Goal:** the same codebase runs on Linux wherever the feature can exist there, while Windows stays the
-unchanged reference product. Branch: `claude/eager-carson-5da6ge` (see §6 Merge / rebase).
+unchanged reference product. Native-core work follows the current checkout and Current_Plan's checkpoint rules;
+the older Linux branch workflow in §6 applies only to that separate retained branch.
 
 ## 0. How to run, use and build
 
@@ -19,7 +21,8 @@ data locations, product builds (including from Windows) and the Linux test route
 | --- | --- |
 | Import graph | all app modules import (only a deliberately Windows-only utility refuses) |
 | Settings (`/c`), Guided Setup, themes | renders; Glass/Acrylic use the opaque theme material underlay |
-| Saver (`/s`): sources, transitions, widgets, visualizer | renders on GL 4.6 Core (real artwork checked) |
+| Saver (`/s`): sources, transitions, widgets, visualizer | Historical GL route was checked; this does not validate the current native renderer on Linux |
+| Current native core | Loader explicitly rejects non-Windows; compatibility port is priority 4 below; Linux runtime unverified |
 | Monitor hotplug (RandR add/remove) | generations reveal (churn harness) |
 | Media widget (now playing + transport + seek + artwork) | MPRIS controller (jeepney) |
 | Visualizer audio | default-sink monitor via `parec` sidecar |
@@ -32,6 +35,42 @@ data locations, product builds (including from Windows) and the Linux test route
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
 
 ## 2. Ordered checklist
+
+### Native core: bounded best-effort compatibility (global priority 4)
+
+Operator, 30 Nov: enable Linux compatibility without degrading Windows builds/core at all. This is a compatibility
+port of existing owners, not a renderer rewrite. Windows output, timing, performance, lifecycle, build reliability
+and validation strength remain acceptance constraints. Linux hardware is unavailable; do not make operator Linux
+logs/eyes a prerequisite. Compile and automate what is feasible, and label unverified runtime behavior honestly.
+
+Expected reuse, subject to source/build verification: shaders and QSB packs, QRhi targets, compute passes, mesh
+buffers, visualizer arithmetic, bloom, defocus and compositing. These remain one shared rendering implementation.
+Platform boundaries require ports/extensions: native frame transport, Vulkan device/presentation integration,
+process diagnostics, module loading/validation, and build/distribution.
+
+- [ ] Audit the actual exclusion and platform couplings, with a bounded file/owner inventory. Confirmed starting
+  points: `rendering/native/loader.py:load` rejects non-Windows; `native/core/src/vulkan_context.cpp` loads Vulkan
+  through Win32; `geometry_arena.cpp` has Windows mapping branches. Distinguish genuinely Windows-specific code
+  from portable QRhi/Qt code. Remove unsupported blanket exclusion only once the required Linux paths exist.
+- [ ] Port native frame/geometry transport through the existing mailbox/arena/session owners using Linux/POSIX
+  primitives where needed. Preserve packet ABI, atomic publication, ordering, bounds, generation fencing,
+  wake/stop semantics and cleanup; reuse existing POSIX worker support where correct.
+- [ ] Port Vulkan library/device and window presentation integration behind existing owners, preserving Qt/QRhi
+  device/resource lifetimes and capability checks. Reuse Qt platform surfaces; isolate Win32 APIs. Missing platform
+  capabilities refuse loudly; do not silently switch renderer/API or restore the deleted Python renderer.
+- [ ] Port process diagnostics and module loading/validation: resolve Linux extension/shared-library names and
+  dependencies, retain ABI/schema/Qt-version/build-identity checks, and replace PE/MSVC-specific checks with
+  appropriate Linux checks. Unsupported diagnostics report unavailable explicitly, never fabricated zero/success.
+- [ ] Extend the existing CMake/SDK/module-build/staging and distribution owners for Linux artifacts, matching
+  the pinned PySide6 Qt/private-header version and module ABI. Keep requirements and build identity authoritative;
+  retain Windows native-module builds unchanged and passing. Use GitHub native-module builds under standing
+  authorization; frozen full-product builds retain their separate request requirement.
+- [ ] Run the smallest focused transport/loader/platform guards and feasible Linux compile/import/ABI checks;
+  exercise shared changes through the Windows native-module build and affected L/P/lifecycle controls. No full
+  suite or all-mode sweep by default. A Windows regression blocks landing; fix or narrow the port at its owner.
+  Record Linux runtime/GPU proof as unverified where unavailable, separate from successful compilation.
+- [ ] Update the Linux guide, native tooling/build documentation and current status with exact supported paths,
+  loud limitations and reusable commands. Prune completed work here; leave only real unverified gates.
 
 ### Phase 1: boot
 

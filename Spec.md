@@ -38,6 +38,9 @@ Windows is the reference product (`.scr` modes, installer, secure-desktop helper
 Linux runs the same source: per-OS data roots come from `core/platform_paths.py`, Windows-only features present
 as unavailable there, and Windows behaviour never changes for Linux. Rules:
 [Linux Compatibility](Docs/Guardrails/Linux_Compatibility.md); live work: `Linux_Plan.md`.
+The native core also requires best-effort Linux compatibility through bounded platform ports, sharing the Qt/QRhi
+renderer. Windows builds/core behavior and performance must not degrade. `Linux_Plan.md` owns detailed port work;
+`Current_Plan.md` owns its priority. Compilation and unverified Linux runtime support remain distinct evidence.
 
 ## Accepted runtime presentation
 
