@@ -65,9 +65,9 @@ settings for every mode). The session's wake pipe crosses to the worker as a pip
 POSIX (source-level only there); no control message registers a descriptor with the multiprocessing resource sharer.
 Contract: `Docs/Contracts.md` "Process path".
 
-The dependency floor is PySide6/Qt 6.12.0 (pinned in `requirements.txt`; bumped from 6.11.2 on 12 Nov 2026, commit 655b04bf). Production requests OpenGL 4.6 Core and uses GLSL 460 core;
-OpenGL is the sole production graphics API (the `--graphics-backend=vulkan` switch, or `--vulkan` for short, is the diagnostic rehearsal
-path until the flip: `Docs/Future_Work/Native_Core_P3_Decisions.md` D10). The existing render-context initialization boundary records actual
+The dependency floor is PySide6/Qt 6.12.0 (pinned in `requirements.txt`; bumped from 6.11.2 on 12 Nov 2026, commit 655b04bf). Vulkan (the native core) is the default production graphics API since the flip
+(`Docs/Future_Work/Native_Core_P3_Decisions.md` D10); OpenGL is the fallback and the user's alternative (below). The OpenGL backend requests OpenGL
+4.6 Core and uses GLSL 460 core. The existing render-context initialization boundary records actual
 GL/GLSL, vendor, renderer and required capabilities, and rejects unsupported contexts. Validation is scoped to
 context lifetime, with no steady-frame driver queries. The accepted swap interval remains zero.
 Maintained render/capture diagnostics reuse `rendering.quick.bootstrap`; owned offscreen shader contexts request
