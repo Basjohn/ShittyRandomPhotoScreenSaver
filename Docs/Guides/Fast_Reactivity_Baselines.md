@@ -1088,8 +1088,10 @@ reports its conditional wall time separately. P-only captures never collect a re
 `response_view.py` keeps only whitelisted scalar or pooled statistics (count/min/max/mean) in fixed buckets. Spectrum
 and ES use only active level/peak lanes; ES indices are discarded. Devcurve pools each consumed lane. Oscilloscope
 uses flare/drive values without trace coordinates. Sphere, Neon Lake and EB retain their selected drives/counts.
-Bubble and Waveform currently retain counts only, explicitly labelled as a limitation; those views cannot explain
-a changed radius, waveform shape or musical amplitude. No view retains raw audio, native records, point positions
+Bubble additionally pools the active payload radii (the verified native position row's radius component), discarding
+coordinates, alpha, order and padding. Positive Bubble/ES instance counts require their corresponding pools.
+Waveform currently retains counts only, explicitly labelled as a limitation; its view cannot explain waveform
+shape or musical amplitude. No view retains raw audio, native records, point positions
 or individual trajectories. An identical view does not prove that unobserved state or pixels are unchanged.
 
 Missing accepted views report diagnostic unavailability without spending a replay; malformed/incompatible views

@@ -14,7 +14,7 @@ def record(mode, **values):
     for name, value in values.items():
         field = schema.layout.field(name)
         values = value if isinstance(value, tuple) else (value,)
-        kind = {'u32': 'I', 'f64': 'd', 'f32': 'f'}[field.kind]
+        kind = {'u32': 'I', 'f64': 'd', 'f32': 'f', 'f64x4': 'd'}[field.kind]
         struct.pack_into(f'<{len(values)}{kind}', data, field.offset, *values)
     return bytes(data)
 
@@ -58,6 +58,31 @@ def test_oscilloscope_never_uses_trace_coordinates():
     a = record('oscilloscope', u_bright=0.8, osc_points=(0.1, 0.2))
     b = record('oscilloscope', u_bright=0.8, osc_points=(0.7, -0.9))
     assert view('oscilloscope', a) == view('oscilloscope', b)
+
+
+def test_bubble_radius_pool_ignores_position_alpha_order_and_padding():
+    a = record('bubble', u_bubble_count=2, u_bubbles_pos=(1, 2, 3, .1, 4, 5, 7, .9, 9, 9, 99, 1))
+    b = record('bubble', u_bubble_count=2, u_bubbles_pos=(8, 9, 7, .3, 2, 1, 3, .4, 0, 0, 50, 0))
+    c = record('bubble', u_bubble_count=2, u_bubbles_pos=(1, 2, 3, .1, 4, 5, 8, .9))
+    assert view('bubble', a) == view('bubble', b)
+    assert view('bubble', a) != view('bubble', c)
+
+
+@pytest.mark.parametrize('mode,kwargs', [
+    ('bubble', {'u_bubble_count': 1, 'u_bubbles_pos': (1, 2, 3, 1)}),
+    ('extruded_spectrum', {'bar_instances': 1, 'bars_floats': 3, 'bars': (1, 2, 3)}),
+])
+def test_positive_instance_count_requires_pools(mode, kwargs):
+    from copy import deepcopy
+
+    good = view(mode, record(mode, **kwargs))
+    bad = deepcopy(good)
+    metrics = bad['buckets'][0]['metrics']
+    for name in list(metrics):
+        if '.' in name:
+            del metrics[name]
+    with pytest.raises(ValueError, match='pools'):
+        compare_views(good, bad)
 
 
 def test_complete_contiguous_buckets_and_undrawn_counts():
@@ -118,7 +143,7 @@ def test_compare_reports_bounded_changes_and_counts():
     left, right = a.entry(), b.entry()
     assert compare_views(left, left)['identical']
     result = compare_views(left, right, max_changes=1)
-    assert result['changed_buckets'] == 2 and result['changed_metrics'] == 4
+    assert result['changed_buckets'] == 2 and result['changed_metrics'] == 6
     assert len(result['changes']) == 1 and result['truncated']
     assert result['changes'][0] == {'bucket': 0, 'metric': 'drawn', 'before': 2, 'after': 1}
     with pytest.raises(ValueError, match='incompatible'):

@@ -1333,6 +1333,7 @@ docstring before running one. Anything that opens a window is operator-only (pro
   `virtual_display.py` is its explicit identity/scene/host/route metrics source, independent of the operator's monitor.
   L capture also stores `response_view.py`'s whitelisted aggregate view in the same transaction. Passing compares
   collect nothing; failed L gets one scoped `--response-only` ordinary replay with no L packing/digests. Missing or
-  malformed views are reported explicitly, and Bubble/Waveform count-only limitations remain visible (Fast guide 18.5).
+  malformed views are reported explicitly; Bubble pools active radii without coordinates and Waveform's count-only
+  limitation remains visible (Fast guide 18.5).
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure judgements their harnesses and tests import): libraries, no command.
 - `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time, starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in `tools/baselines/preflip/`.

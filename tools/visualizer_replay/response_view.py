@@ -24,8 +24,8 @@ _ARRAYS = {
     "devcurve": tuple(f"u_devcurve_curve_{lane}" for lane in ("bass", "vocals", "mids", "transients")),
 }
 _SPECIAL = {"spectrum": ("bars", "bars_len", "peaks", "peaks_len"),
-            "extruded_spectrum": ("bars", "bars_floats")}
-_LIMITATIONS = {"bubble": "Count only; no individual bubble geometry or trajectories.",
+            "extruded_spectrum": ("bars", "bars_floats"), "bubble": ("u_bubbles_pos",)}
+_LIMITATIONS = {"bubble": "Counts and pooled radii only; no individual geometry or trajectories.",
                 "waveform_ribbon": "Counts only; no waveform or ribbon geometry."}
 
 
@@ -90,6 +90,11 @@ class ResponseView:
             rows = data["bars"][:data["bar_instances"] * BAR_FLOATS]
             self._pool(metrics, "bars.level", rows[0::BAR_FLOATS])
             self._pool(metrics, "bars.peak", rows[1::BAR_FLOATS])
+        elif self.mode == "bubble":
+            count = data["u_bubble_count"]
+            if count > len(data["u_bubbles_pos"]):
+                raise ValueError("bubble count exceeds position capacity")
+            self._pool(metrics, "bubble.radius", (row[2] for row in data["u_bubbles_pos"][:count]))
         return metrics
 
     def add(self, index, native):
@@ -129,7 +134,7 @@ class ResponseView:
 
 def _pool_groups(mode):
     names = _ARRAYS.get(mode, ()) + {"spectrum": ("bars", "peaks"),
-        "extruded_spectrum": ("bars.level", "bars.peak")}.get(mode, ())
+        "extruded_spectrum": ("bars.level", "bars.peak"), "bubble": ("bubble.radius",)}.get(mode, ())
     suffixes = ("mean", "max", "range") if mode == 'devcurve' else ("mean", "max")
     return {name: {name + '.' + suffix for suffix in suffixes} for name in names}
 
@@ -201,6 +206,14 @@ def _validated_view(view):
             present = group & set(metrics)
             if present and (present != group or len({metrics[name]['count'] for name in present}) != 1):
                 raise ValueError('incomplete response metric group')
+        count_name = {"bubble": "u_bubble_count", "extruded_spectrum": "bar_instances"}.get(mode)
+        if drawn and count_name is not None:
+            positive = metrics[count_name]["max"] > 0
+            present = pooled & set(metrics)
+            if (positive and present != pooled) or (not positive and present):
+                raise ValueError("response pools disagree with instance count")
+            if positive and metrics[count_name]["min"] > 0 and any(metrics[name]["count"] != drawn for name in present):
+                raise ValueError("response pool count disagrees with instance count")
         if mode == 'extruded_spectrum':
             present = pooled & set(metrics)
             if present and (present != pooled or len({metrics[name]['count'] for name in present}) != 1):
