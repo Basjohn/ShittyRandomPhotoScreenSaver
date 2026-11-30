@@ -163,6 +163,11 @@ runs. After 8.11, order by reward:
   reversal-deadband/speed-adaptive display filter per
   bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
   rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
+  - [ ] While the serialized native tooling compare runs, measure the existing Spectrum display-filter boundary
+    on the admitted sustained challenge through its actual production owner. Retain raw target and consumed bar
+    response only as local diagnostic evidence; quantify rise and fall delay and reversal/jitter on the same inputs
+    before proposing a filter change. CPU/offscreen only, one explicit take and bounded prefix, no GPU or audio
+    playback, no baseline replacement. First land a meaningful reproduction; do not tune authored presets.
 - [ ] **8.11 Reactivity hashes and timing — FIRST PRIORITY (operator, 30 Nov).** Owning method:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
