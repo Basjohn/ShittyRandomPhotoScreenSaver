@@ -15,11 +15,15 @@ from enum import IntEnum
 from pathlib import Path
 import atexit
 import gc
+import hashlib
+import json
 import logging
 import os
 import struct
+import sys
 import threading
 import time
+import uuid
 from typing import Final
 
 from core.windows.thread_priority import apply_best_effort_thread_priority
@@ -159,6 +163,9 @@ class FrameTraceEvent(IntEnum):
     # logical_timestamp_ns its simulation time, auxiliary its runtime generation. Missing companions are unavailable.
     NATIVE_VISUALIZER_LOGICAL_DRAW = 86
     NATIVE_VISUALIZER_LOGICAL_SWAP = 87
+    # Writer-only metadata, timestamp=0: signed nonce halves in revision/logical_timestamp_ns, segment ordinal in aux.
+    # Readers validate these bytes for receipt association and exclude the marker from timing/cadence metrics.
+    TRACE_SEGMENT_RUN = 88
 
 
 _MAGIC: Final[bytes] = b"SRPSSFT1"
@@ -187,6 +194,10 @@ class FrameTraceSink:
         "_thread", "_file", "_priority_applied", "_priority_mode",
         "_native_priority", "_write_errors", "_segment_bytes_limit",
         "_retained_segments", "_segment_bytes_written", "_rotations",
+        "_active_records", "_close_lock", "_close_started", "_receipt_refusal", "_receipt_published",
+        "_run_id", "_segment_hasher", "_segment_records", "_segment_finalized",
+        "_segments", "_pruned_segments", "_pruned_records",
+        "_drained_cleanly",
     )
 
     def __init__(
@@ -200,7 +211,7 @@ class FrameTraceSink:
         self._path = Path(path)
         self._capacity = max(_BATCH_RECORDS * 2, int(capacity))
         self._segment_bytes_limit = max(
-            _HEADER.size + _RECORD.size, int(segment_bytes)
+            _HEADER.size + 2 * _RECORD.size, int(segment_bytes)
         )
         self._retained_segments = max(1, int(retained_segments))
         self._storage = bytearray(self._capacity * _RECORD.size)
@@ -218,8 +229,21 @@ class FrameTraceSink:
         self._write_errors = 0
         self._segment_bytes_written = 0
         self._rotations = 0
+        self._active_records: set[object] = set()
+        self._close_lock = threading.Lock()  # close callers only; producers never acquire it
+        self._close_started = False
+        self._receipt_refusal: str | None = None
+        self._receipt_published = False
+        self._run_id = uuid.uuid4().hex
+        self._segment_records = 0
+        self._segment_finalized = False
+        self._segments: list[dict[str, object]] = []
+        self._pruned_segments = 0
+        self._pruned_records = 0
+        self._drained_cleanly = False
 
         self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._invalidate_receipt()  # Before clearing siblings or truncating any prior run's base file.
         self._clear_stale_segments()
         self._file = self._open_segment()
         self._thread = threading.Thread(
@@ -245,45 +269,52 @@ class FrameTraceSink:
     ) -> bool:
         if self._closed:
             return False
-        now_ns = time.perf_counter_ns() if timestamp_ns is None else int(timestamp_ns)
-        # Hot trace producers are presentation observers, never authorities. If
-        # the writer/describe path momentarily owns the ring metadata, drop this
-        # diagnostic record instead of making logical/GUI/render threads wait.
-        if not self._lock.acquire(blocking=False):
-            self._dropped += 1
-            return False
+        # Trace-only active-attempt fence. Register BEFORE rechecking closed: a producer paused after seeing open
+        # stays visible through even an outside-ring-lock drop. A late registration can only observe closed and exit.
+        # No wait/spin is added. Clean receipts require supported GIL-enabled CPython built-in set synchronization.
+        token = object()
+        self._active_records.add(token)
         try:
             if self._closed:
                 return False
-            if self._count >= self._capacity:
+            now_ns = time.perf_counter_ns() if timestamp_ns is None else int(timestamp_ns)
+            # Hot trace producers never wait for the ring, describe, writer or disk.
+            if not self._lock.acquire(blocking=False):
                 self._dropped += 1
                 return False
-            offset = self._write_index * _RECORD.size
-            _RECORD.pack_into(
-                self._storage,
-                offset,
-                now_ns,
-                int(event),
-                int(screen_index),
-                int(revision),
-                int(logical_timestamp_ns),
-                int(auxiliary),
-            )
-            self._write_index = (self._write_index + 1) % self._capacity
-            self._count += 1
-            should_wake = self._count >= _BATCH_RECORDS
-        except (OverflowError, struct.error, TypeError, ValueError):
-            self._dropped += 1
-            return False
+            try:
+                if self._closed:
+                    return False
+                if self._count >= self._capacity:
+                    self._dropped += 1
+                    return False
+                offset = self._write_index * _RECORD.size
+                event_id = int(event)
+                if event_id == int(FrameTraceEvent.TRACE_SEGMENT_RUN):
+                    raise ValueError("trace run markers are reserved for the writer")
+                _RECORD.pack_into(self._storage, offset, now_ns, event_id, int(screen_index), int(revision),
+                                  int(logical_timestamp_ns), int(auxiliary))
+                self._write_index = (self._write_index + 1) % self._capacity
+                self._count += 1
+                should_wake = self._count >= _BATCH_RECORDS
+            except (OverflowError, struct.error, TypeError, ValueError):
+                self._dropped += 1
+                return False
+            finally:
+                self._lock.release()
+            if should_wake:
+                self._wake.set()
+            return True
         finally:
-            self._lock.release()
-        if should_wake:
-            self._wake.set()
-        return True
+            self._active_records.discard(token)
 
     def describe(self) -> dict[str, object]:
         with self._lock:
-            return {
+            return self._describe_state()
+
+    def _describe_state(self) -> dict[str, object]:
+        """A close-time snapshot can be nonquiescent; it must not block behind a stalled producer/writer."""
+        return {
                 "enabled": not self._closed,
                 "path": str(self._path),
                 "capacity_records": self._capacity,
@@ -301,6 +332,11 @@ class FrameTraceSink:
                 "priority_applied": self._priority_applied,
                 "priority_mode": self._priority_mode,
                 "native_priority": self._native_priority,
+                "active_record_attempts": len(self._active_records),
+                "receipt_published": self._receipt_published,
+                "receipt_refusal": self._receipt_refusal,
+                "pruned_segments": self._pruned_segments,
+                "writer_drained_cleanly": self._drained_cleanly,
             }
 
     def _rotated_path(self, index: int) -> Path:
@@ -327,15 +363,46 @@ class FrameTraceSink:
     def _open_segment(self):
         file = self._path.open("wb", buffering=1024 * 1024)
         header = _HEADER.pack(_MAGIC, _VERSION, _RECORD.size, self._capacity)
-        file.write(header)
-        self._segment_bytes_written = len(header)
+        nonce = bytes.fromhex(self._run_id)
+        marker = _RECORD.pack(0, int(FrameTraceEvent.TRACE_SEGMENT_RUN), -1,
+                              int.from_bytes(nonce[:8], "big", signed=True),
+                              int.from_bytes(nonce[8:], "big", signed=True), self._rotations)
+        data = header + marker
+        try:
+            if file.write(data) != len(data):
+                raise OSError("short trace segment header write")
+        except BaseException:
+            file.close()
+            raise
+        self._segment_hasher = hashlib.sha256(data)
+        self._segment_bytes_written = len(data)
+        self._segment_records = 0
+        self._segment_finalized = False
         return file
+
+    def _invalidate_receipt(self) -> None:
+        for path in (self._path.with_name(self._path.name + ".health.json"),
+                     self._path.with_name(self._path.name + ".health.json.tmp")):
+            path.unlink(missing_ok=True)
+
+    def _finalize_segment(self) -> None:
+        if self._segment_finalized:
+            return
+        self._segments.append({"ordinal": self._rotations, "bytes": self._segment_bytes_written,
+                               "records": self._segment_records, "sha256": self._segment_hasher.hexdigest()})
+        self._segment_finalized = True
+        if len(self._segments) > self._retained_segments:
+            removed = self._segments.pop(0)
+            self._pruned_segments += 1
+            self._pruned_records += int(removed["records"])
 
     def _rotate_segment(self) -> None:
         """Roll the writer-owned file without involving any producer thread."""
 
+        self._invalidate_receipt()  # A previous receipt must never survive a changed rolling-chain association.
         self._file.flush()
         self._file.close()
+        self._finalize_segment()
         if self._retained_segments <= 1:
             try:
                 self._path.unlink()
@@ -353,8 +420,8 @@ class FrameTraceSink:
                     source.replace(self._rotated_path(index + 1))
             if self._path.exists():
                 self._path.replace(self._rotated_path(1))
-        self._file = self._open_segment()
         self._rotations += 1
+        self._file = self._open_segment()
 
     def _write_trace_data(self, data: bytes) -> int:
         """Write record-aligned data across bounded rolling segments.
@@ -385,7 +452,11 @@ class FrameTraceSink:
                 self._rotate_segment()
                 continue
             end = offset + take
-            self._file.write(data[offset:end])
+            piece = data[offset:end]
+            if self._file.write(piece) != len(piece):
+                raise OSError("short trace record write")
+            self._segment_hasher.update(piece)
+            self._segment_records += take // _RECORD.size
             self._segment_bytes_written += take
             written_records += take // _RECORD.size
             offset = end
@@ -394,20 +465,80 @@ class FrameTraceSink:
         return written_records
 
     def close(self, *, timeout: float = 3.0) -> dict[str, object]:
+        """Fence producers and budget the writer join. OS sidecar I/O may block beyond that budget.
+
+        A join timeout or active attempt permanently prevents this run's receipt. Receipt preparation also checks
+        the remaining eligibility deadline, but synchronous filesystem operations have no hard wall-time guarantee.
+        """
         # Close is idempotent but must still finish the file-handle edge after a
         # writer-side failure (for example Windows priority admission failing).
         # Do not return early merely because the writer marked the sink closed.
-        with self._lock:
+        deadline = time.monotonic() + max(0.0, float(timeout))
+        if not self._close_lock.acquire(blocking=False):
+            return dict(self._describe_state(), close_in_progress=True)
+        try:
+            first_close = not self._close_started
+            self._close_started = True
             self._closed = True
-        self._wake.set()
-        self._thread.join(max(0.0, float(timeout)))
-        # If the writer could not finish, do not block the application on it.
-        if not self._thread.is_alive() and not self._file.closed:
+            if first_close:
+                self._wake.set()
+                self._thread.join(max(0.0, deadline - time.monotonic()))
+                # The writer owns flush/close and incremental digests. close never waits on a producer's ring lock.
+                self._publish_receipt(deadline)
+            # A timed-out first close can NEVER issue a receipt on a later close, even after the writer finishes.
+            return self._describe_state()
+        finally:
+            self._close_lock.release()
+
+    def _publish_receipt(self, deadline: float) -> None:
+        """Only first close calls this, after fencing producers. Hashes were maintained by the writer, not reread here."""
+        supported = sys.implementation.name == "cpython" and getattr(sys, "_is_gil_enabled", lambda: True)()
+        reason = None
+        if not supported:
+            reason = "unsupported interpreter or GIL disabled"
+        elif self._thread.is_alive() or time.monotonic() >= deadline:
+            reason = "close timed out"
+        elif self._active_records:
+            reason = "producer attempt still active at close"
+        elif not self._drained_cleanly:
+            reason = "writer did not complete a clean final drain"
+        elif self._count or self._dropped or self._write_errors or not self._file.closed:
+            reason = "pending, dropped or failed trace writes"
+        elif sum(int(segment["records"]) for segment in self._segments) + self._pruned_records != self._written:
+            reason = "written record accounting mismatch"
+        if reason is not None:
+            self._receipt_refusal = reason
+            logging.getLogger(__name__).warning("[FRAME_TRACE] clean receipt refused: %s; path=%s", reason, self._path)
+            return
+        segments = []
+        for index, segment in enumerate(self._segments):
+            distance = len(self._segments) - index - 1
+            name = self._path.name if distance == 0 else self._rotated_path(distance).name
+            segments.append(dict(segment, name=name))
+        receipt = {"format": "srpss.frame-trace-health", "version": 1, "run_id": self._run_id,
+                   "producer_fence": "cpython-gil-active-attempts-v1", "closed_cleanly": True,
+                   "writer_drained_cleanly": True,
+                   "pending_records": 0, "dropped_records": 0, "write_errors": 0,
+                   "total_written_records": self._written, "rotations": self._rotations,
+                   "pruned_segments": self._pruned_segments, "pruned_records": self._pruned_records,
+                   "segment_bytes_limit": self._segment_bytes_limit, "retained_segments": self._retained_segments,
+                   "segments": segments}
+        target = self._path.with_name(self._path.name + ".health.json")
+        temporary = target.with_name(target.name + ".tmp")
+        try:
+            temporary.write_text(json.dumps(receipt, separators=(",", ":")), encoding="utf-8")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("receipt publication exceeded remaining close budget")
+            temporary.replace(target)
+            self._receipt_published = True
+        except Exception as exc:
+            self._receipt_refusal = f"receipt publication failed: {type(exc).__name__}"
             try:
-                self._file.flush()
-            finally:
-                self._file.close()
-        return self.describe()
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass  # Unpublished .tmp never grants health; the failure below stays loud.
+            logging.getLogger(__name__).warning("[FRAME_TRACE] clean receipt refused: %s; path=%s",
+                                                self._receipt_refusal, self._path)
 
     def _take_batch(self) -> bytes:
         with self._lock:
@@ -488,7 +619,15 @@ class FrameTraceSink:
 
                 with self._lock:
                     if self._closed and self._count == 0:
+                        self._drained_cleanly = True
                         return
+        except BaseException as exc:
+            # A dead writer with an already-dequeued batch is not evidence of a complete drain.
+            with self._lock:
+                self._write_errors += 1
+                self._closed = True
+            logging.getLogger(__name__).warning("[FRAME_TRACE] writer stopped unexpectedly: %s; path=%s",
+                                                type(exc).__name__, self._path)
         finally:
             # Writer owns its file-handle lifetime too. close() still joins with a
             # bounded timeout, but once this thread exits there is no orphaned file
@@ -504,6 +643,8 @@ class FrameTraceSink:
                 except Exception:
                     with self._lock:
                         self._write_errors += 1
+            if self._file.closed and not self._write_errors:
+                self._finalize_segment()
 
 
 _active_sink: FrameTraceSink | None = None

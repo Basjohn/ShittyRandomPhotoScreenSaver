@@ -167,20 +167,6 @@ runs. After 8.11, order by reward:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [~] **C/E remaining cost:** reduce the full-canonical EB proof cost toward the <=1 min target before permanent
-    capture. Prepared packing plus serialization/predicate reuse reduces the actual 5,455-input/60 s human-heavy run
-    to 114.25 s (ABI 55; previous prepared result 166.16 s), still above
-    that budget. Fast guide 14.4 owns the receipts. The earlier profile attributes
-    19.36 s self time / 546 calls to `mode_blocks` in a 6 s replay; do not tune simulation/cadence to compensate.
-    Warm L windows already skip unused stateless packing: same 150 inputs 11.02 -> 4.74 s with every judged digest
-    identical. Source/evidence: `.artifacts/handover/reactivity_windows/JOURNAL.md` and `eb_pack_ab.txt`.
-    Reuse evidence; CPU smoke at most 3 min, serialize GPU work. Over 10 min needs --full; over 15 min per mode or
-    30 min multi-mode needs an explicit milestone decision. The fixed-window/fixture/provenance L foundation is
-    landed; the fast guide owns its contract and controls. No permanent replacement set has been captured.
-    Prepared packing is built and verified. The source-audited slice reuses each current input's settings/card
-    JSON and unpacks only pass-predicate fields while retaining canonical header refusal: all 546 EB digests match.
-    Next use the isolated full-canonical result and profile for remaining proof-only work; preserve
-    every judged digest and owner tick. No inflated budget acceptance.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
     Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Transport/replay each mode's actual
     resource state too: L's recording core currently counts mesh/texture calls without retaining their bytes; a
@@ -192,12 +178,14 @@ runs. After 8.11, order by reward:
     Extend verified expanded presentation to the remaining modes. Oscilloscope now uses production owners and
     explicit presentation/warm policy provenance; acceptance P refuses modes without that policy before native work.
     Target-allocation diagnostics remain available; the shared stream-cost consumer rejects double scaling too.
-    Warm P readback and 4K target allocation are landed:
-    Vulkan 12-frame window equals its continuous 112-frame reference; moved-record control stops at input 100 and
-    retains only that frame. Evidence `native_core/fast_proof/20261130_player_window_equivalence` and
-    `20261130_warm_player_control`. GPU-side tile hashing stays later work; retain full-frame coverage until proved.
+    Reuse the verified warm-window and first-difference controls in Fast guide 17 D. GPU-side tile hashing stays
+    later work; retain full-frame coverage until proved.
     Waveform's harness may issue extra texture-wait frames; the new exact-draw guard refuses them. Resolve its
     resource readiness at the canonical owner without advancing a material input twice before certifying that mode.
+    Package the complete mode set behind reliable documented tooling. Reuse EB's verified 114.25 s L result;
+    the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof
+    paths where reliable. CPU smoke at most 3 min; serialize GPU work. Over 10 min needs --full; over 15 min per
+    mode or 30 min multi-mode needs an explicit milestone decision. No permanent replacement set is captured.
   - [ ] **F/G:** scoped response diagnostics on failure, focused negative controls, and current help/reference routing.
     Select pending regime windows once from actual consumed response lanes; enumerate uncovered render branches.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
@@ -208,8 +196,8 @@ runs. After 8.11, order by reward:
     truly display-dependent remaining gate explicitly as Awaiting Validation. Native trace events currently carry Qt
     cycle IDs plus resolved logical companions. Fast guide section 12 owns the ABI 56 build and direct native stamp
     proof; raw cycle events remain distinct. Native report values are observed samples; capture coverage stays
-    unknown and freshness acceptance unavailable. Next implement persisted sink-loss/rolling-chain provenance and
-    its missing-file/loss controls before claiming complete native capture coverage. Keep real production Qt
+    unknown and freshness acceptance unavailable. Sink/rolling-chain receipts and loss controls are documented in
+    Fast guide section 12; they do not prove source event emission. Keep real production Qt
     cycle/swap observation as Awaiting Validation under the existing live-run hold; direct hidden stamp proof does
     not close it. Never substitute a GUI snapshot/reader watermark for the drawn record, and preserve the
     trace-disabled path without clocks, queries, maps or polling.
@@ -257,10 +245,14 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 - [ ] Unrelated test debris: `test_native_mode_content.py:330` scans no card members from `devcurve.py`;
   the unchanged HEAD renderer reproduces it. Repair that source-scanner contract separately from the native warm
   policy; do not change renderer behavior to satisfy the scan.
+- [ ] Studio trace isolation: attribute and reconcile the five failures in
+  `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
+  contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
+  The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Next: complete Oscilloscope's temporary canonical L/P capture/compare after the bounded ABI 55 checks; continue
-  C/E's remaining proof-cost reduction and T's trace identity at their existing owners.
-  Terra 6.1 Medium implementation and Terra 6.1 High audits have returned; the lead owns checkpoints and next dispatch.
+  Next: reliable all-mode player/resource packaging and its
+  documentation. Temporary canonical Oscilloscope L/P capture/compare is proved in the fast guide; reuse it.
+  Further EB proof-cost cuts are not a gate (operator, 30 Nov). The lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
   The orchestration handbook remains unchanged; this session's explicit roster overrides older assignments.
@@ -388,9 +380,13 @@ Contract: `Docs/Guides/Visualizer_Reactivity_Authoring.md` (§2B, §2C, §13D). 
 Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md`
 (§0.6 capable modes, cycling and inset; §G overlays; M3c Fullscreen Edit). Next: M2b, then M3 and M3b/M3c follow-ups.
 
-- [~] Voxel Sphere and Extruded Spectrum fullscreen over the live wallpaper: capability, frameless geometry,
-  takeover and reflection-owner checks pass. Run a bounded automated native proof of fullscreen entry, wallpaper
-  change and ordinary restoration for both modes.
+- [~] Voxel Sphere and Extruded Spectrum fullscreen over the live wallpaper: enlarge and center their fullscreen
+  composition; keep orbit available and disallow position adjustment while fullscreen (operator, 30 Nov).
+  Resolve through existing presentation/camera/input owners without rewriting ordinary authored placement or
+  camera settings. Prove entry, fullscreen centering/scale, orbit-versus-position gestures, wallpaper change and
+  ordinary restoration. Capability and bounded native entry/reflection/restore checks pass; the first hidden host
+  size mismatch is rejected, and the corrected 3840x2160/DPR1.5 proof is retained in the worker journal. Real
+  covered-wallpaper Crossfade and full-shell composition remain separate from direct image replacement.
 - [ ] M2b, Spectrum's width-scaled bar count (operator, 8 Nov: "20% more if fullscreen and horizontal"): the display
   rule is built (`widgets/spotify_visualizer/spectrum_display_bar_count.py`, round(1.2 x) bars, cap 64, resampled
   by the renderer); the width-ratio DSP recompute of plan 01 M2b stays open and needs the hidden activation

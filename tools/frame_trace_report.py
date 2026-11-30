@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from collections import Counter, defaultdict
 from pathlib import Path
 import statistics
@@ -96,7 +98,9 @@ EVENT_NAMES = {
     85: "native_visualizer_swap",
     86: "native_visualizer_logical_draw",
     87: "native_visualizer_logical_swap",
+    88: "trace_segment_run_metadata",
 }
+SEGMENT_RUN_EVENT = 88
 # The native core's GPU timer (N2.6): auxiliary = GPU nanoseconds, logical_timestamp_ns = the kind
 # (rendering/native/gpu_timing.py GPU_PASS_KINDS; tests/test_native_core_timer.py holds the two equal).
 GPU_EVENT_IDS = (77, 78)
@@ -295,11 +299,17 @@ def _trace_segment_paths(path: Path) -> list[Path]:
     return paths
 
 
-def _read_trace_chain(path: Path) -> tuple[bytes, int]:
+def _read_trace_capture(path: Path) -> tuple[bytes, int, dict]:
+    """Read each analyzed byte once, then validate any clean-close receipt against those exact buffers.
+
+    Old/active/crashed traces remain useful with unknown sink health. A present but invalid receipt is refused;
+    silently using its data as a healthy capture would conceal missing segments, mutation or stale association.
+    """
     paths = _trace_segment_paths(path)
     if not paths:
         raise SystemExit(f"trace does not exist: {path}")
     payloads: list[bytes] = []
+    segments: list[tuple[Path, bytes]] = []
     first_header: bytes | None = None
     for segment in paths:
         raw = segment.read_bytes()
@@ -311,8 +321,95 @@ def _read_trace_chain(path: Path) -> tuple[bytes, int]:
         if first_header is None:
             first_header = raw[:HEADER.size]
         payloads.append(raw[HEADER.size:])
+        segments.append((segment, raw))
     assert first_header is not None
-    return first_header + b"".join(payloads), len(paths)
+    receipt_path = Path(path).with_name(Path(path).name + ".health.json")
+    health = {"status": "unknown", "reason": "no clean-close receipt (active, unclean or legacy trace)",
+              "source_emission": "unproven", "native_freshness_acceptance": "unavailable"}
+    try:
+        receipt_raw = receipt_path.read_bytes()
+    except FileNotFoundError:
+        receipt_raw = None
+    if receipt_raw is not None:
+        try:
+            receipt = json.loads(receipt_raw)
+            _validate_capture_receipt(receipt, segments, Path(path))
+        except (ValueError, TypeError, KeyError, OverflowError) as exc:
+            raise SystemExit(f"trace sink receipt REFUSED: {exc}") from exc
+        health.update(status="clean" if receipt["pruned_segments"] == 0 else "pruned",
+                      reason="closed drain, exact retained bytes/chain bound; source emission remains unproven",
+                      run_id=receipt["run_id"], pruned_segments=receipt["pruned_segments"],
+                      written_records=receipt["total_written_records"])
+    # Metadata has timestamp zero and never creates a publication, screen, timing origin or cadence window.
+    # Keep the exact original buffers above for health validation; metrics receive only data records.
+    analyzed = []
+    for payload in payloads:
+        if len(payload) >= RECORD.size and RECORD.unpack_from(payload)[:3] == (0, SEGMENT_RUN_EVENT, -1):
+            payload = payload[RECORD.size:]
+        analyzed.append(payload)
+    return first_header + b"".join(analyzed), len(paths), health
+
+
+def _validate_capture_receipt(receipt: dict, segments: list[tuple[Path, bytes]], root: Path) -> None:
+    def require(condition, reason):
+        if not condition:
+            raise ValueError(reason)
+
+    def integer(value):
+        return type(value) is int and value >= 0
+
+    require(isinstance(receipt, dict), "receipt must be an object")
+    require(receipt.get("format") == "srpss.frame-trace-health" and type(receipt.get("version")) is int and receipt["version"] == 1,
+            "unsupported receipt format/version")
+    require(receipt.get("closed_cleanly") is True and receipt.get("writer_drained_cleanly") is True
+            and receipt.get("producer_fence") == "cpython-gil-active-attempts-v1",
+            "missing supported clean producer fence")
+    for key in ("pending_records", "dropped_records", "write_errors"):
+        require(type(receipt.get(key)) is int and receipt[key] == 0, f"nonzero or missing {key}")
+    for key in ("total_written_records", "rotations", "pruned_segments", "pruned_records", "segment_bytes_limit", "retained_segments"):
+        require(integer(receipt.get(key)), f"invalid {key}")
+    require(receipt["retained_segments"] >= 1, "invalid segment retention")
+    run_id = receipt.get("run_id")
+    require(isinstance(run_id, str) and len(run_id) == 32 and all(c in "0123456789abcdef" for c in run_id), "invalid run id")
+    expected = receipt.get("segments")
+    require(isinstance(expected, list) and len(expected) == len(segments) and bool(expected), "missing or extra segments")
+    require(receipt["rotations"] + 1 == len(segments) + receipt["pruned_segments"], "rotation/pruning accounting mismatch")
+    require(len(segments) <= receipt["retained_segments"], "retention count exceeded")
+    require(receipt["pruned_segments"] == max(0, receipt["rotations"] + 1 - receipt["retained_segments"]), "invalid pruning count")
+    require(receipt["pruned_segments"] != 0 or receipt["pruned_records"] == 0, "pruned records without pruned segments")
+    records = 0
+    first_header = segments[0][1][:HEADER.size]
+    nonce = bytes.fromhex(run_id)
+    for index, ((path, raw), entry) in enumerate(zip(segments, expected)):
+        distance = len(segments) - index - 1
+        name = root.name if distance == 0 else f"{root.stem}.{distance}{root.suffix}"
+        require(isinstance(entry, dict) and path.name == entry.get("name") == name, "noncontiguous or incorrect segment names")
+        ordinal = receipt["pruned_segments"] + index
+        require(type(entry.get("ordinal")) is int and entry["ordinal"] == ordinal, "noncontiguous segment ordinals")
+        require(raw[:HEADER.size] == first_header, "inconsistent segment headers")
+        require(len(raw) >= HEADER.size + RECORD.size and (len(raw) - HEADER.size) % RECORD.size == 0, "truncated segment/tail")
+        require(type(entry.get("bytes")) is int and entry["bytes"] == len(raw) <= receipt["segment_bytes_limit"], "segment byte count mismatch")
+        require(entry.get("sha256") == hashlib.sha256(raw).hexdigest(), "segment digest mismatch")
+        marker = RECORD.unpack_from(raw, HEADER.size)
+        require(marker == (0, SEGMENT_RUN_EVENT, -1, int.from_bytes(nonce[:8], "big", signed=True),
+                            int.from_bytes(nonce[8:], "big", signed=True), ordinal), "run marker/receipt association mismatch")
+        count = (len(raw) - HEADER.size) // RECORD.size - 1
+        require(type(entry.get("records")) is int and entry["records"] == count, "segment record count mismatch")
+        require(all(RECORD.unpack_from(raw, offset)[1] != SEGMENT_RUN_EVENT
+                    for offset in range(HEADER.size + RECORD.size, len(raw), RECORD.size)), "unexpected interior run marker")
+        records += count
+    require(records + receipt["pruned_records"] == receipt["total_written_records"], "total written record count mismatch")
+
+
+def _read_trace_chain(path: Path) -> tuple[bytes, int]:
+    raw, segments, _health = _read_trace_capture(path)
+    return raw, segments
+
+
+def _capture_health_line(health: dict) -> str:
+    return (f"trace_sink_health={health['status']} reason={health['reason']}; "
+            "source_emission=unproven native_freshness_acceptance=unavailable")
+
 
 def _pct(values: list[float], q: float) -> float:
     if not values:
@@ -879,7 +976,7 @@ def main() -> int:
         ),
     )
     args = parser.parse_args()
-    raw, trace_segments = _read_trace_chain(args.trace)
+    raw, trace_segments, capture_health = _read_trace_capture(args.trace)
     if len(raw) < HEADER.size:
         raise SystemExit("trace is too short")
     magic, version, record_size, capacity = HEADER.unpack_from(raw, 0)
@@ -989,6 +1086,7 @@ def main() -> int:
                 unique_swap_revisions[screen].add((int(aux), revision))
 
     print(f"records={records} capacity={capacity}")
+    print(_capture_health_line(capture_health))
     if trace_segments > 1:
         print(f"trace_segments={trace_segments} retention=rolling_oldest_to_newest")
     for event in sorted(counts):

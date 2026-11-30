@@ -85,7 +85,7 @@ def test_binary_sink_writes_fixed_records_without_standard_logging(tmp_path: Pat
     assert version == 1
     assert record_size == record.size
     assert capacity == 512
-    assert (len(raw) - header.size) // record.size == 300
+    assert (len(raw) - header.size) // record.size == 301  # one writer-only run/segment marker
 
 
 def test_full_trace_ring_drops_diagnostics_instead_of_blocking() -> None:
@@ -102,6 +102,7 @@ def test_full_trace_ring_drops_diagnostics_instead_of_blocking() -> None:
     sink._read_index = 0
     sink._count = 0
     sink._dropped = 0
+    sink._active_records = set()
 
     accepted = 0
     for revision in range(700):
@@ -710,7 +711,7 @@ def test_frame_trace_writer_uses_owned_bytes_not_exported_memoryviews(
     record = struct.Struct("<QHhqqq")
     # Force multiple segment boundaries so the exact branch that used to
     # replace a live memoryview with another exported slice is exercised.
-    segment_bytes = header.size + (3 * record.size)
+    segment_bytes = header.size + (4 * record.size)  # marker + three data records
     sink = FrameTraceSink(
         path,
         capacity=512,
@@ -744,7 +745,7 @@ def test_frame_trace_rolls_disk_segments_instead_of_growing_without_bound(
     path = tmp_path / "screensaver_frame_trace.bin"
     header = struct.Struct("<8sHHI")
     record = struct.Struct("<QHhqqq")
-    segment_bytes = header.size + (10 * record.size)
+    segment_bytes = header.size + (11 * record.size)  # marker + ten data records
     sink = FrameTraceSink(
         path,
         capacity=512,
@@ -773,7 +774,9 @@ def test_frame_trace_rolls_disk_segments_instead_of_growing_without_bound(
         assert version == 1
         assert record_size == record.size
         for offset in range(header.size, len(raw), record.size):
-            timestamps.append(record.unpack_from(raw, offset)[0])
+            timestamp = record.unpack_from(raw, offset)[0]
+            if timestamp:
+                timestamps.append(timestamp)
     # Four ten-record segments were produced; only the newest three survive.
     assert timestamps == list(range(1_010, 1_040))
 
@@ -784,7 +787,7 @@ def test_frame_trace_report_reads_rolling_segments_oldest_to_newest(
     path = tmp_path / "screensaver_frame_trace.bin"
     header = struct.Struct("<8sHHI")
     record = struct.Struct("<QHhqqq")
-    segment_bytes = header.size + (10 * record.size)
+    segment_bytes = header.size + (11 * record.size)  # marker + ten data records
     sink = FrameTraceSink(
         path,
         capacity=512,

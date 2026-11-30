@@ -13,8 +13,8 @@ A draw is the Python node's (``RENDER_DRAW``) or the native core's (``NATIVE_VIS
 draw count moved in that Qt frame, Vulkan and OpenGL's native modes), and a swap is either's (``FRAME_SWAP``,
 ``NATIVE_VISUALIZER_SWAP``). Native logical companion events resolve the actual admitted packet in the same Qt
 cycle. Missing or ambiguous companions leave revision metrics explicitly unavailable; cycle counts remain useful.
-Native logical metrics describe observed samples only. This binary trace has no persisted capture-health/chain
-provenance, so even matching companions cannot establish complete coverage or native freshness acceptance.
+Native logical metrics describe observed samples only. A validated close receipt can establish sink/chain health;
+source emission and production Qt coverage remain independent, so matching companions cannot establish acceptance.
 
 Current_Plan "Next up" N1 (Bubble micro-flicker, DevCurve travel jerk) starts here.
 """
@@ -28,7 +28,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.performance.frame_trace import FrameTraceEvent  # noqa: E402
-from tools.frame_trace_report import HEADER, RECORD, _read_trace_chain  # noqa: E402
+from tools.frame_trace_report import (HEADER, RECORD, _read_trace_chain, _read_trace_capture,
+                                     _capture_health_line)  # noqa: E402
 
 LOGICAL_PUBLISH, RENDER_DRAW, FRAME_SWAP, BACKGROUND_RENDER_BEGIN = 1, 5, 6, 19
 NATIVE_DRAW = int(FrameTraceEvent.NATIVE_VISUALIZER_DRAW)
@@ -75,9 +76,13 @@ def _native_identities(rows):
 
 def _records(path: Path):
     raw, _segments = _read_trace_chain(path)
+    yield from _records_from_raw(raw)
+
+
+def _records_from_raw(raw):
     for offset in range(HEADER.size, len(raw) - RECORD.size + 1, RECORD.size):
         ts, event, screen, revision, logical_ns, aux = RECORD.unpack_from(raw, offset)
-        if ts:
+        if ts and event != 88:
             yield ts, event, screen, revision, logical_ns, aux
 
 
@@ -265,11 +270,13 @@ def gaps(rows, *, publish_ms: float, swap_ms: float) -> None:
         print(f"long gap {series} screen={screen} at={start:.2f}s gap={gap / 1000:.2f}s {label}")
 
 
-def fresh_presentation(rows, refresh_hz: dict[int, float]) -> None:
+def fresh_presentation(rows, refresh_hz: dict[int, float], *, capture_health: dict | None = None) -> None:
     """For each revision's first corresponding Qt swap: publish -> swap age, the spacing of fresh swaps
     against the spacing of their logical times, and (given the display refresh) how many refreshes each
     state spans. Native results are observed samples only: capture coverage and native freshness acceptance remain
-    unavailable without persisted loss/chain provenance. This is not input-to-photon proof."""
+    unavailable without source/Qt emission proof even with a clean sink receipt. This is not input-to-photon proof."""
+    if capture_health is not None:
+        print(_capture_health_line(capture_health))
     identities = _native_identities(rows)
     native_swaps = defaultdict(list)
     for i, row in enumerate(rows):
@@ -397,13 +404,14 @@ def main() -> None:
     parser.add_argument("--refresh", action="append", default=[], metavar="SCREEN=HZ",
                         help="display refresh per screen for the held-refresh histogram, e.g. 0=164.835")
     args = parser.parse_args()
-    rows = sorted(_records(args.trace))
+    raw, _segments, capture_health = _read_trace_capture(args.trace)
+    rows = sorted(_records_from_raw(raw))
     if not rows:
         raise SystemExit("empty trace")
     per_second(rows, verbose=args.seconds)
     gaps(rows, publish_ms=args.publish_gap_ms, swap_ms=args.swap_gap_ms)
     refresh = {int(k): float(v) for k, v in (item.split("=", 1) for item in args.refresh)}
-    fresh_presentation(rows, refresh)
+    fresh_presentation(rows, refresh, capture_health=capture_health)
     stalls(rows, args.swap_gap_ms)
 
 

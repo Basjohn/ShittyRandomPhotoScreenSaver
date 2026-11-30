@@ -455,14 +455,36 @@ cycle/swap observation remains unrun under the existing live-run hold.
 
 Cadence values are explicitly **observed samples**. Missing or ambiguous observed joins refuse logical metrics;
 even all matching companions leave overall capture coverage unknown and native freshness acceptance unavailable.
-The binary sink lacks persisted loss/rolling-chain provenance: losing an entire raw/logical pair cannot be detected
-from companion counts. Controls include whole-pair loss and unknown capture health. Trace-disabled cost is fixed
+Losing an entire raw/logical pair cannot be detected from companion counts alone. Persisted sink/rolling-chain
+health below detects retained-byte loss independently. Trace-disabled cost is fixed
 storage and atomic policy checks at accepted/drawn edges, with no maps, clocks, queries, idle polls or trace events.
 A Qt swap measures a presentation boundary; audio input-to-visible latency still needs input-side timestamps and
 physical display evidence where the claim requires it.
 Mailbox replacement can restart logical revisions inside one runtime. Conflicting repeated publication keys
 therefore refuse observed repeat counts as well as freshness joins; binary events cannot reconstruct the absent
 engine/activation identity. The general trace decoder names 86/87 without treating them as Python draw events.
+
+The existing trace sink now publishes `<trace>.health.json` only from its first close after a normal writer drain,
+flush and close, zero pending/dropped/error records, and a quiescent producer fence. A timed-out first close can
+never certify the run later. Unsupported interpreters or GIL-disabled CPython refuse clean certification. Trace
+producers remain nonblocking; explicit tracing adds an active-attempt token and set operations per attempted record.
+The join uses the supplied close budget; filesystem receipt publication is synchronous and is not a hard wall-time
+guarantee. No work is added when tracing is disabled.
+
+The binary record layout stays v1. Each segment begins with writer-only metadata event 88 carrying a run nonce and
+segment ordinal, so byte-identical data from another run cannot reuse an old receipt. Old receipts are invalidated
+before startup truncation or rotation. Incremental writer hashes avoid rereading retained files during close.
+Both trace report CLIs validate ordered names, headers, nonce/ordinal, exact bytes/SHA/counts and complete record
+tails against the same buffers they analyze. Metadata is removed before timing/cadence metrics. Missing receipts
+leave sink health `unknown`; a present inconsistent receipt is refused loudly. Retention pruning reports `pruned`,
+never whole-run clean health. Receipt integrity establishes sink/retained-chain health only; source event emission,
+resolved logical joins, production Qt swaps and physical response remain separate gates. Native freshness acceptance
+therefore stays unavailable even with `trace_sink_health=clean`.
+
+The audited CPU/binary gate passes 82 checks, including whole-pair loss, missing/extra/mutated/truncated segments,
+nonce mismatch, startup interruption, pruning, writer failure after dequeue, stalled producers, timeout then late
+completion, atomic sidecar failure and reserved-marker refusal. Run it with:
+`python -m pytest -q tests/test_frame_trace_health.py tests/test_frame_trace.py tests/test_frame_trace_cadence_identity.py tests/test_frame_trace_cadence_native.py tests/test_frame_trace_cadence_long_gaps.py tests/test_frame_trace_gc.py tests/test_first_use_frame_trace_contract.py`.
 
 ---
 
@@ -526,11 +548,12 @@ A mode-local optimisation never triggers all seven Tier 2 modes "just because th
 Global sweeps may be longer, but are one milestone operation, not repeated after every agent/build. Once GPU-side P
 hashing exists, use it to reduce those milestone costs without reducing frame coverage.
 
-### 14.4 Extruded Bubble tool overhead is a blocker, not accepted proof cost
+### 14.4 Extruded Bubble tool overhead: measured reduction and stopping point
 
 Extruded Bubble's measured 6.5–8.5 minutes for a 60 s **L-only** replay is harness overhead; production itself advances
-its logic at real time. Fix/measure that overhead before capturing the new permanent Tier 1 set. Do not design the
-baseline around a pathological tool and then use the resulting 45–55 minute estimate as normal.
+its logic at real time. The measured correction below is complete for the current scope. Operator, 30 Nov:
+accept the 166.16 -> 114.25 s reduction and stop chasing further EB cuts; prioritize reliable all-mode packaging,
+documented tooling, capture-health receipts and savings in other proof paths.
 
 The ABI 54 diagnostic API prepares the immutable runtime schema/program/reflection once in an owned CPU-only
 capsule and calls the canonical packer for every changing input. Layer L keeps one resident entry per instance under
@@ -542,8 +565,8 @@ one-shot 37.79 s, prepared 17.70 s (53% less harness wall time). Bubble and EB r
 Evidence: `native_core/fast_proof/20261130_prepared_packer/{oneshot54,after}.json`. Measure the corrected full-canonical
 cost before permanent capture; this bounded CPU result establishes neither product timing nor pixel fidelity.
 The subsequent ABI 55 full-canonical `human_heavy1` L run completes all 5,455 inputs in 166.16 s, zero route/core
-refusals (`20261130_prepared_packer/full_canonical55/cost.json`). This remains above section 16's <=1 min L target;
-continue removing proof-only overhead before permanent Tier 1 capture. Do not accept a larger permanent budget.
+refusals (`20261130_prepared_packer/full_canonical55/cost.json`). The subsequent measured correction and operator
+stopping decision below supersede the earlier <=1 min EB target.
 The next bounded correction serializes the current generic input's settings/card once for both the native packer and L
 digest, without retaining mutable values across inputs. Preserve the generic reference decoder's schema-header
 check, then unpack only the record fields used by pass draw predicates through the existing layout owner. The
@@ -554,8 +577,9 @@ The final header-preserving candidate matches all columns of the same 546 EB inp
 the separate P comparison, so not an isolated full-cost result). Focused predicate/layout/serialization tests include
 same-size corrupt schema/declared-length header refusals. Evidence:
 `20261130_prepared_packer/serialized_predicates_checked55.json`. The isolated full-canonical run completes all 5,455
-inputs in 114.25 s (`full_serialized55/cost.json`), down from 166.16 s. It still misses the <=1 min target; use the
-profile to remove further proof-only overhead without changing simulation or tick ownership.
+inputs in 114.25 s (`full_serialized55/cost.json`), down from 166.16 s. All L columns match the prior full run.
+This is the accepted current EB proof cost, superseding the <=1 min target for this mode; retain the profile for a
+future concrete need rather than holding all-mode packaging for another EB optimisation round.
 
 Pixel replay also needs deterministic diagnostic preparation. ABI 55 adds a default-off, per-mode warm-all policy:
 queued pipelines finish in the input's existing record, which can then draw, without another material frame or target
@@ -601,7 +625,7 @@ actual timings and future estimates use measured values.
 
 | Work | Normal target | Notes |
 | --- | ---: | --- |
-| Scoped L on one relevant 60 s take | <= ~1 min | Challenge windows can be cheaper even with logic pre-roll. |
+| Scoped L on one relevant 60 s take | <= ~1 min target; EB accepted at 114.25 s | Challenge windows can be cheaper even with logic pre-roll; EB stopping decision in 14.4. |
 | Scoped L challenge/window | seconds to ~1 min | Warm logic from input 0, compare only window. |
 | Short P challenge/branch sentinel | ~1–2 min target | 4K render can pre-roll; readback only the fixed window. |
 | Full canonical 60 s P with current CPU readback | ~3–5 min expected | End-of-pass, not inner loop. |
@@ -767,8 +791,8 @@ new expensive captures.
 - [x] Add a stronger per-mode guard: >15 min requires `--milestone-reason` as well as `--full`.
 - [ ] Enforce the >30 min aggregate milestone limit if a multi-mode command is introduced (current CLI is one mode).
 - [x] Stop the set at first failing accepted run; never replace part of a selected L capture after later failure.
-- [ ] Fix Extruded Bubble L harness overhead before its permanent capture; a 60 s L run should not consume many
-  minutes merely because of proof-tool architecture.
+- [x] Reduce and measure Extruded Bubble L harness overhead. The operator accepts 114.25 s for the complete
+  5,455-input run; further EB cost cuts do not block all-mode packaging (14.4).
 
 ### F. Response/failure diagnostics
 
