@@ -6,8 +6,8 @@ why does Extruded Bubble expanded at 4K hold the GPU at 69-88 % on Vulkan (the n
 
 Evidence: `.artifacts/evidence/performance/native_audit/` in the audit's worktree (agent-ae00d0a4591115061; the lead
 copies it to the main checkout). The full triage table, the per-unit medians, and the pass-by-pass parity table are in
-`20261130_summary/triage_and_parity.md`. Scratch tools: `.artifacts/handover/scratch/{make_deliveries,
-native_paced,python_gl_cost}.py`.
+`20261130_summary/triage_and_parity.md`. The audit's tools are in `20261130_tools/`: `make_deliveries.py`, `native_paced.py`, and
+`python_gl_cost.py`.
 
 ## Answer in one paragraph
 
@@ -172,7 +172,7 @@ GPU % at 4K below is per 90 Hz frame: 1 ms is 9 points.
 - **Proof.**
   - `native_stream_player --against` gives identical hashes on both APIs. Nothing reads the dropped resolves, so it is
     exact.
-  - `scratch/native_paced.py` A/B gives the ms.
+  - A `20261130_tools/native_paced.py` A/B gives the ms.
 - **Relations.**
   - 8.3 Neon Lake has seven passes into one 4x target with three colour outputs. If its runs split around captures or
     steps, the same rule applies there.
