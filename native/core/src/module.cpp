@@ -780,6 +780,9 @@ PyObject *composite_live(PyObject *, PyObject *)
     // by their clearing draw (Vulkan, a cube or transparency target; the control scene_clear_draw).
     o.insert(QStringLiteral("mode_scene_pass_clears"), double(textures.scenePassClears));
     o.insert(QStringLiteral("mode_scene_draw_clears"), double(textures.sceneDrawClears));
+    // ABI 54 (audit 3a): the scene runs that ended without QRhi's average resolves (a later run on the target resolved
+    // what both drew; 0 under the control scene_resolve_every_run).
+    o.insert(QStringLiteral("mode_scene_resolveless_runs"), double(textures.sceneResolvelessRuns));
     // N5.7b: the backdrop items, their pyramids and the pyramids' QRhi objects, and the builds recorded.
     const srpss_core::BackdropCounts backdrops = srpss_core::backdropCounts();
     o.insert(QStringLiteral("backdrop_items"), backdrops.items);
@@ -2394,6 +2397,8 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setSurfaceClearDraw(value);
     else if (control == "scene_clear_draw")
         srpss_core::setSceneClearDraw(value);
+    else if (control == "scene_resolve_every_run") // ABI 54 (audit 3a): every scene run resolves, as before
+        srpss_core::setSceneResolveEveryRun(value);
     else if (control == "time_scene_passes")      // N5.2h: a record's units timed one by one (gpu_timer.h)
         srpss_core::setTimeScenePasses(value);
     else if (control == "time_scene_run_parts")   // N5.2h: a scene run's opening, passes and resolves apart (OpenGL)

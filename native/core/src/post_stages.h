@@ -163,6 +163,10 @@ bool surfaceClearDraw();
 // OpenGL too, not by its pass's own clear (scene_targets.h clearingTarget; read per record).
 void setSceneClearDraw(bool draw);
 bool sceneClearDraw();
+// ABI 54's negative control (audit 3a): every run on a multisampled scene target ends with QRhi's average resolves
+// again (as before ABI 54), none waiting for the target's later run (scene_targets.h resolvelessTarget; read per record).
+void setSceneResolveEveryRun(bool every);
+bool sceneResolveEveryRun();
 void setSkipStageRelease(bool skip);            // the stages' objects left behind at a release (counted)
 bool skipStageRelease();
 void setSkipReadChain(bool skip);               // the defocus run's chainShaderReads skipped (read per record)

@@ -351,4 +351,14 @@
 // ordinal, its units and the records it spent warming, and the lifetime creates and their total (ns). state_json
 // carries "drawn_bind" and "warm". Backward compatible for every program; a caller of composite_content_status reads a
 // longer tuple.
-#define SRPSS_NATIVE_CORE_ABI 53
+// 54 (Docs/Future_Work/Native_Core_Vulkan_Audit.md finding 3a, the redundant multisample resolves): a run of passes on
+// a multisampled scene target ends without QRhi's average resolves when a later run on the same target follows that
+// record (a pass drawing into it, or a defocus step onto it that records its run) and nothing between them reads the
+// target's averaged attachments (a sampler naming one, a capture of the target, a bloom from it; a compute entry is
+// taken as a reader): it begins on the target's resolveless render target (the same attachments and flags, no resolve
+// textures; a cube, a transparency target and a clearing or depth-clearing run excepted), and the later run's endPass
+// resolves what both drew. The last run of a record always resolves, so every read and every frame is unchanged (Extruded
+// Bubble's glass resolve run no longer resolves its colour and emission before the defocus run onto the scene).
+// stage_control takes scene_resolve_every_run (harness only: every run resolves, as before), and composite_live carries
+// mode_scene_resolveless_runs. Backward compatible: no program or call changes.
+#define SRPSS_NATIVE_CORE_ABI 54
