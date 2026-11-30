@@ -271,6 +271,36 @@ C's table.
    - The fix goes to the 8.2 Bubble successor (worktree `.claude/worktrees/agent-a5574405d4ba1c409`, WIP e2c928419
      at ABI 52). It merges main first: ABI 53 plus the deletion.
    - Also owed for Bubble: its P-layer frame 0 against the store.
+   - **The code read's result (30 Nov, displays off, read-only; checked by the lead): nothing in Bubble's Vulkan
+     path at rest adds anywhere near 3.4 ms.**
+     - The Vulkan-only work is small. Rule B's clear draws are ~0.05 ms (ambient target `mode_content.cpp:8362-8369`,
+       surface `:8289-8296`). Rule C's primes are at `surfaces.cpp:300` and `mode_content.cpp:8324` (barriers at
+       `targets.cpp:142` and `:251`). The same takes' unit data put the ambient unit at 0.041 ms.
+     - Ruled out: compute, second-queue jobs (Bubble has no item textures), MSAA (the ambient target is
+       single-sampled), readbacks and query or fence waits at rest (`gpu_timer.cpp:481` is the harness's control
+       only), queue-ownership transfers, and per-frame re-creation.
+     - **Both APIs spend ~99.7 % of the frame's elapsed time inside Bubble's one surface draw:** ~10 ms on each, the
+       same size. The gap between elapsed and busy is inside that draw, on both APIs, so it is not Vulkan-only.
+     - **Candidate 1, the likeliest.** `widgets/spotify_visualizer/shaders/bubble.frag` loops per fragment over up to
+       192 bubbles (`:348`, `:441`, `:495`). It indexes ~15.6 KB of std140 uniform data at runtime: `u_bubbles_pos[192]`,
+       `u_bubbles_extra[192]` and `u_bubbles_trail[576]` (`:54-60`). On Vulkan that block is in the shared
+       host-visible block buffer (`mesh_buffers.cpp:780`), bound at a moving offset (`mode_content.cpp:6261`). On
+       OpenGL it is plain uniforms in the driver's storage. Dynamically indexed uniform reads of that size can cost
+       differently per API and driver. No other mode reads this much per fragment.
+     - **Candidate 2.** The busy counter may count the two APIs differently. Elapsed is the same on both, while
+       elapsed minus busy is 3.9 ms on Vulkan against 7.5 ms on OpenGL.
+     - **Confirm when the displays are back:**
+       - (a) A Vulkan/OpenGL pair of 20 s takes with Bubble's trail and ghost off, which skips the 576-entry loop. If
+         the busy gap falls well below 3.4 ms, it is candidate 1.
+       - (b) During one take per API, sample `nvidia-smi --query-gpu=utilization.gpu,clocks.gr --format=csv -lms 200`
+         (a read-only query). If both APIs read ~85-90 % utilisation (9.8 of 11.1 ms), the draw really runs ~10 ms at
+         the chosen clock on both, and the 2.4x is the counter. That would also be the operator's Task Manager 90 %.
+       - `--gpu-pass-timing` cannot split the surface unit on Vulkan, because the run-parts split is OpenGL-only
+         (`mode_content.cpp:8156`).
+     - **The lever, either way:** a per-fragment loop over 192 bubbles across a 4K card is Bubble's real cost on both
+       APIs. Culling bubbles per tile or per bounding region before the fragment loop, or moving the block to a
+       storage buffer, would be lossless and long-term. It is the 8.2 Bubble successor's first candidate, after (a)
+       and (b). It needs the operator's approval of any visual change: parity with stills.
 3. **The visible pair: owed, and relevant.**
    - Why: the operator reads Task Manager on a visible window, and C item 8 shows the hidden runs do not reliably show
      DWM's share.
