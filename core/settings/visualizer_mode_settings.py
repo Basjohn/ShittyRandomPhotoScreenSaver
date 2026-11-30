@@ -1216,6 +1216,11 @@ def _oscilloscope() -> ModeSettings:
             Slider("osc_detail", "Detail:", 0.0, 1.0,
                    "How much of the music's fine detail the trace draws: smooth flowing waves at 0, every "
                    "cymbal and breath at 1.", bucket="display", logical=True),
+            Slider("osc_calm", "Trace Calm:", 0.0, 1.0,
+                   "Carries the trace's shape from frame to frame, as a scope's averaging does, so busy music "
+                   "reads as a moving wave instead of static. Loudness and hits still arrive at once. Zero draws "
+                   "each capture as it comes.",
+                   bucket="display", logical=True, when=("osc_display", ("Trace", "Ring"))),
             Slider("osc_gain", "Gain:", 0.25, 4.0,
                    "How tall the waveform is drawn. High gain squeezes loud passages softly at the edges.",
                    bucket="display", logical=True),

@@ -620,6 +620,7 @@ def _capture_oscilloscope(
         delay_ms=float(widget._osc_delay),
         afterglow=float(widget._osc_afterglow),
         detail=float(widget._osc_detail),
+        calm=float(widget._osc_calm),
         onsets=engine_value("get_onset_events", (), runtime.onset_serial),
         loudness=float(loudness),
         presence=float(presence),

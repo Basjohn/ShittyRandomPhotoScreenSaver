@@ -1538,6 +1538,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'osc_beam_color': [120, 255, 170, 255],
                                     'osc_beam_glow_color': [40, 255, 120, 255],
                                     'osc_beam_width': 1.6,
+                                    'osc_calm': 0.5,
                                     'osc_delay': 1.2,
                                     'osc_detail': 0.35,
                                     'osc_display': 'Trace',

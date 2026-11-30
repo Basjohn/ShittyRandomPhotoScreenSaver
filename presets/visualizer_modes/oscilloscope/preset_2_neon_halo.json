@@ -22,6 +22,7 @@
           255
         ],
         "osc_beam_width": 2.0,
+        "osc_calm": 0.5,
         "osc_delay": 1.2,
         "osc_detail": 0.3,
         "osc_display": "Ring",

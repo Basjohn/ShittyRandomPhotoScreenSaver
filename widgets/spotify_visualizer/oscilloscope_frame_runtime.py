@@ -1,7 +1,7 @@
 """Authored Oscilloscope state advanced by the sole logical clock.
 
 Each capture turns the newest audio into the live trace (``rendering/gl_programs/oscilloscope_program.py``:
-trigger, envelope, display), keeps the afterglow traces that fade on the logical clock, takes the new
+trigger, envelope, Trace Calm, display), keeps the afterglow traces that fade on the logical clock, takes the new
 musical onsets once each into the beam's flare, and eases the beam's drive and the music's tone. The
 frame carries everything the renderer needs as plain data (the traces' points as packed float32
 bytes), so the renderer keeps no history and no clock. Nothing here touches Qt or GL.
@@ -26,15 +26,17 @@ from rendering.gl_programs.oscilloscope_program import (
     SAMPLE_RATE,
     TONE_EASE,
     beam_drive_target,
+    calm_trace,
     condition,
     flare_strength,
     flat_points,
     ghost_alpha,
     ghost_lifetime,
     phase_points,
+    shape_points,
     smoothing_samples,
     spectral_tone,
-    trace_points,
+    trace_shape,
     trace_template,
     trigger_start,
 )
@@ -83,6 +85,8 @@ class OscilloscopeFrameRuntime(RetirableFrameRuntime):
         self._live_display = ""
         self._live_ts = 0.0
         self._template: np.ndarray | None = None
+        self._calm_y: np.ndarray | None = None       # Trace Calm: the y drawn last, carried to the next trace
+        self._calm_ts = 0.0
         self._source_key: object = None
         self._trace_inputs: tuple | None = None
         self._live_ready = False
@@ -108,7 +112,12 @@ class OscilloscopeFrameRuntime(RetirableFrameRuntime):
         samples = tuple(float(v) for v in waveform[:max(0, int(count))])
         return samples, np.asarray(samples, dtype=np.float32)
 
-    def _trace(self, display: str, signal: np.ndarray, span_ms: float, delay_ms: float, rate: int) -> bytes:
+    def _trace(self, display: str, signal: np.ndarray, span_ms: float, delay_ms: float, rate: int,
+               calm: float, timestamp: float, carry: bool) -> bytes:
+        """The live trace's points. ``carry``: the last drawn shape may be carried into this one (same
+        display and span); otherwise Trace Calm starts afresh."""
+        shown, since = (self._calm_y, timestamp - self._calm_ts) if carry else (None, 0.0)
+        self._calm_y = None
         if signal.size < 4 or not np.any(signal):
             self._template = None
             return flat_points(display).tobytes()
@@ -118,7 +127,10 @@ class OscilloscopeFrameRuntime(RetirableFrameRuntime):
             return phase_points(signal, window, int(round(delay_ms * rate / 1000.0))).tobytes()
         start = trigger_start(signal, window, self._template)
         self._template = trace_template(signal, start, window)
-        return trace_points(display, signal, start, window).tobytes()
+        x, y = trace_shape(signal, start, window)
+        y = calm_trace(shown, y, min(since, 0.1), calm)
+        self._calm_y, self._calm_ts = y, timestamp
+        return shape_points(display, x, y).tobytes()
 
     @retirement_fenced
     def resolve(
@@ -141,6 +153,7 @@ class OscilloscopeFrameRuntime(RetirableFrameRuntime):
         delay_ms: float,
         afterglow: float,
         detail: float = 1.0,
+        calm: float = 0.0,
         onsets: Sequence[object] = (),
         loudness: float = 0.0,
         presence: float = 0.0,
@@ -184,7 +197,9 @@ class OscilloscopeFrameRuntime(RetirableFrameRuntime):
                     or source_ready != self._live_ready):
                 gained = (condition(signal, gain, smoothing_samples(detail, rate)) if source_ready
                           else np.zeros(0, dtype=np.float32))
-                live = self._trace(display, gained, span_ms, delay_ms, rate)
+                carry = (self._trace_inputs is not None and self._trace_inputs[:2] == inputs[:2]
+                         and source_ready and self._live_ready)
+                live = self._trace(display, gained, span_ms, delay_ms, rate, calm, timestamp, carry)
                 if live != self._live:
                     if self._live and display == self._live_display and afterglow > 0.0 \
                             and timestamp - self._last_ghost_ts >= GHOST_INTERVAL:

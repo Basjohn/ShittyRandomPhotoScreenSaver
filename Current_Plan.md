@@ -192,6 +192,15 @@ runs. Order by reward:
   small bubbles only, gain .75, cap .5; big ones gained under 5 % for a tick): Preset 1, at 100 %: small flips down
   18-19 %, medians unchanged, p90 at most one tick later (samesea), none missed. Default 0 everywhere (the plain filter
   exactly); presets filled by the repair tool. Tests: `tests/test_display_radius_extra_calm.py`.
+- [x] 8.16 Oscilloscope trace steadiness (operator, 30 Nov: "essentially unwatchable because the noise moves so fast it
+  looks like static"). Cause: the trigger searched only the newest ~11 ms (512 samples) against 10 ms capture blocks, so
+  it never found the previous trace again and each frame drew an unrelated slice of the music. It now reaches back
+  1600 samples (~33 ms; 64 candidates, newest bias .05), and the new Trace Calm (`osc_calm`, Trace and Ring, default and
+  presets .5) carries the drawn shape over (`calm_trace`: up to 80 ms at 1, rescaled to the new trace's loudness, the
+  blend opening when the new trace is over 1.3x louder). Live trace churn per new capture, samesea / human_heavy1,
+  30 s each: Trace 22 ms .82 / .97 -> .155 / .25, Ring 30 ms .58 / .75 -> .16 / .26, Trace 45 ms .44 / .73 ->
+  .155 / .26; drawn loudness unchanged (correlation 1.00). The trace's audio is now on average 13-20 ms older (p95
+  32 ms); drive and flares are untouched. Tests: `tests/test_oscilloscope_trace_calm.py`.
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is

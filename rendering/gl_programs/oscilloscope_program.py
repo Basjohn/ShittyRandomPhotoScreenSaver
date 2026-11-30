@@ -6,8 +6,11 @@ each logical frame turns it into one trace of ``TRACE_POINTS`` points in the con
 (-1..1 both ways, y up):
 
 - **Trace**: ``span`` of audio after a rising zero crossing of the smoothed signal (the trigger),
-  chosen among the recent crossings as the one whose shape best continues the previous trace, so a
-  steady tone stands still and music scrolls only as much as it changes. Longer spans than the trace
+  chosen among the crossings of the last ``TRIGGER_SEARCH`` samples as the one whose shape best
+  continues the previous trace, so a steady tone stands still and music scrolls only as much as it
+  changes. The search reaches back over more than one capture block: a narrower one (it was about
+  11 ms, against 10 ms blocks) never finds the previous trace again, and every frame then draws an
+  unrelated slice of the music, which reads as static (operator, 30 Nov 2026). Longer spans than the trace
   has points are drawn as each bin's low and high (in the order they happened), the envelope a scope
   shows of dense audio, never an aliased subsample.
 - **Ring**: the same trace wrapped clockwise around a circle from the top; its ends ease to the
@@ -25,6 +28,12 @@ it burns and glows) is the passage's share (``passage_ramp``) of how much the mo
 share), which thickens and brightens the beam and decays over ``FLARE_DECAY`` seconds. The tone
 (how bright the music sounds) is the centroid of the pre-AGC analysis spectrum, eased; the renderer
 may tint the beam by it.
+
+**Trace Calm** (``calm_trace``) carries the drawn shape over from frame to frame, a scope's
+averaging: the new trace is blended in over up to ``CALM_MAX_S`` while the shape is rescaled to the
+new trace's own loudness, so the size on the fixed scale stays the audio's own at once, and the blend
+opens fully when the new trace is clearly louder (a hit's shape arrives at once). Trace and Ring
+only; Phase draws the newest window, which no trigger aligns.
 
 **Afterglow** keeps earlier traces (one per ``GHOST_INTERVAL``, at most ``GHOST_CAPACITY``) that
 fade on the logical clock, so the phosphor's persistence is authored state, never render history.
@@ -49,7 +58,9 @@ TRACE_POINTS = 384               # points per trace (low/high pairs of 192 bins 
 GHOST_INTERVAL = 1.0 / 45.0      # seconds between kept afterglow traces
 GHOST_CAPACITY = 15              # afterglow traces held (plus the live one)
 MAX_TRACES = GHOST_CAPACITY + 1
-TRIGGER_CANDIDATES = 12          # recent rising crossings the trigger compares
+TRIGGER_CANDIDATES = 64          # recent rising crossings the trigger compares
+TRIGGER_SEARCH = 1600            # samples (about 33 ms at 48 kHz) the trigger may reach back
+TRIGGER_NEWEST_BIAS = 0.05       # the trigger's slight preference for newer crossings
 TEMPLATE_POINTS = 48             # samples of a trace the trigger compares with the previous one
 SMOOTH_SAMPLES = 8               # the trigger's smoothing (samples): crossings of the low end
 MAX_SMOOTHING = 32               # the drawn audio's widest moving average (samples at 48 kHz)
@@ -67,6 +78,9 @@ FLARE_MAX_AGE = 0.5              # an onset taken later than this after it happe
 FLARE_QUIET_SHARE = 0.45
 FLARE_MAX = 1.6
 TONE_EASE = 0.35                 # seconds: the tone's easing
+CALM_MAX_S = 0.08                # Trace Calm's blend time constant at 1
+CALM_OPEN_RATIO = 1.3            # a new trace this much louder (RMS) than the drawn one opens the blend
+CALM_MAX_RESCALE = 3.0           # the most the carried shape is scaled up to the new loudness
 AFTERGLOW_MIN_S = 0.035          # the persistence time constant at Afterglow 0+ and its range
 AFTERGLOW_RANGE_S = 0.3
 
@@ -112,7 +126,7 @@ def trigger_start(signal: np.ndarray, window: int, previous: np.ndarray | None) 
     newest = max(0, count - window)
     if count <= window + 2:
         return newest
-    search = min(newest - 1, max(window // 2, 512))
+    search = min(newest - 1, max(window // 2, TRIGGER_SEARCH))
     low = newest - search
     smooth = _smoothed(signal[low - 1:newest + 1])
     rising = np.nonzero((smooth[:-1] < 0.0) & (smooth[1:] >= 0.0))[0] + low
@@ -124,7 +138,7 @@ def trigger_start(signal: np.ndarray, window: int, previous: np.ndarray | None) 
         return int(candidates[-1])
     shapes = signal[candidates[:, None] + _template_positions(window)[None, :]]
     error = np.abs(shapes - previous[None, :]).mean(axis=1)
-    error += 0.02 * (candidates[-1] - candidates) / max(1, window)
+    error += TRIGGER_NEWEST_BIAS * (candidates[-1] - candidates) / max(1, window)
     return int(candidates[int(np.argmin(error))])
 
 
@@ -160,10 +174,34 @@ def _bin_means(segment: np.ndarray) -> np.ndarray:
     return (sums / (edges[1:] - edges[:-1])).astype(np.float32)
 
 
-def trace_points(display: str, signal: np.ndarray, start: int, window: int) -> np.ndarray:
-    """The Trace or Ring display's points (``TRACE_POINTS`` x 2, float32) for ``window`` samples
-    of ``signal`` from ``start``."""
-    x, y = _envelope(signal[start:start + window])
+def trace_shape(signal: np.ndarray, start: int, window: int) -> tuple[np.ndarray, np.ndarray]:
+    """(x 0..1, y) of the Trace or Ring display for ``window`` samples of ``signal`` from ``start``;
+    x depends only on ``window``."""
+    return _envelope(signal[start:start + window])
+
+
+def calm_trace(shown: np.ndarray | None, y: np.ndarray, dt: float, calm: float) -> np.ndarray:
+    """Trace Calm: the y to draw, carrying ``shown`` (last frame's drawn y, None to start afresh)
+    toward the new trace ``y`` over ``dt`` seconds at Calm 0..1. Calm 0 draws ``y`` itself."""
+    calm = max(0.0, min(1.0, float(calm)))
+    if calm <= 0.0 or shown is None or shown.shape != y.shape or dt <= 0.0:
+        return y
+    blend = 1.0 - math.exp(-dt / (calm * CALM_MAX_S))
+    loud = float(np.sqrt(np.mean(y * y)))
+    drawn = float(np.sqrt(np.mean(shown * shown)))
+    if drawn <= 1e-6:
+        return y
+    if loud > CALM_OPEN_RATIO * drawn:
+        blend = min(1.0, blend + loud / drawn - CALM_OPEN_RATIO)
+    mixed = shown + (y - shown) * np.float32(blend)
+    level = float(np.sqrt(np.mean(mixed * mixed)))
+    if level > 1e-6:
+        mixed = mixed * np.float32(min(CALM_MAX_RESCALE, loud / level))
+    return np.clip(mixed, -1.0, 1.0).astype(np.float32)
+
+
+def shape_points(display: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """The Trace or Ring display's points (``TRACE_POINTS`` x 2, float32) for a ``trace_shape``."""
     if display == "Ring":
         t = np.minimum(x, 1.0 - x) / RING_SEAM
         ease = np.where(t < 1.0, t * t * (3.0 - 2.0 * t), 1.0).astype(np.float32)
@@ -171,6 +209,13 @@ def trace_points(display: str, signal: np.ndarray, start: int, window: int) -> n
         angle = 0.5 * math.pi - x * (2.0 * math.pi)
         return np.stack((radius * np.cos(angle), radius * np.sin(angle)), axis=1).astype(np.float32)
     return np.stack((x * 2.0 - 1.0, y), axis=1).astype(np.float32)
+
+
+def trace_points(display: str, signal: np.ndarray, start: int, window: int) -> np.ndarray:
+    """The Trace or Ring display's points (``TRACE_POINTS`` x 2, float32) for ``window`` samples
+    of ``signal`` from ``start``."""
+    x, y = trace_shape(signal, start, window)
+    return shape_points(display, x, y)
 
 
 def phase_points(signal: np.ndarray, window: int, delay: int) -> np.ndarray:

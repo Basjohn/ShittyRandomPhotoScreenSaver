@@ -184,13 +184,13 @@ def test_phase_widens_low_tones_without_exceeding_the_stretch_cap(frequency, del
 
 def test_runtime_span_uses_the_callback_sample_rate(monkeypatch):
     windows = []
-    original = runtime_module.trace_points
+    original = runtime_module.trace_shape
 
-    def record_window(display, signal, start, window):
+    def record_window(signal, start, window):
         windows.append(window)
-        return original(display, signal, start, window)
+        return original(signal, start, window)
 
-    monkeypatch.setattr(runtime_module, "trace_points", record_window)
+    monkeypatch.setattr(runtime_module, "trace_shape", record_window)
     for rate in (44100, 48000):
         samples = _sine(round(0.085 * rate), 220, rate=rate)
         points = _points(_resolve(OscilloscopeFrameRuntime(), samples, sample_rate=rate, span_ms=20.0))
