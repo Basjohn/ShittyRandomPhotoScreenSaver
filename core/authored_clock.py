@@ -35,8 +35,24 @@ class pinned_authored_clock:
         global authored_clock_source
         self._saved = authored_clock_source
         authored_clock_source = self._source
+        _active_pins.append(self)
         return self._source
 
     def __exit__(self, *exc: object) -> None:
+        # Pins may close out of order (two sessions, A opened first and closed first). The newest pin owns the clock;
+        # an older pin closing hands what it saved to the pin opened just after it, so the last close always restores
+        # the clock that was there before the first pin, never a closed session's frozen source.
         global authored_clock_source
-        authored_clock_source = self._saved if self._saved is not None else time.perf_counter
+        saved = self._saved if self._saved is not None else time.perf_counter
+        try:
+            index = _active_pins.index(self)
+        except ValueError:
+            return                                 # already closed
+        del _active_pins[index]
+        if index < len(_active_pins):
+            _active_pins[index]._saved = saved     # a newer pin is still open: it keeps the clock
+        else:
+            authored_clock_source = saved
+
+
+_active_pins: "list[pinned_authored_clock]" = []

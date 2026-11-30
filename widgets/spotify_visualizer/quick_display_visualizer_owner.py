@@ -1894,6 +1894,20 @@ class QuickDisplayVisualizerOwner:
         if self._sync is not None and not self._retired:
             self._sync.set_authored_view_publication_callback(callback)
 
+    def _reveal_waits_for_renderer(self, target: str) -> bool:
+        """Whether ``target``'s reveal waits for its prepared renderer (``_target_renderer_preparing``): a
+        ``prepared_reveal`` mode, or one the native route draws (audit M1): the core's records after a build make its
+        pipelines and draw nothing, so its fade starts on the core's first drawn frame, never on an empty card (Bubble
+        and Devcurve popped in unfaded after a fade over nothing). The same bounded wait; no other preparation."""
+        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+        if get_visualizer_mode_descriptor(target).prepared_reveal:
+            return True
+        runtime = getattr(self, "_presentation_runtime", None)
+        item = getattr(getattr(runtime, "scene_controller", None), "visualizer_item", None)
+        reveals = getattr(item, "renderer_reveals_on_drawn_frame", None)
+        return bool(reveals(target)) if callable(reveals) else False
+
     def _target_renderer_preparing(self, now: float) -> bool:
         """True while a ``prepared_reveal`` target's renderer is still preparing (bounded)."""
         activation = self._preparing_activation
@@ -2201,10 +2215,8 @@ class QuickDisplayVisualizerOwner:
             )
             self._mode_transition_phase = "failed"
             raise
-        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-
         self._preparing_activation = (
-            (target, activation_id) if get_visualizer_mode_descriptor(target).prepared_reveal else None
+            (target, activation_id) if self._reveal_waits_for_renderer(target) else None
         )
         self._preparing_progress = None
         self._waiting_target_since = now
@@ -2545,7 +2557,6 @@ class QuickDisplayVisualizerOwner:
         """GUI thread, ``VIS_SET_MODE``'s reply: the target's committed identity (and the session's view records as
         its commit left them). The main side's presentation of the target, bound for that identity; the target stays
         hidden until its first presentable frame (``waiting_target``)."""
-        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         from widgets.spotify_visualizer.engine_worker_link import configure_presentation_side
 
         if commit is not self._worker_commit or commit["link"] is not self._worker or self._retired:
@@ -2583,7 +2594,7 @@ class QuickDisplayVisualizerOwner:
         self._render_identity = self._runtime.bind_visualizer_render_source(
             controller, engine_generation=generation, activation_id=activation_id)
         self._preparing_activation = (
-            (target, activation_id) if get_visualizer_mode_descriptor(target).prepared_reveal else None
+            (target, activation_id) if self._reveal_waits_for_renderer(target) else None
         )
         self._preparing_progress = None
         self._waiting_target_since = now

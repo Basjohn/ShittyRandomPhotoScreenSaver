@@ -327,6 +327,10 @@ def summarise_process_samples(samples: list[dict], window_ns: tuple[int, int] | 
     gpu = median("gpu_pct")
     return {"samples": len(chosen), "cpu_core_pct": median("cpu_core_pct"), "gpu_pct": gpu,
             "gpu_ms_per_frame": round(gpu / 100.0 * 1000.0 / fps, 3) if gpu is not None and fps else None,
+            # The 3D engine alone: the saver tree's, the compositor's and every process's (Task Manager's 3D graph),
+            # with the GPU clock each sample ran at (a low clock inflates a %).
+            "tree_3d_pct": median("tree_3d_pct"), "dwm_3d_pct": median("dwm_3d_pct"),
+            "all_3d_pct": median("all_3d_pct"), "gpu_clock_mhz": median("gpu_clock_mhz"),
             "rss_mb": median("rss_mb"), "private_mb": median("private_mb"),
             "rss_mb_max": max(column("rss_mb"), default=None), "private_mb_max": max(column("private_mb"), default=None)}
 
@@ -529,6 +533,20 @@ class _ProcessGpu:
         prefixes = tuple(f"pid_{pid}_" for pid in pids)
         return round(sum(value for name, value in readings if name.startswith(prefixes)), 2)
 
+    def split(self, pids: set[int], dwm_pids: set[int]) -> dict:
+        """One reading split by owner: the tree's every engine (``gpu_pct``, as ``sample``), and the 3D engine alone
+        for the tree, for ``dwm.exe`` and summed over every process (what Task Manager's 3D graph shows)."""
+        readings = self._readings()
+        if readings is None:
+            return {"gpu_pct": None}
+        tree = tuple(f"pid_{pid}_" for pid in pids)
+        dwm = tuple(f"pid_{pid}_" for pid in dwm_pids) or ("\0",)
+        three_d = [(name, value) for name, value in readings if name.endswith("engtype_3D")]
+        return {"gpu_pct": round(sum(v for n, v in readings if n.startswith(tree)), 2),
+                "tree_3d_pct": round(sum(v for n, v in three_d if n.startswith(tree)), 2),
+                "dwm_3d_pct": round(sum(v for n, v in three_d if n.startswith(dwm)), 2),
+                "all_3d_pct": round(sum(v for _n, v in three_d), 2)}
+
     def by_pid(self) -> dict[int, float] | None:
         """GPU engine utilisation summed per process id (every process on the machine), None when unavailable."""
         readings = self._readings()
@@ -540,6 +558,16 @@ class _ProcessGpu:
             if match:
                 totals[int(match.group(1))] = totals.get(int(match.group(1)), 0.0) + value
         return {pid: round(value, 2) for pid, value in totals.items()}
+
+
+def _dwm_pids() -> set[int]:
+    """The desktop compositor's process ids (``dwm.exe``; one per session)."""
+    import psutil
+    found = set()
+    for process in psutil.process_iter(["name"]):
+        if (process.info.get("name") or "").lower() == "dwm.exe":
+            found.add(process.pid)
+    return found
 
 
 def _tree_cpu_seconds(pids: set[int]) -> float:
@@ -712,7 +740,8 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
             app_args: tuple[str, ...] = (), mode_switch: list[float] | None = None, display: int | None = None,
             settings: tuple[tuple[str, object], ...] = (), no_updates: bool = False,
             transition_session: list[str] | None = None, no_perf_hud_text: bool = False,
-            orbit_reset: list[float] | None = None, stills: list[float] | None = None) -> None:
+            orbit_reset: list[float] | None = None, stills: list[float] | None = None,
+            gpu_units: float | None = None) -> None:
     import contextlib
 
     began = time.monotonic()
@@ -731,6 +760,10 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
                 *(["--noupdates"] if no_updates else []), *(["--only-display", str(display)] if display is not None
                                                            else []), *app_args, "/s"]
     phases.production_startup()
+    if gpu_units is not None:
+        from tools import live_check_gpu_units
+
+        live_check_gpu_units.install(out, gpu_units)
     if settings:
         # Written through the real SettingsManager of the copied profile and read back, as ``tools/d1_run.py`` does.
         from tools.d1_run import apply_settings
@@ -1078,6 +1111,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "reveal / completed mode switch; growth fails the run (resource_summary.json)")
     parser.add_argument("--settle", type=float, default=live_check_resources.DEFAULT_SETTLE_S,
                         help="seconds after a lifecycle edge before its resource reading (default %(default)s)")
+    parser.add_argument("--gpu-units", type=float, default=None, metavar="AT",
+                        help="the native core's GPU timer in the saver (adds --app-arg=--gpu-pass-timing), every "
+                             "sample kept with its pass, and AT s after start its per-unit form "
+                             "(tools/live_check_gpu_units.py: gpu_samples.jsonl, gpu_units_summary.json)")
     parser.add_argument("--runner", action="store_true", help=argparse.SUPPRESS)
     return parser
 
@@ -1091,6 +1128,30 @@ def parse_setting(text: str) -> tuple[str, object]:
         return key.strip(), json.loads(raw)
     except json.JSONDecodeError:
         raise argparse.ArgumentTypeError(f"{key}: the value must be JSON (e.g. 5, true, \"text\"), got {raw!r}") from None
+
+
+VISUALIZER_SECTION = "widgets.spotify_visualizer."
+
+
+def split_mode_settings(mode: str, settings, overrides: dict) -> tuple[list[tuple[str, object]], dict]:
+    """Route ``--setting`` keys that are a Visualizer mode's spec'd settings into the Custom-slot overrides.
+
+    A key written beside a curated preset slot is replaced by the slot's values when the mode activates (the same
+    reason ``--set`` goes through the Custom authority), so the log said "applied" while the preset drew. Both the
+    bare spec key and its ``widgets.spotify_visualizer.`` form reach the real owner this way; everything else stays
+    a plain persisted setting.
+    """
+    from core.settings.visualizer_mode_settings import spec_control
+
+    rest: list[tuple[str, object]] = []
+    merged = dict(overrides)
+    for key, value in settings:
+        bare = key[len(VISUALIZER_SECTION):] if key.startswith(VISUALIZER_SECTION) else key
+        if mode != "none" and "." not in bare and spec_control(bare) is not None:
+            merged[bare] = value
+        else:
+            rest.append((key, value))
+    return rest, merged
 
 
 def parse_app_arg(text: str) -> str:
@@ -1126,6 +1187,7 @@ def runner_command(args, out: Path, clip: Path | None) -> list[str]:
             + (["--transition-session", ",".join(args.transition_session)] if args.transition_session else [])
             + (["--orbit-reset", ",".join(f"{at:g}" for at in args.orbit_reset)] if args.orbit_reset else [])
             + (["--stills", ",".join(f"{at:g}" for at in args.stills)] if args.stills else [])
+            + (["--gpu-units", f"{args.gpu_units:g}"] if args.gpu_units is not None else [])
             + [f"--app-arg={token}" for token in args.app_arg])
 
 
@@ -1162,12 +1224,15 @@ def displays_off_reason() -> str | None:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     clip = None if args.clip == "none" else Path(args.clip).resolve()
+    if args.gpu_units is not None and "--gpu-pass-timing" not in args.app_arg:
+        args.app_arg.append("--gpu-pass-timing")
     if args.runner:
         _runner(args.out, args.seconds, args.visible, clip, args.clip_start, args.mode,
                 parse_display_off(args.display_off) if args.display_off else None, args.settings_roundtrip,
                 args.roundtrip_memory if (args.settings_roundtrip or args.mode_switch) else (), tuple(args.app_arg),
                 args.mode_switch, args.display, tuple(args.setting), args.no_updates, args.transition_session,
-                no_perf_hud_text=args.no_perf_hud_text, orbit_reset=args.orbit_reset, stills=args.stills)
+                no_perf_hud_text=args.no_perf_hud_text, orbit_reset=args.orbit_reset, stills=args.stills,
+                gpu_units=args.gpu_units)
         return 0
     out = artifact_paths.checked_output(args.out) if args.out is not None else default_out(args)
     if clip is not None and not clip.exists():
@@ -1189,7 +1254,10 @@ def _measure(args, out: Path, clip: Path | None) -> int:
     from tools.bench_stability import SystemSampler, summarise_environment
 
     overrides = {key: json.loads(value) for key, value in (item.split("=", 1) for item in args.set)}
+    args.setting, overrides = split_mode_settings(args.mode, args.setting, overrides)
     _prepare_profile(out, None if args.mode == "none" else args.mode, args.preset, overrides)
+    if overrides:
+        (out / "applied_overrides.json").write_text(json.dumps(overrides, indent=1), encoding="utf-8")
     load =None if args.load == "none" else _start_load(args.load, args.seconds + 60, out)
     command = runner_command(args, out, clip)
     if args.display_off:
@@ -1217,7 +1285,8 @@ def _measure(args, out: Path, clip: Path | None) -> int:
             if gpu is not None:
                 pids = _process_tree(runner.pid)
                 now_ns, cpu_now = time.perf_counter_ns(), _tree_cpu_seconds(pids)
-                row = {"perf_ns": now_ns, "gpu_pct": gpu.sample(pids), "cpu_others": conditions[-1]["cpu_others"]}
+                row = {"perf_ns": now_ns, **gpu.split(pids, _dwm_pids()), "cpu_others": conditions[-1]["cpu_others"],
+                       "gpu_clock_mhz": conditions[-1].get("gpu_clock_mhz")}
                 if args.process_samples:
                     memory = [r for r in (live_check_resources._process_row(p)
                                           for p in live_check_resources._tree(runner.pid)) if r]
@@ -1255,10 +1324,15 @@ def _measure(args, out: Path, clip: Path | None) -> int:
         return EXIT_DEADLINE
     switches = None
     if args.mode_switch:
-        state_path = out / "mode_switch.json"
+        from tools.live_check_view_orbit import trace_swaps
+
+        state_path, trace = out / "mode_switch.json", out / "logs" / "screensaver_frame_trace.bin"
+        # Step 6 (ABI 53): each switch's native warm-up reading (the runner's) beside its largest swap gap (the
+        # trace's), in mode_switch_summary.json and summary.json's mode_switch_native.
         switches = analyse_mode_switches(json.loads(state_path.read_text(encoding="utf-8"))
                                          if state_path.exists() else None,
-                                         times=args.mode_switch, returncode=runner.returncode)
+                                         times=args.mode_switch, returncode=runner.returncode,
+                                         swaps_by_screen=trace_swaps(trace) if trace.exists() else None)
         (out / "mode_switch_summary.json").write_text(json.dumps(switches, indent=1), encoding="utf-8")
         print_mode_switches(switches)
     resource_summary = None
@@ -1307,7 +1381,8 @@ def _measure(args, out: Path, clip: Path | None) -> int:
             return 3
     if runner.returncode != 0:
         raise RuntimeError(f'Live runner exited {runner.returncode}; see {out / "runner.txt"}')
-    result = _report(args, out, clip, overrides, summarise_environment(conditions), power_samples, tree, roundtrips)
+    result = _report(args, out, clip, overrides, summarise_environment(conditions), power_samples, tree, roundtrips,
+                     switches)
     if resource_summary is not None and (resource_summary["growth"] or resource_summary["exact_not_flat"]):
         print(f"FAILED: resource growth {resource_summary['growth']}, exact counts not flat "
               f"{resource_summary['exact_not_flat']}; see {out / 'resource_summary.json'}")
@@ -1316,7 +1391,7 @@ def _measure(args, out: Path, clip: Path | None) -> int:
 
 
 def _report(args, out: Path, clip: Path | None, overrides: dict, conditions: dict, power_samples: list,
-            tree, roundtrips) -> int:
+            tree, roundtrips, switches=None) -> int:
     trace = out / "logs" / "screensaver_frame_trace.bin"
     if not trace.exists():
         print(f"no frame trace; see {out / 'runner.txt'}")
@@ -1361,6 +1436,10 @@ def _report(args, out: Path, clip: Path | None, overrides: dict, conditions: dic
     summary["process_tree"] = tree
     if roundtrips is not None:
         summary["settings_roundtrip"] = {k: v for k, v in roundtrips.items() if k != "gc_policy_lines"}
+    if switches is not None:
+        summary["mode_switch_native"] = [{key: row.get(key) for key in ("index", "from", "to", "total_ms", "expanded",
+                                                                       "native_warm", "largest_swap_gap")}
+                                         for row in switches["switches"]]
     phases_path = out / "phases.json"
     # Waveform's receipts (the frames main published to the native route, the admitted configuration, the PCM), on
     # either API: the core draws every mode on both.
@@ -1390,7 +1469,7 @@ def _report(args, out: Path, clip: Path | None, overrides: dict, conditions: dic
     (out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     for key, value in summary.items():
         if key not in ("render_stages_ms", "process_tree", "actual_waveform_configuration", "display_power",
-                       "settings_roundtrip", "steady_window_ns", "transition_session"):
+                       "settings_roundtrip", "steady_window_ns", "transition_session", "mode_switch_native"):
             print(f"{key:28s} {value}")
     for key, limit, message in _FLAGS:
         if key == "main_wall_share" and summary.get("tick_process") == "main":

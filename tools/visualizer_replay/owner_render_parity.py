@@ -658,6 +658,10 @@ NATIVE_STAGE_CONTROL: str | None = None
 #: N29 round 2, M3: the product's unprimed path, its first frame waiting on the window's edge), a reported case, not a
 #: gate.
 NATIVE_UNPRIMED = False
+#: ``--api``: the graphics API the native frames are drawn on. "opengl": the owner's scene in a hidden GL texture
+#: (``NativeSceneMirror``); "vulkan": the native route in the module's own hidden host (``VulkanNativeSceneMirror``;
+#: ``native_only`` runs only, at the card's own placement).
+NATIVE_API = "opengl"
 
 
 class NativeRouteRefused(RuntimeError):
@@ -795,6 +799,298 @@ class NativeSceneMirror(SceneMirror):
                 self.window_host.close()
                 self.window_host = None
         super().close()
+
+
+#: The Vulkan mirror's backing scene (the content host lies in it, over black).
+_VULKAN_SCENE_QML = b"""import QtQuick
+Rectangle {
+    color: "#000000"
+}
+"""
+#: The process's module hidden host: {"host": (key, host)}, one at a time, kept across runs (``vulkan_process`` closes it).
+_VULKAN_HOSTS: dict = {}
+
+
+def _close_vulkan_host() -> None:
+    held = _VULKAN_HOSTS.pop("host", None)
+    if held is not None and not held[1].closed:
+        held[1].frames(2)
+        held[1].close()
+
+
+def _vulkan_hidden_host(core, pixels: tuple[int, int], dpr: float):
+    """The module's hidden host of ``pixels`` device pixels at ``dpr`` (made once and kept across the runs of a process,
+    as the product keeps its one)."""
+    key = (int(pixels[0]), int(pixels[1]), float(dpr))
+    held = _VULKAN_HOSTS.get("host")
+    if held is not None and held[0] == key and not held[1].closed:
+        return held[1]
+    _close_vulkan_host()
+    host = core.hidden_host(key[0], key[1], dpr=key[2])
+    _VULKAN_HOSTS["host"] = (key, host)
+    return host
+
+
+@contextlib.contextmanager
+def vulkan_process(core):
+    """The process's Vulkan instance for a run on Vulkan (the module's own, as ``native_stream_player`` makes it); the
+    kept hidden host closes before the instance is destroyed."""
+    instance = core.vulkan_instance(validation=False)
+    if not instance.get("ok"):
+        raise RuntimeError(f"the module's Vulkan instance was not created: {instance}")
+    try:
+        yield
+    finally:
+        _close_vulkan_host()
+        core.destroy_vulkan_instance()
+
+
+class _VulkanHost:
+    """What ``VulkanNativeSceneMirror`` draws in, in the face ``SceneMirror`` reads of ``HiddenDisplayHost`` (``dpr``,
+    ``pixels``, ``scene_offset``, ``render``, ``close``): the module's own hidden host with a backing scene whose content
+    item lies where the product's scene puts the Visualizer's content host, and the production native route in it
+    (``NativeVisualizerRoute``, the route the product draws on Vulkan). A frame is the route's syncs of the input
+    followed by hidden frames until the core has drawn the record they published (``DrawWatch``), read back whole."""
+
+    def __init__(self, core, dpr: float) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtQml import QQmlComponent, QQmlEngine
+        from PySide6.QtQuick import QQuickItem
+
+        from rendering.quick.visualizer.native_capture import DrawWatch, hidden_window
+
+        self.core = core
+        self.dpr = float(dpr)
+        self.scene_offset = (0.0, 0.0)
+        self.pixels = (round(DISPLAY[0] * self.dpr), round(DISPLAY[1] * self.dpr))
+        self.host = _vulkan_hidden_host(core, self.pixels, self.dpr)
+        window = hidden_window(self.host)
+        self.engine = QQmlEngine()
+        self.component = QQmlComponent(self.engine)
+        self.component.setData(_VULKAN_SCENE_QML, QUrl())
+        self.root = self.component.create()
+        if self.root is None:
+            raise RuntimeError(f"the Vulkan mirror's scene did not load: {self.component.errorString()}")
+        self.root.setParentItem(window.contentItem())
+        self.root.setWidth(float(DISPLAY[0]))
+        self.root.setHeight(float(DISPLAY[1]))
+        self.content = QQuickItem(self.root)
+        self.route: Any = None
+        self.watch = DrawWatch()
+        self.armed = False                         # the watch is armed for the frame the next ``render`` draws
+        self.seen = 0                              # the route's published count at the last draw
+        self.rejected = 0                          # published frames the core's admission rule turned away
+        self.retired = 0                           # published frames whose stream retired before the core drew them
+        self.published_for: Any = None             # the stream identity of the last published frame
+        self.rows: Any = None                      # the last frame, top-down RGBA, ``pixels`` in size
+
+    def open_route(self, mirror) -> None:
+        """The route in the content item, prepared as the product's is at attach, and the window rendered before any
+        Visualizer activates (the OpenGL mirror's primed start)."""
+        route = _ParityRoute.make(self.core, self.content, mirror)
+        route.late_first_frame_fades = False       # a frame is shown as it is, never faded in for a late framebuffer
+        request = getattr(route, "set_update_request", None)
+        if request is not None:
+            request(mirror._sync)                  # what the window's edges re-run, as the item's own update is
+        route.prepare()
+        self.route = route
+        self._frames(2)
+
+    def _frames(self, count: int) -> None:
+        from PySide6.QtCore import QCoreApplication
+
+        QCoreApplication.processEvents()
+        self.host.frames(count)
+
+    def place(self, presentation: Any) -> None:
+        """The content item at the card the scene draws (``resolve_card_drawn_rect``: where the scene puts the loader)."""
+        from widgets.spotify_visualizer.presentation_geometry import resolve_card_drawn_rect
+
+        x, y, width, height = resolve_card_drawn_rect(presentation)
+        self.content.setX(float(x))
+        self.content.setY(float(y))
+        self.content.setWidth(float(width))
+        self.content.setHeight(float(height))
+
+    def _rejected(self, route: Any) -> bool:
+        """Whether the core's admission rule rejected a frame since the watch was armed."""
+        from rendering.quick.visualizer.native_capture import _source_counts
+
+        composite = route.trace_composite
+        return composite is not None and composite is self.watch._composite \
+            and _source_counts(composite)[1] > self.watch._rejected
+
+    def render(self) -> None:
+        import numpy
+        from PySide6.QtCore import QCoreApplication
+
+        from rendering.quick.visualizer.native_capture import CAPTURE_FRAMES
+
+        route = self.route
+        if route.published != self.seen:
+            # A frame was published since the last draw: hidden frames until the core drew the record of a frame it
+            # accepted after the watch was armed (a retained older record drawing does not count).
+            frames = 0
+            while True:
+                QCoreApplication.processEvents()
+                self.host.frames(1)
+                if self.watch.drew(route):
+                    break
+                if route.failed:
+                    raise RuntimeError("the native route failed (its failure is logged)")
+                if route.identity != self.published_for:
+                    # The stream the frame was published for retired in the same input (the owner's mode switch commits
+                    # after the frame's sync): nothing draws that record, and the hidden frame shows what is held.
+                    self.retired += 1
+                    break
+                self.core.wait_jobs_idle(2000)
+                frames += 1
+                if frames >= 2 and self._rejected(route):
+                    # The core's admission rule turned the published frame away (a new stream's first frame, as at
+                    # the mode switch): it draws nothing for it, and the hidden frame shows what the target holds.
+                    self.rejected += 1
+                    break
+                if frames > CAPTURE_FRAMES:
+                    raise RuntimeError(f"the native record did not draw within {CAPTURE_FRAMES} hidden frames")
+        else:
+            self._frames(1)                        # nothing new: the retained record, drawn again
+        self.seen = route.published
+        self.armed = False
+        self.watch.armed = False
+        frame = self.host.read()
+        rows = numpy.frombuffer(frame.rgba, dtype=numpy.uint8).reshape(frame.height, frame.width, 4)
+        if frame.y_up_in_framebuffer:
+            rows = rows[::-1]
+        self.rows = numpy.ascontiguousarray(rows[:self.pixels[1], :self.pixels[0]])
+
+    def close(self) -> None:
+        import shiboken6
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        route, self.route = self.route, None
+        if route is not None:
+            route.close()
+        root, self.root = self.root, None
+        self.content = None
+        if root is not None and shiboken6.isValid(root):
+            root.setParentItem(None)
+            root.deleteLater()
+        engine, self.engine = self.engine, None
+        self.component = None
+        if engine is not None:
+            engine.deleteLater()
+        if not self.host.closed:
+            self.host.frames(1)                    # the route's nodes are released by one more host frame
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        QCoreApplication.processEvents()
+
+
+class VulkanNativeSceneMirror(NativeSceneMirror):
+    """``NativeSceneMirror`` on Vulkan (``--api vulkan``): the owner's scene commands that decide what the Visualizer
+    draws (the render source it binds, each presentation record, each present request, a retained-frame drop) drive the
+    production ``NativeVisualizerRoute`` in the module's own hidden host (``_VulkanHost``), each as the item's own
+    update does it (a route sync at once). The hidden production scene of the OpenGL mirror draws OpenGL only
+    (``HiddenDisplayHost``), so this draws the native item over a plain backing: the Visualizer's content at the card's
+    place, not the card's shell or the photograph under it. The frames' hashes are the native frames' own."""
+
+    def __init__(self, core, *, keep_frames: bool = True) -> None:
+        super().__init__(core, keep_frames=keep_frames)
+        self._bridge: Any = None
+        self._identity: Any = None
+        self._presentation: Any = None
+        self._opacity = 1.0
+
+    def attach(self, runtime: Any) -> None:
+        scene = runtime.scene_controller
+        dpr = float(runtime.window.devicePixelRatio())
+        _PLACED["dpr"] = dpr                      # the owner built next places its card on this grid (card_placement)
+        if _PLACED["name"] != "display":
+            raise ValueError(f"--api vulkan draws the card at the display placement, not {_PLACED['name']!r}")
+        self._scene = scene
+        self.host = _VulkanHost(self.core, dpr)
+        self.host.open_route(self)
+        self.route = self.host.route
+        mirror = self
+        handlers = {"set_visualizer_render_source": self._bind, "apply_visualizer_presentation": self._apply,
+                    "request_visualizer_present": self._request, "drop_visualizer_retained_frame": self._drop}
+        for name, handler in handlers.items():
+            if not hasattr(scene, name):
+                continue
+            own = getattr(scene, name)
+            self._saved[name] = own
+
+            def call(*args, _own=own, _handler=handler, **kwargs):
+                result = _own(*args, **kwargs)
+                if mirror.host is not None:
+                    _handler(*args, **kwargs)
+                return result
+
+            setattr(scene, name, call)
+
+    def _sync(self) -> None:
+        """The item's ``update`` on the native route: the route's take, at once. The watch is armed at the first sync
+        after a draw, before anything is published (``DrawWatch.arm``)."""
+        host = self.host
+        if host is None or host.route is None:
+            return
+        if not host.armed:
+            host.watch.arm(host.route)
+            host.armed = True
+        before = host.route.published
+        host.route.sync(bridge=self._bridge, identity=self._identity, presentation=self._presentation,
+                        authority=False, scene_opacity=self._opacity)
+        if host.route.published != before:
+            host.published_for = host.route.identity     # the stream the frame just published is for
+
+    def _bind(self, bridge: Any, identity: Any) -> None:
+        if bridge is self._bridge and identity == self._identity:
+            return
+        self._bridge, self._identity = bridge, identity
+        self._sync()
+
+    def _apply(self, presentation: Any, *, active: bool = True) -> None:
+        del active
+        self._note_presentation(presentation)
+        opacity = max(0.0, min(1.0, float(presentation.scene_fade)))
+        opacity_changed = opacity != self._opacity
+        self._opacity = opacity
+        if presentation == self._presentation:
+            if opacity_changed:
+                self._sync()
+            return
+        self._presentation = presentation
+        self.host.place(presentation)
+        self._sync()
+
+    def _request(self) -> None:
+        self._sync()
+
+    def _drop(self) -> None:
+        if self._identity is None:
+            return
+        self.route.drop()
+        self._sync()
+
+    def _read(self, region: tuple[int, int, int, int]):
+        left, top, width, height = region
+        return self.host.rows[top:top + height, left:left + width]
+
+    def _drawing_mode(self) -> str | None:
+        return None if self._identity is None else str(self._identity.mode_id)
+
+    def close(self) -> None:
+        for reason, frames in self.refusals.items():
+            print(f"[PARITY] native refusal at {_PLACED['name']}, read after {frames} frame(s): {reason}", flush=True)
+        host, self.host = self.host, None
+        if host is None:
+            return
+        if host.rejected or host.retired:
+            print(f"[PARITY] the core's admission rejected {host.rejected} published frame(s) and {host.retired} "
+                  "retired with their stream before a draw (a mode switch); each shows what the target held", flush=True)
+        for name, own in self._saved.items():
+            setattr(self._scene, name, own)
+        self._saved.clear()
+        host.close()
 
 
 def _pixels(run: dict, index: int):
@@ -950,8 +1246,8 @@ def native_drawn_run(mode: str, script, *, settings: dict, core, on_frame=None, 
     drawn (``SceneMirror.draw_inputs``). ``keep_frames`` False: no frame is stored (a hash-only run, ``native_only``)."""
     from tools.visualizer_replay import owner_worker_gate as gate
 
-    mirror = NativeSceneMirror(core, keep_frames=keep_frames)
-    mirror.measure_lit = False                       # no native run reads it
+    mirror = (VulkanNativeSceneMirror if NATIVE_API == "vulkan" else NativeSceneMirror)(core, keep_frames=keep_frames)
+    mirror.measure_lit = False                      # no native run reads it
     mirror.draw_inputs = draw_inputs
     mirror.on_frame = on_frame
     report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings,
@@ -964,6 +1260,18 @@ def native_drawn_run(mode: str, script, *, settings: dict, core, on_frame=None, 
     report["outer_origin"] = mirror.first_outer_origin
     report["left_gl_errors"] = {hex(code): count for code, count in mirror.left_gl_errors.items()}
     return report
+
+
+def changed_runs(changed: list[int]) -> list[list[int]]:
+    """The changed inputs as ``[first, last]`` runs of consecutive inputs: where in the take the change lies, in a few
+    numbers (the before frames are hashes, so a pixel map of the change cannot be made from them)."""
+    runs: list[list[int]] = []
+    for index in changed:
+        if runs and index == runs[-1][1] + 1:
+            runs[-1][1] = index
+        else:
+            runs.append([index, index])
+    return runs
 
 
 def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: Path, placement: str = "display", *,
@@ -996,8 +1304,14 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
         with progress.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(line) + "\n")
 
-    with single_sample_scene_targets(), card_placement(placement), native_single_sampled(mode), \
-            native_shader_control(mode, NATIVE_SHADER_CONTROL, Path(out)):
+    # On Vulkan the native frames are drawn as the product draws them (its tier's samples): its multisampled frames are
+    # byte-reproducible there (the guide's section 3), so nothing is single-sampled for the run.
+    with contextlib.ExitStack() as scope:
+        if NATIVE_API != "vulkan":
+            scope.enter_context(single_sample_scene_targets())
+            scope.enter_context(native_single_sampled(mode))
+        scope.enter_context(card_placement(placement))
+        scope.enter_context(native_shader_control(mode, NATIVE_SHADER_CONTROL, Path(out)))
         native = native_drawn_run(mode, script, settings=settings, core=core, on_frame=hashed, keep_frames=False,
                                   draw_inputs=draw_inputs)
     hashes = [entry["hash"] for entry in native["pixels"]]
@@ -1010,6 +1324,7 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
     if baseline is not None:
         half = switch_input // 2
         verdict["against"] = {"frames": [len(baseline), len(hashes)], "changed": changed,
+                              "changed_runs": changed_runs(changed),
                               "changed_halves": {"first": sum(1 for i in changed if i < half),
                                                  "second": sum(1 for i in changed if half <= i < switch_input),
                                                  "switch": sum(1 for i in changed if i >= switch_input)}}
@@ -1022,6 +1337,45 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
     return verdict
 
 
+#: ``--shader-control`` for a mode whose fragment packs are made per pass from texts in memory (Neon Lake's,
+#: ``shockwave_grid_shaders.shader_files``): name -> (the line, which every fragment text holds exactly once, and its
+#: replacement). ``level_surface``: the lake surface's colour at 99 % (a change of a level or so on every lit water pixel).
+PACK_CONTROLS = {"shockwave_grid": {"level_surface": (
+    "    FragColor=vec4(min(premult/max(alpha,1e-4),vec3(1.0)),alpha*distanceFade);\n",
+    "    FragColor=vec4(min(premult/max(alpha,1e-4),vec3(1.0))*0.99,alpha*distanceFade);\n")}}
+
+
+@contextlib.contextmanager
+def _pack_control(mode: str, line: str, replacement: str, out: Path):
+    """The mode's fragment packs holding ``line`` baked with ``replacement`` instead, each when the program first asks
+    for it (``shockwave_grid_shaders.pack``)."""
+    import probe_rings
+
+    from rendering.native import shockwave_grid_shaders as shaders
+
+    if mode != "shockwave_grid":
+        raise ValueError(f"no pack control for {mode!r}")
+    texts = {source: text for source, text in shaders.shader_files().items()
+             if source.endswith(".frag") and text.count(line) == 1}
+    if not texts:
+        raise RuntimeError("the pack control's line is in no fragment text exactly once")
+    original, baked = shaders.pack, {}
+
+    def control(source: str) -> bytes:
+        if source not in texts:
+            return original(source)
+        if source not in baked:
+            baked[source] = probe_rings.bake(texts[source].replace(line, replacement), source,
+                                             Path(out) / "work" / "control_packs")
+        return baked[source]
+
+    shaders.pack = control
+    try:
+        yield
+    finally:
+        shaders.pack = original
+
+
 @contextlib.contextmanager
 def native_shader_control(mode: str, name: str | None, out: Path):
     """The native item draws ``mode``'s pack baked with one line changed (``native_stream_player.SHADER_CONTROLS``):
@@ -1029,6 +1383,14 @@ def native_shader_control(mode: str, name: str | None, out: Path):
     must differ from the accepted one)."""
     if name is None:
         yield
+        return
+    harness = str(ROOT / "native" / "core" / "python")
+    if harness not in sys.path:
+        sys.path.insert(0, harness)
+    pack_control = PACK_CONTROLS.get(mode, {}).get(name)
+    if pack_control is not None:
+        with _pack_control(mode, *pack_control, Path(out)):
+            yield
         return
     from rendering.native import program_values
     from tools.visualizer_replay import native_stream_player
@@ -1177,12 +1539,15 @@ def _run_native(out: Path, *, module_dir: Path, offers: bool, seconds: float = 5
     if mode not in NATIVE_MODE_IDS:
         raise ValueError(f"the native route draws {sorted(NATIVE_MODE_IDS)}, not {mode!r}")
     report: dict = {"mode": mode, "offers": offers, "seconds": seconds, "display": list(DISPLAY), "clip": clip.name,
-                    "clip_frames": len(clip.frames), "native_only": True, "api": "opengl",
-                    "stage_control": NATIVE_STAGE_CONTROL, "results": {}}
+                    "clip_frames": len(clip.frames), "native_only": True, "api": NATIVE_API,
+                    "stage_control": NATIVE_STAGE_CONTROL, "shader_control": NATIVE_SHADER_CONTROL, "results": {}}
     started = time.perf_counter()
     runs = conventions_identity.mode_runs(mode, offers)
     planned = _placed_runs(mode, runs, placements, only)
     run_scope = contextlib.ExitStack()
+    process_scope = contextlib.ExitStack()
+    if NATIVE_API == "vulkan":
+        process_scope.enter_context(vulkan_process(core))
     try:
         for key, suffix, settings, placement in planned:
             run_scope.close()                  # the previous run's context (its drift arena) ends before this one's
@@ -1203,6 +1568,7 @@ def _run_native(out: Path, *, module_dir: Path, offers: bool, seconds: float = 5
                      f"(first {changed[:10]}): {'IDENTICAL' if verdict['identical'] else 'CHANGED'}"), flush=True)
     finally:
         run_scope.close()
+        process_scope.close()
         report["elapsed_s"] = round(time.perf_counter() - started, 1)
         report["identical"] = bool(report["results"]) and all(v["identical"] for v in report["results"].values())
         report["pass"] = bool(report["results"]) and all(v["pass"] for v in report["results"].values())
@@ -1334,6 +1700,19 @@ def run(out: Path, *, modes=None, variants=("a", "b"), samplings=SAMPLINGS, seco
     return report
 
 
+def vulkan_refusal(args) -> str | None:
+    """Why ``--api vulkan`` cannot run ``args`` (None when it can, and always for OpenGL): Vulkan draws the native
+    frames through the production route in the module's own hidden host (``VulkanNativeSceneMirror``), and the card
+    stands at the display placement."""
+    if args.api != "vulkan":
+        return None
+    if not (args.native or args.native_only):
+        return "--api vulkan: only the native compare is drawn on Vulkan (--native [--against native_render_parity.json])"
+    if any(name != "display" for name in args.placements):
+        return "--api vulkan draws the card at the display placement only (--placements display)"
+    return None
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
@@ -1357,11 +1736,11 @@ def main(argv=None) -> int:
     parser.add_argument("--unprimed", action="store_true",
                         help="with --native: no render before the owner exists and no route prepare at attach (the "
                              "product's unprimed path, N29 round 2 M3; reported, not a gate)")
-    parser.add_argument("--placements", nargs="+", default=list(PLACEMENTS), choices=PLACEMENTS + EXTRA_PLACEMENTS,
+    parser.add_argument("--placements", nargs="+", default=None, choices=PLACEMENTS + EXTRA_PLACEMENTS,
                         help="with --native: the card's placements (display: the rig's own; overscan: Display 1's R-63 "
                              "window with the card's origin half a device pixel off the grid, variants a and b; named "
                              "only: odd, an odd-sided card at overscan, and turned1-3, that card turned; "
-                             "EXTRA_PLACEMENTS)")
+                             "EXTRA_PLACEMENTS). Default: display and overscan; with --api vulkan, display only")
     parser.add_argument("--against", type=Path, default=None,
                         help="with --native: an accepted native_render_parity.json; the run passes when every run's "
                              "native frames are bit-identical to it")
@@ -1383,15 +1762,19 @@ def main(argv=None) -> int:
                         help="with --native: the module's harness control of this name held on for the run "
                              "(stage_control; card_triangle: the full triangle instead of the card's quad, ABI 32)")
     parser.add_argument("--api", choices=("opengl", "vulkan"), default="opengl",
-                        help="with --native: the graphics API the owner's scene and the native item draw on")
+                        help="with --native: the graphics API the native frames are drawn on. vulkan: the native-only "
+                             "compare (--native --native-only [--against]) through the production native route in the "
+                             "module's own hidden host, as the product draws it (its samples); no Python reference, "
+                             "display placement only")
     parser.add_argument("--lens-shift", nargs=2, type=float, default=None, metavar=("X", "Y"),
                         help="extruded_bubble: the shafts' and backdrop's lens shift the route draws at (the owner's "
                              "LENS_SHIFT, zero in the product; N5.6's odd-target bullet)")
     args = parser.parse_args(argv)
-    if args.api != "opengl":
-        parser.error("--api vulkan: the owner replay's hidden host draws OpenGL only; the native item on Vulkan is "
-                     "drawn from the take's delivery stream by tools/visualizer_replay/native_stream_player.py "
-                     "(native_record_identity.py --deliveries writes the stream)")
+    if args.placements is None:
+        args.placements = ["display"] if args.api == "vulkan" else list(PLACEMENTS)
+    refused = vulkan_refusal(args)
+    if refused is not None:
+        parser.error(refused)
     # The stills (contact sheets, difference maps) and the report are written into owner scratch and published to
     # ``--out`` by the evidence publisher (``tools/evidence_media.py``); stills stay PNG, lossless.
     evidence_media.redirect_output(args, "out", "owner_render_parity")
@@ -1403,6 +1786,13 @@ def main(argv=None) -> int:
     from rendering.quick.bootstrap import configure_quick_graphics
 
     configure_quick_graphics(reason="owner-render-parity")      # Qt Quick on OpenGL, as the product selects it
+    if args.api == "vulkan":
+        # Qt Quick's API is the process's: the module's hidden host renders on Vulkan (its own device), while the
+        # owner's unshown scene is never rendered and the bootstrap's backend stays the OpenGL one the owner replay
+        # builds its scene on (nothing there draws a native route).
+        from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
+
+        QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan)
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["owner-render-parity"])
@@ -1413,7 +1803,8 @@ def main(argv=None) -> int:
     try:
         if args.native or args.native_only:
             global NATIVE_SURFACE_FORMAT, NATIVE_UNPRIMED, NATIVE_CONTROL, NATIVE_SHADER_CONTROL
-            global NATIVE_STAGE_CONTROL
+            global NATIVE_STAGE_CONTROL, NATIVE_API
+            NATIVE_API = args.api
             NATIVE_SHADER_CONTROL = args.shader_control
             NATIVE_STAGE_CONTROL = args.stage_control
             NATIVE_CONTROL = args.native_control

@@ -33,6 +33,16 @@ class _RecordingRoute:
     def retained_snapshot(self, identity):
         return ("retained", identity)
 
+    prepared = False
+    progress = 0
+
+    def renderer_prepared(self, identity):
+        self.calls.append(("prepared", identity))
+        return self.prepared
+
+    def renderer_preparation_progress(self, identity):
+        return self.progress
+
     def close(self):
         self.calls.append(("close", None))
 
@@ -190,9 +200,21 @@ def test_every_update_is_the_routes_take_and_the_item_never_draws(qt_app, monkey
         item.update()
         assert route.calls == [("sync", identity)] and qt_updates == []    # the route's take, never a Qt sync
         assert not has_contents()                                           # never a Python render node
-        assert item.renderer_prepared(descriptor.mode_id, 1) is True
     spectrum = _identity("spectrum")
     item._identity = spectrum
+    route.calls.clear()
+    item.update()
+    assert route.calls == [("sync", spectrum)] and qt_updates == []         # the route's take, never a Qt sync
+    assert not has_contents()                                               # never a Python render node
+    # Step 6: the bound activation's prepared reveal is the route's drawn edge, asked for that identity; another
+    # activation (one the route has not bound, a prewarm) reports prepared as before.
+    route.progress = 7
+    assert item.renderer_prepared("spectrum", 1) is False and route.calls[-1] == ("prepared", spectrum)
+    assert item.renderer_preparation_progress("spectrum", 1) == 7
+    route.prepared = True
+    assert item.renderer_prepared("spectrum", 1) is True
+    assert item.renderer_prepared("spectrum", 2) is True and item.renderer_preparation_progress("spectrum", 2) == 0
+    del route.calls[1:]
     item._presentation = object()
     assert item.retained_snapshot(spectrum) == ("retained", spectrum)
     item._drop_retained = True
@@ -901,6 +923,40 @@ def test_a_lasting_run_of_refused_frames_fades_the_card_out(route_world):
     bridge.snapshots = [_snapshot(presentation, 4)]
     assert _sync(route, bridge, identity, presentation) is True and not route.failed
     assert _places(core)[-1][2] == {"visible": True, "fade_ms": FAILURE_FADE_MS}
+
+
+def test_the_prepared_reveal_waits_for_the_cores_drawn_frame_of_the_bound_stream(route_world):
+    # Step 6 (the 3D swap fade): the owner holds a prepared reveal's fade at zero until the renderer is prepared, so on
+    # the native route that is the core's drawn edge (ABI 53): a frame of the stream this activation bound, drawn with
+    # every pipeline of its build made. Before it the warm units it ran are the reveal's progress (its bound's liveness).
+    from rendering.native.composite import ContentStatus
+
+    route, core = route_world.make()
+    bridge = _Bridge()
+    identity = _identity("spectrum")
+    other = SimpleNamespace(mode_id="spectrum", runtime_generation=1, engine_generation=1, activation_id=2)
+    presentation = route_world.presentation
+    assert route.renderer_prepared(identity) is False and route.renderer_preparation_progress(identity) == 0
+    bridge.snapshots = [_snapshot(presentation, 1)]
+    assert _sync(route, bridge, identity, presentation) is True
+    composite = core.made[0].composite
+
+    def status(**values):
+        composite.status = ContentStatus(**{"draws": 0, "failures": 0, "refused_run": 0, "failing": False, **values})
+
+    status(binds=2, drawn_bind=0, warm_done=3, warm_pending=9)        # bound, its build still warming: held
+    assert route.renderer_prepared(identity) is False and route.renderer_preparation_progress(identity) == 3
+    status(draws=40, binds=2, drawn_bind=1, warm_done=12)             # the content's earlier stream was drawn: held
+    assert route.renderer_prepared(identity) is False
+    status(draws=41, binds=2, drawn_bind=2, warm_done=12)             # this stream's frame drawn: the fade starts
+    assert route.renderer_prepared(identity) is True
+    # Another activation is never prepared by this one's frame, and reports no progress.
+    assert route.renderer_prepared(other) is False and route.renderer_preparation_progress(other) == 0
+    # A failing content reveals at once: the route fades its card out itself (M4), never a held reveal.
+    status(failures=1, failing=True, binds=2, drawn_bind=1)
+    assert route.renderer_prepared(identity) is True
+    route.unbind()
+    assert route.renderer_prepared(identity) is False
 
 
 def test_an_unbind_hides_the_card_even_when_the_native_unbind_raises(route_world):

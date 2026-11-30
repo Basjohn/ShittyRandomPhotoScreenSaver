@@ -156,6 +156,15 @@ L, response tools, timing parity) applies to it.
 - **No coverage sampling:** P hashes every frame of all three takes.
 - **Native before against native after, per backend.** There is no Python render and no tolerance: any hash change
   fails, and byte identity is the acceptance.
+- **P on Vulkan, fast:** `owner_render_parity.py --native --native-only --api vulkan --mode M --recording TAKE
+  --seconds 30 --runs M [--against BEFORE/native_render_parity.json] --out <evidence dir>`. It draws the take through
+  the production native route in the module's own hidden host (product sampling, byte-reproducible on Vulkan) and
+  hashes every frame; with `--against` it lists every changed frame (`changed`, `changed_runs`) and passes on none.
+  Run it once before the change (the hashes are the baseline), once after on the same module build for a no-change
+  control (0 changed), and `--shader-control` is the negative control. It draws the Visualizer's content at the
+  display placement (not the card's shell or the photograph under it), and the frames after the mode switch are the
+  partner's, which the core's admission may reject (counted in the run's output). Proved on Neon Lake, 30 s of
+  nightsolong: 81-84 s a run. Evidence: `.artifacts/evidence/visualizers/shockwave_grid/vulkan_native_compare/20261130_*`.
 - **L** reruns if the change touches the simulation, settings or packing, as native before against native after (record,
   settings and block digests per frame; no Python renderer). A logic change also needs Bubble's BTF
   section 24 lock, or the mode's equivalent, plus its response tools.

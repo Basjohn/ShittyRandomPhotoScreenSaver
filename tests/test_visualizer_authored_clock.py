@@ -131,3 +131,28 @@ def test_the_authored_clock_is_monotonic_and_pins_restore():
     with authored_clock.pinned_authored_clock(lambda: 7.):
         assert authored_clock.authored_now() == 7.
     assert authored_clock.authored_now() != 7.
+
+
+def test_pins_closed_out_of_order_restore_the_clock_from_before_the_first():
+    # Two sessions, A opened first and closed first (the engine-live two-session test): the newer pin keeps the clock
+    # while it is open, and its close restores the process clock, never A's frozen source (the leak that left the
+    # authored clock pinned near 0 for every later test in the process and held the transient bus inside its cooldown).
+    from core import authored_clock
+
+    before = authored_clock.authored_clock_source
+    first = authored_clock.pinned_authored_clock(lambda: 1.)
+    second = authored_clock.pinned_authored_clock(lambda: 2.)
+    first.__enter__()
+    second.__enter__()
+    first.__exit__(None, None, None)
+    assert authored_clock.authored_now() == 2.
+    first.__exit__(None, None, None)                    # a second close is a no-op
+    assert authored_clock.authored_now() == 2.
+    second.__exit__(None, None, None)
+    assert authored_clock.authored_clock_source is before
+    # In order still nests.
+    with authored_clock.pinned_authored_clock(lambda: 3.):
+        with authored_clock.pinned_authored_clock(lambda: 4.):
+            assert authored_clock.authored_now() == 4.
+        assert authored_clock.authored_now() == 3.
+    assert authored_clock.authored_clock_source is before

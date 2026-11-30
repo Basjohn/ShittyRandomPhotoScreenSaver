@@ -374,7 +374,9 @@ The operator's intended *expanded* bool is separate from transient state. Only t
 
 Written 8 Nov: [02_E0_Covered_Display_Admission.md](02_E0_Covered_Display_Admission.md) (decision: exclude a covered
 display that already shows an image at batch admission; zero targets return before the queue moves; resume at the
-next admitted edge). The checklist below stays as its review list.
+next admitted edge). The checklist below stays as its review list. **30 Nov, operator: option C replaces D.** The
+covered display stays a destination of every batch and changes its wallpaper by a Crossfade of the batch's own
+duration (02_E0 "Built (30 Nov)"); other displays keep the authored effect.
 
 - [ ] Trace `_show_next_image`, `_prepare_next_transition`, `_load_and_display_image_async`, `DisplayManager` expected/published screen sets, `_present_quick_captured_image`, `transition_batch_idle`, `current_images`, the image queue/peek/history, source-speculative workers, monitor wake/replay, startup reveal and image-cache ownership. Draw an explicit source/destination/accounting state diagram for (a) one covered screen of two, (b) ALL covered if possible, (c) last uncovered screen removed mid-batch.
 - [ ] Define **one authoritative per-display presentation admission policy** at the existing engine/manager seam: `normal`, `covered_committed_without_effect`, `covered_excluded_from_processing` (labels illustrative). This is NOT a second transition engine or separate image queue.
@@ -1561,7 +1563,8 @@ style and across a switch), `test_visualizers_fullscreen_mode_pill.py`, `test_d1
 **Milestone 4 | Wallpaper transition policy and GPU savings**
 
 - [x] Complete E0 diagram ([02_E0](02_E0_Covered_Display_Admission.md)). - [x] Exclusion at admission built 8 Nov
-  (02_E0 "Built"); measurement below still open. - [ ] Implement batch-safe covered-display receipt/omission policy; test both screens with staggered, asynchronous transitions and image queue/history.
+  (02_E0 "Built"); replaced 30 Nov by option C, the covered display's Crossfade (02_E0 "Built (30 Nov)", measured
+  there). - [ ] Implement batch-safe covered-display receipt/omission policy; test both screens with staggered, asynchronous transitions and image queue/history.
 - [ ] Only after baseline receipt, suppress admitted GPU effect work on covered display; deeper source/decode/prefetch suppression optional and separately proven.
 - [ ] **Gate 4:** another display still uses authored transition; covered display has no backlog or stalled batch; collapse re-enters safely. Record true GPU/CPU improvement vs original; no unmeasured 'dormant' claim.
 

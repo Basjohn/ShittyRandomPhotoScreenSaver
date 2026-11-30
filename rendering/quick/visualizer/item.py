@@ -75,13 +75,40 @@ class VisualizerRenderItem(QQuickItem):
                    authority=self._custom_layout_presentation_authority, scene_opacity=self._scene_opacity)
 
     def renderer_prepared(self, mode_id: str, activation_id: int) -> bool:
-        """GUI thread: whether this activation's renderer is prepared. Always: the native core builds a mode's
-        renderer at its first draw, so there are no preparation units to wait for."""
-        return True
+        """GUI thread: whether this activation's renderer is prepared. On the native route it is the core's drawn edge
+        for the bound activation (step 6: a frame drawn with every pipeline of its build made); an activation the route
+        has not bound (a prewarm: nothing native is made ahead), or an item without a route (it draws nothing), reports
+        prepared."""
+        if self._native_route is None:
+            return True
+        identity = self._native_activation(mode_id, activation_id)
+        return True if identity is None else self._native_route.renderer_prepared(identity)
 
     def renderer_preparation_progress(self, mode_id: str, activation_id: int) -> int:
-        """GUI thread: preparation units completed for this activation. None exist on the native route."""
-        return 0
+        """GUI thread: how many preparation units have completed for this activation (the native core's warm units for
+        the bound one; 0 otherwise)."""
+        if self._native_route is None:
+            return 0
+        identity = self._native_activation(mode_id, activation_id)
+        return 0 if identity is None else self._native_route.renderer_preparation_progress(identity)
+
+    def renderer_reveals_on_drawn_frame(self, mode_id: str) -> bool:
+        """GUI thread (audit M1): whether ``mode_id`` draws through the native route here, so its reveal's fade waits
+        for the core's first drawn frame (``renderer_prepared``) whatever its descriptor says: the core's first records
+        after a build make its pipelines and draw nothing, and a fade started at the first published frame faded in an
+        empty card that the content then popped into (Bubble, Devcurve: no ``prepared_reveal``)."""
+        if self._native_route is None:
+            return False
+        from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
+
+        return str(mode_id) in NATIVE_MODE_IDS
+
+    def _native_activation(self, mode_id: str, activation_id: int) -> VisualizerRenderIdentity | None:
+        """The item's render identity when it is (mode_id, activation_id): what the native route binds and draws."""
+        identity = self._identity
+        if identity is None or str(identity.mode_id) != str(mode_id) or int(identity.activation_id) != int(activation_id):
+            return None
+        return identity
 
     @property
     def render_identity(self) -> VisualizerRenderIdentity | None:

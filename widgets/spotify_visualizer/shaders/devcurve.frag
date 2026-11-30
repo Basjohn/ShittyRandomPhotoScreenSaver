@@ -192,21 +192,6 @@ float _layer_outline_width_by_id(int layerId) {
     return u_devcurve_layer_transients_outline_width;
 }
 
-float _sample_curve_slope(int layerId, float x, int sampleCount) {
-    float dx = max(1.0 / float(sampleCount), 0.004);
-    float yL = _sample_curve_by_id(layerId, x - dx, sampleCount);
-    float yR = _sample_curve_by_id(layerId, x + dx, sampleCount);
-    return (yR - yL) / max(2.0 * dx, 1e-4);
-}
-
-float _sample_curve_curvature(int layerId, float x, int sampleCount) {
-    float dx = max(1.0 / float(sampleCount), 0.004);
-    float yL = _sample_curve_by_id(layerId, x - dx, sampleCount);
-    float yC = _sample_curve_by_id(layerId, x, sampleCount);
-    float yR = _sample_curve_by_id(layerId, x + dx, sampleCount);
-    return (yL - 2.0 * yC + yR) / max(dx * dx, 1e-4);
-}
-
 float _specular_visibility(float x) {
     float inLeft = smoothstep(-0.16, 0.02, x);
     float inRight = 1.0 - smoothstep(1.00, 1.24, x);
@@ -228,18 +213,39 @@ float _quick_norm_y(float canonicalValue) {
 }
 
 // Called only for a slot whose amplitude is above 1e-4 (the caller's uniform test): the derivative below must not
-// follow a return (R-210).
-float _specular_lobe(vec2 uv, vec4 slot, int layerId, int sampleCount, float width, float yOffset, float crestBias, float aa) {
+// follow a return (R-210). The foreground curve at this column (its height, slope and curvature) is the same for every
+// slot, so the caller samples it once (_FgColumn) and each lobe reads it.
+struct _FgColumn {
+    float yCurve;
+    float slope;
+    float curvature;
+};
+
+_FgColumn _fg_column(vec2 uv, int layerId, int sampleCount) {
+    float xCurve = clamp(uv.x, 0.0, 1.0);
+    _FgColumn column;
+    // The slope (central difference) and the curvature (second difference) over one set of three samples: the
+    // slope's two neighbours are the curvature's, and the curvature's centre is the height.
+    float dx = max(1.0 / float(sampleCount), 0.004);
+    float yL = _sample_curve_by_id(layerId, xCurve - dx, sampleCount);
+    float yC = _sample_curve_by_id(layerId, xCurve, sampleCount);
+    float yR = _sample_curve_by_id(layerId, xCurve + dx, sampleCount);
+    column.yCurve = yC;
+    column.slope = (yR - yL) / max(2.0 * dx, 1e-4);
+    column.curvature = (yL - 2.0 * yC + yR) / max(dx * dx, 1e-4);
+    return column;
+}
+
+float _specular_lobe(vec2 uv, vec4 slot, _FgColumn column, float width, float yOffset, float crestBias, float aa) {
     float amp = clamp(slot.z, 0.0, 1.0);
     float x = slot.x;
     float variant = clamp(slot.w, 0.0, 1.0);
     float r1 = _hash11(variant * 31.7 + 1.3);
     float r2 = _hash11(variant * 47.1 + 2.9);
     float r3 = _hash11(variant * 59.4 + 4.1);
-    float xCurve = clamp(uv.x, 0.0, 1.0);
-    float yCurve = _sample_curve_by_id(layerId, xCurve, sampleCount);
-    float slope = _sample_curve_slope(layerId, xCurve, sampleCount);
-    float curvature = _sample_curve_curvature(layerId, xCurve, sampleCount);
+    float yCurve = column.yCurve;
+    float slope = column.slope;
+    float curvature = column.curvature;
     float widthScale = mix(0.92, 1.58, r1) * mix(0.92, 1.18, amp);
     float rx = max(_quick_norm_x(0.009), width * widthScale);
     float u = (uv.x - x) / max(rx, 1e-4);
@@ -349,14 +355,15 @@ void main() {
             float slot0 = 0.0;
             float slot1 = 0.0;
             float slot2 = 0.0;
+            _FgColumn column = _fg_column(uv, fgId, sampleCount);
             if (u_devcurve_specular_slot0.z > 1e-4) {
-                slot0 = _specular_lobe(uv, u_devcurve_specular_slot0, fgId, sampleCount, specW, yOffset, crestBias, aa);
+                slot0 = _specular_lobe(uv, u_devcurve_specular_slot0, column, specW, yOffset, crestBias, aa);
             }
             if (u_devcurve_specular_slot1.z > 1e-4) {
-                slot1 = _specular_lobe(uv, u_devcurve_specular_slot1, fgId, sampleCount, specW, yOffset, crestBias, aa);
+                slot1 = _specular_lobe(uv, u_devcurve_specular_slot1, column, specW, yOffset, crestBias, aa);
             }
             if (u_devcurve_specular_slot2.z > 1e-4) {
-                slot2 = _specular_lobe(uv, u_devcurve_specular_slot2, fgId, sampleCount, specW, yOffset, crestBias, aa);
+                slot2 = _specular_lobe(uv, u_devcurve_specular_slot2, column, specW, yOffset, crestBias, aa);
             }
             float sparkleMask = max(max(slot0, slot1), slot2) * fgInside;
             float clearAt = max(_quick_norm_y(0.006), yOffset * 0.42);

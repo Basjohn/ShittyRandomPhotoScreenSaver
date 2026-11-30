@@ -19,6 +19,13 @@
 
 namespace srpss_core {
 
+bool WarmUnit::create() const
+{
+    if (post)
+        return post->createWarmUnit(graphics);
+    return graphics ? graphics->create() : (compute && compute->create());
+}
+
 namespace {
 
 QShader shaderFrom(const unsigned char *data, unsigned int size)
@@ -615,6 +622,7 @@ void PostStages::noteBuildFailure()
 
 void PostStages::releaseBloomPipelines(Bloom &b)
 {
+    ++m_pipelineReleases;                     // ABI 53: a queued create of the build names none of these any more
     int objects = (b.upAdd ? 1 : 0) + (b.downRest ? 1 : 0) + (b.downFirst ? 1 : 0) + (b.sampler ? 1 : 0);
     b.upAdd.reset();
     b.downRest.reset();
@@ -647,6 +655,7 @@ void PostStages::releaseBloom(Bloom &b)
 
 void PostStages::releaseDefocusPipelines(Defocus &d)
 {
+    ++m_pipelineReleases;                     // ABI 53
     const int objects = (d.sprites ? 1 : 0) + (d.gather ? 1 : 0) + (d.clip ? 1 : 0)
         + (d.spriteBindings ? 1 : 0) + (d.gatherBindings ? 1 : 0) + (d.clipBindings ? 1 : 0)
         + (d.linearSampler ? 1 : 0) + (d.mipSampler ? 1 : 0);
@@ -688,6 +697,7 @@ QRhiTexture *PostStages::environment(const QByteArray &step) const
 
 void PostStages::releaseEnvironmentPipelines(Environment &e)
 {
+    ++m_pipelineReleases;                     // ABI 53
     const int objects = (e.pipeline ? 1 : 0) + (e.bindings ? 1 : 0) + (e.sampler ? 1 : 0) + (e.block ? 1 : 0);
     e.pipeline.reset();
     e.bindings.reset();
@@ -1135,7 +1145,7 @@ bool PostStages::defocusBindings(Defocus &d)
 
 bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs, const QRhiVertexInputLayout &layout,
                        QRhiBuffer *arena, quint32 conventionsBytes, quint32 defocusBlockBytes, QString *reason,
-                       int *objects)
+                       int *objects, WarmUnits *warm)
 {
     releasePipelines();
     beginBuildAttempts();
@@ -1188,7 +1198,7 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
                 p->setCullMode(QRhiGraphicsPipeline::None);
                 p->setShaderResourceBindings(b.down[0].get()); // every binding set has this layout
                 p->setRenderPassDescriptor(b.passes[0].get()); // every level's render pass is compatible (RGBA16F)
-                return created(createBuildResource(p.get()));
+                return created(createOrQueue(p.get(), warm, label + QByteArray(name))); // ABI 53
             };
             ok = pipeline(b.downFirst, downFirst, QRhiGraphicsPipeline::TargetBlend(), " down first")
                 && pipeline(b.downRest, down, QRhiGraphicsPipeline::TargetBlend(), " down")
@@ -1249,7 +1259,7 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
             d.clip->setCullMode(QRhiGraphicsPipeline::None);
             d.clip->setShaderResourceBindings(d.clipBindings.get());
             d.clip->setRenderPassDescriptor(d.belowPass.get());
-            ok = created(createBuildResource(d.clip.get()));
+            ok = created(createOrQueue(d.clip.get(), warm, label + QByteArrayLiteral(" clip"))); // ABI 53
             d.gather.reset(rhi->newGraphicsPipeline());
             countPipelineObjects(1);
             d.gather->setFlags(QRhiGraphicsPipeline::UsesScissor);
@@ -1261,7 +1271,7 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
             d.gather->setSampleCount(onto->samples);
             d.gather->setShaderResourceBindings(d.gatherBindings.get());
             d.gather->setRenderPassDescriptor(onto->renderPass.get());
-            ok = ok && created(createBuildResource(d.gather.get()));
+            ok = ok && created(createOrQueue(d.gather.get(), warm, label + QByteArrayLiteral(" gather")));
             d.sprites.reset(rhi->newGraphicsPipeline());
             countPipelineObjects(1);
             d.sprites->setFlags(QRhiGraphicsPipeline::UsesScissor);
@@ -1275,7 +1285,7 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
             d.sprites->setSampleCount(onto->samples);
             d.sprites->setShaderResourceBindings(d.spriteBindings.get());
             d.sprites->setRenderPassDescriptor(onto->renderPass.get());
-            ok = ok && created(createBuildResource(d.sprites.get()));
+            ok = ok && created(createOrQueue(d.sprites.get(), warm, label + QByteArrayLiteral(" sprites")));
             if (!ok)
                 *reason = QStringLiteral("defocus step %1: its pipelines could not be created").arg(d.spec.pass);
         }
@@ -1322,7 +1332,7 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
             e.pipeline->setCullMode(QRhiGraphicsPipeline::None);
             e.pipeline->setShaderResourceBindings(e.bindings.get());
             e.pipeline->setRenderPassDescriptor(e.pass.get());
-            ok = created(createBuildResource(e.pipeline.get()));
+            ok = created(createOrQueue(e.pipeline.get(), warm, label + QByteArrayLiteral(" copy"))); // ABI 53
             if (!ok)
                 *reason = QStringLiteral("environment step '%1': its pipeline could not be created")
                               .arg(QString::fromLatin1(e.spec.name));
@@ -1330,6 +1340,11 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
         }
     }
     return finish(ok);
+}
+
+QString PostStages::warmFailureNote() const
+{
+    return m_buildInjected ? QStringLiteral(" [harness fail_build=%1]").arg(m_failBuild) : QString();
 }
 
 bool PostStages::rebind(const SceneTargets &targets)

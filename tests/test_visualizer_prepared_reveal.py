@@ -279,3 +279,58 @@ def test_a_target_that_does_not_prepare_reveals_at_once():
     assert owner._mode_transition_phase == "fading_in" and not item.asked
 
 
+# Audit M1 (step 6): a mode without a prepared reveal (Bubble, Devcurve, Spectrum) drawn by the native core also
+# waits for the core's first drawn frame: its first records after a build make pipelines and draw nothing, and a fade
+# started at the first published frame faded in an empty card that the content then popped into.
+
+def _bare_item(route):
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+
+    item = VisualizerRenderItem.__new__(VisualizerRenderItem)
+    item._native_route = route
+    return item
+
+
+def test_the_item_reveals_a_native_mode_on_its_drawn_frame_and_a_python_route_never():
+    native = _bare_item(object())
+    assert all(native.renderer_reveals_on_drawn_frame(mode) for mode in ("devcurve", "bubble", "spectrum"))
+    assert not native.renderer_reveals_on_drawn_frame("no_such_mode")
+    # Negative control: without the native route (the Python renderers) nothing changes.
+    assert not _bare_item(None).renderer_reveals_on_drawn_frame("devcurve")
+
+
+@pytest.mark.parametrize("route,waits", [(object(), True), (None, False)])
+def test_a_native_target_without_a_prepared_reveal_waits_for_the_drawn_frame(route, waits):
+    clock, item = SimpleNamespace(now=5.0), _Item()
+    owner = _owner(clock, item)
+    owner._presentation_runtime.scene_controller.visualizer_item = _bare_item(route)
+    assert owner._reveal_waits_for_renderer("devcurve") is waits
+    assert owner._reveal_waits_for_renderer("shockwave_grid") is True    # its descriptor's prepared reveal, either way
+    # An item double without the method (an older surface) keeps the descriptor's rule.
+    owner._presentation_runtime.scene_controller.visualizer_item = SimpleNamespace()
+    assert owner._reveal_waits_for_renderer("devcurve") is False
+
+
+def test_a_devcurve_reveal_held_for_its_drawn_frame_fades_in_at_it():
+    clock, item = SimpleNamespace(now=5.0), _Item()
+    owner = _owner(clock, item)
+    owner._controller.mode_id = "devcurve"
+    owner._preparing_activation = ("devcurve", 7)       # what the commit arms on the native route (M1)
+    for _ in range(3):
+        clock.now += 0.05
+        owner.sync_present()
+        assert owner._mode_transition_phase == "waiting_target" and owner._mode_transition_fade == 0.0
+    assert item.asked[-1] == ("devcurve", 7)
+    item.prepared = True
+    clock.now += 0.05
+    owner.sync_present()
+    assert owner._mode_transition_phase == "fading_in" and owner._preparing_activation is None
+
+
+def test_both_commit_sites_arm_the_wait_through_the_one_rule():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "widgets" / "spotify_visualizer"
+              / "quick_display_visualizer_owner.py").read_text(encoding="utf-8")
+    assert source.count("(target, activation_id) if self._reveal_waits_for_renderer(target) else None") == 2
+    assert ".prepared_reveal else None" not in source

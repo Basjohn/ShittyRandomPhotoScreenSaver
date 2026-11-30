@@ -177,7 +177,12 @@ def program(variant: tuple) -> dict:
         if v["marks"]:
             passes.append(scene("basin", "mirror_marks", marks("mirror_marks"),
                                 depth="always" if prepared else "less_equal", when="reflections"))
-    passes.append(scene("basin", "surface", basin("surface"), depth="less_equal" if prepared else "less", write=True))
+    # After the prepass the surface writes no depth: its vertex stage is the prepass's (SHARED_VERTEX), so LESS_EQUAL
+    # passes only where its depth is the very depth already stored, and a write there changes no bit. The write was
+    # no pixel's, and beside the surface shader's discard it can hold the depth test back past that heavy shader
+    # (box 8.3).
+    passes.append(scene("basin", "surface", basin("surface"), depth="less_equal" if prepared else "less",
+                        write=not prepared))
     if v["marks"]:
         passes.append(scene("basin", "marks", marks("marks"), depth="less_equal"))
     passes.append(scene("skyline", "skyline",

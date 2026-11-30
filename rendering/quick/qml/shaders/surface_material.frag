@@ -36,6 +36,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 srpssConventions;   // x 1 flips the fragment row (every backend but OpenGL); y, z, w unused here
     vec2 targetPx;           // the render target's size in pixels
     float borderPixelRatio;  // device pixels per logical unit: a card border snaps to whole device pixels (the content clip's inset rule)
+    float opaqueOnly;        // 1: MaterialSurface's opaque cover (keeps only the pixels this surface covers fully)
 };
 layout(binding = 1) uniform sampler2D source;
 
@@ -276,4 +277,11 @@ void main() {
     // Both colour values are premultiplied. The round SDF coverage is calculated
     // once for the face and the ring, including thin 1 px borders and curved corners.
     fragColor = (face * max(0.0, inside - ringCoverage) + border * ringCoverage) * qt_Opacity;
+    // MaterialSurface's opaque cover (Current_Plan.md 8.0 round 2 (b)): the same quad and uniforms drawn again with no
+    // blending, so in Qt's opaque pass. It keeps exactly the pixels this surface covers fully (alpha 1, where source-over
+    // leaves the source and nothing of what lies beneath); every other pixel it discards and the surface itself
+    // (drawn just below it, blended) draws as before. The depth the cover writes then rejects everything beneath those
+    // pixels: the wallpaper, the dimming and the blended surface's own read-modify-write. After every derivative.
+    if (opaqueOnly > 0.5 && !(fragColor.a >= 1.0))
+        discard;
 }
