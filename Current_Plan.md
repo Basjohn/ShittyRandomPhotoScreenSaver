@@ -186,7 +186,9 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     Preserve hysteresis and resolve the fullscreen pixel-travel input at its actual owner. No GPU/audio playback,
     preset tuning or baseline replacement; at most 3 min CPU diagnostic per selected run.
   - [ ] Implement and prove the shared low-latency/Extra Calm bar filter against that reproduction, including
-    ordinary/fullscreen and activation/reset boundaries. Keep tuning with its canonical settings owner; regressions
+    ordinary/fullscreen and activation/reset boundaries. Commit exact drawn geometry before worker start; prove
+    multiple worker ticks before GUI delivery, display replacement/rollback and Studio geometry changes without
+    stale or assumed spans. Keep tuning with its canonical settings owner; regressions
     check behavior, not authored defaults. Record the intended response change and replace affected readings only
     through Fast guide 11.1 after acceptance; then finish 8.11 before Waveform fixes begin.
 - [ ] **8.11 Reactivity hashes and timing — AFTER SPECTRUM, BEFORE WAVEFORM (operator, 30 Nov).** Owning method:
@@ -276,8 +278,9 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   feasible automated checks support best-effort status; unavailable Linux hardware/runtime proof stays explicit
   and is not an operator-machine requirement or a claim of runtime acceptance.
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
-- [ ] 8.7 Tools the boxes need: complete 8.11 D's resource/player mappings before claiming all-nine-mode stream cost
-  (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
+- [ ] 8.7 Tools the boxes need: use 8.11 D's completed resource/player mappings and selected native readiness;
+  remaining mode-specific admission is still required before claiming all-nine-mode accepted stream cost
+  (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the
   GPU clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
   - [ ] The exact-optimisation proof on Vulkan (Sonnet a66b012d1d3e18969): `owner_render_parity --native --api vulkan`
     refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
