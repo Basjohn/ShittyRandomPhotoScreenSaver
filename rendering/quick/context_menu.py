@@ -350,6 +350,9 @@ class QuickContextMenuModel(QObject):
         )
         self._entries: tuple[QuickContextMenuEntry, ...] = ()
         self._entries_payload: list[dict[str, Any]] = []
+        # Whether QML has been told about the current entries. A hidden menu's rows are rebuilt when it next opens,
+        # not when its entries change (see ``replace_entries``).
+        self._entries_published = True
         self._visible = False
         self._anchor_x = 0.0
         self._anchor_y = 0.0
@@ -388,9 +391,20 @@ class QuickContextMenuModel(QObject):
             return False
         self._entries = normalized
         self._entries_payload = [entry.as_dict() for entry in normalized]
-        self.entriesChanged.emit()
+        # ``entriesChanged`` makes the QML Repeater rebuild every row and submenu row. While the menu is hidden that
+        # waits for ``open_at``: each Visualizer mode change used to rebuild every display's menu at once, 50-85 ms of
+        # GUI block per switch (audit G3a part 3), for menus nobody had open.
+        self._entries_published = False
+        if self._visible:
+            self._publish_entries()
         self.stateChanged.emit()
         return True
+
+    def _publish_entries(self) -> None:
+        if self._entries_published:
+            return
+        self._entries_published = True
+        self.entriesChanged.emit()
 
     def set_action_handler(
         self,
@@ -401,6 +415,8 @@ class QuickContextMenuModel(QObject):
     def open_at(self, x: float, y: float) -> bool:
         if not self._admission_open or not self._entries:
             return False
+        # The rows are current before the menu shows (a no-op when nothing changed since the last open).
+        self._publish_entries()
         next_x = float(x)
         next_y = float(y)
         anchor_changed = next_x != self._anchor_x or next_y != self._anchor_y
@@ -450,6 +466,7 @@ class QuickContextMenuModel(QObject):
         had_entries = bool(self._entries_payload)
         self._entries = ()
         self._entries_payload = []
+        self._entries_published = True
         self._action_handler = None
         if had_entries:
             self.entriesChanged.emit()

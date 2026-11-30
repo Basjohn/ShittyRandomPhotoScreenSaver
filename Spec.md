@@ -593,6 +593,12 @@ copies the file it already has for the display that was right-clicked, byte for 
 write as its own so the running sources and prefetch are not rebuilt (the image is already in rotation). No timer,
 poll, extra size or cache change is involved.
 
+Each display's retained context menu (`rendering/quick/context_menu.py::QuickContextMenuModel`) always holds the
+current rows, but a hidden menu tells QML only when it next opens: `replace_entries` on a hidden menu marks the rows
+stale and `open_at` publishes them before it shows. An open menu updates at once. A Visualizer mode change therefore
+rebuilds no menu (it rebuilt every display's, 50-85 ms of GUI block per switch); the first open after a change
+rebuilds that one menu.
+
 A local source folder has one spelling. Every place that adds, shows, de-duplicates or removes `sources.folders`
 entries (Sources tab, Guided Setup, the collection above) goes through `core/sources/folder_paths.py`: Windows
 separators, case- and separator-insensitive identity, so Qt's `C:/…` picker result and a `C:\…` path are one folder.

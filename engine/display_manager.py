@@ -2956,7 +2956,7 @@ class DisplayManager(QObject):
         from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
 
         unit = self._quick_visualizer_unit
-        committed = normalize_fullscreen_overlays(self._visualizer_section().get("fullscreen_overlays"))
+        committed = normalize_fullscreen_overlays(self._visualizer_setting("fullscreen_overlays"))
         try:
             started = bool(unit is not None and not unit.is_retired
                            and self._quick_custom_layout_owner.start_fullscreen(unit, committed))
@@ -3644,17 +3644,30 @@ class DisplayManager(QObject):
             section = self._widgets_config_snapshot.get("spotify_visualizer", {})
         return section if isinstance(section, Mapping) else {}
 
+    def _visualizer_setting(self, key: str, default: Any = None) -> Any:
+        """One key of the Visualizer section, copying only that key's value.
+
+        ``_visualizer_section`` copies the whole section (every mode's settings, presets and references): ~14 ms a
+        read on a real profile. The double-click cycle asked it once per candidate mode for ``mode_activation`` alone,
+        ~140 ms of GUI block per switch (audit G3a part 1). A manager that has no value (None) falls back to the
+        engine's snapshot, as the section read did."""
+
+        settings = self.settings_manager
+        value = None if settings is None else settings.get(f"widgets.spotify_visualizer.{key}")
+        if value is None:
+            snapshot = self._widgets_config_snapshot.get("spotify_visualizer", {})
+            value = snapshot.get(key, default) if isinstance(snapshot, Mapping) else default
+        return value
+
     def _expanded_display_mode_capable(self, mode_id: object) -> bool:
         from core.settings.visualizer_mode_registry import resolve_expanded_display_capable
 
-        return bool(resolve_expanded_display_capable(mode_id, self._visualizer_section().get("mode_activation")))
+        return bool(resolve_expanded_display_capable(mode_id, self._visualizer_setting("mode_activation")))
 
     def _expanded_display_requested(self) -> bool:
         from core.settings.models import normalize_expanded_display_requested
 
-        return normalize_expanded_display_requested(
-            self._visualizer_section().get("expanded_display_requested", False)
-        )
+        return normalize_expanded_display_requested(self._visualizer_setting("expanded_display_requested", False))
 
     def _persist_expanded_display_requested(self, requested: bool) -> None:
         """The intent's one narrow canonical write (only the reducer asks for it)."""
@@ -3801,7 +3814,7 @@ class DisplayManager(QObject):
             return False
         from core.settings.fullscreen_overlays import resolve_display_style
 
-        return bool(setter(resolve_display_style(self._visualizer_section().get("fullscreen_overlays"))))
+        return bool(setter(resolve_display_style(self._visualizer_setting("fullscreen_overlays"))))
 
     def _publish_expanded_overlay_media(self, model: Any) -> None:
         unit = self._quick_visualizer_unit
