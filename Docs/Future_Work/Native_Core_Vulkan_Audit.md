@@ -152,6 +152,48 @@ the operator's logs below replace it. Evidence:
     ~0.7 ms except the fence wait (2.0-2.2 ms in some takes, the CPU waiting on the GPU, a symptom, not a cost).
   - So the Vulkan extra is GPU time, not render-thread CPU: it is not in the calls the brief listed on the CPU side.
     The lead's visible and hidden takes split identically (`visab_00`/`_01`: 4.45 against 4.38 ms).
+- **The core's Vulkan-only draw rules B and C as suspects (30 Nov): they do not line up with the window extra.**
+  - *Why they exist* (`a137e1087`, N2.2, 13 Nov; `Native_Core_N06_N07_Qt_Facts.md` section I; Qt 6.12.0 QRhi defects
+    found under synchronisation validation):
+    - Rule B: QRhi gives a non-preserving offscreen render pass an UNDEFINED initial layout and no external
+      dependency, a write-after-write hazard between frames. So every core target keeps its contents
+      (`PreserveColorContents`), and one that must be cleared is cleared by its first draw.
+    - Rule C: QRhi's tracker makes a preserved image visible to the pass's write only, not to its load. So on Vulkan
+      the core records the transition to COLOR_ATTACHMENT_OPTIMAL itself, with read and write in the second scope,
+      inside `beginExternal`/`endExternal`. Extended later to depth (N3.1, D14 point 5), and to the multisampled
+      resolves (audit 2, H1: QRhi's resolve attachment is UNDEFINED with no external dependency, so that prime runs
+      at every run).
+  - *Blocks and clearing draws a frame (code read; no counter exists for external blocks).*
+
+    | | Spectrum [light mode] | Extruded Bubble |
+    |---|---|---|
+    | External blocks (Vulkan only) | 1: the surface's rule C prime (`surfaces.cpp` ~300; Qt Quick sampled the surface last frame) | ~8-12: that one, the scene runs' primes (the resolve prime at each of 3 runs, colour and depth where sampled), the capture's, the defocus run's and the post stages' level primes |
+    | Full-target clearing draws | 1 (`spectrum.cpp` ~834), on both APIs: not a Vulkan-only cost | ~2-4 (surface and scene or transparency targets' first runs), Vulkan only |
+    | Native background layer at rest | 0 (the frame driver records nothing at rest) | 0 |
+
+  - *Measured against them, with what is already on disk (no new build):*
+    - Offscreen, the same EB record with all its blocks and clearing draws costs 4.5 ms on Vulkan against 4.2 ms on
+      native OpenGL, which has none (finding 3). Rules B and C together are at most ~0.3 ms of an EB frame.
+    - 3a's resolve-free run also skipped that run's resolve prime block: one block and its barriers fewer each frame,
+      and no measurable gain on Vulkan (3a's result).
+    - 3b: the clear draw costs the same as OpenGL's glClear (1.292 against 1.287 ms).
+    - Spectrum has one block and one (both-API) clear draw a frame, yet pays the ~0.7 ms floor. Its whole Vulkan
+      render-thread cycle is 0.31 ms, so the per-block CPU flush is not the cost either.
+    - The offscreen host runs the same rules and is at parity; the extra appears only on a window. The cost is in
+      what the window does around the core's record, not in the record's blocks.
+  - *Blocks against barriers.* Not separable without a build. The existing controls that drop primes
+    (`scene_resolve_prime_control`, `scene_depth_prime_control`) remove the block and its barriers together, and the
+    one that adds empty blocks (`flush_defocus_*`) is OpenGL only. If it is ever wanted, a Vulkan control "N empty
+    external blocks per record" against "the same barriers batched in one block" splits them in one paced A/B.
+  - *So no rules B/C fix is written.* The bounded options, kept for the backlog, each leave the raw-Vulkan escape
+    hatch exactly as it is (the operator's constraint: future features stand on `beginExternal`/`endExternal`):
+    - Fewer blocks a record: gather the record's primes into the first block it opens. Reward ≤ ~0.3 ms on EB, ~0 on a
+      light mode. Risk: a prime must still precede the pass that loads it, and a capture or sample between runs
+      changes the layout again, so only the primes known at the record's start can move.
+    - Skip the redundant ones: `primeForLoad` already returns at COLOR_ATTACHMENT_OPTIMAL by QRhi's account; the
+      resolve prime cannot be dropped that way, because its hazard is the missing dependency, not the layout.
+    - Clear in the pass on Vulkan where nothing reads the old contents: reward ~0 (3b), and it reopens rule B's
+      hazard unless a prime barrier is recorded anyway.
 - **Next, exact.**
   - Split one Vulkan window frame by GPU work: a `wpr -start GPU` ETL over a hidden Display 1 Vulkan Spectrum take
     (the floor case), with an OpenGL take beside it. **It needs an elevated prompt: the lead or the operator runs
@@ -235,6 +277,9 @@ the operator's logs below replace it. Evidence:
     backend the change only swaps the run's framebuffer object for one with the same multisampled textures and no
     resolve, which removes that run's `glBlitFramebuffer` resolves; nothing in the record adds GL work. The cost is
     therefore likely the driver's (a multisampled texture attached to a second FBO), unproven and not run.
+  - One more reading of the same JSONs: OpenGL's whole-record timestamps did not rise (fix 7.05-7.07 ms in pairs 2-3,
+    control 7.12-7.26 ms), so the +0.85 ms is outside the timed record. The first fix-on OpenGL run paced at 75 Hz,
+    not 90 (CPU frame 10.2 ms), so its per-frame figure is ~3.8 ms, not 3.13.
   - The estimate (0.3-1.2 ms) was wrong on Vulkan too: the dropped resolves cost nothing measurable there. The
     resolve count is not where EB's time is.
 - **What happens.**
