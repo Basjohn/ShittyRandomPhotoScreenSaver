@@ -348,8 +348,10 @@ Keep diagnostic flags with the evidence so sampler cost can be interpreted. `pyt
 not a zero-overlap pass. Preserve PERF/QML/trace sidecars from the same run and count completions with
 `python tools\image_change_perf_parser.py logs\screensaver_perf.log`. `Current_Plan.md` owns the acceptance status.
 `python tools\frame_trace_cadence.py logs\screensaver_frame_trace.bin [--seconds]` reports Visualizer presentation
-cadence from the same trace: per-second publications/draws/repeated draws by transition state, and publication/swap
-gap frequency and periodicity with the logical dt, and classifies each presentation stall (Current_Plan N1). Plain
+cadence from the same trace: per-second publications/draws by transition state, and publication/swap
+gap frequency and periodicity with the logical dt, and classifies each presentation stall (Current_Plan N1). Native
+repeat rate and revision freshness are explicitly unavailable: those events carry Qt cycles, not logical revisions.
+The revision-based repeat/freshness view covers Python events only. Plain
 `--frame-trace` remains the low-observer binary trace. Add `--gui-stall-stacks` only when all-thread Python stacks are
 needed for a steady-state GUI-wake stall; that companion is separately admitted and disarms during lifecycle windows. Its
 dedicated observer thread is created/retired through the central affinity-lane threading infrastructure so the sampler remains
@@ -1311,5 +1313,9 @@ docstring before running one. Anything that opens a window is operator-only (pro
   warm windows: every prefix frame renders, only the fixed range reads back. It rejects missing prefix/changed target
   identity, checks Vulkan capture determinism, stops at the first mismatch and saves its frame. Old `--windows` draw
   selection is not a warm acceptance window. See Tooling for arguments and the fast guide for remaining integration.
+  L store selection uses manifest material (`--recording TAKE [--window NAME --role ROLE --run KEY]`, or `--stored`),
+  verifies corpus/fixture/module provenance before replay and stages captures until every selected run passes.
+  Permanent P acceptance is blocked pending trustworthy selected-device driver/Qt identity; direct player stores
+  are diagnostic evidence until that preflight exists.
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure judgements their harnesses and tests import): libraries, no command.
 - `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time, starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in `tools/baselines/preflip/`.

@@ -126,3 +126,62 @@ def test_window_against_a_full_take_uses_absolute_input_indices(tmp_path):
     assert result["changed"] == [4] and not result["identical"]
     baseline = {"hashes": {"vulkan": ["d", "e"]}, "input_indices": [3, 4]}
     assert player.against(tmp_path, "vulkan", baseline, (3, 5))["identical"]
+
+
+def test_window_against_rejects_a_matching_but_incomplete_tail(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "index_vulkan.json").write_text(json.dumps([
+        {"input": 3, "drawn": True, "hash": "d"}]), encoding="utf-8")
+    result = player.against(tmp_path, "vulkan", {"hashes": {"vulkan": list("abcde")}}, (3, 5))
+    assert result["changed"] == [] and not result["complete"] and not result["identical"]
+
+
+@pytest.mark.parametrize("rows", [[], [{"input": 0, "drawn": True, "hash": "12"}],
+                                   [{"input": 0, "drawn": True}, {"input": 1, "drawn": True}]])
+def test_capture_refuses_incomplete_or_unhashed_draws(tmp_path, rows):
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "index_vulkan.json").write_text(json.dumps(rows), encoding="utf-8")
+    with pytest.raises(ValueError, match="complete|every drawn"):
+        player.capture_rows(tmp_path, "vulkan", [{"input": i, "drawn": True} for i in range(2)], None)
+
+
+def test_failed_child_exit_cannot_use_an_existing_success_record(tmp_path, monkeypatch):
+    def run(command, **_kwargs):
+        record = command[command.index("--child-json") + 1]
+        from pathlib import Path
+        Path(record).write_text(json.dumps({"api": "vulkan", "drawn": 1, "error": None}), encoding="utf-8")
+        return SimpleNamespace(returncode=9, stderr="crashed after writing")
+
+    monkeypatch.setattr(player.subprocess, "run", run)
+    args = _args(tmp_path)
+    args.control = args.shader_control = None
+    record = player._run_child(args, tmp_path, "vulkan", None)
+    assert record["exit_code"] == 9 and "unsuccessfully" in record["error"]
+
+
+def test_compare_cannot_pass_with_duplicated_input_ids_even_when_pixels_repeat(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    out.mkdir()
+    args = _args(tmp_path)
+    calls = _children(monkeypatch, out)
+    inputs = [{"input": 0, "drawn": True}]
+    assert player.store_play(args, out, "bubble", inputs) == 0
+    args.store = "compare"
+    monkeypatch.setattr(player, "_run_child", lambda *_a, **_kw: {"drawn": 1})
+    work = out / "work"
+    (work / "index_vulkan.json").write_text(json.dumps([
+        {"input": 9, "drawn": True, "hash": "34" * 32}]), encoding="utf-8")
+    assert player.store_play(args, out, "bubble", inputs) == 1
+
+
+def test_first_difference_must_return_the_correct_prefix(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    rows = [{"input": 3, "drawn": True, "hash": "changed"}]
+    (work / "index_vulkan.json").write_text(json.dumps(rows), encoding="utf-8")
+    inputs = [{"input": i, "drawn": True} for i in range(5)]
+    assert player.capture_rows(tmp_path, "vulkan", inputs, (3, 5), stopped_at=0) == rows
+    with pytest.raises(ValueError, match="complete"):
+        player.capture_rows(tmp_path, "vulkan", inputs, (3, 5), stopped_at=1)

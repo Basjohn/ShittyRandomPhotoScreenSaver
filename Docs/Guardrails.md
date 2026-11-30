@@ -31,9 +31,14 @@ This is the **short preflight**, not a second documentation authority. Use the f
 - **No load runs by agents (operator, 7 Nov 2026).** `game60` / `tools/gpu_load_generator.py` / `--load` is the rare
   end-of-chain worst-case proof, never a baseline or a routine check ("it is hard on my entire system"). Only the lead
   runs it, at most 10 minutes, after the operator's yes. Agents never start it.
-- **Reactivity is memoryless (operator, 7 Nov 2026: "Adaptivity is the enemy").** The same music at the same playback
-  level draws the same response at any time in a song, after any break or louder/softer passage: no learned mean,
-  peak, floor or ratio against recent history in a response path. See `Docs/Guides/Visualizer_Reactivity_Authoring.md` §2B.
+- **Reactivity gain is memoryless (operator, 7 Nov 2026: "Adaptivity is the enemy").** No learned mean, peak, floor or
+  ratio against recent history may size a response; attack/release followers, simulation history and event-admission
+  thresholds remain valid (`Guides/Visualizer_Reactivity_Authoring.md` §2B). Proof replays preserve existing pipeline
+  state from input 0; a passing hash neither permits new adaptive gain nor closes a known authoring violation.
+- **Reactivity proof:** `Guides/Fast_Reactivity_Baselines.md` owns immutable local recordings, frozen acceptance
+  fixtures, fixed warm windows, Vulkan L/P material and proof budgets. Never edit a mutable preset to repair an oracle,
+  reselect a passing window, silently replace a recording or recapture an unexplained mismatch. Timing/freshness is a
+  separate T gate; absent native revision identity is unavailable evidence, never zero repeats/age.
 - **Evidence and scratch hygiene (operator, 7 Nov 2026: "agents have littered").**
   - **PNGs are not barred.** Stills (screenshots, contact sheets, comparisons) stay PNG, and tools and compare
     steps produce and read PNG as they need. Only a sequence of single frames used to show motion is replaced, by

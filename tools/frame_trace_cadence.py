@@ -11,8 +11,8 @@ Two views, both from the binary trace (read through ``tools/frame_trace_report.p
 
 A draw is the Python node's (``RENDER_DRAW``) or the native core's (``NATIVE_VISUALIZER_DRAW``: the bound composite's
 draw count moved in that Qt frame, Vulkan and OpenGL's native modes), and a swap is either's (``FRAME_SWAP``,
-``NATIVE_VISUALIZER_SWAP``). A native draw carries the Qt frame cycle, not the drawn revision, so it never counts as a
-repeat and the fresh-presentation view (publish -> swap of one revision) reads Python draws only.
+``NATIVE_VISUALIZER_SWAP``). A native draw carries the Qt frame cycle, not the drawn revision, so its repeat rate is
+unavailable. The fresh-presentation view reads Python draws only and reports that limitation.
 
 Current_Plan "Next up" N1 (Bubble micro-flicker, DevCurve travel jerk) starts here.
 """
@@ -57,19 +57,21 @@ def per_second(rows, *, verbose: bool) -> None:
                 windows[key]["repeat"] += 1
             seen[screen].add((aux, revision))
         elif event == NATIVE_DRAW:
-            windows[key]["draw"] += 1           # the Qt cycle, not a revision: never a repeat
+            windows[key]["draw"] += 1
+            windows[key]["native"] += 1         # the Qt cycle cannot establish revision repetition
         elif event == BACKGROUND_RENDER_BEGIN:
             windows[key]["bg"] += 1
     screens = sorted({screen for _second, screen in windows})
     seconds = sorted({second for second, _screen in windows})
     if verbose:
         print("sec | " + " | ".join(f"s{s} pub draw rep bg" for s in screens))
-    by_state = defaultdict(lambda: [0, 0, 0])
+    by_state = defaultdict(lambda: [0, 0, 0, 0])
     for second in seconds:
         cells = [windows[(second, screen)] for screen in screens]
         if verbose:
             print(f"{second:4d} | " + " | ".join(
-                f"{c['pub']:4d} {c['draw']:4d} {c['repeat']:4d} {c['bg']:4d}" for c in cells))
+                f"{c['pub']:4d} {c['draw']:4d} {str(c['repeat']) if not c['native'] else 'n/a':>4} {c['bg']:4d}"
+                for c in cells))
         for screen, cell in zip(screens, cells):
             if cell["pub"] < 50:
                 continue
@@ -78,10 +80,12 @@ def per_second(rows, *, verbose: bool) -> None:
             state[0] += 1
             state[1] += cell["draw"]
             state[2] += cell["repeat"]
+            state[3] += cell["native"]
     print("repeats by (screen, own transition, other transition): seconds, draws/s, repeats/s")
-    for (screen, own, other), (n, draws, repeats) in sorted(by_state.items()):
+    for (screen, own, other), (n, draws, repeats, native) in sorted(by_state.items()):
+        repeat_rate = f"{repeats / n:6.1f}" if not native else "unavailable(native revision missing)"
         print(f"  screen={screen} own={own!s:5} other={other!s:5} seconds={n:4d} "
-              f"draws/s={draws / n:6.1f} repeats/s={repeats / n:6.1f}")
+              f"draws/s={draws / n:6.1f} repeats/s={repeat_rate}")
 
 
 LONG_GAP_MS = 1000.0
@@ -197,6 +201,9 @@ def fresh_presentation(rows, refresh_hz: dict[int, float]) -> None:
     """What the viewer sees: for each revision's first swap, publish -> swap age, the spacing of fresh swaps
     against the spacing of their logical times, and (given the display refresh) how many refreshes each
     state is held for at the display. Seconds containing a transition or extra frames are included."""
+    for screen in sorted({row[2] for row in rows if row[1] in (NATIVE_DRAW, NATIVE_SWAP)}):
+        print(f"fresh native screen={screen} unavailable: native events carry Qt cycles, not logical revisions; "
+              "any revision-age figures below cover Python events only")
     published, first_swap, logical = {}, {}, {}
     for ts, event, screen, revision, logical_ns, aux in rows:
         key = (screen, aux, revision)

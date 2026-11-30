@@ -166,15 +166,16 @@ runs. After 8.11, order by reward:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [ ] **C/E foundation, Terra 6.1 Medium; lead reviews:** wire fixed manifest input windows, frozen settings fixtures
-    and detail-tier sentinels into the existing replay; keep logic warm from input 0, hash only the admitted window.
-    Measure EB L overhead before permanent capture; add provenance/preflight and run-budget guards at their owners.
-    Pre-dispatch: focused contract tests and one bounded CPU-only replay first, at most 3 minutes per smoke;
-    no permanent captures or GPU timing alongside other GPU work. Reports/evidence are reused for review; subsequent
-    scoped checks cost seconds to a minute. Cut stale-store comparisons and routine OpenGL runs. No coverage reduction
-    to meet a budget: over 10 min needs --full, over 15 min per mode or 30 min multi-mode needs a milestone decision.
-    Cheapest loop: one relevant L window; full admitted set once per affected mode at the end. Likeliest waste:
-    replaying stale sets or treating cold windows as warm; verify manifest/settings/window identity before replay.
+  - [ ] **C/E remaining:** reduce the full-canonical EB packer cost before permanent capture. The profile attributes
+    19.36 s self time / 546 calls to `mode_blocks` in a 6 s replay; do not tune simulation/cadence to compensate.
+    Warm L windows already skip unused stateless packing: same 150 inputs 11.02 -> 4.74 s with every judged digest
+    identical. Source/evidence: `.artifacts/handover/reactivity_windows/JOURNAL.md` and `eb_pack_ab.txt`.
+    Reuse evidence; CPU smoke at most 3 min, serialize GPU work. Over 10 min needs --full; over 15 min per mode or
+    30 min multi-mode needs an explicit milestone decision. The fixed-window/fixture/provenance L foundation is
+    landed; the fast guide owns its contract and controls. No permanent replacement set has been captured.
+  - [ ] **D prerequisite:** expose selected-device GPU/driver identity through the canonical Vulkan device facts and
+    verify it with Qt runtime before acceptance P renders. Device name is exposed, driver version is not; an adapter
+    inventory cannot establish which device rendered. Acceptance P refuses explicitly until this exists.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
     Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Warm P readback/4K support is landed:
     Vulkan 12-frame window equals its continuous 112-frame reference; moved-record control stops at input 100 and
@@ -187,7 +188,9 @@ runs. After 8.11, order by reward:
     establish P determinism, compare once; keep audio local and fixtures independent of mutable presets.
   - [ ] Target T only where the affected mechanism needs live cadence/freshness evidence. Existing live/visible/load
     holds still apply; hashes never establish timing acceptance. Prefer bounded hidden automation and retain any
-    truly display-dependent remaining gate explicitly as Awaiting Validation.
+    truly display-dependent remaining gate explicitly as Awaiting Validation. Native trace events currently carry Qt
+    cycle IDs, so native repeats/freshness are unavailable; report that explicitly, then add actual revision identity
+    at the trace owner before claiming native newest-state acceptance.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
@@ -230,7 +233,9 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Resume here**
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Active: Terra 6.1 Medium `reactivity_windows` (8.11 C/E integration), lead owns D/player and docs. Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
+  Next: 8.11 D's selected-device runtime identity prerequisite, with C/E's remaining full-canonical packer cost.
+  Terra 6.1 Medium implementation and Terra 6.1 High audits have returned; the lead owns checkpoints and next dispatch.
+  Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
   The orchestration handbook remains unchanged; this session's explicit roster overrides older assignments.
   Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into

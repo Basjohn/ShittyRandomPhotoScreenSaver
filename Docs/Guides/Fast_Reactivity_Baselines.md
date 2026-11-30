@@ -272,7 +272,7 @@ mode-local smoothing/history, Bubble population/wakes/ghosts, Extruded Bubble ch
 
 Therefore:
 
-- **L windows:** run logic from input 0 with the accepted adaptive configuration; begin comparing/hashing only at the
+- **L windows:** run logic from input 0 with the fixed acceptance configuration; begin comparing/hashing only at the
   fixed window start.
 - **P challenge/branch windows:** run the same 4K renderer from input 0 when renderer/GPU history can matter. Do not
   cold-start the renderer at the challenge input. To save cost, readback/hash only the accepted P window.
@@ -281,9 +281,10 @@ Therefore:
 
 This distinction is critical: "short proof window" means short **comparison/readback**, not fake cold state.
 
-Dynamic Floor remains off in the frozen baseline fixtures unless a separate challenge explicitly exists for it. The
-shared pipeline's ordinary adaptive behavior stays as accepted. A setting that learns from the song is never used as a
-hidden crutch to make a deterministic baseline pass.
+Dynamic Floor remains off in the frozen baseline fixtures unless a separate challenge explicitly exists for it.
+Preserve the current shared pipeline and its full history during proof; do not retune it to make a baseline pass.
+`Visualizer_Reactivity_Authoring.md` §2B still forbids learned response gain and permits followers/event-admission
+history. A hash pass does not accept an existing authoring violation or authorise new adaptive gain.
 
 ---
 
@@ -584,8 +585,8 @@ new expensive captures.
 - [x] `reactivity_store`: add `TIERS`, fixed canonical material, challenge windows and branch sentinels in place of the
   old `ACCEPTED` shape.
   Done 30 Nov: `TIERS`, `CANONICAL`, `FIXTURES` (Oscilloscope: Cobalt Terminal), `SENTINELS`, `material(mode)` (windows
-  from the manifest), `material_problems`; `ACCEPTED` is now derived (`accepted_runs`: canonical L takes plus selected
-  windows and sentinels warm from input 0) for `native_record_identity --stored`. The Tier 1 regime and Tier 2 warm
+  from the manifest), `material_problems`; `native_record_identity --stored` selects structured manifest material,
+  with keys retaining recording, window, role and run. The Tier 1 regime and Tier 2 warm
   windows are declared in the manifest but not yet selected (section 6, with 17 C): `material_problems` names them.
 - [x] New modes default Tier 1; demotion requires an explicit recorded decision.
   Done 30 Nov: `tier()` of an unlisted mode is 1; `tier_problems` fails a Tier 2 entry without `TIER_DECISIONS`.
@@ -608,10 +609,21 @@ new expensive captures.
 
 ### C. Fast warm windows
 
-- [ ] `native_record_identity`: support fixed start-input/length windows while running logic from input 0.
-- [ ] Selection is manifest-driven. Generic RMS/bass/flux analysis may propose windows but cannot alter acceptance
+- [x] `native_record_identity`: support fixed start-input/length windows while running logic from input 0. Acceptance
+  uses original recording frames, without the port script's pauses/orbits/switches; first differences report absolute
+  input indices. P delivery generation retains the complete prefix for the player.
+- [x] Selection is manifest-driven. Generic RMS/bass/flux analysis may propose windows but cannot alter acceptance
   windows at compare time.
-- [ ] Add `--settings-file` / equivalent acceptance-fixture loading; presets are never read as baseline oracles.
+- [x] Add `--settings-file` / equivalent acceptance-fixture loading; presets are never read as baseline oracles.
+  Activation selects Custom so a mutable preset cannot overlay the frozen fixture. Store preflight binds recording
+  SHA, manifest digest, fixture/resolved settings and verified actual module SHA/ABI. Undefined windows and stale
+  provenance refuse before replay. Capture requires a reason, forbids controls and stages L until all selected runs
+  succeed. Canonical Oscilloscope temporary-store capture/compare matched 5,455 original inputs; changed recording
+  provenance refused. This is tooling evidence, not a permanent baseline admission.
+  A selected L window must contain a drawn input; drawn pre-roll cannot make an all-undrawn window judgeable.
+  Profile-driven pre-roll cut: stateless block packing is skipped only outside judged L with no P deliveries or
+  controls. EB same-150-input A/B: 11.020 -> 4.735 s; every selected digest, including geometry, matches. Full canonical
+  packing remains a separate cost problem (E); no product cadence or simulation work was removed.
 
 ### D. P without needless full readback
 
@@ -623,16 +635,24 @@ new expensive captures.
   its first judged input (100) and keeps only that PNG. Vulkan capture draws twice and refuses nondeterminism before
   storing; scale/window mismatch refuses before drawing. Evidence: `native_core/fast_proof/20261130_warm_player_*`
   and `20261130_player_window_equivalence` in the local evidence root.
+  Both draws must return the complete input sequence and every drawn hash; failed child exits and truncated,
+  duplicated or misordered indices cannot capture/compare successfully. A first-difference stop must return its
+  exact prefix. Window-against-full comparison validates the complete requested range.
+- [ ] Expose selected-device GPU/driver identity through the canonical native Vulkan device-facts API, record Qt
+  runtime, and validate compatibility before any acceptance P material renders. The current API exposes device name
+  but not driver version; an OS/NVIDIA adapter inventory cannot identify the selected device. Acceptance `--layers P`
+  currently refuses explicitly; direct player stores remain diagnostic. Integrate all registry modes before capture.
 - [ ] Later: implement diagnostic GPU-side tile hashing/reduction with one-pixel/small-region/full-region negative
   controls. Do not weaken current full-frame coverage until this proves equivalent detection.
 
 ### E. Cost guards
 
-- [ ] Every invocation prints its exact components and measured/estimated wall time before starting.
-- [ ] Keep the existing >10 min `--full` acknowledgement.
-- [ ] Add a stronger milestone guard: an agent cannot start >15 min per-mode or >30 min multi-mode proof merely with
-  `--full`; require an explicit lead/operator milestone flag/decision.
-- [ ] Stop the set at first failing accepted run unless an explicit diagnostic mode asks for more failures.
+- [x] Every admitted invocation prints components and measured/estimated wall time before replay; measured material
+  keys and per-material layers are retained, including L pre-roll for P-only material and repeated P capture.
+- [x] Keep the existing >10 min `--full` acknowledgement.
+- [x] Add a stronger per-mode guard: >15 min requires `--milestone-reason` as well as `--full`.
+- [ ] Enforce the >30 min aggregate milestone limit if a multi-mode command is introduced (current CLI is one mode).
+- [x] Stop the set at first failing accepted run; never replace part of a selected L capture after later failure.
 - [ ] Fix Extruded Bubble L harness overhead before its permanent capture; a 60 s L run should not consume many
   minutes merely because of proof-tool architecture.
 
@@ -648,7 +668,7 @@ new expensive captures.
 
 - [ ] Update `Native_Parity_And_Timing_Proof.md`, `Harness_Index.md`, `Docs/Guardrails.md` and tool help so they agree on
   local-only master/working recordings, tiers, challenges, branch sentinels and run budgets.
-- [ ] Remove/retire old OpenGL routine baseline instructions where Vulkan is the sole judge.
+- [x] Remove/retire old OpenGL routine baseline instructions where Vulkan is the sole judge.
 - [ ] Tests cover missing/mutated recording, manifest mismatch, moved challenge window, uncovered branch, accidental
   re-baseline, too-costly run, worktree retirement, and protected-master immutability.
 - [ ] Only after A–G are green: capture the replacement Tier 1 sets and each Tier 2 mode once.

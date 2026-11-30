@@ -131,9 +131,10 @@ def test_one_record_serves_either_side_and_a_stale_or_other_side_store_is_refuse
     assert not result["identical"] and result["columns"]["blocks_read"]["count"] == 12
 
 
-def test_every_accepted_run_has_a_distinct_key():
-    for mode, runs in rs.ACCEPTED.items():
-        keys = [rs.run_key(take, run) for take, run, _seconds in runs]
+def test_every_material_has_a_distinct_key():
+    for mode in rs.TIERS:
+        runs = rs.material(mode)
+        keys = [rs.material_key(item) for item in runs]
         assert runs and len(set(keys)) == len(keys), mode
 
 
@@ -225,8 +226,12 @@ def test_each_acceptance_fixture_names_its_mode_and_tier():
 def _timed_store(folder: Path, mode: str, runs, wall_s: float) -> None:
     """``runs`` stored in ``folder`` on L and on every judged P backend, each measured at ``wall_s``."""
     columns = {"record": _column(4, "r")}
-    for take, run, seconds in runs:
-        key = rs.run_key(take, run)
+    for item in runs:
+        if isinstance(item, dict):
+            key, seconds = rs.material_key(item), item['_seconds']
+        else:
+            take, run, seconds = item
+            key = rs.run_key(take, run)
         rs.store_run(rs.path(mode, "L", store=folder), mode=mode, layer="L", api=None, key=key,
                      entry={**_l_entry(columns), "seconds": seconds, "wall_s": wall_s})
         for api in rs.P_APIS[mode]:
@@ -236,36 +241,37 @@ def _timed_store(folder: Path, mode: str, runs, wall_s: float) -> None:
 
 def test_an_invocation_past_the_limit_is_refused_with_the_scoped_command_unless_full(tmp_path):
     mode = "bubble"
-    runs = rs.ACCEPTED[mode]
+    runs = [{**item, 'layers': ['L', 'P'], '_seconds': rs.CANONICAL_SECONDS}
+            for item in rs.material(mode) if item['role'] == 'canonical']
     each = rs.FULL_LIMIT_S / (len(runs) * (1 + len(rs.P_APIS[mode]))) * 1.5     # the whole set over the limit
     _timed_store(tmp_path, mode, runs, each)
     one = runs[:1]
     plan = rs.guard(mode, "compare", one, ["L"], rs.P_APIS[mode], store=tmp_path)
     assert plan["total_s"] == pytest.approx(each, abs=0.1) and plan["total_s"] <= rs.FULL_LIMIT_S
-    assert one[0][0] in rs.describe(plan)
+    assert one[0]['recording'] in rs.describe(plan)
     # The whole set with P: refused, the message naming the plan and the one-take L command.
     with pytest.raises(rs.TooCostly) as refused:
         rs.guard(mode, "compare", runs, ["L", "P"], rs.P_APIS[mode], store=tmp_path)
     message = str(refused.value)
-    assert "--full" in message and "--layers L" in message and f"--recording {runs[0][0]}" in message
+    assert "--full" in message and "--layers L" in message and f"--recording {runs[0]['recording']}" in message
     assert rs.guard(mode, "compare", runs, ["L", "P"], rs.P_APIS[mode], store=tmp_path, full=True)["total_s"] > \
         rs.FULL_LIMIT_S
-    # A capture draws OpenGL twice, and a run not stored is estimated at the mode's measured rate.
-    capture = rs.estimate(mode, "capture", one, ["L", "P"], ("opengl",), store=tmp_path)
-    assert capture["runs"][0]["parts_s"]["opengl"] == pytest.approx(2 * each, abs=0.1)
+    # A capture draws Vulkan twice, and a run not stored is estimated at the mode's measured rate.
+    capture = rs.estimate(mode, "capture", one, ["L", "P"], ("vulkan",), store=tmp_path)
+    assert capture["runs"][0]["parts_s"]["vulkan"] == pytest.approx(2 * each, abs=0.1)
     new = rs.estimate(mode, "capture", (("another_take", "", 30.0),), ["L"], (), store=tmp_path)
-    rate = each * len(runs) / sum(seconds for _take, _run, seconds in runs)        # wall time per take second
+    rate = each * len(runs) / sum(item['_seconds'] for item in runs)        # wall time per take second
     assert new["total_s"] == pytest.approx(rate * 30.0, abs=0.1)
     # Nothing measured to go by: the cost is unknown, which needs --full too.
     with pytest.raises(rs.TooCostly):
         rs.guard(mode, "capture", one, ["L"], (), store=tmp_path / "empty")
 
 
-def test_a_run_that_cannot_judge_is_refused_before_anything_runs(tmp_path):
+def test_a_run_that_cannot_judge_is_refused_before_anything_runs(tmp_path, monkeypatch):
     from tools.visualizer_replay import native_record_identity as layer_l
 
     unjudged = next(api for api in ("opengl", "vulkan") if api not in rs.P_APIS["extruded_bubble"])
-    runs = rs.ACCEPTED["extruded_bubble"][:1]
+    runs = [{**rs.material('extruded_bubble')[0], '_seconds': 60.0}]
     for action in ("capture", "compare"):
         with pytest.raises(rs.NoJudge):
             rs.guard("extruded_bubble", action, runs, ["L", "P"], (unjudged,), store=tmp_path, full=True)
@@ -276,8 +282,10 @@ def test_a_run_that_cannot_judge_is_refused_before_anything_runs(tmp_path):
                               store=tmp_path, layers=("L", "P"), apis=(unjudged,), full=True)
     assert not out.exists()
     # A stored floor run whose margin covers every frame is refused on compare; one with a real floor is judged.
-    take, run, seconds = rs.ACCEPTED["bubble"][0]
-    key = rs.run_key(take, run)
+    monkeypatch.setitem(rs.P_APIS, "bubble", ("opengl",))
+    item = rs.material('bubble')[0]
+    seconds = 60.0
+    key = rs.material_key(item)
     file = rs.path("bubble", "P", "opengl", tmp_path)
     hashes = _column(10, "p")
     rs.store_run(file, mode="bubble", layer="P", api="opengl", key=key,
@@ -322,3 +330,203 @@ def test_a_native_only_run_is_repeatable_and_a_dropped_frame_is_caught_at_its_in
     at = stopped["controls_applied"]["drop"]
     assert stopped["stopped_at"]["input"] == at and stopped["digests"]["inputs"] == at + 1 < digests["inputs"]
     assert not stopped["complete"]
+
+
+def test_window_digest_compares_absolute_input_after_warmup():
+    from tools.visualizer_replay import native_record_identity as identity
+    mirror = identity.IdentityMirror(identity.MODES['bubble'], None, switch_input=10, out=None, window=(2, 4))
+    mirror._native = lambda **_kwargs: {'drawn': False}
+    mirror.expect = {'record': [rs.ZERO, rs.ZERO]}
+    for index in range(5):
+        mirror.frame(index)
+    assert mirror.digests.entry()['inputs'] == 2
+    mirror = identity.IdentityMirror(identity.MODES['bubble'], None, switch_input=10, out=None, window=(2, 4))
+    mirror._native = lambda **_kwargs: {'drawn': False}
+    mirror.expect = {'record': [rs.ZERO, rs.digest('changed')]}
+    mirror.frame(0)
+    mirror.frame(1)
+    mirror.frame(2)
+    with pytest.raises(identity.FirstDifference) as error:
+        mirror.frame(3)
+    assert error.value.index == 3
+
+
+def test_acceptance_fixture_is_loaded_and_validated(tmp_path):
+    from tools.visualizer_replay import native_record_identity as identity
+    file = tmp_path / 'fixture.json'
+    file.write_text(json.dumps({'mode': 'bubble', 'acceptance_fixture': {'tier': rs.tier('bubble')}, 'snapshot': {'widgets': {'spotify_visualizer': {'a_setting': 42}}}}), encoding='utf-8')
+    assert identity.load_settings_fixture(file, 'bubble') == {'a_setting': 42}
+    with pytest.raises(ValueError):
+        identity.load_settings_fixture(file, 'sphere')
+
+
+def test_store_preflight_refuses_unproven_old_references_before_replay(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+    monkeypatch.setattr(rs, 'guard', lambda *a, **kw: {'total_s': 0, 'runs': []})
+    monkeypatch.setattr(rs, 'describe', lambda plan: 'plan')
+    monkeypatch.setattr(identity, 'run', lambda *a, **kw: pytest.fail('replay started'))
+    out = tmp_path / 'out'
+    with pytest.raises(rs.Refused, match='provenance'):
+        identity.baseline_runs('bubble', 'compare', [('take', '', 1)], out=out, module_dir=tmp_path, store=tmp_path)
+    assert not out.exists()
+
+
+def test_acceptance_fixture_survives_activation_and_sentinel_uses_canonical_detail():
+    from tools.visualizer_replay import native_record_identity as identity
+    from tools.visualizer_replay.owner_worker_gate import activation_inputs
+    mode = 'extruded_bubble'
+    fixture = identity.load_settings_fixture(rs.fixture(mode), mode)
+    settings = identity.acceptance_settings(mode, '', fixture)
+    resolved = activation_inputs({'spotify_visualizer': settings}, mode)['resolved_activation'].resolved_config
+    key = 'extruded_bubble_light_strength'
+    assert resolved[key] == fixture[key]
+    detail = identity.acceptance_settings(mode, ':scene3d_detail=Balanced', fixture)
+    assert detail['scene3d_detail'] == 'Balanced'
+    assert detail[key] == settings[key]
+    with pytest.raises(ValueError):
+        identity.acceptance_settings(mode, ':scene3d_detail=unknown', fixture)
+
+
+def test_material_selection_rejects_unselected_and_distinguishes_windows():
+    from tools import recording_corpus as corpus
+    manifest = corpus.load_manifest()
+    canonical = rs.select_material('bubble', recording='human_heavy1', manifest=manifest)[0]
+    challenge = rs.select_material('bubble', recording='samesea_sustainedchallenge', window='sustained_smoothing', manifest=manifest)[0]
+    assert rs.material_key(canonical) != rs.material_key(challenge)
+    with pytest.raises(rs.Refused):
+        rs.select_material('bubble', all_material=True, manifest=manifest)
+    with pytest.raises(rs.Refused):
+        rs.select_material('bubble', recording='anything_mixed2', window='tier1_regime', manifest=manifest)
+
+
+def test_changed_module_artifact_fails_provenance(tmp_path):
+    module = tmp_path / '_srpss_native_core.pyd'
+    module.write_bytes(b'one')
+    manifest = {'commit': 'abc', 'files': {module.name: {'sha256': __import__('hashlib').sha256(b'one').hexdigest()}}}
+    (tmp_path / 'remote_build_manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+    assert rs.module_identity({}, tmp_path)['sha256'] == manifest['files'][module.name]['sha256']
+    module.write_bytes(b'two')
+    with pytest.raises(ValueError, match='SHA-256'):
+        rs.module_identity({}, tmp_path)
+
+
+def test_structured_cost_uses_window_identity_and_p_only_logic_cost(tmp_path):
+    item = {'role': 'branch:x', 'recording': 'take', 'window': 'w', 'run': ':x', 'layers': ['P'], '_seconds': 40.0}
+    key = rs.material_key(item)
+    rs.store_run(rs.path('bubble', 'P', 'vulkan', tmp_path), mode='bubble', layer='P', api='vulkan', key=key,
+                 entry={'hashes': ''.join(_column(4, 'p')), 'wall_s': 12.0, 'l_wall_s': 8.0, 'seconds': 40.0})
+    plan = rs.estimate('bubble', 'compare', [item], ['P'], ('vulkan',), store=tmp_path)
+    assert plan['runs'][0]['key'] == key
+    assert plan['runs'][0]['parts_s'] == {'L': 8.0, 'vulkan': 12.0}
+    assert plan['total_s'] == 20.0
+    another = {**item, 'window': 'other'}
+    assert rs.material_key(another) != key
+
+
+def test_milestone_reason_required_above_fifteen_minutes(tmp_path):
+    runs = [('take', '', 60.0)]
+    _timed_store(tmp_path, 'bubble', runs, 901.0)
+    with pytest.raises(rs.TooCostly, match='milestone'):
+        rs.guard('bubble', 'compare', runs, ['L'], (), store=tmp_path, full=True)
+    assert rs.guard('bubble', 'compare', runs, ['L'], (), store=tmp_path, full=True,
+                    milestone_reason='documented milestone decision')['total_s'] == 901.0
+
+
+def test_capture_is_staged_and_controls_cannot_poison_reference(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+    target = rs.path('bubble', 'L', store=tmp_path)
+    target.write_bytes(b'old-reference')
+    def fake(mode, action, runs, *, store, **kwargs):
+        rs.path(mode, 'L', store=store).write_bytes(b'new-reference')
+        return {'pass': False}
+    monkeypatch.setattr(identity, '_baseline_runs', fake)
+    kwargs = dict(out=tmp_path / 'out', module_dir=tmp_path, store=tmp_path, reason='test')
+    assert not identity.baseline_runs('bubble', 'capture', [], **kwargs)['pass']
+    assert target.read_bytes() == b'old-reference'
+    with pytest.raises(rs.Refused, match='controls'):
+        identity.baseline_runs('bubble', 'capture', [], controls=(('drop', 1),), **kwargs)
+    with pytest.raises(rs.Refused, match='reason'):
+        identity.baseline_runs('bubble', 'capture', [], out=tmp_path, module_dir=tmp_path, store=tmp_path)
+    assert target.read_bytes() == b'old-reference'
+    def succeeded(mode, action, runs, *, store, out, **kwargs):
+        rs.path(mode, 'L', store=store).write_bytes(b'new-reference')
+        out.mkdir()
+        return {'pass': True}
+    monkeypatch.setattr(identity, '_baseline_runs', succeeded)
+    assert identity.baseline_runs('bubble', 'capture', [], **kwargs)['pass']
+    assert target.read_bytes() == b'new-reference'
+
+
+def test_acceptance_pixels_fail_closed_without_adapter_identity(tmp_path):
+    from tools.visualizer_replay import native_record_identity as identity
+    with pytest.raises(rs.Refused, match='adapter'):
+        identity.baseline_runs('bubble', 'compare', [], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=tmp_path, layers=('P',), apis=('vulkan',))
+    assert not (tmp_path / 'out').exists()
+
+
+def test_window_skips_packing_only_when_nothing_consumes_warmup():
+    from tools.visualizer_replay import native_record_identity as identity
+    calls = []
+    mirror = identity.IdentityMirror(identity.MODES['bubble'], None, switch_input=10, out=None, window=(2, 4))
+    mirror._native = lambda **kwargs: calls.append(kwargs.get('pack_blocks', True)) or {'drawn': False}
+    mirror.frame(0)
+    mirror.frame(2)
+    assert calls == [False, True]
+    calls.clear()
+    mirror.controls = {'drop': 999}
+    mirror.frame(1)
+    assert calls == [True]
+    calls.clear()
+    mirror.controls = {}
+    class Sink:
+        def add(self, *_args):
+            pass
+    mirror.deliveries = Sink()
+    mirror.frame(1)
+    assert calls == [True]
+
+
+def test_scoped_command_keeps_window_role_and_never_invents_l_for_p_only(tmp_path):
+    item = {'role': 'branch:tier', 'recording': 'take', 'window': 'warm', 'run': ':scene3d_detail=Balanced',
+            'layers': ['L', 'P'], '_seconds': 40.0}
+    plan = rs.estimate('bubble', 'compare', [item], ['L'], (), store=tmp_path)
+    command = rs.scoped_command(plan)
+    assert '--window warm' in command and '--role branch:tier' in command and '--run' in command
+    item['layers'] = ['P']
+    plan = rs.estimate('bubble', 'compare', [item], ['P'], ('vulkan',), store=tmp_path)
+    assert 'No selected material admits L' in rs.scoped_command(plan)
+
+
+def test_warm_drawn_inputs_do_not_make_an_undrawn_window_judgeable():
+    from tools.visualizer_replay import native_record_identity as identity
+    mirror = identity.IdentityMirror(identity.MODES['bubble'], None, switch_input=10, out=None, window=(2, 4))
+    records = iter([{'drawn': True, 'record': b'warm', 'settings': {}, 'card': {}, 'blocks': {}},
+                    {'drawn': True, 'record': b'warm', 'settings': {}, 'card': {}, 'blocks': {}},
+                    {'drawn': False}, {'drawn': False}])
+    mirror._native = lambda **_kwargs: next(records)
+    for index in range(4):
+        mirror.frame(index)
+    assert mirror.counts['first']['compared'] == 2
+    assert mirror.selected_drawn == 0
+    assert not mirror.selected_judgeable()
+
+
+def test_acceptance_run_rejects_an_undrawn_window_after_drawn_warmup(monkeypatch):
+    from types import SimpleNamespace
+    from tools.visualizer_replay import native_record_identity as identity
+    from tools.visualizer_replay import owner_worker_gate as gate
+    import tools.expanded_visualizer_evidence as evidence
+    monkeypatch.setattr(evidence, 'shipped_clip', lambda seconds: SimpleNamespace(name='test', frames=[0, 1, 2, 3]))
+    def native(mirror, **kwargs):
+        return ({'drawn': True, 'record': b'warm', 'settings': {}, 'card': {}, 'blocks': {}}
+                if mirror.index < 2 else {'drawn': False})
+    monkeypatch.setattr(identity.IdentityMirror, '_native', native)
+    def replay(mode, script, *, scene_mirror, **kwargs):
+        for index, _item in enumerate(script):
+            scene_mirror.frame(index)
+        return {'inputs': len(script), 'final_mode': mode}
+    monkeypatch.setattr(gate, 'identity_run', replay)
+    report = identity.run('bubble', seconds=1, acceptance=True, window=(2, 4))
+    assert report['inputs'] == 4 and report['digests']['inputs'] == 2
+    assert report['selected_drawn'] == 0 and not report['complete']

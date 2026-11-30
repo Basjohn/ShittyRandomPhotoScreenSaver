@@ -451,8 +451,10 @@ def against(out: Path, api: str, baseline: dict, window: tuple[int, int] | None 
     old_by_input = dict(zip(indices, old))
     changed = [row["input"] for i, row in enumerate(rows)
                if i not in skipped and (row["input"] not in old_by_input or old_by_input[row["input"]] != new[i])]
+    expected = list(range(*window)) if window is not None else indices
+    complete = [row["input"] for row in rows] == expected
     return {"compared": True, "frames": [len(old), len(new)], "judged": len(new) - len(skipped), "changed": changed,
-            "identical": not changed and (window is not None or len(old) == len(new)) and len(new) > len(skipped)}
+            "complete": complete, "identical": complete and not changed and len(new) > len(skipped)}
 
 
 def main(argv=None) -> int:
@@ -574,12 +576,32 @@ def _run_child(args, out: Path, api: str, frames_dir: Path | None, *, tag: str =
     record.update(exit_code=code, wall_s=round(time.monotonic() - started, 1))
     if code != 0 or record.get("error"):
         record["stderr_tail"] = (stderr or "")[-4000:]
+        record["error"] = record.get("error") or f"the child exited unsuccessfully ({code})"
     return record
 
 
 def _hashes(out: Path, tag: str) -> list:
     rows = json.loads((out / "work" / f"index_{tag}.json").read_text(encoding="utf-8"))
     return [row.get("hash") for row in rows]
+
+
+def capture_rows(out: Path, tag: str, inputs: list, window: tuple[int, int] | None,
+                 stopped_at: int | None = None) -> list:
+    """Validate the whole judged sequence, or exactly the prefix ending at its first difference."""
+    rows = json.loads((out / "work" / f"index_{tag}.json").read_text(encoding="utf-8"))
+    selected = [line for line in inputs if window is None or window[0] <= line["input"] < window[1]]
+    if stopped_at is not None:
+        if not isinstance(stopped_at, int) or not 0 <= stopped_at < len(selected):
+            raise ValueError("invalid first-difference input offset")
+        selected = selected[:stopped_at + 1]
+    if not selected or [row["input"] for row in rows] != [line["input"] for line in selected]:
+        raise ValueError("capture did not return the complete judged input sequence")
+    if any(bool(row.get("drawn")) != bool(line.get("drawn")) or
+           (line.get("drawn") and not row.get("hash")) for row, line in zip(rows, selected)):
+        raise ValueError("capture did not hash every drawn input")
+    if stopped_at is None and not any(row.get("hash") for row in rows):
+        raise ValueError("capture returned no pixel hashes")
+    return rows
 
 
 def multisampled(mode: str, inputs: list) -> bool:
@@ -631,7 +653,14 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
             failed = True
             print(f"[PLAYER] {api}: ERROR {record['error']}", flush=True)
             break
-        hashes = [rs.short(h) for h in _hashes(out, api)]
+        try:
+            rows = capture_rows(out, api, inputs, window,
+                                record.get("stopped_at") if args.store == "compare" else None)
+        except (OSError, ValueError, KeyError) as error:
+            report["results"][api] = {"pass": False, "error": str(error)}
+            failed = True
+            break
+        hashes = [rs.short(row.get("hash")) for row in rows]
         result: dict = {"frames": len(hashes), "drawn": record.get("drawn"), "seconds": record.get("seconds"),
                         "wall_s": record.get("wall_s"), "file": str(file)}
         if args.store == "capture":
@@ -646,7 +675,12 @@ def store_play(args, out: Path, mode: str, inputs: list) -> int:
                     failed = True
                     print(f"[PLAYER] {api} repeat: ERROR {again['error']}", flush=True)
                     break
-                repeat = [rs.short(h) for h in _hashes(out, f"{api}_repeat")]
+                try:
+                    repeat = [rs.short(row.get("hash")) for row in capture_rows(out, f"{api}_repeat", inputs, window)]
+                except (OSError, ValueError, KeyError) as error:
+                    report["results"][api] = {"pass": False, "error": str(error)}
+                    failed = True
+                    break
                 floor = sum(1 for a, b in zip(hashes, repeat) if a != b) + abs(len(hashes) - len(repeat))
                 result.update(floor_frames=floor, repeat_wall_s=again.get("wall_s"))
                 if api == "vulkan" and floor:
@@ -698,6 +732,12 @@ def _play(args, out: Path, mode: str, inputs: list, frames_dir: Path, images_dir
         print(f"[PLAYER] {api}: {record.get('drawn')} frames drawn in {record.get('seconds')} s"
               + (f"; ERROR {record['error']}" if record.get("error") else ""), flush=True)
         if not record.get("error"):
+            if not args.windows:
+                try:
+                    capture_rows(out, api, inputs, window)
+                except (OSError, ValueError, KeyError) as error:
+                    record["error"] = str(error)
+                    continue
             rows, _ = _frames(out, api)
             report["hashes"][api] = [row.get("hash") for row in rows]
             report["input_indices"] = [row["input"] for row in rows]
