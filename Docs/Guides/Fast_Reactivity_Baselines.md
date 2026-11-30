@@ -511,11 +511,21 @@ Extruded Bubble's measured 6.5–8.5 minutes for a 60 s **L-only** replay is har
 its logic at real time. Fix/measure that overhead before capturing the new permanent Tier 1 set. Do not design the
 baseline around a pathological tool and then use the resulting 45–55 minute estimate as normal.
 
-The ABI 54 diagnostic candidate prepares the immutable runtime schema/program/reflection once in an owned CPU-only
+The ABI 54 diagnostic API prepares the immutable runtime schema/program/reflection once in an owned CPU-only
 capsule and calls the canonical packer for every changing input. Layer L keeps one resident entry per instance under
 the complete size/variant key and caches only invariant source attribution after the first successful pack. It retains
 no renderer resources, settings, record, card or packed output. The one-shot API remains the byte/refusal oracle.
-Native build, equivalence/lifetime tests and the same 546-input EB replay are required before claiming the cost fix.
+GitHub native run 46485133562 built checkpoint `ec4f5b934`; five actual native equivalence/refusal/lifetime tests and
+29 consumer/loader checks passed. On that same build, all L digests of the identical 546-input EB sequence match:
+one-shot 37.79 s, prepared 17.70 s (53% less harness wall time). Bubble and EB repeat/drop controls also passed.
+Evidence: `native_core/fast_proof/20261130_prepared_packer/{oneshot54,after}.json`. Measure the corrected full-canonical
+cost before permanent capture; this bounded CPU result establishes neither product timing nor pixel fidelity.
+
+Pixel replay also needs deterministic diagnostic preparation. ABI 55 adds a default-off, per-mode warm-all policy:
+queued pipelines finish in the input's existing record, which can then draw, without another material frame or target
+readback. The idle path does not read the flag. Ordinary warming retains its budget and cadence. The explicit
+warm-all stale-queue edge rebuilds once, then refuses another stale result. Native build/draw proof and player
+integration remain required before this candidate can certify P hashes.
 
 ---
 

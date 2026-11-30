@@ -763,6 +763,11 @@ public:
     // swap interval or vsync) and the next sync records (nothing else changed, so without the flag it would not). The
     // record decides when it asks (ModeContent::record): never while a playing stream brings a new frame every record.
     void askWarmRecord();
+    // Diagnostic only, GUI thread: finish queued pipelines in an existing record and permit that record to draw.
+    // Default off, owned by this source. Changing policy requests no frame, generation change or texture readback.
+    void setDiagnosticWarmAll(bool enabled) { m_diagnosticWarmAll.storeRelease(enabled ? 1 : 0); }
+    // Render thread: consulted only after warmStep found queued work; state queries may read it too.
+    bool diagnosticWarmAll() const { return m_diagnosticWarmAll.loadAcquire() != 0; }
     static constexpr int kImageChangeRecords = 64;
 
     // N3.1, GUI thread: an explicit-size target's size (Bubble's ambient target follows its card) with no new program:
@@ -855,6 +860,7 @@ private:
     QAtomicInteger<int> m_storageHeld { 0 };    // N3.3
     QAtomicInteger<int> m_fieldsWaiting { 0 };  // ABI 43
     bool m_warmRecordAsked = false;             // ABI 53 (H1): render thread only (the record sets, the sync takes)
+    QAtomicInteger<int> m_diagnosticWarmAll { 0 }; // diagnostic policy; no load in the resting record path
 
     const std::shared_ptr<ItemNotifier> m_notifier;
 
@@ -920,17 +926,19 @@ private:
     bool ensure(QRhi *rhi, ColorTarget &target, bool withPasses, QString *error);
     // ABI 53 (step 6, N3.6 Lifetime): the build's queued pipeline creates (WarmUnit), run at the records after it: at
     // least one a record, more while the record's units stay under kWarmRecordBudgetNs (a cache's hits), so a cold
-    // compile runs one a record and a warm cache's program draws within a frame or two. A record that ran a unit draws
-    // nothing (Native_Core_P3_Decisions point 5: never inside a frame that draws): it keeps the target's frame, as a
-    // waiting content does, or clears it when it holds none. A unit that fails is the build's failure (released and
-    // latched as one). The harness's target readback finishes them in its record, which then draws. Stale: a stage's
+    // compile runs one a record and a warm cache's program draws within a frame or two. An ordinary record that ran a
+    // unit draws nothing: it keeps the target's frame, as a waiting content does, or clears it when it holds none.
+    // A unit that fails is the build's failure (released and latched as one). Explicit diagnostic warm-all or a target
+    // readback finishes them in its record, which may then draw. Stale: a stage's
     // pipelines went under the queue (PostStages::pipelineReleases), the build released for the record to make again.
     // The next warming record (audit H1): a still, or a stream whose record brought no frame accepted since the previous
     // record or whose frame is not a playing one (paused, at rest: none follows), asks for it (warmAsksNextRecord,
     // ModeSource::askWarmRecord); a playing stream's records come with its frames and ask for nothing, so the
     // Visualizer's cadence is untouched. The chain is bounded by the build's unit count.
     enum class Warm { Idle, Ran, Failed, Stale };
-    Warm warmStep(QRhi *rhi, const ColorTarget &target, bool all, QString *error);
+    // `all` starts with the target-readback request; queued work folds the source's diagnostic policy into it once.
+    // The record uses that same sampled decision to allow drawing after the completed units, without another load.
+    Warm warmStep(QRhi *rhi, const ColorTarget &target, bool &all, QString *error);
     void noteWarm();
     // The passes' bindings over current objects, the pipelines kept; false: build everything again. A mesh-only edge
     // retargets only compute SRBs that read meshes; graphics binds its current vertex buffers per draw.

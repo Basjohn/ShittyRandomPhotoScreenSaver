@@ -1149,6 +1149,15 @@ class NativeMode:
         """N3.1, harness: a readback of every scene target's readable texture at the next record."""
         self._module.composite_mode_target_read(self._handle())
 
+    def diagnostic_warm_all(self, enabled: bool) -> None:
+        """Set this mode's diagnostic preparation policy (default off; retained only for its source's lifetime).
+
+        Queued pipelines complete in the next existing record, which may draw immediately. This requests no frame,
+        target-texture readback or material advancement. Call before playback; disable explicitly to restore ordinary
+        warming. ``state()['diagnostic_warm_all']`` reports the selected policy.
+        """
+        self._module.composite_mode_diagnostic_warm_all(self._handle(), bool(enabled))
+
     def target_pixels(self) -> list[dict] | None:
         """N3.1, harness: the last readback once complete (None before), each ``{"name", "size", "content", "format",
         "samples", "level", "data"}``, rows top first on every backend; the content sits at rows ``[H-h, H)``, columns

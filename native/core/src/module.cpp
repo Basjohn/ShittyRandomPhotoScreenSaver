@@ -2024,6 +2024,20 @@ PyObject *composite_mode_state(PyObject *, PyObject *args)
     return pyJson(source->stateJson());
 }
 
+// Explicit per-mode diagnostic policy only: the next normal record owns preparation and drawing. No frame request.
+PyObject *composite_mode_diagnostic_warm_all(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    int enabled = 0;
+    if (!PyArg_ParseTuple(args, "Lp", &handle, &enabled))
+        return nullptr;
+    srpss_core::ModeSource *source = modeOf(handle);
+    if (!source)
+        return nullptr;
+    source->setDiagnosticWarmAll(enabled != 0);
+    Py_RETURN_NONE;
+}
+
 PyObject *composite_mode_retire(PyObject *, PyObject *args)
 {
     long long handle = 0;
@@ -3534,6 +3548,10 @@ PyMethodDef methods[] = {
       "(handle) -> dict | None: the mode stream's newest whole slot head; consumes nothing." },
     { "composite_mode_state", composite_mode_state, METH_VARARGS,
       "(handle) -> JSON str: the stream, its schema and reader, the program, the settings, syncs, records and draws." },
+    { "composite_mode_diagnostic_warm_all", composite_mode_diagnostic_warm_all, METH_VARARGS,
+      "(handle, enabled) -> None: per-source diagnostic policy (default off). An existing record completes queued "
+      "pipelines and may draw immediately; requests no extra frame or target-texture readback. Reported as "
+      "diagnostic_warm_all in mode state; ends with the source or an explicit disable." },
     { "composite_mode_retire", composite_mode_retire, METH_VARARGS,
       "(handle) -> None: the mode's stream stores Retiring at once (D1); unbind releases it. The owner's lost-texture "
       "listener goes with it (audit N38 L4; the GUI thread's call)." },

@@ -354,4 +354,7 @@
 // 54 (Layer L proof cost): additive GPU-free mode_blocks_prepare and mode_blocks_prepared diagnostic APIs retain an
 // immutable schema/reflected program in an owned capsule; changing inputs use the same canonical block packer.
 // Existing one-shot mode_blocks and production rendering contracts are unchanged.
-#define SRPSS_NATIVE_CORE_ABI 54
+// 55 (diagnostic material preparation): composite_mode_diagnostic_warm_all selects a default-off per-ModeSource
+// policy, reported by diagnostic_warm_all in mode state, that completes queued pipelines and allows the same normal
+// record to draw without requesting target readbacks or extra frames. Ordinary product warming is unchanged.
+#define SRPSS_NATIVE_CORE_ABI 55

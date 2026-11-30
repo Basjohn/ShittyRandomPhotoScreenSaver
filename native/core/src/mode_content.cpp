@@ -5124,6 +5124,7 @@ void ModeSource::stateInto(QJsonObject &o) const
     o.insert(QStringLiteral("storage_held"), storageHeld());
     o.insert(QStringLiteral("target_reads_requested"), double(m_targetReads.loadAcquire()));
     o.insert(QStringLiteral("target_readback_pending"), m_targetReadback && !m_targetReadback->done());
+    o.insert(QStringLiteral("diagnostic_warm_all"), diagnosticWarmAll());
     QJsonArray changes;
     for (const ImageChangeRecord &c : m_imageChanges) {
         QJsonObject e;
@@ -8445,10 +8446,11 @@ constexpr bool warmAsksNextRecord(bool still, bool freshFrame, bool playing)
     return still || !freshFrame || !playing;
 }
 
-ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bool all, QString *error)
+ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bool &all, QString *error)
 {
     if (m_warmNext >= m_warmUnits.size())
         return Warm::Idle;                    // at rest: one comparison
+    all = all || m_source->diagnosticWarmAll(); // diagnostic flag has no per-record load while the queue rests
     if (m_post.pipelineReleases() != m_warmPostReleases) {
         // A stage's pipelines went under the warming build (its sync made the stage again): the queued creates name
         // objects that are gone, so the build goes and the record makes it again (nothing is latched).
@@ -8457,7 +8459,7 @@ ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bo
     }
     QElapsedTimer spent;
     spent.start();
-    ++m_warm.records;                         // M2: a record the build spent warming (it draws nothing)
+    ++m_warm.records;                         // M2: a record the build spent warming
     do {
         const WarmUnit &unit = m_warmUnits.at(m_warmNext++);
         QElapsedTimer one;
@@ -8559,24 +8561,31 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         return false;
     }
     // ABI 53 (step 6, N3.6 Lifetime): the build's pipelines are created at the records after it, a record that ran one
-    // draws nothing (kept or cleared below), so no record both compiles and draws. The harness's target readback runs
-    // every one in its record, which then draws.
+    // draws nothing (kept or cleared below). Explicit diagnostic warm-all or target readback finishes the queue in
+    // this same record, which may then draw. Diagnostic preparation requests no target-texture readback.
     const bool readbackAsked = m_source->targetReadRequests() != m_targetReadsDone;
-    Warm warm = warmStep(rhi, target, readbackAsked, error);
+    bool warmAll = readbackAsked;
+    Warm warm = warmStep(rhi, target, warmAll, error);
     if (warm == Warm::Stale) {
-        // The build went under a stage's sync (warmStep): made again now, its creates from the next record on.
+        // The build went under a stage's sync. Ordinary warming defers its fresh units as before; explicit warm-all
+        // completes the rebuilt queue here, without another input/frame or a partially prepared draw.
         if (!ensure(rhi, target, withPasses, error)) {
             cb->resourceUpdate(updates);      // the uploads stand (their images are taken): nothing is lost
             return false;
         }
-        warm = Warm::Ran;
+        warm = warmAll ? warmStep(rhi, target, warmAll, error) : Warm::Ran;
+        if (warm == Warm::Stale) {
+            *error = QStringLiteral("diagnostic warm-all pipelines became stale again after their rebuild");
+            cb->resourceUpdate(updates);
+            return false;
+        }
     }
     if (warm == Warm::Failed) {
         cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
         return false;
     }
-    // Never drawn with a create still queued; a record that ran one draws only for the harness's readback.
-    const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !readbackAsked);
+    // Never drawn with a create still queued; use the same warm-all decision that ran the units in this record.
+    const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !warmAll);
     const bool draw = m_draw && withPasses && !warming; // packed by keepsTarget for this record
     if (warming && warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {
         // Audit H1: a warming content with no next frame coming asks for the warm-up's next record, one edge per

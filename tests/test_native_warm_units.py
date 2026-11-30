@@ -69,12 +69,13 @@ def test_a_builds_pipelines_are_queued_as_warm_units_not_created_in_the_build():
 
 
 def _record_never_draws_while_warming(record: str) -> bool:
-    step = record.find("warmStep(rhi, target, readbackAsked, error)")
+    step = record.find("warmStep(rhi, target, warmAll, error)")
     decided = record.find("const bool draw = m_draw && withPasses && !warming;")
-    pending = "const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !readbackAsked);"
+    pending = "const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !warmAll);"
     noted = record.find("m_source->noteRecorded(draw, m_reason, m_facts);")
     kept = record.find("if (m_draw && warming && holdsFrame(target) && m_drawnFrameBind == m_source->frameBind()) {")
-    return 0 <= step < decided < noted and pending in record and decided < kept < noted
+    return (0 <= step < decided < noted and pending in record and "bool warmAll = readbackAsked;" in record
+            and decided < kept < noted)
 
 
 def test_a_record_runs_the_warm_units_before_it_decides_to_draw_and_never_draws_with_one_left():

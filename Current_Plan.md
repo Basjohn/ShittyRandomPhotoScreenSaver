@@ -174,27 +174,24 @@ runs. After 8.11, order by reward:
     Reuse evidence; CPU smoke at most 3 min, serialize GPU work. Over 10 min needs --full; over 15 min per mode or
     30 min multi-mode needs an explicit milestone decision. The fixed-window/fixture/provenance L foundation is
     landed; the fast guide owns its contract and controls. No permanent replacement set has been captured.
-    Next bounded correction: prepare the diagnostic schema/program/reflection once per resident variant, then call
-    the existing `modeBlocks` for changing settings/card/record each input. Use a CPU-only capsule and bounded
-    run-local ownership, no product cache or alternate packer. ABI 54 is reserved for this API, after the ABI 53
-    identity build/probe. Source/consumer audits and 29 consumer/loader checks pass; build the candidate on GitHub,
-    compare bytes/refusals/lifetimes with the existing one-shot API and replay the same 546 EB inputs against
-    `native_core/fast_proof/20261130_prepared_packer/before.json` (41.26 s, ABI 53).
-  - [~] **D integration:** validate selected-device/driver/Qt preflight and staged L+P publication on the same
-    canonical material before accepting the candidate. The canonical Vulkan device facts now expose selected-device
-    identity; an OS adapter inventory remains insufficient.
-    ABI 53 identity build `c6467f459`, GitHub run 46479527409, is deployed; selected-device probe passed with zero
-    material frames and clean teardown (`native_core/fast_proof/20261130_runtime_identity`). Review the runtime
-    preflight/staged L+P candidate and run an integrated temporary-store capture/compare before accepting it.
-    Boolean program-variant transport is corrected and regression-tested. The temporary canonical Oscilloscope
-    capture was correctly refused: 5,454/5,455 hashes differed between its two Vulkan draws (620 s total; evidence
-    `native_core/fast_proof/20261130_integrated_lp_capture2`). Nothing was published. Diagnose on a short prefix,
-    retain first-difference evidence and correct misleading parent "stored" wording; do not repeat the full take yet.
-    Short-prefix evidence attributes different initial actual-draw counts to ABI 53's elapsed-time pipeline warm-up:
-    ordinary runs draw after 1-2 warm records; one initial target-read request makes all 7 units finish and draws
-    immediately, with matching 46-input repeated hashes. Preserve this as a proof-harness issue; no product retune.
-    The independent prepared-packer ABI 54 build may proceed; permanent P remains unaccepted.
-    Native-module GitHub builds have standing operator authorization; no frozen product/live/load run is admitted.
+    Prepared packer is built and verified (fast guide 14.4). Next measure one full-canonical L replay with that
+    correction before permanent capture; the identical 546-input check establishes a bounded cost improvement,
+    not the full-take cost or timing acceptance.
+  - [ ] **D acceptance:** finish the deterministic startup policy and expanded-geometry correction below, then run
+    one bounded integrated temporary-store L/P capture/compare before another canonical full take. Selected-device
+    runtime preflight, complete-set publication and rejected-capture evidence are landed (fast guide D).
+    The canonical Oscilloscope attempt correctly refused 5,454/5,455 repeat differences in 620 s and published nothing
+    (`native_core/fast_proof/20261130_integrated_lp_capture2`). Short prefixes show different initial actual-draw
+    counts under ABI 53's elapsed-time pipeline warm-up: ordinary children draw after 1-2 warm records; one initial
+    target-read request finishes all 7 units and draws immediately, with matching repeated 46-input hashes. The cause
+    of persistent later differences is not yet isolated. Make preparation deterministic without advancing material
+    twice; prove full/warm-window equality and failure controls. Do not retune product startup or cadence.
+    Candidate correction: a per-native-mode, explicitly diagnostic warm-all policy, default off, finishes queued
+    pipelines in the current input's normal draw. Reuse the existing warm owner without target-texture readbacks,
+    extra frames, clocks or product requests. Query the flag only while warm work runs; preserve ordinary warm-up.
+    Scoped native/Python API is source-audited with 47 focused checks passing (ABI 55 candidate). Build on GitHub,
+    prove same-record actual drawing with zero target-read requests and unchanged ordinary warming, then integrate
+    the player and require actual native draw completion before hashing. No native acceptance yet.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
     Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Transport/replay each mode's actual
     resource state too: L's recording core currently counts mesh/texture calls without retaining their bytes; a
@@ -205,7 +202,8 @@ runs. After 8.11, order by reward:
     `spectrum_check.Scene/Stream` adapter, rather than a generic program alias.
     Also correct scale provenance before canonical P: the 3840x2112 diagnostic Oscilloscope image still confines its
     authored scene to roughly 445x250 pixels. Rescaling the card/targets alone does not regenerate layout-dependent
-    settings/record values. Oscilloscope points are normalized; its field/layout settings remain small. Generate canonical deliveries at the actual expanded presentation, then prove geometry/placement;
+    settings/record values. Oscilloscope points are normalized; its field/layout settings remain small. Generate
+    canonical deliveries at the actual expanded presentation, then prove geometry/placement;
     the shared stream-cost rescale has the same limitation. No 4K product-parity claim is accepted here.
     Warm P readback and 4K target allocation are landed:
     Vulkan 12-frame window equals its continuous 112-frame reference; moved-record control stops at input 100 and
@@ -264,8 +262,12 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   hidden host, the json and per-key settings residuals.
 
 **Resume here**
+- [ ] Unrelated test debris: `test_native_mode_content.py:330` scans no card members from `devcurve.py`;
+  the unchanged HEAD renderer reproduces it. Repair that source-scanner contract separately from the native warm
+  policy; do not change renderer behavior to satisfy the scan.
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Next: complete 8.11 D's temporary canonical L/P capture/compare, then build and measure C/E's prepared packer.
+  Next: build/verify ABI 55's diagnostic warm policy, integrate expanded Oscilloscope presentation, then complete
+  a bounded temporary L/P capture/compare. Measure C/E's corrected full-canonical cost before permanent capture.
   Terra 6.1 Medium implementation and Terra 6.1 High audits have returned; the lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
