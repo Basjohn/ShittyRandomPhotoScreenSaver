@@ -874,8 +874,10 @@ new expensive captures.
   re-baseline, too-costly run, worktree retirement, and protected-master immutability.
 - [ ] Close the remaining production-program coverage gaps using actual resolved snapshots and observed draws,
   rather than enumerating an impossible Cartesian product of settings. `reactivity_store.uncovered_variants`
-  currently fails closed for ES, Sphere, Neon Lake and Waveform. Reuse each mode's production `variant_of`/builder;
+  currently fails closed for Oscilloscope, ES, Sphere, Neon Lake and Waveform. Reuse each mode's production variant/builder;
   verify the canonical fixture's observed tuple before assigning a sentinel. The mode-local controls must cover:
+  - Oscilloscope: the Glow program stage on/off selected at the settings edge. Its successful canonical P tooling
+    pass does not establish the other program branch or complete permanent material coverage.
   - ES: sample policy, bar pass family (opaque/translucent/no bars), reflection and ghost dependencies. A no-bar
     tuple or skipped pass cannot establish pixel coverage of a drawn branch.
   - Sphere: sample policy, shadow eligibility, soft-shadow dependency, incoming/outtake selection and Vulkan winding.

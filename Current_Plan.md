@@ -197,7 +197,7 @@ runs. After 8.11, order by reward:
       material, broaden modes or justify a further sweep. No artificial time limit changes the owner/draw contracts.
   - [ ] **G:** finish focused negative controls and help/reference routing. Select pending regime windows once from
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
-    canonical/sentinel fixtures: ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
+    canonical/sentinel fixtures: Oscilloscope, ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
     Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
     changes are resolved (Spectrum 8.14 still precedes its capture). Capture fresh Vulkan L/P references explicitly,
