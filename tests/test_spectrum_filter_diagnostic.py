@@ -93,3 +93,30 @@ def test_activation_snapshot_retains_the_resolved_settings_and_author_file_ident
     assert before['resolved_settings'] == payload.resolved_config
     payload.resolved_config['test_setting'] = .43
     assert activation_facts(payload)['settings_sha256'] != before['settings_sha256']
+
+
+def test_selected_window_warms_original_contiguous_prefix():
+    from types import SimpleNamespace
+    from tools.visualizer_replay.spectrum_filter_diagnostic import selected_prefix
+    frames = [SimpleNamespace(timestamp_us=i * 1_000_000) for i in range(15)]
+    assert selected_prefix(frames, 5, 12) == frames[:12]
+    for start, end in [(-1, 2), (2, 2), (0, 16), (0, 12)]:
+        with pytest.raises(ValueError):
+            selected_prefix(frames, start, end)
+    frames[4].timestamp_us = frames[3].timestamp_us
+    with pytest.raises(ValueError, match='strictly increasing'):
+        selected_prefix(frames, 5, 12)
+
+
+def test_window_rejects_prefix_over_budget():
+    from types import SimpleNamespace
+    from tools.visualizer_replay.spectrum_filter_diagnostic import selected_prefix
+    frames = [SimpleNamespace(timestamp_us=i * 1_000_000) for i in range(62)]
+    with pytest.raises(ValueError, match='warm prefix'):
+        selected_prefix(frames, 55, 62)
+
+
+def test_unknown_or_nonlinear_filter_never_reports_pole_fit():
+    rows = _rows([0, 1, 0, 1])
+    for kind in ('unknown', 'shared_display_radius'):
+        assert all('unavailable' in item for item in metrics(rows, filter_kind=kind)['effective_tau'].values())

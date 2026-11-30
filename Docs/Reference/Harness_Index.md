@@ -1315,8 +1315,10 @@ docstring before running one. Anything that opens a window is operator-only (pro
   owns the scoped recipes; `tests/test_reactivity_plan.py` guards selection and the no-replay boundary.
 - `tools/visualizer_replay/spectrum_filter_diagnostic.py`: one explicit admitted prefix, two sequential CPU/offscreen
   production owners, separate target/display/native bars and rise/fall reversal metrics. No GPU/native module or
-  acceptance references. `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns the recipe, measured viewport
-  mismatch and limits; the first-10 s probe does not cover the later sustained challenge or physical latency.
+  acceptance references. Explicit `--start-input N --end-input END` warms original inputs from zero, measures only
+  the selected at-most-10 s window and retains pre-hysteresis bars separately. The warm prefix is at most 60 s.
+  `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns recipes, the measured viewport mismatch and limits;
+  Spectrum's use of the Bubble/EB sustained passage is investigative, with no physical-latency acceptance.
 - `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use

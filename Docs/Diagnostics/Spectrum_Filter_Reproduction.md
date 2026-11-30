@@ -3,7 +3,7 @@
 The CPU diagnostic `tools/visualizer_replay/spectrum_filter_diagnostic.py` observes the production
 `SpectrumFrameRuntime.resolve` target and result, then the recording route's native-consumed bar lane.
 Two sequential real owners consume identical original inputs: ordinary and expanded at an explicit
-3840 × 2160 display, DPR 1, default style. It loads no native module and renders no GPU frames.
+3840 Ã— 2160 display, DPR 1, default style. It loads no native module and renders no GPU frames.
 
 ```powershell
 .venv\Scripts\python.exe tools/visualizer_replay/spectrum_filter_diagnostic.py --recording samesea_sustainedchallenge --seconds 10 --out .artifacts/evidence/performance/spectrum_filter/20261130_production_boundary
@@ -19,7 +19,7 @@ The original capture used hidden Windows QPA without a render host; the final re
 requests Qt's offscreen platform.
 
 Observed production preset 0, without overrides: smoothing enabled, strength 0.7, single-piece enabled.
-Both owners supplied filter viewport height 280. Native targets were 632 × 422 ordinary and 3812 × 2132 expanded.
+Both owners supplied filter viewport height 280. Native targets were 632 Ã— 422 ordinary and 3812 Ã— 2132 expanded.
 All raw target lanes, resolved display bars and native-consumed bars matched exactly across owners; native
 and display bars also matched exactly within each owner (37 bars per input).
 
@@ -54,12 +54,43 @@ the canonical resolver, with settings SHA256 `8926284735a87cdf71647375d61f126206
 That reconstruction does not prove every original setting was unchanged. The raw rows retain the actual
 observed target/display/native lanes and smoothing flags independently of later preset edits.
 
-This closes the viewport/filter-boundary reproduction only. The first 10 s is outside the declared 37–45 s
+This closes the viewport/filter-boundary reproduction only. The first 10 s is outside the declared 37â€“45 s
 sustained challenge, so the reported smoothing defect remains unreproduced. Upstream DSP/AGC/shaping already
 affect the target. No visible latency, physical swap, full-recording or all-preset acceptance follows from these
 measurements. No filter behavior, authored setting, manifest or reference was changed.
 
-Next work must reproduce the actual challenge window and preserve its before lanes before any behavior fix,
-then compare a candidate at the same target/display/native boundaries. Identify the one-pole stage separately
-from solid-bar hysteresis and keep physical presentation evidence as a separate gate.
+The later warmed diagnostic below retains the selected passage's before lanes. A candidate must use the same
+resolved settings and target/display/native boundaries. Identify the filter stage separately from solid-bar
+hysteresis and keep physical presentation evidence as a separate gate.
 
+
+
+## Warmed sustained-window diagnostic (1 December)
+
+```powershell
+.venv\Scripts\python.exe tools/visualizer_replay/spectrum_filter_diagnostic.py --recording samesea_sustainedchallenge --start-input 3366 --end-input 4086 --out .artifacts/evidence/performance/spectrum_filter/20261201_sustained_window
+```
+
+Each owner replayed original inputs 0 through 4085, retaining measurements only for [3366, 4086):
+720 inputs, absolute replay-clock timestamps 38.037550–45.946766 s (clip-relative
+37.037550–44.946766 s; first timestamp 1.000000 s). The verified recording identity is unchanged from above;
+the warmed prefix SHA256 is `3351102b78bce9de151dc0a058d4bc3003569182f437f7d6d3642324eeb279ac`.
+One CPU/offscreen invocation took 30.12 s including loading and verification. Its summary retains actual
+resolved settings at each activation, both SHA256 `8926284735a87cdf71647375d61f126206e317b8c4b4f640bc1c53b3f2aa62da`.
+The saved snapshot is evidence; this diagnostic does not yet accept it as a replay fixture.
+
+Both owners supplied height 280 and produced identical targets, pre-hysteresis presentation bars, final bars,
+and native-consumed bars; all 720 measured inputs drew. Pre-hysteresis fitted rise and fall median tau were
+10.4 ms. Final-output one-pole fitting remains unavailable because solid-bar hysteresis follows that state.
+Final target/display variation ratio was 0.74740; target/display reversals were 3,907/2,368. Final rise
+follow delay median/p95 was 0/20.808 ms (1,645 resolved, 383 censored); fall was 11.662/44.434 ms
+(1,348 resolved, 531 censored). These are sampled reversal diagnostics, not visible or musical onset latency.
+
+This exact index window is admitted for Bubble and Extruded Bubble only. Spectrum's use here is an
+investigation, not an acceptance-window selection or proof of perceived smoothness. The original 10 s
+evidence remains intact. A future candidate must freeze/reapply the captured settings through the canonical
+activation owner and distinguish nonlinear-filter metrics from one-pole fits before claiming a comparison.
+
+The reusable diagnostic reads the runtime's explicit filter-kind metadata. Missing or mixed metadata receives
+no pole fit; source fingerprints remain provenance, never a second filter registry. The saved baseline predates
+this guard and identifies the measured one-pole implementation through its retained source hashes.

@@ -177,15 +177,14 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   settings ownership. Correct the actual fullscreen size input; express size sensitivity as a pixel-travel rule
   without activating the old fourfold time-constant delay. Preserve audio/DSP, amplitude, cadence and existing
   solid-bar hysteresis (single piece). Measure rise AND fall plus calmness on identical recorded inputs.
-  - [ ] Reproduce the reported Spectrum smoothing gap using the fixed 37–45 s sustained passage before a filter
-    change. This manifest window is admitted for Bubble/EB only; Spectrum may investigate the same bounds, but
-    challenge promotion requires measured Spectrum evidence and an explicit recorded decision. Extend the bounded
-    CPU diagnostic to warm from input zero and measure only that exact window, retaining resolved settings and
-    separate target/display/native-consumed lanes. The existing first-10 s
-    probe establishes the viewport boundary only; solid-bar hysteresis prevents fitting final output as one pole.
-    Quantify rise AND fall and reversal/jitter for before/candidate on identical inputs; preserve hysteresis and
-    resolve the intended fullscreen pixel-travel rule at its actual owner. No GPU/audio playback, preset tuning or
-    baseline replacement; at most 3 min CPU diagnostic per selected run.
+  - [ ] Freeze and reapply the captured resolved Spectrum settings for before/candidate comparison through the
+    canonical activation owner. The warmed baseline for inputs [3366,4086), including separate pre-hysteresis/final
+    native lanes, is retained in `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`; do not repeat it without a
+    material change. This passage is admitted for Bubble/EB only: Spectrum challenge promotion still requires an
+    explicit evidence-backed decision. Quantify meaningful rise AND fall travel plus small-reversal calmness on
+    identical inputs; do not compare differently trimmed windows or infer visible latency from these metrics.
+    Preserve hysteresis and resolve the fullscreen pixel-travel input at its actual owner. No GPU/audio playback,
+    preset tuning or baseline replacement; at most 3 min CPU diagnostic per selected run.
   - [ ] Implement and prove the shared low-latency/Extra Calm bar filter against that reproduction, including
     ordinary/fullscreen and activation/reset boundaries. Keep tuning with its canonical settings owner; regressions
     check behavior, not authored defaults. Record the intended response change and replace affected readings only
