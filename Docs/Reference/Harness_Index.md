@@ -350,8 +350,10 @@ not a zero-overlap pass. Preserve PERF/QML/trace sidecars from the same run and 
 `python tools\frame_trace_cadence.py logs\screensaver_frame_trace.bin [--seconds]` reports Visualizer presentation
 cadence from the same trace: per-second publications/draws by transition state, and publication/swap
 gap frequency and periodicity with the logical dt, and classifies each presentation stall (Current_Plan N1). Native
-repeat rate and revision freshness are explicitly unavailable: those events carry Qt cycles, not logical revisions.
-The revision-based repeat/freshness view covers Python events only. Plain
+raw events carry Qt cycles; explicit tracing adds actual admitted/drawn logical companions when provenance resolves.
+Resolved native repeat/age values describe observed samples only: overall capture coverage stays unknown and native
+freshness acceptance unavailable without persisted sink-loss/rolling-chain provenance. Missing or ambiguous joins
+refuse revision metrics. `Fast_Reactivity_Baselines.md` section 12 owns the identity contract and validation status. Plain
 `--frame-trace` remains the low-observer binary trace. Add `--gui-stall-stacks` only when all-thread Python stacks are
 needed for a steady-state GUI-wake stall; that companion is separately admitted and disarms during lifecycle windows. Its
 dedicated observer thread is created/retired through the central affinity-lane threading infrastructure so the sampler remains

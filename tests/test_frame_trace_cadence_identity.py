@@ -103,3 +103,14 @@ def test_unknown_capture_health_or_whole_pair_loss_never_claims_complete_native_
     assert "fresh native screen=1 unavailable: capture coverage unknown" in output
     assert "observed native screen=1" in output
     assert "fresh screen=1" not in output
+
+
+def test_mailbox_revision_restart_inside_one_runtime_cannot_invent_repeat_counts(capsys):
+    rows = _rows()
+    # A replacement worker/mailbox can restart revision 10 within runtime 5 and a new full activation identity.
+    # That full identity is absent from the binary publication event: its distinct stamp makes the key ambiguous.
+    rows.extend([(1_050_000_000, 1, 1, 10, 10_000_000, 5),
+                 (1_051_000_000, 84, 1, 4, 0, 5), (1_051_000_000, 86, 1, 10, 10_000_000, 5)])
+    rows.extend((1_000_000_000 + i * 10_000, 1, 1, 100 + i, i, 5) for i in range(60))
+    cadence.per_second(sorted(rows), verbose=False)
+    assert "observed_repeats/s=unavailable(native revision missing)" in capsys.readouterr().out

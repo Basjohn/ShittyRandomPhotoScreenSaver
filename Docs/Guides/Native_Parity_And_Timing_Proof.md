@@ -350,9 +350,10 @@ once at the end of its pass. Driver/Qt/compiler or broadly shared native-core ch
 mode-local edits do not. The fast guide owns duration targets, acknowledgements and milestone limits.
 
 T remains the real-process cadence/freshness proof in section 4; hashes do not establish it. In particular,
-`frame_trace_cadence.py` can count native draws/swaps, but its native event carries a Qt cycle rather than a logical
-revision, so its Python-only revision-age/repeat view cannot establish native newest-state freshness. State that
-limit in a report rather than treating absent native repeat/age data as zero.
+`frame_trace_cadence.py` counts raw native draw/swap cycles and resolves actual admitted/drawn logical companions
+where available. Native repeat/age values describe observed samples only: overall capture coverage remains unknown
+and newest-state freshness acceptance unavailable without persisted sink-loss/rolling-chain provenance. Missing or
+ambiguous joins refuse revision metrics. The fast guide section 12 owns this identity contract and proof status.
 
 ## 7. What exists
 

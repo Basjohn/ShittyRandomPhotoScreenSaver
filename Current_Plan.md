@@ -206,16 +206,13 @@ runs. After 8.11, order by reward:
   - [ ] Target T only where the affected mechanism needs live cadence/freshness evidence. Existing live/visible/load
     holds still apply; hashes never establish timing acceptance. Prefer bounded hidden automation and retain any
     truly display-dependent remaining gate explicitly as Awaiting Validation. Native trace events currently carry Qt
-    cycle IDs, so native repeats/freshness are unavailable; report that explicitly, then add actual revision identity
-    at the trace owner before claiming native newest-state acceptance. Fast guide section 12 owns the measured
-    transport gap and required controls: retain the admitted packet identity through an actual draw and its matched swap;
-    never substitute the current GUI snapshot or reader watermark for the drawn record.
-    Source candidate and re-audit are ready: admitted packet identity is latched at a successful draw, resolved
-    through bounded per-bind provenance and carried to its same-cycle swap. Raw cycle events remain distinct.
-    Next: build ABI 56 (the isolated ABI 55 CPU cost run has ended), then prove actual native
-    admission/coalescing/refusal/warming, policy epochs and teardown. Native report values are observed samples;
-    capture coverage stays unknown and freshness acceptance unavailable until persisted loss/chain provenance
-    exists. No trace-disabled clocks, queries, maps or polling. Fast guide section 12 owns source/audit details.
+    cycle IDs plus resolved logical companions. Fast guide section 12 owns the ABI 56 build and direct native stamp
+    proof; raw cycle events remain distinct. Native report values are observed samples; capture coverage stays
+    unknown and freshness acceptance unavailable. Next implement persisted sink-loss/rolling-chain provenance and
+    its missing-file/loss controls before claiming complete native capture coverage. Keep real production Qt
+    cycle/swap observation as Awaiting Validation under the existing live-run hold; direct hidden stamp proof does
+    not close it. Never substitute a GUI snapshot/reader watermark for the drawn record, and preserve the
+    trace-disabled path without clocks, queries, maps or polling.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.

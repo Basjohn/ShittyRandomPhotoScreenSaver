@@ -442,7 +442,16 @@ Source/fake controls cover coalescing, old admitted records, refused/warm/no dra
 activation fences, eviction/conflicting provenance, enable/disable epochs, draw-without-swap, unrelated/duplicate
 swaps, and counter races. Two TerraHigh audit findings are corrected: preserve raw health-counter detection when
 identity tracking is disabled, and never infer capture completeness from matching observed companions. The final
-focused candidate run passes 129 checks; actual native behavior remains pending its build/proof.
+focused candidate run passes 129 checks. ABI 56 GitHub run 46493905531 built checkpoint `006582add` and validated
+48 files before deployment (pyd SHA-256 `cfc110433d49dd28a803f507fff9196f4f75ab70d4349be7dc52c8d7638b479a`).
+Actual hidden Vulkan proof passes 133 checks across Oscilloscope's generic source (14 frames) and Spectrum's
+separate source (13 frames): warming, repeated draws, rejected B/drawn A, coalesced C/D, draw refusal with exact
+retained pixels/stamp, enable/disable epochs and rebinding/full activation. Each mode requests exactly two explicit
+Quick readbacks, with zero native target-read requests. Reader/view counts return to zero and teardown succeeds.
+Evidence: `native_core/fast_proof/20261130_trace56_native.json` and `20261130_trace56_native_identity.json`
+(the metadata confirmation records RTX 4090/driver 2604679168/Qt 6.12.0 for both selected hosts); retained driver:
+`.artifacts/scratch/reactivity_resume/trace56_native_proof.py`. This is direct native stamp proof; real production Qt
+cycle/swap observation remains unrun under the existing live-run hold.
 
 Cadence values are explicitly **observed samples**. Missing or ambiguous observed joins refuse logical metrics;
 even all matching companions leave overall capture coverage unknown and native freshness acceptance unavailable.
@@ -451,6 +460,9 @@ from companion counts. Controls include whole-pair loss and unknown capture heal
 storage and atomic policy checks at accepted/drawn edges, with no maps, clocks, queries, idle polls or trace events.
 A Qt swap measures a presentation boundary; audio input-to-visible latency still needs input-side timestamps and
 physical display evidence where the claim requires it.
+Mailbox replacement can restart logical revisions inside one runtime. Conflicting repeated publication keys
+therefore refuse observed repeat counts as well as freshness joins; binary events cannot reconstruct the absent
+engine/activation identity. The general trace decoder names 86/87 without treating them as Python draw events.
 
 ---
 

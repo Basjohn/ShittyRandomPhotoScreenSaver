@@ -81,12 +81,26 @@ def _records(path: Path):
             yield ts, event, screen, revision, logical_ns, aux
 
 
+def _ambiguous_publications(rows):
+    """Mailbox replacement can restart revisions inside a runtime; binary events cannot recover that full identity."""
+    seen, ambiguous = {}, set()
+    for ts, event, screen, revision, logical_ns, runtime in rows:
+        if event != LOGICAL_PUBLISH:
+            continue
+        key, value = (screen, runtime, revision), (ts, logical_ns)
+        if key in seen and seen[key] != value:
+            ambiguous.add(key)
+        seen.setdefault(key, value)
+    return ambiguous
+
+
 def per_second(rows, *, verbose: bool) -> None:
     t0 = rows[0][0]
     windows = defaultdict(lambda: defaultdict(int))
     seen = defaultdict(set)
     native_identities = _native_identities(rows)
     unresolved_screens = {row[2] for i, row in enumerate(rows) if row[1] == NATIVE_DRAW and i not in native_identities}
+    unresolved_screens.update(key[0] for key in _ambiguous_publications(rows))
     for i, (ts, event, screen, revision, _logical, aux) in enumerate(rows):
         key = (int((ts - t0) / 1e9), screen)
         if event == LOGICAL_PUBLISH:
@@ -270,12 +284,11 @@ def fresh_presentation(rows, refresh_hz: dict[int, float]) -> None:
             covered.add(screen)
         print(f"fresh native screen={screen} unavailable: capture coverage unknown; "
               f"observed logical companions={count}/{len(indices)}")
-    published, first_swap, logical, ambiguous = {}, {}, {}, set()
+    published, first_swap, logical = {}, {}, {}
+    ambiguous = _ambiguous_publications(rows)
     for ts, event, screen, revision, logical_ns, aux in rows:
         key = (screen, aux, revision)
         if event == LOGICAL_PUBLISH:
-            if key in published and (published[key], logical[key]) != (ts, logical_ns):
-                ambiguous.add(key)
             published.setdefault(key, ts)
             logical[key] = logical_ns
     for i, row in enumerate(rows):

@@ -1059,3 +1059,19 @@ def test_native_visualizer_draw_and_swap_share_the_actual_drawing_cycle() -> Non
     native = [(int(event), fields["revision"], fields["screen_index"], fields["auxiliary"])
               for event, fields in records if int(event) in (84, 85)]
     assert native == [(84, 1, 1, 5), (85, 1, 1, 5), (84, 3, 1, 5)]
+
+
+def test_report_names_native_logical_companions_without_counting_them_as_python_draws(tmp_path: Path) -> None:
+    from tools.frame_trace_report import HEADER, RECORD
+
+    path = tmp_path / "native_identity.bin"
+    rows = [(1_000_000, 84, 1, 3, 0, 5), (1_000_000, 86, 1, 10, 100_000, 5),
+            (2_000_000, 85, 1, 3, 0, 5), (2_000_000, 87, 1, 10, 100_000, 5)]
+    path.write_bytes(HEADER.pack(b"SRPSSFT1", 1, RECORD.size, 512) + b"".join(RECORD.pack(*row) for row in rows))
+    completed = subprocess.run([sys.executable, "tools/frame_trace_report.py", str(path)],
+                               cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, check=True)
+    assert "native_visualizer_draw: 1" in completed.stdout
+    assert "native_visualizer_swap: 1" in completed.stdout
+    assert "native_visualizer_logical_draw: 1" in completed.stdout
+    assert "native_visualizer_logical_swap: 1" in completed.stdout
+    assert "screen=1 draws=" not in completed.stdout
