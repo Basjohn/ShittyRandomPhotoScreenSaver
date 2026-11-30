@@ -749,17 +749,18 @@ no waiting read outside the control, the trace and its report, the Python face).
 ### Native Spectrum (N2.5)
 
 ```powershell
-# The native Spectrum item, an OpenGL child then a Vulkan child: block (OpenGL; the production owner draws Spectrum in
-# process through the widened run set, every drawn frame's SpectrumDraw values against the module's spectrum_block,
-# byte for byte; controls: the previous record and a nudged fade differ), item (frames accepted at the sync on the render
-# thread, nothing recorded at rest, the head read consumes nothing, the drop edge, an unbind released on the render
-# thread, D1's close during copy with its accept_after_retire control, a refused NaN frame keeping the card with a
-# no-bars frame clearing it as control), program (also the content failure recorded once and re-armed once by a changed
-# card), pixels (sampled frames drawn by the native item
-# against the Python renderer's own draw on OpenGL, and Vulkan against native OpenGL within 1 level; the surface's GPU
-# time per pass); Vulkan validated, only Qt 6.12.0's recorded defects excused
+# The native Spectrum item, an OpenGL child then a Vulkan child, on the product route's own records (delivered_records:
+# Spectrum's span of the parity script on the shipped clip, GPU-free, the deliveries native_record_identity.py writes;
+# the OpenGL child takes them, the Vulkan child reuses them): item (frames accepted at the sync on the render thread,
+# nothing recorded at rest, the head read consumes nothing, the drop edge, an unbind released on the render thread, D1's
+# close during copy with its accept_after_retire control, a refused NaN frame keeping the card with a no-bars frame
+# clearing it as control), seam (R-197's full-height bars at every count from 8 to 64 at each placement, R-217),
+# program (a Settings-only uniform with no build, the compiled-in copy drawing the pack's pixels exactly, the content
+# failure recorded once and re-armed once by a changed card); Vulkan validated, only Qt 6.12.0's recorded defects
+# excused. The block, the drawn pixels and Vulkan against OpenGL are the stored baselines' (reactivity_store layers L
+# and P) and native_stream_player.py's: the Python renderer those rounds compared with is gone, and the rounds with it.
 python native/core/python/spectrum_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis opengl vulkan] [--rounds block item pixels] [--sample-every 40] [--label n25_spectrum]
+    [--apis opengl vulkan] [--rounds item seam program] [--label n25_spectrum]
 
 # Rule (a): the production owner in the hidden production scene drawn by the Python renderer, then through the product's
 # native route (NativeVisualizerRoute on the Visualizer item), frame for frame at dpr 1.5; per input rows split at the
@@ -774,23 +775,24 @@ python tools/visualizer_replay/owner_render_parity.py --native --module-dir rele
     [--runs spectrum spectrum:b ...] [--against <accepted json>] [--unprimed]
 ```
 
-The work folder beside its summary holds the captured frames and references; delete it once the lead approves the step. Tests:
-`tests/test_native_core_spectrum.py` (no build: the card's target map at every quarter turn, the Python face, the shader
-baked from the product's file, the port's constants and block members against the Python renderer).
+The work folder beside its summary holds the deliveries and the kept records; delete it once the lead approves the step.
+Tests: `tests/test_native_core_spectrum.py` (no build: the card's target map at every quarter turn, the Python face, the
+shader baked from the product's file, the port's constants and block members).
 
 ### Native Spline Curve (N5.1)
 
 ```powershell
-# Spline Curve (devcurve) on the generic mode content, an OpenGL child then a Vulkan child; the OpenGL child captures
-# every frame the production owner draws through the widened run set (variants a and b, every Choice offer) with the
-# Python renderer: block (each frame's mode_blocks against the Python renderer's DevCurveDraw, member by member, uMatrix
-# aside; every member from one source; controls: a curve sample and the card's fade change the block), item (one record
-# per accepted frame, nothing at rest, the drop edge, a refused NaN frame keeping the card, an unbind keeping the frame,
-# a Settings and a record change shown on the same program, no Python thread state on the render thread with the
-# GUI-thread host as control, nothing left), pixels (samples against the Python renderer's own draw into a transparent
-# target at dpr 1 and 1.5 on OpenGL; Vulkan against native OpenGL within 1 level; GPU time per pass); Vulkan validated
+# Spline Curve (devcurve) on the generic mode content, an OpenGL child then a Vulkan child, on the product route's own
+# records (delivered_records, as Spectrum's above, each with its program variant and sizes): item (one record per
+# accepted frame, nothing at rest, the drop edge, a refused NaN frame keeping the card, an unbind keeping the frame, a
+# Settings and a record change shown on the same program, no Python thread state on the render thread with the
+# GUI-thread host as control, nothing left); Vulkan validated. The generic modes' shared harness: bubble_check.py,
+# oscilloscope_check.py, waveform_check.py and eb_stream_check.py load a copy and replace its pieces (use_mode), and
+# native_stream_player.py plays a take through their Scene, Stream and program_item. The block, pixel and
+# Vulkan-against-OpenGL rounds went with the Python renderer (the stored baselines and native_stream_player.py's rule
+# (b), VULKAN_RULE_B under reference_mask / peer_frame_mask, judge those).
 python native/core/python/devcurve_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis opengl vulkan] [--rounds block item pixels] [--sample-every 40] [--label n51_devcurve]
+    [--apis opengl vulkan] [--rounds item] [--label n51_devcurve] [--control skipped_release]
 
 # Rule (a) through the product's route for any native mode (Spectrum's run above with --mode spectrum, the default);
 # each run draws its Python reference a second time over a magenta backdrop (content_backdrop) for the translucency mask
@@ -807,7 +809,8 @@ program latched until an input changes).
 `tools/pixel_tolerance.py` judges every native parity harness's frames pixel by pixel (D12, "The pixel tolerance"):
 exact, except one level on a mask the harness derives from its reference (translucent or blended pixels), scatter
 capped per frame, ties capped in count and level (2; 3 for the composite's edge class) and isolated or on an edge, and
-flips only where a decision names them. Used by `owner_render_parity.py` (rule (a)), `devcurve_check.py`,
+flips only where a decision names them. Used by `owner_render_parity.py` (rule (a)), `devcurve_check.py` (the
+`VULKAN_RULE_B` `native_stream_player.py` judges by),
 `transition_route_check.py`, `mesh_buffer_check.py` and `scene_target_check.py`; each states its `Tolerance` beside its
 measured worst. Tests: `tests/test_pixel_tolerance.py` (the audits' probes fail every harness's tolerance; each
 harness's predicate on its own saved frame format).
@@ -1299,7 +1302,7 @@ docstring before running one. Anything that opens a window is operator-only (pro
 - Engine worker against in process (native core P2; real owner on an unshown runtime, recorded inputs, never a window or a device): `owner_worker_gate.py` (logical frames, phases and fades of the production owner on both paths: `OwnerRig`, `identity_run`), `live_engine_gate.py` (the session itself, input- and worker-paced), and `owner_render_parity.py` (**drawn pixels** of both paths at settings moved off every default: each presentation mirrored into the production `DisplayScene.qml`, drawn by the native route into a hidden texture and compared per frame; `--sampling single` is exact and judged, with a same-path repeat and a nudged-settings control; `--sampling product` reports the paths beside the repeat because a multisampled target is not reproducible draw to draw; contact sheets and `owner_render_parity.json` under `--out`). `.\.venv\Scripts\python.exe -m tools.visualizer_replay.owner_render_parity --out .artifacts/evidence/native_core/<YYYYMMDD>_<label> [--modes ...] [--variants a b] [--sampling single product]`. The hidden host (`tools/expanded_visualizer_evidence.py: HiddenDisplayHost`) needs `rendering.quick.bootstrap.configure_quick_graphics` before the application and refuses to start otherwise.
 
 **Native core: harnesses and helpers without a routed command above (inventory rows in [Tooling.md](Tooling.md) sections 3, 4, 5 and 8)**
-- `native/core/python/bubble_check.py`: Bubble on the native core as generic mode content (N5.1): `devcurve_check.py`'s rounds with Bubble's own pieces; `python native/core/python/bubble_check.py --module-dir release/native_module --require-validation --layer-path <layer dir> [--apis opengl vulkan] [--rounds block item pixels cost] [--sample-every 40] [--label n51_bubble]`; evidence `native_core/n5_1_bubble`.
+- `native/core/python/bubble_check.py`: Bubble on the native core as generic mode content (N5.1): `devcurve_check.py`'s item round on the delivered records with Bubble's own pieces (its record and program controls are `native_stream_player.py --control`'s; its `_native_cost` and `STAGE_VARIANTS` are `bubble_cost_matrix.py`'s); `python native/core/python/bubble_check.py --module-dir release/native_module --require-validation --layer-path <layer dir> [--apis opengl vulkan] [--rounds item] [--label n51_bubble]`; evidence `native_core/n5_1_bubble`.
 - `native/core/python/bubble_cost_matrix.py`: Bubble's GPU cost matrix (item 8b, layer C): the native surface's GPU time on OpenGL and Vulkan for decoration off, on and dense with glow at the canonical card, wide, tall and expanded 4K sizes, each ambient pass and each stage of the `bubble` pass (wake, ghost, heroes) by difference, `--candidate` edits timed before they land; `python native/core/python/bubble_cost_matrix.py --label <label> [--apis opengl vulkan]`; evidence `native_core/bubble_gpu_optimisation`.
 - `tools/visualizer_replay/native_record_identity.py` (layer L) and `native_stream_player.py` (native-only pixel run, rule (b)): routed in `Docs/Guides/Native_Parity_And_Timing_Proof.md`; both take `--out` in the evidence layout and are hidden/CPU only.
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure judgements their harnesses and tests import): libraries, no command.

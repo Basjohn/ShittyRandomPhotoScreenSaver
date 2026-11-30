@@ -27,8 +27,8 @@ C and its change-type table). This section names only Bubble's own tools for eac
 - **P:** the stored baselines' layer P (`native_record_identity.py --store compare --layers P`, played by
   `native_stream_player.py`), or `owner_render_parity.py --native --mode bubble --against <accepted run>`.
 - **T:** `bubble_judder.py` and `bubble_breathing_continuity.py` on recorded music, beside the guide's general T tools.
-- **C:** the port's per-pass cost round (`native/core/python/bubble_check.py`), `bubble_cost_matrix.py`,
-  `tools/overhead_baseline.py`.
+- **C:** `bubble_cost_matrix.py` (per pass and per stage, through `bubble_check.py`'s `_native_cost`),
+  `native_stream_cost.py`, `tools/overhead_baseline.py`.
 
 For an optimization investigation, capture a matched before/after pair. These are not GPU benchmarks and do not replace
 BTF §24's recorded-music matrix, exact logical fidelity, independent performance/reactivity measurement and live operator
