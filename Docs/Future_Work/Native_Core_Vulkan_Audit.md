@@ -30,7 +30,105 @@ percentages to ms at 90 Hz, which hidden and loaded windows do not reach.
 Separately, every GPU timestamp taken while another process uses the GPU reads about 2x high. This applies to the
 survey's 6.69 ms surface and to 8.4's pass ms.
 
-## 30 Nov late night: the operator's own Vulkan session, 04:49:24-04:53:37 (read this first)
+## 30 Nov, the displays-on pass, 05:08-05:19: Vulkan and OpenGL cost the same; Windows' counters under-read OpenGL (read this first)
+
+This resolves section E item 2 and changes how sections C and E read. Every take was 20 s, hidden on Display 1, with
+the Usu wallpaper and the recorded take `anything_mixed2`, the card expanded and the operator's profile. Each take
+also ran `nvidia-smi --query-gpu=timestamp,utilization.gpu,clocks.gr --format=csv -lms 200` alongside it (read-only).
+
+Evidence: `.artifacts/evidence/performance/native_audit/20261130_displays_on_confirm/`
+- `rows.jsonl`: one row per take.
+- `confirm_<mode>_<api>_<tag>_smi.csv`: the 200 ms nvidia-smi samples.
+- Per-take folders: `.artifacts/evidence/visualizers/<mode>/live_check/*_confirm_<mode>_<api>_<tag>/`.
+- The loop: `20261130_tools/bubble_confirm.py`. `--all` runs the Bubble pairs and then the retakes; `--retakes`
+  runs only the retakes.
+
+### H1. Bubble, normal settings: the 2.4x was the counter
+
+Both takes ran at the top clock, so no normalising is needed:
+
+| API | fps | Swap gap median | Process 3D % (PDH) | PDH busy ms a frame | System 3D % (PDH) | **nvidia-smi util median / p90** | Clock MHz | Frame timer median ms |
+|---|---|---|---|---|---|---|---|---|
+| Vulkan | 89.2 | 11.18 | 43.8 | 4.91 | 44.0 | **43 / 53** | 2775 | 5.04 |
+| OpenGL | 87.5 | 11.16 | 19.2 | 2.19 | 19.6 | **43 / 52** | 2775 | 4.90 |
+
+- **The GPU did the same work on both APIs.** nvidia-smi shows 43 % utilisation at the same 2775 MHz on both, and
+  the whole-window frame timers agree (5.04 against 4.90 ms).
+- **The 2.4x lives only in Windows' PDH "GPU Engine" counters.** On OpenGL they report less than half the GPU time
+  the driver reports. The system-wide 3D counter shows the same gap (19.6 against 44.0 %), so this is not about
+  which process the counter scopes. The likeliest cause is NVIDIA's OpenGL submitting through engine types the
+  "3D" counters do not sum. That is unproven, and not worth proving.
+- On Vulkan the PDH figure matches nvidia-smi (43.8 against 43 %). **So Vulkan's reading is the honest one.**
+- This is section E item 2's candidate 2. Candidate 1 (Vulkan-specific uniform reads) is ruled out as a cross-API
+  difference.
+
+### H2. Bubble with its trail and ghost off: the trail loop is Bubble's cost on both APIs
+
+| API | fps | Process 3D % | PDH busy ms | nvidia-smi util median | Clock MHz | Frame timer median ms |
+|---|---|---|---|---|---|---|
+| Vulkan | 89.6 | 35.3 | 3.94 | 19 | 660 | 3.59 |
+| OpenGL | 89.9 | 29.5 | 3.29 | 28 | 960 | 3.04 |
+
+The governor dropped the clock from 2775 to 660-960 MHz once the trail was off, so the work fell a long way. As a
+linear guide only: Vulkan's 3.59 ms at 660 MHz is about 0.85 ms at 2775 MHz, and OpenGL's 3.04 ms at 960 MHz is about
+1.05 ms. That compares with ~5 ms with the trail on. **The wake trail's 576-entry loop in `bubble.frag` (`:325-417`)
+is roughly 80 % of Bubble's frame on both APIs.** The lever named in E item 2 still stands, now for both APIs:
+cull bubbles per tile or per bounding region before the fragment loop, or move the block to a storage buffer. It
+goes to the 8.2 Bubble successor. A lossless change keeps stills parity, and any visual change needs the operator's
+approval.
+
+### H3. The retakes: every API pair agrees, but the display changed under the run
+
+| Mode | API | fps | Swap gap median | PDH busy ms | nvidia-smi util median | smi clock MHz | Frame timer median ms |
+|---|---|---|---|---|---|---|---|
+| Waveform Ribbon | Vulkan | 40.5 | 26.72 | 7.24 | 21 | 915 | 6.16 |
+| Waveform Ribbon | OpenGL | 39.8 | 27.65 | 3.63 | 20 | 975 | 6.58 |
+| Spectrum | Vulkan | 56.9 | 15.59 | 0.88 | 10 | 360 | 0.99 |
+| Spectrum | OpenGL | 58.0 | 15.58 | 0.49 | 9 | 390 | 0.97 |
+| Oscilloscope | Vulkan | 59.1 | 15.53 | 2.17 | 19 | 765 | 1.85 |
+| Oscilloscope | OpenGL | 59.6 | 15.46 | 1.36 | 20 | 570 | 3.42 |
+| Dev Curve | Vulkan | 58.3 | 15.56 | 2.08 | 18 | 465 | 2.04 |
+| Sphere | Vulkan | 56.3 | 15.56 | 1.80 | 11 | 420 | 1.65 |
+| Sphere | OpenGL | 57.3 | 15.63 | 1.24 | 9 | 315 | 2.83 |
+| Extruded Spectrum | OpenGL | 57.6 | 15.59 | 1.01 | 7 | 270 | 1.75 |
+| Shockwave Grid | Vulkan | 47.5 | 16.77 | 7.08 | 19 | 1200 | 6.70 |
+| Shockwave Grid | OpenGL | 47.9 | 16.65 | 6.54 | 21 | 1455 | 7.15 |
+
+- **By nvidia-smi, Vulkan matches OpenGL on every mode,** within a few points of utilisation at similar clocks. PDH
+  again reads OpenGL low on every row: 0.49 against 0.88 ms on Spectrum, 3.63 against 7.24 on Waveform. **Section C's
+  "Vulkan is 1.4-2.5x OpenGL on light modes" (C item 4, E item 4) is the same counter artifact, not a Vulkan cost.**
+- **These rows still cannot be read at 90 Hz.** From the first retake on, the swap gap sat at ~15.6 ms (about 64
+  fps cap), exactly as in section C's pass. The cadence check at 05:19 (`spectrum/live_check/*_cadence_check_spectrum_vulkan`)
+  read the same 15.63 ms. Qt then listed the screens as **MSI G321Q at 164.8 Hz** (1707x960 logical) and **LG TV at
+  60 Hz, 2560x1440**. That is not the 4K 90 Hz layout the other takes used. So between 05:10:36 (Bubble OpenGL, 11.16
+  ms) and 05:12:20 (Spectrum Vulkan, 15.59 ms) Display 1 changed mode. In both passes this struck about 3-4 minutes
+  into an unattended run. A display idle timeout or the TV's input handling is the likely cause. Diagnosis only (CORE
+  RULE): this is the machine's display state, not the saver's.
+- What the rows still show, because both APIs saw the same display: **Waveform Ribbon at ~40 fps and Shockwave Grid at
+  ~48 fps on both APIs**, with nvidia-smi only at 19-21 %. So neither is GPU-bound. Both are short on the CPU side,
+  which matches the operator session's Waveform finding (G3d).
+
+### H4. What this changes
+
+1. **The Task Manager comparison between APIs was never like for like.** Task Manager reads the same PDH engine
+   counters. On this machine it shows OpenGL at well under half of its real GPU time, while Vulkan's reading is
+   accurate. The operator's "Vulkan 90 % against OpenGL 30-50 %" was mostly this.
+2. **Vulkan is healthy on GPU cost.** It matches OpenGL by the driver's own utilisation on every mode measured. The
+   work left is cost per frame on both APIs (Bubble's trail loop, EB's shells, Shockwave), plus the CPU-side frame
+   shortfalls (Waveform's route wait, Shockwave's lateness, the switch-time stalls in G3a).
+3. **Measurement rule from now on:** compare APIs with nvidia-smi `utilization.gpu` and `clocks.gr`, or with the
+   frame timer inside one API. Never compare APIs with PDH, Task Manager, `--process-samples` or `all_3d_pct`. Those
+   stay usable for Vulkan against Vulkan.
+4. **E's ranking, revised:**
+   - Item 2 is answered. The lever is Bubble's trail loop (H2), for the successor.
+   - Item 4 (the fixed Vulkan window extra) is withdrawn as a GPU-cost item: by nvidia-smi it does not exist.
+   - Item 1's retakes are owed again, attended, with the display confirmed at 90 Hz 4K first. Check
+     `QGuiApplication.screens()` refresh rates before the run, and make the swap gap median ~11.1 the pass gate.
+   - Item 3 (the visible pair) stays, but measured with nvidia-smi.
+5. **Sections C, E items 2 and 4, and finding 1's "Vulkan window extra" were all built on PDH comparisons across
+   APIs.** Read them in the light of H1 and H3. Their within-API figures stand.
+
+## 30 Nov late night: the operator's own Vulkan session, 04:49:24-04:53:37
 
 The operator ran the saver visible, on Vulkan, at 4K with the card expanded. They double-clicked through the modes
 about every 10-20 s, twice round. Partway through the second lap they added load to the machine. Their observations:
@@ -418,6 +516,9 @@ Traps, each learned the hard way today:
 4. **The process sampler `screensaver_usage.log` `gpu_busy_pct` (process-scoped PDH "GPU Engine") under-reads
    OpenGL.** It read 0.4-2 % where the frame timer implies ~11 %. Use `--process-samples` (the tree), not that log
    line.
+   **Revised by the displays-on pass (H1, H3):** the tree's `--process-samples`, `all_3d_pct` and Task Manager
+   under-read OpenGL too, by about half against nvidia-smi. Compare APIs only with nvidia-smi `utilization.gpu` at
+   `clocks.gr`.
 5. **d1_run's `summary.json` "pid" is the launcher's, not the saver's.** The saver is a child with its own pid.
    Attribute per process by the tree, as `--process-samples` does.
 6. **Timestamps under another process's GPU load read ~2x high.** That is finding 2. Run quiet or use the process
