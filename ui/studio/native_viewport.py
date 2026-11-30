@@ -31,7 +31,7 @@ from PySide6.QtQuick import QQuickItem, QQuickWindow, QSGNode, QSGSimpleRectNode
 from core.logging.logger import get_logger
 from rendering.native.extruded_spectrum_values import Reflection, backdrop_identity
 from rendering.quick.visualizer.native_capture import CaptureIdentity, DrawWatch, NativeFrameCapture, capture_ratio
-from rendering.quick.visualizer.native_route import GENERIC_MODE_HELD, NativeVisualizerRoute
+from rendering.quick.visualizer.native_route import GENERIC_MODE_HELD, NativeVisualizerRoute, _content_kind
 
 logger = get_logger(__name__)
 
@@ -72,6 +72,17 @@ class StudioVisualizerRoute(NativeVisualizerRoute):
         from core.visualizer_engine.packet_abi import FLAG_PRESENT_FRAME, FLAG_SOURCE_CURRENT
 
         return super().admission_flags(logical) | FLAG_PRESENT_FRAME | FLAG_SOURCE_CURRENT
+
+    def window_pixels(self, mode_id: str) -> tuple[int, int] | None:
+        """The window's framebuffer as ``mode_id``'s native item read it at its last synchronisation (the pixels the
+        route counts the card in); None before its first, or with no native item yet."""
+        content = self._contents.get(_content_kind(str(mode_id)))
+        if content is None:
+            return None
+        try:
+            return content.composite.window_pixels()
+        except Exception:
+            return None
 
 
 def studio_snapshot(frame: Any, presentation: Any, revision: int) -> Any:
@@ -128,6 +139,7 @@ class NativeStudioViewport(QQuickItem):
     snapshotFailed = Signal(str, str)
     snapshotPending = Signal()
     extentChanged = Signal()
+    framebufferChanged = Signal()   # the native item read a new framebuffer size: the shell refits on its pixels
 
     def __init__(self, mode_id: str, core: Any, parent: QQuickItem | None = None) -> None:
         self._mode_id = str(mode_id)
@@ -155,6 +167,9 @@ class NativeStudioViewport(QQuickItem):
         self._confirmed = False
         self._error = ""
         self._detached = False
+        #: The window's framebuffer as the native item last read it (None before): the shell puts the viewport on
+        #: its whole pixels (``ui.studio.surface.whole_pixel_frame``).
+        self.framebuffer: tuple[int, int] | None = None
         super().__init__(parent)
         from rendering.quick.visualizer.native_capture import _Frames
 
@@ -269,6 +284,15 @@ class NativeStudioViewport(QQuickItem):
         hidden viewport (an inspector-only Studio's) offers nothing: it draws no scene until it is shown."""
         if self._detached or self._route.closed:
             return
+        pixels = self._route.window_pixels(self._mode_id)
+        if pixels is not None and pixels != self.framebuffer:
+            # The route counts the card in these pixels: a framebuffer the shell's fit did not predict (its rounding
+            # is the host's own) is refitted first, and a viewport that moved for it is synced by that move.
+            self.framebuffer = pixels
+            placed = (self.x(), self.y(), self.width(), self.height())
+            self.framebufferChanged.emit()
+            if (self.x(), self.y(), self.width(), self.height()) != placed:
+                return
         frame, width, height = self._frame, float(self.width()), float(self.height())
         if frame is None or width <= 0.0 or height <= 0.0 or not self.isVisible() or self.window() is None:
             return

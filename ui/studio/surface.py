@@ -11,6 +11,7 @@ item, and expose the same small signal contract to the controller:
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -34,21 +35,46 @@ def _keep_until_destroyed(obj: QObject) -> None:
     obj.destroyed.connect(lambda *_args, o=obj: _RETIRING.discard(o))
 
 
-def _window_ratio(window: QQuickWindow) -> float:
-    ratio = float(window.effectiveDevicePixelRatio() or window.devicePixelRatio() or 1.0)
-    return ratio if ratio > 0.0 else 1.0
+def window_framebuffer_ratio(logical_size: tuple[float, float], dpr: float) -> tuple[float, float]:
+    """The ratio the native route counts a window's device pixels with, per axis: its framebuffer over its logical
+    size (``rendering.native.composite.window_pixel_ratio``), never the device pixel ratio itself. Qt sizes the
+    framebuffer as the logical size times the ratio, rounded half up (``QSize * qreal``), so a window whose logical
+    size times the ratio is not whole has a framebuffer ratio of its own: 805 logical rows at 150 % are 1208 pixels,
+    1208 / 805 = 1.50062 (the operator's Studio, 30 Nov)."""
+    dpr = float(dpr) if dpr and dpr > 0.0 else 1.0
+    ratios = []
+    for logical in logical_size:
+        logical = float(logical)
+        ratios.append(math.floor(logical * dpr + 0.5) / logical if logical > 0.0 else dpr)
+    return ratios[0], ratios[1]
+
+
+def _window_ratio(window: QQuickWindow, framebuffer: tuple[int, int] | None = None) -> tuple[float, float]:
+    """``window``'s framebuffer ratio per axis: from ``framebuffer`` (the native item's read of it) when that is the
+    window as it is now (within a pixel of Qt's size for it: a read from before a resize is not), else Qt's size."""
+    dpr = float(window.effectiveDevicePixelRatio() or window.devicePixelRatio() or 1.0)
+    size = (float(window.width()), float(window.height()))
+    predicted = window_framebuffer_ratio(size, dpr)
+    if framebuffer is None or size[0] <= 0.0 or size[1] <= 0.0:
+        return predicted
+    if all(abs(float(pixels) - ratio * logical) <= 1.0
+           for pixels, ratio, logical in zip(framebuffer, predicted, size)):
+        return float(framebuffer[0]) / size[0], float(framebuffer[1]) / size[1]
+    return predicted
 
 
 def whole_pixel_frame(slot_origin: tuple[float, float], slot_size: tuple[float, float],
-                      extent: tuple[float, float] | None, ratio: float) -> tuple[float, float, float, float]:
+                      extent: tuple[float, float] | None,
+                      ratio: float | tuple[float, float]) -> tuple[float, float, float, float]:
     """The scene viewport's rect in the slot (x, y, width, height): ``extent`` (the presented world's, None for the
     whole slot) letterboxed in the slot and centred, with its window position and size on whole device pixels.
 
     The native route draws the viewport into the window's pixels and accepts only a whole-pixel offset
     (``rendering.native.spectrum.compose_window_from_target``): a centred frame half a pixel off (a slot an odd number
     of pixels wider or taller than the frame) failed every Studio preview on both APIs ("the native route failed
-    drawing"). ``slot_origin``: the slot's top-left in the window, logical; ``ratio``: the window's device pixel
-    ratio."""
+    drawing"). ``slot_origin``: the slot's top-left in the window, logical; ``ratio``: the window's framebuffer ratio
+    per axis (``window_framebuffer_ratio``; one number for both axes). Snapped at the device pixel ratio instead, a
+    window whose logical size times it is not whole still failed: its pixels are not the ratio's."""
     width, height = float(slot_size[0]), float(slot_size[1])
     x = y = 0.0
     if extent is not None and width > 0 and height > 0 and extent[0] > 0 and extent[1] > 0:
@@ -56,10 +82,13 @@ def whole_pixel_frame(slot_origin: tuple[float, float], slot_size: tuple[float, 
         w, h = extent[0] * scale, extent[1] * scale
         x, y = (width - w) / 2.0, (height - h) / 2.0
         width, height = w, h
-    ratio = float(ratio) if ratio and ratio > 0.0 else 1.0
-    snap = lambda v: round(v * ratio) / ratio                       # noqa: E731
-    left, top = snap(slot_origin[0] + x), snap(slot_origin[1] + y)
-    width, height = max(0.0, snap(width)), max(0.0, snap(height))
+    ratio_x, ratio_y = (ratio, ratio) if isinstance(ratio, (int, float)) else ratio
+    ratio_x = float(ratio_x) if ratio_x and ratio_x > 0.0 else 1.0
+    ratio_y = float(ratio_y) if ratio_y and ratio_y > 0.0 else 1.0
+    snap_x = lambda v: round(v * ratio_x) / ratio_x                 # noqa: E731
+    snap_y = lambda v: round(v * ratio_y) / ratio_y                 # noqa: E731
+    left, top = snap_x(slot_origin[0] + x), snap_y(slot_origin[1] + y)
+    width, height = max(0.0, snap_x(width)), max(0.0, snap_y(height))
     return left - slot_origin[0], top - slot_origin[1], width, height
 
 
@@ -118,7 +147,7 @@ class StudioShellHost:
             origin = slot.mapToScene(QPointF(0.0, 0.0))
             x, y, width, height = whole_pixel_frame((origin.x(), origin.y()), (slot.width(), slot.height()),
                                                     viewport.fit_slot(slot.width(), slot.height()),
-                                                    _window_ratio(window))
+                                                    _window_ratio(window, viewport.framebuffer))
             viewport.setX(x)
             viewport.setY(y)
             viewport.setWidth(width)
@@ -131,11 +160,31 @@ class StudioShellHost:
         self._fit_viewport = fit_viewport
         slot.widthChanged.connect(self._fit_viewport)
         slot.heightChanged.connect(self._fit_viewport)
-        slot.xChanged.connect(self._fit_viewport)
-        slot.yChanged.connect(self._fit_viewport)
+        # The whole-pixel position is the slot's place in the window, so it is refitted whenever the slot or any item
+        # above it moves: the shell's layout moves an ancestor after the first fit (the slot from scene y 41 to 149
+        # with its own y unchanged), which left the viewport snapped for a place it no longer had.
+        watched: set[int] = set()
+
+        def watch_ancestors(*_args) -> None:
+            import shiboken6
+            item = slot
+            while item is not None and shiboken6.isValid(item):
+                key = shiboken6.getCppPointer(item)[0]
+                if key not in watched:
+                    watched.add(key)
+                    item.xChanged.connect(self._fit_viewport)
+                    item.yChanged.connect(self._fit_viewport)
+                    item.parentChanged.connect(self._watch_ancestors)
+                item = item.parentItem()
+            self._fit_viewport()
+
+        self._watch_ancestors = watch_ancestors
         window.screenChanged.connect(self._fit_viewport)      # a new device pixel ratio moves the pixel grid
+        window.widthChanged.connect(self._fit_viewport)       # and so does a new size: the framebuffer's ratio
+        window.heightChanged.connect(self._fit_viewport)      # is its pixels over its logical size
         viewport.extentChanged.connect(self._fit_viewport)
-        self._fit_viewport()
+        viewport.framebufferChanged.connect(self._fit_viewport)
+        self._watch_ancestors()                               # connects the chain and fits once
         self.viewport = viewport
         self.slot = slot
 
