@@ -763,13 +763,15 @@ select Custom art; art application cannot overwrite the view. Material and respo
 Neither authority may infer or overwrite the other. See [Neon Lake](Reference/Neon_Lake_Basin.md).
 
 **Sphere and Extruded Spectrum fullscreen composition.** Both use the existing expanded display, wallpaper,
-reflection and return-placement owners. Their fullscreen composition is automatically enlarged and centered in the
-assigned viewport; ordinary card geometry and persisted settings are not rewritten. Sphere keeps isotropic scale
+reflection and return-placement owners. Their fullscreen composition is automatically sized and horizontally centered in the
+assigned viewport; ordinary card geometry and persisted settings are not rewritten. Sphere stays vertically centered with isotropic scale
 with headroom for the core voxel shell at maximum whole-body pulse, voxel variation and perspective. Detached
-fragments, travelling particles and shadows may extend beyond that core-body fit. Extruded Spectrum fits and centers the projected maximum
-bar volume, including an enabled floor reflection, using the current orbit and viewport aspect. That fit is stable
+fragments, travelling particles and shadows may extend beyond that core-body fit. Extruded Spectrum centers the projected maximum
+bar volume using the current orbit and viewport aspect, then uniformly enlarges that fit as requested. With floor
+reflection enabled, the projected ground is placed below viewport center to prioritize the bars; reflections and the
+theoretical maximum scene can extend past the viewport and be clipped. That composition is stable
 between view/geometry changes and never follows instantaneous audio; the ordinary Allow Overflow size policy does
-not defeat fullscreen fitting. Existing turn/tilt orbit stays available. The expanded card cannot be repositioned or
+not defeat fullscreen composition. Existing turn/tilt orbit stays available. The expanded card cannot be repositioned or
 resized in Fullscreen Edit; these modes do not acquire internal pan/position controls. Collapsing restores ordinary
 presentation through the existing owner while retaining the existing view-pose persistence rules.
 

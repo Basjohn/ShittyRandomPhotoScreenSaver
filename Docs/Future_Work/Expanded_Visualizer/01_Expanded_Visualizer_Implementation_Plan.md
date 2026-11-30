@@ -149,9 +149,15 @@ not a different renderer.
 - **Clip policy stays mode-owned.** `CARD_INTERIOR` modes (Bubble, Spectrum, Neon Lake, Extruded Bubble, Waveform)
   keep their card interior semantics scaled to the display rect; `VIEWPORT_RECT` modes (Sphere, Extruded Spectrum)
   keep theirs. The expanded variant is resolved per policy and proven per mode (§B2), never by flipping policies.
-- **Freeform fullscreen composition (30 Nov).** Sphere and Extruded Spectrum use an enlarged, centered, audio-independent
+- **Freeform fullscreen composition (30 Nov).** Sphere and Extruded Spectrum use a sized, horizontally centered, audio-independent
   fit with existing turn/tilt orbit and no fullscreen position/size adjustment. `Docs/Contracts.md`, Visualizer geometry,
-  owns the fit and ordinary-restoration invariants. The focused gate passes 81 checks; the hidden native 3840x2160,
+  owns the fit and ordinary-restoration invariants. The operator's subsequent size adjustment reduces Sphere and enlarges
+  Extruded Spectrum relative to the initial composition; with reflection enabled its projected ground sits below center
+  so bars take priority over reflections. The latter can clip at its theoretical maximum, and the earlier
+  image evidence predates this adjustment. The subsequent hidden native 4K probe at ABI 56 passes both size adjustments
+  and ES's first lowered ground position in 6.94 s; root inspected both images. Evidence:
+  `.artifacts/handover/reactivity_windows/fullscreen_adjusted_ground_4k/report.json`. The operator then lowered ES
+  another 10%; its final anchor awaits the next selected native check. The initial focused gate passes 81 checks; the hidden native 3840x2160,
   DPR 1.5 owner/underlay/resource/restore probe passes in 5.50 s at ABI 56. Evidence:
   `.artifacts/handover/reactivity_windows/fullscreen_native_centered_body_4k/report.json` and retained images.
   A real-voxel CPU control proves the earlier pulse-only Sphere fit clipped, while the corrected perspective/corner

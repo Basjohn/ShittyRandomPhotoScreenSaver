@@ -130,16 +130,24 @@ def extruded_height(level: float, height_scale: float) -> float:
     return min(EXTRUDED_CEILING, curved * max(1.0, min(1.85, float(height_scale))))
 
 
+EXTRUDED_FULLSCREEN_GROUND_HEIGHT = 0.3125  # normalized from the field's bottom
+
+
 def extruded_fullscreen_fit(half_span: float, depth: float, tilt: float, reflection: float,
                             aspect: float, turn: float = 0.0) -> tuple[float, float, float]:
-    """Fit and centre the static maximum scene, including the reflection when enabled."""
+    """Centre and enlarge the static maximum scene, including an enabled reflection."""
     heights = (-EXTRUDED_CEILING, 0.0, EXTRUDED_CEILING) if reflection > 0 else (0.0, EXTRUDED_CEILING)
     points = [extruded_project((x, y, z), tilt, turn) for x in (-half_span, half_span)
               for y in heights for z in (-depth, 0.0)]
     left, right = min(p[0] for p in points), max(p[0] for p in points)
     bottom, top = min(p[1] for p in points), max(p[1] for p in points)
-    scale = min(0.96 * aspect / max(right - left, 1e-6), 0.96 / max(top - bottom, 1e-6))
-    return scale, 0.5 - 0.5 * (top + bottom) * scale, -0.5 * (left + right) * scale
+    scale = 1.2 * min(0.96 * aspect / max(right - left, 1e-6), 0.96 / max(top - bottom, 1e-6))
+    if reflection > 0.0:
+        ground = extruded_project((0.0, 0.0, 0.0), tilt, turn)
+        floor = EXTRUDED_FULLSCREEN_GROUND_HEIGHT - ground[1] * scale
+    else:
+        floor = 0.5 - 0.5 * (top + bottom) * scale
+    return scale, floor, -0.5 * (left + right) * scale
 
 
 def extruded_fit(half_span: float, depth: float, tilt: float, reflection: float, aspect: float,

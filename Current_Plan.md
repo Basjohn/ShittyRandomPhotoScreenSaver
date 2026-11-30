@@ -388,9 +388,11 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
 (§0.6 capable modes, cycling and inset; §G overlays; M3c Fullscreen Edit). Next: M2b, then M3 and M3b/M3c follow-ups.
 
 - [ ] **Sphere/ES fullscreen size adjustment (operator, 30 Nov):** increase ES composition by 20% and reduce Sphere
-  by 20% relative to the centered fullscreen checkpoint. Keep ordinary geometry, orbit/persistence and transfer-return
-  contracts. Update the composition contract to distinguish ES's requested fullscreen zoom from the former strict
-  maximum-volume fit; verify centering, native record geometry and focused fullscreen return controls.
+  by 20% relative to the centered fullscreen checkpoint. With ES reflection enabled, ground the projected base at
+  68.75% from the viewport top (25% farther down than halfway, then another 10%), giving bars priority over offscreen reflection.
+  Keep ordinary geometry, horizontal centering, orbit/persistence and transfer-return contracts. Update the composition
+  contract to distinguish ES's requested zoom/grounding from the former symmetric maximum-volume fit; verify native
+  record geometry and focused fullscreen return controls.
 - [~] **Awaiting Validation:** Sphere/Extruded Spectrum fullscreen composition is implemented and hidden native
   entry, centered fit, wallpaper resource replacement and ordinary restore are proved (expanded plan §0.6 owns
   evidence). Check actual covered-wallpaper Crossfade and full-shell composition when the existing live-run hold

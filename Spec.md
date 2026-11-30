@@ -783,7 +783,9 @@ uniform pixel scale while preserving the camera and physical stage. Fullscreen's
 floating glyphs and uses ordinary Media's metadata fitting/wrapping primitive; its detailed overlay contract is in
 `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` §G.
 
-Sphere and Extruded Spectrum support fullscreen against the wallpaper with an enlarged, centered composition.
+Sphere and Extruded Spectrum support fullscreen against the wallpaper with automatic composition sizing and horizontal
+centering. Sphere stays vertically centered; reflected Extruded Spectrum grounds the bars below center, allowing the
+reflection to extend offscreen. `Docs/Contracts.md` owns the composition and ordinary-return invariants.
 Their existing turn/tilt orbit remains available; fullscreen position and card size are fixed by the presentation
 owner. Automatic fitting is independent of audio and does not overwrite ordinary layout or authored view settings.
 The detailed fit and restoration invariants live in `Docs/Contracts.md`, Visualizer geometry.

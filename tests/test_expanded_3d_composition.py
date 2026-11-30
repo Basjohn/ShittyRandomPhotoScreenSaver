@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from rendering.gl_programs.extruded_spectrum_program import (
-    EXTRUDED_CEILING, extruded_fullscreen_fit, extruded_project,
+    EXTRUDED_CEILING, EXTRUDED_FULLSCREEN_GROUND_HEIGHT, extruded_fullscreen_fit, extruded_project,
 )
 from rendering.native import extruded_spectrum_values as native
 from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_fit_memo, extruded_scene
@@ -16,7 +16,7 @@ from tests.test_qtquick_extruded_spectrum import _snapshot
 
 @pytest.mark.parametrize('aspect', [0.6, 1.0, 1.78, 3.0])
 @pytest.mark.parametrize('tilt,turn,reflection', [(0, 0, 0), (0.6, -0.8, 0), (0.4, 0.7, 0.5)])
-def test_expanded_fit_centres_and_contains_projected_scene(aspect, tilt, turn, reflection):
+def test_expanded_fit_centres_and_uniformly_enlarges_projected_scene(aspect, tilt, turn, reflection):
     half, depth = 1.2, 0.45
     scale, floor, offset = extruded_fullscreen_fit(half, depth, tilt, reflection, aspect, turn)
     heights = (-EXTRUDED_CEILING, 0, EXTRUDED_CEILING) if reflection else (0, EXTRUDED_CEILING)
@@ -25,10 +25,17 @@ def test_expanded_fit_centres_and_contains_projected_scene(aspect, tilt, turn, r
     xs = [offset + scale*p[0] for p in points]
     ys = [floor + scale*p[1] for p in points]
     assert (min(xs) + max(xs)) / 2 == pytest.approx(0)
-    assert (min(ys) + max(ys)) / 2 == pytest.approx(0.5)
-    assert max(abs(x) for x in xs) <= aspect/2
-    assert min(ys) >= 0 and max(ys) <= 1
-    assert max((max(xs)-min(xs))/aspect, max(ys)-min(ys)) == pytest.approx(0.96)
+    if reflection:
+        ground = extruded_project((0.0, 0.0, 0.0), tilt, turn)
+        assert ground[1] != pytest.approx(0.0)  # orbit projects the ground around the scene pivot
+        assert floor + scale * ground[1] == pytest.approx(EXTRUDED_FULLSCREEN_GROUND_HEIGHT)
+        assert floor + scale * ground[1] < 0.5
+    else:
+        assert (min(ys) + max(ys)) / 2 == pytest.approx(0.5)
+    assert max((max(xs)-min(xs))/aspect, max(ys)-min(ys)) > 1.0
+    assert (max(xs)-min(xs)) / (max(ys)-min(ys)) == pytest.approx(
+        (max(p[0] for p in points)-min(p[0] for p in points)) /
+        (max(p[1] for p in points)-min(p[1] for p in points)))
 
 
 def test_sphere_expanded_body_fits_at_peak_and_ordinary_restores():
@@ -37,7 +44,7 @@ def test_sphere_expanded_body_fits_at_peak_and_ordinary_restores():
     p.expanded_display = True
     expanded = sphere_pixel_geometry(p)
     assert expanded[:2] == ordinary[:2]
-    assert expanded[2] > ordinary[2]
+    assert expanded[2] > 0 and expanded[2] != ordinary[2]
     assert 2 * expanded[2] * (1 + SPHERE_MAX_SIZE_PULSE) < 400
     p.expanded_display = False
     assert sphere_pixel_geometry(p) == ordinary
