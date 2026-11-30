@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
@@ -28,6 +29,9 @@ _MB = 1024.0 * 1024.0
 # fresh RSS/USS/CPU/handles/IO against the cached live-process set. 8 samples ~=
 # 2 min at the default 15 s interval.
 DEFAULT_HEAVY_REFRESH_SAMPLES = 8
+
+_PID_PREFIX = re.compile(r"^pid_\d+_")
+_DEFAULT_CLOCK_READER = object()
 
 
 def _mb(value: int | float) -> float:
@@ -82,6 +86,27 @@ class GpuUsageSnapshot:
     engine_counter_count: int = 0
     dedicated_counter_count: int = 0
     shared_counter_count: int = 0
+    # The machine around the saver (Native_Core_Vulkan_Audit.md G2 point 4): the graphics clock at the sample's time
+    # stamp (NVML), and the busiest 3D engine's utilisation summed over every process for the window (PDH wildcard).
+    clock_mhz: int | None = None
+    system_3d_pct: float | None = None
+
+
+def system_3d_engine_pct(readings: Mapping[str, float]) -> float | None:
+    """Busiest 3D engine's utilisation over every process, from ``GPU Engine`` instance -> value readings.
+
+    Instances are ``pid_<pid>_luid_..._phys_<n>_eng_<n>_engtype_3D``: summing one engine over its processes gives
+    Task Manager's 3D graph for that adapter. The maximum over engines keeps a second adapter (an idle iGPU) from
+    adding to it; with one 3D engine it equals the plain sum ``tools/visualizer_live_check.py`` reports as
+    ``all_3d_pct``. ``None`` when no 3D engine is listed.
+    """
+    totals: dict[str, float] = {}
+    for instance, value in readings.items():
+        if not str(instance).lower().endswith("engtype_3d"):
+            continue
+        engine = _PID_PREFIX.sub("", str(instance).lower(), count=1)
+        totals[engine] = totals.get(engine, 0.0) + max(0.0, float(value))
+    return max(totals.values()) if totals else None
 
 
 class ProcessUsageCollector:
@@ -480,18 +505,28 @@ class ProcessUsageCollector:
 
 
 class WindowsGpuUsageCollector:
-    """Read process-scoped Windows GPU Engine and GPU Process Memory counters."""
+    """Read process-scoped Windows GPU Engine and GPU Process Memory counters.
 
-    def __init__(self, refresh_seconds: float = 300.0) -> None:
+    The same query also holds one wildcard ``GPU Engine(*)`` counter for the machine's 3D share (every process), and
+    each sample reads the GPU clock through ``clock_reader`` (NVML by default; ``None`` disables it).
+    """
+
+    def __init__(self, refresh_seconds: float = 300.0, clock_reader: Any = _DEFAULT_CLOCK_READER) -> None:
         self._refresh_seconds = max(15.0, float(refresh_seconds))
         self._pdh: Any | None = None
         self._query: Any | None = None
         self._engine_counters: list[Any] = []
         self._dedicated_counters: list[Any] = []
         self._shared_counters: list[Any] = []
+        self._system_engine_counter: Any | None = None
         self._pids: tuple[int, ...] = ()
         self._last_rebuild = 0.0
         self._query_generation = 0
+        if clock_reader is _DEFAULT_CLOCK_READER:
+            from core.performance.nvml_clock import NvmlGraphicsClock
+
+            clock_reader = NvmlGraphicsClock()
+        self._clock_reader = clock_reader
         try:
             import win32pdh
 
@@ -514,9 +549,42 @@ class WindowsGpuUsageCollector:
         self._engine_counters = []
         self._dedicated_counters = []
         self._shared_counters = []
+        self._system_engine_counter = None
 
     def close(self) -> None:
         self._close_query()
+        reader = self._clock_reader
+        if reader is not None:
+            try:
+                reader.close()
+            except Exception:
+                pass
+
+    def _read_clock(self) -> int | None:
+        reader = self._clock_reader
+        if reader is None:
+            return None
+        try:
+            return reader.read_mhz()
+        except Exception:
+            # The reader logs its own absence once; an unexpected raise disables it rather than repeat every sample.
+            logger.warning("[USAGE] gpu_clock reader raised; gpu_clock_mhz=na for this session", exc_info=True)
+            self._clock_reader = None
+            return None
+
+    def _system_3d_pct(self) -> float | None:
+        counter = self._system_engine_counter
+        if self._pdh is None or counter is None:
+            return None
+        try:
+            readings = self._pdh.GetFormattedCounterArray(counter, self._pdh.PDH_FMT_DOUBLE)
+        except Exception:
+            # One window's array can be refused while instances come and go: na for this sample only.
+            return None
+        return system_3d_engine_pct(readings or {})
+
+    def _has_process_counters(self) -> bool:
+        return bool(self._engine_counters or self._dedicated_counters or self._shared_counters)
 
     def _add_counter(self, object_name: str, instance: str, counter_name: str) -> Any | None:
         if self._pdh is None or self._query is None:
@@ -574,11 +642,13 @@ class WindowsGpuUsageCollector:
                 if shared is not None:
                     self._shared_counters.append(shared)
 
-            if not (
-                self._engine_counters
-                or self._dedicated_counters
-                or self._shared_counters
-            ):
+            # One wildcard counter for the machine's 3D share: PDH expands its instances at every collect, so it
+            # follows processes that start or exit between rebuilds at a fixed cardinality of one (R-84).
+            self._system_engine_counter = self._add_counter(
+                "GPU Engine", "*", "Utilization Percentage"
+            )
+
+            if not (self._has_process_counters() or self._system_engine_counter is not None):
                 self._close_query()
                 return
             self._pdh.CollectQueryData(self._query)
@@ -608,6 +678,8 @@ class WindowsGpuUsageCollector:
         vram_supported: bool = False,
         vram_dedicated_mb: float | None = None,
         vram_shared_mb: float | None = None,
+        clock_mhz: int | None = None,
+        system_3d_pct: float | None = None,
     ) -> GpuUsageSnapshot:
         """Freeze usage values together with the currently owned PDH cardinality."""
 
@@ -624,12 +696,15 @@ class WindowsGpuUsageCollector:
             engine_counter_count=len(self._engine_counters),
             dedicated_counter_count=len(self._dedicated_counters),
             shared_counter_count=len(self._shared_counters),
+            clock_mhz=clock_mhz,
+            system_3d_pct=system_3d_pct,
         )
 
     def collect(self, pids: Iterable[int]) -> GpuUsageSnapshot:
         normalized_pids = tuple(sorted({int(pid) for pid in pids if int(pid) > 0}))
+        clock_mhz = self._read_clock()          # an instant, not a rate: read on every sample, warming included
         if self._pdh is None:
-            return self._snapshot(False, False, "unsupported")
+            return self._snapshot(False, False, "unsupported", clock_mhz=clock_mhz)
 
         now = time.monotonic()
         if (
@@ -638,20 +713,26 @@ class WindowsGpuUsageCollector:
             or now - self._last_rebuild >= self._refresh_seconds
         ):
             self._rebuild(normalized_pids, now)
-            if self._query is None:
-                return self._snapshot(True, False, "idle_no_counters", vram_supported=True)
+            if self._query is None or not self._has_process_counters():
+                return self._snapshot(True, False, "idle_no_counters", vram_supported=True, clock_mhz=clock_mhz)
             return self._snapshot(
                 True,
                 True,
                 "warming",
                 vram_supported=bool(self._dedicated_counters or self._shared_counters),
+                clock_mhz=clock_mhz,
             )
 
         if self._query is None:
-            return self._snapshot(True, False, "idle_no_counters", vram_supported=True)
+            return self._snapshot(True, False, "idle_no_counters", vram_supported=True, clock_mhz=clock_mhz)
 
         try:
             self._pdh.CollectQueryData(self._query)
+            system_3d_pct = self._system_3d_pct()
+            if not self._has_process_counters():
+                # Only the machine-wide counter is held: the saver's own status reads as before.
+                return self._snapshot(True, False, "idle_no_counters", vram_supported=True,
+                                      clock_mhz=clock_mhz, system_3d_pct=system_3d_pct)
             engine_values = self._values(
                 self._engine_counters, self._pdh.PDH_FMT_DOUBLE
             )
@@ -672,10 +753,12 @@ class WindowsGpuUsageCollector:
                     _mb(sum(dedicated_values)) if dedicated_values else None
                 ),
                 vram_shared_mb=_mb(sum(shared_values)) if shared_values else None,
+                clock_mhz=clock_mhz,
+                system_3d_pct=system_3d_pct,
             )
         except Exception:
             self._close_query()
-            return self._snapshot(True, False, "query_error", vram_supported=True)
+            return self._snapshot(True, False, "query_error", vram_supported=True, clock_mhz=clock_mhz)
 
 
 
@@ -935,6 +1018,7 @@ class UsageTelemetryService:
                 "gpu_status=%s gpu_query_generation=%d gpu_engine_counters=%d "
                 "gpu_dedicated_counters=%d gpu_shared_counters=%d "
                 "gpu_pdh_counters_total=%d gpu_busy_pct=%s gpu_engine_sum_pct=%s "
+                "gpu_clock_mhz=%s gpu_pdh_3d_system_pct=%s "
                 "vram_supported=%d vram_dedicated_mb=%s vram_shared_mb=%s "
                 "tracked_resources=%s tracked_known_bytes=%s "
                 "cpu_cache_resources=%s cpu_cache_bytes=%s "
@@ -996,6 +1080,8 @@ class UsageTelemetryService:
                 gpu.engine_counter_count + gpu.dedicated_counter_count + gpu.shared_counter_count,
                 _fmt(gpu.busy_pct),
                 _fmt(gpu.engine_sum_pct),
+                _fmt(gpu.clock_mhz),
+                _fmt(gpu.system_3d_pct),
                 int(gpu.vram_supported),
                 _fmt(gpu.vram_dedicated_mb),
                 _fmt(gpu.vram_shared_mb),

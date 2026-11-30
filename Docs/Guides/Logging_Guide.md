@@ -75,7 +75,16 @@ The capture is **not** a process-level stderr redirect. Raw non-Qt native fd-2 w
 Existing sidecars remain the first destinations for their domains:
 
 - `--perf` → `screensaver_perf.log`, `perf_widgets.log`
-- `--usage` → `screensaver_usage.log`
+- `--usage` → `screensaver_usage.log`. Each 15 s `[USAGE] sample` line's GPU fields: `gpu_busy_pct` (the saver
+  tree's busiest engine, process-scoped PDH `GPU Engine` counters, for the window), `gpu_engine_sum_pct`,
+  `gpu_clock_mhz` (the NVIDIA graphics clock at the sample's time stamp, read in process through NVML), and
+  `gpu_pdh_3d_system_pct` (the PDH 3D share: the busiest 3D engine summed over every process for the window, one
+  wildcard PDH counter in the same query, what Task Manager's 3D graph shows). Each is `na` without NVML or PDH
+  respectively; the 3D share is also `na` on a query's warming sample (once per 300 s rebuild). The clock is the
+  field to trust: read a % at its clock, since a low clock inflates it. Both PDH figures, the saver's and the
+  system's, under-read OpenGL work by about half against `nvidia-smi` on the RTX 4090 machine (30 Nov), so compare
+  them only within one API; a `gpu_busy_pct` far under the PDH 3D share means another process shares the GPU
+  (Native_Core_Vulkan_Audit.md, G2).
 - `--handle-attribution` → `screensaver_usage.log` + `screensaver_handles.log` (Windows helper process; implies `--usage`)
 - `--viz` → `screensaver_spotify_vis.log`, `screensaver_spotify_vol.log`
 - `--geo` → `screensaver_geometry.log`
