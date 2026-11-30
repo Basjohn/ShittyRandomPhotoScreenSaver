@@ -216,6 +216,14 @@ runs. Order by reward:
     (.6); .4 is the default.
   Live check (D1, recorded music, Preset 1): the big bubbles sag over about half a second with no frame-to-frame jumps.
   Tests: `tests/test_display_radius_decay.py`.
+  Against the old laggy filters (Bubble's hero smoother from 40c02409d, EB's follower from e48aa28d3, replayed on the
+  same targets, 40 s each): EB Preset 1 at Extra Calm 1 + Decay 1 has fewer flips (big .026-.037 vs .047-.083) and
+  less churn than the old follower with p90 rise 44-56 ms instead of 89; Bubble Preset 2 heroes at Extra Calm 1 +
+  Decay .6-1 match the old smoother's flips and churn with p90 rise 44-56 ms instead of 111-133. Operator, 30 Nov:
+  every Bubble and EB preset raised to Extra Calm 1, Decay .8, Bubble Small Visual Smoothing at least .5 (fine tuning
+  is the operator's). Cold start (30-60 s against 1-35 s of the same takes): the filter is the same cold or warm from
+  the second second on; the first second differs upstream (Bubble drawn churn 2.5-3x, EB almost still), identically
+  with Extra Calm 0, so the adaptive hold is not its cause.
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is

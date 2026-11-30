@@ -41,7 +41,7 @@
         ],
         "extruded_bubble_collision_scope": "All",
         "extruded_bubble_columns": 0.0,
-        "extruded_bubble_decay": 0.4,
+        "extruded_bubble_decay": 0.8,
         "extruded_bubble_depth_colour": [
           24,
           50,
@@ -84,7 +84,7 @@
         "extruded_bubble_ember_grain": 0.0,
         "extruded_bubble_emission_geometry": "SCENE",
         "extruded_bubble_exposure": 0.8,
-        "extruded_bubble_extra_calm": 0.0,
+        "extruded_bubble_extra_calm": 1.0,
         "extruded_bubble_floor": 1.0,
         "extruded_bubble_focus": 0.5,
         "extruded_bubble_haze": 0.4,
