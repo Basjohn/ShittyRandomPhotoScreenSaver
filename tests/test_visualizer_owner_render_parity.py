@@ -115,10 +115,14 @@ def test_a_drawn_run_does_not_depend_on_the_wall_time_it_takes(qt_app, no_device
     from tools.visualizer_replay.owner_worker_gate import PARTNER
 
     assert reference["final_mode"] == hurried["final_mode"] == PARTNER[mode]
-    a =[entry["hash"] for entry in reference["pixels"]]
-    b = [entry["hash"] for entry in hurried["pixels"]]
-    assert len(a) == len(b) == reference["inputs"] > 300
-    assert [index for index, (x, y) in enumerate(zip(a, b)) if x != y] == []
+    assert len(reference["pixels"]) == len(hurried["pixels"]) == reference["inputs"] > 300
+    # The partner (Extruded Bubble) does not repeat its own draw byte for byte: from its first frame its pixels are
+    # reported, not judged (``parity.NONREPEATING_MODES``, the operator's acceptance); Spectrum's frames before it are,
+    # and a target failed at the deadline is still caught by ``failures`` above.
+    accepted = parity.accepted_from(reference, hurried)
+    assert accepted is not None and accepted > 300
+    difference = parity.pair_difference(reference, hurried, accepted)
+    assert difference["first"] is None and difference["regions_equal"], difference
     assert reference["digests"] == hurried["digests"]
 
 
@@ -184,6 +188,40 @@ def test_a_native_run_is_compared_with_its_accepted_baseline_run_by_run():
     drifted["results"]["spectrum"]["native_hashes"] = ["n0", "n9"]                     # control: a native frame moved
     verdict = parity.against_baseline(hashed, drifted)
     assert verdict["same"] is False and verdict["runs"]["spectrum"]["native_changed"] == [1]
+
+
+def test_a_nonrepeating_modes_frames_are_reported_and_the_frames_before_them_judged():
+    # The accepted speckle (``NONREPEATING_MODES``): from the first frame either run drew with such a mode, a
+    # difference is sized under "accepted", not counted; every frame before it is judged exactly.
+    import zlib
+
+    import numpy
+
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    accepted_mode = next(iter(parity.NONREPEATING_MODES))
+
+    def run(levels, modes, regions=None):
+        frames = [numpy.full((2, 3, 4), level, dtype=numpy.uint8) for level in levels]
+        regions = regions or [[0, 0, 3, 2]] * len(levels)
+        return {"frames": [(f.shape, zlib.compress(f.tobytes())) for f in frames], "modes": modes,
+                "pixels": [{"region": r, "hash": f"{level}"} for level, r in zip(levels, regions)]}
+
+    modes = ["plain", "plain", accepted_mode, accepted_mode]
+    a = run([0, 1, 2, 3], modes)
+    b = run([0, 1, 9, 3], ["plain", "plain", "plain", accepted_mode])     # the other run bound it a frame later
+    assert parity.accepted_from(a, b) == 2 and parity.accepted_from(run([0], ["plain"])) is None
+    verdict = parity.pair_difference(a, b, parity.accepted_from(a, b))
+    assert verdict["first"] is None and verdict["frames"] == 0 and verdict["regions_equal"]
+    assert verdict["accepted"]["frames"] == 1 and verdict["accepted"]["max_level"] == 7
+    # Controls: a difference before the accepted frames is judged; a moved region there still counts; no acceptance
+    # without the mode.
+    early = run([0, 5, 2, 3], modes)
+    assert parity.pair_difference(a, early, parity.accepted_from(a, early))["first"] == 1
+    moved = run([0, 1, 2, 3], modes, regions=[[0, 0, 3, 2]] * 3 + [[1, 0, 3, 2]])
+    moved["pixels"][3]["hash"] = "moved"
+    assert parity.pair_difference(a, moved, parity.accepted_from(a, moved))["regions_equal"] is False
+    assert parity.pair_difference(a, b)["first"] == 2
 
 
 def test_parity_script_switches_near_the_end_of_a_long_clip_and_at_4_2_s_otherwise():

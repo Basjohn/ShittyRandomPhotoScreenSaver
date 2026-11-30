@@ -1143,25 +1143,49 @@ def drawn_run(mode: str, script, *, worker: bool, supervisor: Any, namespace: in
     return report
 
 
-def pair_difference(a: dict, b: dict) -> dict:
+#: Native draws accepted as not repeating byte for byte (the operator, 30 Nov; not a defect): Extruded Bubble's speckle
+#: around its bright glints and drifting clusters. Its published payloads, warm schedule, records, draws and every
+#: process counter of the core are equal run to run (gate 2's probes 2-5, evidence
+#: native_core/one_renderer/20261130_gate2_cause), and the GPU's output differs as speckle clusters that the scene
+#: carries on from there. From the first frame either run drew with such a mode, the pixels are reported and not judged
+#: (``pair_difference``'s ``accepted``), as a multisampled run's are; regions and frame counts still are.
+NONREPEATING_MODES = {"extruded_bubble": "the glint speckle (operator, 30 Nov)"}
+
+
+def accepted_from(*runs: dict) -> int | None:
+    """The first frame any of ``runs`` (``drawn_run``'s reports) drew with a mode of ``NONREPEATING_MODES``, else
+    None."""
+    indices = [index for run in runs for index, mode in enumerate(run.get("modes") or ())
+               if mode in NONREPEATING_MODES]
+    return min(indices) if indices else None
+
+
+def pair_difference(a: dict, b: dict, accepted: int | None = None) -> dict:
     """Two drawn runs, frame for frame: the first differing input, how many inputs differ, the most pixels differing
-    in one of them and the largest 8-bit level difference (``None`` / 0 when every frame is equal)."""
+    in one of them and the largest 8-bit level difference (``None`` / 0 when every frame is equal). ``accepted``: the
+    frames from this index on (``accepted_from``) are sized under ``accepted`` and not counted in ``first`` or
+    ``frames``; a region that differs there still clears ``regions_equal``."""
     import numpy
 
     records_a, records_b = a["pixels"], b["pixels"]
     differing = [index for index, (x, y) in enumerate(zip(records_a, records_b)) if x != y]
-    result = {"first": differing[0] if differing else (None if len(records_a) == len(records_b)
-                                                       else min(len(records_a), len(records_b))),
-              "frames": len(differing), "max_pixels": 0, "max_level": 0, "regions_equal": True}
+    judged = [index for index in differing if accepted is None or index < accepted]
+    result = {"first": judged[0] if judged else (None if len(records_a) == len(records_b)
+                                                 else min(len(records_a), len(records_b))),
+              "frames": len(judged), "max_pixels": 0, "max_level": 0, "regions_equal": True}
+    if accepted is not None:
+        result["accepted"] = {"from": accepted, "frames": len(differing) - len(judged), "max_pixels": 0,
+                              "max_level": 0, "why": sorted(set(NONREPEATING_MODES.values()))}
     for index in differing:
+        sized = result if accepted is None or index < accepted else result["accepted"]
         if records_a[index]["region"] != records_b[index]["region"]:
             result["regions_equal"] = False
             continue
         if records_a[index]["hash"] == records_b[index]["hash"]:
             continue                                        # only the whole-display hash differs: counted, not sized
         delta = numpy.abs(_pixels(a, index).astype(numpy.int16) - _pixels(b, index)).max(axis=2)
-        result["max_pixels"] = max(result["max_pixels"], int((delta > 0).sum()))
-        result["max_level"] = max(result["max_level"], int(delta.max()))
+        sized["max_pixels"] = max(sized["max_pixels"], int((delta > 0).sum()))
+        sized["max_level"] = max(sized["max_level"], int(delta.max()))
     return result
 
 
@@ -1195,7 +1219,8 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
         worker = drawn_run(mode, script, worker=True, supervisor=supervisor, namespace=None, settings=settings)
         in_process = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
                                settings=settings)
-        paths = pair_difference(worker, in_process)
+        accepted = accepted_from(worker, in_process)        # NONREPEATING_MODES: reported from there, not judged
+        paths = pair_difference(worker, in_process, accepted)
         digest_difference = next((i for i, (x, y) in enumerate(zip(worker["digests"], in_process["digests"]))
                                   if x != y), None)
         drawn = worker["pixels"]
@@ -1221,7 +1246,7 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
         if controls or sampling == "product":
             repeat = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
                                settings=settings)
-            verdict["repeat"] = pair_difference(in_process, repeat)
+            verdict["repeat"] = pair_difference(in_process, repeat, accepted_from(in_process, repeat))
             verdict["reproducible"] = verdict["repeat"]["first"] is None
             del repeat
         if sampling == "single":
