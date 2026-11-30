@@ -31,6 +31,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass, field
+from widgets.spotify_visualizer import display_radius_filter
 from widgets.spotify_visualizer.extruded_bubble_drift import (
     DRIFT_DIRECTIONS, _STEERED_WANDER, steer as _drift_steer, velocity as drift_velocity,
 )
@@ -183,7 +184,11 @@ class _Bubble:
     radius: float
     phase: float
     current_radius: float = 0.0  # physical target: contacts and collision authority
-    visual_radius: float = 0.0   # display-only follower per stable ID
+    visual_radius: float = 0.0   # display-only drawn radius per stable ID (display_radius_filter)
+    display_latch: float = 0.0   # the filter's reversal deadband: its held radius
+    display_dir: int = 0         # the way the drawn radius last moved (+1 grow, -1 shrink)
+    display_speed: float = 0.0   # low-passed drawn movement, base radii per second
+    display_hold: float = 0.0    # signed seconds a held reversal has stayed on one side
     alpha: float = 0.0
     leaving: bool = False
     popping: float = -1.0       # seconds into its pop, -1 when not popping
@@ -194,6 +199,12 @@ class _Bubble:
     # The motion loop's per-bubble constants of ``phase`` (_phase_terms), kept with the phase they came from.
     phase_terms: tuple | None = field(default=None, compare=False, repr=False)
 
+
+# Display-only radius smoothing (display_radius_filter) at a Smoothing of 1: a reversal must exceed this share of the
+# bubble's nominal radius before the drawn radius turns back. Wider than Bubble's .08: EB's sizes swing 30-70 % of the
+# radius on a beat, so at the presets' .55 this keeps the old follower's calm (visible flips about equal on three takes)
+# with p90 rise lag 11-23 ms instead of 55-65 ms and falls as quick as rises (operator, 30 Nov; Current_Plan 8.13).
+DISPLAY_REVERSAL_BAND = 0.35
 
 _LANE_GATHER = 0.6   # Stream Lanes 1: births keep 40% of their distance from the stream's axis
 
@@ -870,18 +881,19 @@ class ExtrudedBubbleSimulation:
         # eases toward it and never passes it.
         big_top = _reaction_scale(controls.breathing, 1.0, *_LARGE_REACTION)
         small_top = _reaction_scale(controls.small_pulse, 1.0, *_SMALL_REACTION)
-        # Per-identity visual radius is display-only: no oscillators, no threshold hold/deadband,
-        # no smoothing of music or of the instantaneous physical collision radius.
+        # Per-identity visual radius is display-only (display_radius_filter: a reversal deadband, then a speed-aware
+        # low-pass): no oscillators, no smoothing of music or of the instantaneous physical collision radius.
         visual_smoothing = max(0.0, min(1.0, float(controls.smoothing)))
-        attack = 0.010 + 0.085 * visual_smoothing
-        release = 0.012 + 0.165 * visual_smoothing
+        smoothing_on = visual_smoothing > 0.001
+        filter_dt = min(0.05, max(1.0 / 240.0, dt))
+        move_alpha = display_radius_filter.speed_alpha(filter_dt)
+        filter_step = display_radius_filter.step
         # Per class, the factors each bubble's expressions below would otherwise rebuild (same values, same order).
         classes = {large: (self._applied_sizes[large], low, high - low, amplitude, spread, rest, class_scale - rest,
                            top, top - rest)
                    for large, (low, high), (amplitude, spread), (class_scale, rest, top) in (
                        (True, _LARGE_RADIUS, _PER_ID_LARGE, (big_scale, big_rest, big_top)),
                        (False, _MID_RADIUS, _PER_ID_SMALL, (small_scale, small_rest, small_top)))}
-        neg_dt = -dt
         for b in self._bubbles:
             # Per-identity response, as accepted 2D sizes each bubble's sensitivity and
             # timing by its own size: within its class a smaller bubble swings a little
@@ -894,15 +906,17 @@ class ExtrudedBubbleSimulation:
             if scale > rest and top > rest:
                 scale = rest + _soft_top(scale - rest, headroom, 0.85)
             current = b.current_radius = b.radius * scale
-            pace = 0.75 + 0.5 * size_t
             shown = b.visual_radius
-            if shown <= 0.0:
-                b.visual_radius = current
-            else:
-                # _follow, written out: this runs for every bubble on every tick. Its 1e-4 floor on tau never
-                # binds here (attack and release are at least .01 and pace at least .75), so it is left out.
-                tau = attack * pace if current > shown else release * pace
-                b.visual_radius = current + (shown - current) * math.exp(neg_dt / tau)
+            if shown <= 0.0 or not smoothing_on:
+                b.visual_radius = b.display_latch = current
+                b.display_dir = 0
+                b.display_speed = b.display_hold = 0.0
+            elif dt > 0.0:
+                # A smaller bubble settles a little faster (pace), so identities stop breathing in lockstep.
+                (b.visual_radius, b.display_latch, b.display_dir, b.display_speed, b.display_hold,
+                 _held) = filter_step(shown, b.display_latch, b.display_dir, b.display_speed, b.display_hold, current,
+                                      b.radius, visual_smoothing,
+                    filter_dt, DISPLAY_REVERSAL_BAND, move_alpha, 0.75 + 0.5 * size_t, 1e-6)
         t = self._motion_phase
         steering = controls.drift_direction if controls.drift_direction in DRIFT_DIRECTIONS else "wander"
         meander = 1.0 if steering == "wander" else _STEERED_WANDER

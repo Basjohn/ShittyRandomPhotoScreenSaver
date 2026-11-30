@@ -1946,7 +1946,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Slider("extruded_bubble_sustained", "Sustained Response:", 0.0, 1.0, bucket="reaction",
                tooltip='Choose how much extended musical energy supports the large-bubble body and influences other ongoing reactions.'),
         Slider("extruded_bubble_smoothing", "Smoothing:", 0.0, 1.0, bucket="reaction",
-               tooltip='Ease each bubble’s displayed radius without changing music analysis, physical contacts or emission targets. [NEEDS AUDIT] Maximum visual smoothing still needs to pass small-bubble temporal fidelity and recorded-audio comparisons.'),
+               tooltip='Display-only smoothing of each bubble’s drawn size: hides frame-to-frame wobble while swells and falls on a beat still arrive at once. 0% = the raw size. Does not change music analysis, physical contacts or emission targets.'),
         Slider("extruded_bubble_idle", "Idle Energy:", 0.0, 1.0, bucket="reaction",
                tooltip='Set gentle baseline movement while music is quiet or stopped; it is not an audio sensitivity or gain control. Excludes surface-water animation.'),
         Triangle("extruded_bubble_collision", "Collision:", ("Fuse", "Pop", "Bounce"), bucket="collision",

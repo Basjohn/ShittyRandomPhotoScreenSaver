@@ -173,14 +173,15 @@ runs. Order by reward:
   their midpoint). `_apply_display_radius_smoothing` (a reversal deadband, then a speed-adaptive One Euro low-pass)
   now serves both classes: p90 32-33 ms, under 1 % missed, visible flips 0.33-0.45 raw -> 0.11-0.13. New controls:
   Small Bubble Visual Smoothing (default 0), Big/Small Bubble Border, Border Scaling. Before 8.11's Bubble capture.
-- [ ] 8.13 Extruded Bubble visual smoothing has the same trade (operator, 30 Nov; before 8.11's captures, since it
-  changes L): `extruded_bubble_smoothing` (one slider, both classes, so not hero-only) is a fixed asymmetric exponential
-  follower in `extruded_bubble_simulation.py` (attack tau 0.010 + 0.085 s, release 0.012 + 0.165 s, x 0.75-1.25 by
-  size). At the presets' 0.5 a swell reaches half way after about 27-45 ms and a fall takes twice as long; at 1.0,
-  49-82 ms. It buys calm only by delay. Fix: Bubble's filter (deadband + speed-adaptive low-pass) on the displayed
-  radius, measured first on the recorded takes (onset p50/p90, misses, visible flips) against the current follower,
-  presets re-checked by the operator, not retuned by us. Split into Big/Small sliders like Bubble only on the
-  operator's word (it is already shared).
+- [x] 8.13 Extruded Bubble visual smoothing (operator, 30 Nov; before 8.11's captures, since it changes L): the fixed
+  asymmetric exponential follower (attack tau 0.010 + 0.085 s, release 0.012 + 0.165 s) is replaced by
+  `display_radius_filter`, now shared with Bubble, with a deadband of 0.35 x the nominal radius x Smoothing (EB's sizes
+  swing 30-70 % of the radius on a beat; Bubble's .08 let twice the wobble through) and the per-size pace kept. EB
+  Preset 1 (Smoothing .55), human_heavy1 / samesea / nightsolong: visible flips about equal (big .077-.094 against
+  .066-.102, small .139-.178 against .123-.187), p90 rise lag 55-65 -> 11-23 ms, p90 falls 67-120 -> 11-32 ms, missed
+  swells 35-82 -> 0. Still one slider for both classes. Smoothing 0 now draws the physical radius exactly. The filter
+  gained a settle for both modes: a reversal held in the band for over 0.1 s on one side eases to the target at 1 Hz,
+  so a pause or a sag smaller than the band still reaches its rest (EB's pause test caught the held offset).
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is

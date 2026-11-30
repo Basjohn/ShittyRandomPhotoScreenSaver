@@ -29,6 +29,7 @@ from widgets.spotify_visualizer.bubble_viewport_profile import (
     scale_bubble_population,
     DISPLAY_WIDE_BREATH_GAIN_SHARE,
 )
+from widgets.spotify_visualizer import display_radius_filter
 from widgets.spotify_visualizer.signal_contract import burst_authority, soft_ceiling
 from core.authored_clock import authored_now
 
@@ -61,15 +62,9 @@ RUNTIME_SPAWN_FADE_ACTIVE_S = 0.20
 RUNTIME_SPAWN_FADE_IDLE_S = 0.50
 RUNTIME_SPAWN_IDLE_ENERGY = 0.10
 POP_FADE_S = 0.40
-# Display-only radius smoothing (``_apply_display_radius_smoothing``), at a smoothing amount of 1: a reversal must exceed
-# this share of the bubble's base radius before the drawn radius turns back; the speed-aware low-pass runs at
-# DISPLAY_MIN_CUTOFF_HZ while the size is still (DISPLAY_MAX_CUTOFF_HZ near an amount of 0) and opens by
-# DISPLAY_SPEED_BETA Hz per base radius a second of movement, the movement itself low-passed at DISPLAY_SPEED_CUTOFF_HZ.
+# Display-only radius smoothing (``display_radius_filter``), at a smoothing amount of 1: a reversal must exceed this
+# share of the bubble's base radius before the drawn radius turns back.
 DISPLAY_REVERSAL_BAND = 0.08
-DISPLAY_MIN_CUTOFF_HZ = 3.0
-DISPLAY_MAX_CUTOFF_HZ = 30.0
-DISPLAY_SPEED_BETA = 1.0
-DISPLAY_SPEED_CUTOFF_HZ = 8.0
 
 
 @dataclass
@@ -109,6 +104,7 @@ class BubbleState:
     display_latch: float = 0.0   # the reversal deadband's held radius
     display_dir: int = 0         # the way the drawn radius last moved (+1 grow, -1 shrink)
     display_speed: float = 0.0   # low-passed drawn movement, base radii per second
+    display_hold: float = 0.0    # signed seconds a held reversal has stayed on one side (display_radius_filter)
     size_gate_energy: float = 0.0  # size gate as drawn: instant open, RENDER_SIZE_RELEASE_S close (hero render seam)
     fade_in_duration: float = 0.0  # alpha-only birth fade; never a geometry/reactivity authority
 
@@ -2203,58 +2199,33 @@ class BubbleSimulation:
         *,
         track_diagnostics: bool = False,
     ) -> float:
-        """Smooth only the drawn radius (hero or small); the audio/pulse authority stays raw.
-
-        Two stages, both display-only and per bubble. A reversal deadband first: while the target keeps moving the way
-        the drawn radius last moved it is followed at once (a swell on a beat is never held back), and it may turn
-        back only once the target has reversed by more than the band, so frame-to-frame wobble never reaches the
-        screen. Then a speed-aware low-pass (the One Euro filter): heavy while the size barely changes, letting fast
-        changes (beats, Play/Pause edges) through almost at once. The earlier filter slowed small moves instead (its
-        rate fell with the error), which held moderate swells back 155-187 ms at the 90th percentile and lost about
-        11 % of quick rises (operator, 30 Nov). ``visual_smoothing`` 0 draws the target exactly.
-        """
+        """Smooth only the drawn radius (hero or small) with ``display_radius_filter`` (a reversal deadband, then a
+        speed-aware low-pass); the audio/pulse authority stays raw. ``visual_smoothing`` 0 draws the target exactly."""
         amount = _clamp01(visual_smoothing)
         if amount <= 0.001 or bubble.display_radius <= 0.0:
             bubble.display_radius = target_radius
             bubble.display_latch = target_radius
             bubble.display_dir = 0
             bubble.display_speed = 0.0
+            bubble.display_hold = 0.0
             if track_diagnostics:
                 self._tracked_big_smoothing_rate_hz = 0.0
                 self._tracked_big_smoothing_mix = 0.0
                 self._tracked_big_smoothing_step = 0.0
             return target_radius
 
-        base = max(bubble.radius, 1e-6)
         dt = min(0.05, max(1.0 / 240.0, float(self._last_tick_dt or 0.016)))
-        band = DISPLAY_REVERSAL_BAND * amount * base
-        latch = bubble.display_latch if bubble.display_latch > 0.0 else bubble.display_radius
-        error = target_radius - latch
-        direction = bubble.display_dir
-        holding = 0.0
-        if (direction >= 0 and error >= 0.0) or (direction <= 0 and error <= 0.0):
-            latch = target_radius
-            if error > 0.0:
-                direction = 1
-            elif error < 0.0:
-                direction = -1
-        elif abs(error) > band:
-            latch = target_radius - math.copysign(band, error)
-            direction = 1 if error > 0.0 else -1
-        else:
-            holding = 1.0
-        bubble.display_latch = latch
-        bubble.display_dir = direction
-
         previous = bubble.display_radius
-        speed_alpha = 1.0 - math.exp(-dt * 2.0 * math.pi * DISPLAY_SPEED_CUTOFF_HZ)
-        bubble.display_speed += ((latch - previous) / (dt * base) - bubble.display_speed) * speed_alpha
-        min_cutoff = DISPLAY_MAX_CUTOFF_HZ + (DISPLAY_MIN_CUTOFF_HZ - DISPLAY_MAX_CUTOFF_HZ) * amount
-        cutoff = min_cutoff + DISPLAY_SPEED_BETA * abs(bubble.display_speed)
-        alpha = 1.0 - math.exp(-dt * 2.0 * math.pi * cutoff)
-        bubble.display_radius = max(0.001, previous + (latch - previous) * alpha)
+        (bubble.display_radius, bubble.display_latch, bubble.display_dir, bubble.display_speed, bubble.display_hold,
+         holding) = display_radius_filter.step(
+            previous, bubble.display_latch, bubble.display_dir, bubble.display_speed, bubble.display_hold, target_radius,
+            max(bubble.radius, 1e-6), amount, dt, DISPLAY_REVERSAL_BAND, display_radius_filter.speed_alpha(dt),
+            floor=0.001)
         if track_diagnostics:
-            self._tracked_big_smoothing_rate_hz = cutoff
+            self._tracked_big_smoothing_rate_hz = (
+                display_radius_filter.MAX_CUTOFF_HZ
+                + (display_radius_filter.MIN_CUTOFF_HZ - display_radius_filter.MAX_CUTOFF_HZ) * amount
+                + display_radius_filter.SPEED_BETA * abs(bubble.display_speed))
             self._tracked_big_smoothing_mix = holding
             self._tracked_big_smoothing_step = abs(bubble.display_radius - previous)
         return bubble.display_radius

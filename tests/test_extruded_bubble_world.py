@@ -76,8 +76,9 @@ def test_expanded_contact_uses_snapshot_radius_across_old_grid_cells_and_does_no
         a, b = sim._bubbles
         # Laid out on the displayed radii: the drawn shells hold their overlap however the physical radius jumps.
         ratios.append(math.dist((a.x, a.y, a.z), (b.x, b.y, b.z)) / (a.visual_radius + b.visual_radius))
-        # No snap (one would move a shell by about its radius); the crest's quadratic release contracts quickly.
-        assert max(math.dist(old, (b.x, b.y, b.z)) for old, b in zip(previous, sim._bubbles)) < .03
+        # No snap (one would move a shell by about its radius, > 3 here); the crest's quadratic release contracts
+        # quickly, and since 8.13 the displayed radius follows a fall as fast as a rise (no slow release).
+        assert max(math.dist(old, (b.x, b.y, b.z)) for old, b in zip(previous, sim._bubbles)) < .06
     # From where they touched, the pair draws steadily into a merge and stays merged through deep contraction.
     assert all(later <= earlier + 1e-9 for earlier, later in zip(ratios, ratios[1:]))
     assert ratios[-1] == pytest.approx(_FUSE_RATIO, abs=1e-3)
