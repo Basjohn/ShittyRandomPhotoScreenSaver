@@ -311,7 +311,28 @@ call. Ignore the mode label the script prints; one take is one mode.
   - Rule (b) passes on every run, and Vulkan now matches OpenGL on more frames (a 1343 -> 1651).
 
   4K per-pass GPU at test-written settings: 1.19 -> 0.34 ms on Vulkan, 1.44 -> 0.44 ms on OpenGL; the tile pass
-  costs 0.03 ms. **Left:** the nvidia-smi pairs at the operator's profile on Display 1 when the displays are back.
+  costs 0.03 ms.
+
+  **nvidia-smi pairs (30 Nov, the lead).** The operator's profile (live-check copy), Display 1 hidden, Usu wallpaper,
+  recorded music, expanded, 20 s takes. Before is pre-merge main (3e97dc3b9) and after is main, taken in ABBA order
+  per API. Medians:
+
+  | | nvidia-smi busy | Clock | Surface pass (GPU timer) | fps |
+  |---|---|---|---|---|
+  | Vulkan before | 43 % (p90 53) | 2775 MHz | 4.90 ms | 89.0 |
+  | Vulkan after | 20 % (p90 30-34) | 555-570 MHz | 2.05-2.06 ms | 88.9-89.6 |
+  | OpenGL before | 43-44 % (p90 49) | 2775 MHz | 4.76-4.90 ms | 89.0-89.5 |
+  | OpenGL after | 18-24 % (p90 34-35) | 615 MHz | 2.40-2.42 ms | 88.7-89.5 |
+
+  - Before, Bubble held the card at its boost clock. After, the governor drops it to ~600 MHz. At that clock the pass
+    still takes less than half the time it took at boost: about a tenth of the GPU work (busy % x clock: 43 x 2775
+    against 20 x 570).
+  - The process "GPU %" from PDH reads 21-28 % on every row. It misses the change, so read the GPU with nvidia-smi
+    and the clock.
+  - The first before-Vulkan take's units phase is empty and its nvidia-smi median sits at the clock ramp; the table
+    uses its second take.
+  - Evidence: `.artifacts/evidence/performance/native_audit/20261130_bubble_pairs/` (rows, nvidia-smi CSVs, the
+    before live checks, the script). The after live checks are in `.artifacts/evidence/visualizers/bubble/live_check/`.
   Evidence (copied from the worktree): `.artifacts/evidence/visualizers/bubble/tile_pass/`.
 - **The rest of the mode-switch click (G6 item 1's "Left at the click"):** merged 30 Nov (0a1577f0d); see G6
   item 1.
