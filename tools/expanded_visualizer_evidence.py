@@ -554,7 +554,9 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
 
 # ------------------------------------------------------------------------------------------------------- CLI
 
-RECORDINGS = ("anything_mixed2", "heavy1", "quiet_intro", "1985_loud1")
+#: The operator's takes (re-recorded 30 Nov after the loss: heavy1 is now human_heavy1, quiet_intro is
+#: ragdoll_quiet_intro_loud_end1).
+RECORDINGS = ("anything_mixed2", "human_heavy1", "ragdoll_quiet_intro_loud_end1", "1985_loud1")
 #: Every mode that declares ``supports_expanded_display`` (operator, 7 Nov: all but Voxel Sphere and Extruded
 #: Spectrum), resolved from the registry.
 def capable_modes() -> tuple[str, ...]:
