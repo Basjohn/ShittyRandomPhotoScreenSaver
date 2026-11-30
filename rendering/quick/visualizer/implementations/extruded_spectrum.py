@@ -20,6 +20,7 @@ from rendering.gl_programs.extruded_spectrum_program import (
     EXTRUDED_MAX_TILT,
     EXTRUDED_MAX_TURN,
     extruded_fit,
+    extruded_fullscreen_fit,
     extruded_reach,
 )
 from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
@@ -60,7 +61,7 @@ def extruded_hue_shift(animation_time: float, hue_drift: float) -> float:
 
 def extruded_fit_memo() -> SimpleNamespace:
     """A fresh fit memo for ``extruded_scene``: the fit is recomputed only when the view or the card's shape changes."""
-    return SimpleNamespace(fit_key=None, fit=(1.0, 0.0))
+    return SimpleNamespace(fit_key=None, fit=(1.0, 0.0), xoffset=0.0)
 
 
 def extruded_scene(frame, memo: SimpleNamespace):
@@ -92,12 +93,21 @@ def extruded_scene(frame, memo: SimpleNamespace):
     turn = EXTRUDED_MAX_TURN * float(parameter(parameters, "extruded_spectrum_turn"))
     reflection = float(parameter(parameters, "extruded_spectrum_reflection"))
     overflow = bool(parameter(parameters, "extruded_spectrum_allow_overflow"))
+    expanded = bool(getattr(presentation, "expanded_display", False))
     key = (round(layout.bar_span / height, 6), round(depth, 6), round(tilt, 6), round(turn, 6),
-           round(reflection, 6), round(content_width / height, 6), overflow)
+           round(reflection, 6), round(content_width / height, 6), overflow, expanded)
     if key != memo.fit_key:
-        memo.fit = extruded_fit(0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height,
-                                turn, overflow)
+        if expanded:
+            scale, floor, memo.xoffset = extruded_fullscreen_fit(
+                0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height, turn)
+            memo.fit = (scale, floor)
+        else:
+            memo.fit = extruded_fit(0.5 * layout.bar_span / height, depth, tilt, reflection, content_width / height,
+                                    turn, overflow)
+            memo.xoffset = 0.0
         memo.fit_key = key
+    if expanded:
+        centre = content_x + 0.5 * content_width + memo.xoffset * height
     return layout, field, centre, depth, tilt, turn, reflection, overflow, memo.fit
 
 

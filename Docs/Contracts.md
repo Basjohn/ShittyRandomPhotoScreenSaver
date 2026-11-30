@@ -762,6 +762,17 @@ select Custom art; art application cannot overwrite the view. Material and respo
 3D pose combines the active `layout_profile` (stage position/size/viewport) with its mode's presentation view state.
 Neither authority may infer or overwrite the other. See [Neon Lake](Reference/Neon_Lake_Basin.md).
 
+**Sphere and Extruded Spectrum fullscreen composition.** Both use the existing expanded display, wallpaper,
+reflection and return-placement owners. Their fullscreen composition is automatically enlarged and centered in the
+assigned viewport; ordinary card geometry and persisted settings are not rewritten. Sphere keeps isotropic scale
+with headroom for the core voxel shell at maximum whole-body pulse, voxel variation and perspective. Detached
+fragments, travelling particles and shadows may extend beyond that core-body fit. Extruded Spectrum fits and centers the projected maximum
+bar volume, including an enabled floor reflection, using the current orbit and viewport aspect. That fit is stable
+between view/geometry changes and never follows instantaneous audio; the ordinary Allow Overflow size policy does
+not defeat fullscreen fitting. Existing turn/tilt orbit stays available. The expanded card cannot be repositioned or
+resized in Fullscreen Edit; these modes do not acquire internal pan/position controls. Collapsing restores ordinary
+presentation through the existing owner while retaining the existing view-pose persistence rules.
+
 Freeform-3D Edit framing shows multiple derivative views of that same one geometry owner. The persisted CUSTOM rectangle is the
 stage/viewport; the renderer-derived content envelope remains the honest projected footprint/hit cue; and a projected **3D cage**
 may expose eight read-only renderer-consistent vertices, twelve wireframe edges and a north/far-face marker. The cage and `N` are

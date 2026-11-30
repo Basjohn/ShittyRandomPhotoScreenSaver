@@ -380,13 +380,10 @@ Contract: `Docs/Guides/Visualizer_Reactivity_Authoring.md` (§2B, §2C, §13D). 
 Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md`
 (§0.6 capable modes, cycling and inset; §G overlays; M3c Fullscreen Edit). Next: M2b, then M3 and M3b/M3c follow-ups.
 
-- [~] Voxel Sphere and Extruded Spectrum fullscreen over the live wallpaper: enlarge and center their fullscreen
-  composition; keep orbit available and disallow position adjustment while fullscreen (operator, 30 Nov).
-  Resolve through existing presentation/camera/input owners without rewriting ordinary authored placement or
-  camera settings. Prove entry, fullscreen centering/scale, orbit-versus-position gestures, wallpaper change and
-  ordinary restoration. Capability and bounded native entry/reflection/restore checks pass; the first hidden host
-  size mismatch is rejected, and the corrected 3840x2160/DPR1.5 proof is retained in the worker journal. Real
-  covered-wallpaper Crossfade and full-shell composition remain separate from direct image replacement.
+- [~] **Awaiting Validation:** Sphere/Extruded Spectrum fullscreen composition is implemented and hidden native
+  entry, centered fit, wallpaper resource replacement and ordinary restore are proved (expanded plan §0.6 owns
+  evidence). Check actual covered-wallpaper Crossfade and full-shell composition when the existing live-run hold
+  is lifted. Keep orbit and fixed fullscreen placement through the existing input/takeover owners.
 - [ ] M2b, Spectrum's width-scaled bar count (operator, 8 Nov: "20% more if fullscreen and horizontal"): the display
   rule is built (`widgets/spotify_visualizer/spectrum_display_bar_count.py`, round(1.2 x) bars, cap 64, resampled
   by the renderer); the width-ratio DSP recompute of plan 01 M2b stays open and needs the hidden activation

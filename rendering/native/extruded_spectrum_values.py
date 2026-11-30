@@ -102,6 +102,7 @@ def card_geometry(presentation: Any, viewport: tuple[int, int, int, int] | None 
     return {"content": tuple(float(v) for v in frame.logical_content_rect),
             "extent": tuple(float(v) for v in oriented.logical_viewport_extent),
             "scale": float(oriented.uniform_visual_scale),
+            "expanded_display": bool(oriented.expanded_display),
             "viewport": tuple(int(v) for v in frame.viewport)}
 
 
@@ -126,7 +127,8 @@ def _scene_terms(parameters, geometry_key: tuple, count: int) -> dict:
     geometry = dict(geometry_key)
     snapshot = SimpleNamespace(
         presentation=SimpleNamespace(logical_viewport_extent=geometry["extent"],
-                                     uniform_visual_scale=geometry["scale"]),
+                                     uniform_visual_scale=geometry["scale"],
+                                     expanded_display=geometry["expanded_display"]),
         logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters),
                                 common=SimpleNamespace(bar_count=count)))
     frame = SimpleNamespace(snapshot=snapshot, logical_content_rect=geometry["content"])
@@ -136,7 +138,8 @@ def _scene_terms(parameters, geometry_key: tuple, count: int) -> dict:
         return {"scene": None, "order": ()}
     layout, field, centre, _depth, tilt, turn, _reflection, _overflow, _fit = scene
     height = field[3]
-    first = (layout.bars_left + 0.5 * layout.bar_width - centre) / height
+    row_centre = (layout.bars_left + 0.5 * layout.bar_span) if geometry["expanded_display"] else centre
+    first = (layout.bars_left + 0.5 * layout.bar_width - row_centre) / height
     step = (layout.bar_width + layout.bar_gap) / height
     return {"scene": scene, "first": first, "step": step,
             "order": tuple(extruded_draw_order(first, step, count, tilt, turn))}

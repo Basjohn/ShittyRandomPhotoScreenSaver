@@ -149,6 +149,14 @@ not a different renderer.
 - **Clip policy stays mode-owned.** `CARD_INTERIOR` modes (Bubble, Spectrum, Neon Lake, Extruded Bubble, Waveform)
   keep their card interior semantics scaled to the display rect; `VIEWPORT_RECT` modes (Sphere, Extruded Spectrum)
   keep theirs. The expanded variant is resolved per policy and proven per mode (§B2), never by flipping policies.
+- **Freeform fullscreen composition (30 Nov).** Sphere and Extruded Spectrum use an enlarged, centered, audio-independent
+  fit with existing turn/tilt orbit and no fullscreen position/size adjustment. `Docs/Contracts.md`, Visualizer geometry,
+  owns the fit and ordinary-restoration invariants. The focused gate passes 81 checks; the hidden native 3840x2160,
+  DPR 1.5 owner/underlay/resource/restore probe passes in 5.50 s at ABI 56. Evidence:
+  `.artifacts/handover/reactivity_windows/fullscreen_native_centered_body_4k/report.json` and retained images.
+  A real-voxel CPU control proves the earlier pulse-only Sphere fit clipped, while the corrected perspective/corner
+  bound contains the undisplaced core. Direct wallpaper replacement does not establish actual Crossfade or full-shell
+  acceptance; those remain under the existing validation hold.
 - **2D modes:** the line halo scales with the visible area's square root against 420x280 (`Docs/Contracts.md`), and
   Bubble sizes its radius unit from the canonical card times `world_scale` (R-170; a 4K card draws up to 72 live
   heroes / 110 with trails). Expansion must not add a second compressor (R-69). Measure Bubble's tick and GPU at

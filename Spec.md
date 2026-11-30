@@ -783,6 +783,11 @@ uniform pixel scale while preserving the camera and physical stage. Fullscreen's
 floating glyphs and uses ordinary Media's metadata fitting/wrapping primitive; its detailed overlay contract is in
 `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` §G.
 
+Sphere and Extruded Spectrum support fullscreen against the wallpaper with an enlarged, centered composition.
+Their existing turn/tilt orbit remains available; fullscreen position and card size are fixed by the presentation
+owner. Automatic fitting is independent of audio and does not overwrite ordinary layout or authored view settings.
+The detailed fit and restoration invariants live in `Docs/Contracts.md`, Visualizer geometry.
+
 A bordered/framed 3D Visualizer uses the normal card shell with an orbitable 3D scene **inside** it. CARD / CARD_INTERIOR
 keeps the scene inside the border at every pose, scale, viewport and Edit state; orbit rotates the scene, not the card.
 Applicable 3D geometry/layout-profile contracts still apply, but no overflow option can bypass the interior clip.

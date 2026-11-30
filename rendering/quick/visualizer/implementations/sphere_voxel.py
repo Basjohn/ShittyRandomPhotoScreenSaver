@@ -7,16 +7,18 @@ scene target covers, the tracer colour, the cohort values, and the GLSL the nati
 """
 from __future__ import annotations
 
+import math
+
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
 from rendering.gl_programs.scene3d import (
     SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, SCENE3D_SPHERE_CAMERA_GLSL, Scene3DBlockLayout, scene3d_detail,
-    scene_samples,
+    scene_samples, scene3d_sphere_projected_radius,
 )
 from rendering.quick.scene3d.frame import reach_item_frame
 
 from ..implementation_values import parameter
-from .sphere_voxel_geometry import VOXEL_HALF_EXTENT
+from .sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
 
 
 # The block shell is intentionally given headroom for authored whole-body pulse
@@ -51,13 +53,18 @@ def sphere_pixel_geometry(presentation) -> tuple[float, float, float]:
 
     x, y, width, height = presentation.content_rect
     outer_x, outer_y, _, _ = presentation.outer_rect
-    radius = min(width, height) * SPHERE_RADIUS_FRACTION
+    fraction = (SPHERE_EXPANDED_RADIUS_FRACTION
+                if getattr(presentation, "expanded_display", False) else SPHERE_RADIUS_FRACTION)
+    radius = min(width, height) * fraction
     return x - outer_x + width * 0.5, y - outer_y + height * 0.5, radius
 
 
 # The size pulse's ceiling (the runtime's growth cap at the highest Size Response): the reach is
 # computed at it, so the scene target is stable for a given set of settings, never resized by music.
 SPHERE_MAX_SIZE_PULSE = 0.42
+_SPHERE_BODY_BOUND = ((VOXEL_SHELL_RADIUS + 0.25) / VOXEL_SHELL_RADIUS * (1.0 + SPHERE_MAX_SIZE_PULSE)
+                      + math.sqrt(3.0) * VOXEL_HALF_EXTENT * 1.09 * (1.0 + 0.28 * SPHERE_MAX_SIZE_PULSE))
+SPHERE_EXPANDED_RADIUS_FRACTION = 0.48 / scene3d_sphere_projected_radius(_SPHERE_BODY_BOUND)
 
 
 def sphere_reach(presentation, parameters) -> tuple[float, float, float, float]:

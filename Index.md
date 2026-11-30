@@ -96,7 +96,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | graphics backend: the start-up fallback (Vulkan start fails, OpenGL next start, never mid-run), the Settings → Display → Graphics Backend row on `display.render_backend_mode` | `rendering/quick/bootstrap.py`; `core/settings/render_backend.py`; `ui/tabs/display_tab.py`; `Spec.md` → Accepted runtime presentation; `Current_Plan.md` item N5 |
 | presentation/cadence renderer preflight | `Docs/Guardrails/Presentation_Change_Preflight.md` |
 | Visualizer presentation invariants | `Docs/Guardrails/Visualizer_Presentation.md` |
-| Fullscreen controls, return placement, metadata fitting and overlay editing | `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` M3c and §G; `core/settings/fullscreen_overlays.py` |
+| Fullscreen controls, return placement, metadata fitting and overlay editing | `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` M3c and §G; `core/settings/fullscreen_overlays.py`; Sphere/Extruded Spectrum composition: `Docs/Contracts.md`, Visualizer geometry |
 | Bubble temporal fidelity | `Docs/Guardrails/Bubble_Temporal_Fidelity.md` |
 | Bubble drawn-radius release and remaining judder evidence | `Current_Plan.md` §5; `Docs/Historical_Bugs/R-105_Bubble_Remaining_Small_Radius_Judder.md`; `Docs/Reference/Harness_Index.md` |
 | ordinary widget authoring | `Docs/Guides/10_WIDGET_GUIDELINES.md` |
