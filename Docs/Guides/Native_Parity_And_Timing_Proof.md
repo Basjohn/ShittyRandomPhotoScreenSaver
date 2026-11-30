@@ -322,7 +322,7 @@ warm-up length before dispatch.
 
 ## 6. The long-term control
 
-The shorter method that replaces these stored runs (native Vulkan only, short drawn windows on full logic, every mode) is `Fast_Reactivity_Baselines.md`; the stored runs below are tied to the recordings lost on 30 Nov and need a re-baseline.
+The two-tier method that replaces these stored runs (operator, 30 Nov: native Vulkan only, Tier 1 Bubble and Extruded Bubble on frozen preset copies, Tier 2 every other mode as a light fingerprint) is `Fast_Reactivity_Baselines.md`; the stored runs below are tied to the recordings lost on 30 Nov and are stale.
 
 Each accepted port keeps:
 - its Python reference hashes and its native hashes per backend (in evidence, beside the owner reports);

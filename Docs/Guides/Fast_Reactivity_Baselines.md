@@ -1,95 +1,221 @@
-# Fast Reactivity Baselines (native Vulkan only)
+# Reactivity Baselines: Two Tiers (native Vulkan only)
 
-**REJECTED (operator, 30 Nov 2026): do not use.** "Your reactivity method proposed is awful. EB does not need to run that long and we only run the full songs in tooling etc not through these methods. We already had a better method of using an additional 5s from the middle of the song with dynamics on." Kept only as the record of the rejected proposal until the method is rewritten from the existing one.
+Decided by the operator on 30 Nov 2026, after the recordings were lost and the old stored runs (whole songs, many
+variants, OpenGL as well as Vulkan) proved too slow to redo. This doc owns the method. `Native_Parity_And_Timing_Proof.md`
+section 6 owns the general rules: re-baselines are a lead decision with a reason, and a moved hash is investigated
+before it is re-captured. The tools do not implement this method yet; the checklist at the end lists what they need.
 
-Status: the method, written 30 Nov 2026 after the recordings were lost and the long baselines proved too slow to
-redo. The tools do not implement it yet (the changes are listed at the end). Owner of the current store and its
-rules: `Native_Parity_And_Timing_Proof.md` section 6.
+## 1. What a baseline is
 
-## Why
+A baseline is a stored set of hashes for one mode. A later run of the same takes, with the same frozen settings, must
+reproduce it exactly. Everything runs on the native core on **Vulkan**, the default backend. No Python renderer and no
+OpenGL draw anything. OpenGL is the fallback backend and is checked only by a change that touches it.
 
-A stored baseline is only as fast as its proof: every optimisation compares against it, and a full Bubble compare took
-16 min, Extruded Bubble's about 65 min. The stored runs are whole 60 s songs, drawn on OpenGL (twice for a capture)
-as well as Vulkan. That is too slow to run on every mode, so most modes have no stored set at all.
+There are two layers:
+- **L, the reactivity.** For each input, the digests of what reached the core: the record (what the music drove),
+  the settings, the card, the packed blocks and the geometry writes. A change in how the mode reacts to the music
+  changes L at the first input it touches.
+- **P, the fidelity.** Each drawn frame's Vulkan readback hash. A change in what is drawn changes P at the first frame
+  it touches.
 
-## The method
+Both need byte identity, against **native Vulkan before** the change.
 
-1. **Native Vulkan against native Vulkan, nothing else.** The reference is the native core on Vulkan before the
-   change; the proof is the native core on Vulkan after it. No Python renderer, no OpenGL. Vulkan is the default
-   backend. OpenGL is a fallback and is checked only by a change that touches it.
-2. **Two layers, as now.** L: per-input digests of what reached the core (record, settings, card, blocks, geometry).
-   This is the reactivity: whether the music drove the same state. P: each drawn frame's Vulkan readback hash. This is
-   the fidelity. L and P need byte identity.
-3. **Short drawn windows, full logic.** Each accepted take keeps its full logic run, and only short windows are drawn
-   and hashed in P (about 10 s each).
-4. **Four windows per mode, chosen from the music.** They are picked from each take's own music envelope (RMS,
-   30-150 Hz energy, spectral flux), not hand-picked seconds, and stored with the set:
-   - the first sound after the take's silent start;
-   - the quietest musical passage;
-   - the densest kicks or onsets;
-   - a sustained loud passage at least 30 s into the song.
+Full songs and judging by eye belong to the tooling: the response tools, live checks and offscreen renders. They are
+never part of a baseline run. A baseline only answers "did anything change, and where first".
 
-   Together these cover the cases where reactivity has broken before.
-5. **Each take is pinned by its content.** The set stores the sha256 of each recording. A re-recorded take with the
-   same name is refused as a different recording, never reported as an unexplained mismatch.
+## 2. Two tiers
 
-## Dynamics: why windows cannot be cut out cold
+Every mode with a native route has a tier, recorded in `reactivity_store.TIERS`. A new mode gets its tier when it
+is added, assigned by the operator or by the agent that adds it, and the assignment is written in this table.
 
-The state at second 40 depends on seconds 0-40. Through the pipeline:
+| Tier | Meaning | Modes now |
+|---|---|---|
+| 1, high risk | A complex simulation whose reactivity has broken before, often in ways that only show late in a song | Bubble, Extruded Bubble |
+| 2, low risk | Simpler reactions; a light fingerprint is enough to flag a loss | devcurve (Spline Curve), extruded_spectrum, oscilloscope, shockwave_grid (Neon Lake), spectrum, sphere, waveform_ribbon |
+
+To move a mode between tiers, record the decision here with its reason.
+
+## 3. Takes and clips
+
+The takes are the operator's recordings in `logs/visualizer_recordings`, re-recorded on 30 Nov:
+1985_loud1, anything_mixed2, cindarellaman_heavy2, dontyouseemetrying_mixed, growingpains_triplehitbeat,
+human_heavy1, nightsolong_acousticsoft1 and ragdoll_quiet_intro_loud_end1.
+
+**Tier 1: three 60 s takes, plus an 8 s clip from each of the other five.**
+- 60 s: `human_heavy1` (sustained heavy), `nightsolong_acousticsoft1` (soft acoustic), `1985_loud1` (loud).
+- 8 s clips: `ragdoll_quiet_intro_loud_end1`, `anything_mixed2`, `cindarellaman_heavy2`, `dontyouseemetrying_mixed`
+  and `growingpains_triplehitbeat`.
+- Ragdoll's clip sits on its quiet-to-loud change. None of the three 60 s takes now has a quiet intro, and that edge
+  is where a level learned from silence shows: a floor, presence, or the onset threshold.
+
+**Tier 2: one 60 s take, plus a 6 s clip from each of three others.**
+- 60 s: `nightsolong_acousticsoft1` by default. A mode may name another take when nightsolong cannot exercise it
+  (record why here).
+- 6 s clips, one regime each:
+  - `human_heavy1`, on a sustained loud passage at least 30 s in. This is where kicks went muted mid-song and where
+    breathing shows.
+  - `ragdoll_quiet_intro_loud_end1`, on its quiet-to-loud change.
+  - `anything_mixed2`, on its densest onsets.
+
+**Choosing a clip's position.** It is chosen once, from the take's own music envelope (`waveform_music_response.py
+music`: RMS dBFS, 30-150 Hz energy, spectral flux), and stored as a start input. It is never typed as a guess in
+seconds. A re-recorded take gets new positions and a new baseline (section 6).
+
+## 4. Dynamics: clips are warm, never cold
+
+The mode's state in a clip depends on everything before it in the song. Through the shared pipeline:
 - presence is loudness over its own 6 s running level;
-- passage intensity is eased over about 1.5 s;
-- onsets are measured against the transient bus's adaptive threshold;
-- Dynamic Floor (where a preset turns it on) learns an average that drifts through the song.
+- passage intensity eases over about 1.5 s;
+- onsets are judged against the transient bus's adaptive threshold;
+- the bars' AGC follows the song.
 
-Through each mode, history accumulates too: Bubble's population, wake and ghost; Extruded Bubble's chains; any
-mode's smoothing.
+Each mode also accumulates its own state: Bubble's population, wake and ghost; Extruded Bubble's chains and drift;
+every smoothing and envelope.
 
 So:
-- **The logic always runs from the take's first frame.** It is cheap next to drawing, and it is digested in L the
-  whole way. A window is only where P draws and hashes. It is never a new start.
-- **A mode whose frame reads an earlier frame** (a feedback or history texture) also draws a short pre-roll before
-  each window and hashes only inside it. Each mode's entry records whether it has frame feedback and how long its
-  pre-roll is.
-- **One window sits 30 s or more into a song,** on a sustained passage. Continuous play is where adaptive or
-  normalising responses failed before: kicks went muted mid-song while the opening looked fine.
-- **The silent start differs between takes** (the blank or audible first second). The windows are found in the take
-  itself, so a re-recorded take gets new windows and a new baseline, by design.
+- **A clip's logic runs from the take's first input, with every adaptive setting on as frozen.** Only the hashing
+  starts at the clip. This is the existing rule (proof guide section 3, "Adaptive state is never restarted inside a
+  take"), and it is what the operator's "an additional 5 s from the middle of the song with dynamics on" means. The
+  logic up to the clip is cheap next to drawing.
+- **The drawing starts at the clip, after the mode's GPU warm-up** (its history to warm, proof guide section 5's
+  table), and P hashes only the clip's frames.
+- **Late-song drift is covered by the 60 s takes**, which run whole from a cold start. The halves are reported apart.
+- **Dynamic Floor is off in both frozen presets.** By the Parity+ rule nothing may rely on it, since it learns a level
+  from the track. The pipeline's own adaptive parts listed above stay on, and so does Extruded Bubble's Adaptive
+  Sensitivity, which is on in its preset.
 
-## Every mode, with a budget
+## 5. Frozen settings
 
-Every mode with a native route gets a stored set: `native_record_identity.MODES`, which today is bubble, devcurve,
-extruded_bubble, extruded_spectrum, oscilloscope, shockwave_grid, spectrum, sphere and waveform_ribbon. Each set
-uses four of the operator's takes, chosen for what that mode reacts to.
+Presets are mutable: they are never tested, and nothing reads a preset at run time. Each tier uses one frozen copy of
+values, stored beside its hashes.
 
-Budgets (to be measured when built; these are the targets the tools enforce):
-- **Scoped check during an optimisation:** one take, L plus its windows' P, at most about 1 min.
-- **Full set at the end of a mode's optimisation pass:** at most about 5 min.
+**Tier 1.** A copy of one curated preset per mode, taken on 30 Nov 2026 from the preset files as last changed at
+a259117e8. It is never updated from the preset afterwards.
 
-Measured on 30 Nov, Bubble's L takes 36-40 s per 60 s take, and Vulkan draws a 60 s take in 100-115 s. With
-4 x 10 s windows, P becomes about a sixth of that. L is then most of the time, and it is still exact.
+| Mode | Source | Frozen copy | sha256 |
+|---|---|---|---|
+| Bubble | `presets/visualizer_modes/bubble/preset_2_going_down.json` (Preset 2, Going Down) | `tools/baselines/reactivity/settings/bubble_preset_2_going_down_20261130.json` | `3458e849adc9f63bc13a541df5fcc664e12c8a0a71c2ac03ac9168207dbee363` |
+| Extruded Bubble | `presets/visualizer_modes/extruded_bubble/preset_1_night_water.json` (Preset 1, Night Water) | `tools/baselines/reactivity/settings/extruded_bubble_preset_1_night_water_20261130.json` | `8bb8b14fcef56a9f328a6f841111d8a0c524ac64fffad8fa3d208a7e52fb31ab` |
 
-Extruded Bubble's L takes 6.5-8.5 min per 60 s take, which no window can fix. Its L cost has its own item: find
-where the time goes before its set is re-captured, or run its takes only to the end of the last window.
+The run applies the copy's `snapshot` values over the defaults. Only these settings are tested. A change that only
+matters under other values (another Choice offer, a variant, a placement) is outside the baseline and needs its own
+targeted check.
 
-**A mode's first capture draws Vulkan twice,** to prove its frames are identical run to run on this driver. Bubble's
-and Extruded Bubble's are. A mode whose frames are not identical run to run is investigated before it gets a set.
-After the first capture, Vulkan is drawn once.
+**Tier 2.** The fingerprint settings used before: `owner_render_parity.VARIANTS["a"]`. That means 37 % of each
+admitted range, each Choice's second offer, and every Toggle on. These are code-defined and stable, and the set
+records their digest.
 
-## Re-baselines
+Changing a tier's frozen settings is a re-baseline (section 6).
 
-The re-baseline rules stay as in `Native_Parity_And_Timing_Proof.md` section 6: a lead decision, with a reason. Due
-now: every stored set, because the 30 Nov loss replaced all the takes.
+## 6. What a stored set records, and how a compare starts
 
-After a driver, Qt or shader-compiler upgrade, every set is compared first. A moved hash is investigated before it is
-re-captured.
+A stored set is one file per mode and layer, xz-compressed, in `tools/baselines/reactivity/`. It is never part of a
+build (`test_qtquick_build_packaging.py`). Its header records what the hashes are against:
+- the mode, its tier, and the reason and date of the capture;
+- for each take: its name, **the sha256 of the recording's contents**, its length, and each clip's start input and
+  length;
+- the frozen settings file and its sha256;
+- the module: its ABI, commit and pyd sha256;
+- the Vulkan driver version, the GPU, and the Qt version;
+- the measured time of each run, which the tools use for their estimates.
 
-## Tool changes this needs (not done)
+**A compare checks the header before any frame:**
+- A different recording, a different settings file, or a different driver or Qt is reported as exactly that, never as
+  an unexplained "input 0 differs". This closes the gap found on 30 Nov, when the store kept only take names.
+- After a driver or Qt upgrade, P is expected to need a decision. L, which does not depend on the driver, still
+  judges.
 
-- `reactivity_store.P_APIS`: Vulkan only for every mode. Delete the OpenGL sets and the OpenGL double draw.
-- `native_record_identity` and `native_stream_player`:
-  - the logic runs from frame 0;
-  - P draws only the stored windows, plus each mode's pre-roll;
-  - the windows are chosen from the take's music envelope (`waveform_music_response.py`'s `music` trace).
-- The store records each take's sha256 and refuses a different take.
-- Per-mode entries: the takes, windows, pre-roll and frame-feedback flag. A set for each of the nine modes.
-- Extruded Bubble's L cost (above).
+**A re-baseline** is `--store capture --reason TEXT`, a lead decision, as in the proof guide section 6. Due now:
+- Bubble and Extruded Bubble, because every take was replaced on 30 Nov and the stored files are stale;
+- every Tier 2 mode, because none has a set yet.
+
+A mode's **first capture draws Vulkan twice**, to prove its frames are identical run to run on this driver. Bubble's
+and Extruded Bubble's were. A mode that differs run to run only by speckle gets the accepted tolerance, and is never
+hunted (the speckle rule).
+
+## 7. What it catches, and what it does not
+
+**Caught:**
+- **Breathing.** Pumping from an adaptive or normalising response changes what the music drives, so L moves.
+  Because it builds over the song, it is caught by the 60 s takes and the warm late clip.
+- **Lost reactivity.** A dead, pinned or muted response moves L. A change in what is drawn for the same reaction
+  moves P.
+- **Flicker in what is drawn,** such as alpha popping, a bubble blinking, or a shader change: P moves on the
+  affected frames.
+
+**Not caught:**
+- **Judder or flicker from timing:** a dropped or repeated frame, or pacing. The runs replay input by input offline.
+  That is T's job (proof guide, "Hashes never prove timing"), for example `tests/test_bubble_render_judder.py` and the
+  live check.
+- **A defect already in the baseline.**
+- **Settings outside the frozen copy.**
+- **The OpenGL fallback.**
+
+**A hash says that something changed, not whether the change is better or worse.** When a compare fails, judge it
+with the response view below and the pictures of the first differing frame.
+
+## 8. The response view (bundled with Tier 2, and used for Tier 1 fails)
+
+`waveform_music_response.py` was built for more than Waveform:
+- its `music` step (the take's own envelope from PCM) and its `report` step (music traces with each response
+  overlaid, a loudness-to-response scatter coloured by time in song, saturation and dead shares, early-against-late
+  spread) are generic;
+- `response` is per mode. Waveform has it, Extruded Bubble has `extruded_bubble_music_response.py`, Neon Lake has
+  `neon_lake_music_response.py`, and Bubble has `bubble_response_comparison`. Each other Tier 2 mode needs a small
+  response adapter with its own visible measure.
+
+It draws nothing, and costs about one logic replay.
+
+It is kept light: a capture stores its report as the set's reference picture, under 1 MB, beside the hashes. A
+compare that passes does not run it. A compare that fails runs it on the failing take, before against after, so a
+loss shows as response pulling away from the music: saturation, a dead zone, re-scaling late in the song, or spurious
+motion.
+
+## 9. Use
+
+1. **During an optimisation (scoped):** L on the one take the change can touch. Add P only when the GPU work
+   changed. On a fail, stop at the first differing input or frame.
+2. **At the end of a mode's optimisation pass:** that mode's whole set, L and P.
+3. **After a driver, Qt or shader-compiler upgrade:** every set. A moved hash is investigated first, and a
+   re-baseline needs its reason.
+
+**Budgets and costs.** Measured 30 Nov at Bubble's rates: L takes 36-40 s per 60 s take, and Vulkan P plays a 60 s
+take in 100-115 s (readback bound, about 50 frames a second). Each clip also runs its logic up to its start. From
+those rates:
+- Bubble, Tier 1 full set: about 11 min (L about 4, P about 7).
+- One 60 s take, scoped: about 2.5 min.
+- A Tier 2 mode's full set: about 4-5 min.
+
+The tools print the estimate first and refuse past 10 min without `--full`, as now.
+
+**Extruded Bubble's L is the exception.** It was measured at 6.5-8.5 min per 60 s take, under load, so Tier 1 would
+take about 35 min. The product ticks Extruded Bubble's logic at 90 Hz in real time, so a 60 s take's logic should
+take a minute or less. The extra time is the tool's own overhead, not the mode's. Measure it on a quiet machine and
+cut it before Extruded Bubble's Tier 1 capture.
+
+## 10. Storage and instructions in the repository
+
+`tools/baselines/reactivity/README.md` states:
+- what each file holds: its mode, tier, layer, takes and sha256s, settings and module;
+- what it is judged against;
+- the commands for scoped, full and capture runs.
+
+The README and the headers are written by the capture, so the instructions never drift from the hashes.
+
+## 11. Tool changes this needs (not done)
+
+- [ ] `reactivity_store`:
+  - `TIERS`, and the tier's takes and clips in place of `ACCEPTED`;
+  - `P_APIS` Vulkan only for every mode;
+  - delete the OpenGL sets and the OpenGL double draw;
+  - the header of section 6, with the check before any frame.
+- [ ] `native_record_identity`:
+  - `--settings-file` to apply a frozen copy;
+  - clips as a start input and length: logic from the take's first input, digests compared from the clip's start;
+  - the clip positions chosen once from the music envelope and stored.
+- [ ] `native_stream_player`: draws from the clip's warm-up and hashes only the clip.
+- [ ] The response view: stored with each capture and run on a fail. A response adapter for each Tier 2 mode that
+  lacks one.
+- [ ] Extruded Bubble's L overhead (section 9).
+- [ ] Re-capture Bubble and Extruded Bubble (Tier 1). Capture each Tier 2 mode once.
+- [ ] The README of section 10.
