@@ -109,7 +109,7 @@ The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its 
     cross-profile Live Settings milestone after M4 / Theme Studio. Operator, 29 Nov: as much as possible lands
     before the new modes, because each new mode holds whole cycles on its own.
 11. **The other new primitives and the approved integrations**, before or after step 10 as slots allow, always before
-    step 12: N6 and N4's unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1
+    step 12 (8.19 Decay wobble, operator-gated, lands after step 10 and before step 12): N6 and N4's unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1
     surface field), and item 8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is
     a large task, and only after step 10's L0-L7 Transactional Live Settings (1B.8, operator, 29 Nov) has landed. Then the operator decides when SMP is considered.
@@ -236,6 +236,14 @@ runs. Order by reward:
   .07-.17 to .03-.08 and small circles (2-6 px) from .14-.46 to .03-.14; no shader or native change, no added cost. The
   hand-over to the fine gather (about 8 px) and the highlight sprites' coin chain on a bright rim remain (shader work,
   native build).
+- [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
+  as a bubble decays which breaks the feeling of smoothness"; 8.17's ease + aim attempt was reverted, "you ruined EB
+  reactivity"). **Later work: after the Transactional Live Settings work (section 1's Order step 10), before Melt
+  Pool (step 12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
+  (rise AND fall onset lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs
+  of before and after showing the difference. No fall smoothing that delays a fall.
+- [ ] Side defect (operator, 30 Nov, not urgent): Studio, Extruded Bubble: Drift applies only to big and small bubbles in
+  the Studio, not to microbubbles. Root-cause (Studio adapter vs the simulation's microbubble path), compare live.
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is
@@ -244,6 +252,8 @@ runs. Order by reward:
   bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
   rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
 - [ ] 8.11 Reactivity baselines, two tiers (operator, 30 Nov): `Docs/Guides/Fast_Reactivity_Baselines.md`. Tier 1 (Bubble, Extruded Bubble: three 60 s takes + 8 s clips, frozen fixtures `tools/baselines/reactivity/settings/{bubble,extruded_bubble}_tier1_fixture.json`, re-baselined 30 Nov on the operator's settings after the smoothing work), Tier 2 (every other mode: nightsolong 60 s + three 6 s clips); native Vulkan only, warm clips, each take pinned by sha256. Tool changes in its section 11, then the captures; the stored sets are stale since the 30 Nov recording loss.
+  - [ ] Section 17 A (protect and identify the corpus) and B (tiers/material encoded), operator 30 Nov: "just do A and B
+    of the A-G work for now". C-G wait for the operator.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
