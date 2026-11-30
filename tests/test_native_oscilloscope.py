@@ -291,8 +291,12 @@ def test_the_programs_follow_the_glow_setting():
 
 
 def test_the_beam_reads_its_points_within_the_buffer():
-    from rendering.quick.visualizer.implementations.oscilloscope import OSC_BEAM_VERTEX_SOURCE
+    from pathlib import Path
 
+    from widgets.spotify_visualizer import shaders
+
+    # The beam's vertex source as the native core's bake composes it (tools/regen_qrc.py --shaders).
+    OSC_BEAM_VERTEX_SOURCE = shaders.compose_shader_source(Path(shaders.__file__).parent / "oscilloscope_beam.vert")
     # robustBufferAccess is off: every read of the points is clamped to the buffer's own length.
     assert OSC_BEAM_VERTEX_SOURCE.count("oscPoint[") == 3                  # the declaration and the two reads
     assert OSC_BEAM_VERTEX_SOURCE.count("= oscPoint[min(") == 2

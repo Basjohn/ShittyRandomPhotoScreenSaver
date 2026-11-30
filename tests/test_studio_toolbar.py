@@ -9,6 +9,8 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QPointF
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 
 class _Store:
     def __init__(self, mode):
@@ -59,7 +61,7 @@ def studio(qt_app):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
     opened = []
 
@@ -69,7 +71,7 @@ def studio(qt_app):
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(1280, 760), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(1280, 760), present_on_show=False))
             return surfaces[0]
         controller = StudioController(adapter, _Store(mode), _Presence(), factory)
         assert controller.open()

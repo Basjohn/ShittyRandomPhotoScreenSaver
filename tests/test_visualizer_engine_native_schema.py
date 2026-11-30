@@ -11,7 +11,6 @@ the head check (``FramePacketReader`` with no ``admit``, the pre-N2.3 reader) ac
 from __future__ import annotations
 
 import dataclasses
-import inspect
 import struct
 from multiprocessing import Pipe
 from multiprocessing.shared_memory import SharedMemory
@@ -147,24 +146,6 @@ def test_the_record_carries_what_the_renderer_reads_from_one_declaration():
         assert (entry.name in names) == entry.record, entry.name
         if entry.kind == "levels":
             assert spectrum.LAYOUT.field(entry.name).count == MAX_LEVELS and f"{entry.name}_len" in names
-    # The renderer reads its frame's style and parameters only through the declaration (its per-frame fetch and the
-    # decoration's), never by a name of its own.
-    from rendering.quick.visualizer.implementations import spectrum as renderer
-    source = inspect.getsource(renderer.QuickSpectrumRenderer.render)
-    assert _renderer_reads_only_declared(source)
-    declared = {entry.name for entry in SPECTRUM_FRAME_INPUTS if entry.source == "parameters"}
-    assert set(renderer._PER_FRAME_PARAMETERS) | set(renderer._DECOR_SOURCES) == declared
-
-
-def _renderer_reads_only_declared(source: str) -> bool:
-    return not any(text in source for text in ("parameter(parameters", "parameters[", ".style[", ".style.get("))
-
-
-def test_the_declaration_check_sees_a_renderer_that_reads_its_own_names():
-    # Negative control: the renderer's render() before N2.3 read its parameters by name (``parameter(parameters,
-    # "rainbow_speed")``) and its style directly; the check above refuses that shape.
-    before = 'rainbow_speed = float(parameter(parameters, "rainbow_speed"))\nbar_gap=logical.common.style.get("bar_gap")'
-    assert not _renderer_reads_only_declared(before)
 
 
 def _layout_problems(layout) -> list[str]:

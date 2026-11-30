@@ -29,38 +29,31 @@ from core.settings.visualizer_mode_registry import (
 
 ROOT = Path(__file__).resolve().parents[1]
 _MODE_FILES = {
-    descriptor.mode_id: ROOT / (descriptor.renderer_module.replace(".", "/") + ".py")
+    descriptor.mode_id: ROOT / "rendering/quick/visualizer/implementations" / f"{descriptor.mode_id}.py"
     for descriptor in iter_visualizer_mode_descriptors()
     if descriptor.presentation_policy.shell_policy is VisualizerShellPolicy.CARD
 }
+#: The native route's card owners (the one renderer): every mode's content fade crosses to the core in the card.
+_NATIVE_CARD = ("rendering/native/spectrum.py", "rendering/native/mode.py", "rendering/quick/visualizer/native_route.py")
+
+
+def test_the_native_card_carries_the_shared_content_fade():
+    # The Python renderers fed ``u_fade`` from ``presentation.content_fade``; the native route carries that one value
+    # in every mode's card (``MODE_CARD_KEYS``), never a per-mode constant or a separately animated scalar.
+    from rendering.native.mode import MODE_CARD_KEYS
+
+    assert "content_fade" in MODE_CARD_KEYS
+    card = (ROOT / _NATIVE_CARD[0]).read_text(encoding="utf-8")
+    assert '"content_fade": float(presentation.content_fade)' in card
 
 
 @pytest.mark.parametrize("mode_id", sorted(_MODE_FILES))
-def test_each_mode_renderer_feeds_u_fade_from_the_shared_content_fade(mode_id):
-    source = _MODE_FILES[mode_id].read_text(encoding="utf-8")
-    # u_fade must be present and fed only from the single presentation contract
-    # value, never a per-renderer constant or a separately animated scalar.
-    if "self._target.scope(" in source:
-        # A scene drawn through its SceneTarget (Oscilloscope, Neon Lake, Extruded Bubble): the target's overlay
-        # applies the same content fade to the complete composed pass.
-        assert "overlay=presentation.content_fade" in source
-    elif "self._scene.render(" in source:
-        # A retained scene owner (Waveform: rendering/quick/scene3d/waveform.py) composes
-        # through its SceneTarget scope with the overlay it is handed: that overlay is
-        # the shared content fade and nothing else.
-        assert "opacity=frame.snapshot.presentation.content_fade" in source
-        assert "overlay=opacity" in source
-        assert "self._draw(frame,opacity=opacity)" in source
-    else:
-        assert '"u_fade"' in source, f"{mode_id} renderer no longer sets u_fade"
-        assert "presentation.content_fade" in source, (
-            f"{mode_id} renderer must feed u_fade from presentation.content_fade"
-        )
-    # No renderer may own a fade clock.
-    for banned in ("QVariantAnimation", "QPropertyAnimation", "QTimer"):
-        assert banned not in source, (
-            f"{mode_id} renderer must not own a fade clock ({banned})"
-        )
+def test_no_mode_or_native_card_owner_owns_a_fade_clock(mode_id):
+    sources = [_MODE_FILES[mode_id], *(ROOT / path for path in _NATIVE_CARD)]
+    for path in sources:
+        source = path.read_text(encoding="utf-8")
+        for banned in ("QVariantAnimation", "QPropertyAnimation", "QTimer"):
+            assert banned not in source, f"{path.name} must not own a fade clock ({banned})"
 
 
 def test_scene_root_opacity_derives_from_scene_fade_without_owning_startup_gate():
@@ -105,19 +98,17 @@ def test_render_node_folds_inherited_opacity_into_content_fade():
     card faded. This guards that the fold stays in place.
     """
 
-    source = (
-        ROOT / "rendering" / "quick" / "visualizer" / "node.py"
-    ).read_text(encoding="utf-8")
+    # The one renderer: the Python render node is gone; the item hands its scene opacity to the native route, which
+    # folds it into the drawn content fade (the content host the native item lies in carries none of it).
+    item = (ROOT / "rendering" / "quick" / "visualizer" / "item.py").read_text(encoding="utf-8")
+    route = (ROOT / "rendering" / "quick" / "visualizer" / "native_route.py").read_text(encoding="utf-8")
     contract = (
         ROOT / "rendering" / "quick" / "visualizer" / "render_contract.py"
     ).read_text(encoding="utf-8")
-    assert "inheritedOpacity" in source, (
-        "the visualizer render node must read the opacity Qt still inherits above the card"
-    )
-    # The scene opacity (the startup reveal gate times the authored scene fade) reaches the node from its item and
-    # is folded with Qt's inherited opacity through the one fold both drawing paths share.
-    assert "self._scene_opacity" in source and "scene_faded_snapshot(snapshot, self._inherited_scene_opacity())" in source, (
-        "inherited and scene opacity must be folded into the authored content fade so the "
+    assert "scene_opacity=self._scene_opacity" in item, "the item must hand its scene opacity to the route"
+    # The scene opacity (the startup reveal gate times the authored scene fade) is folded through the one fold.
+    assert "scene_faded_snapshot(drawn, scene_opacity)" in route, (
+        "scene opacity must be folded into the authored content fade so the "
         "coordinated startup reveal fades the GL content, not just the card"
     )
     assert "content_fade=max(0.0, presentation.content_fade * scene_opacity)" in contract

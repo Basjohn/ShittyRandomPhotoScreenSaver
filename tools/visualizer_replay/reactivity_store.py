@@ -4,7 +4,7 @@ compressed under ``tools/baselines/reactivity/`` (never shipped: no build or ins
 
 Written and read by the two tools that make the digests, never by a tool of its own:
 
-- layer L: ``native_record_identity.py --store capture|compare`` (native only, no Python renderer: the product's
+- layer L: ``native_record_identity.py --store capture|compare`` (the product's
   owner ticks, its route delivers to a recording core, and the native module packs the blocks; ``--stored`` runs
   every run of ``ACCEPTED[mode]`` and, with ``--layers L P``, plays each run's delivery stream for P);
 - layer P: ``native_stream_player.py --store capture|compare`` (the delivery stream drawn by the native item alone,
@@ -30,11 +30,10 @@ Each run reports its first differing input or frame and the count; a run with a 
 **Re-baselining** is a lead decision, recorded with its reason in ``reason`` (``--reason``) and in the guide.
 
 **One digest record for either side.** A document names its ``side``: ``native`` (these baselines: what reached the
-core) or ``python`` (layer L's cached Python reference, ``native_record_identity.PythonReference``, kept in its
-``L_CACHE`` folder, never here: what the Python renderer used), and its ``source_key``: None for native runs, which are
-tied to their module per run, or the digest of the Python renderer's sources a python document was made from
-(``native_record_identity.l_source_key``; the document's ``drawing`` names the files). ``check`` refuses a
-document of the other side or another source key (a stale cache). The columns are any per-input digests a producer
+core) or ``python`` (a cached Python reference, never here; its producer, layer L's cached reference of what the
+Python renderer used, went with the Python renderer), and its ``source_key``: None for native runs, which are tied to
+their module per run, or the digest of the sources a python document was made from. ``check`` refuses a document of
+the other side or another source key (a stale cache). The columns are any per-input digests a producer
 names (``L_COLUMNS`` first, in that order, then the rest by name); ``compare_l`` judges any two such column sets, byte
 identity per column with the first differing input and a count.
 """

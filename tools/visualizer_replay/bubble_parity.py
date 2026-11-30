@@ -1,10 +1,11 @@
 """Save/compare full Bubble replay outputs from sequential native clips.
 
-python -m tools.visualizer_replay.bubble_parity --output logs/bubble_v5_before --gpu
-python -m tools.visualizer_replay.bubble_parity --output logs/bubble_v5_after --compare logs/bubble_v5_before --gpu
+python -m tools.visualizer_replay.bubble_parity --output logs/bubble_v5_before
+python -m tools.visualizer_replay.bubble_parity --output logs/bubble_v5_after --compare logs/bubble_v5_before
 
 Frozen test settings are inputs, never regenerated from editable presets. This
-offline evidence covers deterministic behaviour, not live cadence/audio acceptance.
+offline evidence covers deterministic behaviour, not live cadence/audio acceptance. Drawn pixels are the native
+record's (``native_record_identity.py --store compare``); the Python renderer's ``--gpu`` stills went with it.
 """
 from __future__ import annotations
 
@@ -102,41 +103,7 @@ def source_provenance(output):
         'production_diff_sha256':_sha(diff),'production_diff_bytes':len(diff)},indent=2)+'\n')
 
 
-def _gpu_snapshots(folder, snapshots, indices):
-    import numpy as np
-    from OpenGL import GL as gl
-    from PIL import Image
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tools.labs.render_target import OffscreenRenderTarget
-
-    width,height=1920,1080
-    target,host=OffscreenRenderTarget(width,height),QuickVisualizerRenderHost()
-    rows=[]
-    try:
-        for index in indices:
-            snapshot=snapshots.get(index)
-            if snapshot is None:
-                continue
-            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER,target.fbo)
-            gl.glDisable(gl.GL_SCISSOR_TEST)
-            gl.glDepthMask(gl.GL_TRUE)
-            gl.glClearColor(0.,0.,0.,0.)
-            gl.glClear(gl.GL_COLOR_BUFFER_BIT|gl.GL_DEPTH_BUFFER_BIT)
-            host.render(snapshot=snapshot,viewport=(0,0,width,height),
-                logical_size=(float(width),float(height)),
-                matrix_values=(2/width,0,0,0,0,-2/height,0,0,0,0,1,0,-1,1,0,1))
-            data=gl.glReadPixels(0,0,width,height,gl.GL_RGBA,gl.GL_UNSIGNED_BYTE)
-            rgba=np.frombuffer(bytes(data),dtype=np.uint8).reshape(height,width,4)[::-1].copy()
-            path=folder/f'gpu_{index:05d}.png'
-            Image.fromarray(rgba).save(path)
-            rows.append({'frame':index,'file':path.name,'rgba_sha256':_sha(rgba.tobytes())})
-        return {'driver':target.driver,'viewport':[width,height],'dpr':1.,'images':rows}
-    finally:
-        host.release_resources()
-        target.close()
-
-
-def capture(output, *, recordings=ROOT/'logs/visualizer_recordings', compare=None, gpu=False):
+def capture(output, *, recordings=ROOT/'logs/visualizer_recordings', compare=None):
     from widgets.spotify_visualizer.feature_frame import FeatureClip
 
     output=Path(output)
@@ -184,8 +151,6 @@ def capture(output, *, recordings=ROOT/'logs/visualizer_recordings', compare=Non
              'full_output_sha256':full_digest.hexdigest(),
              'frame_sha256':hashes,'presentation_trace':result['presentation_trace'],
              'mode_metrics':result['mode_metrics'],'metrics':result['metrics']}
-        if gpu:
-            row['gpu']=_gpu_snapshots(folder,result['snapshots'],(0,len(clip.frames)//2,len(clip.frames)-1))
         if previous:
             old=next(item for item in previous['clips'] if item['name']==name)
             if old['clip_sha256']!=clip_sha:
@@ -194,14 +159,11 @@ def capture(output, *, recordings=ROOT/'logs/visualizer_recordings', compare=Non
                 'resolved_settings_equal':row['resolved_settings_sha256']==old['resolved_settings_sha256'],
                 'different_frames':[i for i,(a,b) in enumerate(zip(hashes,old['frame_sha256'])) if a!=b],
                 'frame_count_equal':len(hashes)==len(old['frame_sha256'])}
-            if gpu and 'gpu' in old:
-                row['comparison']['gpu_equal']=row['gpu']['images']==old['gpu']['images']
             print(f"{name}: exact={row['comparison']['equal']}",flush=True)
         document['clips'].append(row)
         (output/'manifest.json').write_text(json.dumps(document,indent=2)+'\n')
         print(f'saved {name} full output: {row["full_output_sha256"]}',flush=True)
-        if previous and not (row['comparison']['equal'] and row['comparison']['resolved_settings_equal']
-                and row['comparison'].get('gpu_equal',True)):
+        if previous and not (row['comparison']['equal'] and row['comparison']['resolved_settings_equal']):
             different=row['comparison']['different_frames']
             if different:
                 first=different[0]
@@ -223,13 +185,11 @@ def main():
     parser.add_argument('--output',type=artifact_paths.evidence_arg,required=True)
     parser.add_argument('--recordings',type=Path,default=ROOT/'logs/visualizer_recordings')
     parser.add_argument('--compare',type=Path)
-    parser.add_argument('--gpu',action='store_true')
     args=parser.parse_args()
     evidence_media.redirect_output(args, "output", "bubble_parity")
-    result=capture(args.output,recordings=args.recordings,compare=args.compare,gpu=args.gpu)
+    result=capture(args.output,recordings=args.recordings,compare=args.compare)
     if args.compare and not all(item['comparison']['equal'] and
-            item['comparison']['resolved_settings_equal'] and
-            item['comparison'].get('gpu_equal',True) for item in result['clips']):
+            item['comparison']['resolved_settings_equal'] for item in result['clips']):
         raise SystemExit(1)
 
 

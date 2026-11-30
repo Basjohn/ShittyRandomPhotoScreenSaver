@@ -45,7 +45,8 @@ schema-2 operator recordings under `logs/visualizer_recordings`; synthetic fixtu
 Select an active passage with populated recorded features (and recorded PCM history for modes that consume it);
 a schema number alone does not establish a representative musical signal.
 It replays the passage's pre-roll through the existing `ReplayBeatEngine`, production logical ticks, immutable capture,
-mailbox and `QuickVisualizerPresentationSync`, then renders published snapshots through `QuickVisualizerRenderHost`.
+mailbox and `QuickVisualizerPresentationSync`, then draws published snapshots through the native route
+(`NativeFrameCapture`, the process's hidden host).
 The authored preset stays intact. The capture pins Scene3D High quality, draws on a plain dark grey
 (`VISUALIZER_BACKGROUND`, operator 2026-10-17; no photograph behind the card), supplies the fixture photograph to
 reflection-capable modes, and places the canonical card (`showcase_presentation`: the canonical card height at the

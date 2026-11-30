@@ -6,11 +6,8 @@ compensator cannot quietly spread from Spectrum into every mode.
 """
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
-import numpy as np
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,37 +25,6 @@ def test_no_generic_larger_axis_temporal_compensator_in_visualizer_runtime() -> 
             if forbidden in path.read_text(encoding="utf-8"):
                 offenders.append(path.relative_to(ROOT).as_posix())
     assert offenders == []
-
-
-def _beam_thickness(pixels) -> int:
-    """Lit rows of the flat beam down the item's middle column."""
-    column = pixels[:, pixels.shape[1] // 2, :]
-    return int(np.count_nonzero(column[:, 1] > 32))
-
-
-@pytest.mark.qt
-def test_line_mode_pixel_thickness_is_uniform_scale_owned(qt_app) -> None:
-    """The rendered beam's pixel thickness follows presentation.uniform_visual_scale and
-    nothing about the item's size: doubling the scale thickens the beam, while the same
-    scale at two very different viewports draws the same thickness."""
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tests.test_oscilloscope_rework import _ScopeGlTarget, _scope_gl_snapshot
-
-    def thickness(width: int, height: int, scale: float) -> int:
-        snapshot = _scope_gl_snapshot(width, height)
-        snapshot = replace(snapshot, presentation=replace(snapshot.presentation, uniform_visual_scale=scale))
-        target, host = _ScopeGlTarget(width, height), QuickVisualizerRenderHost()
-        try:
-            return _beam_thickness(target.render(host, snapshot))
-        finally:
-            host.release_resources()
-            target.close()
-
-    base = thickness(480, 270, 1.0)
-    assert base > 0
-    assert thickness(480, 270, 2.0) >= 1.6 * base
-    # The same scale at a very different viewport and aspect is the same line.
-    assert thickness(900, 160, 1.0) == base
 
 
 def test_line_mode_authored_frame_runtimes_do_not_read_viewport_geometry() -> None:

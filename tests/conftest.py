@@ -440,6 +440,21 @@ def qt_app():
     # Don't quit - causes issues with pytest
 
 
+@pytest.fixture(scope="module")
+def native_core():
+    """For a module that draws through the native core (the Studio's hidden surface, captures): the process's core
+    (None until the first hidden host loads it). The hidden host is closed when the module ends: with no event loop
+    its render thread would hold the interpreter's exit."""
+    from rendering.quick import bootstrap
+
+    try:
+        core = bootstrap.native_core()
+    except Exception as exc:  # noqa: BLE001 - a checkout without the built module
+        pytest.skip(f"no native core: {exc}")
+    yield core
+    bootstrap.close_native_hidden_host()
+
+
 # ---------------------------------------------------------------------------
 # Benign cross-test Qt scene-graph teardown slot-miss filter
 # ---------------------------------------------------------------------------

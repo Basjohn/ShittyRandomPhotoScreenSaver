@@ -331,14 +331,14 @@ def test_on_the_engine_worker_a_move_keeps_the_session_both_ways(qt_app, worker_
 
 
 class _PrewarmTrace:
-    """What the target display's item is told: prewarms begun, released and fed, and every renderer release."""
+    """What the target display's item is told: prewarms begun, released and fed. (The Python renderer's inactive
+    release went with it: the native core builds a mode's renderer at its first draw and keeps no prepared one.)"""
 
     def __init__(self, scene) -> None:
         self.scene = scene
         self.begun: list = []
         self.ended = 0
         self.fed = 0
-        self.releases: list = []
         item = scene._ensure_visualizer_items()
         for name, record in (("begin_prewarm", self.begun.append), ("end_prewarm", None), ("feed_prewarm", None)):
             method = getattr(item, name)
@@ -352,13 +352,6 @@ class _PrewarmTrace:
                     self.fed += 1
                 return _method(*args, **kwargs)
             setattr(item, name, spy)
-        retirement = item._retirement
-        release = retirement.request_inactive_release
-
-        def releasing(*args, **kwargs):
-            self.releases.append(kwargs.get("active_mode_id"))
-            return release(*args, **kwargs)
-        retirement.request_inactive_release = releasing
 
     @property
     def root(self):
@@ -374,7 +367,7 @@ def test_edits_hop_swaps_into_the_display_its_arrow_prepared(qt_app, quiet_ticks
     """Edit's display hop (1C.2): hovering the transfer arrow prepares the target's renderer on the target (the same
     prewarm a glyph move runs), and the hop's retained transfer adopts that prepared item: the identity it was
     prepared for becomes its render source and nothing it prepared is released in between, so the target's first
-    visible frame draws with the renderer it prepared (the GPU side: ``test_visualizer_display_move_gpu``). Negative
+    visible frame draws with the renderer it prepared. Negative
     control (pre-change): the arrow prepared nothing, the target item first heard of the identity at the hop."""
     rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
     try:
@@ -391,15 +384,15 @@ def test_edits_hop_swaps_into_the_display_its_arrow_prepared(qt_app, quiet_ticks
         assert trace.root.property("prepareOnly") is True
         rig.publish()
         rig.publish()
-        assert trace.fed >= 2                      # every publication feeds the target while it prepares
-        releases_before_hop = list(trace.releases)
+        # The native item reports its renderer prepared at once (the core builds it at its first draw), so the first
+        # publication's feed is the prepared edge and the target rests from then on (a held renderer_prepared that
+        # stays False feeds every publication: test_a_prepared_neighbour_redraws_nothing_until_the_hop_binds_...).
+        assert trace.fed == 1
         assert model.transferItem(row, "right") is True
         assert rig.current["unit"] is rig.units[1] and rig.reloads == []
         item = target_scene.visualizer_item
         assert item.render_identity == identity and not item.prewarming
         assert trace.ended == 0                    # adopted, never released
-        # The adoption's own release keeps the prepared mode; nothing released the prepared renderer.
-        assert None not in trace.releases[len(releases_before_hop):]
         assert rig.owner.prepared_display is None
         assert trace.root.property("prepareOnly") is False
         model.setTransferHover(row, "right", False)    # the arrow's leave after the hop releases nothing
@@ -441,16 +434,15 @@ def test_a_prepared_neighbour_redraws_nothing_until_the_hop_binds_the_live_sourc
         assert trace.fed >= 2 and updates[0] >= 2                 # preparing: fed and redrawn
         reported["prepared"] = True
         rig.publish()                                             # the prepared edge
-        fed, redrawn, releases = trace.fed, updates[0], list(trace.releases)
+        fed, redrawn = trace.fed, updates[0]
         for _ in range(30):
             assert rig.publish()
         assert trace.fed == fed and updates[0] == redrawn         # resting: nothing fed, no redraw requested
-        assert item.prewarming and trace.ended == 0 and trace.releases == releases
+        assert item.prewarming and trace.ended == 0
         assert rig.owner.prepared_display is rig.units[1].runtime
         assert model.transferItem(row, "right") is True
         assert rig.current["unit"] is rig.units[1] and rig.reloads == []
         assert item.render_identity == identity and not item.prewarming
-        assert item._prewarm_snapshot is None                     # nothing older is left to draw
         assert item._bridge is rig.owner.controller.render_bridge and updates[0] > redrawn
         rig.layout.cancel()
     finally:
@@ -513,14 +505,13 @@ def test_an_abandoned_arrow_hover_releases_the_prepared_display_exactly_once(qt_
         model.setTransferHover(row, "right", True)
         model.setTransferHover(row, "right", True)     # a repeated entry edge prepares nothing twice
         assert len(trace.begun) == 1
-        releases = len(trace.releases)
         model.setTransferHover(row, "right", False)
-        assert trace.ended == 1 and trace.releases[releases:] == [None]
+        assert trace.ended == 1
         assert not target_scene.visualizer_item.prewarming
         assert trace.root.property("presentationActive") is False and trace.root.property("prepareOnly") is False
         model.setTransferHover(row, "right", False)
         rig.layout.cancel()
-        assert trace.ended == 1 and trace.releases[releases:] == [None]
+        assert trace.ended == 1
         assert rig.current["unit"] is rig.units[0] and rig.owner.prepared_display is None
     finally:
         rig.close()

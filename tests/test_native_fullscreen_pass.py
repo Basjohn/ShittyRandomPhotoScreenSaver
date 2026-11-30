@@ -73,20 +73,26 @@ def test_the_seven_fullscreen_transitions_are_in_the_shape_the_core_admits():
         "u_resolution"]
 
 
-def test_the_cores_triangle_gives_each_quad_its_uv_by_the_python_quads_names():
+def test_the_cores_triangle_gives_each_fragment_its_uv_by_the_fragments_names():
     from rendering.gl_programs.item_quad import item_quad_vertex_source
-    from rendering.quick.visualizer.render_contract import quick_visualizer_vertex_source
+    from widgets.spotify_visualizer.shaders import load_fragment_shader
 
     def out_name(source: str) -> str:
         (name,) = re.findall(r"layout\s*\(\s*location\s*=\s*0\s*\)\s*out\s+vec2\s+(\w+)\s*;", source)
         return name
 
-    visualizer, item = out_name(quick_visualizer_vertex_source("")), out_name(item_quad_vertex_source(""))
+    def in_name(source: str) -> str:
+        (name,) = re.findall(r"layout\s*\(\s*location\s*=\s*0\s*\)\s*in\s+vec2\s+(\w+)\s*;", source)
+        return name
+
+    # The y-down uv is the one the 2D mode fragments read; the y-up uv is the item quad's (the transitions').
+    down = {in_name(load_fragment_shader(mode)) for mode in ("spectrum", "bubble", "devcurve", "oscilloscope")}
+    assert len(down) == 1
+    (visualizer,), item = tuple(down), out_name(item_quad_vertex_source(""))
     cpp = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
     assert re.search(r'kUvDownName\[\]\s*=\s*"(\w+)"', cpp).group(1) == visualizer
     assert re.search(r'kUvUpName\[\]\s*=\s*"(\w+)"', cpp).group(1) == item
-    # The Python quads' conventions: the Visualizer quad's uv is the position (y down), the item quad's flips y.
-    assert "v_uv = logicalUvFromPhysicalUv(aPosition);" in quick_visualizer_vertex_source("")
+    # The item quad's convention: its uv flips y.
     assert "vUv = vec2(aPosition.x, 1.0 - aPosition.y);" in item_quad_vertex_source("")
     # The core's vertex stage passes the uv the pipeline feeds it (location 1) through at location 0.
     vert = _code((CORE / "shaders" / "mode.vert").read_text(encoding="utf-8"))

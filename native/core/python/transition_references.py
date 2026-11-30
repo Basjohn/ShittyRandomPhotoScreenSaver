@@ -3,7 +3,7 @@
 transition port"). The four checks that judged rule (a) against a live Python draw (``transition_route_check``,
 ``fullscreen_pass_check``, ``background_layer_check``, ``backdrop_pyramid_check``) read their references from here.
 
-Keyed like the Visualizer references (``tools/visualizer_replay/python_references.py``): an entry's key is a digest of
+Keyed like the Visualizer references were (``python_references.py``, deleted with the Python renderer): an entry's key is a digest of
 what it was made of: the check, the case (variant, progress, dpr, placement, sizes), a digest of the input pictures as
 the product's worker processed them, and the run's parameters as the transitions' value owners give them (those stay
 after the deletion). A changed input, a changed value or a changed case makes a new key. That key then has no entry, and

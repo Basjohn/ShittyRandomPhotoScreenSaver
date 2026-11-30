@@ -136,6 +136,9 @@ public:
     // ABI 53 (audit H1): whether the accepted frame is a playing one (its slot's kFlagPlaying): a playing stream
     // publishes its next frame; a paused one's publication is its last until something changes.
     bool framePlaying() const { return m_framePlaying; }
+    // The bind (bind's count) whose stream the accepted frame came from (render thread; 0: no frame yet): what a kept
+    // target's frame is matched against, so a frame of a stream that went is never kept for the next one's.
+    qint64 frameBind() const { return m_frameBind; }
 
     // The content's report (render thread writes, any thread reads). `refused`: a frame the content could not pack (the
     // target kept); its reason is reported once per run of refusals.

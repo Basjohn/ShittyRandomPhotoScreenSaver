@@ -1,8 +1,8 @@
 """Hidden capture of a real mode Studio shell rendering the real production scene (Waveform by default;
 ``--mode`` picks any registered Studio, e.g. ``extruded_bubble``).
 
-No window is shown: the Studio shell renders through QQuickRenderControl into a GL
-texture (Windows QPA). The store is in-memory (a resolved preset copy), so nothing is
+No window is shown: the Studio shell renders in the native core's hidden host
+(``HiddenStudioSurface``). The store is in-memory (a resolved preset copy), so nothing is
 saved. Writes one image per workspace (published unchanged) plus a JSON record of frame/evaluation timings.
 
     .venv\\Scripts\\python.exe tools\\waveform_studio_capture.py      # default: .artifacts/evidence/studio/waveform_capture/
@@ -185,7 +185,7 @@ def main() -> int:
     parser.add_argument("--clip", default="", help="Recorded clip to analyse and show (slow): a shipped clip id "
                              "(rag_doll, human, growing_pains) or a logs/visualizer_recordings stem")
     parser.add_argument("--source-time", type=float, default=None,
-                        help="With --clip: seconds from the recording's first frame (as tools/waveform_ribbon_capture --start)")
+                        help="With --clip: seconds from the recording's first frame")
     parser.add_argument("--compare", type=Path, default=None,
                         help="A production capture PNG to place beside the Studio's presented frame")
     parser.add_argument("--framing", default="", help="Viewport framing id (default: the mode's own default)")
@@ -224,13 +224,11 @@ def main() -> int:
     configure_quick_graphics(reason="studio-capture")
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv)
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
-    from OpenGL import GL as gl
     from PIL import Image
     from core.settings.visualizer_presets import get_preset_names, resolve_visualizer_activation_payload
+    from rendering.quick import bootstrap
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.studio.theme import studio_theme
     from core.settings.visualizer_mode_settings import mode_settings
     from ui.studio.registry import create_adapter
@@ -269,7 +267,7 @@ def main() -> int:
     surfaces = []
 
     def factory(controller):
-        surface = OffscreenStudioSurface(controller, size=(width, height), present_on_show=False, transparent=args.transparent)
+        surface = HiddenStudioSurface(controller, size=(width, height), present_on_show=False, transparent=args.transparent)
         surfaces.append(surface)
         return surface
 
@@ -340,13 +338,13 @@ def main() -> int:
         analysed()
         controller._invalidate()
         settle()
-        # Frame cost while playing: wall time of one Quick frame with glFinish, real scene vs evaluation.
+        # Frame cost while playing: wall time of one hidden-host frame (rendered and finished before it returns), real
+        # scene vs evaluation.
         controller.set_playing(True)
         samples, evals = [], []
         for _ in range(60):
             t0 = time.perf_counter()
             surface.pump()
-            gl.glFinish()
             samples.append((time.perf_counter() - t0) * 1000)
         controller.set_playing(False)
         for _ in range(30):
@@ -422,6 +420,7 @@ def main() -> int:
     finally:
         controller.close()
         app.processEvents()
+        bootstrap.close_native_hidden_host()     # no event loop runs, so nothing else closes the host's render thread
     return 0
 
 

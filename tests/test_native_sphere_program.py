@@ -253,18 +253,6 @@ def _node_frame(snapshot):
                                       quad_vao=1)
 
 
-def test_allow_overflow_is_the_python_renderers_scene_target_frame():
-    from rendering.quick.scene3d.frame import item_pixel_rect
-    from rendering.quick.visualizer.implementations.sphere_voxel import QuickSphereVoxelRenderer
-
-    snapshot = _snapshot(sphere_allow_overflow=True, **_SHADOW)
-    frame = _node_frame(snapshot)
-    reach = sphere.overflow_frame(frame)
-    assert reach is not None
-    python = QuickSphereVoxelRenderer._target_frame(None, frame, snapshot.logical.mode_state.parameters)
-    assert item_pixel_rect(reach) == item_pixel_rect(python)
-
-
 def test_control_overflow_off_keeps_the_clipped_card():
     snapshot = _snapshot(sphere_allow_overflow=False)
     assert sphere.overflow_frame(_node_frame(snapshot)) is None

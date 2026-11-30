@@ -28,7 +28,7 @@ from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio.registry import has_studio, studio_modes
 from ui.studio.schema import SCALAR
 
-pytestmark = pytest.mark.qt
+pytestmark = [pytest.mark.qt, pytest.mark.usefixtures("native_core")]
 
 STUDIO_MODES = tuple(entry.mode_id for entry in studio_modes())
 MODE = "waveform_ribbon"          # the Studio driven end to end (its quiet test renderer draws nothing)
@@ -131,7 +131,7 @@ def offscreen_launch(monkeypatch):
     """The launcher's own click path, with the Studio on the hidden offscreen surface (never a window)."""
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio import settings_link
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
     real = settings_link.open_mode_studio
     opened = []
@@ -140,7 +140,7 @@ def offscreen_launch(monkeypatch):
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(960, 600), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(960, 600), present_on_show=False))
             return surfaces[-1]
         controller = real(tab, mode_id, adapter=_quiet_adapter(), surface_factory=factory)
         surfaces[0].pump()

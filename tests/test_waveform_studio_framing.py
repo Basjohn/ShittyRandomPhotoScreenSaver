@@ -15,6 +15,8 @@ from core.settings.visualizer_presets import get_preset_names, resolve_visualize
 from ui.studio.adapter import fill_extent
 from ui.studio.waveform_adapter import MODE, WaveformStudioEvaluator, studio_presentation
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 PREFIX_KEY = MODE + "_"
 
 # A wide CUSTOM card on a 4K display (the operator's TV card shape) and the 420x280 baseline card.
@@ -192,7 +194,7 @@ def card_studio(qt_app):
     """A Studio on the wide TV card (in-memory store, offscreen surface, a no-op renderer)."""
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.studio.waveform_adapter import WaveformStudioAdapter
 
     class Adapter(WaveformStudioAdapter):
@@ -207,7 +209,7 @@ def card_studio(qt_app):
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(1600, 900), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(1600, 900), present_on_show=False))
         return surfaces[0]
     controller = StudioController(Adapter(), _CardStore(values), _Presence(), factory)
     assert controller.open()

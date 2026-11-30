@@ -22,6 +22,8 @@ from ui.studio.extruded_bubble_adapter import (
 )
 from ui.studio.extruded_bubble_recorded_inputs import frame_digest
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 MODE = "extruded_bubble"
 PREFIX = MODE + "_"
 
@@ -429,10 +431,10 @@ class LightAdapter(ExtrudedBubbleStudioAdapter):
 
 
 def _surfaces(store, size=(1100, 640)):
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
 
     def factory(controller):
-        surface = OffscreenStudioSurface(controller, size=size, present_on_show=False)
+        surface = HiddenStudioSurface(controller, size=size, present_on_show=False)
         store.append(surface)
         return surface
     return factory

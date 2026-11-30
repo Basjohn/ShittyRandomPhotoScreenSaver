@@ -1,18 +1,13 @@
-"""The cheaper judge (fast long-clip proof, part 2 step 1) never changes a verdict:
-
-- ``pixel_tolerance.judge`` reads the reference's content edges only at its ties and flips (``content_edges_at``):
-  its verdicts equal the whole-frame path (``judge_delta`` with ``content_edges`` of the whole reference);
-- ``owner_render_parity.judged_pass`` (one decompress and one delta per differing input) gives exactly what
-  ``pair_difference``, ``frame_differences``, ``rule_a_frames`` and ``classify_differences`` give.
+"""The cheaper judge (fast long-clip proof, part 2 step 1) never changes a verdict: ``pixel_tolerance.judge`` reads the
+reference's content edges only at its ties and flips (``content_edges_at``), and its verdicts equal the whole-frame path
+(``judge_delta`` with ``content_edges`` of the whole reference). The owner replay's placements and its deadline watch
+are pinned here too. (Rule (a)'s live judge of native frames against the Python run went with the Python renderer.)
 
 Frames are synthetic (seeded): content with hard edges, scatter, ties on and off edges, flips, translucent masks, a
 region that differs and a whole-display-only difference. Control: a judge that read no edges would differ (seen
 failing: its ties off isolation fail where the whole-frame path passes them on an edge).
 """
 from __future__ import annotations
-
-import hashlib
-import zlib
 
 import numpy as np
 import pytest
@@ -61,8 +56,7 @@ KINDS = ("scatter", "ties", "patch", "flips", "shift", "alpha", "same")
 
 
 def test_the_alpha_case_differs_only_in_alpha_and_the_judge_sees_it():
-    # Audit 9 L2's control: an RGB-only judge sees nothing in the alpha case; the judge (all four channels) does, in
-    # the single pass as in the four passes (the equal-verdict tests below run it).
+    # Audit 9 L2's control: an RGB-only judge sees nothing in the alpha case; the judge (all four channels) does.
     from tools.visualizer_replay import owner_render_parity as parity
 
     rng = np.random.default_rng(2)
@@ -71,10 +65,6 @@ def test_the_alpha_case_differs_only_in_alpha_and_the_judge_sees_it():
     assert pt.levels(candidate[..., :3], reference[..., :3]).max() == 0
     verdict = pt.judge(candidate, reference, parity.composite_tolerance("bubble"))
     assert verdict["differing"] == 2 and verdict["max_level"] == 2
-    native, python = _runs()
-    alpha_inputs = [i for i in range(40) if KINDS[i % len(KINDS)] == "alpha"]
-    judged = {v["input"] for v in parity.judged_pass(native, python, {}, 30, "bubble")["judged"]}
-    assert alpha_inputs and set(alpha_inputs) <= judged
 
 
 TOLERANCES = [
@@ -130,79 +120,6 @@ def test_control_a_judge_reading_no_edges_differs():
     assert differs > 0
 
 
-def _run(frames, records):
-    return {"pixels": records, "frames": frames}
-
-
-def _runs(seed=11, count=40):
-    rng = np.random.default_rng(seed)
-    native_frames, python_frames, native_records, python_records = [], [], [], []
-    kinds = KINDS
-    for index in range(count):
-        reference = _reference(rng)
-        candidate = _candidate(rng, reference, kinds[index % len(kinds)])
-        region = [0, 0, reference.shape[1], reference.shape[0]]
-        for frames, records, image in ((native_frames, native_records, candidate),
-                                       (python_frames, python_records, reference)):
-            frames.append((image.shape, zlib.compress(image.tobytes(), 1)))
-            records.append({"region": list(region), "hash": hashlib.sha256(image.tobytes()).hexdigest()})
-        if index == 5:                                        # only the whole-display hash differs
-            native_records[-1]["full"], python_records[-1]["full"] = "a", "b"
-        if index == 9:                                        # a region that differs
-            native_records[-1]["region"] = [1, 0, reference.shape[1], reference.shape[0]]
-    return _run(native_frames, native_records), _run(python_frames, python_records)
-
-
-def test_the_parallel_judge_merges_to_exactly_the_serial_result(tmp_path):
-    # Fast-proof part 2 step 5: frames judged in worker processes, merged in input order, give the one-process result
-    # and the same progress lines.
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    native, python = _runs()
-    rng = np.random.default_rng(5)
-    masks = {index: rng.random((48, 64)) < 0.1 for index in range(0, 40, 4)}
-    results, lines = [], []
-    for workers in (0, 2):
-        progress = tmp_path / f"progress_{workers}.jsonl"
-        judge = parity.LiveJudge(python, masks, 30, "bubble", progress=progress, workers=workers)
-        for index, record in enumerate(native["pixels"]):
-            judge.frame(index, record, native["frames"][index])
-        results.append(judge.result())
-        lines.append(progress.read_text(encoding="utf-8"))
-    assert results[0] == results[1] and lines[0] == lines[1]
-    assert len(lines[0].splitlines()) == 40 and any(not v["pass"] for v in results[0]["judged"])
-
-
-def test_each_frame_is_judged_under_the_bounds_of_the_mode_that_drew_it():
-    # The partner mode's frames after a switch are judged under the partner's own bounds: Bubble's frames inside an
-    # Oscilloscope run, with scatter Bubble admits, pass; judged under the Oscilloscope's bounds (the control: the
-    # 5.5 s smoke's failure at inputs 390-418) they fail.
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    reference = np.full((40, 60, 4), 90, np.uint8)
-    reference[..., 3] = 255
-    scattered = reference.copy()
-    # 60 spread one-level pixels: within Bubble's scatter (68), past the Oscilloscope's placement class (52).
-    for k in range(60):
-        scattered[2 + 3 * (k // 15), 2 + 3 * (k % 15), 0] += 1
-    frames, records = [], []
-    for index, image in enumerate((reference, scattered)):
-        frames.append((image.shape, zlib.compress(image.tobytes(), 1)))
-        records.append({"region": [0, 0, 60, 40], "hash": hashlib.sha256(image.tobytes()).hexdigest()})
-    python = {"pixels": [records[0], dict(records[0])], "frames": [frames[0], frames[0]],
-              "modes": ["bubble", "bubble"]}
-    native = {"pixels": [records[0], dict(records[1])], "frames": frames}
-
-    def judged(drawn_by: str):
-        python["modes"] = [drawn_by, drawn_by]   # beside the records, never in them
-        return parity.judged_pass(native, python, {}, 0, "oscilloscope")["judged"]
-
-    under_bubble = judged("bubble")
-    assert [v["input"] for v in under_bubble] == [1] and under_bubble[0]["pass"]
-    under_oscilloscope = judged("oscilloscope")
-    assert not under_oscilloscope[0]["pass"]
-
-
 def test_overscan_offer_requires_an_explicit_placement_key():
     from tools.visualizer_replay.owner_render_parity import PLACEMENTS, _placed_runs
 
@@ -247,114 +164,6 @@ def test_an_extra_placement_commits_its_extent_and_turn_and_restores_the_control
         "extruded_bubble", "extruded_bubble@overscan"]
     assert [k for k, *_ in _placed_runs("extruded_bubble", [("", {})], (placement,), ())] == [
         f"extruded_bubble@{placement}"]
-
-
-def test_a_windowed_run_judges_its_windows_exactly_and_skips_the_rest():
-    # Coverage windows: inputs outside every window are drawn by nobody and judged by nobody; those inside are judged
-    # exactly as in the full run.
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    native, python = _runs()
-    masks = {}
-    full = parity.judged_pass(native, python, masks, 30, "bubble")
-    window = set(range(10, 25))
-    judge = parity.LiveJudge(python, masks, 30, "bubble")
-    for index, record in enumerate(native["pixels"]):
-        if index in window:
-            judge.frame(index, record, native["frames"][index])
-        else:
-            judge.frame(index, {"region": None, "hash": None, "skipped": True}, ((0,), b""))
-    windowed = judge.result()
-    assert windowed["skipped"] == sorted(set(range(40)) - window)
-    assert windowed["judged"] == [v for v in full["judged"] if v["input"] in window]
-    assert windowed["failed"] == [f for f in full["failed"] if f["input"] in window]
-
-
-@pytest.mark.parametrize("mode", [None, "bubble"])
-def test_the_single_pass_gives_what_the_four_passes_give(mode):
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    native, python = _runs()
-    rng = np.random.default_rng(5)
-    masks = {index: rng.random((48, 64)) < 0.1 for index in range(0, 40, 4)}
-    switch_input = 30
-    single = parity.judged_pass(native, python, masks, switch_input, mode)
-    assert single["paths"] == parity.pair_difference(native, python)
-    assert single["rows"] == parity.frame_differences(native, python)
-    assert single["classes"] == parity.classify_differences(native, python, switch_input)
-    old = []
-    for index, (x, y) in enumerate(zip(native["pixels"], python["pixels"])):
-        if x["hash"] == y["hash"]:
-            continue
-        if x["region"] != y["region"]:
-            old.append({"pass": False, "reasons": [f"input {index}: the regions differ"], "max_level": None,
-                        "input": index})
-            continue
-        verdict = _whole_frame_judge(parity._pixels(native, index), parity._pixels(python, index),
-                                     parity.composite_tolerance(mode), masks.get(index))
-        verdict["input"] = index
-        old.append(verdict)
-    assert single["judged"] == old == parity.rule_a_frames(native, python, masks, mode)
-    # Every failing frame is kept, with its pixels (the first eight were before).
-    assert single["failed"] == parity.failed_frame_records(old, native, python, masks, limit=None)
-    assert len(single["failed"]) == sum(1 for v in old if not v["pass"])
-    # Not vacuous: passes and failures, a region mismatch and classified pixels are all present.
-    assert any(v["pass"] for v in old) and any(not v["pass"] for v in old)
-    assert single["paths"]["regions_equal"] is False and single["paths"]["frames"] > 20
-    assert sum(entry["pixels"] for entry in single["classes"].values()) > 0
-
-
-def _accepted_from(native, judged):
-    # An accepted run's entry as native_parity writes it (judged_verdicts, failed_frames, native hashes).
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    entry = {"native_hashes": [r["hash"] for r in native["pixels"]], "judged_verdicts": judged["judged"],
-             "rule_a": {"failed_frames": judged["failed"]}, "partner": {},
-             "python_reference": {"folder": "ref"}}
-    return parity.accepted_entry(entry)
-
-
-def test_frames_unchanged_from_an_accepted_run_keep_its_verdicts_and_changed_ones_are_judged(monkeypatch):
-    # The split's full-take runs (guide section 7): a native frame hash-identical to the accepted run's keeps that
-    # run's verdict and failing record without a rejudge; the result is a full rejudge's, verdict for verdict.
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    native, python = _runs()
-    full = parity.judged_pass(native, python, {}, 30, "bubble")
-    accepted = _accepted_from(native, full)
-    calls = []
-    real = parity._judge_one
-    monkeypatch.setattr(parity, "_judge_one", lambda *a: (calls.append(a[0]), real(*a))[1])
-    judge = parity.LiveJudge(python, {}, 30, "bubble", accepted=accepted)
-    for index, record in enumerate(native["pixels"]):
-        judge.frame(index, record, native["frames"][index])
-    carried = judge.result()
-    judged_inputs = [v["input"] for v in full["judged"]]
-    assert calls == [i for i in range(40) if native["pixels"][i] != python["pixels"][i]
-                     and i not in judged_inputs]               # only what the accepted run never judged
-    assert carried["carried"] == judged_inputs and len(judged_inputs) > 20
-    assert carried["judged"] == full["judged"] and carried["failed"] == full["failed"]
-    # Control: one native frame changed (a pixel one level off): that frame alone is judged again.
-    changed = dict(native, pixels=list(native["pixels"]), frames=list(native["frames"]))
-    index = judged_inputs[3]
-    shape, data = changed["frames"][index]
-    pixels = np.frombuffer(zlib.decompress(data), np.uint8).reshape(shape).copy()
-    pixels[0, 0, 0] ^= 1
-    changed["frames"][index] = (shape, zlib.compress(pixels.tobytes(), 1))
-    changed["pixels"][index] = dict(changed["pixels"][index], hash=hashlib.sha256(pixels.tobytes()).hexdigest())
-    calls.clear()
-    judge = parity.LiveJudge(python, {}, 30, "bubble", accepted=accepted)
-    for i, record in enumerate(changed["pixels"]):
-        judge.frame(i, record, changed["frames"][i])
-    again = judge.result()
-    assert index in calls and index not in again["carried"] and len(again["carried"]) == len(judged_inputs) - 1
-
-
-def test_an_accepted_report_without_judged_verdicts_is_refused():
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    with pytest.raises(ValueError, match="judged_verdicts"):
-        parity.accepted_entry({"native_hashes": [], "rule_a": {"failed_frames": []}})
 
 
 def test_a_deadline_that_cancels_a_fade_out_is_recorded_and_an_extension_is_not():

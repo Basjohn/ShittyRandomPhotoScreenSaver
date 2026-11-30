@@ -1,4 +1,4 @@
-"""Qt Quick Bubble renderer consuming one immutable authored snapshot."""
+"""Bubble's layout, payload, settings and per-frame values, as the native route draws them (``bubble.frag``)."""
 
 from __future__ import annotations
 
@@ -7,17 +7,12 @@ import math
 from typing import Sequence
 
 import numpy as np
-from OpenGL import GL as gl
 
-from core.performance.frame_trace import FrameTraceEvent
 from core.gradient_geometry import project_linear_gradient
 from core.settings.bubble_gradient_semantics import (
     project_bubble_gradient,
     get_bubble_specular_shader_vector,
 )
-from rendering.gl_programs.portable import block_declaration, block_layout_from_glsl, pack_block
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.uniforms import PassBlocks
 from widgets.spotify_visualizer.bubble_viewport_profile import (
     BUBBLE_RENDER_CAPACITY,
     bubble_stroke_extra_half_px,
@@ -26,16 +21,16 @@ from widgets.spotify_visualizer.render_state import (
     BubbleFrame,
     VisualizerRenderSnapshot,
 )
-from widgets.spotify_visualizer.shaders import load_fragment_shader
 from widgets.spotify_visualizer.bubble_ambient import RECORD_STRIDE as BUBBLE_AMBIENT_RECORD_STRIDE
 from widgets.spotify_visualizer.bubble_ambient_geometry import ambient_sprite_scale, ambient_target_size
 
-from rendering.quick import gl_query
-from ..implementation_values import parameter, rgba, safe_hue
-from ..render_contract import (
-    QuickVisualizerRenderFrame,
-    quick_visualizer_vertex_source,
-)
+from ..implementation_values import parameter, rgba, safe_hue, shader_block
+
+
+#: The blocks' layouts from their shaders' own declarations (``shader_block``).
+BUBBLE_BLOCK = shader_block("bubble.frag", "BubbleDraw")
+BUBBLE_AMBIENT_POINT_BLOCK = shader_block("bubble_ambient_points.frag", "BubbleAmbientPoints")
+BUBBLE_AMBIENT_MASK_BLOCK = shader_block("bubble_ambient_mask.vert", "BubbleAmbientMask")
 
 
 _MAX_BUBBLES = BUBBLE_RENDER_CAPACITY
@@ -43,45 +38,6 @@ _BUBBLE_POS_SIZE = _MAX_BUBBLES * 4
 _BUBBLE_EXTRA_SIZE = _MAX_BUBBLES * 4
 _BUBBLE_TRAIL_SIZE = _MAX_BUBBLES * 3 * 3
 
-
-def _bubble_program_parts():
-    """(the quad's vertex stage, the block layout) from ``bubble.frag``'s own ``BubbleDraw`` declaration (N1.6):
-    one declaration for both stages and for the packing. (None, None) when the shader file is unavailable."""
-    fragment = load_fragment_shader("bubble")
-    if fragment is None:
-        return None, None
-    declaration = block_declaration(fragment, "BubbleDraw")
-    return quick_visualizer_vertex_source(declaration), block_layout_from_glsl(declaration)
-
-
-BUBBLE_VERTEX_SOURCE, BUBBLE_BLOCK = _bubble_program_parts()
-
-
-def _copy_uniform_float_buffer(
-    buffer: np.ndarray,
-    source: Sequence[object],
-    *,
-    active_size: int,
-) -> np.ndarray:
-    """Copy immutable Bubble payload values into one persistent float32 buffer.
-
-    PyOpenGL recursively converts Python tuple/list inputs in ``arrays.lists`` on
-    every uniform upload.  The old Bubble compositor already avoids that hot-path
-    converter with persistent NumPy transport buffers; Quick keeps immutable tuple
-    snapshots as its ownership contract and performs the same transport-only copy
-    here on the render thread.
-    """
-    active = max(0, min(int(active_size), int(buffer.size)))
-    if len(source) < active:
-        raise ValueError("Bubble uniform payload is shorter than its active size")
-    if active:
-        # Quick payload tuples are already exact-length for the active Bubble count,
-        # so avoid slicing/allocating another tuple in the normal render path.
-        if len(source) == active:
-            buffer[:active] = source
-        else:
-            buffer[:active] = source[:active]
-    return buffer
 
 
 
@@ -272,8 +228,8 @@ def bubble_ambient_settings_values(logical, layout: QuickBubbleLayout, dpr: floa
 
 
 def bubble_settings_values(logical, layout: QuickBubbleLayout, dpr: float) -> dict[str, object]:
-    """Every BubbleDraw member that comes from Settings or the card, by name, as the Python renderer writes it
-    (``QuickBubbleRenderer.render`` calls this): its layout and style and the ambient target's content size.
+    """Every BubbleDraw member that comes from Settings or the card, by name, as the native route's values
+    write it: its layout and style and the ambient target's content size.
     ``layout``: ``bubble_presentation_layout`` of the drawn card; ``dpr``: the drawn card's. The core members
     (``MODE_CORE_MEMBERS``) are not here; the ambient pass's are ``bubble_ambient_settings_values``."""
     mode_state = _bubble_frame(logical)
@@ -361,245 +317,6 @@ def bubble_frame_values(logical) -> dict[str, object]:
     return values
 
 
-class QuickBubbleRenderer:
-    mode_id = "bubble"
-
-    def __init__(self) -> None:
-        self._program = 0
-        self._ambient_renderer = None  # lazily allocated, never if both layers are disabled
-        # The block's values as the program's uniforms held them: zero at link, kept between frames (N1.6).
-        self._values: dict[str, object] = {}
-        self._blocks = PassBlocks("Quick Bubble", block_bytes=BUBBLE_BLOCK.size if BUBBLE_BLOCK else 256)
-        self._last_content_rotation_quarters: int | None = None
-        # Persistent render-thread transport. Immutable authored snapshots remain
-        # tuples; only the OpenGL upload representation is mutable/reused.
-        self._position_uniform_buffer = np.zeros(_BUBBLE_POS_SIZE, dtype=np.float32)
-        self._extra_uniform_buffer = np.zeros(_BUBBLE_EXTRA_SIZE, dtype=np.float32)
-        self._trail_uniform_buffer = np.zeros(_BUBBLE_TRAIL_SIZE, dtype=np.float32)
-        # The trail samples in the block's std140 form (a vec3 element takes 16 bytes): the samples a frame uploads
-        # are copied in, the rest keep what they held, as the uniform array's elements did.
-        self._trail_block = np.zeros((_BUBBLE_TRAIL_SIZE // 3, 4), dtype=np.float32)
-        self._trail_samples_held = False      # the block's trail samples are a frame's (cleared on a frame without)
-        self._layout_cache_key: tuple[object, ...] | None = None
-        self._layout_cache: QuickBubbleLayout | None = None
-
-    @property
-    def has_resources(self) -> bool:
-        return bool(self._program) or self._blocks.has_resources
-
-    def render(self, frame: QuickVisualizerRenderFrame) -> None:
-        trace = frame.trace_context
-        snapshot = frame.snapshot
-        mode_state = snapshot.logical.mode_state
-        if not isinstance(mode_state, BubbleFrame):
-            raise TypeError("Bubble renderer received another mode frame")
-        presentation = snapshot.presentation
-        local_content_rect = frame.logical_content_rect
-        layout_key = (
-            local_content_rect,
-            presentation.uniform_visual_scale,
-            presentation.logical_viewport_extent,
-            presentation.baseline_viewport_size,
-            mode_state.world_scale,
-        )
-        if self._layout_cache_key != layout_key or self._layout_cache is None:
-            self._layout_cache = bubble_presentation_layout(presentation, local_content_rect, mode_state.world_scale)
-            self._layout_cache_key = layout_key
-        layout = self._layout_cache
-        payload = resolve_quick_bubble_payload(snapshot)
-        if trace is not None:
-            trace.mark(FrameTraceEvent.BUBBLE_LAYOUT_PAYLOAD_READY)
-        if not self._program:
-            self._initialize()
-        if trace is not None:
-            trace.mark(FrameTraceEvent.BUBBLE_PROGRAM_READY)
-
-        # The program's values persist between frames as its uniforms did; the whole block is bound for the draw
-        # (N1.6). Settings and per-frame scalars come from the functions the native route and record share (N5.1).
-        values = self._values
-        settings = bubble_settings_values(snapshot.logical, layout, presentation.dpr)
-        # Draw a small, content-local ambient texture BEFORE the Bubble draw.
-        # The canonical Bubble shader then inserts it between the background
-        # gradient and all existing wake, ghost and 110-body contributions.
-        # No texture, framebuffer or extra GL calls on the opt-out path.
-        ambient_texture = ambient_light = 0
-        if payload.ambient_points:
-            if self._ambient_renderer is None:
-                # Loaded on this edge only: the opt-out path never imports the ambient GL module.
-                from .bubble_ambient_gl import QuickBubbleAmbientPoints
-                self._ambient_renderer = QuickBubbleAmbientPoints()
-            ambient = bubble_ambient_settings_values(snapshot.logical, layout, presentation.dpr)
-            ambient_texture, ambient_light = self._ambient_renderer.render_texture(
-                layout.content_rect, presentation.dpr, payload.ambient_points,
-                sprite_scale=ambient["uSpriteScale"],
-                glow_spread=ambient["uGlowSpread"],
-                micro_color=ambient["uMicroColor"],
-                particle_color=ambient["uParticleColor"],
-                occluders=payload.ambient_occluders,
-                response_radius_scale=layout.response_radius_scale,
-            )
-        elif self._ambient_renderer is not None:
-            # Returning to an ordinary preset releases the opt-in GPU target
-            # exactly once; the original Bubble path then remains allocation-free.
-            self._ambient_renderer.release_resources()
-            self._ambient_renderer = None
-        gl.glUseProgram(self._program)
-        # The ambient samplers are bound at units 0 and 1 by the shader (layout bindings).
-        values.update(settings)
-        values.update(bubble_frame_scalars(mode_state, payload))
-        values["uMatrix"] = frame.matrix_values
-        values["uItemSize"] = tuple(frame.logical_size)
-        content_rotation_quarters = frame.content_rotation_quarters
-        if content_rotation_quarters != self._last_content_rotation_quarters:
-            values["uContentRotationQuarters"] = content_rotation_quarters
-            self._last_content_rotation_quarters = content_rotation_quarters
-        values["u_resolution"] = tuple(frame.oriented_logical_size)
-        values["u_dpr"] = presentation.dpr
-        values["u_viewport_origin_px"] = (0.0, 0.0)
-        values["u_quick_item_coords"] = 1
-        # fragPixel's target (the window's framebuffer here; its row flip is 0 in this renderer, N1.4).
-        values["u_target_px"] = (float(frame.viewport[2]), float(frame.viewport[3]))
-        values["u_border_width"] = presentation.border_width
-        values["u_fade"] = presentation.content_fade
-        if trace is not None:
-            trace.mark(FrameTraceEvent.BUBBLE_COMMON_UNIFORMS_READY)
-        if payload.bubble_count:
-            position_buffer = _copy_uniform_float_buffer(
-                self._position_uniform_buffer,
-                payload.positions,
-                active_size=payload.bubble_count * 4,
-            )
-            extra_buffer = _copy_uniform_float_buffer(
-                self._extra_uniform_buffer,
-                payload.extras,
-                active_size=payload.bubble_count * 4,
-            )
-            # vec4 arrays: the float32 buffers are already in std140 form. Elements past the count keep what an
-            # earlier frame gave them, as the uniform arrays' did (the shader reads only the first count).
-            values["u_bubbles_pos"] = position_buffer.tobytes()
-            values["u_bubbles_extra"] = extra_buffer.tobytes()
-
-        if payload.trails and payload.bubble_count:
-            trail_buffer = _copy_uniform_float_buffer(
-                self._trail_uniform_buffer,
-                payload.trails,
-                active_size=payload.bubble_count * 9,
-            )
-            samples = payload.bubble_count * 3
-            self._trail_block[:samples, :3] = trail_buffer[:samples * 3].reshape(samples, 3)
-            values["u_bubbles_trail"] = self._trail_block.tobytes()
-            self._trail_samples_held = True
-        elif self._trail_samples_held:
-            # No trail samples this frame: the ghost pass reads the oldest sample whatever the wake does, so an
-            # earlier frame's samples would draw a ghost frozen where that frame left it (R-225). Cleared once at
-            # this edge; nothing is written again while the trails stay inactive.
-            self._trail_block.fill(0.0)
-            values["u_bubbles_trail"] = self._trail_block.tobytes()
-            self._trail_samples_held = False
-        if trace is not None:
-            trace.mark(FrameTraceEvent.BUBBLE_REACTIVE_UNIFORMS_READY)
-
-        if trace is not None:
-            trace.mark(FrameTraceEvent.BUBBLE_STYLE_UNIFORMS_READY)
-        with self._blocks.bound(pack_block(BUBBLE_BLOCK, values)):
-            gl.glBindVertexArray(frame.quad_vao)
-            if trace is not None:
-                trace.mark(FrameTraceEvent.BUBBLE_VAO_READY)
-            if ambient_texture:
-                prior_active = gl_query.get_int(gl.GL_ACTIVE_TEXTURE)
-                gl.glActiveTexture(gl.GL_TEXTURE0)
-                prior_bound = gl_query.get_int(gl.GL_TEXTURE_BINDING_2D)
-                prior_light = 0
-                try:
-                    gl.glBindTexture(gl.GL_TEXTURE_2D, ambient_texture)
-                    if ambient_light:
-                        # Glowing particles' linear light on unit 1, for this draw only.
-                        gl.glActiveTexture(gl.GL_TEXTURE1)
-                        prior_light = gl_query.get_int(gl.GL_TEXTURE_BINDING_2D)
-                        gl.glBindTexture(gl.GL_TEXTURE_2D, ambient_light)
-                    gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
-                finally:
-                    if ambient_light:
-                        gl.glActiveTexture(gl.GL_TEXTURE1)
-                        gl.glBindTexture(gl.GL_TEXTURE_2D, prior_light)
-                        gl.glActiveTexture(gl.GL_TEXTURE0)
-                    gl.glBindTexture(gl.GL_TEXTURE_2D, prior_bound)
-                    gl.glActiveTexture(prior_active)
-            else:
-                gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
-        if trace is not None:
-            trace.mark(FrameTraceEvent.BUBBLE_DRAW_READY)
-
-    def release_resources(self) -> None:
-        if self._ambient_renderer is not None:
-            self._ambient_renderer.release_resources()
-            self._ambient_renderer = None
-        if not self._program and not self._blocks.has_resources:
-            return
-        if self._program:
-            delete_program(self._program)
-        self._program = 0
-        self._blocks.release()
-        self._last_content_rotation_quarters = None
-        self._values = {}    # a new program's values start at zero, as its uniforms did
-
-    def _initialize(self) -> None:
-        fragment_source = load_fragment_shader("bubble")
-        if fragment_source is None or BUBBLE_VERTEX_SOURCE is None:
-            raise RuntimeError("canonical Bubble shader is unavailable")
-        written = (
-            "uMatrix",
-            "uItemSize",
-            "uContentRotationQuarters",
-            "u_resolution",
-            "u_dpr",
-            "u_viewport_origin_px",
-            "u_quick_item_coords",
-            "u_target_px",
-            "u_content_rect",
-            "u_visual_scale",
-            "u_response_radius_scale",
-            "u_specular_reference_aspect",
-            "u_border_width",
-            "u_fade",
-            "u_bubble_count",
-            "u_big_class_bits",
-            "u_big_class_bits_hi",
-            "u_bubbles_pos",
-            "u_bubbles_extra",
-            "u_bubbles_trail",
-            "u_trail_strength",
-            "u_tail_opacity",
-            "u_trail_radial_scale",
-            "u_viewport_stroke_extra_half_px",
-            "u_specular_dir",
-            "u_gradient",
-            "u_outline_color",
-            "u_specular_color",
-            "u_gradient_light",
-            "u_gradient_dark",
-            "u_pop_color",
-            "u_rainbow_hue_offset",
-            "u_ghost_alpha",
-            "u_ghost_decay",
-            "u_ambient_enabled",
-            "u_ambient_light_enabled",
-            "u_ambient_px",
-        )
-        held = {name for name, _kind in BUBBLE_BLOCK.fields}
-        missing = [name for name in written if name not in held]
-        if missing:
-            raise RuntimeError("Quick Bubble's block is incomplete: " + ", ".join(missing))
-        self._program = compile_program(BUBBLE_VERTEX_SOURCE, fragment_source, label="Quick Bubble")
-        self._values = {}
-        # The block's ring, allocated with the program (the first frame compiles it anyway).
-        self._blocks.warm()
-
-
-def create_visualizer_renderer() -> QuickBubbleRenderer:
-    return QuickBubbleRenderer()
-
-
 __all__ = [
     "BUBBLE_FRAME_MEMBERS",
     "BUBBLE_UNWRITTEN_MEMBERS",
@@ -610,8 +327,6 @@ __all__ = [
     "bubble_settings_values",
     "QuickBubbleLayout",
     "QuickBubblePayload",
-    "QuickBubbleRenderer",
     "compute_quick_bubble_layout",
-    "create_visualizer_renderer",
     "resolve_quick_bubble_payload",
 ]

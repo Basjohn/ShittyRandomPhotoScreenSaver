@@ -63,6 +63,5 @@ class TestVisualizerModeEnum:
 # monolith (mode get/set, bar_segments/display_bars/target_bars). The retained
 # Quick visualizer owns mode selection through `VisualizerRuntimeController` /
 # `quick_display_visualizer_owner`; that behavior is covered by
-# `tests/test_qtquick_visualizer_all_modes.py`,
 # `tests/test_visualizer_runtime_controller.py` and the per-mode
 # `tests/test_qtquick_visualizer_*` suite.

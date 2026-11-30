@@ -2,14 +2,12 @@
 from __future__ import annotations
 
 import dataclasses
-from types import SimpleNamespace
 
-import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
 
 from rendering.quick.visualizer.edit_content_envelope import resolve_edit_content_envelope
-from tests.test_qtquick_extruded_spectrum import _snapshot, target
+from tests.test_qtquick_extruded_spectrum import _snapshot
 from tests.test_visualizer_edit_native_input import edit_scene, _mouse
 from tests.test_qtquick_edit_pointer_delivery import _one
 
@@ -25,41 +23,6 @@ def _reveal_parent_chrome(edit, glyph):
     loop.exec()
     assert glyph.isEnabled() and glyph.opacity() > .05
     return point
-
-
-@pytest.mark.qt
-@pytest.mark.parametrize("turn,tilt,reflection,ghost,shadow", [
-    (0.0, 0.0, 0.0, False, False), (0.08, 0.16, 0.45, False, False),
-    (0.35, 0.8, 0.7, True, True), (-0.4, 0.6, 0.0, True, False),
-])
-def test_actual_production_pixels_fit_accepted_footprint(target, turn, tilt, reflection, ghost, shadow):
-    from tests.test_qtquick_extruded_spectrum import _with_shadow_style
-
-    capture, host = target
-    snapshot = _with_shadow_style(_snapshot(
-        extruded_spectrum_turn=turn, extruded_spectrum_tilt=tilt,
-        extruded_spectrum_reflection=reflection, spectrum_ghosting_enabled=ghost,
-        spectrum_ghost_alpha=0.4, extruded_spectrum_shadow_enabled=shadow,
-        extruded_spectrum_face_mirror=0.0, extruded_spectrum_allow_overflow=True,
-    ), offset=(2.0, 1.0))
-    count = snapshot.logical.common.bar_count
-    bars = tuple(0.12 + 0.15 * np.sin(index / max(1, count - 1) * np.pi) for index in range(count))
-    common = dataclasses.replace(snapshot.logical.common, bars=bars)
-    state = dataclasses.replace(snapshot.logical.mode_state, peaks=tuple(value + 0.13 for value in bars))
-    snapshot = dataclasses.replace(snapshot, logical=dataclasses.replace(snapshot.logical, common=common, mode_state=state))
-    parameters = dict(state.parameters)
-    envelope = resolve_edit_content_envelope("extruded_spectrum", snapshot.presentation, parameters, logical=snapshot.logical)
-    pixels = capture.render(host, snapshot)
-    # Transparent target reveals precisely where the real shader drew. At most
-    # two pixels of MSAA coverage may extend beyond projected corner bounds.
-    ys, xs = np.nonzero(pixels[..., 3] > 8)
-    assert len(xs) > 100
-    assert xs.min() >= envelope["left"] - 2
-    assert xs.max() <= envelope["right"] + 2
-    assert ys.min() >= envelope["top"] - 2
-    assert ys.max() <= envelope["bottom"] + 2
-    if turn == tilt == reflection == 0.0:
-        assert envelope["right"] - envelope["left"] > 5 * (envelope["bottom"] - envelope["top"])
 
 
 @pytest.mark.qt
@@ -148,7 +111,7 @@ def test_stage_alt_drag_freezes_overflow_hit_rect_while_fixed_orbit_glyph_stays_
 
 
 @pytest.mark.qt
-def test_retained_input_accessor_is_fenced_and_does_not_copy_or_create_node(qt_app):
+def test_retained_input_accessor_is_fenced_and_does_not_copy(qt_app):
     from rendering.quick.visualizer.item import VisualizerRenderItem
     from widgets.spotify_visualizer.render_bridge import VisualizerRenderIdentity
 
@@ -156,21 +119,38 @@ def test_retained_input_accessor_is_fenced_and_does_not_copy_or_create_node(qt_a
     frame = snapshot.logical
     identity = VisualizerRenderIdentity(frame.runtime_generation, frame.engine_generation,
                                        frame.activation_id, frame.mode_id)
+
+    class _Route:                                  # the native route's retained input, the item's only source
+        retained = None
+
+        def set_update_request(self, _request):
+            pass
+
+        def sync(self, **_kwargs):
+            return False
+
+        def retained_snapshot(self, asked):
+            return self.retained if asked == identity else None
+
     item = VisualizerRenderItem()
     item._identity = identity
     item.set_presentation(snapshot.presentation)
-    assert item.retained_snapshot(identity) is None
-    assert item._retirement._node is None
-    # A focused immutable input seam, no GL host/renderer is constructed.
-    item._retirement._node = SimpleNamespace(snapshot=snapshot)
-    assert item.retained_snapshot(identity) is snapshot
+    assert item.retained_snapshot(identity) is None            # no route (a degraded display): nothing
+    route = _Route()
+    item._native_route = route
+    assert item.retained_snapshot(identity) is None            # nothing retained yet
+    route.retained = snapshot
+    assert item.retained_snapshot(identity) is snapshot        # the route's own object, never a copy
     stale = dataclasses.replace(identity, activation_id=identity.activation_id + 1)
     assert item.retained_snapshot(stale) is None
     item._identity = stale
     assert item.retained_snapshot(stale) is None
+    item._identity = identity
+    item._presentation = None
+    assert item.retained_snapshot(identity) is None            # a hidden card exposes nothing
+    item.set_presentation(snapshot.presentation)
     item.clear_render_source()
     assert item.retained_snapshot(identity) is None
-    item._retirement._node = None
 
 
 def test_fully_transparent_body_has_no_footprint_but_independent_passes_are_real():

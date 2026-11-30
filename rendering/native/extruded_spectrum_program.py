@@ -163,22 +163,19 @@ def program(variant: tuple) -> dict:
 
 # ------------------------------------------------------------------------------------------- the overflow
 
-#: The renderer's fit memo (``QuickExtrudedSpectrumRenderer._fit_key``/``_fit``), the route's own: recomputed only when
-#: the view or the card's shape changes, as the renderer's is.
+#: The route's fit memo (``extruded_fit_memo``): recomputed only when the view or the card's shape changes.
 _REACH_FIT = None
 
 
 def overflow_frame(frame: Any) -> Any:
-    """Allow Overflow (the route's ``GENERIC_MODE_OVERFLOW``): the Python renderer's scene target frame for the render
-    node's ``frame`` (``QuickExtrudedSpectrumRenderer._target_frame`` of the oriented frame: everything the bars can
-    draw for the view, up to the window, in ``REACH_STEP`` steps), or None where the bars are kept to the card: the
-    setting off (the render node's reading, ``requests_unclipped_renderer_overflow``), or a card that is not 3D and
-    frameless (the descriptor's)."""
-    from types import SimpleNamespace
-
+    """Allow Overflow (the route's ``GENERIC_MODE_OVERFLOW``): the scene target frame for the route's ``frame``
+    (``extruded_target_frame`` of the oriented frame: everything the bars can draw for the view, up to the window, in
+    ``REACH_STEP`` steps), or None where the bars are kept to the card: the setting off
+    (``requests_unclipped_renderer_overflow``), or a card that is not 3D and frameless (the descriptor's)."""
     from core.settings.visualizer_mode_registry import VisualizerShellPolicy, get_visualizer_mode_descriptor
     from rendering.quick.scene3d.frame import orient_visualizer_scene_frame
-    from rendering.quick.visualizer.implementations.extruded_spectrum import QuickExtrudedSpectrumRenderer
+    from rendering.quick.visualizer.implementations.extruded_spectrum import (
+        extruded_fit_memo, extruded_scene, extruded_target_frame)
     from widgets.spotify_visualizer.mode_capabilities import requests_unclipped_renderer_overflow
 
     global _REACH_FIT
@@ -187,10 +184,9 @@ def overflow_frame(frame: Any) -> Any:
             or descriptor.geometry_kind != "freeform_3d" or not requests_unclipped_renderer_overflow(frame.snapshot)):
         return None
     if _REACH_FIT is None:
-        _REACH_FIT = SimpleNamespace(_fit_key=None, _fit=(1.0, 0.0))
+        _REACH_FIT = extruded_fit_memo()
     oriented = orient_visualizer_scene_frame(frame)
-    renderer = QuickExtrudedSpectrumRenderer
-    return renderer._target_frame(_REACH_FIT, oriented, renderer._scene(_REACH_FIT, oriented))
+    return extruded_target_frame(oriented, extruded_scene(oriented, _REACH_FIT))
 
 
 # ------------------------------------------------------------------------------------------- the resources

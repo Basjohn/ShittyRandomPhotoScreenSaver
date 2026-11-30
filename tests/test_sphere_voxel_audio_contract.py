@@ -175,8 +175,10 @@ def test_audio_does_not_modulate_voxel_palette_during_reactivity_tuning() -> Non
     assert "vDrive" not in fragment
     assert "uSectionDrives" not in fragment
     assert "rainbowHue = fract(uRainbowPhase + uRainbowExtent * vRainbowCoordinate)" in fragment
-    assert 'values["uVoxelSizeVariation"] = float(parameters["sphere_voxel_size_variation"])' in source
-    assert "uBlockRelief" not in source
+    # The frame's values are the native route's (``rendering/native/sphere_values.py``; the Python renderer is gone).
+    values = (ROOT / "rendering/native/sphere_values.py").read_text(encoding="utf-8")
+    assert '"uVoxelSizeVariation": float(parameters["sphere_voxel_size_variation"])' in values
+    assert "uBlockRelief" not in source and "uBlockRelief" not in values
     assert "uMaterialFx" not in fragment
 
 
@@ -775,7 +777,8 @@ def test_voxel_light_is_screen_anchored_and_cube_definition_is_independent() -> 
     # Optional presentation-only additions preserve the accepted path at their
     # baseline values and consume only existing transformed geometry.
     assert "uVoxelSizeVariation" in source
-    assert "sphere_voxel_size_variation" in source
+    values = (ROOT / "rendering/native/sphere_values.py").read_text(encoding="utf-8")   # the native route's values
+    assert "sphere_voxel_size_variation" in values
     assert "uEdgeWeight" in fragment
     assert "edgeStart = 0.72 + (1.0 - edgeWeight) * 0.30" in fragment
     assert "edgeEnd = 0.90 + (1.0 - edgeWeight) * 0.14" in fragment
@@ -784,8 +787,8 @@ def test_voxel_light_is_screen_anchored_and_cube_definition_is_independent() -> 
     assert "rearAmount = 1.0 - smoothstep(0.05, 0.95, vDepthCoordinate)" in fragment
     assert "uTracerColor" in fragment
     assert "color = mix(color, uTracerColor.rgb, tracerMix)" in fragment
-    assert "sphere_taste_the_rainbow_enabled" in source
-    assert "sphere_rainbow_enabled" not in source
+    assert "sphere_taste_the_rainbow_enabled" in values
+    assert "sphere_rainbow_enabled" not in source and "sphere_rainbow_enabled" not in values
 
 
 def test_sphere_optional_presentation_features_are_mode_owned_in_canonical_schema() -> None:
@@ -845,12 +848,14 @@ def test_sphere_optional_presentation_features_are_mode_owned_in_canonical_schem
 
 
 def test_overflow_clip_bypass_is_descriptor_gated_and_accepted_modes_stay_clipped() -> None:
-    source = (ROOT / "rendering/quick/visualizer/node.py").read_text(encoding="utf-8")
+    # The bypass is the native programs' (the Python render node's clip host went with the Python renderer): each
+    # frameless 3D program leaves the card's clip only when the descriptor's setting asks for it.
     capability = (ROOT / "widgets/spotify_visualizer/mode_capabilities.py").read_text(encoding="utf-8")
-    assert "requests_unclipped_renderer_overflow(snapshot)" in source
-    assert "self._clip_host.begin" in source
+    for program in ("rendering/native/sphere_program.py", "rendering/native/extruded_spectrum_program.py"):
+        source = (ROOT / program).read_text(encoding="utf-8")
+        assert "requests_unclipped_renderer_overflow(frame.snapshot)" in source, program
+        assert 'descriptor.geometry_kind != "freeform_3d"' in source, program
     assert "renderer_overflow_setting" in capability
-    assert "BoundedRectRendering" in source
 
 
 def test_scene_shadow_cel_and_arrival_fade_are_sphere_renderer_only() -> None:
@@ -888,31 +893,23 @@ def test_scene_shadow_cel_and_arrival_fade_are_sphere_renderer_only() -> None:
         shadow_extensions=(0.0, 0.0, 0.0, 0.0),
     )
     assert frameless.shell_style["shadow_enabled"] is False
-    assert "sphere_shadow_enabled" in source
+    # The shadow's layers are the native route's values (``rendering/native/sphere_values.py``; the Python renderer's
+    # ``_draw_scene_shadow`` went with it): the same mesh's shader, offset, scale and layer alpha.
+    values = (ROOT / "rendering/native/sphere_values.py").read_text(encoding="utf-8")
+    assert "sphere_shadow_enabled" in source and 'parameters["sphere_shadow_enabled"]' in values
     assert "_SHADOW_FRAGMENT_SOURCE" in source
     assert "sphere_allow_overflow" in source
-    assert "sphere_fade_incoming_blocks" in source
-    assert "sphere_cel_shading" in source
+    assert "sphere_fade_incoming_blocks" in values
+    assert "sphere_cel_shading" in values
     assert "uCelShading" in source and "uFadeIncoming" in source
-    assert "self._draw_scene_shadow(" in source
-    shadow_method = source.split('    def _draw_scene_shadow(', 1)[1].split('    def _initialize', 1)[0]
-    assert 'frame.quad_vao' not in shadow_method
-    assert 'gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)' not in shadow_method
-    assert 'gl.glDrawArraysInstanced' in shadow_method
-    assert 'gl.glBindVertexArray(self._vao)' in shadow_method
-    assert 'parameters["sphere_shadow_enabled"]' in shadow_method
     assert '_SHADOW_VERTEX_SOURCE = _VERTEX_SOURCE' in source
-    assert 'with self._frame_block.bound(layer_values)' in shadow_method
-    assert '"uProjectionOffset": shadow_offset' in shadow_method
-    assert '"uProjectionScale": shadow_size' in shadow_method
-    assert 'cohort.outtake for cohort in state.particle_cohorts' in shadow_method
-    assert 'parameters["sphere_shadow_opacity"]' in shadow_method
-    assert 'parameters["sphere_shadow_softness"]' in shadow_method
-    assert 'parameters["sphere_shadow_distance"]' in shadow_method
-    assert 'parameters["sphere_shadow_size"]' in shadow_method
-    assert "-light_x * radius * (0.34 + float(state.size_pulse) * 0.55) * distance" in source
-    assert "-light_y * radius * (0.34 + float(state.size_pulse) * 0.55) * distance" in source
-    assert "uLayerAlpha" in source
+    assert 'cohort.outtake for cohort in state.particle_cohorts' in values
+    for key in ("sphere_shadow_opacity", "sphere_shadow_softness", "sphere_shadow_distance", "sphere_shadow_size"):
+        assert f'parameters["{key}"]' in values, key
+    assert "-light_x * radius * (0.34 + float(state.size_pulse) * 0.55) * distance" in values
+    assert "-light_y * radius * (0.34 + float(state.size_pulse) * 0.55) * distance" in values
+    assert '"uProjectionScale": shadow_size' in values
+    assert "uLayerAlpha" in source and "uLayerAlpha" in values
 
 
 def test_toon_finish_colors_remain_sphere_owned_and_rejected_rainbow_ghosting_is_retired() -> None:
@@ -1420,8 +1417,8 @@ def test_sphere_owned_controls_do_not_enter_accepted_mode_implementations() -> N
     for descriptor in iter_visualizer_mode_descriptors():
         if descriptor.mode_id == "sphere":
             continue
-        implementation = ROOT / Path(*descriptor.renderer_module.split("."))
-        implementation = implementation.with_suffix(".py")
+        # The mode's terms and shader sources (the descriptor's renderer module went with the Python renderer).
+        implementation = ROOT / "rendering/quick/visualizer/implementations" / f"{descriptor.mode_id}.py"
         source = implementation.read_text(encoding="utf-8")
         assert all(key not in source for key in keys), descriptor.mode_id
 
@@ -1430,7 +1427,8 @@ def test_sphere_owned_controls_do_not_enter_accepted_mode_implementations() -> N
         source = runtime.read_text(encoding="utf-8")
         assert all(key not in source for key in keys), descriptor.mode_id
 
-    shared_node = (ROOT / "rendering/quick/visualizer/node.py").read_text(encoding="utf-8")
+    # The shared draw path: the native route (the Python render node went with the Python renderer).
+    shared_node = (ROOT / "rendering/quick/visualizer/native_route.py").read_text(encoding="utf-8")
     shared_capture = (ROOT / "widgets/spotify_visualizer/logical_frame_capture.py").read_text(encoding="utf-8")
     assert all(key not in shared_node for key in keys)
     assert all(key not in shared_capture for key in keys)

@@ -47,4 +47,17 @@ def safe_hue(value: float) -> float:
     return (raw + 0.002) % 1.0 if raw < 0.001 else raw
 
 
-__all__ = ["parameter", "rgba", "safe_hue"]
+def shader_block(file_name: str, block: str):
+    """``block``'s std140 layout, read from its own declaration in the shader file ``file_name``
+    (``widgets/spotify_visualizer/shaders``, composed as the loader composes it). The native core packs by reflection;
+    the stored-digest tools and the core's checks name the members by this layout."""
+    from pathlib import Path
+
+    from rendering.gl_programs.portable import block_declaration, block_layout_from_glsl
+    from widgets.spotify_visualizer import shaders
+
+    source = shaders.compose_shader_source(Path(shaders.__file__).resolve().parent / file_name)
+    return block_layout_from_glsl(block_declaration(source, block))
+
+
+__all__ = ["parameter", "rgba", "safe_hue", "shader_block"]

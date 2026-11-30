@@ -103,7 +103,7 @@ def _two_planned_runs(monkeypatch, tmp_path, run_context):
                                                               ("extruded_bubble@overscan", "", {}, "overscan")])
     seen = []
 
-    def native_parity(*_args, **_kwargs):
+    def native_only(*_args, **_kwargs):
         arena = schema_module.stream_arena(0)
         try:
             keys = [arena_module.key_of_words(schema_module.DRIFT.project(SimpleNamespace(
@@ -112,11 +112,9 @@ def _two_planned_runs(monkeypatch, tmp_path, run_context):
         except schema_module.NativeSchemaError as exc:
             keys = str(exc)
         seen.append((arena, keys))
-        return {"frames_drawn": [3, 3], "native_published": 3, "differing_inputs": 0, "differing_pixels_total": 0,
-                "max_level": 0, "outer_origin": (0, 0), "outer_origin_device_fraction": (0, 0), "identical": True,
-                "pass": True, "carried_from_accepted": [], "rule_a": {"edge_pixels_worst_frame": 0, "bound": {}}}
+        return {"native_hashes": ["n0", "n1", "n2"], "native_published": 3, "identical": None, "pass": True}
 
-    monkeypatch.setattr(parity, "native_parity", native_parity)
+    monkeypatch.setattr(parity, "native_only", native_only)
     parity._run_native(tmp_path, module_dir=tmp_path, offers=False, mode="extruded_bubble", run_context=run_context)
     return seen
 

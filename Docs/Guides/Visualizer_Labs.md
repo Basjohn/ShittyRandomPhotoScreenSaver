@@ -29,10 +29,9 @@ do not quietly retain a stale image and call that success.
 - Before registration, compose shared Scene3D primitives and shader modules directly, as the Extruded Bubble lab does.
   The lab owns its recipe, local programs/resources and explicit scene time. Do not invent registry entries or copy
   production lifecycle machinery merely to draw an experimental primitive.
-- For an existing mode, use `QuickVisualizerRenderHost` with immutable snapshots. A scoped `renderer_factory` can
-  customize an input projection in a renderer subclass; canonical admission, identity checking, lazy cache-miss
-  construction, drawing, GL-state restoration and retirement remain with the production host/resolver. Never monkeypatch
-  module globals or copy a renderer into the lab. The default runtime factory path is unchanged.
+- For an existing mode, draw through the native core with immutable snapshots (the process's hidden host, as
+  `tools/_native_snapshot_capture.py` does); admission, drawing and retirement stay with the native route. Never
+  monkeypatch module globals or copy a renderer into the lab.
 
 Time is explicit fixture/replay input. Production admission later uses the sole Visualizer logical clock. No lab
 scheduler, DSP pipeline, Settings schema, palette, presets store or renderer-side simulation becomes a second authority.

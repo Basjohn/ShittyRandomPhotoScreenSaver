@@ -3,7 +3,8 @@
 GPU-free: the card a native Spectrum is handed (``rendering.native.spectrum.spectrum_presentation``), the face's calls on
 a stand-in module, and the C++ sources held to the Python they port (the shader is the product's own file; every
 constant of the renderer's arithmetic is the Python module's). The module's own proof is
-``native/core/python/spectrum_check.py`` (uniform parity, the item's contract, pixels; needs the built module).
+``native/core/python/spectrum_check.py`` (the item's contract, the seam and the program on the product route's
+delivered records; needs the built module).
 """
 from __future__ import annotations
 

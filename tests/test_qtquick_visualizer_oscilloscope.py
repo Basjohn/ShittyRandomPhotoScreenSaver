@@ -7,11 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
-from rendering.quick.visualizer.implementations.oscilloscope import (
-    QuickOscilloscopeRenderer,
-    oscilloscope_layout,
-)
+from rendering.quick.visualizer.implementations.oscilloscope import oscilloscope_layout
 from widgets.spotify_visualizer.oscilloscope_frame_runtime import OscilloscopeFrameRuntime
 
 
@@ -157,35 +153,4 @@ def test_oscilloscope_layout_reflows_by_display_shape() -> None:
     assert ring_length > trace_length
     assert phase_length > 0.0
 
-
-def test_quick_oscilloscope_registry_is_static_lazy_and_resource_dormant(monkeypatch) -> None:
-    from rendering.quick.visualizer import implementation_registry
-
-    descriptors = implementation_registry.iter_quick_visualizer_implementations()
-    assert tuple(descriptor.mode_id for descriptor in descriptors) == VISUALIZER_MODE_IDS
-
-    imported: list[str] = []
-    real_import = implementation_registry.import_module
-    monkeypatch.setattr(implementation_registry, "import_module", lambda name: (imported.append(name), real_import(name))[1])
-    implementation_registry.iter_quick_visualizer_implementations()
-    assert imported == []
-
-    renderer = implementation_registry.resolve_quick_visualizer_renderer("oscilloscope")
-    assert renderer is not None
-    assert renderer.mode_id == "oscilloscope"
-    assert renderer.has_resources is False
-    assert imported == ["rendering.quick.visualizer.implementations.oscilloscope"]
-
-
-def test_quick_oscilloscope_renderer_has_no_legacy_presentation_dependency() -> None:
-    source = QuickOscilloscopeRenderer.__module__
-    import importlib
-
-    module_source = importlib.import_module(source).__loader__.get_source(source)
-    assert module_source is not None
-    assert "spotify_bars_gl_overlay" not in module_source
-    assert "QWidget" not in module_source
-    assert "DisplayWidget" not in module_source
-    assert "gl_FragCoord" not in module_source
-    assert "glDrawArraysInstanced" in module_source
 

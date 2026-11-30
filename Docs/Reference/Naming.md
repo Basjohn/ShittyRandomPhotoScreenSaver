@@ -15,8 +15,8 @@
 | Spectrum | `spectrum` | `spectrum_` | none |
 | Oscilloscope | `oscilloscope` | `osc_`, `oscilloscope_` | `osc_` (look keys; the Studio adapter's `PREFIX`) beside `oscilloscope_` (analysis keys) |
 | Bubble | `bubble` | `bubble_` | "original Bubble", "2D Bubble" in docs (never Extruded Bubble) |
-| Spline Curve | `devcurve` | `devcurve_` | DevCurve / Dev Curve, the code name: `DevCurveFrameRuntime`, `QuickDevCurveRenderer`, `DevCurveStudioAdapter`; solver `widgets/spotify_visualizer/devcurve_runtime.py` (`solve_devcurve_frame`); GLSL `widgets/spotify_visualizer/shaders/devcurve.frag` (under `widgets/`, unlike newer modes) |
-| Voxel Sphere | `sphere` | `sphere_` | "Sphere" (short name); renderer `sphere_voxel.py` (`QuickSphereVoxelRenderer`) |
+| Spline Curve | `devcurve` | `devcurve_` | DevCurve / Dev Curve, the code name: `DevCurveFrameRuntime`, `QuickDevCurveLayout`, `DevCurveStudioAdapter`; solver `widgets/spotify_visualizer/devcurve_runtime.py` (`solve_devcurve_frame`); GLSL `widgets/spotify_visualizer/shaders/devcurve.frag` (under `widgets/`, unlike newer modes) |
+| Voxel Sphere | `sphere` | `sphere_` | "Sphere" (short name); its terms and shaders `sphere_voxel.py` (`sphere_reach`), drawn by the native route |
 | Extruded Spectrum | `extruded_spectrum` | `extruded_spectrum_` | none |
 | Neon Lake | `shockwave_grid` | `shockwave_grid_` | "Shockwave Grid", its name until the 13 Oct 2026 rebuild (the id kept it); `shockwave_grid_*` modules, keys and builder; `shockwave_frame_runtime.py` (no `_grid`) holding `ShockwaveGridFrameRuntime`; `neon_*`: camera `core/settings/neon_lake_camera.py`, world `core/constants/neon_lake_world.py`, GL `rendering/gl_programs/neon_*.py`; Studio adapter class `NeonLakeStudioAdapter`; tests `tests/test_neon_*.py` and `tests/test_qtquick_shockwave_grid.py`; music trace `tools/visualizer_replay/neon_lake_music_response.py` |
 | Extruded Bubble | `extruded_bubble` | `extruded_bubble_` | "EB" in docs |
@@ -24,17 +24,17 @@
 
 ### Owners per mode
 
-| Mode id | Frame runtime | Renderer | Settings builder | Studio | Framed camera |
-|---|---|---|---|---|---|
-| `spectrum` | `widgets/spotify_visualizer/spectrum_frame_runtime.py` `SpectrumFrameRuntime` | `rendering/quick/visualizer/implementations/spectrum.py` | `ui/tabs/media/spectrum_builder.py` | `ui/studio/spectrum_adapter.py` `SpectrumStudioAdapter` ("Spectrum Studio") | none |
-| `oscilloscope` | `widgets/spotify_visualizer/oscilloscope_frame_runtime.py` `OscilloscopeFrameRuntime` | `rendering/quick/visualizer/implementations/oscilloscope.py` | `ui/tabs/media/oscilloscope_builder.py` | `ui/studio/oscilloscope_adapter.py` `OscilloscopeStudioAdapter` ("Oscilloscope Studio") | none |
-| `bubble` | `widgets/spotify_visualizer/bubble_frame_runtime.py` `BubbleFrameRuntime` | `rendering/quick/visualizer/implementations/bubble.py` | `ui/tabs/media/bubble_builder.py` | `ui/studio/bubble_adapter.py` `BubbleStudioAdapter` ("Bubble Studio") | none |
-| `devcurve` | `widgets/spotify_visualizer/devcurve_frame_runtime.py` `DevCurveFrameRuntime` | `rendering/quick/visualizer/implementations/devcurve.py` | `ui/tabs/media/devcurve_builder.py` | `ui/studio/devcurve_adapter.py` `DevCurveStudioAdapter` ("Spline Curve Studio") | none |
-| `sphere` | `widgets/spotify_visualizer/sphere_frame_runtime.py` `SphereFrameRuntime` | `rendering/quick/visualizer/implementations/sphere_voxel.py` | `ui/tabs/media/sphere_builder.py` | `ui/studio/sphere_adapter.py` `SphereStudioAdapter` ("Voxel Sphere Studio") | none |
-| `extruded_spectrum` | `widgets/spotify_visualizer/spectrum_frame_runtime.py` `SpectrumFrameRuntime` | `rendering/quick/visualizer/implementations/extruded_spectrum.py` | `ui/tabs/media/extruded_spectrum_builder.py` | `ui/studio/extruded_spectrum_adapter.py` `ExtrudedSpectrumStudioAdapter` ("Extruded Spectrum Studio") | none |
-| `shockwave_grid` | `widgets/spotify_visualizer/shockwave_frame_runtime.py` `ShockwaveGridFrameRuntime` | `rendering/quick/visualizer/implementations/shockwave_grid.py` | `ui/tabs/media/shockwave_grid_builder.py` | `ui/studio/shockwave_grid_adapter.py` `NeonLakeStudioAdapter` ("Neon Lake Studio") | `core/settings/neon_lake_camera.py` |
-| `extruded_bubble` | `widgets/spotify_visualizer/extruded_bubble_frame_runtime.py` `ExtrudedBubbleFrameRuntime` | `rendering/quick/visualizer/implementations/extruded_bubble.py` | `ui/tabs/media/extruded_bubble_builder.py` | `ui/studio/extruded_bubble_adapter.py` `ExtrudedBubbleStudioAdapter` ("Extruded Bubble Studio") | `core/settings/extruded_bubble_camera.py` |
-| `waveform_ribbon` | `widgets/spotify_visualizer/waveform_ribbon_frame_runtime.py` `WaveformRibbonFrameRuntime` | `rendering/quick/visualizer/implementations/waveform_ribbon.py` | `ui/tabs/media/waveform_ribbon_builder.py` | `ui/studio/waveform_adapter.py` `WaveformStudioAdapter` ("Waveform Ribbon Studio") | `core/waveform_ribbon_scene.py` |
+| Mode id | Frame runtime | Settings builder | Studio | Framed camera |
+|---|---|---|---|---|
+| `spectrum` | `widgets/spotify_visualizer/spectrum_frame_runtime.py` `SpectrumFrameRuntime` | `ui/tabs/media/spectrum_builder.py` | `ui/studio/spectrum_adapter.py` `SpectrumStudioAdapter` ("Spectrum Studio") | none |
+| `oscilloscope` | `widgets/spotify_visualizer/oscilloscope_frame_runtime.py` `OscilloscopeFrameRuntime` | `ui/tabs/media/oscilloscope_builder.py` | `ui/studio/oscilloscope_adapter.py` `OscilloscopeStudioAdapter` ("Oscilloscope Studio") | none |
+| `bubble` | `widgets/spotify_visualizer/bubble_frame_runtime.py` `BubbleFrameRuntime` | `ui/tabs/media/bubble_builder.py` | `ui/studio/bubble_adapter.py` `BubbleStudioAdapter` ("Bubble Studio") | none |
+| `devcurve` | `widgets/spotify_visualizer/devcurve_frame_runtime.py` `DevCurveFrameRuntime` | `ui/tabs/media/devcurve_builder.py` | `ui/studio/devcurve_adapter.py` `DevCurveStudioAdapter` ("Spline Curve Studio") | none |
+| `sphere` | `widgets/spotify_visualizer/sphere_frame_runtime.py` `SphereFrameRuntime` | `ui/tabs/media/sphere_builder.py` | `ui/studio/sphere_adapter.py` `SphereStudioAdapter` ("Voxel Sphere Studio") | none |
+| `extruded_spectrum` | `widgets/spotify_visualizer/spectrum_frame_runtime.py` `SpectrumFrameRuntime` | `ui/tabs/media/extruded_spectrum_builder.py` | `ui/studio/extruded_spectrum_adapter.py` `ExtrudedSpectrumStudioAdapter` ("Extruded Spectrum Studio") | none |
+| `shockwave_grid` | `widgets/spotify_visualizer/shockwave_frame_runtime.py` `ShockwaveGridFrameRuntime` | `ui/tabs/media/shockwave_grid_builder.py` | `ui/studio/shockwave_grid_adapter.py` `NeonLakeStudioAdapter` ("Neon Lake Studio") | `core/settings/neon_lake_camera.py` |
+| `extruded_bubble` | `widgets/spotify_visualizer/extruded_bubble_frame_runtime.py` `ExtrudedBubbleFrameRuntime` | `ui/tabs/media/extruded_bubble_builder.py` | `ui/studio/extruded_bubble_adapter.py` `ExtrudedBubbleStudioAdapter` ("Extruded Bubble Studio") | `core/settings/extruded_bubble_camera.py` |
+| `waveform_ribbon` | `widgets/spotify_visualizer/waveform_ribbon_frame_runtime.py` `WaveformRibbonFrameRuntime` | `ui/tabs/media/waveform_ribbon_builder.py` | `ui/studio/waveform_adapter.py` `WaveformStudioAdapter` ("Waveform Ribbon Studio") | `core/waveform_ribbon_scene.py` |
 
 ### Retired modes
 

@@ -423,11 +423,11 @@ def test_live_visualizer_card_shadow_is_externalized_below_ordinary_widgets() ->
     assert "&& !visualizerPresentationRoot.externalCardShadow" in presentation
 
     # Externalization is frame/card chrome only. Freeform 3D scene/object shadows
-    # remain renderer-owned and must not be redirected through the card underlay.
-    sphere = (root / "rendering" / "quick" / "visualizer" / "implementations" / "sphere_voxel.py").read_text(encoding="utf-8")
-    extruded = (root / "rendering" / "quick" / "visualizer" / "implementations" / "extruded_spectrum.py").read_text(encoding="utf-8")
-    assert "sphere_shadow_enabled" in sphere and "def _draw_scene_shadow(" in sphere
-    assert "directional_shadow_pass" in extruded
+    # remain renderer-owned and must not be redirected through the card underlay: Sphere's shadow layers are the
+    # native program's own (``sphere_values.shadow_shown``; Extruded Spectrum's cast shadow is never drawn).
+    sphere = (root / "rendering" / "native" / "sphere_values.py").read_text(encoding="utf-8")
+    assert "sphere_shadow_enabled" in sphere and "def shadow_shown(" in sphere
+    assert "externalCardShadow" not in sphere
 
 
 def test_visualizer_shadow_projection_is_owner_time_and_cached() -> None:

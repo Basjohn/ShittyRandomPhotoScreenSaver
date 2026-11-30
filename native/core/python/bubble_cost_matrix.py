@@ -19,11 +19,13 @@ republished each timed frame (``bubble_check._native_cost``), median and p90 of 
 three interleaved rounds. Variants (each the route's program with one thing left out): ``no_points``, ``no_mask`` (the
 ambient passes), ``no_wake``, ``no_ghost``, ``no_heroes`` (``bubble_check.STAGE_VARIANTS``), ``empty_twice`` (the two
 ambient passes drawn twice: with the decoration off, the two empty passes' cost) and any ``--candidate`` (a byte-identical
-candidate's edit of ``bubble.frag``, timed before it lands). On OpenGL the Python renderer's own cost of the same frame.
+candidate's edit of ``bubble.frag``, timed before it lands). The Python renderer's own cost went with it (the one
+renderer); the Python renderers' stored whole-saver figures (not this frame's) are
+``tools/baselines/preflip/20261115_modes_python_gl.json``.
 ``nvidia-smi`` and the whole-machine CPU load before and after each child.
 
     python native/core/python/bubble_cost_matrix.py --label <label> [--apis opengl vulkan] [--candidate <name>]
-        [--only <case/shape/scale prefix> ...] [--no-python]; --table <cost_matrix.json> rewrites its table
+        [--only <case/shape/scale prefix> ...]; --table <cost_matrix.json> rewrites its table
 Evidence: .artifacts/evidence/native_core/bubble_gpu_optimisation/<date>_<label>/ (cost_matrix.json, its table).
 Exit 0 whenever it ran.
 """
@@ -189,7 +191,7 @@ def _resolved(case: str) -> dict:
 
 
 def capture(seconds: float, only=()) -> tuple[list[dict], dict]:
-    """Every case's frame at every ratio: (entries, case -> (snapshot, logical size)) for the Python cost."""
+    """Every case's frame at every ratio: (entries, case -> (snapshot, logical size))."""
     import dataclasses
 
     from core.visualizer_engine import bubble_native_schema
@@ -344,14 +346,6 @@ def child(args) -> dict:
     try:
         record["native"] = time_entries(core, engine, app, args.api, entries, variants, args.rounds)
         record["clocks"] = CLOCKS
-        if args.api == "opengl" and not args.no_python:
-            record["python"] = {}
-            for entry in entries:
-                snapshot, logical = snapshots[entry["key"]]
-                runs = [bc.python_cost(snapshot, logical, entry["dpr"]) for _round in range(args.rounds)]
-                best = min(runs, key=lambda r: float("inf") if r["median_ms"] is None else r["median_ms"])
-                record["python"][entry["key"]] = dict(best, round_medians=[r["median_ms"] for r in runs])
-                print(f"[MATRIX] python {entry['key']}: {best['median_ms']} ms", flush=True)
     finally:
         base.host_check._flush_deletes(app)
         record["live_hosts_at_end"] = core.live_hosts()
@@ -388,7 +382,7 @@ def per_pass(native: dict) -> dict:
 
 def table(report: dict) -> str:
     """The report as one line per API and entry: the pixels, the live heroes, the ambient instances, the whole
-    surface and each stage by difference (median ms), the Python renderer's, the candidates', and the clocks."""
+    surface and each stage by difference (median ms), the candidates', and the clocks."""
     lines = []
     for api, child in report["children"].items():
         before, after = child.get("state_before", {}), child.get("state_after", {})
@@ -400,14 +394,13 @@ def table(report: dict) -> str:
         entries = child.get("entries", {})
         for key, row in (child.get("per_pass") or {}).items():
             e, m, p = entries.get(key, {}), row["median_ms"], row["p90_ms"]
-            python = (child.get("python") or {}).get(key, {}).get("median_ms")
             candidates = " ".join(f"{k[10:]} {v}" for k, v in m.items() if k.startswith("candidate:"))
             lines.append(
                 f"{key:34s} {e.get('item_pixels')} heroes {e.get('heroes', {}).get('live')} ambient "
                 f"{e.get('ambient', {}).get('points')}/{e.get('ambient', {}).get('occluders')} | whole {m['whole']} "
                 f"(p90 {p['whole']}) heroes {m['heroes']} wake {m['wake']} ghost {m['ghost']} points "
-                f"{m['ambient_points']} mask {m['ambient_mask']} empty_again {m['ambient_passes_again']} | python "
-                f"{python} | {candidates} | clocks {child.get('clocks', {}).get(key)}")
+                f"{m['ambient_points']} mask {m['ambient_mask']} empty_again {m['ambient_passes_again']} | "
+                f"{candidates} | clocks {child.get('clocks', {}).get(key)}")
     return "\n".join(lines) + "\n"
 
 
@@ -419,7 +412,6 @@ def main(argv=None) -> int:
     parser.add_argument("--rounds", type=int, default=bc.COST_ROUNDS)
     parser.add_argument("--candidate", nargs="*", default=[], choices=sorted(CANDIDATES))
     parser.add_argument("--only", nargs="*", default=[], help="entry key prefixes (case/shape/scale) to time")
-    parser.add_argument("--no-python", action="store_true", help="leave the Python renderer's cost out")
     parser.add_argument("--table", type=Path, default=None, help="write a finished cost_matrix.json's table beside it")
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--api", choices=APIS, help=argparse.SUPPRESS)
@@ -455,8 +447,6 @@ def main(argv=None) -> int:
             command += ["--candidate", *args.candidate]
         if args.only:
             command += ["--only", *args.only]
-        if args.no_python:
-            command.append("--no-python")
         started = time.monotonic()
         proc = subprocess.run(command, text=True, cwd=str(ROOT), timeout=7200)
         record = json.loads(child_json.read_text(encoding="utf-8")) if child_json.exists() else {

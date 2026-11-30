@@ -1,5 +1,5 @@
 """The stored reactivity baselines (``tools/visualizer_replay/reactivity_store.py``; the proof guide's section 6): the
-store's format and its two judgments, and layer L's native-only digests (``native_record_identity.run(native_only=True)``:
+store's format and its two judgments, and layer L's native-only digests (``native_record_identity.run``:
 no Python renderer) on the shipped Studio clip's 5.5 s. The module-backed tests need the built native core (its GPU-free
 block packer) and skip without it.
 
@@ -210,12 +210,10 @@ def test_a_native_only_run_is_repeatable_and_a_dropped_frame_is_caught_at_its_in
     from tools.visualizer_replay import native_record_identity as layer_l
 
     def native(controls=(), expect=None):
-        return layer_l.run(mode, seconds=5.5, module_dir=MODULE_DIR, native_only=True, controls=tuple(controls),
-                           expect=expect)
+        return layer_l.run(mode, seconds=5.5, module_dir=MODULE_DIR, controls=tuple(controls), expect=expect)
 
     first = native()
-    assert first["identical"] is None and first["complete"]           # nothing compared in the run itself
-    assert "coverage" not in first                                    # no Python side was drawn
+    assert first["complete"] and first["stopped_at"] is None          # nothing compared in the run itself
     digests = first["digests"]
     assert set(digests["columns"]) == set(rs.L_COLUMNS) - ({"geometry"} if mode == "bubble" else set())
     drawn = sum(1 for value in rs.split(digests["columns"]["record"]) if value != rs.ZERO)

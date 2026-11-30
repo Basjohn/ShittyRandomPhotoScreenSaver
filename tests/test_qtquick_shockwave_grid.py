@@ -5,7 +5,6 @@ production render host on an offscreen context (no window): waves where events a
 only adds light and allocates nothing at zero, the content fade, release, and dormancy."""
 from __future__ import annotations
 
-import dataclasses
 import math
 import random
 import subprocess
@@ -190,49 +189,6 @@ def test_the_capture_turns_transient_onsets_into_aged_events():
     assert "shockwave_grid_glow" in dict(snapshot.logical.mode_state.parameters)
 
 
-@pytest.fixture
-def target(qt_app):
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tests.test_qtquick_extruded_spectrum import _Target
-
-    result = _Target()
-    host = QuickVisualizerRenderHost()
-    yield result, host
-    host.release_resources()
-    result.close()
-
-
-def _snapshot(events=None, **parameters):
-    from tools.onboarding_preview_foundry import _build_spectrum_preview_snapshot
-
-    snapshot = _build_spectrum_preview_snapshot(width=W, height=H, mode="shockwave_grid", settings=frozen_visualizer_settings("shockwave_grid"))
-    state = snapshot.logical.mode_state
-    changes = {"parameters": {**dict(state.parameters), **parameters}}
-    if events is not None:
-        changes["events"] = tuple(events)
-    state = dataclasses.replace(state, **changes)
-    return dataclasses.replace(snapshot, logical=dataclasses.replace(snapshot.logical, mode_state=state))
-
-
-def test_waves_change_the_grid_and_the_glow_only_adds_light(target):
-    capture, host = target
-    calm = capture.render(host, _snapshot(events=(), shockwave_grid_glow=0.0))
-    renderer = host._implementations["shockwave_grid"]
-    assert not renderer._target._names["emission"]                    # Glow 0: no emission, no bloom
-    wavy = capture.render(host, _snapshot(events=((0.6, 0.0, -1.0, 1.0),), shockwave_grid_glow=0.0))
-    assert np.abs(wavy - calm)[..., :3].max(axis=2).astype(bool).sum() > 2000
-    glowing = capture.render(host, _snapshot(events=((0.6, 0.0, -1.0, 1.0),), shockwave_grid_glow=1.0))
-    assert renderer._target._names["emission"]
-    drawn = wavy[..., 3] > 0
-    assert (glowing[..., :3].sum(axis=2) >= wavy[..., :3].sum(axis=2) - 6)[drawn].all()   # glow never darkens
-    assert glowing[..., :3].sum() > wavy[..., :3].sum()
-    faded = dataclasses.replace(_snapshot(), presentation=dataclasses.replace(_snapshot().presentation,
-                                                                                content_fade=0.0))
-    assert capture.render(host, faded)[..., 3].max() == 0
-    host.release_resources()
-    assert not renderer.has_resources
-
-
 def test_the_mode_owns_its_shared_source_profile_and_keeps_renderer_import_lazy():
     from core.settings.visualizer_mode_registry import get_technical_profile_mode, get_visualizer_mode_descriptor
 
@@ -240,7 +196,7 @@ def test_the_mode_owns_its_shared_source_profile_and_keeps_renderer_import_lazy(
     assert get_technical_profile_mode("shockwave_grid") == descriptor.mode_id
     assert descriptor.view_orbit_settings == ("shockwave_grid_turn", "shockwave_grid_tilt")
     code = ("import sys\n"
-            "import core.settings.visualizer_mode_registry, rendering.quick.visualizer.implementation_registry\n"
+            "import core.settings.visualizer_mode_registry, rendering.quick.visualizer.item\n"
             "import widgets.spotify_visualizer.logical_frame_capture\n"
             "print([m for m in sys.modules if 'shockwave' in m])\n")
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=True)
@@ -336,14 +292,3 @@ def test_a_big_wave_is_wider_taller_and_trails_an_echo_ring():
     assert shockwave_height(echo, -1.0, [(age, 0.0, -1.0, 2.0)], amplitude, speed)[1] > 0.2     # the echo
 
 
-def test_the_idle_swell_drifts_side_to_side_and_moves_the_empty_grid(target):
-    from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_IDLE_PERIOD, shockwave_idle
-
-    centres = [shockwave_idle(0.5, 1.0, t, 2.0)[1] for t in np.linspace(0.0, SHOCKWAVE_IDLE_PERIOD, 40)]
-    assert max(centres) > 1.5 and min(centres) < -1.5 and max(abs(c) for c in centres) <= 2.2
-    assert max(abs(a - b) for a, b in zip(centres, centres[1:])) < 0.5          # gradual, no jumps
-    assert shockwave_idle(0.5, 0.0, 3.0, 2.0)[0] == 0.0
-    capture, host = target
-    still = capture.render(host, _snapshot(events=(), shockwave_grid_idle=0.0, shockwave_grid_glow=0.0))
-    swell = capture.render(host, _snapshot(events=(), shockwave_grid_idle=1.0, shockwave_grid_glow=0.0))
-    assert np.abs(swell - still)[..., :3].max(axis=2).astype(bool).sum() > 500

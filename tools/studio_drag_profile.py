@@ -1,7 +1,7 @@
 """Profile one slider drag in a hidden Studio: the cost of each mouse move and of each frame.
 
-Opens a registered Studio (``--mode``) on an in-memory store through the hidden ``OffscreenStudioSurface`` (no
-window is ever shown), finds the Value Slider of ``--key`` (any registered property id; by default the first
+Opens a registered Studio (``--mode``) on an in-memory store through the hidden ``HiddenStudioSurface`` (the native
+core's hidden host: no window is ever shown), finds the Value Slider of ``--key`` (any registered property id; by default the first
 slider of the first workspace), and drags it with real mouse events delivered to the Quick window:
 ``--moves-per-frame`` moves between rendered frames, ``--frames`` frames. It reports the per-move handler time
 (the QML handler, the bridge slot and whatever it triggers synchronously), the per-frame time (evaluation and
@@ -97,11 +97,9 @@ def main() -> int:
     from PySide6.QtGui import QMouseEvent
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv)
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
     from ui.studio.controller import StudioBridge, StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.studio.theme import studio_theme
 
     adapter = create_adapter(args.mode)
@@ -109,7 +107,7 @@ def main() -> int:
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(1600, 900), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(1600, 900), present_on_show=False))
         return surfaces[0]
 
     store = _Store(args.mode)
@@ -247,7 +245,10 @@ def main() -> int:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(text, encoding="utf-8")
     controller.close()
-    del app
+    surface.retire()
+    from rendering.quick import bootstrap
+    bootstrap.close_native_hidden_host()     # a process with no event loop never quits: its host's render thread
+    del app                                  # would hold the interpreter's exit
     return 0
 
 

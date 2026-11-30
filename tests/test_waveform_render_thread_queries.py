@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import pytest
 
-from tests.test_waveform_ribbon_mode import frame_for
 
 # What a steady frame may still read: the scene target's fence of the caller's framebuffer/scissor/blend at begin and
 # the planar reflection's fence of the caller's target (both hand the caller's state back), and the scissor check.
@@ -36,29 +35,6 @@ def _count_queries(monkeypatch):
                  "get_indexed_int", "get_indexed_bools", "get_indexed_int64"):
         counting(gl_query, name)
     return counts
-
-
-@pytest.mark.qt
-def test_steady_scene_frame_looks_up_no_uniform_and_reads_little_state(qt_app, monkeypatch):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
-    from tools.labs.render_target import OffscreenRenderTarget
-    from rendering.quick.visualizer.implementations.waveform_ribbon import QuickWaveformRibbonRenderer
-    target = OffscreenRenderTarget(320, 240)
-    renderer = QuickWaveformRibbonRenderer()
-    try:
-        frame = frame_for(target)
-        state = frame.snapshot.logical.mode_state
-        assert state.scene.fog is not None, 'the counted frame must include the mist volume passes'
-        for _ in range(2):                         # first frames compile programs and look locations up
-            target.bind(); renderer.render(frame)
-        counts = _count_queries(monkeypatch)
-        target.bind(); renderer.render(frame)
-        assert counts.get("glGetUniformLocation", 0) == 0, counts
-        assert sum(counts.values()) <= STEADY_QUERY_BUDGET, counts
-    finally:
-        monkeypatch.undo()
-        renderer.release_resources(); target.close()
 
 
 @pytest.mark.qt
@@ -96,27 +72,3 @@ def test_owned_storage_and_image_bindings_are_left_unbound_without_reads(qt_app,
         target.close()
 
 
-@pytest.mark.qt
-def test_owned_transparent_writes_leave_the_documented_state(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
-    from OpenGL import GL as gl
-    from rendering.quick import gl_query
-    from tools.labs.render_target import OffscreenRenderTarget
-    from rendering.quick.visualizer.implementations.waveform_ribbon import QuickWaveformRibbonRenderer
-    target = OffscreenRenderTarget(64, 48)
-    renderer = QuickWaveformRibbonRenderer()
-    try:
-        frame = frame_for(target)
-        target.bind()
-        scene = renderer._scene
-        scene.admit_preparation()
-        with scene.scene.scope(frame, 4, scene.resources, overlay=1., bloom=.2, oit=True, hdr=1.):
-            with scene.scene.transparent_writes(frame, scene.resources, restore=False):
-                pass
-            assert not gl.glIsEnabledi(gl.GL_BLEND, 0) and not gl.glIsEnabledi(gl.GL_BLEND, 1)
-            assert gl_query.is_enabled(gl.GL_DEPTH_TEST) and not gl_query.get_bool(gl.GL_DEPTH_WRITEMASK)
-            assert gl_query.get_indexed_bools(gl.GL_COLOR_WRITEMASK, 0) == [True] * 4
-            assert gl_query.get_indexed_bools(gl.GL_COLOR_WRITEMASK, 1) == [False] * 4   # emission: own scope only
-    finally:
-        renderer.release_resources(); target.close()

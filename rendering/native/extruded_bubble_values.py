@@ -270,7 +270,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         speck_amount, wake_instances)
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
-    from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import DriftSolver
+    from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import drift_layout
     from widgets.spotify_visualizer.extruded_bubble_geometry import scene_source_face_weights, stream_basis
     from widgets.spotify_visualizer.extruded_bubble_material_paths import chain_draw_count
 
@@ -288,9 +288,9 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in rows.items()}
     shell_count, cluster_count, wake_count = len(rows["shells"]), len(rows["clusters"]), len(rows["wakes"])
 
-    # The drift layout the draws read (``DriftSolver.layout``: every live family, chain rows first).
+    # The drift layout the draws read (``drift_layout``: every live family, chain rows first).
     families = tuple(state.drift_families)
-    layout = DriftSolver.layout(families)
+    layout = drift_layout(families)
     material = bool(families)
     drift = {"uChainDriftEnabled": int(material and "chains" in layout),
              "uSnowDriftOffset": layout["snow"] + 1 if material and "snow" in layout else 0,

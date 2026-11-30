@@ -7,6 +7,8 @@ import pytest
 
 from ui.studio.theme import contrast, studio_theme
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srtheme"))
 
 
@@ -156,7 +158,7 @@ def test_trace_cards_and_the_transport_readout_wear_the_well(qt_app):
     from ui.settings_theme_io import load_settings_theme_file
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.theme_semantics import settings_theme_is_light
     themes = [t for t in map(load_settings_theme_file, THEMES) if settings_theme_is_light(t)]
     if not themes:
@@ -168,7 +170,7 @@ def test_trace_cards_and_the_transport_readout_wear_the_well(qt_app):
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(1600, 900), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(1600, 900), present_on_show=False))
         return surfaces[0]
     controller = StudioController(adapter, _Store("bubble"), _Presence(), factory, theme_provider=lambda: skin)
     try:

@@ -160,19 +160,19 @@ def program(variant: tuple) -> dict:
 # ------------------------------------------------------------------------------------------- the overflow
 
 def overflow_frame(frame: Any) -> Any:
-    """Allow Overflow (the route's ``GENERIC_MODE_OVERFLOW``): the Python renderer's scene target frame for the render
-    node's ``frame`` (``QuickSphereVoxelRenderer._target_frame``: everything Sphere can draw, up to the window), or
-    None where Sphere is kept to the card: the setting off (the render node's reading,
-    ``requests_unclipped_renderer_overflow``), or a card that is not 3D and frameless (the descriptor's)."""
+    """Allow Overflow (the route's ``GENERIC_MODE_OVERFLOW``): the scene target frame for the route's ``frame``
+    (``sphere_target_frame``: everything Sphere can draw, up to the window), or None where Sphere is kept to the card:
+    the setting off (``requests_unclipped_renderer_overflow``), or a card that is not 3D and frameless (the
+    descriptor's)."""
     from core.settings.visualizer_mode_registry import VisualizerShellPolicy, get_visualizer_mode_descriptor
-    from rendering.quick.visualizer.implementations.sphere_voxel import QuickSphereVoxelRenderer
+    from rendering.quick.visualizer.implementations.sphere_voxel import sphere_target_frame
     from widgets.spotify_visualizer.mode_capabilities import requests_unclipped_renderer_overflow
 
     descriptor = get_visualizer_mode_descriptor("sphere")
     if (descriptor.presentation_policy.shell_policy != VisualizerShellPolicy.FRAMELESS
             or descriptor.geometry_kind != "freeform_3d" or not requests_unclipped_renderer_overflow(frame.snapshot)):
         return None
-    return QuickSphereVoxelRenderer._target_frame(None, frame, frame.snapshot.logical.mode_state.parameters)
+    return sphere_target_frame(frame, frame.snapshot.logical.mode_state.parameters)
 
 
 # ------------------------------------------------------------------------------------------- the resources

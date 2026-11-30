@@ -26,6 +26,8 @@ import pytest
 
 from ui.studio.registry import studio_modes
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 MODES = sorted(entry.mode_id for entry in studio_modes())
 _MANAGER_WRITES = ("set", "set_many", "set_section", "set_widgets_map", "save", "flush", "remove",
                    "replace_visualizer_runtime_preset_state", "write_visualizer_view")
@@ -145,7 +147,7 @@ def opened(qt_app, settings_manager, monkeypatch):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.settings_link import open_mode_studio
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.tabs.visualizers_tab import VisualizersTab
     disable_per_call_gl_error_checking()
     made = []
@@ -162,7 +164,7 @@ def opened(qt_app, settings_manager, monkeypatch):
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(1280, 760), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(1280, 760), present_on_show=False))
             return surfaces[-1]
         controller = open_mode_studio(tab, mode, adapter=_adapter(mode, jobs), surface_factory=factory)
         surface = surfaces[0]

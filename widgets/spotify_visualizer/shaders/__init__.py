@@ -1,7 +1,7 @@
 """Shader source loader for the 2D Visualizer modes' fragment shaders.
 
-The Quick renderers draw them over the shared quad, declared with each shader's own pass block
-(``rendering.quick.visualizer.render_contract.quick_visualizer_vertex_source``).
+The native core bakes and draws them (``tools/regen_qrc.py --shaders``); their pass blocks' layouts are read from the
+declarations here (``rendering.quick.visualizer.implementation_values.shader_block``).
 """
 from __future__ import annotations
 

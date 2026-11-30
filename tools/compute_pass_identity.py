@@ -7,7 +7,7 @@ counted per name for the owner call alone (calls through ``OpenGL.GL`` in the re
 multi-binds, and ``gl_query`` reads as ``query:<helper>``). Memory is each owner texture's allocated bytes (every
 level and sample); outputs read the channels a stage means, never the storage format's, so a widened target
 compares against its narrower self. The N1.7 passes (heightfield, Waveform's slope map, the defocus layer, the
-scene target's motion blur, Bubble's light attachment) also record what a consumer samples or the final pixels.
+scene target's motion blur) also record what a consumer samples or the final pixels.
 
     python tools/compute_pass_identity.py record --out .artifacts/evidence/architecture/<topic>/<YYYYMMDD>_<label>
     python tools/compute_pass_identity.py compare <before folder> <after folder>
@@ -750,46 +750,6 @@ def pass_scene_motion_blur(target):
     return outputs, calls
 
 
-def pass_bubble_light(target):
-    """Bubble's ambience pass with glowing particles: the 8-bit coverage and the additive light attachment (linear
-    radiance), at a TV-wide card and a 1080p one."""
-    from OpenGL import GL as gl
-    from rendering.quick.visualizer.implementations.bubble_ambient_gl import QuickBubbleAmbientPoints
-    outputs, calls = {}, {}
-    rng = np.random.default_rng(3)
-    for width, height in ((1920, 1080), (3874, 1450)):
-        records = []
-        for index in range(160):
-            particle = index >= 40
-            records += [rng.uniform(0.02, 0.98), rng.uniform(0.02, 0.98), rng.uniform(0.9, 7.0),
-                        rng.uniform(0.4, 1.0), rng.uniform(0.1, 6.0) if particle else 0.0, 1.0 if particle else 0.0]
-        occluders = tuple(v for _ in range(6) for v in (rng.uniform(0.1, 0.9), rng.uniform(0.1, 0.9),
-                                                        rng.uniform(0.03, 0.12), 1.0))
-        renderer = QuickBubbleAmbientPoints()
-        gl.glUseProgram(0)    # the pass restores what it found; an earlier pass's deleted program is no state
-        try:
-            def run(_index=0):
-                return renderer.render_texture((0.0, 0.0, float(width), float(height)), 1.0, tuple(records),
-                                               sprite_scale=1.0, glow_spread=1.2,
-                                               micro_color=(0.9, 0.95, 1.0, 0.8),
-                                               particle_color=(0.55, 0.75, 1.0, 1.0), occluders=occluders,
-                                               response_radius_scale=1.0)
-            run()
-            counter = {}
-            with counting(counter):
-                coverage, light = run()
-            tw, th = renderer._target_size
-            label = f"{width}x{height}"
-            outputs[f"coverage_{label}"] = _read_texture(coverage, tw, th, 4)
-            outputs[f"light_{label}"] = _read_level(light, tw, th, 3, 0)
-            calls = calls or counter
-            calls.update(_memory(label, {"coverage": coverage, "light": light}))
-            calls[f"gpu_ms:{label}"] = gpu_ms(run)
-        finally:
-            renderer.release_resources()
-    return outputs, calls
-
-
 PASSES = {
     "motion_tile_max": pass_motion_tile_max,
     "population_scan": pass_population_scan,
@@ -801,7 +761,6 @@ PASSES = {
     "waveform_slope": pass_waveform_slope,
     "defocus": pass_defocus,
     "scene_motion_blur": pass_scene_motion_blur,
-    "bubble_light": pass_bubble_light,
 }
 
 
@@ -974,22 +933,6 @@ def _paired_scene_motion(mod, target, size, samples):
     return run, release
 
 
-def _paired_bubble_light(mod, target, size):
-    from OpenGL import GL as gl
-    renderer = mod("rendering.quick.visualizer.implementations.bubble_ambient_gl").QuickBubbleAmbientPoints()
-    rng = np.random.default_rng(3)
-    records = []
-    for index in range(160):
-        particle = index >= 40
-        records += [rng.uniform(0.02, 0.98), rng.uniform(0.02, 0.98), rng.uniform(0.9, 7.0), rng.uniform(0.4, 1.0),
-                    rng.uniform(0.1, 6.0) if particle else 0.0, 1.0 if particle else 0.0]
-    gl.glUseProgram(0)
-    run = lambda _i: renderer.render_texture((0.0, 0.0, float(size[0]), float(size[1])), 1.0, tuple(records),
-                                             sprite_scale=1.0, glow_spread=1.2, micro_color=(0.9, 0.95, 1.0, 0.8),
-                                             particle_color=(0.55, 0.75, 1.0, 1.0))
-    return run, renderer.release_resources
-
-
 def _paired_sampled(kind):
     def factory(mod, target, size):
         from OpenGL import GL as gl
@@ -1044,8 +987,6 @@ PAIRED = {
     "scene_motion_blur": (("rendering.quick.scene3d.motion", "rendering.quick.scene3d.target"),
                           lambda mod, target, case: _paired_scene_motion(mod, target, *case),
                           (((1920, 1080), 1), ((2560, 1440), 4), ((3840, 2160), 4))),
-    "bubble_light": (("rendering.quick.visualizer.implementations.bubble_ambient_gl",), _paired_bubble_light,
-                     ((1920, 1080), (3874, 1450))),
     "heightfield": (("rendering.quick.scene3d.heightfield",), _paired_sampled("heightfield"), ((2560, 1440),)),
     "waveform_slope": (("rendering.quick.scene3d.waveform",), _paired_sampled("slope"), ((2560, 1440),)),
 }

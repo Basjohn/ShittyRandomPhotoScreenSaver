@@ -121,7 +121,7 @@ def _scene_terms(parameters, geometry_key: tuple, count: int) -> dict:
     from types import SimpleNamespace
 
     from rendering.gl_programs.extruded_spectrum_program import extruded_draw_order
-    from rendering.quick.visualizer.implementations.extruded_spectrum import QuickExtrudedSpectrumRenderer
+    from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_fit_memo, extruded_scene
 
     geometry = dict(geometry_key)
     snapshot = SimpleNamespace(
@@ -130,8 +130,8 @@ def _scene_terms(parameters, geometry_key: tuple, count: int) -> dict:
         logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters),
                                 common=SimpleNamespace(bar_count=count)))
     frame = SimpleNamespace(snapshot=snapshot, logical_content_rect=geometry["content"])
-    # The renderer's fit memo, fresh: the fit is recomputed from this card's terms.
-    scene = QuickExtrudedSpectrumRenderer._scene(SimpleNamespace(_fit_key=None, _fit=(1.0, 0.0)), frame)
+    # A fresh fit memo: the fit is recomputed from this card's terms.
+    scene = extruded_scene(frame, extruded_fit_memo())
     if scene is None:
         return {"scene": None, "order": ()}
     layout, field, centre, _depth, tilt, turn, _reflection, _overflow, _fit = scene

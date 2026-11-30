@@ -1,13 +1,13 @@
-"""Run the real Dashboard saver with per-phase timers on Extruded Bubble's render thread and logical publish.
+"""Run the real Dashboard saver with timers on the Visualizer's native route take and logical publish.
 
     .venv/Scripts/python tools/eb_live_phases.py --out logs/eb_live_phases.json -- --perf --frame-trace --exit-after 120 /s
 
-Starts ``main_dashboard.py`` in this process (Dashboard never takes over both displays) with tool-only wrappers around EB's
-render stages (probe, shafts, near layer, background capture, drift solver, uniforms, instance packing), every
-``gl_query`` / host fence state read, and the logical ``_publish_logical_state``; at exit it writes median/p90/p99
-milliseconds per frame (and per tick) plus solver restarts to ``--out``. The first 200 frames are dropped (startup).
+Starts ``main_dashboard.py`` in this process (Dashboard never takes over both displays) with tool-only wrappers around the
+native route's GUI-thread take of each published frame (``route_take``; the frame is drawn by the native core, which no
+Python timer sees) and the logical ``_publish_logical_state``; at exit it writes median/p90/p99 milliseconds per frame
+(and per tick) to ``--out``. The first 200 frames are dropped (startup).
 
-Use it under the real competing load the question is about, with ``--log-dir=<scratch folder>`` among the main_dashboard arguments so the operator's own logs stay untouched. Offline harnesses (``eb_gpu_stage_cost``, ``eb_logical_cost_probe``)
+Use it under the real competing load the question is about, with ``--log-dir=<scratch folder>`` among the main_dashboard arguments so the operator's own logs stay untouched. Offline harnesses (``eb_logical_cost_probe``)
 cannot see Qt's scene, the swap chain, the real driver queue or the other displays; this can.
 """
 from __future__ import annotations
@@ -19,7 +19,6 @@ import os
 import runpy
 import statistics
 import sys
-import threading
 import time
 from pathlib import Path
 import sys as _sys  # noqa: E402
@@ -29,10 +28,8 @@ if str(_Path(__file__).resolve().parents[1]) not in _sys.path:
 from tools import artifact_paths  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-_local = threading.local()
 _frames: list[dict] = []
 _ticks: list[float] = []
-_restarts: list = []
 _waveform_signals: list = []
 _waveform_configuration: dict = {}
 _waveform_receipt: dict = {}
@@ -41,6 +38,7 @@ _takes: list[float] = []
 # in sum), beside the wall time: wall includes the thread's waits for the GIL, CPU does not.
 _tick_cpu: list[float] = []
 _take_cpu: list[float] = []
+_route_sync = None                     # the native route's own take, before ``_install_route_take`` wraps it
 
 
 def note_waveform_frame(receipt: dict, logical) -> bool:
@@ -82,20 +80,6 @@ def _install_frame_take() -> None:
     PacketMailbox._read = timed
 
 
-def _wrap(owner, attr, label):
-    original = getattr(owner, attr)
-
-    def timed(*args, **kwargs):
-        current = getattr(_local, "frame", None)
-        start = time.perf_counter()
-        try:
-            return original(*args, **kwargs)
-        finally:
-            if current is not None:
-                current[label] = current.get(label, 0.0) + (time.perf_counter() - start) * 1000.0
-    setattr(owner, attr, timed)
-
-
 def production_startup() -> None:
     """``main.py``'s process preamble, before anything here imports numpy, OpenGL or Qt.
 
@@ -112,47 +96,34 @@ def production_startup() -> None:
     configure_quick_environment()
 
 
-def _install() -> None:
-    from rendering.quick import gl_query
-    from rendering.quick.scene3d import defocus, probe, target
-    from rendering.quick.visualizer import gl_state
-    from rendering.quick.visualizer.implementations import extruded_bubble as eb
-    from rendering.quick.visualizer.implementations import extruded_bubble_drift_solver as solver
-    from widgets.spotify_visualizer import tick_pipeline
+def _install_route_take(published=None) -> None:
+    """The native route's GUI-thread take (``NativeVisualizerRoute._sync``: the bridge take, the card, the settings and
+    the record's encode and publish), one row per take that published a frame; ``published(snapshot)`` sees each
+    published snapshot. The frame itself is drawn by the native core, which no Python timer sees."""
+    global _route_sync
+    from rendering.quick.visualizer.native_route import NativeVisualizerRoute
 
-    render = eb.QuickExtrudedBubbleRenderer.render
+    if _route_sync is None:
+        _route_sync = NativeVisualizerRoute._sync
+    sync = _route_sync
 
-    def framed(self, frame):
-        _local.frame = {}
+    def timed(self, **kwargs):
+        before = self.published
         start = time.perf_counter()
         try:
-            return render(self, frame)
+            return sync(self, **kwargs)
         finally:
-            _local.frame["eb_render"] = (time.perf_counter() - start) * 1000.0
-            _frames.append(_local.frame)
-            _local.frame = None
-    eb.QuickExtrudedBubbleRenderer.render = framed
-    for owner, attr, label in ((probe.SceneProbe, "capture", "probe"), (defocus.DefocusLayer, "begin", "near_begin"),
-                               (defocus.DefocusLayer, "end", "near_end"),
-                               (defocus.DefocusLayer, "composite", "near_composite"),
-                               (target.SceneTarget, "background", "target_background"),
-                               (solver.DriftSolver, "update", "drift_solver"), (eb._Uniforms, "set", "uniforms"),
-                               (eb.QuickExtrudedBubbleRenderer, "_draw_shafts", "shafts"),
-                               (eb, "bubble_instances", "pack_bubbles"), (eb, "wake_instances", "pack_wakes")):
-        _wrap(owner, attr, label)
-    for name in [n for n in dir(gl_query) if n.startswith(("get_", "is_enabled"))]:
-        _wrap(gl_query, name, "state_reads")
-    for name in ("_int_state", "_int_states", "_bool_state", "_bool_states", "_is_enabled"):
-        if hasattr(gl_state, name):
-            _wrap(gl_state, name, "host_state_reads")
-    dispatch = solver.DriftSolver._dispatch
+            if self.published != before:
+                _frames.append({"route_take": (time.perf_counter() - start) * 1000.0})
+                if published is not None and self._snapshot is not None:
+                    published(self._snapshot)
+    NativeVisualizerRoute._sync = timed
 
-    def logged_dispatch(self, resources, name, state, offset, upload, pending, *, fresh, old_geometry=0):
-        if fresh or old_geometry:
-            _restarts.append((time.time(), name, int(state.serial), bool(fresh), bool(old_geometry)))
-        return dispatch(self, resources, name, state, offset, upload, pending, fresh=fresh,
-                        old_geometry=old_geometry)
-    solver.DriftSolver._dispatch = logged_dispatch
+
+def _install() -> None:
+    from widgets.spotify_visualizer import tick_pipeline
+
+    _install_route_take()
     publish = tick_pipeline._publish_logical_state
 
     def ticked(*args, **kwargs):
@@ -176,7 +147,7 @@ def _cpu_and_wall_means(wall: list[float], cpu: list[float]) -> dict:
 
 def _summary() -> dict:
     rows = _frames[200:]
-    summary: dict = {"frames": len(rows), "ticks": len(_ticks), "restarts": _restarts}
+    summary: dict = {"frames": len(rows), "ticks": len(_ticks)}
     for label in sorted({key for row in rows for key in row}):
         values = sorted(row.get(label, 0.0) for row in rows)
         summary[label] = {"median": round(statistics.median(values), 3),
@@ -199,9 +170,8 @@ def _summary() -> dict:
 
 
 def _install_waveform() -> None:
-    """The same passive timers around Waveform's actual scene owners; no alternate render path."""
-    from rendering.quick.visualizer.implementations.waveform_ribbon import QuickWaveformRibbonRenderer
-    from rendering.quick.scene3d import waveform, ribbon, ribbon_bursts, fog_volume,waveform_field
+    """Waveform's receipts: the worker configuration, the body's inputs and each frame main publishes to the native
+    route (after ``_install``, whose route take it replaces with one that also notes the published frames)."""
     from widgets.spotify_visualizer.waveform_ribbon_frame_runtime import WaveformRibbonFrameRuntime
     from widgets.spotify_visualizer import waveform_ribbon_capture
     capture=waveform_ribbon_capture.capture_waveform_ribbon
@@ -237,22 +207,13 @@ def _install_waveform() -> None:
             serial=state.particle_serial
         return state
     WaveformRibbonFrameRuntime.advance=observed
-    render=QuickWaveformRibbonRenderer.render
-    def framed(self,frame):
-        _local.frame={};start=time.perf_counter()
-        try:return render(self,frame)
-        finally:
-            _waveform_configuration.update(dict(frame.snapshot.logical.mode_state.parameters))
-            note_waveform_frame(_waveform_receipt,frame.snapshot.logical)   # both paths: main renders every frame
-            _local.frame['waveform_render']=(time.perf_counter()-start)*1000.
-            _frames.append(_local.frame);_local.frame=None
-    QuickWaveformRibbonRenderer.render=framed
-    for owner,attr,label in ((waveform_field.WaveformField,'update','world_field_submit'),
-        (waveform.WaveformScene,'_update_fog','fog_update'),
-        (waveform.WaveformScene,'_medium_values','fog_uniforms'),(waveform.WaveformScene,'_reflect','reflection'),
-        (waveform.WaveformScene,'_floor','floor'),(ribbon.RibbonPrimitive,'draw','ribbons'),
-        (ribbon_bursts.RibbonBurstRenderer,'draw','bursts'),(waveform.WaveformScene,'_sky','atmosphere_sky')):
-        _wrap(owner,attr,label)
+
+    def published(snapshot):
+        if snapshot.logical.mode_id != 'waveform_ribbon':
+            return
+        _waveform_configuration.update(dict(snapshot.logical.mode_state.parameters))
+        note_waveform_frame(_waveform_receipt,snapshot.logical)   # both paths: main publishes every frame
+    _install_route_take(published)                                # the take _install timed, now also noting frames
 
 
 def waveform_worker_configuration(engine):

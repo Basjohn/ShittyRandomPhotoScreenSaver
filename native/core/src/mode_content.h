@@ -1082,6 +1082,7 @@ private:
     QJsonObject m_facts;
     const QRhiTexture *m_drawnTexture = nullptr;
     QSize m_drawnSize;
+    qint64 m_drawnFrameBind = 0;             // the bind whose frame the target holds (frameBind at the drawn record)
     QByteArray m_stillSignature;             // N5.7a: what the still last drew (empty: nothing of a still's)
     bool m_keptTarget = false;               // the last record kept the target (a still's unchanged frame)
     WarmUnits m_warmUnits;                   // ABI 53: the current build's pipeline creates (render thread)

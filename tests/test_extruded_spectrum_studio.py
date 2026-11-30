@@ -30,6 +30,8 @@ from ui.studio.extruded_spectrum_adapter import (
 from ui.studio.extruded_spectrum_recorded_inputs import extract, frame_digest, to_inputs
 from tests._extruded_spectrum_repeatability import repeat_tolerance, same_render
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 MODE = "extruded_spectrum"
 PREFIX = MODE + "_"
 ROOT = Path(__file__).resolve().parents[1]
@@ -617,27 +619,11 @@ class InlineAdapter(ExtrudedSpectrumStudioAdapter):
         return ExtrudedSpectrumStudioEvaluator(loader=InlineLoader(seconds=None))
 
 
-class QuietRenderer:
-    def prepare(self, card, frame):
-        return True
-
-    def render(self, card, frame):
-        pass
-
-    def release(self):
-        pass
-
-
-class LightAdapter(InlineAdapter):
-    def create_renderer(self):
-        return QuietRenderer()
-
-
 def _surfaces(store, size=(1280, 760)):
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
 
     def factory(controller):
-        surface = OffscreenStudioSurface(controller, size=size, present_on_show=False)
+        surface = HiddenStudioSurface(controller, size=size, present_on_show=False)
         store.append(surface)
         return surface
     return factory
@@ -668,7 +654,7 @@ def test_edits_save_through_the_settings_owners_and_every_exit_restores_settings
     from ui.studio.settings_link import open_mode_studio
     dialog, tab = dialog_tab()
     surfaces = []
-    controller = open_mode_studio(tab, MODE, adapter=LightAdapter(), surface_factory=_surfaces(surfaces))
+    controller = open_mode_studio(tab, MODE, adapter=InlineAdapter(), surface_factory=_surfaces(surfaces))
     surfaces[0].pump(2)
     assert controller.state == "presented" and controller.presence.concealed
     assert "scene3d_detail" in controller.session.values                  # the 3D tier the display would use
@@ -717,7 +703,7 @@ def test_edits_save_through_the_settings_owners_and_every_exit_restores_settings
     assert tab._extruded_spectrum_lazy_values[PREFIX + "shape_nodes"][0][1] == pytest.approx(round(1.0 - height, 3))
     for path in ("escape", "window"):
         surfaces.clear()
-        controller = open_mode_studio(tab, MODE, adapter=LightAdapter(), surface_factory=_surfaces(surfaces))
+        controller = open_mode_studio(tab, MODE, adapter=InlineAdapter(), surface_factory=_surfaces(surfaces))
         surfaces[0].pump(2)
         if path == "escape":
             from PySide6.QtCore import QCoreApplication, QEvent, Qt
@@ -737,7 +723,7 @@ def test_restore_check_detects_a_concealed_settings_negative_control(qt_app, dia
     from ui.studio.settings_link import open_mode_studio
     dialog, tab = dialog_tab()
     surfaces = []
-    controller = open_mode_studio(tab, MODE, adapter=LightAdapter(), surface_factory=_surfaces(surfaces))
+    controller = open_mode_studio(tab, MODE, adapter=InlineAdapter(), surface_factory=_surfaces(surfaces))
     surfaces[0].pump(2)
     assert not _settings_restored(controller, dialog)
     controller.close()
@@ -751,7 +737,7 @@ def test_viewport_orbit_is_a_preview_view_of_the_modes_own_pose(qt_app, dialog_t
     from ui.studio.settings_link import open_mode_studio
     _dialog, tab = dialog_tab()
     surfaces = []
-    controller = open_mode_studio(tab, MODE, adapter=LightAdapter(), surface_factory=_surfaces(surfaces))
+    controller = open_mode_studio(tab, MODE, adapter=InlineAdapter(), surface_factory=_surfaces(surfaces))
     surface = surfaces[0]
     surface.pump(2)
     turn_key, tilt_key = get_visualizer_mode_descriptor(MODE).view_orbit_settings
@@ -922,53 +908,3 @@ def test_scene_colours_never_follow_the_studio_theme(qt_app, dialog_tab, no_gl_c
     assert same_render(renders[0], renders[1], frame.mode_state.parameters)
     controller.close()
 
-
-# ---------------------------------------------------------------- framework pieces a frameless 3D mode relies on
-def _overflowing_grab(tab, adapter):
-    """The Studio at Live Card framing with a steep turned view (the bars overflow their card): the window grab
-    and the viewport slot's top edge in window pixels."""
-    from PySide6.QtCore import QPointF
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    controller, surface = _open_live(tab, adapter)
-    controller.bridge.selectFraming("card")
-    turn_key, tilt_key = get_visualizer_mode_descriptor(MODE).view_orbit_settings
-    controller.set_pose(turn_key, spec().control(turn_key).high * 0.6)
-    controller.set_pose(tilt_key, spec().control(tilt_key).high * 0.8)
-    controller.seek(controller.evaluator.fixture.duration * 0.6)
-    surface.pump(20)
-    top = int(surface.host.slot.mapToScene(QPointF(0.0, 0.0)).y())
-    image = surface.grab()
-    controller.close()
-    return image, top
-
-
-def test_overflow_stays_inside_the_viewport_slot(qt_app, dialog_tab, no_gl_checks, monkeypatch):
-    """A frameless mode may overflow its card up to the window in production; in the Studio the viewport slot is
-    that window: the chrome above it is drawn exactly as with no scene at all. Without the slot's clip the same
-    view paints over the chrome (negative control)."""
-    import numpy as np
-    from ui.studio.viewport import StudioRenderNode
-    _dialog, tab = dialog_tab()
-    reference, top = _overflowing_grab(tab, LightAdapter())
-    clipped, top_clipped = _overflowing_grab(tab, InlineAdapter())
-    assert top == top_clipped and top > 20
-    assert np.array_equal(clipped[:top - 1], reference[:top - 1])
-    monkeypatch.setattr(StudioRenderNode, "apply_clip", staticmethod(lambda state: None))
-    unclipped, _top = _overflowing_grab(tab, InlineAdapter())
-    assert not np.array_equal(unclipped[:top - 1], reference[:top - 1])
-
-
-def test_the_presentation_pixel_ratio_comes_from_the_item_mapping():
-    """The live viewport draws into the whole window target (wider than a letterboxed item), a snapshot into a target
-    of the item's own pixel size: both give the true target pixels per item unit."""
-    from ui.studio.adapter import RenderCard
-    from ui.studio.framed import ContractModeRenderer
-
-    def card(viewport, logical, window_logical_width):
-        matrix = (2.0 / window_logical_width,) + (0.0,) * 15
-        return RenderCard(viewport=viewport, logical_size=logical, matrix_values=matrix, quad_vao=0)
-    live = card((0, 0, 3200, 1800), (590.0, 393.0), 1600.0)            # a 2x window, a letterboxed item
-    snapshot = card((0, 0, 960, 640), (480.0, 320.0), 480.0)
-    assert ContractModeRenderer.pixel_ratio(live) == pytest.approx(2.0)
-    assert ContractModeRenderer.pixel_ratio(snapshot) == pytest.approx(2.0)
-    assert live.viewport[2] / live.logical_size[0] != pytest.approx(2.0)   # the target/item ratio would not be

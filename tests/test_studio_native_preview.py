@@ -1,10 +1,9 @@
 """N5.8: the Studio's preview and snapshots draw through the screensaver's own native route.
 
 The rules the Studio adds to the screensaver's route are tested against the route itself (control). Then the real
-Studio (its controller and shell) is opened twice on the same in-memory values: on the hidden native surface
-(``HiddenStudioSurface``: the scene is ``NativeStudioViewport``) and on the GL offscreen surface
-(``OffscreenStudioSurface``: the mode's Python renderer). The two viewports are judged by the native parity rule (a).
-The values are whatever the mode's activation resolves to; none is read, listed or pinned here.
+Studio (its controller and shell) is opened on the hidden native surface (``HiddenStudioSurface``: the scene is
+``NativeStudioViewport``, the only Studio scene there is). The values are whatever the mode's activation resolves to;
+none is read, listed or pinned here.
 """
 from __future__ import annotations
 
@@ -98,20 +97,30 @@ def test_the_studio_window_is_hosted_on_the_native_core(monkeypatch):
     monkeypatch.setattr(surface, "StudioShellHost",
                         lambda *args, **kwargs: shells.append(kwargs) or SimpleNamespace(viewport=None))
     monkeypatch.setattr(surface.logger, "error", lambda message, *args: errors.append(message % args))
-    controller = SimpleNamespace(bridge=None, adapter=SimpleNamespace(title="Bubble", mode_id="bubble",
-                                                                      create_renderer=None))
+    controller = SimpleNamespace(bridge=None, adapter=SimpleNamespace(title="Bubble", mode_id="bubble"))
     windows = []
     for answer, held in ((None, core), ("hosted", core), (None, None)):
         hosted["answer"], hosted["core"] = answer, held
         windows.append(surface.StudioWindowSurface(controller).window)
-    # Handed to the core before its first show, a refusal logged as the Studio's; the scene is native only when the
-    # core hosts it (control: refused).
+    # Handed to the core before its first show, a refusal logged as the Studio's; the shell is given the core only
+    # when the core hosts the window (control: refused, and no core at all).
     assert calls == [("studio_window", False, True)] * 3
     assert [kwargs.get("native_core") for kwargs in shells] == [None, core, None]
-    # A degraded display (no core) says once that the Studio runs on Python; a core that is loaded says nothing here.
-    assert len(errors) == 1 and "Bubble Studio runs on Python" in errors[0]
+    # A degraded display (no core) says once that the Studio does not open; a loaded core says nothing here (a
+    # refused window is the host's to log).
+    assert len(errors) == 1 and "Bubble Studio does not open" in errors[0]
     for window in windows:
         window.deleteLater()
+
+
+def test_a_studio_shell_with_no_native_core_does_not_open():
+    from ui.studio.surface import StudioShellHost
+
+    with pytest.raises(RuntimeError, match="native core"):
+        StudioShellHost(None, None, native_core=None, mode_id="bubble")
+    with pytest.raises(Exception) as other:            # control: given a core, the guard passes (no window here)
+        StudioShellHost(None, None, native_core=object(), mode_id="bubble")
+    assert "native core" not in str(other.value)
 
 
 def test_a_refused_window_is_logged_as_what_it_shows_instead(monkeypatch):
@@ -126,9 +135,9 @@ def test_a_refused_window_is_logged_as_what_it_shows_instead(monkeypatch):
     monkeypatch.setattr(bootstrap._owner, "backend", SimpleNamespace(api="opengl"))
     monkeypatch.setattr(bootstrap._owner, "unhosted_windows", set())
     monkeypatch.setattr(bootstrap, "_logger", lambda: SimpleNamespace(error=lambda m, *a: errors.append(m % a)))
-    assert bootstrap.host_quick_window(object(), degraded="the X Studio's preview runs on Python") is None
+    assert bootstrap.host_quick_window(object(), degraded="the X Studio does not open") is None
     assert bootstrap.host_quick_window(object()) is None                       # control: a display window's wording
-    assert "X Studio's preview runs on Python" in errors[0] and "photos" not in errors[0]
+    assert "X Studio does not open" in errors[0] and "photos" not in errors[0]
     assert "photos" in errors[1]
 
 
@@ -154,60 +163,6 @@ def _open(mode, surface_type):
                                   theme_provider=studio_theme)
     assert controller.open()
     return controller, surfaces[0]
-
-
-def _viewport_pixels(mode, surface_type):
-    controller, surface = _open(mode, surface_type)
-    try:
-        end, live = time.perf_counter() + 10.0, None
-        while time.perf_counter() < end:
-            surface.pump()
-            if live is None and controller.bridge.viewportStatus == "live":
-                live = time.perf_counter()
-            if live is not None and time.perf_counter() - live > 0.5:
-                break
-            time.sleep(0.005)
-        assert controller.bridge.viewportStatus == "live"
-        pixels = surface.grab()
-        viewport = surface.viewport
-        origin = viewport.mapToScene(viewport.boundingRect().topLeft())
-        x, y = int(round(origin.x())), int(round(origin.y()))
-        w, h = int(viewport.width()), int(viewport.height())
-        return type(viewport).__name__, np.ascontiguousarray(pixels[y:y + h, x:x + w, :3])
-    finally:
-        controller.close()
-        surface.retire()
-
-
-@pytest.fixture(scope="module")
-def native_core():
-    from rendering.quick import bootstrap
-
-    try:
-        core = bootstrap.native_core()
-    except Exception as exc:  # noqa: BLE001 - a checkout without the built module
-        pytest.skip(f"no native core: {exc}")
-    yield core
-    bootstrap.close_native_hidden_host()
-
-
-@pytest.mark.parametrize("mode", ["spectrum", "bubble"])
-def test_the_native_studio_preview_draws_what_the_python_preview_draws(native_core, mode):
-    from tools.visualizer_replay.owner_render_parity import rule_a_frame
-    from ui.studio.surface import HiddenStudioSurface, OffscreenStudioSurface
-
-    native_type, native = _viewport_pixels(mode, HiddenStudioSurface)
-    python_type, python = _viewport_pixels(mode, OffscreenStudioSurface)
-    assert (native_type, python_type) == ("NativeStudioViewport", "StudioViewportItem")
-    assert native.shape == python.shape and (python.max(axis=2) > 8).sum() > 1000
-    # Rule (a) without its mask (the pixels the Python renderer draws translucent, which a Studio frame does not
-    # report): the screensaver route's own proof against the same renderer differs by up to 2 levels there
-    # (owner_render_parity, Bubble), so a frame that fails only on scattered pixels within that bound is the route's.
-    verdict = rule_a_frame(native, python, None, mode)
-    assert verdict["pass"] or (verdict["max_level"] <= TRANSLUCENT_LEVEL and not verdict["flips"]
-                               and not verdict["ties"]), repr(verdict)
-    blank = rule_a_frame(np.zeros_like(python), python, None, mode)                       # control: blank fails
-    assert not blank["pass"] and blank["max_level"] > TRANSLUCENT_LEVEL
 
 
 @pytest.fixture(scope="module")

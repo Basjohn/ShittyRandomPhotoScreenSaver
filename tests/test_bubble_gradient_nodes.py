@@ -1,7 +1,5 @@
 """Production two-node input, persistence, recipe isolation and Settings gesture undo."""
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.models import SpotifyVisualizerSettings
@@ -12,7 +10,6 @@ from ui.tabs.media.bubble_settings_binding import collect_bubble_mode_settings, 
 
 
 def test_custom_nodes_roundtrip_model_snapshot_import_and_runtime_projection():
-    from rendering.quick.visualizer.implementations.bubble import QuickBubbleRenderer
     from core.gradient_geometry import project_linear_gradient
     from types import SimpleNamespace
     points = [.12, .77, .83, .21]
@@ -57,41 +54,3 @@ def test_recipe_switch_and_hydration_preserve_latent_custom_nodes_without_undo(b
         assert not owner.can_undo
 
 
-@pytest.mark.qt
-@pytest.mark.parametrize('size', ((320, 160), (120, 240)))
-def test_custom_nodes_reach_native_gradient_pixels_with_span_and_placement(size, qt_app):
-    import numpy as np
-    from core.gradient_geometry import project_linear_gradient
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tools.labs.render_target import OffscreenRenderTarget
-    from tests.test_bubble_aspect_pixels import _presentation, _snapshot
-
-    width, height = size
-    host, target = QuickVisualizerRenderHost(), OffscreenRenderTarget(width, height)
-    presentation = _presentation(width, height)
-    matrix = (2/width, 0, 0, 0, 0, -2/height, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1)
-    images = []
-    try:
-        for points in ((.1, .9, .9, .1), (.4, .6, .6, .4), (.05, .65, .45, .25)):
-            snapshot = _snapshot(presentation, radius=.02, count=0, overrides={
-                'bubble_gradient_direction': 'custom', 'bubble_gradient_endpoints': points,
-                'bubble_gradient_dark': (0, 0, 0, 255), 'bubble_gradient_light': (255, 255, 255, 255)})
-            target.bind()
-            assert host.render(snapshot=snapshot, viewport=(0, 0, width, height),
-                               logical_size=(float(width), float(height)), matrix_values=matrix) == 'bubble'
-            pixels = target.read_rgba()
-            layout = host._implementations['bubble']._layout_cache
-            x, y, w, h = layout.content_rect
-            gx, gy, bias = project_linear_gradient(points, layout.aspect_ratio)
-            yy, xx = np.mgrid[:height, :width]
-            expected = np.clip((((xx+.5-x)/w-.5)*gx + ((yy+.5-y)/h-.5)*gy + .5+bias), 0., 1.)*255
-            inside = (xx > x+2) & (xx < x+w-2) & (yy > y+2) & (yy < y+h-2)
-            np.testing.assert_allclose(pixels[:, :, 0][inside], expected[inside], atol=1.)
-            assert (pixels[:, :, 3][inside] == 255).all()
-            images.append(pixels)
-        assert not np.array_equal(images[0], images[1])
-        assert not np.array_equal(images[0], images[2])
-    finally:
-        target.make_current()
-        host.release_resources()
-        target.close()

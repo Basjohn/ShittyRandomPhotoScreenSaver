@@ -14,16 +14,17 @@ from tools.visualizer_replay import owner_render_parity as parity
 
 
 def _args(**over) -> argparse.Namespace:
-    values = {"api": "vulkan", "native": True, "native_only": True, "references": None, "references_only": False,
-              "accepted": None, "placements": ["display"]}
+    values = {"api": "vulkan", "native": True, "native_only": True, "placements": ["display"]}
     values.update(over)
     return argparse.Namespace(**values)
 
 
 # ------------------------------------------------------------------------------------------------- the refusals
 
-def test_vulkan_native_only_compare_is_not_refused() -> None:
-    assert parity.vulkan_refusal(_args()) is None
+@pytest.mark.parametrize("over", [{}, {"native_only": False}, {"native": False}])
+def test_vulkan_native_compare_is_not_refused(over) -> None:
+    # ``--native-only`` is an alias of ``--native`` (one renderer: every native run is the native-only compare).
+    assert parity.vulkan_refusal(_args(**over)) is None
 
 
 def test_opengl_is_never_refused_here() -> None:
@@ -31,8 +32,7 @@ def test_opengl_is_never_refused_here() -> None:
                                        placements=["display", "odd"])) is None
 
 
-@pytest.mark.parametrize("over", [{"native": False}, {"native_only": False}, {"references": "folder"},
-                                  {"references_only": True}, {"accepted": "report.json"},
+@pytest.mark.parametrize("over", [{"native": False, "native_only": False},
                                   {"placements": ["display", "overscan"]}])
 def test_vulkan_refuses_what_it_does_not_draw(over) -> None:
     assert parity.vulkan_refusal(_args(**over)) is not None
@@ -48,11 +48,13 @@ def _compare(monkeypatch, tmp_path, hashes: list[str], against: list[str] | None
     monkeypatch.setattr(parity, "card_placement", lambda name: contextlib.nullcontext())
     monkeypatch.setattr(parity, "native_shader_control", lambda *a, **k: contextlib.nullcontext())
 
-    def drawn(mode, script, *, settings, core, on_frame, keep_frames):
+    def drawn(mode, script, *, settings, core, on_frame, keep_frames, draw_inputs=None):
+        assert draw_inputs is None                     # no --windows: every input drawn
         for index, digest in enumerate(hashes):
             on_frame(index, {"hash": digest}, None)
         return {"pixels": [{"hash": digest, "region": [0, 0, 4, 4]} for digest in hashes], "inputs": len(hashes),
-                "native_frames": len(hashes), "native_published": len(hashes)}
+                "native_frames": len(hashes), "native_published": len(hashes), "left_gl_errors": {},
+                "outer_origin": None}
 
     monkeypatch.setattr(parity, "native_drawn_run", drawn)
     entry = None if against is None else {"native_hashes": against}
