@@ -30,7 +30,208 @@ percentages to ms at 90 Hz, which hidden and loaded windows do not reach.
 Separately, every GPU timestamp taken while another process uses the GPU reads about 2x high. This applies to the
 survey's 6.69 ms surface and to 8.4's pass ms.
 
-## 30 Nov evening: quiet-machine readings after the Python renderer deletion (read this first)
+## 30 Nov late night: the operator's own Vulkan session, 04:49:24-04:53:37 (read this first)
+
+The operator ran the saver visible, on Vulkan, at 4K with the card expanded. They double-clicked through the modes
+about every 10-20 s, twice round. Partway through the second lap they added load to the machine. Their observations:
+every mode except Waveform Ribbon held 90 fps and felt fluid, including under the added load, and the usage looked
+the same. Their questions: are we allocating wrong, is there another explanation, and are there lost frames, skips
+or stalls they are not seeing.
+
+Evidence, copied from `logs/` before the next run overwrites it:
+`.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/`
+- `logs/`: every log the session wrote (pid 45252, `backend=vulkan`).
+- `screensaver_frame_trace.bin`: the frame trace.
+- `cadence.txt`: `tools/frame_trace_cadence.py`'s report.
+- `stall_map.txt`: every swap gap over 25 ms, with its wall time, mode, and the GUI thread's stack from
+  `gui_stall_stacks.log`.
+- `present_and_swap.txt`: draw-to-swap and swap-gap statistics per mode, plus swap-gap histograms.
+
+The scripts that made these are in `20261130_tools/`: `stallmap.py`, `present.py`, `window2.py` (events around one
+gap) and `threads.py` (busy Python threads per stall). Run them as
+`.venv/Scripts/python.exe <script> <trace.bin>`. They read the trace through `tools.frame_trace_cadence._records`.
+
+### G1. The short answer
+
+- **Allocation is fine.** VRAM follows the mode and is released on every switch. There is no leak (G4).
+- **Yes, there is another explanation for the usage, and it is mostly the clock.** The same mode, drawing 90 fps,
+  read 4-5x less GPU once the operator added load (G2). A high Task Manager % on a lightly loaded GPU is the power
+  governor holding a low clock. It is not saturation. Part of the drop is not explained by the clock alone (G2,
+  last point).
+- **There are hitches you can mostly not see, plus one kind you can.** The visible ones are at mode switches: one
+  140 ms GUI-thread block, then a swap gap of 100-750 ms, then an 80 ms block (G3a). Between switches, almost all
+  the "late" frames are CPU submit jitter that the swap chain's queue absorbs. That is why it feels fluid (G3c).
+- **GUI starvation is back in name only.** The cadence tool labels the steady-state gaps `gui_starved`, but the
+  GUI thread is idle in `app.exec` in all 12 of them, and the time is spent waiting in present (G3b). The real GUI
+  blocks are all at switches, and every one has a named caller.
+- **Waveform Ribbon is short of frames, as known.** It draws 57-82 frames a second against 90 revisions (G3d).
+
+### G2. Usage against performance: the same work reads 80 % and 12 %
+
+`screensaver_usage.log` samples the saver process every 15 s. Each sample covers the 15 s before its time stamp.
+The process-scoped PDH counter reads Vulkan correctly here: the quiet 81.8 % matches the operator's Task Manager.
+It under-reads OpenGL only (trap 4). The mode column comes from `screensaver_perf.log`'s `[PERF_HUD]` lines.
+Every mode drew 89-90 fps across these windows, apart from the second each switch landed in.
+
+| Sample | Window covers | gpu_busy_pct | vram_dedicated_mb | private_app_mb |
+|---|---|---|---|---|
+| 04:49:42 | Extruded Bubble only | 74.2 | 2040 | 2643 |
+| 04:49:57 | Extruded Bubble only | **81.8** | 2040 | 2645 |
+| 04:50:12 | EB to :58, then Waveform Ribbon | 57.9 | 1906 | 2575 |
+| 04:50:27 | Waveform, Spectrum, Oscilloscope, Bubble | 32.8 | 712 | 1496 |
+| 04:50:42 | Bubble, then Dev Curve | 44.7 | 685 | 1347 |
+| 04:50:57 | Dev Curve to :43, then Shockwave Grid | 60.6 | 1400 | 2082 |
+| 04:51:12 | Shockwave Grid only | **46.9** | 1400 | 2082 |
+| 04:51:27 | Shockwave, then EB from :16 | na | na | 2890 |
+| 04:51:42 | EB to :36, then Waveform | 39.5 | 1938 | 2656 |
+| 04:51:57 | Waveform, Spectrum | 17.0 | 802 | 1793 |
+| 04:52:12 | Oscilloscope to :01, then Bubble | **36.6** | 707 | 1543 |
+| 04:52:27 | Bubble to :23, then Dev Curve | **9.4** | 690 | 1477 |
+| 04:52:42 | Dev Curve, Sphere, Extruded Spectrum, Shockwave from :34 | 9.5 | 856 | 1661 |
+| 04:52:57 | Shockwave to :50, then EB from :51 | **12.2** | 966 | 1791 |
+
+What this shows:
+
+1. **The drop starts between 04:52:12 and 04:52:27.** The window that is mostly Bubble read 36.6 %. The next one, also
+   mostly Bubble, read 9.4 %. Both drew 90 fps. That is when the operator's load came on.
+2. **Shockwave Grid plus EB read 12.2 % under load.** On the first lap, Shockwave alone read 46.9 % and EB alone read
+   74-82 %, so a mix of the two should read about 60 %. It read a fifth of that, with both modes drawing 90 fps.
+3. **The explanation is the clock (traps 1 and 2).** Task Manager's % is busy time at whatever clock the governor
+   picked. With only the saver running, the NVIDIA governor holds the core low (C's quiet table logged 285-1500 MHz
+   for the light modes). The same 11.1 ms frame's work then fills more of the frame, and the percentage reads high. The
+   operator's load pushed the clock up, the saver's work finished sooner, and its share fell while 90 fps held. So
+   **80 % at idle never meant the saver was short of GPU.** It meant the GPU had been allowed to idle down.
+4. **The clock does not explain all of it.** EB's quiet cost at the top clock was 5.04 ms a frame (C, at 2775 MHz),
+   which is 45 % at 90 fps. Shockwave normalised to 2775 MHz is ~3.3 ms, about 30 %. So even at full clock, the
+   04:52:57 window should read ~35-40 %, not 12.2 %. The remainder is either the process PDH counter under-reading
+   while another process shares the GPU (trap 4 seen on Vulkan for the first time) or the operator's load being
+   on a different engine. This log cannot tell which, because it records neither the clock nor the system-wide 3D
+   share. **Diagnostic to add:** `gpu_clock_mhz` and `gpu_3d_system_pct` on every `[USAGE] sample` line, read the way
+   `tools/visualizer_live_check.py` reads them (`:333`, `:1289`). That settles it at the next session.
+5. **This does not change the target.** At a quiet machine the operator sees 80-90 %, and that is what we reduce
+   (trap 1). What changes is how to read it: as ms a frame at the clock, not as headroom left.
+
+### G3. Lost frames, skips and stalls
+
+All figures from the frame trace (`native_visualizer_draw` and `native_visualizer_swap` events), grouped by the
+mode in force. "Draw-to-swap" is the time from the render thread's draw to its swap returning: time spent blocked in
+present. "Swap gap" is the time between consecutive swaps.
+
+| Mode | Frames | Draw-to-swap median | p99 | max | > 8 ms | Swap gap median | p99 | > 13 ms | > 25 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| Extruded Bubble | 5144 | 0.31 | 4.44 | 56.7 | 7 | 11.07 | 18.5 | 15.1 % | 19 |
+| Waveform Ribbon | 3880 | 0.39 | 3.75 | 13.8 | 3 | 12.10 | 23.2 | **42.3 %** | 24 |
+| Spectrum | 1203 | 0.41 | 5.87 | 12.3 | 3 | 11.80 | 18.5 | 11.1 % | 7 |
+| Oscilloscope | 769 | 0.29 | 5.65 | 7.7 | 0 | 11.33 | 18.2 | 8.3 % | 6 |
+| Bubble | 2636 | 0.34 | 5.58 | 15.6 | 5 | 11.55 | 17.4 | 9.3 % | 16 |
+| Dev Curve | 1209 | 0.33 | 5.83 | 42.0 | 4 | 11.61 | 17.8 | 7.4 % | 8 |
+| Shockwave Grid | 4227 | 0.32 | 5.18 | 57.4 | 10 | 11.15 | 19.1 | 11.2 % | 19 |
+| Sphere | 426 | 0.64 | 4.52 | 7.6 | 0 | 12.03 | 15.8 | 6.3 % | 3 |
+| Extruded Spectrum | 84 | 0.30 | 4.24 | 4.2 | 0 | 11.37 | 16.1 | 3.6 % | 0 |
+
+#### G3a. Mode switches: the hitches you can see
+
+There are 121 swap gaps over 25 ms in the session (`stall_map.txt`). They cluster at the operator's double-clicks.
+Each switch produces the same three-part sequence, and each part's caller is in `gui_stall_stacks.log`:
+
+1. **~130-145 ms GUI block at the click.** Stack: `_semantic_double_click_hit_test` → `handles_semantic_double_click_at` →
+   `_cycle_mode` → `_cycle_quick_visualizer_mode`, reached through `expanded_display_coordinator.mode_cycle_requested`.
+   The time is the settings copy: `_to_plain_value` and `deepcopy` of the settings tree. Seen at every switch: 145.7,
+   145.0, 134.9, 135.9, 138.1 and 140.4 ms on the first lap.
+2. **A 100-750 ms swap gap while the new mode's first frame arrives.** Stack: `_deliver_reply` → `committed` →
+   `_on_worker_committed`, then `sync_present` → `_sync_present_transaction` → `sync_latest` →
+   `_request_retained_present` and `_apply_resolved_presentation`. The largest are the switches **into Waveform Ribbon
+   and Shockwave Grid**: 751.3 ms (04:49:59), 482.6 ms (04:50:43), and on the second lap 734, 752 and 487 ms. Dev
+   Curve's was 102.8 ms. This is the known swap-gap item. The HUD's `dt_max_ms=490.56` at 04:49:59 is the same event.
+3. **~70-85 ms GUI block once the new mode is up.** Stack: `sync_present` → `_sync_present_transaction` →
+   `_complete_quick_visualizer_mode_change` → `_refresh_all_quick_context_menus` → `context_menu.replace_entries` →
+   `entriesChanged.emit()`. Every context menu is rebuilt on every mode change: 82.9, 72.2, 81.2, 73.1 and 51.2 ms.
+   Into Bubble it repeated as six gaps of 26-53 ms in a row (04:50:26.668-.890).
+
+So each switch costs the operator roughly 0.3-1.0 s of stutter, and none of it is GPU. Parts 1 and 3 are pure Python
+on the GUI thread and can be removed without touching presentation: copy only the visualizer's keys (or the changed
+key) instead of the whole tree, and refresh only the menu entry that changed, or only menus that are open. Part 2
+needs the attribution done first (which wait the first frame of Waveform and Shockwave sits in).
+
+#### G3b. Between switches: present blocking, mislabelled as GUI starvation
+
+About a dozen steady-state gaps of 33-127 ms occur with no switch nearby, mostly in EB (04:49:32, :37, :42, :48).
+`tools/frame_trace_cadence.py` labels them `gui_starved`, because the GUI wake came late. But:
+
+- `gui_stall_stacks.log` shows the GUI thread in `app.exec` (idle in the event loop) in all 12, with no busy Python
+  thread (`threads.py`).
+- The render thread had drawn on time. At 04:49:37 the draw ended 10.1 ms into the gap and the swap returned at
+  66.8 ms: **~57 ms blocked inside present.** The largest draw-to-swap times in the table (EB 56.7 ms, Shockwave
+  57.4 ms, Dev Curve 42.0 ms) are these.
+
+So the GUI was not starved. The render thread waited in `vkQueuePresentKHR`, and the GUI wake that follows each swap
+came late as a consequence. These are rare (7 in 5144 EB frames over 8 ms) and short enough that one or two frames
+repeat. The cadence tool should check draw-to-swap before it says `gui_starved` (a tooling fix, no product change).
+What the present waits on (DWM, another process on the GPU, the driver's queue) is not visible in this trace. The
+CORE RULE stands: presentation is not to be touched. This is recorded, not chased.
+
+#### G3c. Why it feels fluid although the "late" counts look bad
+
+The swap-gap histograms are continuous from 6 to 17 ms, not bunched at 11.1 and 22.2 ms (`present_and_swap.txt`).
+If frames were being dropped at the display, the gaps would come in whole refresh intervals. Instead, the swap call
+returns whenever the CPU submits, and the swap chain's FIFO queue smooths that out before the display. A 15 ms gap
+followed by a 7 ms gap shows on screen as two normal frames. So "late %" and "swap gap > 13 ms" overstate visible
+misses for every mode except where gaps run long in a row. That is only Waveform Ribbon and the switches.
+
+#### G3d. Waveform Ribbon
+
+It is the one mode that is really short. The HUD shows `viz_draw_fps` 57-82 against `viz_revision_hz` 90 for the whole
+of each Waveform stretch (first lap 73-82, second 61-90, third 55-85). 42 % of its swap gaps are over 13 ms and the
+histogram has a real second hump at 14-22 ms. This is the route wait found on 29 Nov (step 4), still open, and it is
+CPU-side: draw-to-swap is 0.39 ms median.
+
+### G4. Allocation
+
+VRAM dedicated to the saver, by mode (from G2's table, steady windows): Extruded Bubble ~2040 MB, Shockwave Grid
+~1400 MB, Waveform/Spectrum ~800 MB, Bubble/Dev Curve/Oscilloscope ~685-712 MB. Each switch releases the previous
+mode's memory within one sample: EB 2040 MB, then 712 MB once on the light modes; Shockwave 1400 MB, then 1938 MB on
+EB, then 802 MB on Waveform and Spectrum. Private bytes follow the same
+pattern (2.6 GB on EB, 1.3-1.5 GB on light modes). There is no growth across the two laps, so no leak.
+
+EB's extra ~1.3 GB over the light modes is its 4K targets: the multisampled scene and the blur chain at full size.
+The only lever that shrinks it is 8.10, which is lossy and last. It costs memory, not frame time, and does not
+explain any of G2 or G3.
+
+### G5. Other things the logs show
+
+- **`pacer_target_hz=60.000` on every HUD line** on a 90 Hz display, while draws run at 90. Either the field reports a
+  default and not the pacer's live target, or the pacer is not the thing driving cadence in this path. Recorded only:
+  the CORE RULE forbids touching the pacer, and the cadence is correct.
+- **`scene_fps` of 110-158** at switches and crossfades (04:49:29 158, 04:49:31 134, 04:50:13 136), and once in the
+  middle of Spectrum (04:50:17, 156). The scene renders
+  above the refresh rate for a second or two at those times. Worth a look in the same pass as G3a part 2, since extra
+  scene frames at a switch also cost GPU.
+- **`viz_revision_hz` spikes** of 2813, 11600 and 18997 on the second each switch into Waveform Ribbon. That is a
+  burst of revisions delivered at once (the worker catching up after the gap), not a real rate. It lines up with G3a
+  part 2's longest gaps.
+- **`viz_age_ms=137.83`** on Spectrum at 04:51:56, the second before the switch to Oscilloscope. One stale frame at the
+  switch.
+- **Clean:** `worker_visualizer.log` has no failures (`skipped_deadlines` 0-1). `native_faults.log` is empty for this
+  session. `hang_stacks.log` armed only for the settings dialog. `screensaver_qml.log` has 0 warnings.
+- **Slow but outside the visualizer:** one `[MEDIA_RUNTIME] slow shared refresh total_ms=1534` at start-up, and a
+  settings `_admit_settings_requested` UI callback of 247 ms when the settings dialog opened.
+
+### G6. What to do with this, ranked
+
+1. **Remove the switch-time GUI blocks (G3a parts 1 and 3).** ~210-230 ms of GUI-thread time per switch, pure
+   Python, no presentation change. Scope: `_cycle_quick_visualizer_mode` (copy only what it needs) and
+   `_complete_quick_visualizer_mode_change` → `_refresh_all_quick_context_menus` (refresh only what changed).
+2. **Add `gpu_clock_mhz` and `gpu_3d_system_pct` to `[USAGE] sample`** (G2 point 4). Opt-in diagnostic cost is one
+   NVML/PDH read per 15 s. It turns every operator session into a usable reading.
+3. **Attribute the 480-750 ms first-frame gaps into Waveform Ribbon and Shockwave Grid** (G3a part 2), then fix the
+   wait that dominates. Diagnose with the existing trace events first.
+4. **Teach `frame_trace_cadence.py` to check draw-to-swap before labelling `gui_starved`** (G3b). Tooling only.
+5. **Waveform Ribbon's route wait** (G3d), already on the plan from 29 Nov.
+
+None of these is a cadence or presentation change. Section E's GPU items (Bubble on Vulkan, the retakes, the visible
+pair) are unchanged and still need the displays.
+
+## 30 Nov evening: quiet-machine readings after the Python renderer deletion
 
 This section supersedes the load-taken figures above where they disagree. Every run below was taken on a **quiet
 machine**: no other worktree's tests, Spotify and Firefox idle in the background. Each run was hidden on Display 1, used
@@ -229,11 +430,9 @@ Traps, each learned the hard way today:
    `display/d1_run/20261130_attr_spectrum_{vulkan,opengl}/`). So the Vulkan window costs DWM work even hidden. A
    visible window will cost more. This is why the visible pair is owed (E, item 3). The all-modes pass's own process samples read dwm at 0.0-0.12 % (C, item 8), so this is not settled.
 9. **WPA was not needed for the answer and is not installed.** The frame trace's bins give CPU phases, not GPU engine
-   time per queue. The elevated `wpr -start GPU` trace (taken with the operator's yes, Spectrum Vulkan then OpenGL)
-   is at `D:/Temp/Scratch/SRPSS/etw/vk_gl_spectrum.etl`, 3.9 GB, **unparsed**. `Get-WinEvent` is far too slow on it.
-   Reading it needs WPA (Windows ADK, a download: the operator's yes first) or deleting it. The frame timer plus the
-   tree's process samples answered the question without it. Recommendation: delete it unless E item 3 points at DWM or
-   the present path.
+   time per queue. The elevated `wpr -start GPU` trace (Spectrum Vulkan then OpenGL, 3.9 GB) was deleted unparsed on
+   30 Nov: reading it needed WPA (a download), and the frame timer plus the tree's process samples answered the
+   question. Take a fresh one only if E item 3 points at DWM or the present path.
 
 Frame-timer readings for Spectrum, quiet, hidden (`visualizers/spectrum/live_check/20261130_gpuframe_spectrum_{vulkan,opengl}/`):
 Vulkan **0.90 ms** a frame, OpenGL **1.25 ms**. Vulkan is cheaper inside the window on a light mode.
