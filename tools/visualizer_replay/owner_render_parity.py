@@ -1180,11 +1180,18 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
     difference, both paths' frames of the first differing input and their difference map) are written."""
     if sampling not in SAMPLINGS:
         raise ValueError(f"unknown sampling {sampling!r}")
+    from tools.visualizer_replay.owner_worker_gate import PARTNER
+
     script = parity_script(clip_frames, mode)
     settings = section_settings(mode, variant)
     with contextlib.ExitStack() as stack:
         if sampling == "single":
             stack.enter_context(single_sample_scene_targets())
+            # The native programs that read their tier's samples on the native side (Neon Lake, Sphere, Extruded
+            # Spectrum) single-sampled too, for the mode and the mode its script switches to: a multisampled native
+            # draw does not repeat byte for byte, so the in-process repeat itself differed (gate 2, 30 Nov).
+            for drawn_mode in dict.fromkeys((mode, PARTNER.get(mode, "spectrum"))):
+                stack.enter_context(native_single_sampled(drawn_mode))
         worker = drawn_run(mode, script, worker=True, supervisor=supervisor, namespace=None, settings=settings)
         in_process = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
                                settings=settings)
