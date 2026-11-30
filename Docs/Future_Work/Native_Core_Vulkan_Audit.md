@@ -128,6 +128,55 @@ approval.
 5. **Sections C, E items 2 and 4, and finding 1's "Vulkan window extra" were all built on PDH comparisons across
    APIs.** Read them in the light of H1 and H3. Their within-API figures stand.
 
+### H5. Present stalls, compared across APIs in the same takes
+
+Method: `20261130_tools/present.py <take>/logs/screensaver_frame_trace.bin` on every displays-on take. "Draw" is
+`QUICK_AFTER_RENDERING` with a native draw, on the render thread after the scene graph and before `QRhi::endFrame`.
+"Swap" is `frameSwapped`, after `endFrame`. So draw-to-swap is `endFrame` on the CPU: the submit plus the present
+call. Ignore the mode label the script prints; one take is one mode.
+
+| Take | Vulkan draw-to-swap median / p99 / max ms | > 8 ms | OpenGL median / p99 / max ms | > 8 ms |
+|---|---|---|---|---|
+| Bubble (90 Hz) | 0.29 / 5.54 / 14.2 | 3 | 0.10 / 0.89 / 7.1 | 0 |
+| Bubble trail off (90 Hz) | 0.32 / 5.50 / 12.7 | 1 | 0.10 / 0.91 / 6.7 | 0 |
+| Spectrum | 0.33 / 14.29 / 17.3 | 19 | 0.10 / 0.98 / 4.6 | 0 |
+| Oscilloscope | 0.29 / 6.82 / 21.5 | 9 | 0.09 / 0.74 / 5.3 | 0 |
+| Sphere | 0.27 / 8.49 / 20.3 | 12 | 0.25 / 1.42 / 22.8 | 3 |
+| Shockwave Grid | 0.23 / 3.60 / 9.3 | 2 | 0.09 / 2.13 / 5.8 | 0 |
+| Waveform Ribbon | 0.33 / 4.09 / 9.9 | 1 | 0.12 / 2.95 / 4.7 | 0 |
+
+- **The rare long present waits are Vulkan's.** In 20 s takes, Vulkan's `endFrame` blocks for over 8 ms on 1 to 19
+  frames, and OpenGL's almost never does. Vulkan's median is also ~0.2 ms higher: the submit and present cost on the
+  render thread, which is CPU time, not GPU.
+- **They do not add visible hitches in these takes.** At 90 Hz, Bubble's swap gaps over 25 ms are 4 on Vulkan against
+  4-5 on OpenGL. The FIFO queue absorbs a blocked present when the frame before it was early.
+- In the operator's visible session, the same kind of wait ran up to ~57 ms (G3b). The visible pair (E item 3) is the
+  only way to tell whether visibility (DWM composing the Vulkan swapchain) lengthens it.
+- **Lever: none outside the present path.** The wait is inside `vkQueuePresentKHR`, so the CORE RULE applies
+  (diagnosis only). Recorded. Revisit only if the visible pair shows visible hitches that OpenGL does not have.
+
+### H6. The fixed Vulkan window overhead, re-checked with nvidia-smi
+
+- **At 90 Hz on Bubble:** 43 % against 43 % utilisation at 2775 MHz, and frame timers of 5.04 against 4.90 ms. A
+  fixed 0.5 ms extra would show as ~4.5 points. The resolution is about ±1-2 points, so any fixed GPU extra is under
+  ~0.2 ms.
+- **On the light modes (all at the ~64 Hz cadence, low clocks):** utilisation × clock is mixed. Spectrum and Waveform
+  are equal. Oscilloscope and Sphere read higher on Vulkan (+27 %, +60 %, at 7-20 % utilisation, where integer
+  percentages are coarse). Shockwave reads higher on OpenGL.
+- **Verdict: no fixed GPU overhead worth a change.** The Vulkan extra that is real is ~0.2 ms of render-thread CPU in
+  `endFrame` (H5). E item 4 stays withdrawn. If the attended retakes at 90 Hz 4K show Oscilloscope or Sphere still
+  higher by nvidia-smi at matched clocks, reopen it for those two modes only.
+
+### H7. Work in flight (30 Nov, after H1-H6)
+
+- **8.2 Bubble successor:** in worktree `agent-a5574405d4ba1c409`. It merges main and wires its predecessor's
+  16x16-tile bitmask pass (`bubble_tiles.frag`, WIP e2c928419) into the native core on both APIs. `bubble.frag`'s
+  wake, ghost and hero loops then visit only the bubbles whose conservative boxes touch the tile, with the loop bodies
+  unchanged. So it has to be exact against the current native frames. The lead builds it on GitHub, then measures
+  nvidia-smi pairs on Display 1 at 90 Hz 4K.
+- **The rest of the mode-switch click (G6 item 1's "Left at the click"):** an agent is removing the ~55 ms activation
+  build and the 13 ms preset-name read at their owners.
+
 ## 30 Nov late night: the operator's own Vulkan session, 04:49:24-04:53:37
 
 The operator ran the saver visible, on Vulkan, at 4K with the card expanded. They double-clicked through the modes
