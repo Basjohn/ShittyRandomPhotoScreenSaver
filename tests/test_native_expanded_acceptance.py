@@ -113,9 +113,13 @@ def test_selected_owners_are_serial_and_failures_cannot_publish_partial_sets(
         calls.append('ordinary')
         assert kwargs['window'] == (2, 4) and kwargs['module_dir'] == tmp_path
         assert 'deliveries' not in kwargs and 'delivery_presentation' not in kwargs
+        from tools.visualizer_replay.response_view import ResponseView
+        response = ResponseView(_mode, 2, 4)
+        for index in range(2, 4):
+            response.add(index, {'drawn': False})
         return {'digests': {'inputs': 2, 'columns': {name: rs.ZERO * 2 for name in rs.L_COLUMNS if name != 'geometry'}},
                 'complete': not fail_l, 'switch_input': 4, 'stopped_at': None, 'clip_frames': 4,
-                'module': {'abi': 57}, 'halves': {}}
+                'module': {'abi': 57}, 'halves': {}, 'response_view': response.entry()}
 
     def player(command, **kwargs):
         calls.append('native')
@@ -193,3 +197,61 @@ def test_cost_counts_delivery_once_and_selected_render_repeats_without_unselecte
     assert all_parts['total_s'] == 60
     p_only = rs.estimate('oscilloscope', 'compare', [item], ['P'], ['vulkan'], tmp_path)
     assert p_only['runs'][0]['parts_s'] == {'vulkan': 12, 'delivery_cpu': 7}
+
+
+def test_l_reference_view_publishes_atomically_and_only_failure_replays_response(tmp_path, monkeypatch):
+    import struct
+    from core.visualizer_engine.native_schema import schema_for_mode
+    from tools.visualizer_replay.response_view import ResponseView
+
+    mode, item = _seam(monkeypatch, tmp_path, ('L',))
+    schema = schema_for_mode(mode)
+
+    def response(value):
+        record = bytearray(schema.layout.size)
+        struct.pack_into('<II', record, 0, schema.schema_id, schema.layout.size)
+        struct.pack_into('<d', record, schema.layout.field('u_bright').offset, value)
+        collector = ResponseView(mode, 2, 4)
+        for index in range(2, 4):
+            collector.add(index, {'drawn': True, 'record': record})
+        return collector.entry()
+
+    failing, calls = [False], []
+
+    def run(_mode, **kwargs):
+        calls.append(kwargs)
+        if kwargs.get('response_only'):
+            assert kwargs['window'] == (2, 4) and kwargs['settings_file'] is None
+            assert 'module_dir' not in kwargs and 'expect' not in kwargs
+            return {'complete': True, 'response_view': response(1)}
+        n = 1 if failing[0] else 2
+        columns = {name: rs.ZERO * n for name in rs.L_COLUMNS if name != 'geometry'}
+        if failing[0]:
+            columns['record'] = '01' * rs.DIGEST_BYTES
+        result = {'digests': {'inputs': n, 'columns': columns}, 'complete': not failing[0],
+                  'switch_input': 4, 'stopped_at': {'input': 2, 'column': 'record'} if failing[0] else None,
+                  'clip_frames': 4, 'module': {'abi': 57}, 'halves': {}}
+        if kwargs.get('collect_response'):
+            result['response_view'] = response(0)
+        return result
+
+    monkeypatch.setattr(identity, 'run', run)
+    store = tmp_path / 'store'
+    def execute(action):
+        return identity.baseline_runs(mode, action, [item], out=tmp_path / action, module_dir=tmp_path,
+            store=store, layers=('L',), reason='intentional test capture', full=True)
+
+    assert execute('capture')['pass']
+    file = rs.path(mode, 'L', store=store)
+    saved = file.read_bytes()
+    entry = rs.load(file)['runs'][rs.material_key(item)]
+    assert entry['response_view'] == response(0) and entry['provenance']['material'] == item
+    assert len(calls) == 1 and calls[0]['collect_response']
+    assert execute('compare')['pass']
+    assert len(calls) == 2 and calls[1]['collect_response'] is False
+    failing[0] = True
+    changed = execute('compare')
+    assert not changed['pass'] and len(calls) == 4 and calls[-1]['response_only']
+    diagnostic = changed['runs'][rs.material_key(item)]['L']['response_diagnostic']
+    assert diagnostic['available'] and not diagnostic['identical'] and diagnostic['changed_metrics'] == 1
+    assert file.read_bytes() == saved

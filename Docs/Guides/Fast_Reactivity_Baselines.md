@@ -858,9 +858,10 @@ new expensive captures.
 
 ### F. Response/failure diagnostics
 
-- [ ] Capture lightweight accepted response views where useful, containing no reversible audio.
-- [ ] Passing compare: do not run the response view.
-- [ ] Failing compare: run before/after first on the failing take/window only.
+- [x] Capture lightweight accepted response views where useful, containing no raw audio/records. Section 18.5 owns
+  the implemented whitelist, count-only limitations and focused proof; no new permanent baseline is thereby admitted.
+- [x] Passing compare: do not run the response view.
+- [x] Failing compare: compare the saved accepted view against one current replay of the failing take/window only.
 - [ ] If a visual smoothing failure is actually freshness/pacing, route it to T and add the right live negative
   control rather than retuning smoothing or expanding P.
 
@@ -1073,6 +1074,45 @@ evidence root. The retained `.artifacts/handover/expanded_owner_integration.py` 
 canonical duration for this tooling diagnostic only; its scratch references are not permanent material admission.
 Prefix/completion, serial owner ordering, explicit player success, positive stored bytes, stale-report refusal and
 unknown old-cost controls are covered by `tests/test_native_expanded_acceptance.py` and adjacent store/player tests.
+
+### 18.5 Accepted response views and failure-only replay
+
+An L capture collects fixed input-index buckets from the same native records already being judged, then stores
+the view inside that L run. It inherits the run's recording/manifest, fixture/settings and material provenance,
+and publishes in the same selected-reference transaction. The view records its own schema/layout/range identity.
+Passing compares construct no response collector and do no additional replay. A failed L compare first validates
+the saved view, then replays only that selected take/window from input zero through the same ordinary owner. This
+response-only path skips L block packing, renderer JSON packing, native digests and logical-frame digests. It
+reports its conditional wall time separately. P-only captures never collect a response view.
+
+`response_view.py` keeps only whitelisted scalar or pooled statistics (count/min/max/mean) in fixed buckets. Spectrum
+and ES use only active level/peak lanes; ES indices are discarded. Devcurve pools each consumed lane. Oscilloscope
+uses flare/drive values without trace coordinates. Sphere, Neon Lake and EB retain their selected drives/counts.
+Bubble and Waveform currently retain counts only, explicitly labelled as a limitation; those views cannot explain
+a changed radius, waveform shape or musical amplitude. No view retains raw audio, native records, point positions
+or individual trajectories. An identical view does not prove that unobserved state or pixels are unchanged.
+
+Missing accepted views report diagnostic unavailability without spending a replay; malformed/incompatible views
+are explicitly refused. Neither causes automatic re-baselining. Fixed array statistics are required for every
+drawn input; optional active-lane statistics must form complete groups with consistent counts. Unknown measures,
+bad schema/ranges, incomplete/reordered input, invalid lengths and nonfinite values/results refuse. Reports bound
+the changed aggregate list. Packing-only negative controls are explicitly listed as excluded from this record
+diagnostic, since their perturbation occurs after the observed record.
+
+A selected standalone diagnostic is:
+
+```powershell
+python -m tools.visualizer_replay.native_record_identity --mode oscilloscope --recording human_heavy1 --seconds 0.5 --settings-file tools/baselines/reactivity/settings/oscilloscope_tier2_fixture.json --response-only --start-input 20 --end-input 32 --out .artifacts/evidence/native_core/fast_proof/osc_response
+```
+
+It preserves original input order, warms from zero and stops at the selected exclusive end. It is a diagnostic,
+not an L/P/T acceptance result. The actual command passes on 30 Nov in 0.9 s, with a loaded 46-input clip and the
+selected 20–31 window: `native_core/fast_proof/20261130_response_view/osc_response/native_record_identity.json`.
+The focused source/CPU proof covers real ordinary capture versus no-L response replay, accepted transaction
+publication, zero passing-compare response work, one scoped failure replay, unchanged accepted bytes, strict
+schema/whitelist/privacy checks and aggregate controls. Root's adjacent response/acceptance/store/player gate
+passes 165 checks in 11.39 s; two older full Bubble/EB repeat controls are deliberately excluded. Terra High's
+bounded source audit is clear after the pooled-group validation fix. No additional native build or GPU sweep is needed.
 
 The standard is unchanged: **accepted behavior must not drift unnoticed**. The process is changed so the standard is
 cheap enough to run when it matters instead of becoming a two-hour ritual that people learn to avoid.

@@ -1028,12 +1028,14 @@ class IdentityMirror:
 
     def __init__(self, declaration: LMode, core: Any, *, switch_input: int, out: Path | None,
                  controls: tuple[tuple[str, int], ...] = (), window: tuple[int, int] | None = None,
-                 delivery_only: bool = False, virtual_display: Any = None) -> None:
+                 delivery_only: bool = False, virtual_display: Any = None, response_only: bool = False) -> None:
         self.declaration = declaration
         self.delivery_only = delivery_only
+        self.response_only = response_only
+        self.response = None
         self.virtual_display = virtual_display
-        self.blocks = None if delivery_only else NativeBlocks(declaration, core)
-        self.digests = None if delivery_only else NativeDigests(declaration.mode_id)
+        self.blocks = None if delivery_only or response_only else NativeBlocks(declaration, core)
+        self.digests = None if delivery_only or response_only else NativeDigests(declaration.mode_id)
         self.captured_inputs = 0
         self.resource_failures = 0
         self.runtime: Any = None
@@ -1086,7 +1088,9 @@ class IdentityMirror:
             self._core_record = record
 
     def _perturbed(self, record: bytes) -> bytes:
-        f = self.blocks.schema.layout.field(self.declaration.ulp_field)
+        from core.visualizer_engine.native_schema import schema_for_mode
+
+        f = schema_for_mode(self.declaration.mode_id).layout.field(self.declaration.ulp_field)
         out = bytearray(record)
         value = struct.unpack_from("<d", out, f.offset)[0]
         struct.pack_into("<d", out, f.offset, math.nextafter(value, math.inf))
@@ -1127,6 +1131,15 @@ class IdentityMirror:
         """One input: what reached the core digested (``NativeDigests.add``)."""
         if self.delivery_only:
             return self._capture_frame(index)
+        if self.response_only:
+            self.index = index
+            selected = self.window is None or self.window[0] <= index < self.window[1]
+            if selected:
+                native = self._native(pack_blocks=False)
+                self.response.add(index, native)
+                self.selected_drawn += int(native['drawn'])
+            self.index = index + 1
+            return {"input": index, "response_observed": selected}
         self.index = index
         selected = self.window is None or self.window[0] <= index < self.window[1]
         # The native packer is stateless. Warm the entire owner, but do not pack blocks that neither L nor P uses.
@@ -1137,6 +1150,8 @@ class IdentityMirror:
         if selected:
             self.selected_drawn += int(bool(native['drawn']))
             self.digests.add(native)
+            if self.response is not None:
+                self.response.add(index, native)
         else:
             # Arena writes are per-input, including during warm-up; never carry them into the window.
             self.digests._writes.clear()
@@ -1248,6 +1263,10 @@ class IdentityMirror:
             stream.write(json.dumps(line, default=str) + "\n")
 
     def summary(self) -> dict:
+        if self.response_only:
+            return {"selected_drawn": self.selected_drawn, "route_failures": self.route_failures,
+                    "controls_applied": dict(self.applied),
+                    "elapsed_s": round(time.perf_counter() - self.started, 1)}
         if self.delivery_only:
             return {"captured_inputs": self.captured_inputs, "drawn_inputs": self.selected_drawn,
                     "undrawn_inputs": self.captured_inputs - self.selected_drawn,
@@ -1331,7 +1350,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         placement: str = "display", expect: dict | None = None, settings_file: Path | None = None,
         acceptance: bool = False, full_deliveries: bool = False,
         delivery_presentation: dict | None = None, delivery_only: bool = False,
-        capture_end_input: int | None = None) -> dict:
+        capture_end_input: int | None = None, collect_response: bool = False, response_only: bool = False) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only): each input's native digests (``NativeDigests``, the stored baselines' layer L) in the report's
     ``digests``, judged against a stored run by ``reactivity_store.compare_l`` (``baseline_runs``). ``module_dir``: the
@@ -1353,6 +1372,16 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     if mode not in MODES:
         raise ValueError(f"layer L declares {sorted(MODES)}, not {mode!r}")
     virtual_display = None
+    if response_only:
+        if (not recording or module_dir is not None or deliveries is not None or delivery_only
+                or delivery_presentation is not None or restart or placement != "display" or expect is not None
+                or any(kind not in ('ulp', 'drop') for kind, _at in controls)
+                or variant != "a" or not math.isfinite(seconds) or seconds <= 0):
+            raise ValueError("response-only requires a real recording, positive duration and ordinary original inputs; "
+                             "no module, deliveries, expansion, restart, placement, variant override or L expectation")
+        acceptance = collect_response = True
+    if collect_response and (delivery_only or not acceptance or expect is not None):
+        raise ValueError("response capture requires original acceptance inputs without an L expectation or P delivery")
     if delivery_only:
         from tools.visualizer_replay.virtual_display import VirtualDisplay, normalize
 
@@ -1424,7 +1453,14 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     if keep is not None and not (0 <= keep[0] < keep[1]):
         raise ValueError(f"invalid input window {keep!r}")
     mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls, window=keep,
-                            delivery_only=delivery_only, virtual_display=virtual_display)
+                            delivery_only=delivery_only, virtual_display=virtual_display, response_only=response_only)
+    if collect_response:
+        from tools.visualizer_replay.response_view import ResponseView
+
+        start, end = keep if keep is not None else (0, len(clip.frames))
+        if end > len(clip.frames):
+            raise ValueError("response range extends past the original recording")
+        mirror.response = ResponseView(mode, start, end)
     mirror.expect = expect
     stopped = None
     mirror.meta = {"mode": mode, "variant": variant, "clip": clip.name, "seconds": seconds,
@@ -1477,7 +1513,9 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                 stack.enter_context(parity.card_placement(placement))
                 mirror.meta["placement"] = placement
             try:
-                options = ({"virtual_display": virtual_display, "collect_logical": False} if delivery_only else {})
+                options = ({"collect_logical": False} if delivery_only or response_only else {})
+                if delivery_only:
+                    options['virtual_display'] = virtual_display
                 run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
                                                settings=settings, scene_mirror=mirror, **options)
             except FirstDifference as difference:
@@ -1487,6 +1525,14 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         if mirror.deliveries is not None:
             mirror.deliveries.close()
     summary = mirror.summary()
+    if response_only:
+        view = mirror.response.entry()
+        complete = mirror.selected_drawn > 0 and not mirror.route_failures and run_report['inputs'] == end
+        report = {"mode": mode, "purpose": "response_diagnostic", **summary, "complete": complete,
+                  "inputs": run_report['inputs'], "response_view": view}
+        if out is not None:
+            (Path(out) / REPORT_NAME).write_text(json.dumps(report, indent=1), encoding='utf-8')
+        return report
     if delivery_only:
         complete = (summary["captured_inputs"] == run_report["inputs"] == len(clip.frames) > 0
                     and summary["drawn_inputs"] > 0 and not summary["route_failures"]
@@ -1509,6 +1555,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
               "complete": bool(complete and compared > 0 and mirror.selected_judgeable() and stopped is None),
               "digests": mirror.digests.entry(),
               "stopped_at": stopped}
+    if mirror.response is not None:
+        report['response_view'] = mirror.response.entry()
     if out is not None:
         mirror.write_report({"partial": False, "complete": report["complete"], "inputs": report["inputs"],
                              "final_mode": report["final_mode"], "stopped_at": stopped})
@@ -1670,6 +1718,28 @@ def _validate_expanded_capture(folder: Path, mode: str, presentation: dict, resu
         raise rs.Refused(f'expanded delivery capture refused before native playback: {error}') from error
 
 
+def _response_failure(mode, accepted, *, recording, seconds, run_key, window, fixture, controls, out):
+    """One ordinary current-response replay only after L failure; accepted data comes from the stored reference."""
+    from tools.visualizer_replay.response_view import compare_views
+
+    started = time.perf_counter()
+    if accepted is None:
+        return {'available': False, 'reason': 'accepted reference has no response view; no diagnostic replay'}
+    try:
+        compare_views(accepted, accepted)  # refuse malformed stored data before spending another replay
+        current = run(mode, recording=recording, seconds=seconds, run_key=run_key, window=window,
+                      settings_file=fixture, controls=tuple(c for c in controls if c[0] in ('ulp', 'drop')),
+                      response_only=True, out=out)
+        if not current['complete']:
+            raise ValueError('current response replay did not complete the selected range')
+        return {'available': True, **compare_views(accepted, current['response_view']),
+                'wall_s': round(time.perf_counter() - started, 1),
+                'excluded_packing_controls': [list(c) for c in controls if c[0] not in ('ulp', 'drop')]}
+    except (OSError, ValueError, RuntimeError) as error:
+        return {'available': False, 'refused': True, 'reason': str(error),
+                'wall_s': round(time.perf_counter() - started, 1)}
+
+
 def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
@@ -1805,7 +1875,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             expect = None if old is None else {name: rs.split(value) for name, value in old["columns"].items()}
             t0 = time.perf_counter()
             result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
-                         run_key=run_key, expect=expect, window=window, settings_file=fixture, acceptance=True)
+                         run_key=run_key, expect=expect, window=window, settings_file=fixture, acceptance=True,
+                         collect_response=action == 'capture')
             digests = result["digests"]
             stopped = result.get("stopped_at")
             entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
@@ -1816,11 +1887,21 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             if action == "capture" and not result["complete"]:
                 entry["L"]["error"] = "the run did not judge every input of its shown span: not stored"
             elif action == "capture":
+                from tools.visualizer_replay.response_view import compare_views
+
+                view = result.get('response_view')
+                try:
+                    compare_views(view, view)
+                except ValueError as error:
+                    raise rs.Refused(f'captured response view refused: {error}') from error
+                if (view['mode'] != mode or (view['start_input'], view['end_input'])
+                        != (window if window is not None else (0, result['clip_frames']))):
+                    raise rs.Refused('captured response view does not match the selected L material')
                 stored = {**digests, "seconds": seconds, "switch_input": result["switch_input"],
                           "wall_s": entry["L"]["wall_s"],                # the measured time later plans estimate by
                           "clip_frames": result["clip_frames"],
                           "module": rs.module_identity(result["module"] or {}, module_dir),
-                          "provenance": identities[key]}
+                          "provenance": identities[key], "response_view": view}
                 entry["L"]["stored_bytes"] = rs.store_run(l_file, mode=mode, layer="L", api=None, key=key,
                                                           entry=stored, reason=reason)
             else:
@@ -1838,6 +1919,12 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                     if window is not None and entry["L"].get("first_differing_input") is not None:
                         entry["L"]["first_differing_input"] += window[0]
                     entry["L"]["pass"] = entry["L"]["identical"] and stopped is None and result["complete"]
+                    if not entry['L']['pass']:
+                        diagnostic = _response_failure(mode, old.get('response_view'), recording=take, seconds=seconds,
+                            run_key=run_key, window=window, fixture=fixture, controls=controls,
+                            out=out / f'response_{rs.digest(key)}')
+                        entry['L']['response_diagnostic'] = diagnostic
+                        print(f"[RESPONSE DIAGNOSTIC] {mode} {key}: {json.dumps(diagnostic)}", flush=True)
             print(f"[BASELINE L] {mode} {key}: {digests['inputs']} inputs in {entry['L']['wall_s']} s; "
                   + (f"stored ({entry['L'].get('stored_bytes')} bytes in {l_file.name})" if action == "capture" else
                      f"first differing input {entry['L'].get('first_differing_input')}, "
@@ -1976,6 +2063,8 @@ def main(argv=None) -> int:
                              "for tools/visualizer_replay/native_stream_player.py")
     parser.add_argument("--delivery-only", action="store_true",
                         help="CPU diagnostic: actual expanded production-owner deliveries from input zero; no L judgment")
+    parser.add_argument("--response-only", action="store_true",
+                        help="CPU diagnostic: pooled ordinary native response over original inputs; no L packing/judgment")
     parser.add_argument("--capture-end-input", type=int,
                         help="with --delivery-only: capture the exact original prefix [0, END), exclusive")
     parser.add_argument("--presentation", choices=("expanded",),
@@ -2014,6 +2103,13 @@ def main(argv=None) -> int:
     parser.add_argument("--scratch", type=Path, default=None,
                         help=f"with --store and P: where the delivery streams are written (default {SCRATCH})")
     args = parser.parse_args(argv)
+    if args.response_only and (args.store is not None or not args.recording or args.delivery_only
+            or args.deliveries is not None or args.no_blocks or args.module_dir != parser.get_default('module_dir')
+            or args.variant != 'a' or args.placement != 'display'
+            or any(kind not in ('ulp', 'drop') for kind, _at in args.control)
+            or not math.isfinite(args.seconds) or args.seconds <= 0):
+        parser.error('--response-only needs a recording and positive duration; no store, delivery, module, block, '
+                     'variant, placement or packing-control overrides')
     presentation = None
     if args.delivery_only:
         if (args.store is not None or not args.recording or args.deliveries is None
@@ -2090,12 +2186,17 @@ def main(argv=None) -> int:
         del app
         return 0 if report["pass"] else 1
     report = run(args.mode, recording=args.recording, seconds=args.seconds, variant=args.variant, out=args.out,
-                 module_dir=None if args.no_blocks or args.delivery_only else args.module_dir.resolve(),
+                 module_dir=None if args.no_blocks or args.delivery_only or args.response_only else args.module_dir.resolve(),
                  controls=tuple(args.control),
                  deliveries=args.deliveries, run_key=args.run, placement=args.placement, settings_file=args.settings_file,
                  window=None if args.start_input is None else (args.start_input, args.end_input),
                  delivery_only=args.delivery_only, delivery_presentation=presentation,
-                 capture_end_input=args.capture_end_input)
+                 capture_end_input=args.capture_end_input, response_only=args.response_only)
+    if args.response_only:
+        print(f"[RESPONSE DIAGNOSTIC] {args.mode}: {len(report['response_view']['buckets'])} aggregate buckets; "
+              f"{'COMPLETE' if report['complete'] else 'INCOMPLETE'} in {report['elapsed_s']} s", flush=True)
+        del app
+        return 0 if report['complete'] else 1
     if args.delivery_only:
         print(f"[P DELIVERY DIAGNOSTIC] {args.mode}: captured {report['captured_inputs']} inputs from zero "
               f"({report['drawn_inputs']} drawn, {report['undrawn_inputs']} undrawn); "

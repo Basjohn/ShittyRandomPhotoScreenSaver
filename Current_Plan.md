@@ -184,11 +184,6 @@ runs. After 8.11, order by reward:
     mode or 30 min multi-mode needs an explicit milestone decision. No permanent replacement set is captured.
     Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
-  - [ ] **F:** integrate whitelisted pooled response measures from the actual native L record into accepted capture
-    publication, with schema/material/window provenance. Passing compares collect nothing; only a failed selected
-    take/window gets a bounded current-response replay against its saved accepted view. Refuse malformed or
-    nonfinite measures; retain no raw audio, records, positions or trajectories. Prove this with focused CPU
-    schema/ordering/privacy and orchestration controls, not another mode sweep.
   - [ ] **G:** finish focused negative controls and help/reference routing. Select pending regime windows once from
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
     canonical/sentinel fixtures: ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
@@ -255,8 +250,8 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Next: integrate the accepted response view/failure-only replay, then close mode-local material/branch and P
-  admission gates. Independent expanded-owner delivery, acceptance orchestration, resource/player packaging and
+  Next: close mode-local material/branch and P admission gates. Response capture/failure replay, independent
+  expanded-owner delivery, acceptance orchestration, resource/player packaging and
   selected native readiness are complete; do not repeat those checks without an affected change.
   Temporary canonical Oscilloscope L/P capture/compare is proved in the fast guide; reuse its controls.
   Further EB proof-cost cuts are not a gate (operator, 30 Nov). The lead owns checkpoints and next dispatch.

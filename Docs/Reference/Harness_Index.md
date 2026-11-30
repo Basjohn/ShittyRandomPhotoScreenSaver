@@ -1326,10 +1326,13 @@ docstring before running one. Anything that opens a window is operator-only (pro
   adapter/resource coverage and acceptance status; direct player controls remain diagnostic evidence. Format 3's
   `native_stream_resources.py` transports actual mesh/texture/remove calls and program epochs; `native_stream_adapters.py`
   shares production program/schema mappings with the stream-cost consumer, keeping Spectrum's dedicated item API.
-  See Fast guide 18.1–18.4 for scoped recipes, resource validation and unsupported-policy refusals.
+  See Fast guide 18.1–18.5 for scoped recipes, resource validation and unsupported-policy refusals.
   `native_record_identity --delivery-only --presentation expanded --display-pixels W H --dpr R --display-style STYLE`
   is a separate CPU diagnostic: one actual expanded owner from before seed/input zero, complete ordered deliveries,
   no L packing or digests. Require one real recording and a delivery folder; it does not admit acceptance P.
   `virtual_display.py` is its explicit identity/scene/host/route metrics source, independent of the operator's monitor.
+  L capture also stores `response_view.py`'s whitelisted aggregate view in the same transaction. Passing compares
+  collect nothing; failed L gets one scoped `--response-only` ordinary replay with no L packing/digests. Missing or
+  malformed views are reported explicitly, and Bubble/Waveform count-only limitations remain visible (Fast guide 18.5).
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure judgements their harnesses and tests import): libraries, no command.
 - `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time, starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in `tools/baselines/preflip/`.
