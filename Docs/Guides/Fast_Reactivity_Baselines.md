@@ -867,11 +867,14 @@ new expensive captures.
 
 ### G. Documentation/tests before first new baseline
 
-- [ ] Update `Native_Parity_And_Timing_Proof.md`, `Harness_Index.md`, `Docs/Guardrails.md` and tool help so they agree on
+- [x] Update `Native_Parity_And_Timing_Proof.md`, `Harness_Index.md`, `Docs/Guardrails.md` and tool help so they agree on
   local-only master/working recordings, tiers, challenges, branch sentinels and run budgets.
 - [x] Remove/retire old OpenGL routine baseline instructions where Vulkan is the sole judge.
-- [ ] Tests cover missing/mutated recording, manifest mismatch, moved challenge window, uncovered branch, accidental
+- [x] Tests cover missing/mutated recording, manifest mismatch, moved challenge window, uncovered branch, accidental
   re-baseline, too-costly run, worktree retirement, and protected-master immutability.
+  The focused corpus/store gate passes 16 controls in 3.50 s on 30 Nov; expanded acceptance adds valid-but-moved
+  window bounds plus changed manifest/recording/fixture/settings refusal before budget/probe/replay (27 checks,
+  1.66 s). Accepted bytes stay unchanged. Production branch coverage itself remains the open admission gate below.
 - [ ] Close the remaining production-program coverage gaps using actual resolved snapshots and observed draws,
   rather than enumerating an impossible Cartesian product of settings. `reactivity_store.uncovered_variants`
   currently fails closed for Oscilloscope, ES, Sphere, Neon Lake and Waveform. Reuse each mode's production variant/builder;

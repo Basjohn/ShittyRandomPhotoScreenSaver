@@ -90,6 +90,47 @@ def _seam(monkeypatch, tmp_path, layers):
     return mode, item
 
 
+@pytest.mark.parametrize('changed', ['manifest', 'window', 'recording', 'fixture', 'settings'])
+def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, monkeypatch, changed):
+    import hashlib
+
+    mode, item = _seam(monkeypatch, tmp_path, ('L',))
+    previous = {
+        'manifest_sha256': 'manifest', 'recording_sha256': 'recording',
+        'fixture': {'code_variant': rs.CODE_VARIANT, 'sha256': 'code'},
+        'settings_sha256': hashlib.sha256(b'{"test":"settings"}').hexdigest(),
+        'material': dict(item),
+    }
+    if changed == 'window':
+        # Both windows are valid and have the same selection key; bounds still belong to provenance.
+        previous['material']['start_input'] = 1
+        assert rs.material_key(previous['material']) == rs.material_key(item)
+    elif changed == 'manifest':
+        previous['manifest_sha256'] = 'older-manifest'
+    elif changed == 'recording':
+        previous['recording_sha256'] = 'older-recording'
+    elif changed == 'fixture':
+        previous['fixture'] = {**previous['fixture'], 'sha256': 'older-fixture'}
+    else:
+        previous['settings_sha256'] = 'older-settings'
+    file = rs.path(mode, 'L', store=tmp_path / 'store')
+    rs.store_run(file, mode=mode, layer='L', api=None, key=rs.material_key(item),
+                 entry={'inputs': 2, 'columns': {'record': rs.ZERO * 2}, 'provenance': previous,
+                        'module': {'abi': 57, 'sha256': 'old-module'}})
+    saved = file.read_bytes()
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail('changed provenance reached budgeting, Qt/native probing or replay')
+
+    for name in ('run', '_probe_runtime'):
+        monkeypatch.setattr(identity, name, forbidden)
+    monkeypatch.setattr(rs, 'guard', forbidden)
+    with pytest.raises(rs.Refused, match='stale material provenance'):
+        identity.baseline_runs(mode, 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=file.parent, layers=('L',), full=True)
+    assert file.read_bytes() == saved and not (tmp_path / 'out').exists()
+
+
 @pytest.mark.parametrize('layers,fail_l,fail_p,bad_player', [(('P',), False, False, None), (('L',), False, False, None),
     (('L', 'P'), False, False, None), (('L', 'P'), True, False, None), (('L', 'P'), False, True, None),
     (('L', 'P'), False, False, 'missing_pass'), (('P',), False, False, 'missing_stored'),
