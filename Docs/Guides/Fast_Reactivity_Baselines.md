@@ -536,8 +536,21 @@ The existing response tools remain valuable because they explain *why* L changed
 - mode adapters such as Waveform, Extruded Bubble, Neon Lake and Bubble response comparison;
 - new Tier 2 modes need a lightweight response adapter only where a meaningful visible measure exists.
 
-Capture an accepted reference response view with the baseline. On ordinary passing compares, do not rerun it. On an L
-failure, run before/after only on the failing take/window first. Escalate to broader response plots only when needed.
+Capture an accepted reference response view with the baseline. Its source is the same native record that reaches
+the L digest seam, under the same frozen fixture and original input order. Store only explicitly whitelisted,
+pooled response measures in fixed input-index buckets (counts, minima, maxima and means); never store raw records,
+waveform samples, positions, trajectories or audio. Bind the view to its schema, recording/manifest, fixture and
+selected material/window, and publish it in the same transaction as the accepted L reference.
+
+On ordinary passing compares, do not collect or replay this view. On an L failure, the exact compare can stop at its
+first differing input; then one bounded diagnostic replay collects the current view over that same failing
+take/window for comparison with the saved accepted view. It does not rerun the old implementation. Keep this
+additional diagnostic work distinct in the report and cost accounting. A P-only capture has no response-view work.
+Escalate to broader response plots only when needed.
+
+The older tools above are investigative adapters. Several run their own simulations, consult mutable presets or
+retain richer data, so their output cannot silently substitute for an accepted view of the actual consumed native
+record. A mode without a meaningful, verified response measure reports that limitation explicitly.
 
 The response view is not allowed to replace exact L/P identity, and it does not choose new acceptance windows on every
 run.

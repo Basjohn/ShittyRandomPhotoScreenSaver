@@ -248,8 +248,10 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
 - [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Next: reliable all-mode player/resource packaging and its
-  documentation. Temporary canonical Oscilloscope L/P capture/compare is proved in the fast guide; reuse it.
+  Next: finish the separate expanded production-owner delivery path, prove one explicit short native window,
+  then migrate acceptance orchestration/cost accounting away from projected ordinary deliveries. Resource/player
+  packaging and selected native readiness are complete; do not repeat those checks without an affected change.
+  Temporary canonical Oscilloscope L/P capture/compare is proved in the fast guide; reuse its controls.
   Further EB proof-cost cuts are not a gate (operator, 30 Nov). The lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
