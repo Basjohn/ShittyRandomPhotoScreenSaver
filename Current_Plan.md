@@ -194,6 +194,11 @@ runs. After 8.11, order by reward:
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
     canonical/sentinel fixtures: ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
     Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
+    - [ ] Add a read-only one-mode material/selection preview CLI: list declared windows/branches, explain missing
+      admission, and estimate an explicitly selected action without starting Qt/native work, reading audio or replay.
+      One CPU catalog command and focused parser/selection guards only (seconds, no GPU). Its output directs later
+      scoped commands; it is not native preflight or proof. Default to one mode's inventory, never an all-mode run;
+      unknown costs remain unknown. No budget limit may introduce guessed material or a fallback oracle.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
     changes are resolved (Spectrum 8.14 still precedes its capture). Capture fresh Vulkan L/P references explicitly,
     establish P determinism, compare once; keep audio local and fixtures independent of mutable presets.
