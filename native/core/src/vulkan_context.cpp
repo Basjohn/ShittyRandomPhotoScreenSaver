@@ -7,6 +7,7 @@
 #include <rhi/qrhi_platform.h>
 
 #include <QtCore/QAtomicInteger>
+#include <QtCore/QByteArray>
 #include <QtCore/QByteArrayList>
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
@@ -865,6 +866,13 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
                      f2.features.drawIndirectFirstInstance == VK_TRUE);
         facts.insert(QStringLiteral("shader_draw_parameters"), f11.shaderDrawParameters == VK_TRUE);
         facts.insert(QStringLiteral("device_name"), QString::fromUtf8(props.deviceName));
+        facts.insert(QStringLiteral("driver_version"), double(props.driverVersion));
+        facts.insert(QStringLiteral("vendor_id"), double(props.vendorID));
+        facts.insert(QStringLiteral("device_id"), double(props.deviceID));
+        facts.insert(QStringLiteral("api_version"), double(props.apiVersion));
+        facts.insert(QStringLiteral("pipeline_cache_uuid"),
+                     QString::fromLatin1(QByteArray(reinterpret_cast<const char *>(props.pipelineCacheUUID),
+                                                    VK_UUID_SIZE).toHex()));
         // N3.3 (D16 point 6): compute needs the graphics family's compute bit (QRhi::Compute), and a storage image its
         // format's STORAGE_IMAGE feature (R16F needs the extended storage formats); read once here, never assumed.
         facts.insert(QStringLiteral("queue_family_compute"), (families[family].queueFlags & VK_QUEUE_COMPUTE_BIT) != 0);

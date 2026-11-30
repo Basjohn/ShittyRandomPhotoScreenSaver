@@ -25,6 +25,7 @@ own placement (``spectrum_check.py``) and is not played yet. Hidden only, no win
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import math
@@ -139,14 +140,49 @@ def render_input(scene, card: dict, host, index: int, window: tuple[int, int] | 
     return scene.read(card)  # HiddenHost.read renders one frame itself; never render twice for a hash.
 
 
+def runtime_identity(core, host) -> dict:
+    """Identity of the device this native host actually selected, before any material is rendered."""
+    from PySide6.QtCore import qVersion
+
+    state = host.state()
+    handle = (state.get("device") or {}).get("vk_device")
+    if str(state.get("backend", "")).lower() != "vulkan" or not handle:
+        raise ValueError("runtime provenance requires the selected native Vulkan device")
+    raw = core.module.vulkan_device_facts(int(handle))
+    facts = json.loads(raw) if isinstance(raw, str) else dict(raw)
+    names = ("device_name", "driver_version", "vendor_id", "device_id", "api_version", "pipeline_cache_uuid")
+    if any(name not in facts for name in names) or not facts.get("device_name"):
+        raise ValueError("native module lacks selected-device driver identity; rebuild the native module")
+    for name in names[1:5]:
+        value = facts[name]
+        if isinstance(value, bool) or not isinstance(value, (float, int)) or not 0 <= value <= 0xffffffff or value != int(value):
+            raise ValueError(f"invalid selected-device {name}")
+    uuid = facts["pipeline_cache_uuid"]
+    if not isinstance(uuid, str) or len(uuid) != 32 or any(c not in "0123456789abcdef" for c in uuid):
+        raise ValueError("invalid selected-device pipeline cache UUID")
+    return {"backend": "vulkan", "qt_runtime": qVersion(), "module_abi": core.info["abi"],
+            "device": {name: facts[name] if name in ("device_name", "pipeline_cache_uuid") else int(facts[name])
+                       for name in names}}
+
+
 def child(args) -> dict:
+    # Callbacks hold the Qt owners alive and retire the host before its Vulkan instance, on every exit.
+    with contextlib.ExitStack() as cleanup:
+        return _child(args, cleanup)
+
+
+def _child(args, cleanup) -> dict:
     """One API's run: every delivered input drawn and hashed (hash index in the work folder), its frame kept (zlib) in
     the run's scratch folder (``--frames-dir``) for the judge, never in the evidence."""
     api = args.api
     out = Path(args.out_dir)
-    header, inputs, records_path = read_deliveries(Path(args.deliveries))
+    probe = getattr(args, "probe_runtime", False)
+    if not probe:
+        header, inputs, records_path = read_deliveries(Path(args.deliveries))
+    else:
+        header, inputs, records_path = {}, [], None
     window = readback_window(args, inputs)
-    mode = header["mode"]
+    mode = header.get("mode")
     record: dict = {"api": api, "mode": mode, "inputs": len(inputs)}
     if api == "opengl":
         from rendering.quick.bootstrap import configure_quick_graphics
@@ -172,6 +208,13 @@ def child(args) -> dict:
         if not instance.get("ok"):
             record["error"] = f"the Vulkan instance failed: {instance}"
             return record
+        cleanup.callback(lambda _app=app: record.update(teardown=core.destroy_vulkan_instance()))
+    if probe:
+        host = core.hidden_host(4, 4)
+        cleanup.callback(lambda _app=app: host.close())
+        record["runtime_identity"] = runtime_identity(core, host)
+        record["material_frames"] = host.state()["frames"]
+        return record
     module, base = _harness(mode)
     _configure(module, inputs)
     base.SCENE_QML = SCENE_QML % {b"margin": base.MARGIN}
@@ -205,6 +248,7 @@ def child(args) -> dict:
     host_pixels = tuple(max(base.HOST_PIXELS[i], math.ceil(pixels[i] + 2 * base.MARGIN * dpr0)) for i in (0, 1))
     engine = QQmlEngine()
     host = core.hidden_host(*host_pixels)
+    cleanup.callback(lambda _app=app, _engine=engine: host.close())
     record.update(scale=scale, readback_window=list(window) if window else None)
     # ``--tag``: a second run of the same API (the stored baselines' OpenGL noise floor) keeps its own index.
     tag = f"{api}{args.tag or ''}"
@@ -236,6 +280,11 @@ def child(args) -> dict:
     drawn_count = 0
     started = time.perf_counter()
     try:
+        expected_runtime = json.loads(Path(args.meta).read_text(encoding="utf-8")).get("runtime_identity") if args.meta else None
+        if expected_runtime is not None:
+            record["runtime_identity"] = runtime_identity(core, host)
+            if record["runtime_identity"] != expected_runtime:
+                raise ValueError("selected Vulkan runtime changed after preflight; material was not rendered")
         if header.get("arena"):
             # Format 2 (N5.6 D3): the drift geometry's arena, each input's recorded writes made before its record.
             arena = module.Arena(header["arena"], Path(args.deliveries) / "geometry.bin")
@@ -318,6 +367,11 @@ def child(args) -> dict:
                         record["first_difference_image"] = str(failing.relative_to(out))
                     break
         records.close()
+        if expected_runtime is not None:
+            state = host.state()
+            if (state.get("device_losses") or state.get("replacement_pending") or state.get("device_lost_marked")
+                    or runtime_identity(core, host) != expected_runtime):
+                raise ValueError("selected Vulkan device changed or was lost during replay; run cannot be certified")
     finally:
         if frames_file is not None:
             frames_file.close()
@@ -329,13 +383,10 @@ def child(args) -> dict:
             record["arena_writes"] = arena.writes
             arena.close()
         host.frames(2)
-        host.close()
     (work / f"index_{tag}.json").write_text(json.dumps(index_rows), encoding="utf-8")
     record["tag"] = tag
     record["variants"] = sorted({json.dumps(line["variant"]) for line in inputs if "variant" in line})
     record.update(drawn=drawn_count, seconds=round(time.perf_counter() - started, 1))
-    if api == "vulkan":
-        record["teardown"] = core.destroy_vulkan_instance()
     del engine, app
     return record
 
@@ -459,7 +510,7 @@ def against(out: Path, api: str, baseline: dict, window: tuple[int, int] | None 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--deliveries", type=Path, required=True)
+    parser.add_argument("--deliveries", type=Path)
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--apis", nargs="+", default=list(APIS), choices=APIS)
     parser.add_argument("--against", type=Path, default=None)
@@ -494,6 +545,8 @@ def main(argv=None) -> int:
     parser.add_argument("--meta", type=Path, default=None,
                         help="with --store capture: a JSON file of the run's facts stored beside its hashes")
     parser.add_argument("--reason", default=None, help="with --store capture: why this run is (re-)baselined")
+    parser.add_argument("--probe-runtime", action="store_true",
+                        help="report selected native Vulkan GPU/driver/Qt identity without rendering material")
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--hash-only", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--tag", default=None, help=argparse.SUPPRESS)
@@ -503,6 +556,8 @@ def main(argv=None) -> int:
     parser.add_argument("--frames-dir", help=argparse.SUPPRESS)
     parser.add_argument("--child-json", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.deliveries is None and not args.probe_runtime:
+        parser.error("--deliveries is required unless --probe-runtime is selected")
     args.scale = args.scale or ("4k" if args.store else "card")
     if args.child:
         try:
@@ -514,6 +569,11 @@ def main(argv=None) -> int:
         return 0
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if args.probe_runtime:
+        record = _run_child(args, out, "vulkan", None)
+        (out / REPORT_NAME).write_text(json.dumps(record, indent=2), encoding="utf-8")
+        print(json.dumps(record.get("runtime_identity") or {"error": record.get("error")}), flush=True)
+        return 2 if record.get("error") else 0
     header, inputs, _records = read_deliveries(args.deliveries)
     try:
         readback_window(args, inputs)
@@ -543,9 +603,15 @@ def _run_child(args, out: Path, api: str, frames_dir: Path | None, *, tag: str =
     """One API's child process (Qt Quick's API is process-wide); its record."""
     child_json = out / f"child_{api}{tag}.json"
     child_json.unlink(missing_ok=True)
-    command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--deliveries",
-               str(Path(args.deliveries).resolve()), "--module-dir", args.module_dir, "--out-dir", str(out),
+    command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api,
+               "--module-dir", args.module_dir, "--out-dir", str(out),
                "--child-json", str(child_json), "--out", str(out)]
+    if getattr(args, "probe_runtime", False):
+        command += ["--probe-runtime"]
+    else:
+        command += ["--deliveries", str(Path(args.deliveries).resolve())]
+    if args.meta:
+        command += ["--meta", str(args.meta)]
     command += ["--scale", getattr(args, "scale", "card")]
     if getattr(args, "readback_start_input", None) is not None:
         command += ["--readback-start-input", str(args.readback_start_input),

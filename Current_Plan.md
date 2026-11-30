@@ -176,6 +176,10 @@ runs. After 8.11, order by reward:
   - [ ] **D prerequisite:** expose selected-device GPU/driver identity through the canonical Vulkan device facts and
     verify it with Qt runtime before acceptance P renders. Device name is exposed, driver version is not; an adapter
     inventory cannot establish which device rendered. Acceptance P refuses explicitly until this exists.
+    Candidate: additive properties in `native/core/src/vulkan_context.cpp`; `native_stream_player --probe-runtime`
+    reads the selected host's device before material frames. Old module fails explicitly. Operator approved the
+    native-module-only GitHub build on 30 Nov; lead runs it, verifies zero material frames and teardown, then wires
+    runtime preflight/atomic L+P capture before enabling acceptance P. No frozen product/live/load run is admitted.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
     Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Warm P readback/4K support is landed:
     Vulkan 12-frame window equals its continuous 112-frame reference; moved-record control stops at input 100 and

@@ -185,3 +185,35 @@ def test_first_difference_must_return_the_correct_prefix(tmp_path):
     assert player.capture_rows(tmp_path, "vulkan", inputs, (3, 5), stopped_at=0) == rows
     with pytest.raises(ValueError, match="complete"):
         player.capture_rows(tmp_path, "vulkan", inputs, (3, 5), stopped_at=1)
+
+
+def test_runtime_provenance_uses_the_selected_device_and_refuses_missing_driver():
+    facts = {"device_name": "test GPU", "driver_version": 42.0, "vendor_id": 7,
+             "device_id": 8, "api_version": 9, "pipeline_cache_uuid": "ab" * 16}
+    handles = []
+    def selected(handle):
+        handles.append(handle)
+        return json.dumps(facts)
+    core = SimpleNamespace(info={"abi": 53}, module=SimpleNamespace(vulkan_device_facts=selected))
+    host = SimpleNamespace(state=lambda: {"backend": "Vulkan", "device": {"vk_device": "123"}})
+    identity = player.runtime_identity(core, host)
+    assert handles == [123] and identity["device"]["device_name"] == "test GPU"
+    assert identity["device"]["driver_version"] == 42 and identity["qt_runtime"]
+    facts.pop("driver_version")
+    with pytest.raises(ValueError, match="lacks selected-device"):
+        player.runtime_identity(core, host)
+    facts["driver_version"] = 42
+    facts["pipeline_cache_uuid"] = "bad"
+    with pytest.raises(ValueError, match="UUID"):
+        player.runtime_identity(core, host)
+
+
+def test_runtime_probe_needs_no_delivery_stream(tmp_path, monkeypatch):
+    from tools import artifact_paths
+    monkeypatch.setattr(player, "_run_child", lambda *_args, **_kw: {
+        "runtime_identity": {"device": {"device_name": "test GPU"}}, "material_frames": 0})
+    with artifact_paths.use_root(tmp_path / ".artifacts") as root:
+        out = root / "evidence" / "native_core" / "runtime_probe" / "20261130_test"
+        assert player.main(["--probe-runtime", "--out", str(out)]) == 0
+        report = json.loads((out / player.REPORT_NAME).read_text(encoding="utf-8"))
+        assert report["material_frames"] == 0 and report["runtime_identity"]["device"]["device_name"] == "test GPU"
