@@ -429,19 +429,28 @@ A re-baseline is explicit (`capture` + reason), never the automatic response to 
 A failed hash means **changed**, not **bad**. Diagnose the first difference; do not regenerate the baseline merely
 because the new code is intended to be faster or architecturally different.
 
-### Native timing identity still required
+### Native timing identity and capture coverage
 
-Current native draw/swap trace events identify a Qt render cycle, not the logical revision in the displayed texture.
-The cadence report therefore leaves native freshness and repetition unavailable. The direct native route's packet
-sequence is per bind and cannot substitute for a logical revision; its reader currently drops the admitted packet
-head after copying the record. Reading the latest GUI snapshot or reader watermark would misattribute older draws.
+Raw native events 84/85 identify a Qt render cycle. The ABI 56 source candidate retains the admitted packet head
+beside its record only under an explicit default-off tracing policy, then latches that stamp at a successful draw.
+A bounded per-bind publication map resolves sequence plus full activation identity to immutable logical revision
+and time. New companions 86/87 join that actual draw to its same-cycle swap; raw counters and event meanings stay
+unchanged, including retained-frame fades after unbind. A single draw and matching snapshot counter are required.
+The latest GUI snapshot and reader watermark never substitute for an unresolved drawn identity.
 
-The bounded correction must map the published packet sequence to the logical revision and activation identity only
-while tracing, retain that admitted identity with the copied record, and latch it when the record actually draws.
-Join the drawn identity to its matching Qt cycle/swap. Warming/refused draws, held textures, coalesced publications,
-rebinds and unrelated swaps need explicit controls; incomplete or ambiguous joins remain unavailable. Trace-disabled
-runtime must gain no timestamping, polling or event-writing work. A Qt swap measures a presentation boundary; audio
-input-to-visible latency still needs input-side timestamps and physical display evidence where the claim requires it.
+Source/fake controls cover coalescing, old admitted records, refused/warm/no draw, multi-draw ambiguity, bind/full
+activation fences, eviction/conflicting provenance, enable/disable epochs, draw-without-swap, unrelated/duplicate
+swaps, and counter races. Two TerraHigh audit findings are corrected: preserve raw health-counter detection when
+identity tracking is disabled, and never infer capture completeness from matching observed companions. The final
+focused candidate run passes 129 checks; actual native behavior remains pending its build/proof.
+
+Cadence values are explicitly **observed samples**. Missing or ambiguous observed joins refuse logical metrics;
+even all matching companions leave overall capture coverage unknown and native freshness acceptance unavailable.
+The binary sink lacks persisted loss/rolling-chain provenance: losing an entire raw/logical pair cannot be detected
+from companion counts. Controls include whole-pair loss and unknown capture health. Trace-disabled cost is fixed
+storage and atomic policy checks at accepted/drawn edges, with no maps, clocks, queries, idle polls or trace events.
+A Qt swap measures a presentation boundary; audio input-to-visible latency still needs input-side timestamps and
+physical display evidence where the claim requires it.
 
 ---
 
@@ -715,10 +724,19 @@ new expensive captures.
 - [x] Expose selected-device GPU/driver identity through the canonical native Vulkan device-facts API. The native
   zero-material-frame probe records the selected GPU, driver/vendor/device/API values, pipeline-cache UUID, Qt
   runtime and module ABI, with verified teardown. The ABI 53 build passed the actual RTX 4090 probe.
-- [ ] Validate the integrated acceptance P candidate: preflight this runtime before material replay, require stored
+- [x] Validate the integrated acceptance P path: preflight this runtime before material replay, require stored
   identity compatibility, and stage selected L/P files until the entire capture passes. Complete a temporary canonical
   capture/compare before permanent references are admitted; the existing direct player controls remain diagnostics.
-  The full temporary Oscilloscope capture correctly refused 5,454/5,455 repeat differences, with no selected L/P
+  Successful publication must report the final reference paths, rather than the transaction's deleted staging paths.
+  ABI 55 run 46487816660 (`fe845f102`) passes the temporary canonical Oscilloscope capture: all 5,455 L inputs and
+  both P draws, 591.4 s total. A separate compare matches every L column and all 5,455 P images, 311.6 s total.
+  Final temporary files are `integrated_store55/oscilloscope_L.json.xz` (91,940 bytes) and
+  `oscilloscope_P_vulkan.json.xz` (46,492 bytes) beneath `.artifacts/scratch/reactivity_resume/`.
+  Evidence: `native_core/fast_proof/20261130_integrated_lp55_{capture,compare}`. The original capture report retains
+  its staging-path bug as raw evidence; the final store exists and the independent compare reads those final files.
+  The corrected publisher reports final paths after publication (focused positive/competing-writer/failure controls).
+  This validates tooling for the verified Oscilloscope presentation, not other modes or permanent baseline admission.
+  The earlier full temporary Oscilloscope capture correctly refused 5,454/5,455 repeat differences, with no selected L/P
   publication. Vulkan repeats now stop at the first absolute-input difference and retain failed-capture hashes,
   progress and the differing image pointer; rejected captures are never reported as stored or as a Vulkan floor.
 - [ ] Integrate all registry modes before their capture, including resource bytes/changes (meshes/textures), not just

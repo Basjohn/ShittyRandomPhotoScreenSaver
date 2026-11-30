@@ -180,13 +180,6 @@ runs. After 8.11, order by reward:
     JSON and unpacks only pass-predicate fields while retaining canonical header refusal: all 546 EB digests match.
     Next measure its full-canonical cost in isolation, then use the profile for remaining proof-only work; preserve
     every judged digest and owner tick. No inflated budget acceptance.
-  - [ ] **D acceptance:** the bounded expanded Oscilloscope proof passes (fast guide D): 46 repeated inputs,
-    identical 12-frame warm window, unchanged canonical L, exactly one native draw/frame and zero target-read
-    requests. ABI 55 GitHub run 46487816660 built checkpoint `fe845f102`. Temporary canonical capture now passes
-    all 5,455 inputs on L and both P draws (591.4 s); comparison is running in `20261130_integrated_lp55_compare`.
-    Require that complete comparison before admitting permanent references. Selected-device preflight,
-    complete-set publication and failed-capture evidence are landed. Preserve the earlier rejected canonical run's
-    evidence; its later pixel-drift mechanism was not independently isolated. Do not retune product startup/cadence.
   - [ ] **D remaining:** integrate the player with every registry mode before that mode's capture (Spectrum,
     Extruded Spectrum, Neon Lake and Sphere lack player harness mappings). Transport/replay each mode's actual
     resource state too: L's recording core currently counts mesh/texture calls without retaining their bytes; a
@@ -216,11 +209,12 @@ runs. After 8.11, order by reward:
     at the trace owner before claiming native newest-state acceptance. Fast guide section 12 owns the measured
     transport gap and required controls: retain the admitted packet identity through an actual draw and its matched swap;
     never substitute the current GUI snapshot or reader watermark for the drawn record.
-    Next bounded slice: a trace-enabled `StreamSource` retains the admitted head with its record and latches it only
-    at a successful draw; expose a separate scalar snapshot. Resolve it through a bounded per-bind publication map,
-    then preserve the immutable result through the matching Qt cycle/swap. Keep old cycle events distinct and report
-    unresolved coverage. Prepare source/tests now, but keep ABI 55 while its canonical replay children are running;
-    coordinate ABI 56/build only after that native validation ends. No trace-disabled clocks, queries, maps or polling.
+    Source candidate and re-audit are ready: admitted packet identity is latched at a successful draw, resolved
+    through bounded per-bind provenance and carried to its same-cycle swap. Raw cycle events remain distinct.
+    Next: build ABI 56 after the isolated ABI 55 CPU cost run releases the module, then prove actual native
+    admission/coalescing/refusal/warming, policy epochs and teardown. Native report values are observed samples;
+    capture coverage stays unknown and freshness acceptance unavailable until persisted loss/chain provenance
+    exists. No trace-disabled clocks, queries, maps or polling. Fast guide section 12 owns source/audit details.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.

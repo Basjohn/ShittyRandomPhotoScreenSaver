@@ -1566,6 +1566,9 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                 (staged / source.name).replace(source)
             marker.unlink()
             report['sizes'] = rs.sizes(target)
+            for entry in report.get('runs', {}).values():
+                for api, result in (entry.get('P', {}).get('results') or {}).items():
+                    result['file'] = str(rs.path(mode, 'P', api, target))
             (Path(out) / 'reactivity_baselines.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
         return report
 

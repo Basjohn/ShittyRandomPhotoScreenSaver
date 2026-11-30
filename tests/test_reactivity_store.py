@@ -687,7 +687,8 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
         key = command[command.index('--key') + 1]
         rs.store_run(rs.path(mode, 'P', 'vulkan', folder), mode=mode, layer='P',
                      api='vulkan', key=key, entry={**meta, 'hashes': ''.join(_column(1, 'p'))})
-        (output / 'native_stream_player.json').write_text(json.dumps({'results': {'vulkan': {'frames': 1}}, 'children': {}}), encoding='utf-8')
+        (output / 'native_stream_player.json').write_text(json.dumps({'results': {'vulkan': {'frames': 1,
+            'file': str(rs.path(mode, 'P', 'vulkan', folder))}}, 'children': {}}), encoding='utf-8')
         return SimpleNamespace(returncode=0, stdout='', stderr='')
     monkeypatch.setattr(subprocess, 'run', player)
     report = identity.baseline_runs(mode, 'capture', [item], out=tmp_path / 'out', module_dir=tmp_path,
@@ -700,6 +701,8 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
         assert int(observed['command'][observed['command'].index('--readback-start-input') + 1]) == item['start_input']
     stored = rs.load(rs.path(mode, 'P', 'vulkan', tmp_path / 'store'))['runs'][rs.material_key(item)]
     assert stored['runtime_identity'] == runtime
+    reported = report['runs'][rs.material_key(item)]['P']['results']['vulkan']['file']
+    assert Path(reported) == rs.path(mode, 'P', 'vulkan', tmp_path / 'store') and Path(reported).is_file()
     assert not (tmp_path / 'store' / f'.{mode}.publication-incomplete.json').exists()
 
 
