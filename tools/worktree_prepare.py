@@ -5,7 +5,12 @@ products (git-ignored) and ``logs/visualizer_recordings`` lives only in the main
 every saver launch from a worktree failed at ``ensure_core_resources`` and every ``--clip logs/visualizer_recordings/...``
 failed with "recording not found", over and over (operator, 30 Nov). This gives the worktree:
 
-* ``logs/visualizer_recordings``: a directory junction to the main checkout's (the same files, never a copy);
+* ``logs/visualizer_recordings``: a real directory holding a hard link to each of the main checkout's recordings (the
+  same file data, never a copy). **Never a junction or a symlink to the folder** (30 Nov): ``git worktree remove`` on
+  Windows deletes *through* a directory junction, so removing four agent worktrees emptied the main checkout's
+  recordings and the operator's takes were lost. Deleting a hard link deletes only that name; the main checkout's file
+  survives. A worktree on another volume cannot hold hard links: it gets none (pass an absolute ``--clip`` path);
+  a recording added later in the main checkout reaches a worktree when this runs again;
 * the resource packs, built by ``tools/regen_qrc.py`` (skipped while they are current).
 
 ``--install-hook`` writes the clone's ``post-checkout`` hook (``.git/hooks``, shared by every worktree), which runs this
@@ -51,19 +56,40 @@ def is_linked_worktree(root: Path) -> bool:
     return (root / ".git").is_file()
 
 
+def _is_folder_link(path: Path) -> bool:
+    """A junction or a symlink standing for the whole folder (what this tool made before 30 Nov)."""
+    is_junction = getattr(path, "is_junction", None)
+    return path.is_symlink() or bool(is_junction and is_junction())
+
+
+def unlink_folder_link(path: Path) -> bool:
+    """Remove a folder junction or symlink itself, never what it points at. True when one was removed."""
+    if not _is_folder_link(path):
+        return False
+    os.rmdir(path) if os.name == "nt" else path.unlink()
+    return True
+
+
 def link_recordings(root: Path, main: Path) -> str:
     target = main / RECORDINGS
-    link = root / RECORDINGS
+    folder = root / RECORDINGS
     if not target.is_dir():
         return f"no recordings in {target}"
-    if link.exists():
-        return "recordings present"
-    link.parent.mkdir(parents=True, exist_ok=True)
-    if os.name == "nt":
-        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, check=True)
-    else:
-        link.symlink_to(target, target_is_directory=True)
-    return f"recordings linked to {target}"
+    if folder.resolve() == target.resolve() and not _is_folder_link(folder):
+        return "the main checkout's own recordings"
+    unlink_folder_link(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    linked = 0
+    for source in sorted(target.glob("*.jsonl")):
+        name = folder / source.name
+        if name.exists():
+            continue
+        try:
+            os.link(source, name)
+        except OSError as exc:
+            return f"recordings not linked ({exc.__class__.__name__}: another volume?); pass an absolute --clip path"
+        linked += 1
+    return f"recordings hard-linked from {target} ({linked} new)" if linked else "recordings present"
 
 
 def build_packs(root: Path, python: str) -> str:

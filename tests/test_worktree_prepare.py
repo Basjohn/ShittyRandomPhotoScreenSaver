@@ -1,6 +1,9 @@
-"""tools/worktree_prepare.py: a new linked worktree gets the recordings (a link, not a copy) and the hook is ours."""
+"""tools/worktree_prepare.py: a new linked worktree gets the recordings as hard links (never a folder junction: removing
+the worktree must never delete the main checkout's recordings) and the hook is ours."""
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -30,17 +33,41 @@ def clone(tmp_path: Path) -> tuple[Path, Path]:
     return main, tree
 
 
-def test_a_linked_worktree_sees_the_main_checkouts_recordings_through_a_link(clone):
+def test_a_linked_worktree_gets_hard_links_and_removing_it_keeps_the_main_recordings(clone):
     main, tree = clone
     assert wp.is_linked_worktree(tree) and not wp.is_linked_worktree(main)
     assert wp.main_checkout(tree).resolve() == main.resolve()
-    assert "linked" in wp.link_recordings(tree, main)
-    assert (tree / wp.RECORDINGS / "clip.jsonl").read_text(encoding="utf-8") == "{}\n"
-    # A link, not a copy: a recording added in the main checkout appears in the worktree.
+    folder = tree / wp.RECORDINGS
+    assert "hard-linked" in wp.link_recordings(tree, main)
+    assert not wp._is_folder_link(folder)
+    assert folder.joinpath("clip.jsonl").read_text(encoding="utf-8") == "{}\n"
+    assert folder.joinpath("clip.jsonl").stat().st_nlink >= 2          # the same file, not a copy
+    # A recording added later in the main checkout arrives on the next run.
     (main / wp.RECORDINGS / "new.jsonl").write_text("[]\n", encoding="utf-8")
-    assert (tree / wp.RECORDINGS / "new.jsonl").is_file()
+    assert "1 new" in wp.link_recordings(tree, main)
     assert wp.link_recordings(tree, main) == "recordings present"
     assert [p.resolve() for p in wp.linked_worktrees(main)] == [tree.resolve()]
+    # The loss of 30 Nov: removing the worktree must leave every main recording in place.
+    _git(main, "worktree", "remove", "--force", str(tree))
+    assert sorted(p.name for p in (main / wp.RECORDINGS).iterdir()) == ["clip.jsonl", "new.jsonl"]
+    assert (main / wp.RECORDINGS / "clip.jsonl").read_text(encoding="utf-8") == "{}\n"
+
+
+def test_an_old_folder_junction_is_replaced_without_touching_its_target(clone):
+    main, tree = clone
+    folder = tree / wp.RECORDINGS
+    if folder.exists():
+        shutil.rmtree(folder)
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(folder), str(main / wp.RECORDINGS)], check=True,
+                       capture_output=True)
+    else:
+        folder.symlink_to(main / wp.RECORDINGS, target_is_directory=True)
+    assert wp._is_folder_link(folder)
+    wp.link_recordings(tree, main)
+    assert not wp._is_folder_link(folder) and folder.joinpath("clip.jsonl").is_file()
+    assert (main / wp.RECORDINGS / "clip.jsonl").read_text(encoding="utf-8") == "{}\n"
 
 
 def test_the_hook_runs_only_for_a_new_worktree_and_never_replaces_a_foreign_hook(clone):
