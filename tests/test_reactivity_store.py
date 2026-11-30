@@ -8,6 +8,7 @@ floor's margin, and a dropped frame at one input of a native-only run, each caug
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -136,6 +137,91 @@ def test_every_accepted_run_has_a_distinct_key():
         assert runs and len(set(keys)) == len(keys), mode
 
 
+def test_every_native_mode_has_a_tier_and_a_new_mode_starts_tier_1(monkeypatch):
+    from tools.visualizer_replay.owner_worker_gate import modes
+
+    assert rs.tier_problems(modes()) == []
+    assert rs.tier("a_mode_added_tomorrow") == 1 == rs.DEFAULT_TIER
+    # Control: a demotion without its recorded decision, and a native mode with no explicit tier, are reported.
+    monkeypatch.setitem(rs.TIERS, "bubble", 2)
+    assert any(p.startswith("bubble:") for p in rs.tier_problems())
+    monkeypatch.setitem(rs.TIERS, "bubble", 1)
+    monkeypatch.delitem(rs.TIERS, "spectrum")
+    assert "spectrum: no explicit tier" in rs.tier_problems(modes())
+
+
+def test_material_is_admitted_and_each_mode_has_its_tiers_canonical_take():
+    from tools import recording_corpus as corpus
+
+    manifest = corpus.load_manifest()
+    names = set(corpus.admitted(manifest))
+    for mode in rs.TIERS:
+        items = rs.material(mode, manifest)
+        assert {item["recording"] for item in items} <= names, mode
+        full = {item["recording"] for item in items if item["role"] == "canonical"}
+        assert full == {take for takes in rs.canonical(mode).values() for take in takes}, mode
+        # Every problem is a declared window still to be selected or a run the tools cannot make yet (17 C), never a
+        # missing recording, an undeclared window or layer.
+        assert all("not yet selected" in p or "section 17 C" in p for p in rs.material_problems(mode, manifest)), mode
+    assert all(rs.fixture(mode) is not None for mode, level in rs.TIERS.items() if level == 1)
+
+
+def test_a_challenge_window_is_fixed_and_reaches_only_the_modes_it_names():
+    from tools import recording_corpus as corpus
+
+    manifest = corpus.load_manifest()
+    challenges = [(name, window, spec) for name, entry in corpus.admitted(manifest).items()
+                  if any(str(r).endswith("challenge") for r in entry["roles"])
+                  for window, spec in entry["windows"].items()]
+    assert challenges
+    for name, window, spec in challenges:
+        assert spec["start_input"] is not None, (name, window)          # a challenge is never re-selected
+        for mode in rs.TIERS:
+            judged = [i for i in rs.material(mode, manifest) if i["recording"] == name and i["window"] == window]
+            assert bool(judged) == (mode in spec["modes"]), (mode, name)
+            assert all(i["role"] == f"challenge:{window}" and i["layers"] == spec["modes"][mode] for i in judged)
+    # Control: a moved window is caught (past the recording's end).
+    moved = json.loads(json.dumps(manifest))
+    name, window, spec = challenges[0]
+    mode = next(iter(spec["modes"]))
+    moved["recordings"][name]["windows"][window]["start_input"] = moved["recordings"][name]["inputs"]
+    assert any("outside" in p for p in rs.material_problems(mode, moved))
+
+
+def test_the_old_extruded_bubble_alternate_runs_became_sentinels():
+    """Every non-default run the old Extruded Bubble store holds (variant b and the Choice offers) has a sentinel."""
+    stored = rs.load(rs.path("extruded_bubble", "L"))["runs"]
+    old = {key.split("|")[1] for key in stored} - {"a"}
+    assert old
+    runs = {rs.variant_label(s.run) for s in rs.SENTINELS["extruded_bubble"]}
+    assert old <= runs
+    for sentinel in rs.SENTINELS["extruded_bubble"]:
+        assert 1 <= len(sentinel.layers) and set(sentinel.layers) <= {"L", "P"}
+
+
+def test_every_native_program_variant_is_covered_or_fails_closed(monkeypatch):
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+
+    assert rs.uncovered_variants("extruded_bubble") == []
+    assert rs.uncovered_variants("bubble") == []                             # one program
+    # Control: a tier sentinel removed leaves its variant uncovered.
+    kept = tuple(s for s in rs.SENTINELS["extruded_bubble"] if s.name != "detail_balanced")
+    monkeypatch.setitem(rs.SENTINELS, "extruded_bubble", kept)
+    assert len(rs.uncovered_variants("extruded_bubble")) == 1
+    # A multi-program mode nobody enumerated fails closed.
+    other = next(m for m in GENERIC_MODE_PROGRAM_VARIANTS if m not in rs.VARIANT_ENUMERATORS)
+    assert rs.uncovered_variants(other) == [f"{other}: program variants not enumerated"]
+
+
+def test_each_acceptance_fixture_names_its_mode_and_tier():
+    for mode in rs.FIXTURES:
+        document = json.loads(rs.fixture(mode).read_text(encoding="utf-8"))
+        assert document["mode"] == mode and document["acceptance_fixture"]["tier"] == rs.tier(mode)
+        identity = rs.fixture_identity(mode)
+        assert identity["fixture"] == rs.fixture(mode).name and len(identity["sha256"]) == 64
+    assert rs.fixture_identity("devcurve") == {"code_variant": rs.CODE_VARIANT}
+
+
 def _timed_store(folder: Path, mode: str, runs, wall_s: float) -> None:
     """``runs`` stored in ``folder`` on L and on every judged P backend, each measured at ``wall_s``."""
     columns = {"record": _column(4, "r")}
@@ -168,7 +254,8 @@ def test_an_invocation_past_the_limit_is_refused_with_the_scoped_command_unless_
     capture = rs.estimate(mode, "capture", one, ["L", "P"], ("opengl",), store=tmp_path)
     assert capture["runs"][0]["parts_s"]["opengl"] == pytest.approx(2 * each, abs=0.1)
     new = rs.estimate(mode, "capture", (("another_take", "", 30.0),), ["L"], (), store=tmp_path)
-    assert new["total_s"] == pytest.approx(each * 30.0 / one[0][2], abs=0.1)
+    rate = each * len(runs) / sum(seconds for _take, _run, seconds in runs)        # wall time per take second
+    assert new["total_s"] == pytest.approx(rate * 30.0, abs=0.1)
     # Nothing measured to go by: the cost is unknown, which needs --full too.
     with pytest.raises(rs.TooCostly):
         rs.guard(mode, "capture", one, ["L"], (), store=tmp_path / "empty")

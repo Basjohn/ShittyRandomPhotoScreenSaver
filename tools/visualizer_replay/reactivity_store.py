@@ -42,6 +42,7 @@ from __future__ import annotations
 import hashlib
 import json
 import lzma
+import math
 import time
 from pathlib import Path
 
@@ -55,21 +56,251 @@ L_COLUMNS = ("record", "settings", "card", "blocks", "geometry")
 #: The guide's margin over the two-run noise floor (OpenGL multisampled frames).
 FLOOR_MARGIN = 2
 
-#: The accepted runs per mode: (take, run key of ``conventions_identity.mode_runs``, seconds), all at the rig's own
-#: placement. Bubble's acceptance (17 Nov, ``native_core/n5_1_bubble/20261117_rule_a_60s_<take>``): its four 60 s
-#: takes on variant a. Extruded Bubble's (28 Nov, from its layer L set ``native_core/n5_6/20261128_l_<take>_<key>``,
-#: the lead's cut): each of the three takes 60 s on variant a, and on two songs 30 s each of variant b and the three
-#: Choice offers, so every key is stored on two songs.
-_EB_TAKES = ("human_heavy1", "nightsolong_acousticsoft1", "ragdoll_quiet_intro_loud_end1")
-_EB_OFFER_TAKES = ("human_heavy1", "nightsolong_acousticsoft1")
-_EB_OFFERS = (":b", ":extruded_bubble_light_type=0", ":extruded_bubble_emission_geometry=0",
-              ":extruded_bubble_lighting_coverage=0")
-ACCEPTED: dict[str, tuple[tuple[str, str, float], ...]] = {
-    "bubble": tuple((take, "", 60.0) for take in ("ragdoll_quiet_intro_loud_end1", "human_heavy1",
-                                                   "nightsolong_acousticsoft1", "anything_mixed2")),
-    "extruded_bubble": tuple((take, "", 60.0) for take in _EB_TAKES)
-    + tuple((take, run, 30.0) for take in _EB_OFFER_TAKES for run in _EB_OFFERS),
+# ------------------------------------------------------------------------------------------------- tiers and material
+# ``Docs/Guides/Fast_Reactivity_Baselines.md`` sections 3-5 and 8. The recordings and their fixed windows (input
+# indices) are the committed manifest's (``tools/recording_corpus.py``); this names which material each mode is judged on.
+
+#: Every native Visualizer mode's tier: 1 high risk, 2 lower risk. A mode not listed is Tier 1 (``tier``): the agent
+#: adding a mode never declares it low-risk. A Tier 2 entry needs its recorded decision in ``TIER_DECISIONS``.
+TIERS: dict[str, int] = {
+    "bubble": 1, "extruded_bubble": 1,
+    "devcurve": 2, "extruded_spectrum": 2, "oscilloscope": 2, "shockwave_grid": 2, "spectrum": 2, "sphere": 2,
+    "waveform_ribbon": 2,
 }
+DEFAULT_TIER = 1
+_TIER2_DECISION = ("Fast_Reactivity_Baselines.md section 3, 30 Nov 2026 (operator): simpler reaction/render path for "
+                   "which a lighter permanent fingerprint has proven sufficient")
+#: The recorded decision for every mode below Tier 1 (a demotion is a lead/operator decision, never an agent's).
+TIER_DECISIONS: dict[str, str] = {mode: _TIER2_DECISION for mode, level in TIERS.items() if level == 2}
+
+#: Each tier's canonical full takes (60 s, cold from input 0) per layer. Tier 1: the three L takes and the Bubble-family
+#: P stress take; Tier 2: ``nightsolong_acousticsoft1`` (its regression history). A mode's other canonical take is a
+#: recorded lead/operator decision in ``CANONICAL_OVERRIDES``.
+CANONICAL: dict[int, dict[str, tuple[str, ...]]] = {
+    1: {"L": ("human_heavy1", "nightsolong_acousticsoft1", "1985_loud1"), "P": ("human_heavy1",)},
+    2: {"L": ("nightsolong_acousticsoft1",), "P": ("nightsolong_acousticsoft1",)},
+}
+CANONICAL_OVERRIDES: dict[str, dict[str, tuple[str, ...]]] = {}
+CANONICAL_SECONDS = 60.0
+
+FIXTURE_FOLDER = STORE / "settings"
+#: The frozen acceptance fixtures (section 8; never presets). A mode without one is fingerprinted on the code-defined
+#: ``owner_render_parity.VARIANTS["a"]`` (``CODE_VARIANT``). Oscilloscope: Cobalt Terminal, operator 30 Nov.
+FIXTURES: dict[str, str] = {
+    "bubble": "bubble_tier1_fixture.json",
+    "extruded_bubble": "extruded_bubble_tier1_fixture.json",
+    "oscilloscope": "oscilloscope_tier2_fixture.json",
+}
+CODE_VARIANT = "a"
+
+
+class Sentinel(tuple):
+    """One branch sentinel (section 4.3): ``name``, ``run`` (``conventions_identity.mode_runs``' key suffix, or a
+    ``:scene3d_detail=<tier>`` render tier), the manifest ``window`` it uses (recording, window name) and its
+    ``layers``."""
+    __slots__ = ()
+
+    def __new__(cls, name: str, run: str, window: tuple[str, str], layers: tuple[str, ...]):
+        return super().__new__(cls, (name, run, tuple(window), tuple(layers)))
+
+    name = property(lambda self: self[0])
+    run = property(lambda self: self[1])
+    window = property(lambda self: self[2])
+    layers = property(lambda self: self[3])
+
+
+_EB_SENTINEL_WINDOW = ("human_heavy1", "branch_sentinel")
+#: The short branch sentinels per mode. Extruded Bubble's replace its old 30 s runs on two songs (28 Nov, the lead's
+#: cut): variant b and the three materially distinct Choice offers (L and P: each changes the frame runtime or the
+#: packed values as well as pixels), plus one per scene multisampling the 3D Detail tiers reach besides the canonical
+#: tier's (its native program variant, ``extruded_bubble_program.variant_of``; render targets only: P).
+SENTINELS: dict[str, tuple[Sentinel, ...]] = {
+    "extruded_bubble": (
+        Sentinel("variant_b", ":b", _EB_SENTINEL_WINDOW, ("L", "P")),
+        Sentinel("light_type_0", ":extruded_bubble_light_type=0", _EB_SENTINEL_WINDOW, ("L", "P")),
+        Sentinel("emission_geometry_0", ":extruded_bubble_emission_geometry=0", _EB_SENTINEL_WINDOW, ("L", "P")),
+        Sentinel("lighting_coverage_0", ":extruded_bubble_lighting_coverage=0", _EB_SENTINEL_WINDOW, ("L", "P")),
+        Sentinel("detail_balanced", ":scene3d_detail=Balanced", _EB_SENTINEL_WINDOW, ("P",)),
+        Sentinel("detail_performance", ":scene3d_detail=Performance", _EB_SENTINEL_WINDOW, ("P",)),
+    ),
+}
+#: The 3D Detail tier the canonical material and every sentinel without its own tier run on (pinned, so the judged
+#: program never depends on the machine's GPU).
+CANONICAL_DETAIL = "High"
+#: A sentinel run that selects a 3D Detail tier (the capture tools' support for it is section 17 C).
+TIER_RUN = ":scene3d_detail="
+
+
+def tier(mode: str) -> int:
+    """``mode``'s tier; a mode not in ``TIERS`` is Tier 1."""
+    return int(TIERS.get(mode, DEFAULT_TIER))
+
+
+def tier_problems(modes=None) -> list[str]:
+    """Every tier entry that breaks the policy: a mode below Tier 1 without a recorded decision, a tier other than
+    1 or 2, or (``modes``: the native modes) a native mode with no explicit tier."""
+    found = [f"{mode}: tier {level} is not 1 or 2" for mode, level in TIERS.items() if level not in (1, 2)]
+    found += [f"{mode}: Tier {level} without a recorded decision" for mode, level in TIERS.items()
+              if level != DEFAULT_TIER and not TIER_DECISIONS.get(mode)]
+    found += [f"{mode}: no explicit tier" for mode in (modes or ()) if mode not in TIERS]
+    return found
+
+
+def fixture(mode: str) -> Path | None:
+    """``mode``'s acceptance fixture file, or None for the code-defined ``CODE_VARIANT``."""
+    name = FIXTURES.get(mode)
+    return None if name is None else FIXTURE_FOLDER / name
+
+
+def fixture_identity(mode: str) -> dict:
+    """What a baseline header records of the settings it was judged on: the fixture's name and SHA-256, or the code
+    variant."""
+    file = fixture(mode)
+    if file is None:
+        return {"code_variant": CODE_VARIANT}
+    return {"fixture": file.name, "sha256": hashlib.sha256(file.read_bytes()).hexdigest()}
+
+
+def canonical(mode: str) -> dict[str, tuple[str, ...]]:
+    return dict(CANONICAL_OVERRIDES.get(mode) or CANONICAL[tier(mode)])
+
+
+def material(mode: str, manifest: dict | None = None) -> list[dict]:
+    """Every piece of ``mode``'s permanent proof material, fixed: the canonical full takes, each manifest window that
+    names the mode (role ``window:<name>``, or ``challenge:<name>`` on a challenge recording) and the branch
+    sentinels. Each: role, recording, window (None for a full take), start_input/length (None while a window is
+    declared but not selected), layers, run."""
+    from tools import recording_corpus as corpus
+
+    manifest = corpus.load_manifest() if manifest is None else manifest
+    entries = corpus.admitted(manifest)
+    out: list[dict] = []
+    for layer, takes in canonical(mode).items():
+        for take in takes:
+            found = next((m for m in out if m["role"] == "canonical" and m["recording"] == take), None)
+            if found is None:
+                out.append({"role": "canonical", "recording": take, "window": None, "start_input": 0,
+                            "length": None, "layers": [layer], "run": ""})
+            else:
+                found["layers"].append(layer)
+    sentinel_windows = {s.window for s in SENTINELS.get(mode, ())}
+    for name, entry in sorted(entries.items()):
+        challenge = any(str(role).endswith("challenge") for role in entry.get("roles", ()))
+        for window_name, spec in sorted((entry.get("windows") or {}).items()):
+            if mode not in (spec.get("modes") or {}) or (name, window_name) in sentinel_windows:
+                continue
+            out.append({"role": f"{'challenge' if challenge else 'window'}:{window_name}", "recording": name,
+                        "window": window_name, "start_input": spec.get("start_input"), "length": spec.get("length"),
+                        "layers": list(spec["modes"][mode]), "run": ""})
+    for sentinel in SENTINELS.get(mode, ()):
+        recording, window_name = sentinel.window
+        spec = (entries.get(recording, {}).get("windows") or {}).get(window_name) or {}
+        out.append({"role": f"branch:{sentinel.name}", "recording": recording, "window": window_name,
+                    "start_input": spec.get("start_input"), "length": spec.get("length"),
+                    "layers": list(sentinel.layers), "run": sentinel.run})
+    return out
+
+
+def material_problems(mode: str, manifest: dict | None = None) -> list[str]:
+    """What stops ``mode``'s material from being judged: a recording not admitted, a window the manifest does not
+    define (or defines past the recording's end), a sentinel window that does not name the mode, or a layer the
+    window does not declare for it. A declared window with no ``start_input`` yet is reported as undefined."""
+    from tools import recording_corpus as corpus
+
+    manifest = corpus.load_manifest() if manifest is None else manifest
+    entries = corpus.admitted(manifest)
+    found = []
+    for item in material(mode, manifest):
+        entry = entries.get(item["recording"])
+        label = f"{mode} {item['role']} on {item['recording']}"
+        if entry is None:
+            found.append(f"{label}: not an admitted recording")
+            continue
+        if item["window"] is None:
+            continue
+        spec = (entry.get("windows") or {}).get(item["window"])
+        if spec is None:
+            found.append(f"{label}: window {item['window']!r} not in the manifest")
+            continue
+        if item["start_input"] is None:
+            found.append(f"{label}: window {item['window']!r} declared, not yet selected")
+        elif not (0 <= int(item["start_input"]) and int(item["start_input"]) + int(item["length"])
+                  <= int(entry["inputs"])):
+            found.append(f"{label}: window {item['window']!r} lies outside the recording's {entry['inputs']} inputs")
+        if item["run"].startswith(TIER_RUN):
+            found.append(f"{label}: the capture tools cannot select a 3D Detail tier yet (section 17 C)")
+        declared = (spec.get("modes") or {}).get(mode)
+        if declared is None:
+            found.append(f"{label}: window {item['window']!r} does not name {mode}")
+        elif set(item["layers"]) - set(declared):
+            found.append(f"{label}: layers {sorted(set(item['layers']) - set(declared))} not declared for {mode}")
+    return found
+
+
+def _eb_variants() -> dict[tuple, str]:
+    """Extruded Bubble's native program variants (``extruded_bubble_program.variant_of``: the scene's samples) by
+    the 3D Detail tier that reaches each."""
+    from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS, scene_samples
+
+    found: dict[tuple, str] = {}
+    for name, detail in SCENE3D_DETAIL_TIERS.items():
+        found.setdefault((int(scene_samples(detail, at_least=1)),), name)
+    return found
+
+
+def _eb_variant_of_tier(name: str) -> tuple:
+    from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
+
+    return (int(scene_samples(scene3d_detail(name), at_least=1)),)
+
+
+#: Per mode with several native programs (``native_route.GENERIC_MODE_PROGRAM_VARIANTS``): every variant it can
+#: build -> what reaches it, and the variant a 3D Detail tier selects. A mode with program variants and no entry here
+#: is not enumerated: ``uncovered_variants`` fails closed for it.
+VARIANT_ENUMERATORS = {"extruded_bubble": (_eb_variants, _eb_variant_of_tier)}
+
+
+def uncovered_variants(mode: str) -> list[str]:
+    """``mode``'s native program variants that neither the canonical tier nor a sentinel reaches; ["not enumerated"]
+    for a multi-program mode without an enumerator (fails closed). [] for a single-program mode."""
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+
+    if mode not in GENERIC_MODE_PROGRAM_VARIANTS:
+        return []
+    enumerate_variants = VARIANT_ENUMERATORS.get(mode)
+    if enumerate_variants is None:
+        return [f"{mode}: program variants not enumerated"]
+    every, of_tier = enumerate_variants
+    reached = {of_tier(CANONICAL_DETAIL)}
+    reached |= {of_tier(s.run.split("=", 1)[1]) for s in SENTINELS.get(mode, ())
+                if s.run.startswith(TIER_RUN)}
+    return [f"{mode}: variant {variant} ({tier_name}) has no sentinel" for variant, tier_name in every().items()
+            if variant not in reached]
+
+
+def accepted_runs(mode: str, manifest: dict | None = None) -> tuple[tuple[str, str, float], ...]:
+    """The runs today's tools can make of ``mode``'s material, as ``(take, run, seconds)`` from input 0: each
+    canonical L take for ``CANONICAL_SECONDS`` and each selected window or sentinel through its last input (warm
+    from input 0; a compare restricted to the window is section 17 C). Declared, unselected windows are left out
+    (``material_problems`` names them)."""
+    from tools import recording_corpus as corpus
+
+    manifest = corpus.load_manifest() if manifest is None else manifest
+    entries = corpus.admitted(manifest)
+    runs: list[tuple[str, str, float]] = []
+    for item in material(mode, manifest):
+        if item["window"] is None:
+            if "L" in item["layers"]:
+                runs.append((item["recording"], "", CANONICAL_SECONDS))
+            continue
+        spec = (entries.get(item["recording"], {}).get("windows") or {}).get(item["window"]) or {}
+        if item["start_input"] is None or spec.get("end_s") is None or item["run"].startswith(TIER_RUN):
+            continue
+        runs.append((item["recording"], item["run"], float(math.ceil(float(spec["end_s"]) * 10.0 + 1.0) / 10.0)))
+    return tuple(runs)
+
+
+ACCEPTED: dict[str, tuple[tuple[str, str, float], ...]] = {mode: accepted_runs(mode) for mode in TIERS}
 #: The backends each mode's P is stored and judged on. Extruded Bubble's OpenGL is multisampled and its two-run floor
 #: covers most frames (no judge, ``compare_p``'s ``vacuous``): Vulkan's byte identity is its P judge. Bubble's OpenGL
 #: floor is 0 frames, so both are byte identity.
@@ -365,7 +596,10 @@ def sizes(store: Path | None = None) -> dict[str, int]:
     return {file.name: file.stat().st_size for file in sorted(folder.glob("*.json.xz"))}
 
 
-__all__ = ["ACCEPTED", "DIGEST_BYTES", "FLOOR_MARGIN", "FULL_LIMIT_S", "L_COLUMNS", "NoJudge", "P_APIS", "Refused",
+__all__ = ["ACCEPTED", "CANONICAL", "CANONICAL_DETAIL", "CANONICAL_OVERRIDES", "CODE_VARIANT", "DEFAULT_TIER",
+           "FIXTURES", "SENTINELS", "Sentinel", "TIERS", "TIER_DECISIONS", "TIER_RUN", "VARIANT_ENUMERATORS",
+           "accepted_runs", "canonical", "fixture", "fixture_identity", "material", "material_problems", "tier",
+           "tier_problems", "uncovered_variants", "DIGEST_BYTES", "FLOOR_MARGIN", "FULL_LIMIT_S", "L_COLUMNS", "NoJudge", "P_APIS", "Refused",
            "SIDES", "STORE", "StaleStore", "TooCostly", "check", "column_names", "compare_l", "compare_p", "describe",
            "digest", "estimate", "guard", "load", "module_identity", "path", "refuse_unjudged", "run_key", "save",
            "scoped_command", "short", "sizes", "split", "store_run", "vacuous", "variant_label"]
