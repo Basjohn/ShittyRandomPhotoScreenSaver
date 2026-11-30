@@ -17,6 +17,8 @@ Rounds (each with its control):
             and deliver no edge. Control: before the commit no edge named an output.
   retire    the item destroyed with a field job in flight and after a commit: the mode textures, job images, queued and
             running jobs and the field recorders back to their counts before the round.
+  diagnostic (opt-in, Vulkan) diagnostic warm-all draws the first field record in-frame without changing its texture
+            flags or submitting jobs, and equals the ordinary job's result; policy-off retains asynchronous scheduling.
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/field_check.py --module-dir release/native_module --require-validation
@@ -27,6 +29,7 @@ Evidence: .artifacts/evidence/native_core/n5_2g/<date>_<label>/summary.json. The
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import subprocess
@@ -47,6 +50,7 @@ import host_check  # noqa: E402
 
 APIS = ("opengl", "vulkan")
 ROUNDS = ("forms", "deadline", "ready", "retire")
+OPTIONAL_ROUNDS = ("diagnostic",)
 CHILD_TIMEOUT_S = 1800
 _ALLOWED_ENV: set[str] = set()
 CARD = (64, 64)
@@ -174,6 +178,76 @@ def _made(core, engine, app, packs, recipe, *, in_frame: bool, deadline_ms: int 
         if scene is not None:
             scene.close(app)
         host.close()
+
+
+def round_diagnostic(core, engine, app, api: str, packs: dict, out: Path) -> dict:
+    """Prove first-record diagnostic material without settling before that record."""
+    import eb_core_check as eb
+    import numpy as np
+
+    if api != "vulkan":
+        return {"pass": False, "checks": {}, "facts": {"error": "diagnostic field proof requires Vulkan jobs"}}
+    recipe = recipes()["edge"]
+    checks, facts = {}, {}
+    diagnostic = control = None
+    host = control_host = None
+    try:
+        host = eb._host(core, CARD)
+        diagnostic = FieldScene(core, engine, host, packs, recipe, in_frame=False)
+        diagnostic.mode.diagnostic_warm_all(True)
+        before = diagnostic.mode.composite.content_status()
+        initial = diagnostic.mode.state()
+        diagnostic.mode.update()
+        host.frames(1)  # the only frame before the diagnostic first-record verdict
+        after = diagnostic.mode.composite.content_status()
+        state = diagnostic.mode.state()
+        facts["diagnostic_before"] = {"status": before._asdict(), "state": initial}
+        facts["diagnostic_first"] = {"status": after._asdict(), "state": state}
+        fields, jobs = state.get("fields") or {}, state.get("texture_jobs") or {}
+        textures = state.get("textures") or []
+        checks["diagnostic_enabled"] = state.get("diagnostic_warm_all") is True
+        checks["first_record_draws_once"] = after.draws == before.draws + 1
+        checks["first_field_in_frame"] = fields.get("in_frame", 0) >= 1
+        checks["no_jobs_submitted_or_pending"] = (fields.get("submitted", 0) == 0
+                                                  and jobs.get("submitted", 0) == 0
+                                                  and jobs.get("pending", 0) == 0)
+        checks["texture_flags_unchanged"] = bool(textures) and all(t.get("in_frame") is False for t in textures)
+        if not all(checks.values()):
+            return {"pass": False, "checks": checks, "facts": facts}
+        # Target readback may use further host frames; the first-record verdict above never does.
+        actual = diagnostic.read(app)
+        facts["diagnostic_hashes"] = {key: _hash(value) for key, value in actual.items()}
+
+        control_host = eb._host(core, CARD)
+        control = FieldScene(core, engine, control_host, packs, recipe, in_frame=False)
+        control.mode.update()
+        control_host.frames(1)
+        first = control.mode.state()
+        facts["ordinary_first"] = first
+        checks["ordinary_policy_disabled"] = first.get("diagnostic_warm_all") is False
+        checks["ordinary_first_submits_job"] = ((first.get("fields") or {}).get("submitted", 0) >= 1
+                                                or (first.get("texture_jobs") or {}).get("submitted", 0) >= 1)
+        checks["ordinary_first_no_in_frame_field"] = (first.get("fields") or {}).get("in_frame", 0) == 0
+    finally:
+        with contextlib.ExitStack() as retiring:
+            if host is not None:
+                retiring.callback(host.close)
+            if diagnostic is not None:
+                retiring.callback(diagnostic.close, app)
+            if control_host is not None:
+                retiring.callback(control_host.close)
+            if control is not None:
+                retiring.callback(control.close, app)
+    expected, standard, _ = _made(core, engine, app, packs, recipe, in_frame=False)
+    facts["ordinary_settled_fields"] = standard.get("fields")
+    facts["ordinary_hashes"] = {key: _hash(value) for key, value in expected.items()}
+    checks["ordinary_job_committed"] = (standard.get("fields") or {}).get("committed", 0) >= 1
+    checks["diagnostic_equals_ordinary"] = (bool(actual) and actual.keys() == expected.keys()
+                                              and all(np.array_equal(actual[k], expected[k]) for k in actual))
+    other, _, _ = _made(core, engine, app, packs, recipes((0.09, 0.2))["edge"], in_frame=False)
+    checks["control_threshold_changes_output"] = ("edge_field" in actual and "edge_field" in other
+                                                   and not np.array_equal(actual["edge_field"], other["edge_field"]))
+    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
 # --------------------------------------------------------------------------------------------------- forms
@@ -370,7 +444,8 @@ def child(args) -> dict:
         record["instance_created"] = True
     engine = QQmlEngine()
     packs = load_packs(out)
-    rounds = {"forms": round_forms, "deadline": round_deadline, "ready": round_ready, "retire": round_retire}
+    rounds = {"forms": round_forms, "deadline": round_deadline, "ready": round_ready, "retire": round_retire,
+              "diagnostic": round_diagnostic}
     try:
         for name in args.rounds:
             if vulkan:
@@ -405,7 +480,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--module-dir", default="release/native_module")
     parser.add_argument("--repo", default=".")
     parser.add_argument("--apis", nargs="+", default=list(APIS), choices=APIS)
-    parser.add_argument("--rounds", nargs="+", default=list(ROUNDS), choices=ROUNDS)
+    parser.add_argument("--rounds", nargs="+", default=list(ROUNDS), choices=(*ROUNDS, *OPTIONAL_ROUNDS))
     parser.add_argument("--label", default="fields")
     parser.add_argument("--layer-path", type=Path, default=None)
     parser.add_argument("--require-validation", action="store_true")

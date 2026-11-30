@@ -821,12 +821,12 @@ new expensive captures.
   undrawn program epochs, pre-roll and scene recreation. Format 3 and the shared player/cost adapters are described
   in 18.2. Root focused gate: 81 passed; source audit found no remaining transport blocker. Native Spectrum's selected
   32-input Vulkan replay passes the exact-draw guard. This completes transport/mapping, not native readiness or P admission.
-- [ ] Prove same-record native resource readiness before each affected mode's certification. Selected ES replay on
+- [x] Prove same-record diagnostic native resource readiness for the changed adapters. Selected ES replay on
   ABI 56 refuses at input 0 with zero native draws: failure-only state reports two pending texture jobs, zero resident
   textures and finished diagnostic pipeline warm-up. Evidence `native_core/fast_proof/20261130_resources56/{es_player,es_readiness}`.
-  Add an explicitly versioned/default-off diagnostic preparation policy through the canonical native resource path;
-  do not add extra material frames, rewrite delivered bytes/flags or infer production timing from diagnostic preparation.
-  Then resume only the remaining changed adapters (ES, Sphere, Neon Lake and Waveform), serialized on Vulkan.
+  ABI 57's explicitly versioned/default-off preparation policy resolves it through the canonical native resource path;
+  no extra material frame or rewritten delivery bytes/flags. The selected ES, Sphere, Neon Lake and Waveform Vulkan
+  checks pass; section 18.3 owns the build/receipts and their limits. This is diagnostic preparation, not production timing.
 - [ ] Later: implement diagnostic GPU-side tile hashing/reduction with one-pixel/small-region/full-region negative
   controls. Do not weaken current full-frame coverage until this proves equivalent detection.
 
@@ -941,7 +941,7 @@ canonical in-frame path in the same material record. It preserves delivered byte
 requests no additional frame or readback, and starts disabled for ordinary product sources. Its resource-policy
 checks occur only at new resource generations, never as an idle poll. This explicitly changes diagnostic upload
 scheduling; it does not establish product asynchronous-upload or timing parity. Older policy references refuse
-instead of being treated as interchangeable. The built native readiness/negative-control gate remains required.
+instead of being treated as interchangeable. Section 18.3 records the built native readiness/negative-control gate.
 Every material input submitted by the player must produce exactly one native draw. Adapter availability alone does
 not prove expanded geometry, pixel determinism or a permanent baseline. Spectrum's cost report explicitly marks
 scene-pass units unavailable and measures the whole record; the generic modes retain their unit/whole comparison.
@@ -958,6 +958,43 @@ Choose the changed mode explicitly. The diagnostic script needs enough input for
 acceptance window. For an existing long delivery stream, use the player's readback range to warm from input zero
 and judge only the needed interval. Avoid generating another complete take when the existing delivery and its
 provenance already answer the question.
+
+### 18.3 ABI 57 selected native readiness receipt (30 Nov)
+
+GitHub native-module run [46503448171](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46503448171)
+built `828c81b96fc2373d606cf0c1fe6c3fea59d52f8b`, verified all 48 manifest files and deployed ABI 57 against
+Qt/PySide6 6.12.0 and MSVC 19.44.35230. Pyd SHA-256:
+`73be5c81bb807867259a7dd53162d460f5bea44e4b46f3d8b6d7a99a539d6e9d`.
+Log: `logs/build_runner_native_module_20261130_221140_666499.log`. Root's policy/transport focused gate passes 94 checks.
+
+Only changed adapters were selected, serially; the existing Neon CPU delivery was reused. These are ordinary-card
+resource/readiness diagnostics, not a registry sweep or expanded acceptance set:
+
+| Selected check | Result | Evidence under `native_core/fast_proof/20261130_resources57/` |
+| --- | --- | --- |
+| ES, inputs 0–31, hashes 20–31 | Exactly one native draw per submitted input; all 12 judged hashes match a separate repeat. Resolves the retained ABI 56 zero-draw failure. | `es_player`, `es_repeat` |
+| Sphere, inputs 0–31, hashes 20–31 | 32 verified native draws with actual resources. | `sphere_player` |
+| Neon Lake, inputs 0–31, hashes 20–31 | 32 verified native draws with actual terrain/mark resources. | `neon_player` |
+| Waveform, prefix 0–94, hashes 83–94 | Inputs 0–62 are legitimately undrawn; the next 32 each draw once, including 20 warm draws. Actual floor resources require no extra texture-wait frame. | `waveform_player` |
+| Spectrum cost, start 50/warm span 20 | 240 whole-record timing samples pass actual-draw/teardown checks; unavailable generic scene units are explicitly reported. | `spectrum_cost` |
+
+Spectrum's dedicated player had already passed the same 32-input/12-hash selection on ABI 56
+(`20261130_resources56/spectrum_player`); the ABI 57 cost check exercises its unchanged dedicated item.
+The selected short CPU captures each contain 547 inputs from `human_heavy1` at 5.5 seconds; the player warms only
+the required prefix. This proves startup/resource plumbing, not the complete material or every resource-transition branch.
+
+The explicitly selected field control is:
+
+```powershell
+python native/core/python/field_check.py --module-dir release/native_module --rounds diagnostic --apis vulkan --label diagnostic57
+```
+
+All 11 controls pass: one first-record draw, field preparation in-frame with zero submitted/pending jobs, unchanged
+captured texture flags, ordinary policy-off job scheduling, exact output equality with the settled ordinary job,
+and a changed-threshold negative control. Host/composite teardown and Vulkan validation also pass. Evidence:
+`native_core/n5_2g/20261130_diagnostic57/summary.json`. The round is opt-in; existing default field rounds are unchanged.
+Target readback for this static field control occurs only after its first-record verdict and is separate from the
+material player's one-draw contract. Native freshness, physical response and complete expanded-mode P admission remain open.
 
 The standard is unchanged: **accepted behavior must not drift unnoticed**. The process is changed so the standard is
 cheap enough to run when it matters instead of becoming a two-hour ritual that people learn to avoid.

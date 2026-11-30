@@ -157,7 +157,10 @@ not a different renderer.
   image evidence predates this adjustment. The subsequent hidden native 4K probe at ABI 56 passes both size adjustments
   and ES's first lowered ground position in 6.94 s; root inspected both images. Evidence:
   `.artifacts/handover/reactivity_windows/fullscreen_adjusted_ground_4k/report.json`. The operator then lowered ES
-  another 10%; its final anchor awaits the next selected native check. The initial focused gate passes 81 checks; the hidden native 3840x2160,
+  another 10%; its final reflected-ground anchor is 68.75% from the viewport top. The selected ABI 57 native ES
+  entry/wallpaper/restore probe passes in 6.21 s; root inspected its image:
+  `.artifacts/handover/reactivity_windows/fullscreen_final_ground_4k/report.json`. The focused geometry/return gate
+  passes 25 checks. The initial focused gate passes 81 checks; the hidden native 3840x2160,
   DPR 1.5 owner/underlay/resource/restore probe passes in 5.50 s at ABI 56. Evidence:
   `.artifacts/handover/reactivity_windows/fullscreen_native_centered_body_4k/report.json` and retained images.
   A real-voxel CPU control proves the earlier pulse-only Sphere fit clipped, while the corrected perspective/corner

@@ -167,28 +167,18 @@ runs. After 8.11, order by reward:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [ ] **D remaining:** prove native readiness for the resource-complete player before each mode's capture.
-    Format 3 now transports actual ordered mesh/texture/remove calls, item/program epochs and undrawn pre-roll;
-    all registry adapters are implemented, including Spectrum's distinct native item. The shared stream-cost consumer
-    checks actual draws and exceptional teardown, explicitly reporting Spectrum's whole-record-only timing.
-    Fast guide 18.1–18.2 owns sparse CLI selection and format/resource contracts. Focused root CPU gate: 81 passed;
-    source audit has no remaining transport blocker. This does not admit expanded P or establish native resource readiness.
-    Extend verified expanded presentation to the remaining modes. Oscilloscope now uses production owners and
+  - [ ] **D remaining:** extend verified expanded presentation to the remaining modes. Resource transport/adapters,
+    selected native readiness and sparse CLI controls are proved; Fast guide 18.1–18.3 owns their contracts/receipts.
+    Oscilloscope now uses production owners and
     explicit presentation/warm policy provenance; acceptance P refuses modes without that policy before native work.
+    For geometry-dependent modes, generate P through an actual expanded production owner from input zero with
+    explicit display/DPR/style and its own clock/simulation/resources. Preserve ordinary canonical L independently;
+    reusing ordinary logical frames or substituting only the expanded card/settings misses world/population and
+    geometry-dependent encoding, and a parallel route can double-mutate reflection/drift state.
     Target-allocation diagnostics remain available; the shared stream-cost consumer rejects double scaling too.
     Reuse the verified warm-window and first-difference controls in Fast guide 17 D. GPU-side tile hashing stays
     later work; retain full-frame coverage until proved.
-    Waveform now replays its actual floor resources without the old harness's texture-wait frames; prove readiness
-    at the canonical native owner without advancing a material input twice before certifying that mode.
-    Selected native adapter check (30 Nov): Spectrum passes a 32-input Vulkan replay (20 pre-roll, 12 hashes),
-    but ES refuses at input 0: one host frame warms its pipeline and records zero native draws, with no content
-    failure. Failure-only state confirms two pending texture jobs and zero resident textures with diagnostic pipeline
-    warm-all enabled. Preserve `native_core/fast_proof/20261130_resources56/{es_player,es_readiness}`. ABI 57's
-    default-off `diagnostic_warm_all_v2` candidate selects the existing in-frame preparation only at new texture/field
-    generations; root focused gate passes 94 checks and source audit finds no blocker. Build the native module and
-    repeat this selected gate before the other changed adapters. Do not add an extra
-    material frame or bless this stream as P evidence; ordinary product upload scheduling and timing remain separate.
-    Package the complete mode set behind reliable documented tooling. Reuse EB's verified 114.25 s L result;
+    Reuse EB's verified 114.25 s L result;
     the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof
     paths where reliable. CPU smoke at most 3 min; serialize GPU work. Over 10 min needs --full; over 15 min per
     mode or 30 min multi-mode needs an explicit milestone decision. No permanent replacement set is captured.
@@ -388,14 +378,8 @@ Contract: `Docs/Guides/Visualizer_Reactivity_Authoring.md` (§2B, §2C, §13D). 
 Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md`
 (§0.6 capable modes, cycling and inset; §G overlays; M3c Fullscreen Edit). Next: M2b, then M3 and M3b/M3c follow-ups.
 
-- [ ] **Sphere/ES fullscreen size adjustment (operator, 30 Nov):** increase ES composition by 20% and reduce Sphere
-  by 20% relative to the centered fullscreen checkpoint. With ES reflection enabled, ground the projected base at
-  68.75% from the viewport top (25% farther down than halfway, then another 10%), giving bars priority over offscreen reflection.
-  Keep ordinary geometry, horizontal centering, orbit/persistence and transfer-return contracts. Update the composition
-  contract to distinguish ES's requested zoom/grounding from the former symmetric maximum-volume fit; verify native
-  record geometry and focused fullscreen return controls.
 - [~] **Awaiting Validation:** Sphere/Extruded Spectrum fullscreen composition is implemented and hidden native
-  entry, centered fit, wallpaper resource replacement and ordinary restore are proved (expanded plan §0.6 owns
+  entry, requested sizing/grounding, wallpaper resource replacement and ordinary restore are proved (expanded plan §0.6 owns
   evidence). Check actual covered-wallpaper Crossfade and full-shell composition when the existing live-run hold
   is lifted. Keep orbit and fixed fullscreen placement through the existing input/takeover owners.
 - [ ] M2b, Spectrum's width-scaled bar count (operator, 8 Nov: "20% more if fullscreen and horizontal"): the display
