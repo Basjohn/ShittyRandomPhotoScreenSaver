@@ -1096,6 +1096,20 @@ canonical duration for this tooling diagnostic only; its scratch references are 
 Prefix/completion, serial owner ordering, explicit player success, positive stored bytes, stale-report refusal and
 unknown old-cost controls are covered by `tests/test_native_expanded_acceptance.py` and adjacent store/player tests.
 
+The full canonical tooling milestone also passes on 30 Nov: one 60 s `nightsolong_acousticsoft1` take, frozen
+Oscilloscope fixture, Vulkan only, actual expanded-owner method and ABI 57. Capture judges all 5,455 L inputs,
+captures all 5,455 expanded inputs with zero route/resource failures, and repeats native P with exact identity.
+Capture takes 610.7 s: ordinary L 20.8 s, expanded delivery 18.6 s, native capture/repeat 571.1 s. Its subsequent
+single compare matches every L column and all 5,455 P images in 331.3 s: L 21.5 s, expanded delivery 19.8 s,
+native rendering 289.9 s. The saved component estimate is 325.5 s, within 2% of measured compare wall time.
+Passing compare performs no response replay. The temporary L reference includes 61 response buckets; compressed
+L/P references total 145,072 bytes. Evidence reports are
+`native_core/fast_proof/20261130_full_owner57_capture/reactivity_baselines.json` and
+`native_core/fast_proof/20261130_full_owner57_compare/reactivity_baselines.json`; references remain under
+`.artifacts/scratch/reactivity_resume/full_owner57_store`. The preview CLI in 18.1 reads these measured costs.
+This is a tooling proof, not permanent admission: pending fixed windows and the Glow branch still prevent a
+complete Oscilloscope set. Do not repeat this full take for an unrelated change or extend it into an all-mode sweep.
+
 ### 18.5 Accepted response views and failure-only replay
 
 An L capture collects fixed input-index buckets from the same native records already being judged, then stores

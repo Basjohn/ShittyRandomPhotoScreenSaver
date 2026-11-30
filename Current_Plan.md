@@ -189,12 +189,6 @@ runs. After 8.11, order by reward:
     mode or 30 min multi-mode needs an explicit milestone decision. No permanent replacement set is captured.
     Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
-    - [ ] Complete one new-method canonical Oscilloscope temporary L/P capture and compare. Run one 60 s admitted
-      take with its frozen fixture, Vulkan only; capture repeats P, compare once. Budget about 10–15 min for this
-      explicit tooling milestone, with `--full`/`--milestone-reason`; serialize GPU. Keep hashes and accepted response
-      aggregates in scratch for future scoped checks. The earlier projected-owner reference cannot judge the new
-      method. Everyday checks remain one selected warm window; this single-mode full pass does not admit permanent
-      material, broaden modes or justify a further sweep. No artificial time limit changes the owner/draw contracts.
   - [ ] **G:** finish focused negative controls and help/reference routing. Select pending regime windows once from
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
     canonical/sentinel fixtures: Oscilloscope, ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
@@ -264,7 +258,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   Next: close mode-local material/branch and P admission gates. Response capture/failure replay, independent
   expanded-owner delivery, acceptance orchestration, resource/player packaging and
   selected native readiness are complete; do not repeat those checks without an affected change.
-  Temporary canonical Oscilloscope L/P capture/compare is proved in the fast guide; reuse its controls.
+  New-method temporary canonical Oscilloscope L/P capture/compare is proved in fast guide 18.4; reuse its controls.
   Further EB proof-cost cuts are not a gate (operator, 30 Nov). The lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
