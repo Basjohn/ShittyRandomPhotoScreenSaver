@@ -157,17 +157,21 @@ runs. After 8.11, order by reward:
   hand-over around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
-  (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is
-  about 10 ms on a standard card (two thirds of a step drawn each 90 Hz frame: almost no smoothing) and about 42 ms
-  fullscreen (half way after about 29 ms, 90 % after about 96 ms: lateness without a deadband). Use the shared
+  (`spectrum_temporal_contract.py`, tau 2-14 ms, theoretically stretched up to 4x on tall viewports). The actual
+  production-owner prefix probe supplies height 280 to both ordinary and expanded filter paths at strength 0.7
+  (configured tau 10.4 ms); the previously quoted 41.6 ms at height 2160 is hypothetical, not observed fullscreen
+  behavior. Native target expansion does not itself update `controller.presentation_viewport_extent`.
+  `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns the measured boundary and its limits. Use the shared
   reversal-deadband/speed-adaptive display filter per
   bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
   rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
-  - [ ] While the serialized native tooling compare runs, measure the existing Spectrum display-filter boundary
-    on the admitted sustained challenge through its actual production owner. Retain raw target and consumed bar
-    response only as local diagnostic evidence; quantify rise and fall delay and reversal/jitter on the same inputs
-    before proposing a filter change. CPU/offscreen only, one explicit take and bounded prefix, no GPU or audio
-    playback, no baseline replacement. First land a meaningful reproduction; do not tune authored presets.
+  - [ ] Reproduce the reported smoothing gap on the actual admitted 37–45 s sustained-challenge window before a
+    filter change. Extend the bounded CPU diagnostic to warm from input zero and measure only that exact admitted
+    window, retaining resolved settings and separate target/display/native-consumed lanes. The existing first-10 s
+    probe establishes the viewport boundary only; solid-bar hysteresis prevents fitting final output as one pole.
+    Quantify rise AND fall and reversal/jitter for before/candidate on identical inputs; preserve hysteresis and
+    resolve the intended fullscreen pixel-travel rule at its actual owner. No GPU/audio playback, preset tuning or
+    baseline replacement; at most 3 min CPU diagnostic per selected run.
 - [ ] **8.11 Reactivity hashes and timing — FIRST PRIORITY (operator, 30 Nov).** Owning method:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
@@ -189,7 +193,7 @@ runs. After 8.11, order by reward:
     mode or 30 min multi-mode needs an explicit milestone decision. No permanent replacement set is captured.
     Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
-  - [ ] **G:** finish focused negative controls and help/reference routing. Select pending regime windows once from
+  - [ ] **G:** select pending regime windows once from
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
     canonical/sentinel fixtures: Oscilloscope, ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
     Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.

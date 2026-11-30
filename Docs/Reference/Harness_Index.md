@@ -1313,6 +1313,10 @@ docstring before running one. Anything that opens a window is operator-only (pro
   material selection with a capture/compare cost preview. No audio reads, Qt/native startup, replay or writes.
   Unknown costs remain unknown; corpus/store/runtime provenance is checked only by execution. Fast guide 18.1
   owns the scoped recipes; `tests/test_reactivity_plan.py` guards selection and the no-replay boundary.
+- `tools/visualizer_replay/spectrum_filter_diagnostic.py`: one explicit admitted prefix, two sequential CPU/offscreen
+  production owners, separate target/display/native bars and rise/fall reversal metrics. No GPU/native module or
+  acceptance references. `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns the recipe, measured viewport
+  mismatch and limits; the first-10 s probe does not cover the later sustained challenge or physical latency.
 - `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use

@@ -1,0 +1,95 @@
+"""Filter reproduction metrics distinguish rise/fall dynamics and uncaptured reversals; no authored-value pins."""
+import math
+
+import pytest
+
+from tools.visualizer_replay.spectrum_filter_diagnostic import metrics
+
+
+def _rows(targets, tau=.025, dt=.01):
+    shown = targets[0]
+    rows = []
+    for index, target in enumerate(targets):
+        if index:
+            shown += (target - shown) * (1 - math.exp(-dt / tau))
+        rows.append({'ts': 1 + index * dt, 'target': [target], 'display': [shown],
+                     'playing': True, 'ready': True, 'first_frame': index == 0})
+    return rows
+
+
+def test_fit_recovers_both_directional_constants_without_conflating_them_with_event_latency():
+    result = metrics(_rows([0] * 3 + [1] * 15 + [0] * 15))
+    for direction in ('rise', 'fall'):
+        tau = result['effective_tau'][direction]
+        assert tau['count'] > 0 and tau['median_ms'] == pytest.approx(25)
+        assert tau['derived_t50_ms'] == pytest.approx(25 * math.log(2))
+        assert tau['derived_t90_ms'] == pytest.approx(25 * math.log(10))
+    assert result['variation_display_over_target'] < 1
+
+
+def test_unfollowed_short_reversals_are_censored_instead_of_reported_as_zero_delay():
+    rows = _rows([.2, .8, .2, .8, .2, .8, .2])
+    for row in rows:
+        row['display'] = [.2]
+    result = metrics(rows)
+    assert result['target_reversals'] > 0 and result['display_reversals'] == 0
+    assert result['resolved_reversal_delay']['count'] == 0
+    assert result['resolved_reversal_delay']['median_ms'] is None
+    assert result['censored_reversals'] == result['target_reversals']
+
+
+def test_reset_idle_and_unready_rows_do_not_fit_a_fake_filter_constant():
+    rows = _rows([0, 1, 0, 1])
+    rows[1]['first_frame'] = True
+    rows[2]['ready'] = False
+    rows[3]['playing'] = False
+    result = metrics(rows)
+    assert result['stable_steps'] == 0
+    assert all(value['count'] == 0 for value in result['effective_tau'].values())
+
+
+def test_solid_piece_output_is_not_misidentified_as_the_one_pole_stage():
+    rows = _rows([0, 1, 0, 1])
+    for row in rows:
+        row['single_piece'] = True
+    assert all('unavailable' in value for value in metrics(rows)['effective_tau'].values())
+
+
+def test_reversal_direction_threshold_does_not_scale_with_target_amplitude():
+    rows = _rows([.5, .5, .5001, .5])
+    rows[2]['display'] = [.50001]
+    rows[3]['display'] = [.500005]
+    result = metrics(rows)
+    assert result['reversal_delay_by_direction']['fall']['count'] == 1
+    assert result['reversal_delay_by_direction']['fall']['median_ms'] == 0
+
+
+def test_tiny_countermove_does_not_cancel_a_pending_direction_follow():
+    rows = _rows([.5, .5, .6, .5, .5000001, .5])
+    for row in rows:
+        row['display'] = [.55]
+    rows[5]['display'] = [.54]
+    result = metrics(rows)['reversal_delay_by_direction']['fall']
+    assert result['count'] == 1 and result['censored'] == 0
+    assert result['median_ms'] == pytest.approx(20)
+
+
+@pytest.mark.parametrize('invalid', ['playing', 'ready', 'first_frame'])
+def test_previous_idle_unready_or_reset_interval_is_not_an_observed_filter_step(invalid):
+    rows = _rows([0, 1, 0, 1])
+    rows[1][invalid] = True if invalid == 'first_frame' else False
+    assert metrics(rows)['stable_steps'] == 1
+    assert metrics(rows)['target_reversals'] == 0
+
+
+def test_activation_snapshot_retains_the_resolved_settings_and_author_file_identity(tmp_path):
+    from types import SimpleNamespace
+    from tools.visualizer_replay.spectrum_filter_diagnostic import activation_facts
+    preset = tmp_path / 'preset.json'
+    preset.write_text('{"diagnostic":"test-owned"}')
+    payload = SimpleNamespace(mode='spectrum', preset_index=0, preset_name='test', is_custom=False,
+                              preset_path=str(preset), resolved_config={'test_setting': .42})
+    before = activation_facts(payload)
+    assert before['resolved_settings'] == payload.resolved_config
+    payload.resolved_config['test_setting'] = .43
+    assert activation_facts(payload)['settings_sha256'] != before['settings_sha256']
