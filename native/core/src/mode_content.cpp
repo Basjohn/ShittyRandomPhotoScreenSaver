@@ -8662,9 +8662,13 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         reportTextures();
         return true;
     }
-    if (m_draw && warming && holdsFrame(target)) {
+    if (m_draw && warming && holdsFrame(target) && m_drawnFrameBind == m_source->frameBind()) {
         // ABI 53: a record that made the build's pipelines keeps the frame its target holds (a rebuild under a shown
-        // card: a settings or target edge), as a waiting content does; the record after the last unit draws.
+        // card: a settings or target edge), as a waiting content does; the record after the last unit draws. Only a
+        // frame of the stream drawn now is kept (gate 2, 30 Nov): after a mode switch the target still holds the
+        // previous mode's last frame, which the new build's warming record showed under the new card (one stale frame,
+        // and which one depended on how many of the retiring stream's frames were recorded, so the worker and in-process
+        // paths differed). Such a record draws nothing over the cleared target, as a warming record without a frame does.
         cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
         m_keptTarget = true;
         ++m_report.warmingKept;
@@ -8776,6 +8780,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     if (draw) {
         m_drawnTexture = target.texture.get();
         m_drawnSize = size;
+        m_drawnFrameBind = m_source->frameBind();
     } else {
         m_drawnTexture = nullptr;
     }
