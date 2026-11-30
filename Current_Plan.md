@@ -177,9 +177,11 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   settings ownership. Correct the actual fullscreen size input; express size sensitivity as a pixel-travel rule
   without activating the old fourfold time-constant delay. Preserve audio/DSP, amplitude, cadence and existing
   solid-bar hysteresis (single piece). Measure rise AND fall plus calmness on identical recorded inputs.
-  - [ ] Reproduce the reported smoothing gap on the actual admitted 37–45 s sustained-challenge window before a
-    filter change. Extend the bounded CPU diagnostic to warm from input zero and measure only that exact admitted
-    window, retaining resolved settings and separate target/display/native-consumed lanes. The existing first-10 s
+  - [ ] Reproduce the reported Spectrum smoothing gap using the fixed 37–45 s sustained passage before a filter
+    change. This manifest window is admitted for Bubble/EB only; Spectrum may investigate the same bounds, but
+    challenge promotion requires measured Spectrum evidence and an explicit recorded decision. Extend the bounded
+    CPU diagnostic to warm from input zero and measure only that exact window, retaining resolved settings and
+    separate target/display/native-consumed lanes. The existing first-10 s
     probe establishes the viewport boundary only; solid-bar hysteresis prevents fitting final output as one pole.
     Quantify rise AND fall and reversal/jitter for before/candidate on identical inputs; preserve hysteresis and
     resolve the intended fullscreen pixel-travel rule at its actual owner. No GPU/audio playback, preset tuning or
