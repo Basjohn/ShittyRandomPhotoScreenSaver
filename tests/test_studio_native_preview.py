@@ -381,3 +381,66 @@ def test_the_studio_viewport_lies_on_whole_device_pixels(slot_origin, slot_size,
     assert abs((y + height / 2.0) - slot_size[1] / 2.0) <= 1.0 / ratio
     if extent is not None:
         assert min(abs(width - slot_size[0]), abs(height - slot_size[1])) <= 1.0 / ratio
+
+
+@pytest.mark.parametrize("mode", ["bubble", "spectrum", "extruded_bubble"])
+def test_the_studio_card_is_whole_pixels_in_a_window_whose_framebuffer_is_not_its_size_times_the_ratio(mode):
+    # The operator's Studio (30 Nov): 805 logical rows at 150 % are 1208 framebuffer rows, so the route counts pixels
+    # at 1208 / 805, not 1.5. A viewport snapped at 1.5 lay 224 px down at 1.5 but 224.07 at the framebuffer's ratio:
+    # "not a whole-pixel image of the window's: [0.0, -1.0, 983.907...]" (screensaver.log), every Studio, both APIs.
+    from rendering.native.composite import composite_geometry, window_pixel_ratio
+    from rendering.native.spectrum import spectrum_presentation
+    from rendering.quick.visualizer.native_route import content_host_origin
+    from ui.studio.native_viewport import studio_presentation
+    from ui.studio.surface import whole_pixel_frame, window_framebuffer_ratio
+
+    window, dpr = (1500.0, 805.0), 1.5
+    ratio = window_framebuffer_ratio(window, dpr)
+    pixels = (2250, 1208)
+    assert ratio == window_pixel_ratio(window, pixels)
+
+    def card(snap_ratio, slot_origin, slot_size):
+        x, y, width, height = whole_pixel_frame(slot_origin, slot_size, (16.0, 9.0), snap_ratio)
+        presentation = studio_presentation(mode, (width, height), None, (), dpr=dpr)
+        geometry = composite_geometry(presentation, quad_aligned=True, pixel_ratio=ratio)
+        return spectrum_presentation(presentation, geometry, window_size=window, window_pixels=pixels,
+                                     host_origin=content_host_origin(presentation),
+                                     item_origin=(slot_origin[0] + x, slot_origin[1] + y), scene_item=True)
+
+    with pytest.raises(ValueError, match="whole-pixel"):          # control: snapped at the device pixel ratio
+        card(dpr, (300.0, 149.0 + 1.0 / 3.0), (1100.0, 611.0))
+    for slot_y in [v / 3.0 for v in range(0, 600, 7)]:
+        for slot_height in (500.0, 533.0, 611.0):
+            card(ratio, (300.0, slot_y), (1100.0, slot_height))
+
+
+@pytest.mark.parametrize("size, dpr", [((1500, 805), 1.5), ((1501, 803), 1.5), ((1333, 777), 1.75)])
+@pytest.mark.parametrize("mode", ["bubble", "oscilloscope"])
+def test_the_native_studio_preview_draws_in_a_window_whose_framebuffer_is_not_its_size_times_the_ratio(
+        native_core, mode, size, dpr):
+    # Live, through the real shell: the shell's layout moves the slot's ancestors after the first fit (scene y 41 to
+    # 149), and the window's framebuffer is its own rounding of size x ratio (Qt's half up; the hidden host's
+    # Python round), so the viewport is refitted on both. Pre-fix: "the native route failed drawing", every mode.
+    from ui.studio.surface import HiddenStudioSurface
+
+    def surface_type(controller, **kwargs):
+        return HiddenStudioSurface(controller, **dict(kwargs, size=size, dpr=dpr))
+
+    controller, surface = _open(mode, surface_type)
+    errors = []
+    surface.viewport.renderError.connect(errors.append)
+    try:
+        route, end = surface.viewport.route, time.perf_counter() + 15.0
+        while time.perf_counter() < end and not route.published:
+            surface.pump()
+            time.sleep(0.005)
+        surface.pump(3)
+        assert route.published and not route.failed and not errors, (route.failed, errors)
+        viewport = surface.viewport
+        origin = viewport.mapToScene(viewport.boundingRect().topLeft())
+        x, y = int(round(origin.x() * dpr)), int(round(origin.y() * dpr))
+        crop = surface.grab()[y:y + int(viewport.height() * dpr), x:x + int(viewport.width() * dpr), :3]
+        assert (crop.max(axis=2) > 8).sum() > 1000
+    finally:
+        controller.close()
+        surface.retire()
