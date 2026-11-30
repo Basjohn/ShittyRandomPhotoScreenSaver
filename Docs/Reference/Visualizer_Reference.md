@@ -217,7 +217,8 @@ Rules:
   only on the capture timestamp (no timer, thread or second clock); a pattern switched to another dips through zero.
   A fresh owner starts settled, so exact Studio replays and new activations show the settings directly.
 - The Spectrum Studio edits them instantly (Spectrum-owned) in its Pattern & Finish workspace and Colour & Ghosts.
-- Evidence and cost: `tools/spectrum_decor_evidence.py` (pixel identity, showcase stills/strips, GPU cost).
+- Evidence: `tools/waveform_studio_capture.py --mode spectrum` (stills through the native core); pixel identity
+  through the stored digests (`native_record_identity.py --mode spectrum --store compare`).
 
 ## 1A. Registered modes vs enabled modes
 
