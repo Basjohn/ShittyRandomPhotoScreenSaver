@@ -1,5 +1,7 @@
 # Fast Reactivity Baselines (native Vulkan only)
 
+**REJECTED (operator, 30 Nov 2026): do not use.** "Your reactivity method proposed is awful. EB does not need to run that long and we only run the full songs in tooling etc not through these methods. We already had a better method of using an additional 5s from the middle of the song with dynamics on." Kept only as the record of the rejected proposal until the method is rewritten from the existing one.
+
 Status: the method, written 30 Nov 2026 after the recordings were lost and the long baselines proved too slow to
 redo. The tools do not implement it yet (the changes are listed at the end). Owner of the current store and its
 rules: `Native_Parity_And_Timing_Proof.md` section 6.
