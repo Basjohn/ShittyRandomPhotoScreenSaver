@@ -300,11 +300,19 @@ call. Ignore the mode label the script prints; one take is one mode.
 
 ### H7. Work in flight (30 Nov, after H1-H6)
 
-- **8.2 Bubble successor:** in worktree `agent-a5574405d4ba1c409`. It merges main and wires its predecessor's
-  16x16-tile bitmask pass (`bubble_tiles.frag`, WIP e2c928419) into the native core on both APIs. `bubble.frag`'s
-  wake, ghost and hero loops then visit only the bubbles whose conservative boxes touch the tile, with the loop bodies
-  unchanged. So it has to be exact against the current native frames. The lead builds it on GitHub, then measures
-  nvidia-smi pairs on Display 1 at 90 Hz 4K.
+- **8.2 Bubble tile pass: merged 30 Nov (78c03d1ad).** The 16x16-tile bitmask pass (`bubble_tiles.frag`) runs
+  first in `native_route.bubble_program`. `bubble.frag`'s wake, ghost and hero loops then visit only the bubbles
+  whose conservative boxes touch the tile, with the loop bodies and order unchanged. It is program-only: no C++, ABI
+  53, no build. Parity, comparing main's shader against the branch:
+  - OpenGL is byte-identical on every frame of a and b (60 s), turned1 and odd (30 s).
+  - On Vulkan, 1233 of 5503 frames of a move by one level on one channel, at 1-4 isolated pixels. The cull itself is
+    exact: with the tiles never read, frames match the tiled ones. Even unused code moves the same pixels, so the
+    cause is NVIDIA's compilation of the changed source.
+  - Rule (b) passes on every run, and Vulkan now matches OpenGL on more frames (a 1343 -> 1651).
+
+  4K per-pass GPU at test-written settings: 1.19 -> 0.34 ms on Vulkan, 1.44 -> 0.44 ms on OpenGL; the tile pass
+  costs 0.03 ms. **Left:** the nvidia-smi pairs at the operator's profile on Display 1 when the displays are back.
+  Evidence (copied from the worktree): `.artifacts/evidence/visualizers/bubble/tile_pass/`.
 - **The rest of the mode-switch click (G6 item 1's "Left at the click"):** merged 30 Nov (0a1577f0d); see G6
   item 1.
 
@@ -787,8 +795,8 @@ C's table.
    - **When the displays are back:** a per-pass Vulkan/OpenGL A/B of Bubble at a locked scene. Use `tools/d1_run.py
      --hidden --app-arg=--gpu-pass-timing` and the live check's `--gpu-units` units phase. Compare per-pass busy
      time, not elapsed time (trap 3).
-   - The fix goes to the 8.2 Bubble successor (worktree `.claude/worktrees/agent-a5574405d4ba1c409`, WIP e2c928419
-     at ABI 52). It merges main first: ABI 53 plus the deletion.
+   - The fix went to the 8.2 Bubble tile pass, merged 30 Nov (78c03d1ad; see H7). The per-pass A/B above still
+     decides whether Vulkan's extra over OpenGL remains after it.
    - Also owed for Bubble: its P-layer frame 0 against the store.
    - **The code read's result (30 Nov, displays off, read-only; checked by the lead): nothing in Bubble's Vulkan
      path at rest adds anywhere near 3.4 ms.**
