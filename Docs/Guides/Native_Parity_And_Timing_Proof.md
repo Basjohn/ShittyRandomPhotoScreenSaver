@@ -14,13 +14,15 @@ Decided with the operator on 17 Nov 2026, after Bubble's parity had been resting
 
 | Layer | Question | How | Runs on |
 |---|---|---|---|
-| **L, logic and reactivity** | Does the native core receive exactly what it received before? | Per frame, the packed record, settings, card, blocks and geometry digests must be byte-identical to the stored ones (`native_record_identity.py --store compare`). No rendering. | CPU only, every frame of every take and reaction mode |
-| **P, pixels** | Is anything drawn differently? | Every frame is drawn and its readback hashed against the stored native hashes. Images are kept only for failing frames. Rule (b) is Vulkan vs native OpenGL; rule (a), native OpenGL vs the Python renderer, went with the Python renderer (one renderer). | Hidden host, both backends |
+| **L, logic and reactivity** | Does the native core receive exactly what it received before? | Per frame, the packed record, settings, card, blocks and geometry digests must be byte-identical to the stored ones (`native_record_identity.py --store compare`). No rendering. | CPU only; selected affected mode/material |
+| **P, pixels** | Is anything drawn differently? | Every selected frame is drawn and its readback hashed against the stored native hashes. Images are kept only for failing frames. Explicit port rule (b) compares Vulkan vs native OpenGL; rule (a), native OpenGL vs the Python renderer, went with the Python renderer (one renderer). | Hidden host; Vulkan routinely, other API explicitly when affected |
 | **T, timing and smoothness** | Is anything drawn later or less evenly? | Live cadence and presentation in the real process (section 4). | Invisible saver on Display 1, never Display 0 |
 | **C, cost** | What does it cost? | GPU time per pass, median and p90 of 240 frames, with the GPU state and display state recorded. | Hidden host plus the invisible saver |
 
-A hash cannot see timing, and a timing trace cannot see a wrong pixel. Every Visualizer mode port and every optimisation
-needs all four layers, scaled as in section 3. A transition is not a mode: it needs fidelity and performance only
+A hash cannot see timing, and a timing trace cannot see a wrong pixel. A new Visualizer port addresses all four layers,
+scaled as in section 3. For maintenance and optimisations, select the affected layers/mechanisms and measure the
+claimed cost improvement; run T when cadence/freshness can change. Do not turn four separate questions into an
+automatic all-mode/all-layer sweep. A transition is not a mode: it needs fidelity and performance only
 (section 3, "A transition port"); none of the mode material (recorded takes, reaction modes, coverage windows, layer
 L, response tools, timing parity) applies to it.
 
@@ -344,6 +346,9 @@ An unexplained hash change is investigated at its first differing input/frame. A
 recorded reason; no tolerance is widened and no baseline is regenerated merely because a change was intended to
 optimise. Missing/mutated recordings, incomplete material, changed fixtures and incompatible provenance refuse
 before replay. Audio remains local; committed proof contains identities and non-reconstructable derived data only.
+For an intentional response change, follow the exact preservation/capture/repeat/compare/publication procedure in
+`Fast_Reactivity_Baselines.md` 11.1. Its 18.1–18.2 owns explicit CLI selection and actual resource transport; omitted
+or conflicting selectors never authorize extra material. Supporting every adapter does not require running every mode.
 
 During iteration, run the smallest admitted layer/window that can falsify the change. A mode's complete set runs
 once at the end of its pass. Driver/Qt/compiler or broadly shared native-core changes justify milestone sweeps;

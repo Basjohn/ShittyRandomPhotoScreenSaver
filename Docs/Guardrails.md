@@ -39,6 +39,9 @@ This is the **short preflight**, not a second documentation authority. Use the f
   fixtures, fixed warm windows, Vulkan L/P material and proof budgets. Never edit a mutable preset to repair an oracle,
   reselect a passing window, silently replace a recording or recapture an unexplained mismatch. Timing/freshness is a
   separate T gate; absent native revision identity is unavailable evidence, never zero repeats/age.
+  Select the affected mode/material/layer explicitly; all-mode sweeps are exceptional shared-change milestones.
+  Intentional reactivity reference replacement follows the fast guide 11.1, with preserved prior evidence, a recorded
+  decision/reason, deterministic capture and one compare against the published replacement.
 - **Evidence and scratch hygiene (operator, 7 Nov 2026: "agents have littered").**
   - **PNGs are not barred.** Stills (screenshots, contact sheets, comparisons) stay PNG, and tools and compare
     steps produce and read PNG as they need. Only a sequence of single frames used to show motion is replaced, by
