@@ -4,7 +4,9 @@ Live, ordered work only. `[ ]` work remains; `[~]` a candidate exists but is una
 implicit pass). Remove completed work; retain only extremely brief, useful native-core reference boxes. Durable contracts live in
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
-**Operator sequencing (30 Nov):** reactivity hash/timing proof (8.11) is first priority after plan reconciliation; then the existing order below.
+**Operator sequencing (30 Nov, latest):** Spectrum smoothing (8.14), then finish reactivity hash/timing proof (8.11),
+then fix/optimise Waveform (8.5) using the completed proofing. These three override the older optimisation queue;
+the remaining order below resumes afterward. Existing live/visible/load holds and the 95% usage checkpoint remain.
 **Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
 reconsidering SMP**. SMP is
@@ -56,7 +58,10 @@ optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proo
 tools are named in each mode's own guide.
 
 **Order (updated 30 Nov; the only global order in this plan; each step says why it sits there).**
-The operator has promoted 8.11 reactivity hash/timing work ahead of the optimisation queue. Its live checklist and proof budgets are below. Other work resumes in the order here after that pass. Operator, 29 Nov:
+The latest operator order is **8.14 Spectrum smoothing → finish 8.11 proofing → 8.5 Waveform fixes/optimisation**.
+Waveform is promoted because the operator reports it is currently the slowest mode. Its fixes must use the completed
+proofing, rather than precede its reference/coverage gates. The older step 6/8 parallel queue resumes after these
+three; their live checklists and proof budgets are below. Operator, 29 Nov:
 "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now are fixes that are
 needed ... and the optimizations because they are significantly needed. 90% Gpu usage is not a shippable screensaver,
 dashboard or SMP." So steps 6 and 8 run now, side by side, ahead of step 7: step 8 takes the slots it can use and step
@@ -77,7 +82,7 @@ The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its 
      and native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched.
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
    the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
-8. **The optimisations (after the first-priority 8.11 proof work, alongside step 6)**: the Vulkan path's CPU cost (the Performance box), further measured GPU work, the general
+8. **The optimisations (Spectrum 8.14 first, completed proofing 8.11 next, Waveform 8.5 next; then alongside step 6)**: the Vulkan path's CPU cost (the Performance box), further measured GPU work, the general
    optimisation gates, the json and per-key settings residuals step 7 does not remove. GPU use per mode at 4K fullscreen is a
    headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90 %, Bubble 88 %, Extruded Bubble 95 %,
    Waveform 30-60 %, "absolutely mammoth figures for a 4090". Every take records the saver's GPU % and GPU ms per frame
@@ -119,7 +124,7 @@ Manager reads utilisation at the current clock (light modes run at 400-800 MHz, 
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
-runs. After 8.11, order by reward:
+runs. The latest operator sequence puts Waveform 8.5 immediately after completed 8.11; the remaining boxes then follow reward:
 - [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
   Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
@@ -155,16 +160,18 @@ runs. After 8.11, order by reward:
   the Studio, not to microbubbles. Root-cause (Studio adapter vs the simulation's microbubble path), compare live.
 - [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather
   hand-over around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
-- [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
+- [ ] **8.14 Spectrum visual smoothing — FIRST ACTION** (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before finishing 8.11 and its
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, theoretically stretched up to 4x on tall viewports). The actual
   production-owner prefix probe supplies height 280 to both ordinary and expanded filter paths at strength 0.7
   (configured tau 10.4 ms); the previously quoted 41.6 ms at height 2160 is hypothetical, not observed fullscreen
   behavior. Native target expansion does not itself update `controller.presentation_viewport_extent`.
   `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns the measured boundary and its limits. Use the shared
-  reversal-deadband/speed-adaptive display filter per
-  bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
-  rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
+  low-latency reversal-deadband/speed-adaptive display filter already used by Bubble/Extruded Bubble per bar,
+  including its Extra Calm mechanism. Reuse the shared implementation with Spectrum-owned bar state and canonical
+  settings ownership. Correct the actual fullscreen size input; express size sensitivity as a pixel-travel rule
+  without activating the old fourfold time-constant delay. Preserve audio/DSP, amplitude, cadence and existing
+  solid-bar hysteresis (single piece). Measure rise AND fall plus calmness on identical recorded inputs.
   - [ ] Reproduce the reported smoothing gap on the actual admitted 37–45 s sustained-challenge window before a
     filter change. Extend the bounded CPU diagnostic to warm from input zero and measure only that exact admitted
     window, retaining resolved settings and separate target/display/native-consumed lanes. The existing first-10 s
@@ -172,7 +179,11 @@ runs. After 8.11, order by reward:
     Quantify rise AND fall and reversal/jitter for before/candidate on identical inputs; preserve hysteresis and
     resolve the intended fullscreen pixel-travel rule at its actual owner. No GPU/audio playback, preset tuning or
     baseline replacement; at most 3 min CPU diagnostic per selected run.
-- [ ] **8.11 Reactivity hashes and timing — FIRST PRIORITY (operator, 30 Nov).** Owning method:
+  - [ ] Implement and prove the shared low-latency/Extra Calm bar filter against that reproduction, including
+    ordinary/fullscreen and activation/reset boundaries. Keep tuning with its canonical settings owner; regressions
+    check behavior, not authored defaults. Record the intended response change and replace affected readings only
+    through Fast guide 11.1 after acceptance; then finish 8.11 before Waveform fixes begin.
+- [ ] **8.11 Reactivity hashes and timing — AFTER SPECTRUM, BEFORE WAVEFORM (operator, 30 Nov).** Owning method:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
@@ -226,7 +237,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30
   Nov): at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before
-  any optimisation. After 8.11, next in the GPU queue ahead of 8.3 round 2.
+  any optimisation. After the promoted Waveform 8.5 pass, ahead of 8.3 round 2 in the remaining GPU queue.
   - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds
     a 4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
     saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
@@ -237,7 +248,18 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
-- [ ] 8.5 Waveform: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; its 63 fps draw rate (CPU bound).
+- [ ] **8.5 Waveform — FIRST FIX/OPTIMISATION PASS AFTER FINISHED 8.11** (operator, 30 Nov: currently the slowest mode).
+  Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
+  - [ ] Use the completed Waveform references and admitted fixtures/windows to establish a bounded current
+    reproduction; separate CPU owner/route/resource waits from native GPU pass cost. Reuse the route/draw findings
+    in Waveform follow-ups below; older per-pass timings are leads, not a new baseline.
+  - [ ] Fix the measured bottlenecks at their existing owners, then cut the largest measured per-frame costs.
+    Preserve authored 90 Hz logical cadence, swap/vsync/pacer, visual response and lifecycle/resource contracts.
+    Each slice uses only affected L/P windows, T where necessary, and before/after C measurements (CPU/GPU ms,
+    GPU utilisation/clock and actual draw rate). Serialize GPU work and retain the existing live/load holds.
+  - [ ] Run Waveform's complete admitted reactivity compare once at the end of its pass. Exact changes retain
+    accepted identity; any intentional response or lossy visual change follows the existing review/reference
+    replacement contract. Do not run unrelated modes or rebuild a separate proof workflow.
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
 - [ ] 8.7 Tools the boxes need: complete 8.11 D's resource/player mappings before claiming all-nine-mode stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs); the usage log records the
@@ -258,8 +280,8 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
-- [ ] Resume 8.11's live checklist above first; keep its current task, measured cost, evidence and next action there.
-  Next: close mode-local material/branch and P admission gates. Response capture/failure replay, independent
+- [ ] Resume in the latest order: Spectrum 8.14, finish 8.11, then Waveform 8.5; their checklists above own next actions.
+  For 8.11, close mode-local material/branch and P admission gates. Response capture/failure replay, independent
   expanded-owner delivery, acceptance orchestration, resource/player packaging and
   selected native readiness are complete; do not repeat those checks without an affected change.
   New-method temporary canonical Oscilloscope L/P capture/compare is proved in fast guide 18.4; reuse its controls.
@@ -270,7 +292,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into
   main and document remaining work at 95% used (latest operator instruction). Recording/replay wall time is separate
   from model allowance; do not stop a useful capture merely because it takes time. Check allowance before each dispatch.
-- [ ] After 8.11, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
+- [ ] After the promoted Waveform 8.5 pass, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
   E rankings: nvidia-smi shows no material cross-API window overhead; PDH under-reports OpenGL. Bubble is landed.
   Remaining: EB visible/hidden attribution and fused near-lens fade (8.4), switch GUI/resource gaps (step 6), then
   Neon Lake's reflected-sky work (8.3 round 2). Retakes requiring real displays retain the existing operator hold.
@@ -332,7 +354,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Open work by slot**
 
-8.11 above owns the current dispatch and its next action. Use the operator's Codex roster in Resume here;
+The latest sequence above owns dispatch: Spectrum 8.14 → finish proofing 8.11 → Waveform 8.5. Use the operator's Codex roster in Resume here;
 the lead audits every slice, with Terra 6.1 High only where critical risk justifies an independent audit.
 
 ### Item 0. Operator defects of 11 Nov: section 1B (backlog; its own internal order; see section 1's Order)
