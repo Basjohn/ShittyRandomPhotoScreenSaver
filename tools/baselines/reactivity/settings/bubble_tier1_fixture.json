@@ -1,4 +1,10 @@
 {
+  "acceptance_fixture": {
+    "tier": 1,
+    "seeded_from": "Bubble Preset 2 (Going Down)",
+    "rebaselined": "2026-11-30",
+    "reason": "operator: rebase on their settings after the smoothing work (Extra Calm 8.15, Decay 8.17, blanket raise 6c4a374ec)"
+  },
   "mode": "bubble",
   "name": "Preset 2 (Going Down)",
   "preset_index": 1,
@@ -67,11 +73,17 @@
         "bubble_big_bass_pulse": 0.67,
         "bubble_small_freq_pulse": 1.1,
         "bubble_big_visual_smoothing": 1.0,
+        "bubble_small_visual_smoothing": 0.5,
+        "bubble_extra_calm": 1.0,
+        "bubble_decay": 0.8,
         "bubble_big_size_max": 0.037,
         "bubble_small_size_max": 0.01,
         "bubble_big_specular_max_size": 4.03,
         "bubble_big_size_clamp": 2.96,
         "bubble_big_contraction_bias": 0.4,
+        "bubble_big_border_width": 1.0,
+        "bubble_small_border_width": 1.0,
+        "bubble_border_scaling": 1.0,
         "bubble_big_count": 5,
         "bubble_small_count": 44,
         "bubble_surface_reach": 1.0,

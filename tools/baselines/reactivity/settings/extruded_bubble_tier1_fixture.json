@@ -1,4 +1,10 @@
 {
+  "acceptance_fixture": {
+    "tier": 1,
+    "seeded_from": "Extruded Bubble Preset 1 (Night Water)",
+    "rebaselined": "2026-11-30",
+    "reason": "operator: rebase on their settings after the smoothing work (Extra Calm 8.15, Decay 8.17, blanket raise 6c4a374ec)"
+  },
   "mode": "extruded_bubble",
   "name": "Preset 1 (Night Water)",
   "preset_index": 0,
@@ -119,6 +125,8 @@
         ],
         "extruded_bubble_sustained": 0.6,
         "extruded_bubble_smoothing": 0.55,
+        "extruded_bubble_extra_calm": 1.0,
+        "extruded_bubble_decay": 0.8,
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_collision": [
           0.1828,

@@ -304,6 +304,10 @@ continues to exercise the admitted ranges. Its digest is stored with the set.
 
 A change to an acceptance fixture is an explicit re-baseline decision.
 
+Current Tier 1 fixtures: `tools/baselines/reactivity/settings/bubble_tier1_fixture.json` and
+`extruded_bubble_tier1_fixture.json`, re-baselined 30 Nov (operator) on the operator's own settings after the smoothing
+work (Extra Calm 1, Decay .8, small smoothing at least .5); each carries its provenance in `acceptance_fixture`.
+
 Discrete settings that select a materially different logic/render branch are covered by branch sentinels (section 4.3),
 not by multiplying every full-song run.
 

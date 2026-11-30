@@ -243,7 +243,7 @@ runs. Order by reward:
   fullscreen (half way after about 29 ms, 90 % after about 96 ms: lateness without a deadband). Same fix as 8.13 per
   bar, rise and fall, measured the same way on the recorded takes; the fullscreen stretch is kept as a pixel-travel
   rule, not as more delay. Solid-bar hysteresis (single piece) stays as it is.
-- [ ] 8.11 Reactivity baselines, two tiers (operator, 30 Nov): `Docs/Guides/Fast_Reactivity_Baselines.md`. Tier 1 (Bubble, Extruded Bubble: three 60 s takes + 8 s clips, frozen Preset 2 / Preset 1 copies in `tools/baselines/reactivity/settings/`), Tier 2 (every other mode: nightsolong 60 s + three 6 s clips); native Vulkan only, warm clips, each take pinned by sha256. Tool changes in its section 11, then the captures; the stored sets are stale since the 30 Nov recording loss.
+- [ ] 8.11 Reactivity baselines, two tiers (operator, 30 Nov): `Docs/Guides/Fast_Reactivity_Baselines.md`. Tier 1 (Bubble, Extruded Bubble: three 60 s takes + 8 s clips, frozen fixtures `tools/baselines/reactivity/settings/{bubble,extruded_bubble}_tier1_fixture.json`, re-baselined 30 Nov on the operator's settings after the smoothing work), Tier 2 (every other mode: nightsolong 60 s + three 6 s clips); native Vulkan only, warm clips, each take pinned by sha256. Tool changes in its section 11, then the captures; the stored sets are stale since the 30 Nov recording loss.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
