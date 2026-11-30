@@ -224,6 +224,18 @@ runs. Order by reward:
   is the operator's). Cold start (30-60 s against 1-35 s of the same takes): the filter is the same cold or warm from
   the second second on; the first second differs upstream (Bubble drawn churn 2.5-3x, EB almost still), identically
   with Extra Calm 0, so the adaptive hold is not its cause.
+  Decay wobble (operator, 30 Nov: "a little bit of wobble as a bubble decays"): the fall's speed follows the wobble of
+  the filtered radius underneath it, and the exponential falls fastest on its first tick. An eased fall speed plus an
+  aim low-pass cut it (fall-jerk down 25-35 %) but delayed every fall by about 80 ms; the operator: "you ruined EB
+  reactivity there", reverted uncommitted. Open: no smoothing of a fall may delay it (falls are latency too).
+- [x] 8.18 Extruded Bubble "low detail bubble" (operator, 30 Nov, Studio and live): a shell near the camera goes to the
+  near layer, whose lens gather read every circle above 16 px at 4K from 16 px texels (the read level was set by the
+  whole 81 px lens budget, while a shell has faded out by EB_LENS_FADE's end, 36 px): mid circles came out lumpy or a
+  chain of texel coins. `extruded_bubble_values` now gives the gather the widest circle still drawn (budget x
+  EB_LENS_FADE end): the same taps read 8 px texels, the relative error to an ideal lens blur at 14-36 px drops from
+  .07-.17 to .03-.08 and small circles (2-6 px) from .14-.46 to .03-.14; no shader or native change, no added cost. The
+  hand-over to the fine gather (about 8 px) and the highlight sprites' coin chain on a bright rim remain (shader work,
+  native build).
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is

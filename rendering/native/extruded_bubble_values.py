@@ -489,8 +489,13 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
             if member not in STATE_MEMBERS[program]:
                 out[member_name(program, member)] = _plain(value)
     out.update({name: _plain(value) for name, value in scoped.items()})
-    tap_area = math.pi * near_max * near_max / DEFOCUS_TAPS
-    out.update({"u_bloom_strength": float(eb._BLOOM), "u_hdr_exposure": 1.0, "u_defocus_radius": float(near_max),
+    # The gather spreads the widest circle still drawn, not the whole lens budget: a near shell has faded out by
+    # EB_LENS_FADE's end, and a budget twice that read every mid circle (16-36 px at 4K) from 16 px texels, the
+    # operator's "low detail bubble" (30 Nov). The same taps from 8 px texels halve the error at those circles.
+    from rendering.gl_programs.extruded_bubble_program import EB_LENS_FADE
+    gather = near_max * EB_LENS_FADE[1]
+    tap_area = math.pi * gather * gather / DEFOCUS_TAPS
+    out.update({"u_bloom_strength": float(eb._BLOOM), "u_hdr_exposure": 1.0, "u_defocus_radius": float(gather),
                 "u_defocus_highlight": _HIGHLIGHT,
                 "u_defocus_level": max(int(math.floor(math.log2(max(math.sqrt(tap_area), 1.0)))), 0)})
     return out
