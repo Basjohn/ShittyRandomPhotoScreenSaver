@@ -32,6 +32,10 @@ SETTLE_HZ = 1.0
 WOBBLE_TICK_S = 1.0 / 90.0
 WOBBLE_RISE_HZ = 2.8
 WOBBLE_DECAY_HZ = 0.7
+# Decay (optional, 0 = off): after the filter, the drawn radius follows any rise of the filter's output at once and falls
+# toward it with a time constant of up to DECAY_MAX_S (operator, 30 Nov: "Slowing decay or adding an option to control
+# decay speed might also help"). A beat is never held back; the down-and-up churn between beats becomes a gentle sag.
+DECAY_MAX_S = 0.35
 
 
 def speed_alpha(dt: float) -> float:
@@ -57,6 +61,15 @@ def calm_band(wobble: float, calm: float, gain: float, cap: float, band_ratio: f
     """The band Extra Calm adds, base radii: ``gain`` x ``calm`` (0..1) x the wobble, the wobble at most ``cap`` x the
     mode's band at this amount."""
     return gain * calm * min(wobble, cap * band_ratio * amount)
+
+
+def decay_step(drawn: float, filtered: float, dt: float, decay: float) -> float:
+    """The radius to draw after Decay (0..1): ``filtered`` (the filter's output) when it is at or above ``drawn``
+    (last tick's drawn radius) or Decay is 0, else ``drawn`` falling toward it with a DECAY_MAX_S x ``decay`` time
+    constant."""
+    if decay <= 0.0 or drawn <= 0.0 or filtered >= drawn or dt <= 0.0:
+        return filtered
+    return drawn + (filtered - drawn) * (1.0 - math.exp(-dt / (DECAY_MAX_S * min(1.0, decay))))
 
 
 def step(shown: float, latch: float, direction: int, speed: float, hold: float, target: float, base: float,
@@ -99,5 +112,5 @@ def step(shown: float, latch: float, direction: int, speed: float, hold: float, 
     return max(floor, shown + (latch - shown) * alpha), latch, direction, speed, hold, holding
 
 
-__all__ = ["MAX_CUTOFF_HZ", "MIN_CUTOFF_HZ", "SETTLE_AFTER_S", "SETTLE_HZ", "SPEED_BETA", "SPEED_CUTOFF_HZ",
-           "WOBBLE_DECAY_HZ", "WOBBLE_RISE_HZ", "WOBBLE_TICK_S", "calm_band", "speed_alpha", "step", "wobble_step"]
+__all__ = ["DECAY_MAX_S", "MAX_CUTOFF_HZ", "MIN_CUTOFF_HZ", "SETTLE_AFTER_S", "SETTLE_HZ", "SPEED_BETA", "SPEED_CUTOFF_HZ",
+           "WOBBLE_DECAY_HZ", "WOBBLE_RISE_HZ", "WOBBLE_TICK_S", "calm_band", "decay_step", "speed_alpha", "step", "wobble_step"]

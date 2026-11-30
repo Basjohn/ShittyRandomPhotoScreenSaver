@@ -741,7 +741,7 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
             settings: tuple[tuple[str, object], ...] = (), no_updates: bool = False,
             transition_session: list[str] | None = None, no_perf_hud_text: bool = False,
             orbit_reset: list[float] | None = None, stills: list[float] | None = None,
-            gpu_units: float | None = None) -> None:
+            gpu_units: float | None = None, still_frames: int = 4, still_gap_ms: int = 17) -> None:
     import contextlib
 
     began = time.monotonic()
@@ -824,7 +824,7 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
         # Full-resolution grabs of the shown display (tools/live_check_stills.py): a stills run, never T's.
         from tools.live_check_stills import StillsDriver
 
-        still_driver = StillsDriver(stills, began=began, out_dir=out)
+        still_driver = StillsDriver(stills, began=began, out_dir=out, frames=still_frames, gap_ms=still_gap_ms)
         still_driver.install()
         atexit.register(still_driver.finish)
     if transition_session:
@@ -1099,6 +1099,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="grab the shown display's window at full resolution AT s after the runner starts, "
                              "4 consecutive grabs each (stills/, stills_summary.json); a grab holds its frame, so a "
                              "stills run is never T's; a time with no grab fails the run")
+    parser.add_argument("--still-frames", type=int, default=4,
+                        help="grabs per --stills time (a burst: frame-to-frame flicker and judder in sequence); each "
+                             "grab holds its full-resolution frame until the exit, so keep bursts short")
+    parser.add_argument("--still-gap-ms", type=int, default=17, help="milliseconds between a burst's grabs")
     parser.add_argument("--transition-session", metavar="NAME[,NAME]", type=parse_session_names,
                         help="cycle these transitions (setting names) in this fixed order, one per image change, and "
                              "report each one's window cut from the frame trace as summary['transition_session'] "
@@ -1186,7 +1190,8 @@ def runner_command(args, out: Path, clip: Path | None) -> list[str]:
             + (["--mode-switch", ",".join(f"{at:g}" for at in args.mode_switch)] if args.mode_switch else [])
             + (["--transition-session", ",".join(args.transition_session)] if args.transition_session else [])
             + (["--orbit-reset", ",".join(f"{at:g}" for at in args.orbit_reset)] if args.orbit_reset else [])
-            + (["--stills", ",".join(f"{at:g}" for at in args.stills)] if args.stills else [])
+            + (["--stills", ",".join(f"{at:g}" for at in args.stills), f"--still-frames={args.still_frames}",
+                f"--still-gap-ms={args.still_gap_ms}"] if args.stills else [])
             + (["--gpu-units", f"{args.gpu_units:g}"] if args.gpu_units is not None else [])
             + [f"--app-arg={token}" for token in args.app_arg])
 
@@ -1232,7 +1237,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.roundtrip_memory if (args.settings_roundtrip or args.mode_switch) else (), tuple(args.app_arg),
                 args.mode_switch, args.display, tuple(args.setting), args.no_updates, args.transition_session,
                 no_perf_hud_text=args.no_perf_hud_text, orbit_reset=args.orbit_reset, stills=args.stills,
-                gpu_units=args.gpu_units)
+                gpu_units=args.gpu_units, still_frames=args.still_frames, still_gap_ms=args.still_gap_ms)
         return 0
     out = artifact_paths.checked_output(args.out) if args.out is not None else default_out(args)
     if clip is not None and not clip.exists():

@@ -38,6 +38,7 @@
         "bubble_bounce_small_pct": 60,
         "bubble_bounce_small_speed": 0.1,
         "bubble_collision_pop_mode": "one",
+        "bubble_decay": 0.3,
         "bubble_drift_amount": 0.2,
         "bubble_drift_direction": "swirl_cw",
         "bubble_drift_frequency": 0.1,

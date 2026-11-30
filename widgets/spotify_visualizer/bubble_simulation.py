@@ -117,6 +117,7 @@ class BubbleState:
     display_wobble: float = 0.0  # Extra Calm's wobble estimate (display_radius_filter.wobble_step)
     display_target: float = 0.0  # last tick's target radius (Extra Calm)
     display_target_dir: int = 0  # the way the target last moved (Extra Calm)
+    display_filtered: float = 0.0  # the filter's own output before Decay (display_radius_filter.decay_step)
     size_gate_energy: float = 0.0  # size gate as drawn: instant open, RENDER_SIZE_RELEASE_S close (hero render seam)
     fade_in_duration: float = 0.0  # alpha-only birth fade; never a geometry/reactivity authority
 
@@ -2210,14 +2211,17 @@ class BubbleSimulation:
         visual_smoothing: float,
         *,
         extra_calm: float = 0.0,
+        decay: float = 0.0,
         track_diagnostics: bool = False,
     ) -> float:
         """Smooth only the drawn radius (hero or small) with ``display_radius_filter`` (a reversal deadband, then a
-        speed-aware low-pass); the audio/pulse authority stays raw. ``visual_smoothing`` 0 draws the target exactly."""
+        speed-aware low-pass, then Decay's slow fall); the audio/pulse authority stays raw. ``visual_smoothing`` 0 draws
+        the target exactly."""
         amount = _clamp01(visual_smoothing)
         if amount <= 0.001 or bubble.display_radius <= 0.0:
             bubble.display_radius = target_radius
             bubble.display_latch = target_radius
+            bubble.display_filtered = target_radius
             bubble.display_dir = 0
             bubble.display_speed = 0.0
             bubble.display_hold = 0.0
@@ -2232,6 +2236,7 @@ class BubbleSimulation:
 
         dt = min(0.05, max(1.0 / 240.0, float(self._last_tick_dt or 0.016)))
         previous = bubble.display_radius
+        filtered = bubble.display_filtered if bubble.display_filtered > 0.0 else previous
         base = max(bubble.radius, 1e-6)
         calm = _clamp01(extra_calm)
         extra = 0.0
@@ -2245,10 +2250,11 @@ class BubbleSimulation:
             bubble.display_wobble = 0.0
             bubble.display_target_dir = 0
         bubble.display_target = target_radius
-        (bubble.display_radius, bubble.display_latch, bubble.display_dir, bubble.display_speed, bubble.display_hold,
+        (bubble.display_filtered, bubble.display_latch, bubble.display_dir, bubble.display_speed, bubble.display_hold,
          holding) = display_radius_filter.step(
-            previous, bubble.display_latch, bubble.display_dir, bubble.display_speed, bubble.display_hold, target_radius,
+            filtered, bubble.display_latch, bubble.display_dir, bubble.display_speed, bubble.display_hold, target_radius,
             base, amount, dt, DISPLAY_REVERSAL_BAND, display_radius_filter.speed_alpha(dt), floor=0.001, extra=extra)
+        bubble.display_radius = display_radius_filter.decay_step(previous, bubble.display_filtered, dt, _clamp01(decay))
         if track_diagnostics:
             self._tracked_big_smoothing_rate_hz = (
                 display_radius_filter.MAX_CUTOFF_HZ
@@ -2759,6 +2765,7 @@ class BubbleSimulation:
                  big_visual_smoothing: float = 0.5,
                  small_visual_smoothing: float = 0.0,
                  extra_calm: float = 0.0,
+                 decay: float = 0.0,
                  big_contraction_bias: float = 1.0,
                  big_size_clamp: float = 4.0) -> Tuple[List[float], List[float], List[float]]:
         """Return flat lists for uniform upload.
@@ -2879,6 +2886,7 @@ class BubbleSimulation:
                 resolved_target_radius,
                 big_visual_smoothing if b.is_big else small_visual_smoothing,
                 extra_calm=extra_calm,
+                decay=decay,
                 track_diagnostics=b.is_big and b is tracked_big,
             )
 

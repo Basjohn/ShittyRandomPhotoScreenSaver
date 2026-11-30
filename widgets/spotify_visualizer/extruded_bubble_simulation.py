@@ -132,6 +132,7 @@ class ExtrudedBubbleControls:
     sustained: float = 0.6                  # 0..1 loud-passage large support and change response; no held-small inflation
     smoothing: float = 0.5                  # 0 snappy .. 1 soft; DISPLAYED radius only, not audio/physics
     extra_calm: float = 0.0                 # 0 off .. 1: small bubbles' band widens with their recent wobble (displayed only)
+    decay: float = 0.0                      # 0 off .. 1: the drawn radius falls slower, rises at once (displayed only)
     collision: tuple[float, float, float] = (0.4, 0.3, 0.3)   # Fuse, Pop, Bounce shares
     collision_scope: str = "all"            # "all", "big", "small" or "off"
 
@@ -192,6 +193,7 @@ class _Bubble:
     display_hold: float = 0.0    # signed seconds a held reversal has stayed on one side
     display_wobble: float = 0.0  # Extra Calm's wobble estimate (display_radius_filter.wobble_step)
     display_target_dir: int = 0  # the way the physical target last moved (Extra Calm)
+    display_filtered: float = 0.0  # the filter's own output before Decay (display_radius_filter.decay_step)
     alpha: float = 0.0
     leaving: bool = False
     popping: float = -1.0       # seconds into its pop, -1 when not popping
@@ -900,6 +902,8 @@ class ExtrudedBubbleSimulation:
         move_alpha = display_radius_filter.speed_alpha(filter_dt)
         filter_step = display_radius_filter.step
         calm = max(0.0, min(1.0, float(controls.extra_calm)))
+        decay = max(0.0, min(1.0, float(controls.decay)))
+        decay_step = display_radius_filter.decay_step
         # Per class, the factors each bubble's expressions below would otherwise rebuild (same values, same order).
         classes = {large: (self._applied_sizes[large], low, high - low, amplitude, spread, rest, class_scale - rest,
                            top, top - rest)
@@ -921,7 +925,7 @@ class ExtrudedBubbleSimulation:
             current = b.current_radius = b.radius * scale
             shown = b.visual_radius
             if shown <= 0.0 or not smoothing_on:
-                b.visual_radius = b.display_latch = current
+                b.visual_radius = b.display_latch = b.display_filtered = current
                 b.display_dir = b.display_target_dir = 0
                 b.display_speed = b.display_hold = b.display_wobble = 0.0
             elif dt > 0.0:
@@ -935,10 +939,13 @@ class ExtrudedBubbleSimulation:
                     b.display_target_dir = 0
                     b.display_wobble = 0.0
                 # A smaller bubble settles a little faster (pace), so identities stop breathing in lockstep.
-                (b.visual_radius, b.display_latch, b.display_dir, b.display_speed, b.display_hold,
-                 _held) = filter_step(shown, b.display_latch, b.display_dir, b.display_speed, b.display_hold, current,
+                filtered = b.display_filtered if b.display_filtered > 0.0 else shown
+                (filtered, b.display_latch, b.display_dir, b.display_speed, b.display_hold,
+                 _held) = filter_step(filtered, b.display_latch, b.display_dir, b.display_speed, b.display_hold, current,
                                       b.radius, visual_smoothing,
                     filter_dt, DISPLAY_REVERSAL_BAND, move_alpha, 0.75 + 0.5 * size_t, 1e-6, extra)
+                b.display_filtered = filtered
+                b.visual_radius = decay_step(shown, filtered, filter_dt, decay)
         t = self._motion_phase
         steering = controls.drift_direction if controls.drift_direction in DRIFT_DIRECTIONS else "wander"
         meander = 1.0 if steering == "wander" else _STEERED_WANDER

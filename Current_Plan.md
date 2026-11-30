@@ -202,6 +202,20 @@ runs. Order by reward:
   30 s each: Trace 22 ms .82 / .97 -> .155 / .25, Ring 30 ms .58 / .75 -> .16 / .26, Trace 45 ms .44 / .73 ->
   .155 / .26; drawn loudness unchanged (correlation 1.00). The trace's audio is now on average 13-20 ms older (p95
   32 ms); drive and flares are untouched. Tests: `tests/test_oscilloscope_trace_calm.py`.
+- [x] 8.17 Decay for Bubble and Extruded Bubble (operator, 30 Nov: EB "flickery, juttery and sloppy" even at maximum
+  Smoothing; "Slowing decay or adding an option to control decay speed might also help both"). After the display filter,
+  `display_radius_filter.decay_step` draws any rise of the filter's output at once and falls toward it with a time
+  constant of up to 0.35 s (`DECAY_MAX_S` x Decay); the filter itself runs on its own output (`display_filtered`), so
+  Decay 0 is the old filter exactly and with Decay the drawn radius never sits below it. Sliders "Decay:"
+  (`bubble_decay`, heroes and small bubbles, default and presets .3; `extruded_bubble_decay`, all bubbles, default and
+  presets .4). Replayed, 40 s of samesea / human_heavy1:
+  - Bubble (Preset 2, small smoothing .5) at .3: big flips/frame .097/.090 -> .038/.045, small .165/.106 -> .026/.024,
+    p90 rise unchanged (55 / 44 ms), p90 fall 33-55 -> 133-166 ms by design.
+  - EB (Preset 1) at .3 / .6: small per-tick size churn down 48 / 62 % and 38 / 53 %, big 21 / 37 % and 13 / 26 %, p90
+    rise unchanged or a tick sooner; max Smoothing instead cost 66-78 ms of rise. Falls take 144 ms (.3) to over 330 ms
+    (.6); .4 is the default.
+  Live check (D1, recorded music, Preset 1): the big bubbles sag over about half a second with no frame-to-frame jumps.
+  Tests: `tests/test_display_radius_decay.py`.
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is
