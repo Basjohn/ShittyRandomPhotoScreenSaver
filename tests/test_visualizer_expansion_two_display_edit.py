@@ -163,6 +163,7 @@ class _Rig:
             _quick_visualizer_owner=self.visualizer, settings_manager=settings, displays=list(self.units),
             _retired=False, authored_calls=[], published=[], settings_emits=[])
         host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
+        host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
         host._set_quick_authored_layout_enabled = lambda *a, **k: host.authored_calls.append((a, k))
         host._authored_layout_allowed_by_settings = lambda: True
         host._refresh_all_quick_context_menus = lambda: [host._refresh_quick_context_menu(unit)

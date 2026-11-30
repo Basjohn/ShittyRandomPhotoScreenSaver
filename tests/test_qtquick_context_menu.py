@@ -143,7 +143,7 @@ def test_context_menu_open_close_does_not_invalidate_retained_entry_model() -> N
     model.visibilityChanged.connect(visibility.append)
 
     assert model.replace_entries(_entries()) is True
-    assert len(entries_changed) == 1
+    assert entries_changed == []          # hidden: the rows are rebuilt when it opens
 
     assert model.open_at(120.0, 80.0) is True
     assert len(entries_changed) == 1
@@ -160,6 +160,71 @@ def test_context_menu_open_close_does_not_invalidate_retained_entry_model() -> N
     assert model.dismiss() is True
     assert len(entries_changed) == 1
     assert visibility == [True, False]
+
+
+def test_hidden_menu_defers_its_row_rebuild_to_the_next_open() -> None:
+    """Audit G3a part 3: a mode change re-published every display's menu at once (50-85 ms of GUI block per switch).
+    A hidden menu's changes now coalesce into one ``entriesChanged`` at its next open; an open menu updates at once;
+    readers of ``entries`` always see the current rows."""
+    model = QuickContextMenuModel(screen_index=0, runtime_generation=1)
+    entries_changed = []
+    model.entriesChanged.connect(lambda: entries_changed.append(True))
+    first, second = _entries(), _entries(edit_mode=True)
+
+    assert model.replace_entries(first) is True
+    assert model.replace_entries(second) is True
+    assert entries_changed == []
+    assert model.entries == [entry.as_dict() for entry in second]
+
+    assert model.open_at(10.0, 10.0) is True
+    assert len(entries_changed) == 1                     # both hidden changes, one rebuild
+    assert model.replace_entries(first) is True          # while open: at once
+    assert len(entries_changed) == 2
+    assert model.dismiss() is True
+    assert model.open_at(10.0, 10.0) is True             # nothing changed since: no rebuild
+    assert len(entries_changed) == 2
+    assert model.dismiss() is True
+    assert model.replace_entries(first) is False         # the same rows are no change
+    assert model.open_at(10.0, 10.0) is True
+    assert len(entries_changed) == 2
+
+
+def test_hidden_menu_shows_its_current_rows_when_it_opens(qt_app) -> None:
+    """The QML rows follow a change made while hidden by the time the menu shows."""
+    owner = QObject()
+    factory = QuickSceneFactory(owner)
+    context, root = factory.create_display_root(owner=owner, screen_index=0, runtime_generation=1)
+    model = QuickContextMenuModel(screen_index=0, runtime_generation=1, parent=owner)
+
+    def texts() -> set[str]:
+        found, pending = set(), [root]
+        while pending:
+            node = pending.pop()
+            pending.extend(node.childItems())
+            text = node.property("text")
+            if isinstance(text, str) and text:
+                found.add(text)
+        return found
+
+    try:
+        first, second = _entries(), _entries(edit_mode=True)
+        new_labels = {entry.label for entry in second} - {entry.label for entry in first}
+        assert new_labels
+        model.replace_entries(first)
+        root.setProperty("contextMenuModel", model)
+        qt_app.processEvents()
+        assert not new_labels & texts()
+        model.replace_entries(second)
+        qt_app.processEvents()
+        assert not new_labels & texts()                  # hidden: not rebuilt yet
+        assert model.open_at(20.0, 20.0) is True
+        qt_app.processEvents()
+        assert new_labels <= texts()
+    finally:
+        root.deleteLater()
+        context.deleteLater()
+        owner.deleteLater()
+        qt_app.processEvents()
 
 
 def test_context_menu_model_admits_only_live_enabled_semantic_actions() -> None:

@@ -821,8 +821,8 @@ def test_after_retire_nothing_is_called():
 # ----------------------------------------------------------------------------- display manager: lazy, dormant
 
 
-_MANAGER_METHODS = ("_expanded_display", "_visualizer_section", "_expanded_display_mode_capable",
-                    "_cycle_quick_visualizer_mode",
+_MANAGER_METHODS = ("_expanded_display", "_visualizer_section", "_visualizer_setting",
+                    "_expanded_display_mode_capable", "_cycle_quick_visualizer_mode",
                     "_expanded_display_requested", "_persist_expanded_display_requested",
                     "_quick_custom_layout_session_active", "_expanded_display_ready",
                     "_expanded_display_blocks_layout",

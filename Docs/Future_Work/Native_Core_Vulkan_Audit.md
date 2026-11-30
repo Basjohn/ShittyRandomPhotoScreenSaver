@@ -221,6 +221,15 @@ explain any of G2 or G3.
 1. **Remove the switch-time GUI blocks (G3a parts 1 and 3).** ~210-230 ms of GUI-thread time per switch, pure
    Python, no presentation change. Scope: `_cycle_quick_visualizer_mode` (copy only what it needs) and
    `_complete_quick_visualizer_mode_change` → `_refresh_all_quick_context_menus` (refresh only what changed).
+   **Done (30 Nov, branch `worktree-agent-ad726af61c59bfcfa`).** Part 1: the cost was not one copy but one
+   whole-section copy per candidate mode (`ExpandedDisplayCoordinator.mode_cycle_requested` asks `mode_capable` for
+   each). `DisplayManager._visualizer_setting` now reads one key (`mode_activation`, `expanded_display_requested`,
+   `fullscreen_overlays`). Part 3: `QuickContextMenuModel` publishes a hidden menu's rows at its next `open_at`
+   (Spec, retained context menu). Offscreen on a copy of the operator's profile, 3 displays: the candidates went from
+   68.6 to 0.3 ms, the menu refresh from 16.0 to 0.11 ms; the first open after a change pays 7.8 ms once for that one
+   menu. **Left at the click:** the canonical request's own activation build, ~55 ms (section read 8.3,
+   `resolve_visualizer_activation_payload` 30.7, `SpotifyVisualizerSettings.from_mapping` 11.0, the rest 4). **Left at
+   completion:** `_announce_expanded_overlay_preset` reads the whole section for the preset name, 13 ms when expanded.
 2. **Add `gpu_clock_mhz` and `gpu_3d_system_pct` to `[USAGE] sample`** (G2 point 4). Opt-in diagnostic cost is one
    NVML/PDH read per 15 s. It turns every operator session into a usable reading.
 3. **Attribute the 480-750 ms first-frame gaps into Waveform Ribbon and Shockwave Grid** (G3a part 2), then fix the

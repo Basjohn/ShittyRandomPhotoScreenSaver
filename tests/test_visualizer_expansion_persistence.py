@@ -324,3 +324,47 @@ def test_standard_and_dashboard_profiles_keep_independent_intents(tmp_path):
     assert standard.flush(timeout=5.0) is True and mc.flush(timeout=5.0) is True
     assert _manager(tmp_path, NORMAL_PROFILE).get(DOTTED) is _flipped(NORMAL_PROFILE)
     assert _manager(tmp_path, DASHBOARD_PROFILE).get(DOTTED) is _canonical(DASHBOARD_PROFILE)
+
+
+# ------------------------------------------------------------------------- the display manager's narrow reads
+
+
+def test_the_display_manager_reads_only_the_keys_it_needs_not_the_whole_section(tmp_path):
+    """Audit G3a part 1: the double-click cycle asked for the whole Visualizer section once per candidate mode
+    (~14 ms a copy on a real profile, ~140 ms a switch) to read ``mode_activation``. The answers stay the section's,
+    for an enabled set the test writes itself, and the intent written here reads back."""
+    from core.settings.visualizer_mode_registry import resolve_expanded_display_capable
+    from tests._display_manager_doubles import bare_display_manager
+
+    manager = _manager(tmp_path)
+    activation = dict(require_canonical_default("widgets.spotify_visualizer.mode_activation"))
+    disabled = next(mode for mode in ACTIVE_MODES if resolve_expanded_display_capable(mode, activation))
+    activation[disabled] = False                          # TEST INPUT, NOT A DEFAULT GOLDEN
+    manager.set("widgets.spotify_visualizer.mode_activation", activation)
+    manager.set(DOTTED, _flipped())
+    display = bare_display_manager(settings_manager=manager)
+    section = display._visualizer_section()
+
+    reads: list[str] = []
+    real_get = manager.get
+    manager.get = lambda key, *args: reads.append(key) or real_get(key, *args)
+    capable = {mode: display._expanded_display_mode_capable(mode) for mode in VISUALIZER_MODE_IDS}
+    requested = display._expanded_display_requested()
+
+    assert reads and "widgets.spotify_visualizer" not in reads
+    assert capable == {mode: resolve_expanded_display_capable(mode, section.get("mode_activation"))
+                       for mode in VISUALIZER_MODE_IDS}
+    assert capable[disabled] is False
+    assert requested is _flipped()
+
+
+def test_a_settings_double_without_the_key_falls_back_to_the_engine_snapshot():
+    from types import SimpleNamespace
+
+    from tests._display_manager_doubles import bare_display_manager
+
+    display = bare_display_manager(settings_manager=SimpleNamespace(get=lambda key, default=None: None))
+    display._widgets_config_snapshot = {"spotify_visualizer": {KEY: _flipped()}}
+    assert display._expanded_display_requested() is _flipped()
+    display._widgets_config_snapshot = {}
+    assert display._expanded_display_requested() is models.normalize_expanded_display_requested(False)
