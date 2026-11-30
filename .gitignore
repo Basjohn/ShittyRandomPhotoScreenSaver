@@ -113,6 +113,8 @@ id_ed25519
 **/*.pickle
 steam_credentials.local.json
 steam_secrets.local.json
+# The proof tooling's machine-local settings (the protected recording master's path: tools/recording_corpus.py).
+/tools/baselines/reactivity/*.local.json
 **/steam/credentials.bin
 **/steam/credential_meta.json
 **/steam/cache/

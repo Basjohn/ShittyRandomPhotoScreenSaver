@@ -10,7 +10,10 @@ failed with "recording not found", over and over (operator, 30 Nov). This gives 
   Windows deletes *through* a directory junction, so removing four agent worktrees emptied the main checkout's
   recordings and the operator's takes were lost. Deleting a hard link deletes only that name; the main checkout's file
   survives. A worktree on another volume cannot hold hard links: it gets none (pass an absolute ``--clip`` path);
-  a recording added later in the main checkout reaches a worktree when this runs again;
+  a recording added later in the main checkout reaches a worktree when this runs again. An admitted recording (the
+  committed manifest, ``tools/recording_corpus.py``) is linked only after its SHA-256 matches; a missing or changed
+  one is reported as a hard stop and not linked. Hard links are convenience, not protection (a write through one
+  changes the main file): the protected master is never linked, never read and never touched here;
 * the resource packs, built by ``tools/regen_qrc.py`` (skipped while they are current).
 
 ``--install-hook`` writes the clone's ``post-checkout`` hook (``.git/hooks``, shared by every worktree), which runs this
@@ -29,6 +32,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))                       # run as a script by the hook: ``tools`` is a package
 RECORDINGS = Path("logs") / "visualizer_recordings"
 NULL_ID = "0" * 40
 
@@ -70,18 +75,52 @@ def unlink_folder_link(path: Path) -> bool:
     return True
 
 
+def _admitted(main: Path) -> dict[str, dict]:
+    """The main checkout's committed recording manifest (``tools/recording_corpus.py``), by file name."""
+    from tools import recording_corpus as corpus
+
+    entries = corpus.admitted(corpus.load_manifest(main / corpus.MANIFEST_RELATIVE))
+    return {entry["file"]: entry for entry in entries.values()}
+
+
+def _master(main: Path) -> Path | None:
+    from tools import recording_corpus as corpus
+
+    return corpus.master_path(corpus.local_config_path(main))
+
+
 def link_recordings(root: Path, main: Path) -> str:
+    """Hard-link the main checkout's working recordings into ``root``. An admitted recording (in the committed
+    manifest) is linked only when its SHA-256 matches the manifest: a missing or changed one is a hard stop for proof,
+    reported and never linked (restore it with ``tools/recording_corpus.py restore``). The protected master is never
+    a link source: a working folder inside it is refused."""
+    from tools import recording_corpus as corpus
+
     target = main / RECORDINGS
     folder = root / RECORDINGS
     if not target.is_dir():
         return f"no recordings in {target}"
+    master = _master(main)
+    if master is not None and (corpus.is_inside(target, master) or corpus.is_inside(master, target)):
+        return f"refused: the working recordings {target} and the protected master {master} overlap"
     if folder.resolve() == target.resolve() and not _is_folder_link(folder):
         return "the main checkout's own recordings"
     unlink_folder_link(folder)
     folder.mkdir(parents=True, exist_ok=True)
+    admitted = _admitted(main)
     linked = 0
+    stops = []
     for source in sorted(target.glob("*.jsonl")):
+        entry = admitted.get(source.name)
         name = folder / source.name
+        if entry is not None:
+            state = corpus.check_file(source, entry)
+            if state != "ok":
+                stops.append(f"{source.stem} {state}")
+                continue
+            if name.exists() and not name.samefile(source) and corpus.check_file(name, entry) != "ok":
+                stops.append(f"{source.stem} (this worktree's copy) differs")
+                continue
         if name.exists():
             continue
         try:
@@ -89,7 +128,13 @@ def link_recordings(root: Path, main: Path) -> str:
         except OSError as exc:
             return f"recordings not linked ({exc.__class__.__name__}: another volume?); pass an absolute --clip path"
         linked += 1
-    return f"recordings hard-linked from {target} ({linked} new)" if linked else "recordings present"
+    missing = sorted(Path(file).stem for file in admitted if not (target / file).is_file())
+    stops += [f"{stem} missing" for stem in missing]
+    message = f"recordings hard-linked from {target} ({linked} new)" if linked else "recordings present"
+    if stops:
+        message += ("; HARD STOP for proof, admitted recordings not verified (never re-record; "
+                    "tools/recording_corpus.py restore): " + ", ".join(stops))
+    return message
 
 
 def build_packs(root: Path, python: str) -> str:

@@ -1,0 +1,336 @@
+{
+  "format": 1,
+  "about": "The admitted real-music recordings (Docs/Guides/Fast_Reactivity_Baselines.md section 2.3). Identities and fixed windows only: the recordings themselves (native PCM) never enter Git. Windows are input indices (start_input, length; start_s/end_s derived); start_input null is declared but not yet selected. Changed only by tools/recording_corpus.py admit or a recorded lead/operator decision.",
+  "recordings": {
+    "1985_loud1": {
+      "file": "1985_loud1.jsonl",
+      "sha256": "1c090c80d5818403bca2f67074c09ad97f4ee929103acdeb6cb3ff8c24a7bbf8",
+      "bytes": 135889081,
+      "inputs": 5456,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.005,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "loud"
+      ],
+      "admission": "Tier 1 canonical full take (loud passage behaviour)",
+      "windows": {}
+    },
+    "anything_mixed2": {
+      "file": "anything_mixed2.jsonl",
+      "sha256": "f98e1f58905f8e726647c6e6636f255786ad112bbd8cb93c65b08d8be0d4074b",
+      "bytes": 135638351,
+      "inputs": 5456,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.005,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "mixed",
+        "dense_onsets"
+      ],
+      "admission": "Tier 1 regime window; Tier 2 dense-onset window",
+      "windows": {
+        "tier1_regime": {
+          "start_input": null,
+          "length": 720,
+          "modes": {
+            "bubble": [
+              "L"
+            ],
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        },
+        "tier2_dense_onsets": {
+          "start_input": null,
+          "length": 540,
+          "modes": {
+            "devcurve": [
+              "L"
+            ],
+            "extruded_spectrum": [
+              "L"
+            ],
+            "oscilloscope": [
+              "L"
+            ],
+            "shockwave_grid": [
+              "L"
+            ],
+            "spectrum": [
+              "L"
+            ],
+            "sphere": [
+              "L"
+            ],
+            "waveform_ribbon": [
+              "L"
+            ]
+          },
+          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        }
+      }
+    },
+    "cindarellaman_heavy2": {
+      "file": "cindarellaman_heavy2.jsonl",
+      "sha256": "3c78ff065107c728989641a03a68fe1014fb136d7bdbc415cc7a1dc52a9f2b3b",
+      "bytes": 135837819,
+      "inputs": 5456,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.005,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "heavy"
+      ],
+      "admission": "Tier 1 regime window",
+      "windows": {
+        "tier1_regime": {
+          "start_input": null,
+          "length": 720,
+          "modes": {
+            "bubble": [
+              "L"
+            ],
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        }
+      }
+    },
+    "dontyouseemetrying_mixed": {
+      "file": "dontyouseemetrying_mixed.jsonl",
+      "sha256": "f83365a5f050d780b1990f86c521e01840883b8e5e7f3e93eff8676a914b001b",
+      "bytes": 135779089,
+      "inputs": 5456,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.005,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "mixed"
+      ],
+      "admission": "Tier 1 regime window",
+      "windows": {
+        "tier1_regime": {
+          "start_input": null,
+          "length": 720,
+          "modes": {
+            "bubble": [
+              "L"
+            ],
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        }
+      }
+    },
+    "growingpains_triplehitbeat": {
+      "file": "growingpains_triplehitbeat.jsonl",
+      "sha256": "fa2849c1c911587643a1acebbad919e761fed23d96e9936f36de4ef43a621b87",
+      "bytes": 135875241,
+      "inputs": 5456,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.004,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "triple_hit_beat"
+      ],
+      "admission": "Tier 1 regime window",
+      "windows": {
+        "tier1_regime": {
+          "start_input": null,
+          "length": 720,
+          "modes": {
+            "bubble": [
+              "L"
+            ],
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        }
+      }
+    },
+    "human_heavy1": {
+      "file": "human_heavy1.jsonl",
+      "sha256": "db37278e5dd39e93549ecc1465d6579de262b547bc8b2cd03eb4c362bb0def76",
+      "bytes": 135811283,
+      "inputs": 5456,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.005,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "heavy",
+        "sustained_loud"
+      ],
+      "admission": "Tier 1 canonical full take and Bubble-family P stress take; Tier 2 sustained-loud window; the Extruded Bubble branch sentinels' window",
+      "windows": {
+        "tier2_sustained_loud": {
+          "start_input": null,
+          "length": 540,
+          "modes": {
+            "devcurve": [
+              "L"
+            ],
+            "extruded_spectrum": [
+              "L"
+            ],
+            "oscilloscope": [
+              "L"
+            ],
+            "shockwave_grid": [
+              "L"
+            ],
+            "spectrum": [
+              "L"
+            ],
+            "sphere": [
+              "L"
+            ],
+            "waveform_ribbon": [
+              "L"
+            ]
+          },
+          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        },
+        "branch_sentinel": {
+          "start_input": 2619,
+          "length": 360,
+          "start_s": 28.8095,
+          "end_s": 32.7582,
+          "modes": {
+            "extruded_bubble": [
+              "L",
+              "P"
+            ]
+          },
+          "selection": "4 s, warm (28.8 s in): of every 4 s window from 10 s on, the one with the most drawn mature Extruded Bubble large bubbles (11.8 on average, never under 11; song mean 9.3, all bubbles 123.6 against 113.1), from the replay trace performance/bubble_reactivity/20261130_human_heavy1_smooth0 (rows = inputs, same recording sha256)"
+        }
+      }
+    },
+    "nightsolong_acousticsoft1": {
+      "file": "nightsolong_acousticsoft1.jsonl",
+      "sha256": "8875ac5102dc80917bf30fffa4da12283d0eb8b08746b876ad627d7530af8538",
+      "bytes": 135752546,
+      "inputs": 5456,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.006,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "soft_acoustic"
+      ],
+      "admission": "Tier 1 canonical full take; Tier 2 canonical full take (historically the highest regression yield)",
+      "windows": {}
+    },
+    "ragdoll_quiet_intro_loud_end1": {
+      "file": "ragdoll_quiet_intro_loud_end1.jsonl",
+      "sha256": "9a4abd97db1cec06d365cfae1d82eb4fa81d766ff7b6ba2cc4eb7d64475fbe5c",
+      "bytes": 135765633,
+      "inputs": 5456,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.005,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "quiet_to_loud"
+      ],
+      "admission": "Tier 1 regime window; Tier 2 quiet-to-loud window",
+      "windows": {
+        "tier1_regime": {
+          "start_input": null,
+          "length": 720,
+          "modes": {
+            "bubble": [
+              "L"
+            ],
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        },
+        "tier2_quiet_to_loud": {
+          "start_input": null,
+          "length": 540,
+          "modes": {
+            "devcurve": [
+              "L"
+            ],
+            "extruded_spectrum": [
+              "L"
+            ],
+            "oscilloscope": [
+              "L"
+            ],
+            "shockwave_grid": [
+              "L"
+            ],
+            "spectrum": [
+              "L"
+            ],
+            "sphere": [
+              "L"
+            ],
+            "waveform_ribbon": [
+              "L"
+            ]
+          },
+          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        }
+      }
+    },
+    "samesea_sustainedchallenge": {
+      "file": "samesea_sustainedchallenge.jsonl",
+      "sha256": "04f321ef17181179d17924bafdc1701cdbd20b358b7f93ed9426328cc0d1e365",
+      "bytes": 135741040,
+      "inputs": 5455,
+      "schema": 2,
+      "sample_rate": 48000,
+      "duration_s": 60.005,
+      "captured": "2026-11-30",
+      "admitted": "2026-11-30",
+      "roles": [
+        "sustained_challenge"
+      ],
+      "admission": "Challenge: exposed the large visual-smoothing gap of 30 Nov 2026 (Current_Plan 8.12, 8.13, 8.15, 8.17)",
+      "windows": {
+        "sustained_smoothing": {
+          "start_input": 3366,
+          "length": 720,
+          "start_s": 37.0376,
+          "end_s": 44.9468,
+          "modes": {
+            "bubble": [
+              "L"
+            ],
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "From the 30 Nov replay traces that exposed the gap (performance/bubble_reactivity/20261130_samesea_sustainedchallenge against its _smooth0 twin, Bubble's old hero smoother against the unsmoothed radius, rows = inputs, recording sha256 equal): the 8 s window with the largest mean |smoothed - raw| / raw of the mature big bubbles, .115 (song seconds 41-44 at .12-.15 against .05-.11 elsewhere: the smoother held the heroes off a sustained passage), lead-in 37-41 s included. On the same trace it is Extruded Bubble's busiest 8 s window for big-bubble drawn size (rank 1 of 52; small rank 10), so it exercises EB's shared display_radius_filter too. L only: the smoothing is simulation state that reaches the record; not presentation (P) or delivery (T). Tier 2 modes not mapped: no measured defect in this window."
+        }
+      }
+    }
+  }
+}

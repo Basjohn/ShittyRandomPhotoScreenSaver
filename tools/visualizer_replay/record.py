@@ -6,8 +6,9 @@ Spectrum-borrowed technical profile and analysis-only source, read from Settings
 ticked at the 90 Hz logical cadence with no window, and every tick becomes one ``FeatureFrame``
 carrying full native capture history, the normalised lanes and ``RealScaleLanes`` in production units (uncapped: real music
 reads 3-17 on the bus loudness). Typed scheduler events are taken once each, as Sphere takes them.
-The clip goes to ``logs/visualizer_recordings/NAME.jsonl`` (refusing to overwrite) with frame/event
-counts. For the friendly UI, run ``python tools/music_recorder.py``. Recordings are the operator's
+The clip goes to ``logs/visualizer_recordings/NAME.jsonl`` (refusing to overwrite, and refusing any admitted
+name of ``tools/baselines/reactivity/recordings.json`` even when its file is missing) with frame/event counts. A new
+take is staged there and enters the proof corpus only by ``tools/recording_corpus.py admit``. For the friendly UI, run ``python tools/music_recorder.py``. Recordings are the operator's
 music: they stay local (``logs/``).
 """
 from __future__ import annotations
@@ -183,6 +184,12 @@ def clip_name(text: str) -> str:
         raise ValueError("That name is reserved by Windows; please choose another.")
     if re.search(r"_(noevents|v\d+)$", name):
         raise ValueError("Names ending in _noevents or _vNUMBER are reserved for archived clips.")
+    from tools.recording_corpus import admitted_names
+
+    if name in admitted_names():
+        # An admitted recording is immutable proof input (tools/recording_corpus.py), even while its file is missing:
+        # a new take under its name would be new material passed off as the old one. Restore it, or use a new name.
+        raise ValueError(f"{name} is an admitted proof recording; choose a new name.")
     return name
 
 
