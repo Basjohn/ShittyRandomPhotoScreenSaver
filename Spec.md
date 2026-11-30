@@ -84,9 +84,8 @@ running process, and the row says so; when this start fell back to OpenGL the ro
 before the row existed (its `opengl` was a repair, not a choice) reads as the default once and is stamped. The key
 is per machine and never travels in an SST transfer.
 
-The native core's ABI is 54. It probes `VK_EXT_mesh_shader` and reports it in the device facts (readiness only; no
-mesh pipeline exists), and it recovers from device loss on Qt's threaded render loop. A multisampled scene target's average
-resolves run only at the end of a run whose result something reads, not after every run (ABI 54).
+The native core's ABI is 50. It probes `VK_EXT_mesh_shader` and reports it in the device facts (readiness only; no
+mesh pipeline exists), and it recovers from device loss on Qt's threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
 `Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Current_Plan.md` item 8b owns their remaining admission,

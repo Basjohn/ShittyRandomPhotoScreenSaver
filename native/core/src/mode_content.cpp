@@ -321,7 +321,6 @@ QAtomicInteger<qint64> g_surfacePassClears { 0 }; // N5.2h
 QAtomicInteger<qint64> g_surfaceDrawClears { 0 };
 QAtomicInteger<qint64> g_scenePassClears { 0 };   // N5.2h: scene targets' first runs cleared by the pass / the draw
 QAtomicInteger<qint64> g_sceneDrawClears { 0 };
-QAtomicInteger<qint64> g_sceneResolvelessRuns { 0 }; // ABI 54 (audit 3a)
 QAtomicInteger<quint64> g_textureGenerations { 0 };
 
 // N5.7a: a still's schema (mode_content.h, "Stills"): no field, no record. Its program is checked against it exactly as
@@ -2596,7 +2595,6 @@ ModeTextureCounts modeTextureCounts()
     c.surfaceDrawClears = g_surfaceDrawClears.loadRelaxed();
     c.scenePassClears = g_scenePassClears.loadRelaxed();
     c.sceneDrawClears = g_sceneDrawClears.loadRelaxed();
-    c.sceneResolvelessRuns = g_sceneResolvelessRuns.loadRelaxed(); // ABI 54
     return c;
 }
 
@@ -6993,14 +6991,6 @@ quint32 ModeContent::computeGroups(QRhi *rhi, const ModePass &pass, int axis) co
 
 bool ModeContent::entrySkipped(int index) const
 {
-    if (!entryWhenZero(index))
-        return false;
-    countEntrySkipped();
-    return true;
-}
-
-bool ModeContent::entryWhenZero(int index) const
-{
     const ModePass &pass = m_source->drawnProgram().passes.at(index);
     if (pass.when.isEmpty())
         return false;
@@ -7010,6 +7000,7 @@ bool ModeContent::entryWhenZero(int index) const
         return false;                         // refused at the accept; drawn as declared
     if (recordU32At(m_source->frameRecord(), field->offset) != 0)
         return false;
+    countEntrySkipped();
     return true;
 }
 
@@ -7993,8 +7984,8 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     Resources &r = *m_res;
     SceneTargets::Target *layer = m_targets.target(pass.stageSource);
     SceneTargets::Target *onto = m_targets.target(pass.target);
-    if (!defocusRecords(index))
-        return;                               // ABI 54: the one rule resolvesWaitForLaterRun reads too
+    if (!m_post.hasDefocus(index) || !layer || !onto || !layer->colour[0] || !layer->colour[1] || !onto->renderTarget)
+        return;
     if (*pending) {
         cb->resourceUpdate(*pending);         // the record's uploads before the step's own passes
         *pending = nullptr;
@@ -8030,67 +8021,6 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     if (!skipReadChain())
         chainShaderReads(rhi, cb);            // the layer read in two stages: QRhi's next barrier keeps one (targets.h)
     recordNearest(cb, pass.target, index, readback); // D14 point 10: what a later pass or the readback reads
-}
-
-bool ModeContent::defocusRecords(int index) const
-{
-    const ModePass &pass = m_source->drawnProgram().passes.at(index);
-    const SceneTargets::Target *layer = m_targets.target(pass.stageSource);
-    const SceneTargets::Target *onto = m_targets.target(pass.target);
-    return m_post.hasDefocus(index) && layer && onto && layer->colour[0] && layer->colour[1] && onto->renderTarget;
-}
-
-bool ModeContent::resolvesWaitForLaterRun(int target, int last) const
-{
-    const ModeProgram &program = m_source->drawnProgram();
-    const SceneTargets::Target *t = m_targets.target(target);
-    if (!t || t->samples <= 1)
-        return false;
-    const int count = m_res->passCount;
-    for (int j = last + 1; j < count; ++j) {
-        const ModePass &later = program.passes.at(j);
-        if (later.compute)
-            return false;                     // its bindings are not read here: taken as a reader
-        if (later.capture) {
-            if (later.target == target)
-                return false;                 // the capture copies the colour's resolve (and the nearest depth)
-            continue;
-        }
-        if (later.depthClear || later.prefilter || later.stage == StageKind::Environment)
-            continue;                         // none reads a scene target's averaged attachment
-        if (later.stage == StageKind::Bloom) {
-            if (later.stageSource == target)
-                return false;                 // the chain's first level reads the source's resolve
-            continue;
-        }
-        if (later.stage == StageKind::Defocus) {
-            if (later.stageSource == target)
-                return false;                 // the layer (single-sampled; never this target): kept whole
-            if (entryWhenZero(j) || !defocusRecords(j))
-                continue;                     // no run this record ("when" 0, or its stage not made)
-            if (later.target == target)
-                return true;                  // its run onto the target resolves at its end (recordDefocus)
-            continue;
-        }
-        // A pass (on a scene target or the surface; a resolve step, a composite): a sampler naming one of this target's
-        // averaged attachments reads its resolve. The depth and a nearest attachment are the core's own nearest
-        // resolves (recordNearest), and the capture's two textures its copy: neither waits on QRhi's resolve.
-        for (const PassSampler &s : later.samplers) {
-            const QByteArrayView texture(s.texture); // views, not copies: this runs every record (audit 2, M5)
-            const qsizetype dot = texture.indexOf('.');
-            if (dot <= 0 || texture.first(dot) != QByteArrayView(t->decl.name))
-                continue;
-            const QByteArrayView attachment = texture.sliced(dot + 1);
-            for (int c = 0; c < int(t->decl.colour.size()) && c < kMaxTargetColour; ++c) {
-                if (attachment == QByteArrayView(t->decl.colour.at(c).name) && t->resolve[c]
-                    && !t->decl.colour.at(c).nearest)
-                    return false;
-            }
-        }
-        if (effectiveTarget(j) == target)
-            return true;                      // the next run on the target: its endPass resolves what both drew
-    }
-    return false;                             // the target's last run this record: what follows reads its resolves
 }
 
 bool ModeContent::syncTargets(QRhi *rhi, const ColorTarget &target, QString *error)
@@ -8394,6 +8324,9 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             primeForLoad(rhi, cb, textures, m_targets.loadedColour(runTarget, textures));
             if (t.depthTexture() && !skipDepthPrime() && primeDepthForLoad(rhi, cb, t.depthTexture()))
                 countDepthPrime();
+            if (!skipResolvePrime())
+                countResolvePrimes(primeResolvesForPass(rhi, cb, textures, m_targets.averageResolves(runTarget,
+                                                                                                    textures)));
             // ABI 42: a cube's run draws into its face's render target, and every face is cleared at its run (colour to
             // the attachment's clear, depth to 1: probe.py clears both per face).
             const bool cube = t.decl.cube && pass.face >= 0;
@@ -8411,29 +8344,14 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
             if (depthClears && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
                 countDepthPrime();
-            // ABI 54 (audit 3a): a run a later run on the target follows this record, with nothing between them reading
-            // its averaged attachments, begins on its resolveless render target: QRhi's average resolves wait for that
-            // run's endPass, which resolves what both drew (Extruded Bubble's glass resolve before its defocus run).
-            // A first, clearing, depth-clearing or cube run keeps its own target; the control scene_resolve_every_run
-            // resolves at every run, as before.
-            const bool resolveless = !passClears && !depthClears && !cube && t.resolvelessTarget
-                && !sceneResolveEveryRun() && resolvesWaitForLaterRun(runTarget, last);
-            // Audit 2, H1: the resolves this run writes, ordered after their last store (none when they wait).
-            if (!resolveless && !skipResolvePrime())
-                countResolvePrimes(primeResolvesForPass(rhi, cb, textures, m_targets.averageResolves(runTarget,
-                                                                                                    textures)));
             if (passClears)
                 cb->beginPass(t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending);
             else if (depthClears)
                 cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
-            else if (resolveless)
-                cb->beginPass(t.resolvelessTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
             else
                 cb->beginPass(cube ? t.faceRenderTarget(pass.face) : t.renderTarget.get(), QColor(0, 0, 0, 0),
                               { 1.0f, 0 }, pending);
             pending = nullptr;
-            if (resolveless)
-                g_sceneResolvelessRuns.fetchAndAddRelaxed(1);
             if (cube) {
                 cleared[runTarget] = false;
                 countCubeFaceRun();

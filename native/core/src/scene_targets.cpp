@@ -940,8 +940,6 @@ void SceneTargets::releaseTarget(Target &t)
     t.clearingRenderPass.reset();
     t.depthClearTarget.reset();               // ABI 49: likewise
     t.depthClearRenderPass.reset();
-    t.resolvelessTarget.reset();              // ABI 54: likewise
-    t.resolvelessRenderPass.reset();
     t.renderTarget.reset();
     t.renderPass.reset();
     t.depthNearest.reset();
@@ -1241,8 +1239,6 @@ bool SceneTargets::step(Target &t, int index, QString *error)
             t.clearingRenderPass.reset();
             t.depthClearTarget.reset();       // ABI 49: likewise
             t.depthClearRenderPass.reset();
-            t.resolvelessTarget.reset();      // ABI 54: likewise
-            t.resolvelessRenderPass.reset();
             t.renderTarget.reset(rhi->newTextureRenderTarget(description, flags));
             t.renderTarget->setName(label);
             t.renderPass.reset(t.renderTarget->newCompatibleRenderPassDescriptor());
@@ -1266,25 +1262,6 @@ bool SceneTargets::step(Target &t, int index, QString *error)
                 t.depthClearRenderPass.reset(t.depthClearTarget->newCompatibleRenderPassDescriptor());
                 t.depthClearTarget->setRenderPassDescriptor(t.depthClearRenderPass.get());
             }
-            // ABI 54 (audit 3a): a multisampled target with an average resolve, not a cube or transparency target: the
-            // same attachments and flags (every colour and the depth loaded and stored) without their resolve textures
-            // (the target struct's note).
-            bool averaged = false;
-            for (int i = 0; i < colourCount; ++i)
-                averaged = averaged || attachments.at(i).resolveTexture() != nullptr;
-            if (averaged && t.samples > 1 && !t.decl.cube && !t.decl.transparency()) {
-                QList<QRhiColorAttachment> plain;
-                for (int i = 0; i < colourCount; ++i)
-                    plain.append(QRhiColorAttachment(t.colourTexture(i)));
-                QRhiTextureRenderTargetDescription resolveless;
-                resolveless.setColorAttachments(plain.cbegin(), plain.cend());
-                if (t.depthTexture())
-                    resolveless.setDepthTexture(t.depthTexture());
-                t.resolvelessTarget.reset(rhi->newTextureRenderTarget(resolveless, flags));
-                t.resolvelessTarget->setName(label + QByteArrayLiteral(" resolveless"));
-                t.resolvelessRenderPass.reset(t.resolvelessTarget->newCompatibleRenderPassDescriptor());
-                t.resolvelessTarget->setRenderPassDescriptor(t.resolvelessRenderPass.get());
-            }
             ++m_layoutGeneration;
         }
         m_objectGeneration += 1;
@@ -1298,11 +1275,6 @@ bool SceneTargets::step(Target &t, int index, QString *error)
         if (t.clearingTarget && !t.clearingTarget->create()) {
             t.clearingTarget.reset();
             t.clearingRenderPass.reset();
-        }
-        // ABI 54: re-created with renderTarget too; a failure only drops it (every run then resolves, as before).
-        if (t.resolvelessTarget && !t.resolvelessTarget->create()) {
-            t.resolvelessTarget.reset();
-            t.resolvelessRenderPass.reset();
         }
         // ABI 49: re-created with renderTarget; a failure is the target's (its depth clears would be lost otherwise).
         if (t.depthClearTarget && !t.depthClearTarget->create()) {

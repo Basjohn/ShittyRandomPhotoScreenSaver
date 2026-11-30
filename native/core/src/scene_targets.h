@@ -30,8 +30,6 @@
 // across a capture. It runs after a run of passes on the target only when a later pass reads it (or a readback asks).
 // QRhi's average resolves are ordered after their last store before every run (targets.h primeResolvesForPass; audit 2,
 // H1: a resolve attachment's render pass transitions it from UNDEFINED with no external dependency).
-// ABI 54 (audit 3a): a run whose resolves no entry reads before the target's next run of the record ends without them
-// (resolvelessTarget); the last run of the record, and a run something reads between, always resolve.
 // Every target keeps its contents (targets.h rule B, depth too) and is cleared by a draw.
 //
 // N3.4 (D17; post_stages.h): a transparency target owns its accumulation and coverage and borrows its owner's depth
@@ -346,15 +344,6 @@ public:
         // so the passes' pipelines draw into it. Null for every other target.
         RhiOwned<QRhiRenderPassDescriptor> depthClearRenderPass;
         RhiOwned<QRhiTextureRenderTarget> depthClearTarget;
-        // ABI 54 (audit 3a), a multisampled target with an average resolve (not a cube or transparency target):
-        // renderTarget's attachments and flags without their resolve textures, so a run begun on it ends without QRhi's
-        // average resolves; the content begins a run on it only when a later run on the target follows that record with
-        // nothing reading the resolves in between (ModeContent::resolvesWaitForLaterRun), whose endPass resolves what
-        // both drew. Its own descriptor (from itself): Vulkan ignores resolve attachments in the compatibility of two
-        // single-subpass render passes, and OpenGL's descriptors are always compatible, so the passes' pipelines (built
-        // over renderPass) draw into it. A failed create drops it (every run then resolves). Null for every other target.
-        RhiOwned<QRhiRenderPassDescriptor> resolvelessRenderPass;
-        RhiOwned<QRhiTextureRenderTarget> resolvelessTarget;
         // The nearest resolves' render targets (slot: a colour attachment, or kNearestDepthSlot).
         RhiOwned<QRhiRenderPassDescriptor> nearestRenderPass[kNearestSlots];
         RhiOwned<QRhiTextureRenderTarget> nearestTarget[kNearestSlots];

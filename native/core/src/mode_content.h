@@ -674,7 +674,6 @@ struct ModeTextureCounts
     qint64 surfaceDrawClears = 0; // N5.2h: surfaces cleared by the full-triangle clearing draw
     qint64 scenePassClears = 0;   // N5.2h: scene targets' first runs cleared by their pass's own clear (OpenGL)
     qint64 sceneDrawClears = 0;   // N5.2h: scene targets' first runs cleared by their clearing draw
-    qint64 sceneResolvelessRuns = 0; // ABI 54 (audit 3a): scene runs ended without their average resolves
 };
 ModeTextureCounts modeTextureCounts();
 
@@ -952,14 +951,6 @@ private:
     // D14 point 10: after a run of passes on `target` ending at pass `last`, the nearest resolves a later pass reads (or
     // the readback, after the target's last run).
     void recordNearest(QRhiCommandBuffer *cb, int target, int last, bool readback);
-    // ABI 54 (audit 3a): whether the run of passes on `target` ending at pass `last` may end without QRhi's average
-    // resolves: a later run on the same target follows this record (a pass drawing into it, or a defocus step onto it
-    // that records its run), and nothing before that run reads the target's averaged attachments (a sampler naming one,
-    // a capture of the target, a bloom from it; a compute entry is taken as a reader). That run's resolves then hold
-    // what both runs drew. False for the target's last run of the record.
-    bool resolvesWaitForLaterRun(int target, int last) const;
-    // A defocus step's run onto its target is recorded this record (its stage made, its layer's and onto's objects).
-    bool defocusRecords(int index) const;
     // N3.1: the program's targets at this surface's size, allocated (every step, until N3.6 spaces them); false with the
     // reason (the content's failure).
     bool syncTargets(QRhi *rhi, const ColorTarget &target, QString *error);
@@ -1152,8 +1143,6 @@ private:
     void reportCheck();
     // ABI 42 (N5.6): the entry's "when" field is 0 at this record (counted: mode_entries_skipped).
     bool entrySkipped(int index) const;
-    // ABI 54: entrySkipped's rule without its count (a look ahead, not the entry's own record).
-    bool entryWhenZero(int index) const;
     ComputeTrack m_compute[kMaxModePasses];
     bool m_dispatch[kMaxModePasses] = {};
     quint64 m_computeProgram = 0;            // the program the tracks are of
