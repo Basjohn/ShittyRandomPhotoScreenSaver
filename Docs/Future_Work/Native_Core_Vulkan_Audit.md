@@ -18,11 +18,14 @@ operator's profile, from the recorded take. So the fault is **neither Vulkan-spe
 mode**. At the same blur radii the core is about 0.5 ms (18 %) dearer than Python, and that excess belongs to the
 core's design: native OpenGL pays it too.
 
-The gap the operator sees is elsewhere. The real saver, invisible on Display 1 on Vulkan, measured 40 % (4.5 ms,
-survey of 29 Nov), the same as offscreen. Visible, it measures 78-86 % (operator 30 Nov; E1's clean samples). The
-visible Python OpenGL saver measures 32-45 %, which matches Python offscreen. So about **4 ms a frame (~40 points at
-90 Hz) appears only when the Vulkan saver is visible**. It is outside the mode's command buffer, and E1 showed it is
-not the present blit.
+The gap the operator sees is smaller than it looked, and it is not about visibility (finding 1, revised 30 Nov). The
+operator's Vulkan 69-78 % comes from one window. Its only Extruded Bubble sample is a single 15 s window taken just
+after a mode switch, during play and pause clicks. OpenGL's 32-45 % is nine steady samples. In hidden runs on Display 1,
+alternated and measured per frame under the same load, the Vulkan saver's window frame costs **about 1.2-1.8 ms more**
+than OpenGL's. That extra is roughly the same whether the card is expanded or not, so it is a fixed cost of the
+Vulkan window's frame, not the mode's work. The Vulkan window also renders 10-25 % fewer frames under load. Being
+visible adds about 1.2 ms a frame on top (the lead's takes). The old "4 ms only when visible" came from converting
+percentages to ms at 90 Hz, which hidden and loaded windows do not reach.
 
 Separately, every GPU timestamp taken while another process uses the GPU reads about 2x high. This applies to the
 survey's 6.69 ms surface and to 8.4's pass ms.
@@ -54,43 +57,78 @@ survey's 6.69 ms surface and to 8.4's pass ms.
 
 GPU % at 4K below is per 90 Hz frame: 1 ms is 9 points.
 
-### 1. The visible-only Vulkan extra: ~4 ms a frame (~40 points). Priority 1, confidence medium.
+### 1. The Vulkan window's fixed per-frame extra: ~1.2-1.8 ms a frame. Priority 1, confidence medium (revised 30 Nov).
 
-- **Measured.**
+The first version of this finding ("~4 ms a frame, visible only") is withdrawn. Its percent-to-ms conversion assumed
+90 Hz, but a hidden or loaded window renders well below 90 Hz. The lead's visible/hidden A/B (+5 points, not +40) and
+the operator's logs below replace it. Evidence:
+- `.artifacts/evidence/performance/native_audit/20261130_finding1_revised/takes.txt` (every number below);
+- the takes `.artifacts/evidence/display/d1_run/20261130_vkgl_0{0..6}_*`, in the audit worktree;
+- the analysis tools `20261130_tools/{take,per_screen,hud_stats}.py`.
 
-  | Run | Vulkan EB | Python GL EB |
+- **Not a second window.** Both operator runs had one window, on screen 1:
+  - the logs say `[DISPLAY] Skipping display for screen 0 due to show_on_monitors` and `Created 1 Quick display units`;
+  - the profile's `show_on_monitors` is Display 1 only;
+  - the frame trace and the PERF HUD record screen 1 only.
+
+  Nothing ran on Display 0, so no Display 0 reproduction was needed, and `--with-hidden-display` was not used.
+- **What the operator's samples covered (per screen: screen 1 only).**
+
+  | | Vulkan run (01:28) | OpenGL run (01:29-01:31) |
   |---|---|---|
-  | Visible, operator 30 Nov | 78.0 % (one clean 15 s sample) | 32-45 % (eight samples) |
-  | Visible, E1 clean samples | 85.8 % at 2761 MHz | — |
-  | Invisible real saver (survey) | 39.95 % = 4.50 ms per frame | — |
-  | Offscreen, this audit | 40.6-41.3 % = 4.5-4.6 ms | 5.5 ms per frame |
+  | Usage samples | 69.3 %: startup, the 1.3 s crossfade, then waveform_ribbon until the 01:28:17 switch. 78.0 %: 01:28:19-34, the only Extruded Bubble sample. | 9 samples, 32.0-45.1 %, median 39.0, steady Extruded Bubble |
+  | Interaction in the EB window | Mode switch 2 s before it, play 01:28:21, pause 01:28:30, teardown 01:28:36 | One play edge (01:29:21); no switch before 01:31:23 |
+  | Frame rate (HUD, EB seconds) | 104.1 Quick fps, 89.5 visualizer draws: 14.6 extra Quick frames/s around the clicks and the switch | 96.9 Quick fps, 95.4 draws: 1.5 extra/s |
+  | Per frame | 7.5 ms per Quick frame (8.7 per draw) | 4.2 ms |
+  | Background layer and transitions | One native crossfade at start (~200 `NATIVE_TRANSITION_TICK`), no rotation (140 s timer, 45 s session), no background render events | The same (128 s session) |
+  | Renders when nothing changes | Yes: 90 draws/s after the pause (01:28:30-35), at the Visualizer's cadence | Yes, the same |
 
-  Python offscreen at 5.5 ms per frame is 43-50 % at 90 Hz, so Python's visible figure matches offscreen. Vulkan's
-  invisible and offscreen figures match each other, while visible Vulkan is about 2x.
-- **Reward.** Up to ~4 ms per frame and ~40 points at 4K, if the extra is removable. Not yet exact or lossy: its owner
-  is unknown.
-- **Owner.** Not the Extruded Bubble program. What remains is the visible window's path on Vulkan: the swapchain
-  image Qt renders into and what the driver and DWM do with it while it is composed.
-  - The window is 3840x2162 at y=-3 (`[QUICK_NATIVE_GEOMETRY] overscan top=3`), so it is never Independent Flip on
-    either API.
-  - E1 moved it from "Blt | RedirectedBlt" to "RedirectedFlip" and the share did not change.
-  - The CORE RULE forbids changing the swap interval and present mode, so a fix must lower the cost per frame inside
-    that path, not change cadence.
-- **Proof needed (cannot be measured offscreen).**
-  - Measured by me: the native mode's own work is equal visible or not, because the invisible saver and the offscreen
-    item agree.
-  - For the lead, one visible and one invisible Vulkan run on Display 1, back to back, same profile and take:
-    - `visualizer_live_check.py --gpu-units` for the surface and Quick timers, plus the per-process share;
-    - a `wpr -start GPU` ETL across both runs (`wpr.exe` is the only GPU tracer installed; open it where WPA or
-      GPUView is). The per-process DMA packet time per frame is what names the owner.
-  - Before treating 78 % as the figure: the operator's Vulkan EB evidence is a single 15 s sample. Take at least 4
-    clean samples per API.
+  Rendering while paused is the Visualizer's 90 Hz cadence, and the extra Quick frames come from input. Both are how
+  often the window renders, so under the CORE RULE they are reported here and not changed. Neither differs between
+  the APIs enough to explain the gap.
+- **Reproduced hidden on Display 1, alternated with the other API, recorded take** (`d1_run --hidden`, the Dashboard
+  profile copy, Extruded Bubble, the Usu wallpaper, 100 s, the ABI 54 build). Another process held the 3D engine at
+  48-54 % throughout. ms per frame is the 3D share × 1000 / the take's own Quick frame rate.
+
+  | Take | Vulkan | OpenGL (Python route) |
+  |---|---|---|
+  | Expanded, take 1 | 42.7 % at 56.8 fps = 7.5 ms | 41.0 % at 78.5 fps = 5.2 ms |
+  | Expanded, take 2 | 34.0 % at 55.0 fps = 6.2 ms | 35.0 % at 67.6 fps = 5.2 ms |
+  | Expanded, take 3 (`--gpu-pass-timing`) | 39.7 % at 62.3 fps = 6.4 ms | — |
+  | Card, not expanded | 19.8 % at 72.7 fps = 2.7 ms | 10.9 % at 82.1 fps = 1.3 ms |
+  | Lead, expanded, hidden / visible | 36.9-40.8 % at 62-67 fps = 6.0-6.1 ms / 44.5-45.9 % at 60-64 fps = 7.2-7.4 ms | — |
+
+  - Vulkan's window frame costs +1.0-2.3 ms expanded and +1.4 ms at card size. OpenGL's grows 1.3 to 5.2 ms with the
+    item, so the Vulkan extra is roughly fixed per window frame, not the mode's work. Offscreen the item is at parity
+    (4.5 ms against 5.5 ms Python).
+  - Under the same load the Vulkan window delivers 10-25 % fewer frames, all within the Visualizer's ~89 Hz of
+    updates.
+  - Visible costs about 1.2 ms a frame more than hidden (the lead's takes). That is real but secondary.
+  - The lead's 36-52 % were at 60-67 fps. At the operator's steady 90 fps the same frames would read about 50-60 %.
+- **Expected steady gap at idle.** About 1.2-1.8 ms per frame, about 11-16 points at 90 Hz, plus about 1.2 ms when
+  visible. That puts Vulkan at roughly 50-60 % against OpenGL's 39 %. The 78 % is that, plus a sample taken during a
+  mode switch with clicks and 16 % more Quick frames. Confirm with at least 4 steady samples per API on an idle GPU,
+  with no input during them.
+- **Owner: not yet named.** It is a fixed per-frame cost of the Vulkan window. It is not the mode's passes, not
+  multisampling (the window format has none), and not a second window or a background transition.
+  - The GPU timer gave only the item's `surface` figure (14.6 ms median under the load, ~2x high, finding 2). The
+    window's QRhi has no timestamps, so no `frame` figure was recorded, and the whole window frame cannot be split by
+    timer yet.
+  - The CPU side differs too. The Vulkan render thread's `after_synchronizing -> before_rendering` median is 4.3 ms in
+    every hidden take, against 1.65 ms in the operator's run. That is CPU time under load, not GPU time.
+- **Next, exact.**
+  - Split one Vulkan window frame by GPU work: a `wpr -start GPU` ETL over a hidden Display 1 Vulkan take, with an
+    OpenGL take beside it. The per-packet time names what the window draws besides the item: the wallpaper and
+    background layer at 4K, the widgets, the composite, and the present.
+  - Alternatively, a window QRhi created with timestamps, so the timer's `frame` figure exists. That is a diagnostic
+    change, not a cadence one.
+- **Reward.** Up to ~1.2-1.8 ms a frame (11-16 points at 4K, 90 Hz) if the fixed cost is removable. It is lossless:
+  nothing about how often the window renders changes.
 - **Relations.**
-  - 8.0 round 2 (a): "the time outside the timed command buffer". This is that item, now sized at ~4 ms for Extruded
-    Bubble.
-  - 8.4: confirms that the canary's 85.8 % is real, but most of it is not the mode's passes.
-  - Research doc: E1 retired as a fix (done). E4 (window styles, PresentMon mode) and E5 (D3D11 ceiling) become the
-    next diagnostics, after the WPR trace. E3 stays parked.
+  - 8.0 round 2 (a), "the time outside the timed command buffer": this is that item, re-sized at ~1.2-1.8 ms.
+  - 8.4: the canary's 85.8 % and 78 % were taken during interaction or right after a switch; most of the steady gap is
+    this fixed window cost.
+  - Research doc: E1 stays retired. E4 and E5 are diagnostics after the WPR split.
 
 ### 2. GPU timestamps under contention read ~2x high (methodology). Priority 2, confidence high.
 
@@ -230,12 +268,12 @@ GPU % at 4K below is per 90 Hz frame: 1 ms is 9 points.
 
 | Item | Relation |
 |---|---|
-| 8.0 | Finding 1 is its round 2 (a) ("outside the timed command buffer"), sized at ~4 ms for Extruded Bubble and visible-only. |
-| 8.0 lever (c) (mode straight into Qt's pass) | Bounded small here. The 4K RGBA8 surface and its composite are inside the 4.5 ms offscreen figure that equals the invisible saver's; the surface clear draw is ~0.02 ms (its own note). Decide it on its quantisation merit, not as the gap's fix. |
+| 8.0 | Finding 1 is its round 2 (a) ("outside the timed command buffer"), re-sized on 30 Nov at ~1.2-1.8 ms: a fixed per-frame cost of the Vulkan window, hidden or visible (visible adds ~1.2 ms). |
+| 8.0 lever (c) (mode straight into Qt's pass) | Bounded small here. The 4K RGBA8 surface and its composite are inside the 4.5 ms offscreen figure, and the window's fixed Vulkan extra stays ~1.4 ms with the small card, so the composite is not most of it (finding 1, revised); the surface clear draw is ~0.02 ms (its own note). Decide it on its quantisation merit, not as the gap's fix. |
 | 8.0 composite discard A/B (4bbfa34e4) | Included in every native figure here (ABI 53). Its live A/B is still owed and should be read with finding 2's rule. |
 | 8.2 Bubble (5.22 ms) | Re-read with finding 2 before root-causing; the figure is a timestamp under load. |
 | 8.3 Neon Lake (6.60 ms) | Finding 2 (re-read); 3a likely applies (one 4x MSAA target, several runs). |
-| 8.4 Extruded Bubble | Confirmed: the 85.8 % is real. Replaced: its cause is finding 1, not the mode's passes; the passes are at Python parity (finding 3). |
+| 8.4 Extruded Bubble | The 78-86 % figures were taken during a switch or input (finding 1, revised). The steady gap is finding 1's fixed window cost, not the mode's passes, which are at Python parity (finding 3). |
 | 8.5 Waveform | Finding 2 (re-read its figures). |
 | 8.6 | Folded into 8.0; finding 1 is its mechanism for Extruded Bubble. |
 | 8.9 | Lossy cuts not justified by these figures (section 5). |
@@ -248,8 +286,9 @@ GPU % at 4K below is per 90 Hz frame: 1 ms is 9 points.
 
 ## What could not be measured
 
-- **The visible run.** Visible runs and Display 0 are barred to this audit, so finding 1's owner is open. The lead's
-  run is specified under finding 1.
+- **Finding 1's owner.** The lead ran the visible run (+5 points). The hidden Vulkan/OpenGL A/B sizes the fixed
+  window cost, but splitting it needs a GPU ETL or window timestamps (finding 1, Next). The runs had no idle GPU,
+  because another process held 48-54 %.
 - **A true 4K delivery.** The hidden delivery generator caps the expanded card at 2561x1409 device pixels; patching the
   extent, the host bounds and `owner_render_parity.DISPLAY` did not lift it. The 4K native figures therefore use the
   rescale with the card's radii.
