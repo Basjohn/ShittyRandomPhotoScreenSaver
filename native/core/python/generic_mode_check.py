@@ -358,7 +358,7 @@ def _variant_pass(folder: Path, kind: str):
 
 
 def bubble_without_samplers_text(text: str) -> str:
-    """The product's bubble.frag with its two samplers taken out (each read a constant): what is left of Bubble's
+    """The product's bubble.frag with its samplers taken out (each read a constant): what is left of Bubble's
     shape, which the core admits, so its samplers alone are refused."""
     samplers = [name for name, _binding in bubble_samplers(text)]
     kept = [line for line in text.splitlines(keepends=True) if "uniform sampler2D" not in line]
@@ -366,11 +366,13 @@ def bubble_without_samplers_text(text: str) -> str:
         raise ValueError("bubble.frag does not declare its samplers one per line")
     text = "".join(kept)
     for sampler in samplers:
-        if f"texture({sampler}," not in text:
+        if f"texture({sampler}," not in text and f"texelFetch({sampler}," not in text:
             raise ValueError(f"bubble.frag does not read {sampler}")
         text = text.replace(f"texture({sampler},", "srpssNoTexture(")
+        text = text.replace(f"texelFetch({sampler},", "srpssNoTexel(")   # the tile pass's words (Current_Plan.md 8.2)
         text = text.replace(f"textureSize({sampler}, 0)", "ivec2(1)")       # where its content lies (N5.1)
-    return _replaced(text, "void main()", "vec4 srpssNoTexture(vec2 uv) { return vec4(0.0 * uv.x); }\nvoid main()")
+    return _replaced(text, "void main()", "vec4 srpssNoTexture(vec2 uv) { return vec4(0.0 * uv.x); }\n"
+                     "vec4 srpssNoTexel(ivec2 p, int l) { return vec4(0.0 * float(p.x + l)); }\nvoid main()")
 
 
 def _bubble_without_samplers(folder: Path):

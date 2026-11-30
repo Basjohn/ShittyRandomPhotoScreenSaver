@@ -111,22 +111,42 @@ BUBBLE_AMBIENT_TARGET = "ambient"
 #: The size the ambient target holds while the ambience's Settings are off: the smallest (one 64-pixel bucket); its two
 #: passes then draw no instance (one program, never an ambience-off variant: lead, 15 Nov; D12 "As built: Bubble").
 _AMBIENT_IDLE_SIZE = (1, 1)
+#: Bubble's tile target (Current_Plan.md 8.2): which bubbles can reach each 16 x 16 tile of the card's surface
+#: (``bubble_tiles.frag``), six RGBA8 texels a tile (32 bubbles a texel, a bit each), read by the card's pass.
+BUBBLE_TILES_TARGET = "bubble_tiles"
+BUBBLE_TILE_PX = 16
+BUBBLE_TILE_WORDS = 6
+
+
+def bubble_tile_target_size(card_pixels: tuple[int, int]) -> tuple[int, int]:
+    """The tile target's size for a card surface of ``card_pixels`` device pixels: a square grid of tiles over the
+    larger side (either orientation of a turned card), two pixels past it for the surface's outward snapping, in
+    64-pixel steps so it changes only at a bucket's edge. A pixel past the grid loops over every bubble (exact, as
+    before), so the size is a cost alone, never a pixel."""
+    from rendering.native.scene_targets import bucket_pixels
+
+    tiles = -(-bucket_pixels(max(int(card_pixels[0]), int(card_pixels[1])) + 2) // BUBBLE_TILE_PX)
+    return BUBBLE_TILE_WORDS * tiles, tiles
 
 
 def _bubble_target_sizes(snapshot: Any, settings: dict) -> dict:
     """The ambient target's size: its content's (``u_ambient_px``) while the drawn frame carries ambient points (the
     simulation publishes them only while the ambience's Settings are on; its enable switches are read from the runtime's
-    own settings, whose keys the frame's parameters do not share)."""
+    own settings, whose keys the frame's parameters do not share); the tile target's from the drawn card's device
+    pixels (``bubble_tile_target_size``)."""
+    tiles = bubble_tile_target_size(waveform_card_size(snapshot.presentation))
     if not snapshot.logical.mode_state.ambient_points:
-        return {BUBBLE_AMBIENT_TARGET: _AMBIENT_IDLE_SIZE}
+        return {BUBBLE_AMBIENT_TARGET: _AMBIENT_IDLE_SIZE, BUBBLE_TILES_TARGET: tiles}
     width, height = settings["u_ambient_px"]
-    return {BUBBLE_AMBIENT_TARGET: (int(width), int(height))}
+    return {BUBBLE_AMBIENT_TARGET: (int(width), int(height)), BUBBLE_TILES_TARGET: tiles}
 
 
 def bubble_program(pack: bytes, sizes: dict) -> dict:
-    """Bubble's program (N5.1): the ambient points and the hero-circle mask as instanced quads into the ambient target
-    (two attachments), then the card's pass sampling both (``bubble.frag``, straight alpha over as the Python render
-    host blends). ``pack``: ``bubble.frag``'s; ``sizes``: ``_bubble_target_sizes``."""
+    """Bubble's program (N5.1): the tile pass (``bubble_tiles.frag``: which bubbles can reach each tile of the card's
+    surface, Current_Plan.md 8.2), the ambient points and the hero-circle mask as instanced quads into the ambient
+    target (two attachments), then the card's pass sampling all three (``bubble.frag``, straight alpha over as the
+    Python render host blends; its wake, ghost and hero loops visit only its tile's bubbles). ``pack``:
+    ``bubble.frag``'s; ``sizes``: ``_bubble_target_sizes``."""
     from rendering.native.mode import (
         BlendState,
         MeshAttribute,
@@ -143,10 +163,14 @@ def bubble_program(pack: bytes, sizes: dict) -> dict:
     ambient = ModeTarget(BUBBLE_AMBIENT_TARGET, (TargetAttachment("coverage", "rgba8"),
                                                  TargetAttachment("light", "rgba16f")),
                          size=tuple(sizes[BUBBLE_AMBIENT_TARGET]))
+    tile_size = sizes.get(BUBBLE_TILES_TARGET, (BUBBLE_TILE_WORDS, 1))
+    tiles = ModeTarget(BUBBLE_TILES_TARGET, (TargetAttachment("mask", "rgba8"),), size=tuple(tile_size),
+                       allocation="exact")
     points = RecordLayout(24, (MeshAttribute("aPoint", 4, 0), MeshAttribute("aOther", 2, 16)))
     occluders = RecordLayout(16, (MeshAttribute("aOccluder", 4, 0),))
     erase = BlendState(("add", "zero", "one_minus_src_alpha"), ("add", "zero", "one_minus_src_alpha"))
     passes = [
+        ModePass("bubble_tiles", _shader_pack("bubble_tiles.frag"), "replace", target=BUBBLE_TILES_TARGET),
         ModePass("bubble_ambient_points", _shader_pack("bubble_ambient_points.frag"), "premultiplied",
                  target=BUBBLE_AMBIENT_TARGET,
                  outputs=(PassOutput(True, "premultiplied"), PassOutput(True, "additive")),
@@ -158,12 +182,13 @@ def bubble_program(pack: bytes, sizes: dict) -> dict:
                                        vertices=4, instance_from="ambient_occluders")),
         ModePass("bubble", pack, "alpha", samplers=(
             PassSampler("u_ambient_texture", f"{BUBBLE_AMBIENT_TARGET}.coverage", "linear"),
-            PassSampler("u_ambient_light", f"{BUBBLE_AMBIENT_TARGET}.light", "linear"))),
+            PassSampler("u_ambient_light", f"{BUBBLE_AMBIENT_TARGET}.light", "linear"),
+            PassSampler("u_bubble_tiles", f"{BUBBLE_TILES_TARGET}.mask", "nearest"))),
     ]
     streams = [ModeStream("ambient_points", "ambient_points", "instance", points, used="ambient_point_floats"),
                ModeStream("ambient_occluders", "ambient_occluders", "instance", occluders,
                           used="ambient_occluder_floats")]
-    return {"passes": passes, "targets": [ambient], "streams": streams}
+    return {"passes": passes, "targets": [tiles, ambient], "streams": streams}
 
 
 #: The Oscilloscope's overlay target (D14, D17): the beam's colour (RGBA8, its alpha coverage) and, under Glow, its light

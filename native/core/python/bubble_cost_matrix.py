@@ -73,8 +73,10 @@ VARIANTS = (None, "no_points", "no_mask", "no_wake", "no_ghost", "no_heroes", "e
 #: three ghost candidates below are byte-identical by construction (``ghost_bits`` also passed the real-GL comparison)
 #: but none pays after the wake's reject (20261121_matrix_wake_after2, _ghost_scalar): ``ghost_union`` at most
 #: -0.06 ms on Vulkan and +0.1 to +0.2 ms on OpenGL and at the dense case, both bit forms 0.4 to 1.8 ms slower. Kept
-#: here to retime after a driver or compiler change.
-_GHOST_HEAD = ("        for (int i = 0; i < count; i++) {\n"
+#: here to retime after a driver or compiler change; their loops visit the tile pass's bubbles (Current_Plan.md 8.2).
+_GHOST_HEAD = ("        for (int word = 0; word < 6; word++) "
+               "for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {\n"
+               "            int i = word * 32 + findLSB(bits);\n"
                "            vec4 bpos = u_bubbles_pos[i];\n"
                "            vec2 bxy = bpos.xy;\n"
                "            float brad = bpos.z * response_scale;\n"
@@ -85,7 +87,9 @@ _GHOST_HEAD = ("        for (int i = 0; i < count; i++) {\n"
 #: 2 px margin taken as the fragment's ± 3 px, once outside the loop).
 _GHOST_UNION = ("        vec2 ghost_frag_lo = vec2(uv.x * aspect, uv.y) - 3.0 * px;\n"
                 "        vec2 ghost_frag_hi = vec2(uv.x * aspect, uv.y) + 3.0 * px;\n"
-                "        for (int i = 0; i < count; i++) {\n"
+                "        for (int word = 0; word < 6; word++) "
+                "for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {\n"
+                "            int i = word * 32 + findLSB(bits);\n"
                 "            vec4 bpos = u_bubbles_pos[i];\n"
                 "            vec2 bxy = bpos.xy;\n"
                 "            float brad = bpos.z * response_scale;\n"
@@ -103,7 +107,9 @@ _GHOST_UNION = ("        vec2 ghost_frag_lo = vec2(uv.x * aspect, uv.y) - 3.0 * 
 _WAKE_OPEN = "    if (u_trail_strength > 0.001 && u_tail_opacity > 0.001) {\n"
 _WAKE_FRAG = "        vec2 wake_frag_hi = vec2(fma(uv.x, aspect, 3.0 * px), uv.y + 3.0 * px);\n"
 _WAKE_REACH = "            float wake_reach = min(brad * 8.0 * trail_strength, max_ripple_radius);\n"
-_GHOST_LOOP = ("        for (int i = 0; i < count; i++) {\n"
+_GHOST_LOOP = ("        for (int word = 0; word < 6; word++) "
+               "for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {\n"
+               "            int i = word * 32 + findLSB(bits);\n"
                "            vec4 bpos = u_bubbles_pos[i];\n"
                "            vec2 bxy = bpos.xy;\n")
 _GHOST_BITS = (
@@ -122,7 +128,9 @@ _GHOST_BITS = (
      "                    ghost_near[i >> 5] |= 1u << uint(i & 31);\n"
      "            }\n" + _WAKE_REACH),
     (_GHOST_LOOP,
-     "        for (int i = 0; i < count; i++) {\n"
+     "        for (int word = 0; word < 6; word++) "
+     "for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {\n"
+     "            int i = word * 32 + findLSB(bits);\n"
      "            if ((ghost_near[i >> 5] & (1u << uint(i & 31))) == 0u) continue;\n"
      "            vec4 bpos = u_bubbles_pos[i];\n"
      "            vec2 bxy = bpos.xy;\n"),
@@ -150,7 +158,9 @@ _GHOST_BITS_SCALAR = (
      "                ghost_w3 |= ghost_word == 3 ? ghost_bit : 0u;\n"
      "            }\n" + _WAKE_REACH),
     (_GHOST_LOOP,
-     "        for (int i = 0; i < count; i++) {\n"
+     "        for (int word = 0; word < 6; word++) "
+     "for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {\n"
+     "            int i = word * 32 + findLSB(bits);\n"
      "            int ghost_word = i >> 5;\n"
      "            uint ghost_bits = ghost_word == 0 ? ghost_w0 : ghost_word == 1 ? ghost_w1\n"
      "                            : ghost_word == 2 ? ghost_w2 : ghost_w3;\n"

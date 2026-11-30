@@ -979,6 +979,12 @@ Voxel Sphere (`sphere`) is on this route and registered on Vulkan. Its record sc
 (`core/visualizer_engine/sphere_native_schema.py`), its settings are `sphere_values` (`rendering/native/sphere_values.py`)
 and its program is `rendering/native/sphere_program.py`. Its shader packs are `widgets/spotify_visualizer/shaders/sphere/`,
 baked or checked by `tools/sphere_native_shaders.py` from the Python renderer's shader texts.
+Bubble's program (`bubble_program` there) runs a tile pass before its card pass (8.2): `bubble_tiles.frag` writes,
+per 16-px tile of a square grid over the card, six 32-bit words naming the bubbles whose conservative hero, ghost and
+wake boxes touch the tile, and `bubble.frag`'s three loops visit only those bubbles, in index order, with their bodies
+unchanged (pixels past the grid visit every bubble). A skipped bubble is one every loop rejects there, so the cull
+changes no pixel: OpenGL frames are byte-identical to the untiled pass, and Vulkan's differ only where the driver's
+codegen of the changed source moves an isolated rounding tie by one level. No C++ is Bubble-specific.
 
 No frosted or glass material is drawn over the live Visualizer. The Context Menu keeps its current material and Now
 Playing stays Normal; frosted and glass materials are for ShittyMusicPlayer (SMP), where they sample the desktop.

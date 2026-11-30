@@ -275,9 +275,9 @@ def test_the_product_2d_packs_are_admitted_and_bubble_with_its_samplers_bound(co
     declared = check.bubble_samplers()                      # Bubble's own names and bindings (round 2, L7)
     bound = tuple(PassSampler(name, f"texture_{index}") for index, (name, _binding) in enumerate(declared))
     (bubble,) = core.mode_program_layout([ModePass("bubble", mode_fragment_pack("bubble"), samplers=bound)])["passes"]
-    assert len(declared) == 2 and {(s["name"], s["texture"], s["binding"]) for s in bubble["samplers"]} == {
+    assert len(declared) == 3 and {(s["name"], s["texture"], s["binding"]) for s in bubble["samplers"]} == {
         (name, f"texture_{index}", binding) for index, (name, binding) in enumerate(declared)}
-    # Control: Bubble with its two samplers taken out is admitted with none bound (its samplers alone were refused).
+    # Control: Bubble with its samplers taken out is admitted with none bound (its samplers alone were refused).
     text = check.bubble_without_samplers_text((regen_qrc.mode_shader_dir() / "bubble.frag").read_text(encoding="utf-8"))
     stripped = pr.bake(text, "bubble.frag", tmp_path / "bubble")
     assert core.mode_program_layout([ModePass("bubble", stripped)])["passes"][0]["block"]["name"] == "BubbleDraw"

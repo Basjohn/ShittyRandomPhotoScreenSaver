@@ -114,6 +114,21 @@ def _control_pack(filename: str, line: str, replacement: str, *more: tuple[str, 
     return probe_rings.bake(text, filename, folder)
 
 
+def use_control_pack(filename: str, baked: bytes) -> None:
+    """The program draws ``baked`` for ``filename`` (``native_stream_player.py``'s shader controls): the card's pass
+    (``bubble.frag``) through ``program_values.mode_fragment_pack``, any other pass (the tile pass's
+    ``bubble_tiles.frag``, Current_Plan.md 8.2) through the route's ``_shader_pack``."""
+    from rendering.native import program_values
+    from rendering.quick.visualizer import native_route
+
+    if filename == "bubble.frag":
+        original = program_values.mode_fragment_pack
+        program_values.mode_fragment_pack = lambda mode_id, _o=original: baked if mode_id == MODE_ID else _o(mode_id)
+        return
+    shader_pack = native_route._shader_pack
+    native_route._shader_pack = lambda name, _o=shader_pack: baked if name == filename else _o(name)
+
+
 #: The child's evidence folder (the control packs are baked under its work folder).
 _OUT: dict = {"dir": "."}
 
@@ -127,12 +142,14 @@ _AMBIENT_PASSES = ("bubble_ambient_points", "bubble_ambient_mask")
 #: left out, its cost the difference (name -> (the line, found exactly once, and its replacement)). ``no_wake``: the
 #: ripple wake loop; ``no_ghost``: the ghost loop; ``no_heroes``: the hero loop (bodies, outlines, speculars, the big
 #: heroes' coverage).
-_HERO_LOOP = ("    for (int i = 0; i < count; i++) {\n        vec4 bpos = u_bubbles_pos[i];\n"
+_HERO_LOOP = ("    for (int word = 0; word < 6; word++) "
+              "for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {\n"
+              "        int i = word * 32 + findLSB(bits);\n        vec4 bpos = u_bubbles_pos[i];\n"
               "        vec2 bxy = bpos.xy;       // bubble center (normalised 0..1)\n")
 STAGE_VARIANTS = {
     "no_wake": ("    if (u_trail_strength > 0.001 && u_tail_opacity > 0.001) {\n", "    if (false) {\n"),
     "no_ghost": ("    if (u_ghost_alpha > 0.001) {\n", "    if (false) {\n"),
-    "no_heroes": (_HERO_LOOP, _HERO_LOOP.replace("i < count", "i < 0")),
+    "no_heroes": (_HERO_LOOP, _HERO_LOOP.replace("bits = visit[word]", "bits = 0u")),
 }
 _STAGE_PACKS: dict = {}
 
@@ -171,7 +188,8 @@ def program(sizes: dict) -> dict:
         passes = [p for p in passes if p.name != "bubble_ambient_points"]
     if _VARIANT["name"] == "empty_twice":
         again = [dataclasses.replace(p, name=f"{p.name}_again") for p in passes if p.name in _AMBIENT_PASSES]
-        passes = passes[:2] + again + passes[2:]
+        first = [p.name for p in passes].index("bubble_ambient_points")
+        passes = passes[:first + 2] + again + passes[first + 2:]
     return dict(built, passes=passes)
 
 
