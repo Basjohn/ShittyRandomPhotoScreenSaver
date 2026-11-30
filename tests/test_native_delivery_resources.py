@@ -208,6 +208,27 @@ def test_stored_cannot_silently_broaden_explicit_selection(tmp_path, capsys, mon
     assert "--stored selects the full mode material" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("selector", [["--window", "selected"], ["--role", "role"], ["--layers", "P"],
+                                      ["--apis", "vulkan"], ["--store-dir", "selected"],
+                                      ["--scratch", "selected"], ["--milestone-reason", "reason"]])
+def test_acceptance_selectors_without_store_cannot_silently_run_full_diagnostics(tmp_path, capsys, monkeypatch, selector):
+    monkeypatch.setattr(identity.artifact_paths, "evidence_arg", lambda value: value)
+    with pytest.raises(SystemExit) as result:
+        identity.main(["--mode", "sphere", "--out", str(tmp_path), *selector])
+    assert result.value.code == 2
+    assert "need --store" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("selector", [["--seconds", "5.5"], ["--placement", "odd"],
+                                      ["--deliveries", "selected"], ["--no-blocks"]])
+def test_store_cannot_silently_ignore_diagnostic_scope(tmp_path, capsys, monkeypatch, selector):
+    monkeypatch.setattr(identity.artifact_paths, "evidence_arg", lambda value: value)
+    with pytest.raises(SystemExit) as result:
+        identity.main(["--mode", "sphere", "--store", "compare", "--recording", "selected", "--out", str(tmp_path), *selector])
+    assert result.value.code == 2
+    assert "--store uses admitted material" in capsys.readouterr().err
+
+
 def test_zero_length_mesh_and_instance_streams_are_preserved(tmp_path):
     stream = identity.DeliveryStream(tmp_path, "sphere")
     item = identity._Core(stream.resources.record).mode(None)

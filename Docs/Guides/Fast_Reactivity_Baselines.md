@@ -895,6 +895,11 @@ After the relevant reference has been admitted, a scoped L compare is:
 python -m tools.visualizer_replay.native_record_identity --mode oscilloscope --recording nightsolong_acousticsoft1 --store compare --layers L --out .artifacts/evidence/native_core/fast_proof/osc_scoped
 ```
 
+Acceptance window/role, P layer/API and store options require `--store`; they cannot silently turn into a full
+diagnostic replay. Conversely, store runs use admitted durations/placement and complete native blocks, refusing
+diagnostic `--seconds`, `--placement`, `--deliveries` or `--no-blocks` overrides. Use an admitted challenge window
+to scope acceptance, or the separate diagnostic capture/player commands below for tool development.
+
 A missing/incompatible reference is a refusal, never a reason to capture automatically. For a bounded tooling smoke
 before references exist, omit `--store`, use a short `--seconds` duration and a scratch output folder. The shipped
 Studio clip is diagnostic only. To inspect actual selected-device identity without a material frame:

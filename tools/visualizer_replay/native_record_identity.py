@@ -1923,6 +1923,15 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.store is None and (args.stored or args.shader_control or args.reason or args.full):
         parser.error("--stored, --shader-control, --reason and --full need --store")
+    if args.store is None and (args.window is not None or args.role is not None or args.apis is not None
+                               or args.layers != ["L"] or args.store_dir is not None or args.scratch is not None
+                               or args.milestone_reason is not None):
+        parser.error("acceptance window/role/layers/APIs/store options need --store; "
+                     "direct diagnostics use --start-input/--end-input and the separate native_stream_player")
+    if args.store is not None and (args.seconds != parser.get_default("seconds") or args.placement != "display"
+                                  or args.deliveries is not None or args.no_blocks):
+        parser.error("--store uses admitted material duration/placement and complete native blocks; "
+                     "do not combine it with diagnostic seconds/placement/deliveries/no-blocks options")
     if args.stored and (args.recording is not None or args.window is not None or args.role is not None
                         or bool(args.run) or args.variant != "a"):
         parser.error("--stored selects the full mode material; do not combine it with recording/window/role/run/variant selectors")
