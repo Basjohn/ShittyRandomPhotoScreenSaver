@@ -157,14 +157,19 @@ not a different renderer.
   A real-voxel CPU control proves the earlier pulse-only Sphere fit clipped, while the corrected perspective/corner
   bound contains the undisplaced core. Direct wallpaper replacement does not establish actual Crossfade or full-shell
   acceptance; those remain under the existing validation hold.
+  The focused two-mode display-hop regression also passes: D1 fullscreen -> D0 fullscreen -> D1 fullscreen ->
+  collapse restores D1's ordinary rect/extent and preserves both displays' active mode-specific layout records,
+  saved slot and orbit pose. It exercises the retained-home fix from `47e28de83` through two unshown production
+  units with test monitor identities (`tests/test_visualizer_display_move_retarget.py`,
+  `test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry`); no actual monitor/focus claim is made.
 - **2D modes:** the line halo scales with the visible area's square root against 420x280 (`Docs/Contracts.md`), and
   Bubble sizes its radius unit from the canonical card times `world_scale` (R-170; a 4K card draws up to 72 live
   heroes / 110 with trails). Expansion must not add a second compressor (R-69). Measure Bubble's tick and GPU at
   4K before calling 2D "free".
-- **3D modes:** the shared framed camera (`core/settings/framed_camera.py`) resolves its frustum from the expanded
+- **Framed 3D modes:** the shared framed camera (`core/settings/framed_camera.py`) resolves its frustum from the expanded
   aspect; authored poses, preset starting views and saved camera values are unchanged; W/A/S/D, drag orbit, inertia
-  and wrap behave exactly as at the card (AC-11 decides the contract for modes without a framed spec before they opt
-  in). Control hints keep the upper-right corner; Reset Camera shares the bottom-right glyph row with the collapse
+  and wrap behave exactly as at the card. Freeform Sphere/Extruded Spectrum use their existing turn/tilt owner and
+  the fit contract above. Control hints keep the upper-right corner; Reset Camera shares the bottom-right glyph row with the collapse
   glyph (§B1, "One bottom-right glyph row" under Milestone 2).
 - **Input:** double-click cycles the mode, middle-click cycles the preset, the collapse glyph consumes its own presses
   (including the second press of a double-click, as the queued Reset Camera fix requires), for 2D and 3D alike.

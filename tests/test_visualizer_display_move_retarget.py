@@ -71,10 +71,10 @@ class _Unit:
 
 
 class _Rig:
-    def __init__(self, qt_app, target_rect: QRect):
+    def __init__(self, qt_app, target_rect: QRect, *, mode: str = "spectrum"):
         widgets = _clock_widgets()
         widgets["clock"]["enabled"] = False
-        widgets["spotify_visualizer"] = {"enabled": True, "mode": "spectrum", "monitor": "1"}
+        widgets["spotify_visualizer"] = {"enabled": True, "mode": mode, "monitor": "1"}
         self.qt_app = qt_app
         real0, self.factory = _clock_unit(qt_app, widgets, generation=1202, screen_index=0)
         real1, _ = _clock_unit(qt_app, widgets, generation=1202, screen_index=1, factory=self.factory)
@@ -84,7 +84,7 @@ class _Rig:
                            for index, (real, rect) in enumerate(zip(self.reals, rects)))
         self.clock = [0.0]
         self.owner = QuickDisplayVisualizerOwner(
-            self.units[0].runtime, initial_mode="spectrum", bar_count=24,
+            self.units[0].runtime, initial_mode=mode, bar_count=24,
             engine_factory=lambda _count: _LiveCommitEngine(), card_shadow_kwargs=SHADOW,
             transition_clock=lambda: self.clock[0])
         self.units[0].attach_visualizer_owner(self.owner)
@@ -728,5 +728,86 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
             scene = unit.runtime.scene_controller
             assert not scene.visualizer_expanded_overlays_drawn
             assert not scene.ordinary_widgets_covered
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize("mode", ["sphere", "extruded_spectrum"])
+def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, quiet_ticks, mode):
+    """D1 -> fullscreen D0 -> D1 -> collapse keeps both displays' ordinary records."""
+    from copy import deepcopy
+    from core.expanded_visualizer_takeover import Phase
+    from core.settings.layout_slots import save_layout_slot
+    from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
+    from rendering.custom_layout_contract import (
+        CustomLayoutEntry, NormalizedRect, get_screen_signature, load_custom_layout_map,
+        set_screen_layout_entry, write_custom_layout_map,
+    )
+    from rendering.quick.custom_layout_hydration import resolve_committed_visualizer_rect, resolve_visualizer_custom_entry
+
+    rig = _Rig(qt_app, QRect(1280, 60, 900, 580), mode=mode)
+    try:
+        assert rig.publish(2.0)
+        d0, d1 = rig.units
+        assert rig.layout.move_visualizer_to_display(d1)
+        assert rig.publish()
+        ordinary = rig.owner.ordinary_presentation
+        rect = ordinary.outer_rect
+        extent = ordinary.viewport_extent
+        widgets = rig.settings.get_widgets_map()
+        custom = load_custom_layout_map(widgets)
+        profile = get_visualizer_layout_profile(mode)
+        for unit, box, world in ((d0, NormalizedRect(.12, .18, .28, .25), (317., 193.)),
+                                 (d1, NormalizedRect(rect[0] / 900, rect[1] / 580,
+                                                     rect[2] / 900, rect[3] / 580), extent)):
+            set_screen_layout_entry(custom, get_screen_signature(unit.runtime.window.screen()),
+                                    "spotify_visualizer", CustomLayoutEntry(
+                                        "spotify_visualizer", profile, box,
+                                        {"viewport_extent": list(world)}, "uniform"))
+        write_custom_layout_map(widgets, custom)
+        assert save_layout_slot(widgets, "1")
+        rig.settings.set_widgets_map(widgets)
+        entries = [resolve_visualizer_custom_entry(widgets, unit.runtime.window.screen(), mode)
+                   for unit in (d0, d1)]
+        assert all(entry is not None and entry.geometry_variant == profile for entry in entries)
+        assert entries[0].size_payload["viewport_extent"] != entries[1].size_payload["viewport_extent"]
+        resolved = [resolve_committed_visualizer_rect(entry, unit.runtime.window.screen().geometry().size()).getRect()
+                    for entry, unit in zip(entries, (d0, d1))]
+        assert resolved[0] != resolved[1]
+        assert resolved[1] == tuple(round(value) for value in rect)
+        before_settings = deepcopy(rig.settings.get_widgets_map())
+        before_identity = rig.identity()
+        params = rig.owner.controller.presentation_state
+        orbit_keys = (f"_{mode}_turn", f"_{mode}_tilt")
+        for key, value in zip(orbit_keys, (0.37, 0.21)):
+            setattr(params, key, value)
+        orbit = tuple(getattr(params, key) for key in orbit_keys)
+        coordinator = _coordinator(rig, [], [])
+
+        def finish(expected):
+            for _ in range(600):
+                rig.publish()
+                if coordinator.phase is expected:
+                    return
+            pytest.fail(f"takeover did not settle: {coordinator.phase}")
+
+        assert coordinator.glyph_pressed(d1, True)
+        finish(Phase.EXPANDED)
+        for source, target in ((d1, d0), (d0, d1)):
+            assert coordinator.expand_on_display(source, target)
+            finish(Phase.EXPANDED)
+            assert rig.current["unit"] is target
+            assert rig.owner.ordinary_presentation.outer_rect == rect
+            assert rig.owner.ordinary_presentation.viewport_extent == extent
+            assert rig.settings.get_widgets_map()["custom_layout"] == before_settings["custom_layout"]
+        assert coordinator.glyph_pressed(d1, False)
+        finish(Phase.ORDINARY)
+        assert rig.current["unit"] is d1
+        assert d1.runtime.scene_controller.visualizer_item.presentation.outer_rect == rect
+        assert rig.owner.ordinary_presentation.viewport_extent == extent
+        assert rig.settings.get_widgets_map() == before_settings | {"spotify_visualizer": {
+            **before_settings["spotify_visualizer"], "expanded_display_requested": False}}
+        assert tuple(getattr(params, key) for key in orbit_keys) == orbit
+        assert rig.identity() == before_identity and not rig.reloads
     finally:
         rig.close()

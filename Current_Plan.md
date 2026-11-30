@@ -186,6 +186,8 @@ runs. After 8.11, order by reward:
     the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof
     paths where reliable. CPU smoke at most 3 min; serialize GPU work. Over 10 min needs --full; over 15 min per
     mode or 30 min multi-mode needs an explicit milestone decision. No permanent replacement set is captured.
+    Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
+    introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
   - [ ] **F/G:** scoped response diagnostics on failure, focused negative controls, and current help/reference routing.
     Select pending regime windows once from actual consumed response lanes; enumerate uncovered render branches.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
