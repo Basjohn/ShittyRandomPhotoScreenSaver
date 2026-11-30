@@ -20,6 +20,19 @@ There are two layers:
 
 Both need byte identity, against **native Vulkan before** the change.
 
+**L runs on every take and clip. P is a single 60 s take per mode, drawn offscreen at 4K** (operator, 30 Nov): the
+expanded card at the product's real size, 3840 x 2112 device pixels (`native_stream_cost.SCALES["4k"]`). It uses the
+same delivery stream as L, so it is the frames the product would draw, not a small harness card.
+- Tier 1 draws P on `human_heavy1`: the most bubbles, wakes and ghosts, so the most drawing to go wrong.
+- Tier 2 draws P on its 60 s take, nightsolong by default.
+
+L holds the reactivity on every regime. P proves the drawing at full size, on the take that exercises it most.
+
+**A baseline is captured only after the mode's reactions are accepted.** The hashes prove "unchanged", never "good".
+Before a mode's first capture or a re-capture, the operator accepts its reactions on the response view (section 8) and
+a live look. Bubble is not accepted yet (30 Nov: "breathing is poor, sustained response is poor"), so its Tier 1
+capture waits for that.
+
 Full songs and judging by eye belong to the tooling: the response tools, live checks and offscreen renders. They are
 never part of a baseline run. A baseline only answers "did anything change, and where first".
 
@@ -77,8 +90,8 @@ So:
   starts at the clip. This is the existing rule (proof guide section 3, "Adaptive state is never restarted inside a
   take"), and it is what the operator's "an additional 5 s from the middle of the song with dynamics on" means. The
   logic up to the clip is cheap next to drawing.
-- **The drawing starts at the clip, after the mode's GPU warm-up** (its history to warm, proof guide section 5's
-  table), and P hashes only the clip's frames.
+- **Clips are L only, and nothing is drawn for them.** P is the single 4K take (section 1), drawn whole from its
+  cold start, so the mode's GPU history (proof guide section 5's table) warms as it does in the product.
 - **Late-song drift is covered by the 60 s takes**, which run whole from a cold start. The halves are reported apart.
 - **Dynamic Floor is off in both frozen presets.** By the Parity+ rule nothing may rely on it, since it learns a level
   from the track. The pipeline's own adaptive parts listed above stay on, and so does Extruded Bubble's Adaptive
@@ -179,14 +192,30 @@ motion.
 3. **After a driver, Qt or shader-compiler upgrade:** every set. A moved hash is investigated first, and a
    re-baseline needs its reason.
 
-**Budgets and costs.** Measured 30 Nov at Bubble's rates: L takes 36-40 s per 60 s take, and Vulkan P plays a 60 s
-take in 100-115 s (readback bound, about 50 frames a second). Each clip also runs its logic up to its start. From
-those rates:
-- Bubble, Tier 1 full set: about 11 min (L about 4, P about 7).
-- One 60 s take, scoped: about 2.5 min.
-- A Tier 2 mode's full set: about 4-5 min.
+**Costs.**
+
+Measured on 30 Nov at Bubble's rates:
+- L takes 36-40 s per 60 s take. A clip also runs its logic from the take's start, about 20-25 s for a mid-song
+  clip.
+- Vulkan P at the small harness card plays a 60 s take in 100-115 s.
+
+Estimated, to be measured on the first 4K capture:
+- 4K P reads back about 32 MB a frame, so expect about 3-5 min per 60 s take. A first capture draws it twice
+  (run-to-run identity, section 6).
 
 The tools print the estimate first and refuse past 10 min without `--full`, as now.
+
+Each row is a full set: L on every take and clip, plus P on the one 4K take.
+
+| Set | Baseline (once) | Full proof (end of a pass) | Scoped proof (L only, one take) | Scoped proof with P (GPU changed) |
+|---|---|---|---|---|
+| Bubble, Tier 1 | about 11-15 min (L about 4, P twice about 6-10, response view about 2.5) | about 7-9 min | about 40 s | about 4-6 min |
+| Extruded Bubble, Tier 1, as the tool is now | about 55 min | about 45 min | 6.5-8.5 min | about 11-14 min |
+| Extruded Bubble, Tier 1, L overhead cut to real time | about 15 min | about 8-10 min | about 1 min | about 5-7 min |
+| One Tier 2 mode (Bubble's rates) | about 8-12 min | about 5-7 min | about 40 s | about 4-6 min |
+| All seven Tier 2 modes | about 1-1.4 h, once | only the modes a change touches | | |
+
+The response view runs only when a compare fails, at about 1 min per take.
 
 **Extruded Bubble's L is the exception.** It was measured at 6.5-8.5 min per 60 s take, under load, so Tier 1 would
 take about 35 min. The product ticks Extruded Bubble's logic at 90 Hz in real time, so a 60 s take's logic should
@@ -213,7 +242,7 @@ The README and the headers are written by the capture, so the instructions never
   - `--settings-file` to apply a frozen copy;
   - clips as a start input and length: logic from the take's first input, digests compared from the clip's start;
   - the clip positions chosen once from the music envelope and stored.
-- [ ] `native_stream_player`: draws from the clip's warm-up and hashes only the clip.
+- [ ] `native_stream_player`: `--scale 4k`, as `native_stream_cost` has it, for the single 4K P take.
 - [ ] The response view: stored with each capture and run on a fail. A response adapter for each Tier 2 mode that
   lacks one.
 - [ ] Extruded Bubble's L overhead (section 9).
