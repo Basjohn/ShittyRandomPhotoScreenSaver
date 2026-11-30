@@ -2,19 +2,17 @@
 
 The record (``shockwave_grid_native_schema``) carries what follows the frame and the settings
 (``shockwave_grid_values.settings``) what the Settings and the card decide; between them they fill every member of
-the three programs' blocks exactly once (the per-draw flips are the native passes' variants), and together they are
-the Python renderer's own blocks: the producer to match is ``QuickShockwaveGridRenderer.render``, whose packed blocks
-are captured at each draw and compared byte for byte.
+the three programs' blocks exactly once (the per-draw flips are the native passes' variants). The byte-for-byte match
+against the Python renderer's own blocks went with that renderer; what reaches the core is judged by the stored
+digests (``native_record_identity.py --store compare``).
 
 Negative controls: a member neither side fills is seen; a state member taken as a setting is seen (the settings,
-read from a quiet frame, then differ from the live frame's); a record that drops a frame term differs from the
-renderer's packed block; a record outside its checks is refused.
+read from a quiet frame, then differ from the live frame's); a record outside its checks is refused.
 """
 from __future__ import annotations
 
 from dataclasses import replace
 
-import numpy as np
 import pytest
 
 from core.visualizer_engine import shockwave_grid_native_schema as schema
@@ -130,121 +128,9 @@ def test_control_a_non_finite_term_is_refused(monkeypatch):
 
 # ------------------------------------------------------------------------------- against the Python renderer
 
-def _python_form(program: str, filled: dict) -> dict:
-    """``filled`` (the record's and the settings' numbers by member) in the renderer's value form: arrays as their
-    std140 bytes (``_set_array``)."""
-    out = {}
-    for member, kind in values.block_members(program).items():
-        value = filled[member]
-        base, count = values.member_type(kind)
-        if "[" in kind:
-            width = values._NUMBERS[base]
-            array = np.zeros((count, 4), np.float32)
-            array[:, :width] = np.asarray(value, np.float32).reshape(count, width)
-            value = array.tobytes()
-        out[member] = value
-    return out
-
-
-def _native_members(snapshot) -> dict[str, dict]:
-    """Each program's members by unprefixed name, from the decoded record and the settings."""
-    decoded = schema.decode(schema.encode_drawn(snapshot))
-    settings = _every_setting(snapshot)
-    out = {}
-    for program in values.PROGRAMS:
-        filled = {}
-        for member, kind in values.block_members(program).items():
-            name = values.member_name(program, member)
-            value = decoded[name] if name in decoded else settings[name]
-            filled[member] = value
-        out[program] = filled
-    return out
-
-
-@pytest.fixture
-def target(qt_app):
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tests.test_qtquick_extruded_spectrum import _Target
-
-    capture, host = _Target(), QuickVisualizerRenderHost()
-    try:
-        yield capture, host
-    finally:
-        assert capture.capture.context.makeCurrent(capture.capture.surface)
-        host.release_resources()
-        capture.close()
-
-
-def _python_blocks(capture, host, snapshot, monkeypatch) -> dict[str, tuple[dict, int]]:
-    """The renderer's values at each program's last draw of a settled frame, and the marks' and the shaft source's
-    draws (whether ``uPointPx`` and ``uShaftSpread`` were set this frame)."""
-    from rendering.quick.visualizer.implementations import shockwave_grid as ng
-
-    for _ in range(6):
-        capture.render(host, snapshot)
-    drawn: dict[str, tuple[dict, int]] = {}
-    draw = ng.QuickShockwaveGridRenderer._draw
-
-    def recording(self, key, program_values, mode, first, count):
-        drawn[key] = (dict(program_values), int(program_values.get("uSkyPass", 0)))
-        return draw(self, key, program_values, mode, first, count)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(ng.QuickShockwaveGridRenderer, "_draw", recording)
-        capture.render(host, snapshot)
-    return drawn
-
 
 #: Members whose renderer value is set only by a draw the frame may skip, or is in another clip space: the marks'
 #: diameter (set with the marks), the shaft source's spread (set with that pass), the skyline's outline lift (two
 #: pixels of the renderer's window; the native scene's clip space is the card's).
-_DRAW_SCOPED = {"basin": ("uPointPx",), "sky": ("uShaftSpread",), "skyline": ("uOutlineLiftNdc",)}
 
 
-def _check_blocks(python: dict, native: dict) -> None:
-    from rendering.gl_programs.portable import pack_block
-
-    differing = {}
-    for program, (python_values, _sky_pass) in python.items():
-        ours = _python_form(program, native[program])
-        for member in (*values.VARIANT_MEMBERS, *_DRAW_SCOPED.get(program, ())):
-            if member in python_values:
-                ours[member] = python_values[member]
-            else:
-                ours.pop(member, None)             # never set this frame: both pack its initial value
-        layout = values.block_layout(program)
-        theirs = {**{m: v for m, v in python_values.items() if m in dict(layout.fields)}}
-        for member in dict(layout.fields):
-            if member not in ours and member in theirs:
-                ours[member] = theirs[member]      # the core's own (uMatrix): the core fills it per pass
-        if pack_block(layout, ours) != pack_block(layout, theirs):
-            differing[program] = [m for m in values.block_members(program)
-                                  if pack_block(layout, {**theirs, m: ours[m]}) != pack_block(layout, theirs)]
-    assert not differing, f"the native values differ from the renderer's blocks: {differing}"
-
-
-_SCENES = {
-    "default": {},
-    "sky, sun and rays": {"shockwave_grid_sky_enabled": True, "shockwave_grid_sun_enabled": True,
-                          "shockwave_grid_sun_rays_enabled": True, "shockwave_grid_starscape_beat": True,
-                          "shockwave_grid_glow": 0.8},
-}
-
-
-@pytest.mark.parametrize("scene", sorted(_SCENES))
-def test_the_record_and_the_settings_are_the_python_renderers_blocks(target, monkeypatch, scene):
-    capture, host = target
-    snapshot = _snapshot(**_SCENES[scene])
-    python = _python_blocks(capture, host, snapshot, monkeypatch)
-    assert set(python) >= {"basin", "skyline"}
-    _check_blocks(python, _native_members(snapshot))
-
-
-def test_control_a_record_that_drops_a_frame_term_differs_from_the_renderer(target, monkeypatch):
-    capture, host = target
-    snapshot = _snapshot()
-    python = _python_blocks(capture, host, snapshot, monkeypatch)
-    native = _native_members(snapshot)
-    native["basin"]["uScroll"] = 0.0
-    with pytest.raises(AssertionError, match="uScroll"):
-        _check_blocks(python, native)

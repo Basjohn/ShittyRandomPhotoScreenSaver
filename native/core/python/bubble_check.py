@@ -292,8 +292,6 @@ def capture_runs(sample_every: int) -> tuple[list[dict], list]:
                  "logical_content_rect": list(frame.logical_content_rect)}
         if current["index"] % sample_every == 0:
             entry["settings_at"], entry["sizes_at"] = {}, {}
-            if current["key"] not in _COST_SNAPSHOTS and current["index"] >= COST_FROM_FRAME:
-                _COST_SNAPSHOTS[current["key"]] = (len(records), snapshot, tuple(frame.logical_size))
             for ratio in (*base.DPRS, *cost_scales(card).values()):
                 moved = dataclasses.replace(snapshot, presentation=dataclasses.replace(presentation, dpr=ratio))
                 at = BUBBLE_SETTINGS(moved, card)
@@ -457,9 +455,6 @@ COST_MAX_FRAMES = 1200
 #: after this index, when the ambience is populated.
 COST_FROM_FRAME = 160
 COST_RUNS = {"ambience_on": MODE_ID, "ambience_off": f"{MODE_ID}:b"}
-#: The OpenGL child's snapshots of those frames (run key -> (record index, snapshot, logical size)): the Python
-#: renderer's cost at the same frame.
-_COST_SNAPSHOTS: dict = {}
 #: The empty passes' cost above which the core should skip a pass with no instance (the N5.1 box's rule).
 EMPTY_PASS_BOUND_MS = 0.02
 
@@ -558,75 +553,12 @@ def _native_cost(core, engine, app, host, entry: dict, variant: str | None, dpr:
         base.host_check._flush_deletes(app)
 
 
-def python_cost(snapshot, logical_size, dpr: float) -> dict:
-    """The Python renderer's GPU time for the same frame at ``dpr`` (OpenGL, its own render host into a target of the
-    item's pixels), GL_TIME_ELAPSED around the whole render, one query a frame."""
-    import ctypes
-    import dataclasses
-
-    from OpenGL import GL as gl
-    from PySide6.QtGui import QOffscreenSurface, QOpenGLContext, QSurfaceFormat
-
-    import spectrum_check
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-
-    snapshot = dataclasses.replace(snapshot, presentation=dataclasses.replace(snapshot.presentation, dpr=dpr))
-    fmt = QSurfaceFormat()
-    fmt.setRenderableType(QSurfaceFormat.OpenGL)
-    fmt.setProfile(QSurfaceFormat.CoreProfile)
-    fmt.setVersion(4, 6)
-    context = QOpenGLContext()
-    context.setFormat(fmt)
-    if not context.create():
-        raise RuntimeError("no OpenGL 4.6 context for the Python cost")
-    surface = QOffscreenSurface()
-    surface.setFormat(fmt)
-    surface.create()
-    if not context.makeCurrent(surface):
-        raise RuntimeError("the Python cost's context is not current")
-    host = QuickVisualizerRenderHost()
-    times: list[int] = []
-    width, height = (int(round(v * dpr)) for v in logical_size)
-    color = gl.glGenTextures(1)
-    fbo = gl.glGenFramebuffers(1)
-    query = (ctypes.c_uint * 1)()
-    try:
-        gl.glBindTexture(gl.GL_TEXTURE_2D, color)
-        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA8, width, height, 0, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, None)
-        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, fbo)
-        gl.glFramebufferTexture2D(gl.GL_FRAMEBUFFER, gl.GL_COLOR_ATTACHMENT0, gl.GL_TEXTURE_2D, color, 0)
-        gl.glGenQueries(1, query)
-        matrix = spectrum_check._reference_matrix(*logical_size)
-        for index in range(COST_SAMPLES + 4):
-            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, fbo)
-            gl.glViewport(0, 0, width, height)
-            gl.glClearColor(0.0, 0.0, 0.0, 0.0)
-            gl.glClear(gl.GL_COLOR_BUFFER_BIT)
-            gl.glBeginQuery(gl.GL_TIME_ELAPSED, int(query[0]))
-            host.render(snapshot=snapshot, viewport=(0, 0, width, height),
-                        logical_size=(float(logical_size[0]), float(logical_size[1])), matrix_values=matrix)
-            gl.glEndQuery(gl.GL_TIME_ELAPSED)
-            value = (ctypes.c_uint64 * 1)()
-            gl.glGetQueryObjectui64v(int(query[0]), gl.GL_QUERY_RESULT, value)
-            if index >= 4:                       # the programs' and targets' first frames left out
-                times.append(int(value[0]))
-    finally:
-        gl.glDeleteQueries(1, query)
-        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, 0)
-        gl.glDeleteFramebuffers(1, [fbo])
-        gl.glDeleteTextures([color])
-        host.release_resources()
-        context.doneCurrent()
-        surface.destroy()
-    return dict(_summary(times), pixels=[width, height])
-
-
 def round_cost(core, engine, app, api: str, records: list, out: Path) -> dict:
     """GPU time per pass at 4K on this API (median and p90 of at least COST_SAMPLES frames), each pass's by difference:
     with the ambience on, the route's program against it without the points pass and without the mask pass (what is
     left is the ``bubble`` pass with the target's clear); with the ambience off, the route's program against it with its
-    two empty passes drawn twice (their cost, the N5.1 box's 0.02 ms rule). On OpenGL, the Python renderer's cost for
-    the same frames. ``nvidia-smi`` before and after."""
+    two empty passes drawn twice (their cost, the N5.1 box's 0.02 ms rule). ``nvidia-smi`` before and after. (The
+    Python renderer's cost of the same frames went with it: the one renderer.)"""
     import math
 
     entries = _cost_entries(records)
@@ -678,13 +610,6 @@ def round_cost(core, engine, app, api: str, records: list, out: Path) -> dict:
         result = {"dpr": round(dpr, 6), "item_pixels": [int(round(width * dpr)), int(round(height * dpr))],
                   "ambience_on": on, "ambience_off": off, "per_pass": per_pass,
                   "empty_passes_above_bound": None if empty is None else empty > EMPTY_PASS_BOUND_MS}
-        if api == "opengl":
-            result["python"] = {}
-            for name, key in COST_RUNS.items():
-                if key in _COST_SNAPSHOTS:
-                    runs = [python_cost(*_COST_SNAPSHOTS[key][1:], dpr) for _round in range(COST_ROUNDS)]
-                    kept = min(runs, key=lambda r: float("inf") if r["median_ms"] is None else r["median_ms"])
-                    result["python"][name] = dict(kept, round_medians=[r["median_ms"] for r in runs])
         facts[scale] = result
     facts["gpu_after"] = _gpu_state()
     checks = {"timed": all(r["samples"] >= COST_SAMPLES for r in timed),

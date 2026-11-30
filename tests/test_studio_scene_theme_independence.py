@@ -1,15 +1,15 @@
 """The Studio's scene never follows the Settings theme; only its chrome does (every registered Studio).
 
-Each registered Studio is opened twice through the hidden ``OffscreenStudioSurface``, under the darkest and the
+Each registered Studio is opened twice through the hidden ``HiddenStudioSurface``, under the darkest and the
 lightest shipped Settings theme (active theme and Studio tokens both), at the same fixture and time. With the chrome
 drawn over the scene hidden (toolbars, handles, the frame's border), the viewport slot's pixels must be the same, up to
 the documented multisample noise (``tests/_msaa_render_noise.py``).
 
 The leak this guards (6 Nov): production modes draw over their card (transparent backgrounds, translucent bubble
-rims), so the themed viewport surface under the render node composited into the scene (Bubble 7-9 levels on its rims;
-Spectrum, Sphere, DevCurve, Oscilloscope, Extruded Spectrum: their whole background). The viewport now clears the
-scene's region to one fixed backing (``ui.studio.viewport.SCENE_BACKING``), the one snapshots use. The negative
-control renders without that clear and finds the theme in the scene.
+rims), so the themed viewport surface under the scene composited into it (Bubble 7-9 levels on its rims;
+Spectrum, Sphere, DevCurve, Oscilloscope, Extruded Spectrum: their whole background). The viewport now lays one fixed
+backing under the scene's region (``ui.studio.native_viewport.SCENE_BACKING``), the one snapshots use. The negative
+control renders with that backing transparent and finds the theme in the scene.
 
 Nothing shows a window.
 """
@@ -23,6 +23,8 @@ from PySide6.QtCore import QPointF
 
 from tests._msaa_render_noise import MSAA_NOISE_LEVELS, MSAA_NOISE_SHARE, msaa_render_difference
 from ui.studio.registry import studio_modes
+
+pytestmark = pytest.mark.usefixtures("native_core")
 
 THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srtheme"))
 
@@ -106,7 +108,7 @@ def _scene_pixels(qt_app, mode, theme, *, settle: bool = True):
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.studio.theme import studio_theme
     disable_per_call_gl_error_checking()
     original = get_active_settings_theme()
@@ -116,7 +118,7 @@ def _scene_pixels(qt_app, mode, theme, *, settle: bool = True):
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(1600, 900), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(1600, 900), present_on_show=False))
         return surfaces[0]
     controller = StudioController(adapter, _Store(mode), _Presence(), factory,
                                   theme_provider=lambda: studio_theme(theme))
@@ -165,9 +167,8 @@ def test_the_scene_is_the_same_under_a_dark_and_a_light_theme(qt_app, dark_and_l
 
 def test_without_the_scene_backing_the_theme_leaks_into_the_scene_negative_control(qt_app, dark_and_light,
                                                                                  monkeypatch):
-    from ui.studio.viewport import StudioRenderNode
-    monkeypatch.setattr(StudioRenderNode, "clear_backing",
-                        lambda self, state, viewport, matrix: self.apply_clip(state))
+    from ui.studio import native_viewport
+    monkeypatch.setattr(native_viewport, "SCENE_BACKING", (0.0, 0.0, 0.0, 0.0))    # the slot's chrome shows through
     dark, light = dark_and_light
     for mode in ("bubble", "spectrum"):
         largest, share = msaa_render_difference(_scene_pixels(qt_app, mode, dark), _scene_pixels(qt_app, mode, light))

@@ -34,6 +34,8 @@ from core.settings.visualizer_presets import get_custom_preset_index, get_preset
 from ui.studio.registry import create_adapter, has_studio
 from ui.studio.schema import CHOICE, QUIET_PEAK, SCALAR, SWITCH, condition_hidden
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 MODES = tuple(d.mode_id for d in iter_visualizer_mode_descriptors() if has_studio(d.mode_id))
 
 
@@ -273,7 +275,7 @@ def studio_on(qt_app, settings_manager):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.settings_link import open_mode_studio
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     from ui.tabs.visualizers_tab import VisualizersTab
     disable_per_call_gl_error_checking()
     built = []
@@ -295,7 +297,7 @@ def studio_on(qt_app, settings_manager):
         surfaces = []
 
         def factory(controller):
-            surface = OffscreenStudioSurface(controller, size=(960, 600), present_on_show=False)
+            surface = HiddenStudioSurface(controller, size=(960, 600), present_on_show=False)
             surfaces.append(surface)
             return surface
         controller = open_mode_studio(tab, mode, adapter=light_adapter(mode), surface_factory=factory)
@@ -595,9 +597,9 @@ def test_a_brush_stroke_saves_once_through_settings_and_reloads(studio_on, setti
     once per frame start, nothing saved), then saved once on release by Settings' own owners; a fresh Settings tab
     and a new Studio both load exactly the painted record, and Undo restores the exact heightfield."""
     from ui.tabs.media.spec_mode_builder import collect_spec_mode_settings
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     tab, controller = studio_on("shockwave_grid")
-    surface = next(s for s in (controller.surface,) if isinstance(s, OffscreenStudioSurface))
+    surface = next(s for s in (controller.surface,) if isinstance(s, HiddenStudioSurface))
     surface.pump(2)
     session, bridge = controller.session, controller.bridge
     key = "shockwave_grid_terrain"

@@ -48,7 +48,7 @@ meets it before the operator does.
 * **Report** (``summary.json`` and a table, steady window only: startup and teardown are reported apart): logical
   tick time and its share of its thread's time, revisions/s, the age chain (publish -> sync -> render -> swap, the
   consumed revision's age at sync and how many newer ones were waiting), render-mode time, swap pacing, the first 2 s
-  after startup, the HUD age, and for Extruded Bubble the render stages (``tools/eb_live_phases.py``). Lines starting
+  after startup, the HUD age, and the native route's take of each published frame (``tools/eb_live_phases.py``). Lines starting
   ``FLAG`` name a known trap; see ``Docs/Guides/Visualizer_Change_Checklist.md`` "Live-shape performance".
   On the engine worker the same age chain is read from the worker's own publish stamps (each frame
   slot's ``publish_ns``, on the clock every process shares; the main side records a frame's publish when it takes
@@ -1362,18 +1362,17 @@ def _report(args, out: Path, clip: Path | None, overrides: dict, conditions: dic
     if roundtrips is not None:
         summary["settings_roundtrip"] = {k: v for k, v in roundtrips.items() if k != "gc_policy_lines"}
     phases_path = out / "phases.json"
-    # Waveform's receipts (renderer stages, admitted configuration, PCM) are the Python renderer's; on Vulkan the core
-    # draws it (N5.4, 22 Nov) and the run is judged on the frame figures like every native mode.
-    python_waveform = (measure_visualizer and "visualizer_timing_failure" not in summary
-                       and args.mode == 'waveform_ribbon'
-                       and run_backend_request(args.app_arg, out) != 'vulkan')
-    if python_waveform and not phases_path.exists():
+    # Waveform's receipts (the frames main published to the native route, the admitted configuration, the PCM), on
+    # either API: the core draws every mode on both.
+    waveform_receipts = (measure_visualizer and "visualizer_timing_failure" not in summary
+                         and args.mode == 'waveform_ribbon')
+    if waveform_receipts and not phases_path.exists():
         raise RuntimeError('Waveform run has no phase/admission receipt')
     if phases_path.exists():
         phases = json.loads(phases_path.read_text(encoding="utf-8"))
         actual=phases.get('waveform_configuration')
-        if python_waveform:
-            if not phases.get('waveform_render'):raise RuntimeError('Waveform run has no steady renderer measurements')
+        if waveform_receipts:
+            if not phases.get('route_take'):raise RuntimeError('Waveform run has no steady route measurements')
             if not actual:raise RuntimeError('Waveform run did not admit a configured logical scene')
             mismatch={key:(value,actual.get(key)) for key,value in overrides.items()
                       if key not in actual or actual[key]!=value}

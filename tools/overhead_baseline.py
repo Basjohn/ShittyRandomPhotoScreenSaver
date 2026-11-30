@@ -1,13 +1,13 @@
-"""Quick overhead baseline: every showcase transition and Visualizer mode, offscreen, before/after.
+"""Quick overhead baseline: every showcase transition, offscreen, before/after.
 
 Record one before and one after any major architecture addition (a shared primitive, a new
 pass, a host change) and compare: an addition should leave everything that does not use it
 unchanged. Transitions are drawn by the native core as the product draws them (``tools/native_transition_capture.py``, no
 window): their release-showcase cases (canonical settings at High detail, fixture photographs), one wall-time figure
-per frame relative to the native Crossfade control. Visualizer modes render through the production render host on one
-offscreen GL 4.6 context (no window, no runtime) as their Guided Setup preview
-snapshots (``tools/visualizer_cost_probe.visualizer_case``); how to run it, read it and what to expect:
-``Docs/Reference/Benchmarks.md``. Per frame it records CPU submit (render
+per frame relative to the native Crossfade control. How to run it, read it and what to expect:
+``Docs/Reference/Benchmarks.md``. (The Visualizer modes' rows measured the Python render host, deleted with the one
+renderer; the core's own costs are the reference checks' ``--cost`` rounds, and a comparison against an older baseline
+lists their rows as removed.) Per frame it records CPU submit (render
 thread Python + GL calls) as wall time and as the thread's own CPU time, and GPU time
 (``GL_TIME_ELAPSED``), flushing per frame as presentation does.
 
@@ -40,9 +40,6 @@ not drift between runs, so **any** rise is real added per-frame work (an extra p
 upload or Python step) and is flagged. GPU medians are flagged above ``max(20%, 0.05 ms)``. CPU
 submit (thread CPU time when both runs have it) is flagged only above ``max(50%, 0.15 ms)`` and is a
 hint, not proof. Takes about two minutes on a quiet machine, longer on a busy one.
-Visualizer modes go through the same round-robin, control-relative passes (one production
-Visualizer host on the shared context, each mode's Guided Setup preview snapshot) and record GL
-calls through the probe's counter (its renderer modules) and Python calls like transitions.
 (N5.2h: the ``surfaces`` and ``node_path`` cases measured the Python blit backdrop and background node, deleted at
 the switch; the core's own costs are the reference checks' ``--cost`` rounds. A comparison against an older baseline
 lists their rows as removed.)
@@ -60,9 +57,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-# Importing the Visualizer probe first matches production GL error checking (it switches per-call
-# checking off before OpenGL.GL is first imported, as main.py does, and refuses otherwise).
-import tools.visualizer_cost_probe  # noqa: E402,F401
+# Production GL error checking: per-call checking off before OpenGL.GL is first imported, as main.py does.
+from rendering.gl_error_policy import disable_per_call_gl_error_checking  # noqa: E402
+
+if not disable_per_call_gl_error_checking():
+    raise RuntimeError("OpenGL.GL was imported before the production GL error policy")
 from tools.bench_stability import (  # noqa: E402
     PairedBench, crossfade_control, environment_differs,
 )
@@ -127,33 +126,6 @@ def measure_transitions(bench: PairedBench, frames: int, passes: int, max_rounds
         results[key] = {"native_rel": best[0], "native_ms": best[1], "native_p90_ms": best[2], "control_ms": best[3],
                         "native_noise": (max(rels) - min(rels)) / best[0] if best[0] > 0 else 0.0, "passes": len(rows)}
     return results
-
-
-def measure_visualizers(bench: PairedBench, frames: int, passes: int, max_rounds: int) -> dict[str, dict[str, float]]:
-    """Every Visualizer mode as its Guided Setup preview snapshot (curated defaults, fixture music),
-    drawn by one production Visualizer host on the shared context beside the same control."""
-    from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tools.onboarding_preview_foundry import _build_spectrum_preview_snapshot
-    from tools.visualizer_cost_probe import visualizer_case
-
-    gl, capture = bench.gl, bench.capture
-    host = QuickVisualizerRenderHost()
-    cases, failed = {}, {}
-    for descriptor in iter_visualizer_mode_descriptors():
-        mode = descriptor.mode_id
-        try:
-            snapshot = _build_spectrum_preview_snapshot(width=capture.width, height=capture.height, mode=mode)
-        except Exception as exc:          # a broken preview fixture must not hide every other mode
-            failed[mode] = {"error": f"{type(exc).__name__}: {exc}"}
-            print(f"  visualizer {mode:34s} FAILED: {failed[mode]['error']}", flush=True)
-            continue
-        cases[mode] = visualizer_case(gl, capture, host, snapshot)
-    try:
-        results = bench.measure("visualizer", cases, frames, passes, max_rounds)
-    finally:
-        host.release_resources()
-    return {**results, **failed}
 
 
 def _commit() -> str:
@@ -241,7 +213,7 @@ def main() -> int:
     parser.add_argument("--passes", type=int, default=3, help="admitted passes each transition needs")
     parser.add_argument("--max-rounds", type=int, default=12,
                         help="round-robin rounds before giving up on a quiet pass (busy machine)")
-    parser.add_argument("--only", choices=("transitions", "visualizers"))
+    parser.add_argument("--only", choices=("transitions",), help="the one section (kept for callers)")
     parser.add_argument("--match", help="measure only cases whose key contains this text (e.g. liquid_lens); "
                                         "the file is named after it and comparisons cover only those cases")
     parser.add_argument("--compare", type=Path, help="older baseline to compare the new one against")
@@ -266,12 +238,8 @@ def main() -> int:
     capture = OffscreenRenderTarget(*size)
     try:
         bench = PairedBench(gl, capture, crossfade_control(capture), args.match)
-        if args.only in (None, "transitions"):
-            print("Transitions")
-            data["transitions"] = measure_transitions(bench, args.frames, args.passes, args.max_rounds)
-        if args.only in (None, "visualizers"):
-            print("Visualizers")
-            data["visualizers"] = measure_visualizers(bench, args.frames, args.passes, args.max_rounds)
+        print("Transitions")
+        data["transitions"] = measure_transitions(bench, args.frames, args.passes, args.max_rounds)
         data["load"] = load = bench.load()
         data["renderer"] = gl.glGetString(gl.GL_RENDERER).decode()
     finally:

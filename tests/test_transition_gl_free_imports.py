@@ -30,7 +30,8 @@ def test_no_transition_import_or_resolve_loads_pyopengl():
 
 
 def test_the_check_reports_a_module_that_imports_pyopengl():
-    """The control: the Visualizer's package imports ``OpenGL.GL`` at its modules' top level (its render host)."""
-    result = _imports("rendering.quick.visualizer.render_host")
+    """The control: a Scene3D GL module imports ``OpenGL.GL`` at its top level (the Visualizer's render host, the
+    earlier control, went with the Python renderer)."""
+    result = _imports("rendering.quick.scene3d.shadows")
     assert result["opengl"] > 0
-    assert any(name.startswith("rendering.quick.visualizer") for name in result["first"]), result["first"]
+    assert any(name.startswith("rendering.quick.scene3d") for name in result["first"]), result["first"]

@@ -62,10 +62,6 @@ _FIXTURES = tuple(_terrain_fixtures())
 # by more than 8), where an unpainted grid's growth is invisible: an open defect (1B.10 review, 14 Nov 2026), its
 # cause not yet found. Ruled out: the painted tiles' alignment to the grid's first cell, their clipping at the grid's
 # edge, and the paint's ease-out past the edge. Strict: the day it is fixed this fails and the mark comes off.
-_PAINTED_GROWTH_DEFECT = pytest.mark.xfail(strict=True, reason="open defect: a painted grid's growth changes the "
-                                           "picture (see the note above _PAINTED_GROWTH_DEFECT)")
-_GROWTH_CASES = tuple(pytest.param(name, marks=_PAINTED_GROWTH_DEFECT) if name == "far_land_painted" else name
-                      for name in _FIXTURES)
 
 
 def _stored_heightfields(node) -> list[dict]:
@@ -398,50 +394,5 @@ def test_paint_on_grown_land_is_drawn_by_the_gpu_as_the_cpu_surface_has_it(qt_ap
 
 
 # ------------------------------------------------------------------------------------------- the picture
-def _picture(overrides: dict, size=(960, 540)) -> np.ndarray:
-    """One production frame (the real render host, off screen) of the canonical settings with ``overrides``."""
-    from PySide6.QtGui import QImage  # noqa: F401  (the capture's Qt image path)
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from core.settings.default_contract import require_canonical_default
-    from tools.neon_lake_capture import _draw
-    from tools.onboarding_preview_foundry import _build_spectrum_preview_snapshot
-    from tools.labs.render_target import OffscreenRenderTarget
-
-    settings = {**require_canonical_default("widgets.spotify_visualizer"), "mode": MODE, **overrides}
-    snapshot = _build_spectrum_preview_snapshot(width=size[0], height=size[1], mode=MODE, settings=settings)
-    target = OffscreenRenderTarget(*size)
-    host = QuickVisualizerRenderHost()
-    try:
-        rgba, _matrix = _draw(host, target, snapshot, size[0], size[1], size)
-        return rgba[..., :3].astype(np.int16)
-    finally:
-        host.release_resources()
-        target.close()
 
 
-@pytest.mark.qt
-@pytest.mark.parametrize("name", _GROWTH_CASES)
-def test_an_unpainted_growth_to_the_largest_grid_renders_the_same_picture(qt_app, name):
-    """Before / after frames of each stored terrain shape (a painted grown grid included), dollied back so the far land
-    fills the frame, with its grid grown to the cap and nothing more painted: the same picture (a handful of single
-    pixels move by the filtered read of a larger texture); the authored extension by the same cells is visibly another
-    picture."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
-    terrain = _terrain_fixtures()[name]
-    room = MAX_GRID_SIZE - int(terrain["size"])
-    cells = (room // 2, room - room // 2, room // 2, room - room // 2)
-    pose = {"shockwave_grid_scene_scale": 0.6, "shockwave_grid_turn": 0.2, "shockwave_grid_terrain": terrain}
-    before = _picture(pose)
-    again = _picture(pose)
-    grown = _picture({**pose, "shockwave_grid_terrain": grow_heightfield(terrain, *cells)})
-    extended = _picture({**pose, "shockwave_grid_terrain": extend_heightfield(terrain, *cells)})
-
-    def change(a, b):
-        difference = np.abs(a - b).max(axis=2)
-        return float(difference.mean()), float((difference > 8).mean())
-
-    floor, growth, control = change(before, again), change(before, grown), change(before, extended)
-    assert growth[0] <= floor[0] + 0.02, (floor, growth)                  # mean change, in 8-bit levels
-    assert growth[1] <= 2e-4, (floor, growth)                             # share of pixels moved by more than 8
-    assert control[0] > 20 * max(growth[0], 0.01) and control[1] > 0.01, (growth, control)

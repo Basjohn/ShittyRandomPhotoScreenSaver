@@ -1,5 +1,6 @@
 """Studio turns cross the real QML/viewport/frame seam; hidden GL checks physical texel orientation."""
 from copy import deepcopy
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import numpy as np
@@ -14,36 +15,44 @@ from tests.test_studio_preset_row_and_save_to_preset import (
     real_dialog, offscreen_launch, preset_copy, popups,
 )
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
+
+@dataclass(frozen=True)
+class _SentinelSnapshot:
+    """The render snapshot of the sentinel frame (no mode's): a dataclass, as the production snapshot is."""
+    logical: object
+    presentation: object
+
 
 @pytest.fixture
-def studio(qt_app):
+def studio(qt_app, monkeypatch):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
+    from ui.studio import native_viewport
     from ui.studio.controller import StudioBridge, StudioController
     from ui.studio.session import StudioEditSession
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
     built = []
 
-    def build(mode, *, real_renderer=False, size=(960, 600), prepare_calls=None):
+    def build(mode, *, real_renderer=False, size=(960, 600)):
         adapter = create_adapter(mode)
-        real_factory = adapter.create_renderer
-        draws = []
+        draws, offered = [], {}
+        if not real_renderer:
+            # Keep the production viewport and the presentation it resolves for the route; only the native draw is
+            # replaced for all-mode admission (the sentinel frame is no mode's). Each frame the viewport hands the
+            # route is recorded as the production frame contract; the real-pixel cases below draw natively.
+            real_presentation = native_viewport.studio_presentation
 
-        def factory():
-            renderer = real_factory()
-            # Keep the production Studio wrapper and its resolved canonical frame. Only GL implementation
-            # work is replaced for all-mode admission; separate real-pixel cases below exercise actual GL.
-            if not real_renderer:
-                def prepare(card, frame):
-                    if prepare_calls is None:
-                        return True
-                    prepare_calls.append(card.content_rotation_quarters)
-                    return not (card.content_rotation_quarters == 1 and prepare_calls.count(1) == 1)
-                renderer.prepare = prepare
-                renderer.render = lambda card, frame: draws.append(renderer._frame(card, frame))
-            return renderer
+            def presentation(mode_id, logical_size, *args, **kwargs):
+                offered["logical"] = tuple(float(v) for v in logical_size)
+                return real_presentation(mode_id, logical_size, *args, **kwargs)
 
-        adapter.create_renderer = factory
+            def snapshot(frame, presented, revision):
+                return _SentinelSnapshot(logical=frame, presentation=presented)
+            monkeypatch.setattr(native_viewport, "studio_presentation", presentation)
+            monkeypatch.setattr(native_viewport, "studio_snapshot", snapshot)
         store = Store(mode)
         store.saves = []
         store.save_current = lambda: store.saves.append(deepcopy(store.values))
@@ -52,8 +61,15 @@ def studio(qt_app):
         controller.session = StudioEditSession(adapter.schema(), store)
         controller.evaluator = adapter.create_evaluator()
         controller.bridge = StudioBridge(controller)
-        surface = OffscreenStudioSurface(controller, size=size, present_on_show=False)
+        surface = HiddenStudioSurface(controller, size=size, present_on_show=False)
         controller.surface, controller.viewport = surface, surface.viewport
+        if not real_renderer:
+            def sync(*, bridge, identity, presentation, authority):
+                logical = offered["logical"]
+                draws.append(QuickVisualizerRenderFrame(
+                    snapshot=bridge.pending, viewport=(0, 0, round(logical[0]), round(logical[1])),
+                    logical_size=logical, matrix_values=(0.0,) * 16, quad_vao=1))
+            surface.viewport.route.sync = sync
         controller.framings = adapter.framings((460., 280.), {})
         controller.select_framing("card")
         # No worker/source jobs or clock needed: use a sentinel frame for the wrapper-only gate.
@@ -141,35 +157,6 @@ def test_rotate_click_reaches_production_frame_without_changing_authoring(studio
     controller.copy_frame()
     assert controller.viewport._snapshot_jobs[-1][-1] == 1
 
-
-def test_turn_reenters_bounded_preparation_before_a_visible_turned_draw(studio):
-    calls = []
-    controller, surface, draws = studio("waveform_ribbon", prepare_calls=calls)
-    assert calls == [0]
-    click(surface, named(surface, "rotateContentButton"))
-    assert calls == [0, 1]
-    assert draws[-1].content_rotation_quarters == 0       # first turned prepare has not finished
-    surface.pump()
-    assert calls == [0, 1, 1] and draws[-1].content_rotation_quarters == 1
-    surface.pump()
-    assert calls == [0, 1, 1]                            # no repeated preparation at rest
-
-
-def test_snapshot_turn_reenters_preparation_on_its_existing_renderer(studio):
-    calls = []
-    controller, surface, _ = studio("waveform_ribbon", prepare_calls=calls)
-    images = []
-    surface.viewport.snapshotReady.connect(lambda key, *_: images.append(key))
-    frame = SimpleNamespace()
-    surface.viewport.request_snapshot("first", frame, (32, 20), (32., 20.), (448., 280.))
-    surface.pump()
-    assert images == ["first"] and calls == [0, 0]
-    surface.viewport.request_snapshot("turned", frame, (32, 20), (32., 20.), (448., 280.),
-                                     content_rotation_quarters=1)
-    surface.pump()
-    assert images == ["first"] and calls == [0, 0, 1]
-    surface.pump()
-    assert images == ["first", "turned"] and calls == [0, 0, 1, 1]
 
 
 def test_actual_projected_handle_labels_stay_upright_in_the_turned_layer(studio):

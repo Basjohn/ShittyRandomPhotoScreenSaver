@@ -136,6 +136,15 @@ def reserve_hidden_host(width: int, height: int) -> Any:
     return bootstrap.native_hidden_host(int(width), int(height))
 
 
+def capture_ratio(requested: float) -> float:
+    """The pixel ratio a capture of ``requested`` draws at: the resident's when the hidden host holds one (its ratio is
+    never changed under it, ``NativeFrameCapture.begin``), else the requested one."""
+    resident = _resident
+    if resident is not None and not resident.host.closed:
+        return float(resident.dpr)
+    return float(requested)
+
+
 def release_hidden_host(owner: Any) -> None:
     """``owner``'s resident scene is gone: captures may resize the host again."""
     global _resident
@@ -472,5 +481,5 @@ class NativeFrameCapture:
             host.frames(1)
 
 
-__all__ = ["CAPTURE_FRAMES", "CaptureIdentity", "DrawWatch", "NativeFrameCapture", "claim_hidden_host",
+__all__ = ["CAPTURE_FRAMES", "CaptureIdentity", "DrawWatch", "NativeFrameCapture", "capture_ratio", "claim_hidden_host",
            "hidden_window", "product_capture_extent", "release_hidden_host", "reserve_hidden_host"]

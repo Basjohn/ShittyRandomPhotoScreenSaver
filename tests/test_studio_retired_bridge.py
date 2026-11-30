@@ -11,6 +11,9 @@ from __future__ import annotations
 from PySide6.QtCore import QCoreApplication, QMetaMethod
 
 from tests.test_waveform_studio_second_mode import Presence, ToyAdapter, ToyStore
+import pytest
+
+pytestmark = pytest.mark.usefixtures("native_core")
 
 
 class OtherToy(ToyAdapter):
@@ -20,12 +23,12 @@ class OtherToy(ToyAdapter):
 
 def _switched_studio():
     from ui.studio.controller import StudioController
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     stores = {"toy_mode": ToyStore(), "toy_other": ToyStore()}
     surfaces: list = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(800, 500), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(800, 500), present_on_show=False))
         return surfaces[-1]
     adapters = {"toy_mode": ToyAdapter, "toy_other": OtherToy}
     controller = StudioController(ToyAdapter(), stores["toy_mode"], Presence(), factory,

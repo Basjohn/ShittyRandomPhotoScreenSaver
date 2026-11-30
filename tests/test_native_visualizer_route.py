@@ -639,20 +639,19 @@ def test_the_routes_teardown_branches_never_raise_and_a_missing_window_logs_at_d
     assert native and all(record.levelno == logging.DEBUG for record in native)
 
 
-def test_the_parity_tools_route_takes_the_routes_own_card_call(route_world):
-    # rule (a)'s route (owner_render_parity) overrides card(); the route calls it with the window's metrics. When the
-    # two disagreed, every parity run's native item failed closed and drew nothing (found 14 Nov, N2.9 round 2).
+def test_the_parity_tools_route_draws_as_the_products_route(route_world):
+    # The owner replay's route (owner_render_parity) is the product's with its setup refusals kept: it draws a card as
+    # the product's does (an override of card() that disagreed with the route's call once failed every parity run's
+    # native item closed, found 14 Nov, N2.9 round 2).
     from tools.visualizer_replay.owner_render_parity import _ParityRoute
 
     probe, core = route_world.make()
-    mirror = SimpleNamespace(python_mappings=[((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0)], mapping_compared=0,
-                             mapping_identical=0)
-    route = _ParityRoute.make(core, probe._content_host, mirror)
+    route = _ParityRoute.make(core, probe._content_host, None)
     try:
         bridge = _Bridge()
         bridge.snapshots = [_snapshot(route_world.presentation, 1)]
         assert _sync(route, bridge, _identity("spectrum"), route_world.presentation) is True and not route.failed
-        assert mirror.mapping_compared == 1
+        assert route.published == 1
     finally:
         route.close()
 
@@ -664,9 +663,8 @@ def test_the_parity_tools_route_names_a_latched_setup_failure_at_once(route_worl
     from tools.visualizer_replay.owner_render_parity import _ParityRoute, refused_setup
 
     probe, _core = route_world.make()
-    mirror = SimpleNamespace(python_mappings=None, mapping_compared=0, mapping_identical=0)
-    refusing = _ParityRoute.make(_Core(fail_bind=1), probe._content_host, mirror)
-    healthy = _ParityRoute.make(_Core(), probe._content_host, mirror)
+    refusing = _ParityRoute.make(_Core(fail_bind=1), probe._content_host, None)
+    healthy = _ParityRoute.make(_Core(), probe._content_host, None)
     try:
         bridge = _Bridge()
         bridge.snapshots = [_snapshot(route_world.presentation, 1)]

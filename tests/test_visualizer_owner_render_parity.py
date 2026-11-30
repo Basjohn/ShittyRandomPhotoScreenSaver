@@ -148,7 +148,7 @@ def test_the_non_default_settings_move_every_ranged_control_and_differ_between_v
 
 
 def test_a_native_run_is_compared_with_its_accepted_baseline_run_by_run():
-    # Rule (a) after a build round: the native frames bit-identical to the accepted run's (``--against``).
+    # A native run after a build round: its frames bit-identical to the accepted run's (``--against``).
     import copy
 
     from tools.visualizer_replay import owner_render_parity as parity
@@ -209,105 +209,3 @@ def test_parity_script_switches_near_the_end_of_a_long_clip_and_at_4_2_s_otherwi
     assert span > 10.0
     assert switch_s(parity.parity_script(long, "bubble")) > span - 2.0
     assert switch_s(gate.identity_script(long, "bubble")) < 5.0          # the gate's default stays 4.2 s
-
-
-def _drawn(frames: list) -> dict:
-    """A drawn run as ``drawn_run`` keeps it: per input its region and hash, and the compressed pixels."""
-    import hashlib
-    import zlib
-
-    import numpy as np
-
-    return {"pixels": [{"region": list(f.shape[:2]), "hash": hashlib.sha256(f.tobytes()).hexdigest()} for f in frames],
-            "frames": [(f.shape, zlib.compress(np.ascontiguousarray(f).tobytes())) for f in frames]}
-
-
-def test_rule_a_halves_and_failed_frames_keep_every_failing_input():
-    # Checkpoint audit 7 L1: a frame whose regions differ fails the run; it must also fail its half and be listed
-    # among the failed frames, never drop out of both for want of an input.
-    import numpy as np
-
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    base = np.full((12, 16, 4), 90, np.uint8)
-    base[..., 3] = 255
-    off = base.copy()
-    off[5, 5, 1] = 120                                           # a 30-level pixel: fails anywhere
-    small = np.full((10, 16, 4), 90, np.uint8)                   # another region
-    python = _drawn([base, base, base, base, base, base])
-    native = _drawn([base, off, base, base, small, base])
-    judged = parity.rule_a_frames(native, python, {}, "bubble")
-    assert [f["input"] for f in judged] == [1, 4]
-    halves = parity.rule_a_halves(judged, switch_input=6)
-    assert not halves["first"]["pass"] and not halves["second"]["pass"]       # input 1 and input 4
-    failed = parity.failed_frame_records(judged, native, python, {})
-    assert [f["input"] for f in failed] == [1, 4]
-    assert failed[0]["pixels_past_one_level"][0]["level"] == 30
-    assert "regions differ" in failed[1]["reasons"][0] and failed[1]["pixels_past_one_level"] == []
-    # A clean second half passes; a judged frame without an input fails both halves.
-    assert parity.rule_a_halves(judged[:1], switch_input=6)["second"]["pass"]
-    orphan = [{"pass": False, "reasons": ["no input"], "max_level": None}]
-    assert not any(h["pass"] for h in parity.rule_a_halves(orphan, switch_input=6).values())
-
-
-@pytest.mark.qt
-@pytest.mark.skipif(sys.platform != "win32", reason="the hidden production scene needs the Windows QPA GL")
-def test_judging_never_holds_the_owners_frame_loop_past_its_wall_clock_deadline(qt_app, no_device, monkeypatch,
-                                                                                 tmp_path):
-    """The shift control's defect (21 Nov): rule (a) judged each native frame inside the owner's frame loop, and a
-    run whose every frame failed (the one-level shift) spent seconds a frame there. The owner's activation deadline
-    is wall time, so it cancelled the fade-out and the outgoing mode stayed live: the native route published every
-    input and the logical digests left the Python reference's. ``native_parity`` now draws first and judges after,
-    and a replay whose deadline acted raises ``TransitionDeadlineFired``. Here the judge is slow around the switch
-    (what an all-failing frame costs) under a short deadline: the switch must complete as in a quick run. Control:
-    the same slowness inside the owner's frame loop is caught."""
-    from pathlib import Path as _Path
-
-    import time
-
-    import tools.expanded_visualizer_evidence as evidence
-    from rendering import native
-    from rendering.native import loader
-    from tools.visualizer_replay import owner_render_parity as parity
-    from tools.visualizer_replay.owner_worker_gate import PARTNER, TransitionDeadlineFired
-    from widgets.spotify_visualizer import engine_worker_link
-    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
-
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
-    module_dir = _Path(__file__).resolve().parents[1] / "release" / "native_module"
-    if not (module_dir / f"{loader.MODULE_NAME}.pyd").is_file():
-        pytest.skip("the native core is not built in this checkout")
-    core = native.load(module_dir)
-    mode = "spectrum"
-    # The switch must leave the native route (the route unbinding is how a completed switch shows here): a partner the
-    # core does not draw. Spectrum's own partner, Extruded Bubble, became native at N5.6 and kept the route bound.
-    from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
-
-    python_only = sorted(set(PARTNER.values()) - NATIVE_MODE_IDS)
-    if not python_only:
-        pytest.skip("every partner mode is drawn by the native core: no switch leaves the route")
-    monkeypatch.setitem(PARTNER, mode, python_only[0])
-    frames = evidence.shipped_clip(5.5).frames
-    script = parity.parity_script(frames, mode)
-    settings = parity.section_settings(mode, "a")
-    switch = sum(1 for kind, _v in script[:next(i for i, (k, _v) in enumerate(script) if k == "mode")]
-                 if kind == "input")
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 2000)
-
-    def slow(index: int) -> None:
-        if switch <= index < switch + 40:
-            time.sleep(0.15)                       # 40 frames: 6 s, three times the deadline
-
-    judged = parity.LiveJudge.frame
-    monkeypatch.setattr(parity.LiveJudge, "frame", lambda self, i, r, f: (slow(i), judged(self, i, r, f))[1])
-    verdict = parity.native_parity(core, mode, "", settings, frames, tmp_path)
-    assert verdict["digests_identical"], {k: verdict[k] for k in ("native_published", "differing_inputs")}
-    assert 0 < verdict["native_published"] < verdict["inputs"]          # the route unbound at the switch
-    # Control: the same slowness inside the owner's frame loop cancels the fade-out, and the replay says so.
-    engine_worker_link.reset_run_state_for_testing()
-    with parity.single_sample_scene_targets(), parity.card_placement("display"):
-        with pytest.raises(TransitionDeadlineFired, match="cancelled fading_out"):
-            parity.native_drawn_run(mode, script, settings=settings, core=core,
-                                    on_frame=lambda index, record, frame: slow(index))
-    assert PARTNER[mode]

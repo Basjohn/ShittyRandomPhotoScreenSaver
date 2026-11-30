@@ -70,7 +70,8 @@ def test_registry_import_loads_no_renderer_or_frame_runtime():
     out = _run_fresh(
         """
         import core.settings.visualizer_mode_registry  # noqa: F401
-        import rendering.quick.visualizer.implementation_registry  # noqa: F401
+        import rendering.quick.visualizer.item  # noqa: F401
+        import rendering.quick.visualizer.native_route  # noqa: F401
         from widgets.spotify_visualizer import quick_display_visualizer_owner  # noqa: F401
         heavy = [m for m in sys.modules if 'implementations.' in m or m.endswith('_frame_runtime')]
         print(repr(sorted(heavy)))
@@ -99,20 +100,6 @@ def test_logical_hook_import_waits_for_its_activated_mode():
         """
     )
     assert out.splitlines() == ["False", "False", "True"], out
-
-
-def test_resolving_one_renderer_imports_only_that_renderer():
-    out = _run_fresh(
-        """
-        from rendering.quick.visualizer.implementation_registry import (
-            resolve_quick_visualizer_renderer,
-        )
-        resolve_quick_visualizer_renderer('bubble')
-        loaded = sorted(m for m in sys.modules if 'implementations.' in m)
-        print(repr(loaded))
-        """
-    )
-    assert out == "['rendering.quick.visualizer.implementations.bubble']", out
 
 
 def test_frame_runtime_factory_imports_only_requested_mode():

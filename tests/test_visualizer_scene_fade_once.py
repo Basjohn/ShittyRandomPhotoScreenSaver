@@ -50,17 +50,6 @@ def test_the_fold_multiplies_the_content_fade_and_leaves_an_unfaded_scene_untouc
     assert scene_faded_snapshot(snapshot, 0.0).presentation.content_fade == 0.0
 
 
-def test_the_render_node_folds_the_items_scene_opacity_with_what_qt_still_inherits():
-    from rendering.quick.visualizer.node import VisualizerRenderNode
-
-    node = VisualizerRenderNode()
-    node.inheritedOpacity = lambda: 0.8                             # an opacity Qt applies above the card
-    node.synchronize(identity=None, snapshot=None, presentation=None, scene_opacity=0.5)
-    assert node._inherited_scene_opacity() == 0.8 * 0.5
-    node.synchronize(identity=None, snapshot=None, presentation=None)
-    assert node._inherited_scene_opacity() == 0.8                  # a sync without one: the scene is unfaded
-
-
 @pytest.fixture
 def faded_route(route_world, monkeypatch):
     """The native route tests' stand-in core (``route_world``), the Spectrum settings arithmetic reduced to its fade."""

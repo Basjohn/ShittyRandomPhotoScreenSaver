@@ -99,15 +99,6 @@ def test_the_front_face_is_one_function_of_handedness_and_clip_space_y(matrix, n
     assert front_face_clockwise(matrix, ndc_y_up=ndc_y_up) is clockwise
 
 
-def test_sphere_takes_its_winding_from_the_rule():
-    from OpenGL import GL as gl
-
-    from rendering.quick.visualizer.implementations.sphere_voxel import _winding
-
-    assert _winding(_QUICK_MATRIX) == gl.GL_CCW
-    assert _winding(_MIRRORED) == gl.GL_CW
-
-
 class _Context:
     def __init__(self):
         from OpenGL import GL as gl

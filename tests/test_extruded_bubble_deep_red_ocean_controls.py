@@ -10,7 +10,6 @@ import math
 import numpy as np
 import pytest
 
-from rendering.gl_programs import extruded_bubble_scene as scene
 from widgets.spotify_visualizer.extruded_bubble_simulation import (
     ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput, gather_toward_stream_axis,
 )
@@ -62,85 +61,3 @@ def test_stream_lanes_zero_leaves_the_population_exactly_as_it_was_and_one_gathe
     assert spread(_run(dataclasses.replace(plain, stream_lanes=1.0))) < 0.8 * spread(_run(plain))
 
 
-@pytest.fixture
-def target(qt_app):
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tests.test_qtquick_extruded_spectrum import _Target
-
-    capture, host = _Target(), QuickVisualizerRenderHost()
-    try:
-        yield capture, host
-    finally:
-        assert capture.capture.context.makeCurrent(capture.capture.surface)
-        host.release_resources()
-        capture.close()
-
-
-def _live(**parameters):
-    """The preview snapshot carrying a real simulated population (bubbles, wakes, chains) for these Settings."""
-    from tests.test_extruded_bubble_renderer import _snapshot
-    from widgets.spotify_visualizer.extruded_bubble_frame_runtime import controls_from_parameters
-    from widgets.spotify_visualizer.render_state import wake_record_bytes
-
-    base = {"extruded_bubble_emission_geometry": "SCENE", "extruded_bubble_large_bubbles": [8, 8],
-            "extruded_bubble_mid_bubbles": [30, 30], "extruded_bubble_bead_chains": [3, 3],
-            "extruded_bubble_wake_trails": 1.0, "extruded_bubble_dust": 1.0,
-            "extruded_bubble_stream_direction": list(PATH), **parameters}
-    snapshot = _snapshot(**base)
-    sim = _run(controls_from_parameters(snapshot.logical.mode_state.parameters))
-    state = dataclasses.replace(
-        snapshot.logical.mode_state, bubbles=sim.bubbles, clusters=sim.clusters, level=sim.level, flash=sim.flash,
-        sustain=sim.sustain, emission=sim.emission, stream=sim.stream, travel=sim.travel, rays=sim.rays,
-        motion_phase=sim.motion_phase, wakes=wake_record_bytes(sim.wakes), chain_activity=sim.chain_activity,
-        chain_drive=sim.chain_drive)
-    return dataclasses.replace(snapshot, logical=dataclasses.replace(snapshot.logical, mode_state=state))
-
-
-def _same(a, b):
-    """The same picture within EB's own run-to-run noise (weighted transparency sums thousands of overlapping
-    micro-glass fragments in half float, in whatever order the GPU rasterises them): a level or two on a few pixels."""
-    d = np.abs(np.asarray(a, dtype=np.float64) - np.asarray(b, dtype=np.float64))
-    return d.max() <= 2.0 and (d > 0.0).mean() < 1e-4
-
-
-@pytest.mark.qt
-def test_each_control_reaches_the_pixels_and_is_dormant_where_it_has_nothing_to_act_on(target):
-    capture, host = target
-
-    def render(**parameters):
-        snapshot = _live(**parameters)
-        capture.render(host, snapshot)                          # a changed setting settles in one frame
-        return capture.render(host, snapshot).astype(np.float64)
-
-    base = render()
-    for _ in range(2):                                          # warm: the first frames compile
-        base = render()
-    assert _same(render(), base)                       # the same inputs draw the same pixels
-    for key, value in (("lit_glass", 1.0), ("stream_lanes", 1.0), ("ember_band", 1.0), ("wake_tint", 1.0)):
-        changed = render(**{f"extruded_bubble_{key}": value})
-        assert np.abs(changed - base).mean() > 0.05, key
-    # Lit Glass only adds light to the glass: the frame brightens, nothing is darkened beyond noise.
-    lit = render(extruded_bubble_lit_glass=1.0)
-    assert (lit - base)[..., :3].mean() > 0.1 and np.percentile(lit - base, 0.5) > -2.0
-    # Each control acts only on its own subject: none where that subject is absent.
-    assert _same(render(extruded_bubble_dust=0.0, extruded_bubble_ember_band=1.0),
-                          render(extruded_bubble_dust=0.0))
-    assert _same(render(extruded_bubble_wake_trails=0.0, extruded_bubble_wake_tint=1.0),
-                          render(extruded_bubble_wake_trails=0.0))
-
-
-@pytest.mark.qt
-def test_ember_band_darkens_the_water_away_from_the_stream_axis(target):
-    """The dust burns in a band along the stream's axis: where the band is absent the embers go, so the frame's
-    dimmest dust regions get darker while the band keeps (or gains) its light."""
-    capture, host = target
-    plain = capture.render(host, _live(extruded_bubble_large_bubbles=[0, 0], extruded_bubble_mid_bubbles=[0, 0],
-                                       extruded_bubble_bead_chains=[0, 0], extruded_bubble_wake_trails=0.0))
-    plain = capture.render(host, _live(extruded_bubble_large_bubbles=[0, 0], extruded_bubble_mid_bubbles=[0, 0],
-                                       extruded_bubble_bead_chains=[0, 0], extruded_bubble_wake_trails=0.0))
-    banded = capture.render(host, _live(extruded_bubble_large_bubbles=[0, 0], extruded_bubble_mid_bubbles=[0, 0],
-                                        extruded_bubble_bead_chains=[0, 0], extruded_bubble_wake_trails=0.0,
-                                        extruded_bubble_ember_band=1.0))
-    change = banded[..., :3].astype(np.float64).mean(-1) - plain[..., :3].astype(np.float64).mean(-1)
-    # Some regions lose their embers and some keep or gain them: a spatial mask, not a uniform dimming.
-    assert np.percentile(change, 5) < -1.0 and np.percentile(change, 99) > -0.5

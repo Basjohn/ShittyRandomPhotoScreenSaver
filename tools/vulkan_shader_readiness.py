@@ -661,8 +661,7 @@ GROUPS = (
                   "rendering.quick.visualizer.render_contract", "rendering.gl_programs.oscilloscope",
                   "rendering.quick.visualizer.implementations.")),
     ("Transitions", ("rendering.gl_programs.", "rendering.quick.transitions.", "rendering.quick.scene3d.")),
-    ("Quick hosts and materials", ("rendering/quick/qml/", "rendering.quick.render.",
-                                   "rendering.quick.visualizer.clip_host")),
+    ("Quick hosts and materials", ("rendering/quick/qml/", "rendering.quick.render.")),
 )
 
 

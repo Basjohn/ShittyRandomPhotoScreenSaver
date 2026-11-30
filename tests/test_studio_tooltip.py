@@ -14,6 +14,8 @@ import pytest
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srtheme"))
 LONG_TIP = " ".join(["A long row tooltip sentence that keeps going so it is far wider than any window."] * 6)
 
@@ -49,7 +51,7 @@ def _open(skin):
     from core.settings.visualizer_presets import get_preset_names, resolve_visualizer_activation_payload
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     values = dict(resolve_visualizer_activation_payload({"mode": "spectrum", "preset_spectrum": 0},
                                                         mode="spectrum").resolved_config)
     adapter = create_adapter("spectrum")
@@ -57,7 +59,7 @@ def _open(skin):
     surfaces = []
 
     def factory(controller):
-        surfaces.append(OffscreenStudioSurface(controller, size=(1200, 760), present_on_show=False))
+        surfaces.append(HiddenStudioSurface(controller, size=(1200, 760), present_on_show=False))
         return surfaces[0]
 
     controller = StudioController(adapter, MemoryStore(values, get_preset_names("spectrum")[0]), NoPresence(),

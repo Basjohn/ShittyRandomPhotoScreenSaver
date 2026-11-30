@@ -219,8 +219,9 @@ class StudioWindowSurface(QObject):
         title = getattr(controller.adapter, "title", "") or controller.adapter.mode_id
         hosted = bootstrap.host_or_quit_quick_window(
             window, reason="studio_window", degraded=f"the {title} Studio does not open: it has no scene there")
-        core = bootstrap.native_core() if hosted is not None else None
-        if core is None:
+        loaded = bootstrap.native_core()
+        core = loaded if hosted is not None else None
+        if loaded is None:                     # a window the core refused was logged by the host, naming ``degraded``
             logger.error("[STUDIO] Degraded display (no native core for this window): the %s Studio does not open, "
                          "its scene is drawn by the native core alone", title)
         self.host = StudioShellHost(window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
@@ -380,16 +381,25 @@ class HiddenStudioSurface(QObject):
                  present_on_show: bool = True, transparent: bool = False) -> None:
         super().__init__()
         from rendering.quick import bootstrap
-        from rendering.quick.visualizer.native_capture import claim_hidden_host, hidden_window
+        from rendering.quick.visualizer.native_capture import claim_hidden_host, hidden_window, release_hidden_host
 
         self.size = size
         self.dpr = float(dpr)
         self.pixel_size = (round(size[0] * self.dpr), round(size[1] * self.dpr))
+        # The host's window belongs to the native core: PySide's one wrapper for it is tied to whichever item last
+        # handed it out (``item.window()``), and goes when that item's wrapper is collected. A previous surface's
+        # items are collected here first, so the wrapper taken next outlives this shell's construction.
+        import gc
+        gc.collect()
         self.native_host = claim_hidden_host(self, *self.pixel_size, dpr=self.dpr)
-        self.window = hidden_window(self.native_host)
-        self.window.setColor(Qt.GlobalColor.transparent if transparent else Qt.GlobalColor.black)
-        self.host = StudioShellHost(self.window, controller.bridge, native_core=bootstrap.native_core(),
-                                    mode_id=controller.adapter.mode_id)
+        try:
+            self.window = hidden_window(self.native_host)
+            self.window.setColor(Qt.GlobalColor.transparent if transparent else Qt.GlobalColor.black)
+            self.host = StudioShellHost(self.window, controller.bridge, native_core=bootstrap.native_core(),
+                                        mode_id=controller.adapter.mode_id)
+        except BaseException:
+            release_hidden_host(self)          # a surface that never built holds no claim on the process's one host
+            raise
         self.viewport = self.host.viewport
         self._presented = False
         self._retired = False

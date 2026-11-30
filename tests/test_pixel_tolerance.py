@@ -13,7 +13,6 @@ Bounds are read from the harnesses' own tolerances, never restated here.
 from __future__ import annotations
 
 import sys
-import zlib
 from pathlib import Path
 
 import numpy as np
@@ -393,104 +392,30 @@ def test_the_transition_routes_rule_b_judges_through_the_shared_tolerance(tmp_pa
     assert not verdict(wild)
 
 
-def _run(frames):
-    """A drawn run in owner_render_parity's shape."""
-    out = {"pixels": [], "frames": []}
-    for image in frames:
-        out["frames"].append((image.shape, zlib.compress(image.tobytes())))
-        out["pixels"].append({"hash": zlib.crc32(image.tobytes()), "region": [0, 0, image.shape[1], image.shape[0]]})
-    return out
-
-
-def test_the_owner_rule_a_is_judged_pixel_by_pixel_with_the_translucency_mask():
+def test_the_composite_rule_a_frame_admits_only_the_masked_pixels_a_level_off():
+    """``owner_render_parity.rule_a_frame``, the composite's tolerance kept as the shared judge of two drawn frames:
+    the translucent pixels (the reference's own alpha is the mask, as devcurve_check reads it) may sit one level off;
+    a uniform shift, the fixed artefact and the 207-level pixels fail."""
+    from tools import pixel_tolerance as pt
     from tools.visualizer_replay import owner_render_parity as parity
-
-    frames = []
-    backdrop = []
-    for k in range(6):
-        image = _card()
-        image[40:60, 20 + k:120 + k, :3] = 200
-        image[70:80, 20:180, :3] = 106                         # a translucent stroke: half of 200 over 12
-        frames.append(image)
-        over = image.copy()
-        over[(image[..., :3] == 12).all(axis=2), :3] = parity.MASK_BACKDROP  # the backdrop under the content ...
-        # ... the opaque bars cover it (both draws the same there) ...
-        over[70:80, 20:180, :3] = (228, 100, 228)               # ... the stroke lets it through
-        backdrop.append(over)
-    python, under = _run(frames), _run(backdrop)
-    fill = np.zeros_like(frames[0])
-    fill[...] = (12, 12, 12, 255)                               # what the first draw shows where nothing is drawn
-    under["under"] = _run([fill] * len(frames))["frames"]
-    masks = parity.rule_a_masks(python, under)
-    assert all(mask[70:80, 20:180].all() and not mask[40:60].any() and not mask[:30].any() for mask in masks.values())
-
-    def verdict(transform):
-        return parity.rule_a_verdict(parity.rule_a_frames(_run([transform(f) for f in frames]), python, masks))
 
     def stroke(image):
         out = image.copy()
         out[70:80, 20:180, :3] += 1
         return out
 
-    assert verdict(lambda f: f)["pass"]
-    assert verdict(stroke)["pass"]                              # the translucent pixels one level off
-    # The audit's probes: a uniform shift, the fixed artefact, the 207-level pixels.
-    for regression in (_shift, _artefact, _wild):
-        assert not verdict(regression)["pass"], regression.__name__
-    # Spline Curve's pixels (devcurve_check) take the same frame verdict: the reference's own alpha is the mask.
-    from tools import pixel_tolerance as pt
-
     translucent = _card()
+    translucent[40:60, 20:120, :3] = 200
     translucent[70:80, 20:180, 3] = 128
-    assert parity.rule_a_frame(stroke(translucent)[..., :3], translucent[..., :3],
-                               pt.translucent_by_alpha(translucent))["pass"]
-    assert not parity.rule_a_frame(_shift(translucent)[..., :3], translucent[..., :3],
-                                   pt.translucent_by_alpha(translucent))["pass"]
-
-
-def test_the_backdrop_run_gives_the_first_draw_its_own_background_and_a_faded_row_stays_content():
-    """``SceneMirror.under_frame``: each cleared rectangle (GL bottom-up in the hidden texture) goes back into the
-    frame's region as it stood before the clear, the rest of the region stays; a capture from another target fails.
-    Through ``rule_a_masks``, Spectrum's switch-fade row (one level over the fill, exactly magenta over the second
-    background) is masked and may move a level; the fully bare fill beside it may not."""
-    import types
-
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    mirror = parity.SceneMirror()
-    mirror.host = types.SimpleNamespace(pixels=(8, 6))          # the hidden texture, 8 x 6
-    region = (2, 1, 5, 4)                                       # left, top, width, height (top-down)
-    backdrop_frame = np.zeros((4, 5, 4), np.uint8)
-    backdrop_frame[...] = (*parity.MASK_BACKDROP, 255)
-    taken = np.zeros((2, 3, 4), np.uint8)                       # GL rows 2-3 (bottom-up), columns 3-5
-    taken[...] = (12, 12, 13, 255)
-    taken[1, 0] = (1, 2, 3, 255)                                # GL row 3, column 3: top-down row 2
-    capture = {"rect": (3, 2, 3, 2), "target": (8, 6), "pixels": taken}
-    under = mirror.under_frame(backdrop_frame, region, [capture])
-    expected = backdrop_frame.copy()
-    expected[1:3, 1:4] = (12, 12, 13, 255)                      # top-down rows 2-3 of the texture: region rows 1-2
-    expected[1, 1] = (1, 2, 3, 255)
-    assert np.array_equal(under, expected)
-    with pytest.raises(RuntimeError):
-        mirror.under_frame(backdrop_frame, region, [dict(capture, target=(8, 7))])
-
-    first = np.zeros((4, 6, 4), np.uint8)
-    first[...] = (12, 12, 13, 255)
-    first[2, 1:4, :3] = (19, 12, 19)                            # the fading row
-    second = first.copy()
-    second[..., :3] = parity.MASK_BACKDROP                      # ... rounds to the magenta second background
-    fill = first.copy()
-    fill[...] = (12, 12, 13, 255)
-    python, over = _run([first]), _run([second])
-    over["under"] = _run([fill])["frames"]
-    masks = parity.rule_a_masks(python, over)
-    assert masks[0][2, 1:4].all() and int(masks[0].sum()) == 3
-    faded = first.copy()
-    faded[2, 1:4, 2] += 1
-    assert parity.rule_a_verdict(parity.rule_a_frames(_run([faded]), python, masks))["pass"]
-    bare = first.copy()
-    bare[0, 1:4, 2] += 1                                        # three touching fill pixels one level off
-    assert not parity.rule_a_verdict(parity.rule_a_frames(_run([bare]), python, masks))["pass"]
+    mask = pt.translucent_by_alpha(translucent)
+    assert parity.rule_a_frame(translucent[..., :3], translucent[..., :3], mask)["pass"]
+    assert parity.rule_a_frame(stroke(translucent)[..., :3], translucent[..., :3], mask)["pass"]
+    for regression in (_shift, _artefact, _wild):
+        assert not parity.rule_a_frame(regression(translucent)[..., :3], translucent[..., :3], mask)["pass"], \
+            regression.__name__
+    assert parity.rule_a_verdict([parity.rule_a_frame(stroke(translucent)[..., :3], translucent[..., :3], mask)])["pass"]
+    assert not parity.rule_a_verdict([parity.rule_a_frame(_shift(translucent)[..., :3], translucent[..., :3],
+                                                          mask)])["pass"]
 
 
 def _flood_fill_largest(flags) -> int:

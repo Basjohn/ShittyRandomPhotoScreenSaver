@@ -91,10 +91,10 @@ MODE_SPELLINGS: dict[str, tuple[Claim, ...]] = {
               (_p("Docs/**/*.md", r"original Bubble"), _p("Docs/**/*.md", r"2D Bubble"))),
     ),
     "devcurve": (
-        Claim("DevCurve / Dev Curve, the code name: `DevCurveFrameRuntime`, `QuickDevCurveRenderer`, "
+        Claim("DevCurve / Dev Curve, the code name: `DevCurveFrameRuntime`, `QuickDevCurveLayout`, "
               "`DevCurveStudioAdapter`",
               (_p("widgets/spotify_visualizer/devcurve_frame_runtime.py", r"^class DevCurveFrameRuntime\b"),
-               _p("rendering/quick/visualizer/implementations/devcurve.py", r"^class QuickDevCurveRenderer\b"),
+               _p("rendering/quick/visualizer/implementations/devcurve.py", r"^class QuickDevCurveLayout\b"),
                _p("ui/studio/devcurve_adapter.py", r"^class DevCurveStudioAdapter\b"))),
         Claim("solver `widgets/spotify_visualizer/devcurve_runtime.py` (`solve_devcurve_frame`)",
               (_p("widgets/spotify_visualizer/devcurve_runtime.py", r"^def solve_devcurve_frame\b"),)),
@@ -102,8 +102,9 @@ MODE_SPELLINGS: dict[str, tuple[Claim, ...]] = {
               (_p("widgets/spotify_visualizer/shaders/devcurve.frag"),)),
     ),
     "sphere": (
-        Claim('"Sphere" (short name); renderer `sphere_voxel.py` (`QuickSphereVoxelRenderer`)',
-              (_p("rendering/quick/visualizer/implementations/sphere_voxel.py", r"^class QuickSphereVoxelRenderer\b"),)),
+        Claim('"Sphere" (short name); its terms and shaders `sphere_voxel.py` (`sphere_reach`), drawn by the native '
+              "route",
+              (_p("rendering/quick/visualizer/implementations/sphere_voxel.py", r"^def sphere_reach\b"),)),
     ),
     "extruded_spectrum": (),
     "shockwave_grid": (

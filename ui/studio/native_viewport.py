@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickItem, QQuickWindow, QSGNode, QSGSimpleRectNode
 
 from core.logging.logger import get_logger
 from rendering.native.extruded_spectrum_values import Reflection, backdrop_identity
-from rendering.quick.visualizer.native_capture import CaptureIdentity, DrawWatch, NativeFrameCapture
+from rendering.quick.visualizer.native_capture import CaptureIdentity, DrawWatch, NativeFrameCapture, capture_ratio
 from rendering.quick.visualizer.native_route import GENERIC_MODE_HELD, NativeVisualizerRoute
 
 logger = get_logger(__name__)
@@ -163,7 +163,7 @@ class NativeStudioViewport(QQuickItem):
         self._route.set_update_request(self._sync)
         self.setFlag(QQuickItem.Flag.ItemHasContents, True)     # the scene's backing, under the native item
         self.windowChanged.connect(self._bind_window)
-        for signal in (self.widthChanged, self.heightChanged, self.xChanged, self.yChanged):
+        for signal in (self.widthChanged, self.heightChanged, self.xChanged, self.yChanged, self.visibleChanged):
             signal.connect(self._geometry_changed)
         # A finished snapshot starts the next queued one.
         self.snapshotReady.connect(self._next_snapshot, Qt.ConnectionType.QueuedConnection)
@@ -265,11 +265,12 @@ class NativeStudioViewport(QQuickItem):
         self._sync()
 
     def _sync(self) -> None:
-        """The current frame at the viewport's card offered to the route (once per change) and the route synced."""
+        """The current frame at the viewport's card offered to the route (once per change) and the route synced. A
+        hidden viewport (an inspector-only Studio's) offers nothing: it draws no scene until it is shown."""
         if self._detached or self._route.closed:
             return
         frame, width, height = self._frame, float(self.width()), float(self.height())
-        if frame is None or width <= 0.0 or height <= 0.0 or self.window() is None:
+        if frame is None or width <= 0.0 or height <= 0.0 or not self.isVisible() or self.window() is None:
             return
         key = (self._serial, width, height, self._extent, self._style, self.content_rotation_quarters,
                round(self._window_ratio(), 4))
@@ -371,7 +372,12 @@ class NativeStudioViewport(QQuickItem):
                 if self._capture is None:
                     self._capture = NativeFrameCapture(StudioVisualizerRoute,
                                                        background=tuple(round(c * 255) for c in SCENE_BACKING[:3]))
-                ratio = width / max(1e-6, float(logical[0]))
+                # Drawn at the ratio the hidden host draws at: a resident scene's (a hidden Studio surface's) is
+                # never changed under it, so a snapshot asked at another ratio is drawn, and reported, at that one.
+                ratio = capture_ratio(width / max(1e-6, float(logical[0])))
+                width = max(1, round(float(logical[0]) * ratio))
+                height = max(1, round(float(logical[1]) * ratio))
+                self._snapshot_job = (key, frame, width, height, logical, extent, style, quarters)
                 presentation = studio_presentation(self._mode_id, (float(logical[0]), float(logical[1])), extent,
                                                    style, dpr=ratio, content_rotation_quarters=quarters)
                 self._revision += 1

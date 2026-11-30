@@ -18,18 +18,13 @@ import pytest
 import core.visualizer_engine.extruded_bubble_native_schema as schema_module
 import core.visualizer_engine.geometry_arena as arena_module
 import core.visualizer_engine.packet_mailbox as mailbox_module
-from core.visualizer_engine.extruded_bubble_native_schema import (
-    DRIFT_RECORD_ENTRIES, DRIFT_STREAM_FLOATS, DriftRecordProjector, DriftSteps,
-)
+from core.visualizer_engine.extruded_bubble_native_schema import DRIFT_RECORD_ENTRIES, DRIFT_STREAM_FLOATS, DriftRecordProjector
 from core.visualizer_engine.geometry_arena import (
     BANK_HEADER_BYTES, GeometryArenaError, GeometryArenaOwner, GeometryArenaWriter, bank_offset,
 )
 from core.visualizer_engine.native_schema import MAX_RECORD_BYTES, NativeLayout, NativeSchemaError, native_schema_id
 from core.visualizer_engine.packet_abi import MODE_CODES
-from widgets.spotify_visualizer.extruded_bubble_drift_log import (
-    CHAIN_GEOMETRY_BYTES, FAMILIES, KNOT_DECISION_BYTES, STEP_FLOATS, STEP_HISTORY, STEP_INDEX, DriftFamily,
-    knot_starts,
-)
+from widgets.spotify_visualizer.extruded_bubble_drift_log import CHAIN_GEOMETRY_BYTES, FAMILIES, KNOT_DECISION_BYTES, STEP_FLOATS, STEP_HISTORY, STEP_INDEX, DriftFamily
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAIN_PATHS
 from widgets.spotify_visualizer.render_state import ExtrudedBubbleFrame
 
@@ -664,83 +659,6 @@ def test_control_an_unactivated_frame_reaching_the_bank_is_seen(arena):
 
 
 # ----------------------------------------------------------------------------------- sub-box 2: the compute stream
-
-def _upload_reference():
-    from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import _upload
-    return _upload
-
-
-def _records(frame):
-    return np.frombuffer(frame.drift_steps, dtype="<f8").reshape(-1, STEP_FLOATS)
-
-
-def _cursor(serials, count, last_applied):
-    """(the step a record's solver begins at, whether it begins fresh): the first step past the last one applied (the
-    serials are increasing but need not be consecutive), fresh when that step does not follow it (a gap, or a window
-    that begins after it: the whole window restarts), as ``DriftSteps.after`` plans the Python solver's work."""
-    window = list(serials[:count])
-    first = sum(1 for serial in window if serial <= last_applied)
-    return first, first < count and window[first] != last_applied + 1
-
-
-def _suffix(stream, count, first):
-    """The steps ``first:`` of a packed stream with their knot starts made relative to step ``first``, then their knots
-    (what the cursor hands the solver)."""
-    steps = np.frombuffer(stream[:count * STEP_FLOATS * 4], dtype="<f4").reshape(count, STEP_FLOATS).copy()
-    knots = stream[count * STEP_FLOATS * 4:len(stream) - 4 * count]
-    base = int(steps[first, STEP_INDEX["serial"]]) if first < count else int(len(knots) // KNOT_DECISION_BYTES)
-    steps = steps[first:]
-    steps[:, STEP_INDEX["serial"]] -= base
-    return steps.tobytes() + knots[base * KNOT_DECISION_BYTES:]
-
-
-def _check_stream(pack, cursor):
-    upload = _upload_reference()
-    serials, counts = (3, 4, 6, 7, 9), (2, 0, 3, 1, 4)        # a tick without a live family records no step
-    frame = _frame(serials, _family(91, first=3), knot_counts=counts, seed=4)
-    records, starts = _records(frame), knot_starts(_records(frame))
-    stream = pack(DriftSteps(frame.drift_steps, frame.drift_knots, 3, 9))
-    count, ordered = schema_module.drift_step_serials(DriftSteps(frame.drift_steps, frame.drift_knots, 3, 9))
-    assert count == 5 and ordered[:5] == serials and not any(ordered[5:])
-    # The whole window is the Python solver's restart upload, then the serials as whole words: the cursor reads them
-    # at the stream's used length less the step count (``stepSerial``), the only serials it has.
-    assert stream[:-4 * count] == upload(records, starts, frame.drift_knots, 0, 5)
-    words = np.frombuffer(stream, dtype="<u4")
-    read = tuple(int(words[len(words) - count + s]) for s in range(count))
-    assert read == serials
-    for last_applied in (6, 7, 3, 9, 1, 2, 4, 5):
-        first, restart = cursor(read, count, last_applied)
-        suffix, fresh = DriftSteps(frame.drift_steps, frame.drift_knots, 3, 9).after(last_applied)
-        assert restart == fresh
-        # The cursor's suffix is the solver's own upload of the steps after the last applied one (a short gap), the
-        # whole window after a restart, and nothing for a repeated record.
-        assert _suffix(stream, count, first) == upload(records, starts, frame.drift_knots, first, 5)
-        assert len(suffix.steps) // (STEP_FLOATS * 8) == 5 - first
-
-
-def test_the_drift_stream_is_the_solvers_upload_and_the_cursor_its_suffix():
-    _check_stream(schema_module.pack_drift_stream, _cursor)
-
-
-def test_control_a_stream_keeping_the_serial_slot_is_seen():
-    raw = _mutated(schema_module, ("    gpu[:, _KNOT_START] = starts[:-1]\n", ""))
-    with pytest.raises(AssertionError):
-        _check_stream(raw.pack_drift_stream, _cursor)
-
-
-def test_control_serials_packed_as_floats_are_seen():
-    floats = _mutated(schema_module, ('np.asarray(serials[:count], dtype="<u4")',
-                                      'np.asarray(serials[:count], dtype="<f4")'))
-    with pytest.raises(AssertionError):
-        _check_stream(floats.pack_drift_stream, _cursor)
-
-
-def test_control_a_cursor_assuming_consecutive_serials_is_seen():
-    def consecutive(serials, count, last_applied):
-        first = last_applied - serials[0] + 1
-        return (first, False) if 0 <= first <= count else (0, True)
-    with pytest.raises(AssertionError):
-        _check_stream(schema_module.pack_drift_stream, consecutive)
 
 
 def _check_repeated(module):

@@ -250,8 +250,4 @@ _RATCHET = {
         "rendering.gl_programs.neon_lake_basin_program.NEON_FRAGMENT_SOURCE",
         "rendering.gl_programs.neon_lake_basin_program.NEON_VERTEX_SOURCE",
     ),
-    "Quick hosts and materials": (
-        "rendering.quick.visualizer.clip_host._FRAGMENT_SOURCE",
-        "rendering.quick.visualizer.clip_host._VERTEX_SOURCE",
-    ),
 }

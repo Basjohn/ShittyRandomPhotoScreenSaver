@@ -240,8 +240,8 @@ def differences(golden: dict, current: dict) -> list[str]:
     return lines
 
 
-# Visual reference: renderer captures of replayed snapshots through the production render host,
-# offscreen, the item in the middle of a window one item larger on every side (Sphere overflows).
+# Visual reference: native route captures of replayed snapshots (the hidden host, never a shown
+# window), the item in the middle of a window one item larger on every side (Sphere overflows).
 # (name, frozen test case, segment, frames into it, item width, height). Optional visual
 # review sheets help spot unintended changes; exact historical pixels are NOT a CI contract.
 # Shader/filtering improvements do not require modifying artist-authored presets or golden PNGs.
@@ -293,12 +293,10 @@ def _custom_presentation(width: float, height: float):
 
 
 def render_visual_cases(cases=VISUAL_CASES) -> dict:
-    """Render each case; returns name -> RGBA uint8 array (top row first). Needs a QApplication."""
-    import numpy as np
-    from OpenGL import GL as gl
-
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tools.labs.render_target import OffscreenRenderTarget
+    """Render each case through the screensaver's native route (the hidden host; ``tools/_native_snapshot_capture``);
+    returns name -> straight-alpha RGBA uint8 array (top row first). Needs a QGuiApplication."""
+    from rendering.quick.scene3d.environment import BackdropEnvironment
+    from tools import _native_snapshot_capture as native
     from widgets.spotify_visualizer.render_state import freeze_render_fields
 
     from .driver import replay_clip
@@ -324,34 +322,18 @@ def render_visual_cases(cases=VISUAL_CASES) -> dict:
             {**dict(state.parameters), "scene3d_detail": VISUAL_TIER, **extra}))
         snapshots[name] = dataclasses.replace(snapshot, presentation=_custom_presentation(width, height),
                                               logical=dataclasses.replace(snapshot.logical, mode_state=state))
-        window_w, window_h = 3 * width, 3 * height
-        matrix = (2 / window_w, 0, 0, 0, 0, -2 / window_h, 0, 0, 0, 0, 1, 0, -1 / 3, 1 / 3, 0, 1)
-        capture = OffscreenRenderTarget(window_w, window_h)
-        host = QuickVisualizerRenderHost()
-        try:
-            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, capture.fbo)
-            gl.glViewport(0, 0, window_w, window_h)
-            gl.glDisable(gl.GL_SCISSOR_TEST)
-            if VISUAL_EXTRA.get(name, {}).get("sphere_mirror"):
-                # The reflection fades in over BackdropEnvironment.BLEND_S of logical time: show the
-                # wallpaper a little longer ago first, so the captured frame is the settled look.
-                from rendering.quick.scene3d.environment import BackdropEnvironment
-
-                earlier = snapshots[name].logical
-                earlier = dataclasses.replace(earlier, logical_timestamp=earlier.logical_timestamp
-                                              - BackdropEnvironment.BLEND_S - 0.5)
-                host.render(snapshot=dataclasses.replace(snapshots[name], logical=earlier),
-                            viewport=(0, 0, window_w, window_h), logical_size=(float(width), float(height)),
-                            matrix_values=matrix)
-            gl.glClearColor(0.0, 0.0, 0.0, 0.0)
-            gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
-            host.render(snapshot=snapshots[name], viewport=(0, 0, window_w, window_h),
-                        logical_size=(float(width), float(height)), matrix_values=matrix)
-            pixels = gl.glReadPixels(0, 0, window_w, window_h, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-            images[name] = np.frombuffer(bytes(pixels), dtype=np.uint8).reshape(window_h, window_w, 4)[::-1].copy()
-        finally:
-            host.release_resources()
-            capture.close()
+        # The item in the middle of a window one item larger on every side (Sphere overflows).
+        prime = ()
+        if VISUAL_EXTRA.get(name, {}).get("sphere_mirror"):
+            # The reflection fades in over BackdropEnvironment.BLEND_S of logical time: show the
+            # wallpaper a little longer ago first, so the captured frame is the settled look.
+            earlier = snapshots[name].logical
+            earlier = dataclasses.replace(earlier, logical_timestamp=earlier.logical_timestamp
+                                          - BackdropEnvironment.BLEND_S - 0.5)
+            prime = (dataclasses.replace(snapshots[name], logical=earlier),)
+        images[name] = native.straight_rgba(snapshots[name], (3 * width, 3 * height), mode="sphere",
+                                            item_rect=(float(width), float(height), float(width), float(height)),
+                                            prime=prime)
     return images
 
 
@@ -396,9 +378,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.visual or args.write_visual:
         import numpy as np
-        from PySide6.QtWidgets import QApplication
 
-        QApplication.instance() or QApplication([])
+        from tools.native_transition_capture import ensure_application
+
+        ensure_application()
         images = render_visual_cases()
         for name, pixels in images.items():
             path = VISUAL_DIR / f"{name}.png"

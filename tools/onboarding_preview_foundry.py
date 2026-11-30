@@ -1680,54 +1680,31 @@ def _build_spectrum_preview_snapshot(*, width: int, height: int, mode: str = "sp
 
 def _render_spectrum_preview(path: Path, *, width: int, height: int, mode: str = "spectrum",
                              backdrop: tuple[int, int, int] | None = None):
-    """Render canonical Spectrum bars on transparency through the production GL host.
+    """Render one mode's canonical frame on transparency through the screensaver's native route.
 
     The Visualizer card shell is QML (``VisualizerPresentation.qml``); the caller
-    composites these bars into the real card.  Returns the render snapshot. With ``backdrop`` the
-    mode draws over that opaque colour instead (a glow is added light with no coverage of its own,
-    so it shows only over something).
+    composites these bars into the real card.  Returns the render snapshot. The
+    frame is the native core's, read back from the process's hidden host
+    (``tools/_native_snapshot_capture.py``): on transparency it is drawn over black
+    and over white and its coverage recovered from the two. With ``backdrop`` the
+    mode draws over that opaque colour instead (a glow is added light with no
+    coverage of its own, so it shows only over something).
     """
 
     from PIL import Image
-    from PySide6.QtCore import QCoreApplication
-    from PySide6.QtGui import QGuiApplication
-    from rendering.quick.visualizer.render_host import QuickVisualizerRenderHost
-    from tools.labs.render_target import OffscreenRenderTarget
+    from tools import _native_snapshot_capture as native
 
-    app = QCoreApplication.instance()
-    if app is not None and not isinstance(app, QGuiApplication):
-        raise RuntimeError("Spectrum preview requires QGuiApplication")
-    app = app or QGuiApplication(["onboarding-spectrum"])
-    platform = app.platformName().strip().lower()
-    if platform != "windows":
-        raise RuntimeError(
-            "Spectrum preview requires the hidden Windows-QPA QOffscreenSurface worker"
-        )
-    target = OffscreenRenderTarget(width, height, label="onboarding-spectrum")
-    host = None
-    try:
-        host = QuickVisualizerRenderHost()
-        snapshot = _build_spectrum_preview_snapshot(width=width, height=height, mode=mode)
-        clear = (0.0, 0.0, 0.0, 0.0) if backdrop is None else (*(channel / 255.0 for channel in backdrop), 1.0)
-        target.bind(clear=clear)
-        # Quick's item coordinates are top-left based; match the production
-        # render-frame transform before readback flips OpenGL's framebuffer.
-        matrix = (2/width, 0, 0, 0, 0, -2/height, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1)
-        if host.render(snapshot=snapshot, viewport=(0, 0, width, height), logical_size=(float(width), float(height)), matrix_values=matrix) != mode: raise RuntimeError(f"{mode} renderer was not admitted")
-        import numpy
-        pixels = target.read_rgba()
-        if backdrop is None:
-            _straight_alpha(pixels).save(path, "PNG")
-        else:
-            Image.fromarray(numpy.ascontiguousarray(pixels)[:, :, :3], "RGB").save(path, "PNG")
+    snapshot = _build_spectrum_preview_snapshot(width=width, height=height, mode=mode)
+    if backdrop is None:
+        Image.fromarray(native.straight_rgba(snapshot, (width, height), mode=mode), "RGBA").save(path, "PNG")
         return snapshot
+    capture = native.open_capture(width, height, background=tuple(int(c) for c in backdrop))
+    try:
+        rows = native.draw(capture, snapshot, (width, height), mode=mode)
     finally:
-        try:
-            if host is not None:
-                with target.current():
-                    host.release_resources()
-        finally:
-            target.close()
+        capture.close()
+    Image.fromarray(rows[:, :, :3].copy(), "RGB").save(path, "PNG")
+    return snapshot
 
 
 # One strip per transition: three frames side by side, no gaps or labels.

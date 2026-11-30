@@ -159,10 +159,8 @@ def test_every_visualizer_request_is_its_former_expression(tier):
 
 def test_the_fixed_requests_are_declared_once_through_the_owner():
     from rendering.quick.scene3d import waveform
-    from rendering.quick.visualizer.implementations import oscilloscope
 
     assert waveform.SCENE_SAMPLES == scene_samples(None, fixed=4)
-    assert oscilloscope._SCENE_SAMPLES == scene_samples(None, fixed=1)
     with pytest.raises(ValueError):
         scene_samples(None)                                                     # a tier request needs its tier
 

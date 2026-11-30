@@ -6,7 +6,7 @@ the dragged property (the value map notifies per key; ``valuesChanged`` is not e
 release commits once (one save, one undo entry); Escape restores; keyboard steps still commit per step. An
 engine-owned key of an engine-answer Studio starts no analysis during the drag and one on release. Each check has a
 negative control that drives the old per-move path and fails it. Real mouse events reach the real shell through the
-hidden ``OffscreenStudioSurface``; nothing shows a window.
+hidden ``HiddenStudioSurface``; nothing shows a window.
 """
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ import time
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent
+
+pytestmark = pytest.mark.usefixtures("native_core")
 
 
 class _Store:
@@ -74,7 +76,7 @@ def studio(qt_app):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()
     opened = []
 
@@ -84,7 +86,7 @@ def studio(qt_app):
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(1600, 900), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(1600, 900), present_on_show=False))
             return surfaces[0]
         store = _Store(mode)
         controller = StudioController(adapter, store, _Presence(), factory)

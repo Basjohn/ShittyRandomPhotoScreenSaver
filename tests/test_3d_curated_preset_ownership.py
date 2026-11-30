@@ -7,20 +7,16 @@ from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from core.settings.default_contract import get_raw_default_settings
 from core.settings.models import SpotifyVisualizerSettings
-from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from core.settings.visualizer_presets import (
     apply_preset_to_config, get_custom_preset_index, get_preset_file_path,
     get_presets, resolve_visualizer_activation_payload,
     build_normalized_custom_snapshot, restore_visualizer_snapshot,
 )
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
-from tests._extruded_spectrum_repeatability import same_render
-from tests.test_qtquick_extruded_spectrum import _snapshot, target
 from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
 from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
 
@@ -669,30 +665,3 @@ def test_recorder_applies_source_projection_before_its_engine_configuration(monk
         record._close_configured_engine(controller, engine)
 
 
-@pytest.mark.qt
-@pytest.mark.parametrize("colouring", ("Spectral Faces", "Spectral Edges", "Bar Colours"))
-def test_existing_extruded_rainbow_colour_field_is_consumed_only_by_spectral_colouring(target, colouring):
-    capture, host = target
-    descriptor = get_visualizer_mode_descriptor("extruded_spectrum")
-    assert descriptor.rainbow_controls is False
-    assert "extruded_spectrum_rainbow_enabled" not in _BASE
-    common = {
-        "extruded_spectrum_colouring": colouring, "extruded_spectrum_hue_drift": 1.0,
-        "extruded_spectrum_face_mirror": 0.0, "extruded_spectrum_reflection": 0.0,
-        "extruded_spectrum_shadow_enabled": False,
-        "extruded_spectrum_rainbow_ghost": False,  # independent animated ghost pass is not under test
-    }
-    snapshot = _snapshot(**common)
-    def at_animation(seconds):
-        mode_state = dataclasses.replace(snapshot.logical.mode_state, animation_time=seconds)
-        return dataclasses.replace(snapshot, logical=dataclasses.replace(snapshot.logical, mode_state=mode_state))
-    initial = capture.render(host, at_animation(0.0))
-    drifted = capture.render(host, at_animation(1.0))
-    if colouring == "Bar Colours":
-        # Exact, or within one level at 8x multisampling (tests/_extruded_spectrum_repeatability.py).
-        assert same_render(initial, drifted, snapshot.logical.mode_state.parameters)
-    else:
-        assert (np.abs(initial[..., :3] - drifted[..., :3]).max(axis=2) > 8).sum() > 200
-        from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_hue_shift
-        assert extruded_hue_shift(0.0, 0.0) == 0.0
-        assert extruded_hue_shift(1.0, 0.0) == 0.0

@@ -147,60 +147,6 @@ def test_record_drops_on_ring_lock_contention_instead_of_waiting(tmp_path: Path)
     assert not thread.is_alive()
 
 
-def test_frame_swap_trace_uses_new_draw_sequence_not_last_ever_identity() -> None:
-    root = Path(__file__).resolve().parents[1]
-    telemetry = (root / "rendering" / "quick" / "visualizer" / "telemetry.py").read_text(encoding="utf-8")
-    scene = (root / "rendering" / "quick" / "scene_controller.py").read_text(encoding="utf-8")
-
-    trace_method = telemetry.split("def trace_last_draw", 1)[1].split("def note_sync", 1)[0]
-    # The swap observer runs directly on the same Quick render thread as
-    # note_draw(); it must never contend with GUI snapshot telemetry.
-    assert "self._trace_draw_sequence" in trace_method
-    assert "acquire(" not in trace_method
-
-    swap_method = scene.split("def _trace_frame_swapped", 1)[1].split("def _on_frame_swapped", 1)[0]
-    assert "draw_sequence <= self._frame_trace_last_swapped_draw_sequence" in swap_method
-    assert swap_method.index("self._frame_trace_last_swapped_draw_sequence = draw_sequence") < swap_method.index("trace.record(")
-    assert "FrameTraceEvent.FRAME_SWAP" in swap_method
-
-
-def test_visualizer_trace_draw_sequence_advances_once_per_draw() -> None:
-    # telemetry.py itself is deliberately PySide/OpenGL-free. Load that exact
-    # module without importing the visualizer package, whose public __init__
-    # legitimately exposes render hosts that require the installed runtime.
-    import importlib.util
-
-    telemetry_path = (
-        Path(__file__).resolve().parents[1]
-        / "rendering"
-        / "quick"
-        / "visualizer"
-        / "telemetry.py"
-    )
-    spec = importlib.util.spec_from_file_location(
-        "_srpss_visualizer_telemetry_contract", telemetry_path
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    try:
-        spec.loader.exec_module(module)
-        VisualizerRenderNodeTelemetry = module.VisualizerRenderNodeTelemetry
-    finally:
-        sys.modules.pop(spec.name, None)
-
-    telemetry = VisualizerRenderNodeTelemetry()
-    assert telemetry.trace_last_draw() == (0, 0, 0.0)
-
-    telemetry.note_draw("bubble", logical_revision=41, logical_timestamp=1.25)
-    assert telemetry.trace_last_draw() == (1, 41, 1.25)
-    # Reading the latch does not manufacture a new presentation boundary.
-    assert telemetry.trace_last_draw() == (1, 41, 1.25)
-
-    telemetry.note_draw("bubble", logical_revision=41, logical_timestamp=1.25)
-    assert telemetry.trace_last_draw() == (2, 41, 1.25)
-
-
 def test_report_keeps_latency_per_screen_and_counts_repeat_draws(tmp_path: Path) -> None:
     trace_path = tmp_path / "trace.bin"
     header = struct.Struct("<8sHHI")
@@ -310,57 +256,6 @@ def test_report_correlates_parent_prefetch_handoffs_with_late_visualizer_work(
         "screen=2 prefetch_handoff_overlap interval=render_begin->render_draw "
         "intervals=1 late_over_16_7ms=1 late_overlapping_handoff=0"
     ) in out
-
-
-def test_render_trace_splits_sync_wait_from_python_gl_work() -> None:
-    root = Path(__file__).resolve().parents[1]
-    item = (root / "rendering" / "quick" / "visualizer" / "item.py").read_text(
-        encoding="utf-8"
-    )
-    node = (root / "rendering" / "quick" / "visualizer" / "node.py").read_text(
-        encoding="utf-8"
-    )
-    host = (root / "rendering" / "quick" / "visualizer" / "render_host.py").read_text(
-        encoding="utf-8"
-    )
-    sync_tail = item.split("node.synchronize(", 1)[1].split("self._retirement.set_node", 1)[0]
-    assert "FrameTraceEvent.QUICK_SYNC_READY" in sync_tail
-    render_body = node.split("def render(", 1)[1].split("def releaseResources", 1)[0]
-    assert "FrameTraceEvent.RENDER_BEGIN" in render_body
-    assert render_body.index("FrameTraceEvent.RENDER_BEGIN") < render_body.index(
-        "FrameTraceEvent.RENDER_PREP_READY"
-    )
-    assert render_body.index("FrameTraceEvent.RENDER_PREP_READY") < render_body.index(
-        "FrameTraceEvent.RENDER_HOST_BEGIN"
-    )
-    assert render_body.index("FrameTraceEvent.RENDER_HOST_BEGIN") < render_body.index(
-        "self._render_host.render("
-    )
-    assert render_body.index("self._render_host.render(") < render_body.index(
-        "FrameTraceEvent.RENDER_HOST_READY"
-    )
-    assert render_body.index("FrameTraceEvent.RENDER_HOST_READY") < render_body.index(
-        "FrameTraceEvent.RENDER_DRAW"
-    )
-
-    host_body = host.split("def render(", 1)[1].split(
-        "def release_inactive_implementations", 1
-    )[0]
-    assert host_body.index("InheritedGlState.capture_render_host()") < host_body.index(
-        "FrameTraceEvent.RENDER_GL_STATE_READY"
-    )
-    assert host_body.index("inherited_gl_state is not None") < host_body.index(
-        "FrameTraceEvent.RENDER_GL_STATE_READY"
-    )
-    assert host_body.index("FrameTraceEvent.RENDER_GL_STATE_READY") < host_body.index(
-        "FrameTraceEvent.RENDER_MODE_BEGIN"
-    )
-    assert host_body.index("FrameTraceEvent.RENDER_MODE_BEGIN") < host_body.index(
-        "implementation.render(frame)"
-    )
-    assert host_body.index("implementation.render(frame)") < host_body.index(
-        "FrameTraceEvent.RENDER_MODE_READY"
-    )
 
 
 def test_report_timeline_exposes_load_windows_without_runtime_overhead(tmp_path: Path) -> None:
@@ -627,54 +522,6 @@ def test_report_splits_background_idle_transition_and_render_entry_overlap(tmp_p
     assert "sync_ready_render_begin_background_render_overlap scope=all gaps=2 overlap_gaps=2" in out
 
 
-def test_clip_trace_is_explicit_deferred_and_absent_from_untraced_clip_calls() -> None:
-    root = Path(__file__).resolve().parents[1]
-    node = (root / "rendering" / "quick" / "visualizer" / "node.py").read_text(
-        encoding="utf-8"
-    )
-    clip = (root / "rendering" / "quick" / "visualizer" / "clip_host.py").read_text(
-        encoding="utf-8"
-    )
-
-    assert "current_frame_trace" not in clip
-    assert "if trace is None:" in node
-    assert "self._clip_host.begin(clip_frame, state)" in node
-    assert "trace_context=clip_trace" in node
-    assert node.index("FrameTraceEvent.RENDER_DRAW") < node.index("clip_trace.flush()")
-
-    begin_body = clip.split("def begin(", 1)[1].split("def end(", 1)[0]
-    assert begin_body.index("CLIP_BEGIN_RESOURCES_READY") < begin_body.index(
-        "CLIP_BEGIN_INHERITED_READY"
-    )
-    assert begin_body.index("CLIP_BEGIN_INHERITED_READY") < begin_body.index(
-        "CLIP_BEGIN_SETUP_READY"
-    )
-    capture_body = clip.split("def capture(", 1)[1].split("def restore(", 1)[0]
-    assert capture_body.index("CLIP_BEGIN_INHERITED_SCISSOR_READY") < capture_body.index(
-        "CLIP_BEGIN_INHERITED_FRONT_READY"
-    )
-    draw_body = clip.split("def _draw_mask(", 1)[1].split("__all__", 1)[0]
-    assert draw_body.index("CLIP_BEGIN_MASK_BINDINGS_READY") < draw_body.index(
-        "CLIP_BEGIN_MASK_STATE_READY"
-    )
-    assert draw_body.index("CLIP_BEGIN_MASK_STATE_READY") < draw_body.index(
-        "CLIP_BEGIN_MASK_GL_STATE_APPLIED"
-    )
-    assert draw_body.index("CLIP_BEGIN_MASK_GL_STATE_APPLIED") < draw_body.index(
-        "CLIP_BEGIN_MASK_UNIFORMS_READY"
-    )
-    assert draw_body.index("CLIP_BEGIN_MASK_UNIFORMS_READY") < draw_body.index(
-        "CLIP_BEGIN_MASK_DRAW_READY"
-    )
-    assert draw_body.index("CLIP_BEGIN_MASK_DRAW_READY") < draw_body.index(
-        "CLIP_BEGIN_MASK_RESTORE_READY"
-    )
-    end_body = clip.split("def end(", 1)[1].split("def release_resources", 1)[0]
-    assert end_body.index("CLIP_END_SETUP_READY") < end_body.index(
-        "CLIP_END_INHERITED_READY"
-    )
-
-
 def test_report_splits_clip_stages_and_reports_parent_contribution(tmp_path: Path) -> None:
     trace_path = tmp_path / "clip_trace.bin"
     header = struct.Struct("<8sHHI")
@@ -807,51 +654,6 @@ def test_report_refines_clip_state_and_actual_draw_call_when_chk25_events_exist(
         "median_ms=2.000 p95_ms=2.000 p99_ms=2.000 "
         "parent_total_share_pct=20.00"
     ) in out
-
-
-def test_chk26_clipped_gl_state_is_captured_once_and_carried_through_mode() -> None:
-    root = Path(__file__).resolve().parents[1]
-    clip = (root / "rendering" / "quick" / "visualizer" / "clip_host.py").read_text(
-        encoding="utf-8"
-    )
-    node = (root / "rendering" / "quick" / "visualizer" / "node.py").read_text(
-        encoding="utf-8"
-    )
-    host = (root / "rendering" / "quick" / "visualizer" / "render_host.py").read_text(
-        encoding="utf-8"
-    )
-    shared = (root / "rendering" / "quick" / "visualizer" / "gl_state.py").read_text(
-        encoding="utf-8"
-    )
-
-    assert "InheritedGlState.capture_clipped_shared" in clip
-    assert "run.inherited_gl_state =" in clip
-    assert clip.count("inherited_gl_state=run.inherited_gl_state") >= 3
-    assert "inherited_gl_state=clip_run.inherited_gl_state" in node
-    assert "if inherited_gl_state is not None" in host
-    assert "InheritedGlState.capture_render_host()" in host
-    assert "CLIP_BEGIN_SHARED_GL_STATE_READY" in shared
-
-    # The shared snapshot is safe to reuse through the mode because color-mask
-    # ownership remains exclusive to the clip host. A future mode that starts
-    # changing color writes must extend the common fence instead of silently
-    # invalidating the carried-state contract.
-    implementation_root = root / "rendering" / "quick" / "visualizer" / "implementations"
-    # 5.1.3 (6dd336b7) added Bubble's ambient pass, which draws into its OWN
-    # FBO and must open color writes there. It is admitted only because it
-    # captures the live mask first and restores it in ``finally``, so the
-    # carried snapshot is still truthful when control returns to the mode.
-    for path in sorted(implementation_root.glob("*.py")):
-        source = path.read_text(encoding="utf-8")
-        if "glColorMask" not in source:
-            continue
-        assert path.name == "bubble_ambient_gl.py", path.name
-        # Captured through the one direct GL reader (rendering/quick/gl_query.py), as the Quick fence does.
-        assert "color_mask = gl_query.get_bools(gl.GL_COLOR_WRITEMASK, 4)" in source
-        restore_tail = source.split("finally:", 1)[1]
-        assert "gl.glColorMask(*color_mask)" in restore_tail
-        assert source.count("glColorMask(") == 2
-    assert "glColorMask" not in host
 
 
 def test_report_splits_chk26_shared_capture_and_tail_without_rewriting_old_stages(
@@ -1006,66 +808,6 @@ def test_frame_trace_report_reads_rolling_segments_oldest_to_newest(
     assert "records=30 capacity=512" in completed.stdout
     assert "trace_segments=3 retention=rolling_oldest_to_newest" in completed.stdout
     assert "logical_publish: 30" in completed.stdout
-
-
-def test_render_host_lazy_quad_reads_its_bindings_through_gl_query() -> None:
-    root = Path(__file__).resolve().parents[1]
-    source = (
-        root / "rendering" / "quick" / "visualizer" / "render_host.py"
-    ).read_text(encoding="utf-8")
-    ensure_quad = source.split("def _ensure_quad(self)", 1)[1]
-    assert "gl_query.get_int(gl.GL_VERTEX_ARRAY_BINDING)" in ensure_quad
-    assert "gl_query.get_int(gl.GL_ARRAY_BUFFER_BINDING)" in ensure_quad
-
-
-def test_chk27_sync_attribution_is_explicit_trace_only_and_preserves_legacy_markers() -> None:
-    root = Path(__file__).resolve().parents[1]
-    frame_trace_source = (root / "core" / "performance" / "frame_trace.py").read_text(
-        encoding="utf-8"
-    )
-    publication_sync = (
-        root / "widgets" / "spotify_visualizer" / "quick_presentation_sync.py"
-    ).read_text(encoding="utf-8")
-    item = (root / "rendering" / "quick" / "visualizer" / "item.py").read_text(
-        encoding="utf-8"
-    )
-    reporter = (root / "tools" / "frame_trace_report.py").read_text(encoding="utf-8")
-
-    for event_name in (
-        "GUI_PRESENTATION_COMMIT_READY",
-        "GUI_PRESENT_REQUEST_READY",
-        "QUICK_SYNC_ITEM_ENTRY",
-        "QUICK_SYNC_SNAPSHOT_ACQUIRED",
-    ):
-        assert event_name in frame_trace_source
-        assert event_name in publication_sync + item
-
-    # Existing authority markers remain intact so CHK23-26 traces and reports
-    # retain the same aggregate publication -> Quick synchronization seam.
-    assert "FrameTraceEvent.GUI_SNAPSHOT_PUBLISH" in publication_sync
-    assert "FrameTraceEvent.QUICK_SYNC_CONSUME" in item
-    assert '(3, 4, "gui_snapshot->quick_sync")' in reporter
-
-    # No untraced timestamping: updatePaintNode only asks perf_counter for the
-    # entry timestamp when an explicit --frame-trace sink has been injected.
-    update_body = item.split("def updatePaintNode(", 1)[1].split("__all__", 1)[0]
-    assert "time.perf_counter_ns() if trace is not None else None" in update_body
-    assert update_body.index("QUICK_SYNC_ITEM_ENTRY") < update_body.index(
-        "QUICK_SYNC_CONSUME"
-    )
-    assert update_body.index("QUICK_SYNC_SNAPSHOT_ACQUIRED") < update_body.index(
-        "QUICK_SYNC_CONSUME"
-    )
-
-    sync_body = publication_sync.split("def sync_latest(self)", 1)[1].split(
-        "__all__", 1
-    )[0]
-    assert sync_body.index("GUI_SNAPSHOT_PUBLISH") < sync_body.index(
-        "GUI_PRESENTATION_COMMIT_READY"
-    )
-    assert sync_body.index("GUI_PRESENTATION_COMMIT_READY") < sync_body.index(
-        "GUI_PRESENT_REQUEST_READY"
-    )
 
 
 def test_report_splits_chk27_gui_snapshot_to_quick_sync_attribution(
@@ -1226,51 +968,6 @@ def test_report_splits_chk28_qt_native_admission_and_render_phases(
     ) in out
 
 
-def test_chk29_bubble_mode_trace_is_explicit_deferred_sidecar_only() -> None:
-    root = Path(__file__).resolve().parents[1]
-    frame_trace_source = (root / "core" / "performance" / "frame_trace.py").read_text(
-        encoding="utf-8"
-    )
-    render_contract = (
-        root / "rendering" / "quick" / "visualizer" / "render_contract.py"
-    ).read_text(encoding="utf-8")
-    bubble = (
-        root / "rendering" / "quick" / "visualizer" / "implementations" / "bubble.py"
-    ).read_text(encoding="utf-8")
-    node = (root / "rendering" / "quick" / "visualizer" / "node.py").read_text(
-        encoding="utf-8"
-    )
-    reporter = (root / "tools" / "frame_trace_report.py").read_text(
-        encoding="utf-8"
-    )
-
-    events = (
-        "BUBBLE_LAYOUT_PAYLOAD_READY",
-        "BUBBLE_PROGRAM_READY",
-        "BUBBLE_COMMON_UNIFORMS_READY",
-        "BUBBLE_REACTIVE_UNIFORMS_READY",
-        "BUBBLE_STYLE_UNIFORMS_READY",
-        "BUBBLE_VAO_READY",
-        "BUBBLE_DRAW_READY",
-    )
-    for event_name in events:
-        assert event_name in frame_trace_source
-        assert event_name in bubble
-
-    assert "class VisualizerModeTraceContext" in render_contract
-    assert "time.perf_counter_ns()" in render_contract
-    assert "trace = frame.trace_context" in bubble
-    assert "bubble_render_p95_tail_stage" in reporter
-
-    render_body = node.split("def render(self, state:", 1)[1].split(
-        "def releaseResources", 1
-    )[0]
-    assert "if trace is not None:\n                mode_trace = VisualizerModeTraceContext(" in render_body
-    assert render_body.index("FrameTraceEvent.RENDER_DRAW") < render_body.index(
-        "mode_trace.flush()"
-    )
-
-
 def test_report_splits_chk29_bubble_render_body(tmp_path: Path) -> None:
     trace_path = tmp_path / "chk29_bubble_trace.bin"
     header = struct.Struct("<8sHHI")
@@ -1323,7 +1020,6 @@ def test_report_splits_chk29_bubble_render_body(tmp_path: Path) -> None:
 def test_native_visualizer_draw_and_swap_share_the_actual_drawing_cycle() -> None:
     from types import SimpleNamespace
     from rendering.quick.scene_controller import QuickSceneController
-    from rendering.quick.visualizer.telemetry import VisualizerRenderNodeTelemetry
 
     records = []
     counter = SimpleNamespace(draws=35, refused_run=0, failing=False)
@@ -1336,7 +1032,6 @@ def test_native_visualizer_draw_and_swap_share_the_actual_drawing_cycle() -> Non
         _frame_trace_last_swapped_draw_sequence=0,
         _frame_trace_native_baseline=None,
         _frame_trace_native_draw_cycle=0,
-        _visualizer_telemetry=VisualizerRenderNodeTelemetry(),
         _visualizer_item=SimpleNamespace(native_route=route),
     )
     for name in dir(QuickSceneController):

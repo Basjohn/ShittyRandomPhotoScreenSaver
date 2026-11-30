@@ -1,18 +1,18 @@
 """Studio <-> Settings lifecycle on a real VisualizersTab inside a never-shown dialog.
 
 Nothing here shows a window: the Studio shell renders through QQuickRenderControl
-(OffscreenStudioSurface) and the Settings dialog is never shown, so concealment is
+(HiddenStudioSurface) and the Settings dialog is never shown, so concealment is
 tracked by WindowPresence without native window calls.
 """
 from __future__ import annotations
-
-import threading
 
 import pytest
 
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
 from core.settings.visualizer_presets import get_custom_preset_index
 from ui.studio.waveform_adapter import WaveformStudioAdapter
+
+pytestmark = pytest.mark.usefixtures("native_core")
 
 MODE = "waveform_ribbon"
 
@@ -32,45 +32,37 @@ def no_gl_checks():
     disable_per_call_gl_error_checking()
 
 
-class CountingRenderer:
-    created = 0
-    released = 0
-    threads: set = set()
-
-    def __init__(self):
-        type(self).created += 1
-
-    def prepare(self, card, frame):
-        type(self).threads.add(threading.get_ident())
-        return True
-
-    def render(self, card, frame):
-        assert card.quad_vao > 0 and min(card.viewport[2:]) > 0
-
-    def release(self):
-        type(self).released += 1
-
-
 class LightAdapter(WaveformStudioAdapter):
-    """Real schema/evaluator; a counting renderer keeps the lifecycle tests GPU-light."""
-
-    def create_renderer(self):
-        return CountingRenderer()
+    """Real schema/evaluator; no recorded clips. (The Studio draws through the native route alone: the counting
+    Python renderer these tests counted went with the adapter's ``create_renderer``.)"""
 
     def recorded_clips(self):
         return ()          # no background clip analysis in lifecycle tests
 
 
+_MADE: list = []
+
+
 @pytest.fixture(autouse=True)
-def _reset_counts():
-    CountingRenderer.created = CountingRenderer.released = 0
-    CountingRenderer.threads = set()
+def _close_active_studio():
     from ui.studio.controller import StudioController
     yield
     active = StudioController.active()
     if active is not None:
         active.close()
     assert StudioController.active() is None
+    # A test that emulates a lost window (``surface.lost.emit()``), a failing retirement or an application quit can
+    # leave its hidden surface unretired (the controller drops a lost surface, as a destroyed window has nothing left
+    # to retire). Its claim on the process's one hidden host is released here so the next test's surface can claim it.
+    from rendering.quick.visualizer.native_capture import release_hidden_host
+    made, _MADE[:] = tuple(_MADE), []
+    for surface in made:
+        try:
+            surface.retire()
+        except Exception:
+            pass                       # the test broke this retirement on purpose (or its host already went)
+        finally:
+            release_hidden_host(surface)
 
 
 @pytest.fixture
@@ -99,11 +91,12 @@ def dialog_tab(qt_app, settings_manager):
 
 
 def _surfaces(store, **kwargs):
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
 
     def factory(controller):
-        surface = OffscreenStudioSurface(controller, size=kwargs.get("size", (960, 600)), present_on_show=False)
+        surface = HiddenStudioSurface(controller, size=kwargs.get("size", (960, 600)), present_on_show=False)
         store.append(surface)
+        _MADE.append(surface)
         return surface
     return factory
 
@@ -129,8 +122,6 @@ def test_custom_body_offers_the_studio_and_keeps_the_camera_checkbox(qt_app, dia
     button = getattr(tab, f"_{MODE}_studio_button")
     body = getattr(tab, f"_{MODE}_settings_container")
     assert body.isAncestorOf(button)
-    from ui.widgets.waveform_ribbon_preview import WaveformPreview
-    assert body.findChildren(WaveformPreview) == []
     slider = tab._get_visualizer_preset_slider(MODE)
     assert slider._include_starting_view is not None           # camera-save choice unchanged
     calls = []
@@ -154,7 +145,6 @@ def test_open_hides_only_after_first_frame_edits_save_once_and_close_restores_sa
     surface.pump()
     assert controller.state == "presented" and presence.concealed
     assert StudioController.active() is controller
-    assert CountingRenderer.created == 1 and CountingRenderer.threads
 
     bridge = controller.bridge
     # Live gesture: previews render, nothing is saved until the gesture ends.
@@ -178,7 +168,6 @@ def test_open_hides_only_after_first_frame_edits_save_once_and_close_restores_sa
     assert controller.state == "closed" and StudioController.active() is None
     assert not presence.concealed and presence.reveal_count == 1 and presence.widget is dialog
     assert surface.retired and controller.transport.stopped
-    assert CountingRenderer.released == CountingRenderer.created
     # Settings was refreshed from the new canonical state, not stale widgets.
     from ui.tabs.media.spec_mode_builder import collect_spec_mode_settings
     assert collect_spec_mode_settings(tab, MODE)[f"{MODE}_ribbons"][1]["height"] == pytest.approx(1.3)
@@ -213,7 +202,6 @@ def test_repeated_open_close_cycles_hydrate_latest_state_and_leave_nothing_runni
         controller.close()
         assert not controller.presence.concealed and StudioController.active() is None
         assert surfaces[-1].retired and not controller.transport.wants_frames
-    assert CountingRenderer.created == CountingRenderer.released == 5
     assert len({id(c.presence.widget) for c in controllers}) == 1          # always the same Settings
     qt_app.processEvents()
     assert _stored(settings_manager)[f"{MODE}_ribbons"][0]["width"] == pytest.approx(1.2)

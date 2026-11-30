@@ -12,7 +12,9 @@ import pytest
 
 
 def test_the_application_entry_disables_per_call_checking_before_gl_loads():
-    code = ("import sys, main, OpenGL\n"
+    # The entry no longer loads OpenGL.GL itself (no Python Visualizer drawing); whatever loads it later loads it
+    # with the per-call checking already off.
+    code = ("import sys, main, OpenGL\nimport OpenGL.GL\n"
             "print(OpenGL.ERROR_CHECKING, 'OpenGL.GL' in sys.modules)\n")
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180, check=True)
     assert result.stdout.strip().splitlines()[-1] == "False True"
@@ -43,15 +45,3 @@ def test_a_pending_gl_error_is_drained_and_raised_once_per_frame(qt_app):
         capture.close()
 
 
-def test_both_quick_render_nodes_check_once_inside_their_failure_handling():
-    """The check sits in the GL render node's ``try`` before success is noted, so an error
-    reaches its ``RenderFailureLog`` like any render failure (N5.2h: the Python background node is gone)."""
-    import inspect
-
-    from rendering.quick.visualizer.node import VisualizerRenderNode
-
-    for node, label in ((VisualizerRenderNode, "Visualizer render node"),):
-        source = inspect.getsource(node.render)
-        check = source.index(f'raise_pending_gl_error(gl, "{label}")')
-        assert source.index("try:") < check < source.index("note_success()") < source.index("except Exception")
-        assert source.count("raise_pending_gl_error") == 1

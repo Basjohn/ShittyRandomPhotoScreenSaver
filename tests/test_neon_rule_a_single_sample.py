@@ -1,13 +1,12 @@
-"""Neon Lake's rule (a) (Current_Plan.md N5.5, P) judges its multisampled scene by the single-sampled form (D8 point 1;
-the proof guide, section 3). The native program's samples are held at one on the native side
+"""Neon Lake's owner replay (Current_Plan.md N5.5, P) draws its multisampled scene in the single-sampled form (D8 point
+1; the proof guide, section 3). The native program's samples are held at one on the native side
 (``shockwave_grid_program.single_sampled``, entered by the owner's ``native_single_sampled`` around the native run
-alone), never inside ``single_sample_scene_targets``, whose source keys every Python reference. And the scripted runs
-(``native_record_identity.SCRIPTED_RUNS``, Neon's ``:coverage``) are planned only where named, on the base Settings,
-under a reference key of their own.
+alone), never inside ``single_sample_scene_targets``. And the scripted runs (``native_record_identity.SCRIPTED_RUNS``,
+Neon's ``:coverage``) are planned only where named, on the base Settings.
 
 Negative controls: after the block the tier's samples are back (the product never draws single-sampled);
 ``single_sample_scene_targets`` alone leaves the native variant at the tier's samples; the default plan has no
-scripted run, and the base run's reference key is the same as before.
+scripted run.
 """
 from __future__ import annotations
 
@@ -64,13 +63,3 @@ def test_the_coverage_run_is_planned_only_where_named_on_the_base_settings():
     assert [(key, suffix, placement) for key, suffix, _s, placement in named] == [
         ("shockwave_grid:coverage", ":coverage", "display")]
     assert named[0][2] == base
-
-
-def test_the_coverage_run_has_its_script_and_a_reference_key_of_its_own():
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    assert parity.reference_suffix("shockwave_grid", "") == ""                            # control
-    assert parity.reference_suffix("shockwave_grid", ":b") == ":b"
-    suffix = parity.reference_suffix("shockwave_grid", ":coverage")
-    assert suffix.startswith(":coverage#") and len(suffix) > len(":coverage#")
-    assert parity.reference_suffix("spectrum", ":coverage") == ":coverage"

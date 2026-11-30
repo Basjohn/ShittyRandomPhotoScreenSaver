@@ -13,7 +13,7 @@ frame (``raise_pending_gl_error``) inside its existing failure handling, so a GL
 reported (through the node's ``RenderFailureLog``), now per node and frame rather than per call.
 An error left by GL work outside a node's frame (warm-up steps, releases) surfaces at the next
 node frame. Tests and tools keep PyOpenGL's per-call checking, which is stricter, except tools that measure
-production cost (``tools/visualizer_cost_probe.py``), which turn it off as the application does.
+production cost, which turn it off as the application does.
 """
 from __future__ import annotations
 

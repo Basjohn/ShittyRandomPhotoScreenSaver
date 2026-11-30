@@ -21,6 +21,8 @@ import pytest
 
 from tools import studio_clip_loop_wrap as wrap
 
+pytestmark = pytest.mark.usefixtures("native_core")
+
 CLIP = "growing_pains"                 # the shortest of the shipped clips to analyse
 AT = 6.0                               # seconds into the second pass
 TICK_HZ = 90.0                         # the logical cadence the recorded inputs are stepped at
@@ -63,7 +65,7 @@ def playing_studio(qt_app, no_gl_checks):
     transport on a fake clock the test advances."""
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
-    from ui.studio.surface import OffscreenStudioSurface
+    from ui.studio.surface import HiddenStudioSurface
     opened = []
 
     def open_mode(mode):
@@ -72,7 +74,7 @@ def playing_studio(qt_app, no_gl_checks):
         surfaces = []
 
         def factory(controller):
-            surfaces.append(OffscreenStudioSurface(controller, size=(960, 600), present_on_show=False))
+            surfaces.append(HiddenStudioSurface(controller, size=(960, 600), present_on_show=False))
             return surfaces[0]
         controller = StudioController(adapter, _Store(), _Presence(), factory)
         now = [0.0]

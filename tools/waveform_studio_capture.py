@@ -185,7 +185,7 @@ def main() -> int:
     parser.add_argument("--clip", default="", help="Recorded clip to analyse and show (slow): a shipped clip id "
                              "(rag_doll, human, growing_pains) or a logs/visualizer_recordings stem")
     parser.add_argument("--source-time", type=float, default=None,
-                        help="With --clip: seconds from the recording's first frame (as tools/waveform_ribbon_capture --start)")
+                        help="With --clip: seconds from the recording's first frame")
     parser.add_argument("--compare", type=Path, default=None,
                         help="A production capture PNG to place beside the Studio's presented frame")
     parser.add_argument("--framing", default="", help="Viewport framing id (default: the mode's own default)")

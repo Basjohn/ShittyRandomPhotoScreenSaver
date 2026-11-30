@@ -11,13 +11,11 @@ The controller is wired to the application's quit as ``ui/studio/settings_link.o
 (``aboutToQuit`` -> ``close_for_quit``). The toy mode is inspector-only (no viewport, so no OpenGL render node on a
 Vulkan window) and the presence conceals nothing (no Settings window is ever shown).
 
-usage: python tests/_studio_exit_probe.py <state_dir> <wired|unwired> <qt|core>
+usage: python tests/_studio_exit_probe.py <state_dir> <wired|unwired>
 
 ``unwired`` is the negative control: the quit edge is not connected, so the Studio window is alive when the loop ends.
-``qt``: the window kept on Qt Quick's own Vulkan device (the core's host answer withheld: the window as it was
-before N5.8, never the product's now).
-``core``: the window as the product makes it (N5.8): ``StudioWindowSurface`` hands it to the native core before its
-first show (``bootstrap.host_or_quit_quick_window``), as a display window is.
+The window is the product's (N5.8): ``StudioWindowSurface`` hands it to the native core before its first show
+(``bootstrap.host_or_quit_quick_window``), as a display window is.
 """
 from __future__ import annotations
 
@@ -39,7 +37,7 @@ def main() -> int:
 
     from rendering.quick import bootstrap
 
-    state_dir, variant, device = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+    state_dir, variant = Path(sys.argv[1]), sys.argv[2]
     bootstrap.configure_quick_graphics(reason="studio-exit-probe", backend="vulkan", start_state_dir=state_dir)
     app = QApplication(sys.argv[:1])
     bootstrap.start_quick_backend()
@@ -129,8 +127,6 @@ def main() -> int:
             window.setGeometry(bound.x() + 16, bound.y() + 16, 64, 64)
             window.show()
 
-    if device == "qt":
-        bootstrap.host_or_quit_quick_window = lambda _window, *, reason, degraded=None: None     # kept off the core's device
     surfaces: list[StudioWindowSurface] = []
 
     def factory(controller):
@@ -140,7 +136,7 @@ def main() -> int:
     controller = StudioController(InspectorOnlyToy(), Store(), Presence(), factory)
     if variant == "wired":
         app.aboutToQuit.connect(controller.close_for_quit)
-    report: dict = {"variant": variant, "device": device}
+    report: dict = {"variant": variant}
     assert controller.open(), "the Studio did not open"
     window = surfaces[0].window
 
