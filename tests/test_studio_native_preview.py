@@ -359,3 +359,25 @@ def test_the_native_studio_preview_publishes_every_ported_modes_frame(native_cor
     finally:
         controller.close()
         surface.retire()
+
+
+@pytest.mark.parametrize("ratio", (1.0, 1.25, 1.5, 2.0))
+@pytest.mark.parametrize("slot_origin, slot_size, extent", (
+    ((0.0, 0.0), (1001.0, 540.0), (16.0, 9.0)),        # the reported failure: a frame 16.5 px in
+    ((312.4, 57.3), (977.0, 611.0), (16.0, 9.0)),      # a slot itself between pixels
+    ((0.0, 0.0), (640.0, 999.0), (4.0, 3.0)),          # letterboxed vertically, odd remainder
+    ((10.0, 20.0), (800.0, 450.0), None),               # no extent: the whole slot
+))
+def test_the_studio_viewport_lies_on_whole_device_pixels(slot_origin, slot_size, extent, ratio):
+    from ui.studio.surface import whole_pixel_frame
+
+    x, y, width, height = whole_pixel_frame(slot_origin, slot_size, extent, ratio)
+    for value in (slot_origin[0] + x, slot_origin[1] + y, width, height):
+        assert abs(value * ratio - round(value * ratio)) < 1e-9
+    # Still the letterbox: centred and fitting the slot to within a device pixel.
+    assert -1.0 / ratio <= x and x + width <= slot_size[0] + 1.0 / ratio
+    assert -1.0 / ratio <= y and y + height <= slot_size[1] + 1.0 / ratio
+    assert abs((x + width / 2.0) - slot_size[0] / 2.0) <= 1.0 / ratio
+    assert abs((y + height / 2.0) - slot_size[1] / 2.0) <= 1.0 / ratio
+    if extent is not None:
+        assert min(abs(width - slot_size[0]), abs(height - slot_size[1])) <= 1.0 / ratio

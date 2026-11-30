@@ -34,6 +34,35 @@ def _keep_until_destroyed(obj: QObject) -> None:
     obj.destroyed.connect(lambda *_args, o=obj: _RETIRING.discard(o))
 
 
+def _window_ratio(window: QQuickWindow) -> float:
+    ratio = float(window.effectiveDevicePixelRatio() or window.devicePixelRatio() or 1.0)
+    return ratio if ratio > 0.0 else 1.0
+
+
+def whole_pixel_frame(slot_origin: tuple[float, float], slot_size: tuple[float, float],
+                      extent: tuple[float, float] | None, ratio: float) -> tuple[float, float, float, float]:
+    """The scene viewport's rect in the slot (x, y, width, height): ``extent`` (the presented world's, None for the
+    whole slot) letterboxed in the slot and centred, with its window position and size on whole device pixels.
+
+    The native route draws the viewport into the window's pixels and accepts only a whole-pixel offset
+    (``rendering.native.spectrum.compose_window_from_target``): a centred frame half a pixel off (a slot an odd number
+    of pixels wider or taller than the frame) failed every Studio preview on both APIs ("the native route failed
+    drawing"). ``slot_origin``: the slot's top-left in the window, logical; ``ratio``: the window's device pixel
+    ratio."""
+    width, height = float(slot_size[0]), float(slot_size[1])
+    x = y = 0.0
+    if extent is not None and width > 0 and height > 0 and extent[0] > 0 and extent[1] > 0:
+        scale = min(width / extent[0], height / extent[1])
+        w, h = extent[0] * scale, extent[1] * scale
+        x, y = (width - w) / 2.0, (height - h) / 2.0
+        width, height = w, h
+    ratio = float(ratio) if ratio and ratio > 0.0 else 1.0
+    snap = lambda v: round(v * ratio) / ratio                       # noqa: E731
+    left, top = snap(slot_origin[0] + x), snap(slot_origin[1] + y)
+    width, height = max(0.0, snap(width)), max(0.0, snap(height))
+    return left - slot_origin[0], top - slot_origin[1], width, height
+
+
 class StudioShellHost:
     """QML engine + shell root + viewport inside one QQuickWindow.
 
@@ -81,31 +110,30 @@ class StudioShellHost:
         self.native = True
         viewport.setZ(-1.0)       # QML status/overlay children of the slot draw above the scene
         def fit_viewport(*_args) -> None:
-            # Letterbox the presented world extent (the live card's aspect) inside the slot.
+            # Letterbox the presented world extent (the live card's aspect) inside the slot, on whole device pixels.
             import shiboken6
             if not (shiboken6.isValid(slot) and shiboken6.isValid(viewport)):
                 return                      # teardown: the slot's size signals outlive its items
-            width, height = slot.width(), slot.height()
-            extent = viewport.fit_slot(width, height)
-            if extent is not None and width > 0 and height > 0:
-                scale = min(width / extent[0], height / extent[1])
-                w, h = extent[0] * scale, extent[1] * scale
-                viewport.setX((width - w) / 2.0)
-                viewport.setY((height - h) / 2.0)
-                width, height = w, h
-            else:
-                viewport.setX(0.0)
-                viewport.setY(0.0)
+            from PySide6.QtCore import QPointF
+            origin = slot.mapToScene(QPointF(0.0, 0.0))
+            x, y, width, height = whole_pixel_frame((origin.x(), origin.y()), (slot.width(), slot.height()),
+                                                    viewport.fit_slot(slot.width(), slot.height()),
+                                                    _window_ratio(window))
+            viewport.setX(x)
+            viewport.setY(y)
             viewport.setWidth(width)
             viewport.setHeight(height)
-            slot.setProperty("frameX", viewport.x())
-            slot.setProperty("frameY", viewport.y())
+            slot.setProperty("frameX", x)
+            slot.setProperty("frameY", y)
             slot.setProperty("frameWidth", width)
             slot.setProperty("frameHeight", height)
 
         self._fit_viewport = fit_viewport
         slot.widthChanged.connect(self._fit_viewport)
         slot.heightChanged.connect(self._fit_viewport)
+        slot.xChanged.connect(self._fit_viewport)
+        slot.yChanged.connect(self._fit_viewport)
+        window.screenChanged.connect(self._fit_viewport)      # a new device pixel ratio moves the pixel grid
         viewport.extentChanged.connect(self._fit_viewport)
         self._fit_viewport()
         self.viewport = viewport
