@@ -120,6 +120,7 @@
         ],
         "extruded_bubble_sustained": 0.6,
         "extruded_bubble_smoothing": 0.5,
+        "extruded_bubble_extra_calm": 0.0,
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_collision": [
           0.2396,

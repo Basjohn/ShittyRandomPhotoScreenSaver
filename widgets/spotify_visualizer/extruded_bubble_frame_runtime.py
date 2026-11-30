@@ -86,6 +86,7 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         small_pulse=pair("extruded_bubble_small_pulse"),
         sustained=float(parameters["extruded_bubble_sustained"]),
         smoothing=float(parameters["extruded_bubble_smoothing"]),
+        extra_calm=float(parameters.get("extruded_bubble_extra_calm", 0.0)),
         collision=tuple(float(v) for v in parameters["extruded_bubble_collision"]),
         collision_scope=_SCOPES[str(parameters["extruded_bubble_collision_scope"])],
     )

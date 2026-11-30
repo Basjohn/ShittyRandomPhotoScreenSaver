@@ -65,6 +65,12 @@ POP_FADE_S = 0.40
 # Display-only radius smoothing (``display_radius_filter``), at a smoothing amount of 1: a reversal must exceed this
 # share of the bubble's base radius before the drawn radius turns back.
 DISPLAY_REVERSAL_BAND = 0.08
+# Extra Calm (Current_Plan 8.15): the band widens by up to DISPLAY_CALM_GAIN x the recent wobble, the wobble at most
+# DISPLAY_CALM_CAP x the band (``display_radius_filter.calm_band``). samesea and human_heavy1 replayed 60 s each (Preset
+# 2, Small Bubble Visual Smoothing .5) at full Extra Calm: visible flips down 32-44 % for heroes and small bubbles, p90
+# rise and fall lag unchanged (11-12 ms, one 90 Hz tick), no swell missed.
+DISPLAY_CALM_GAIN = 2.0
+DISPLAY_CALM_CAP = 1.0
 
 
 @dataclass
@@ -105,6 +111,9 @@ class BubbleState:
     display_dir: int = 0         # the way the drawn radius last moved (+1 grow, -1 shrink)
     display_speed: float = 0.0   # low-passed drawn movement, base radii per second
     display_hold: float = 0.0    # signed seconds a held reversal has stayed on one side (display_radius_filter)
+    display_wobble: float = 0.0  # Extra Calm's wobble estimate (display_radius_filter.wobble_step)
+    display_target: float = 0.0  # last tick's target radius (Extra Calm)
+    display_target_dir: int = 0  # the way the target last moved (Extra Calm)
     size_gate_energy: float = 0.0  # size gate as drawn: instant open, RENDER_SIZE_RELEASE_S close (hero render seam)
     fade_in_duration: float = 0.0  # alpha-only birth fade; never a geometry/reactivity authority
 
@@ -2197,6 +2206,7 @@ class BubbleSimulation:
         target_radius: float,
         visual_smoothing: float,
         *,
+        extra_calm: float = 0.0,
         track_diagnostics: bool = False,
     ) -> float:
         """Smooth only the drawn radius (hero or small) with ``display_radius_filter`` (a reversal deadband, then a
@@ -2208,6 +2218,9 @@ class BubbleSimulation:
             bubble.display_dir = 0
             bubble.display_speed = 0.0
             bubble.display_hold = 0.0
+            bubble.display_wobble = 0.0
+            bubble.display_target = target_radius
+            bubble.display_target_dir = 0
             if track_diagnostics:
                 self._tracked_big_smoothing_rate_hz = 0.0
                 self._tracked_big_smoothing_mix = 0.0
@@ -2216,11 +2229,23 @@ class BubbleSimulation:
 
         dt = min(0.05, max(1.0 / 240.0, float(self._last_tick_dt or 0.016)))
         previous = bubble.display_radius
+        base = max(bubble.radius, 1e-6)
+        calm = _clamp01(extra_calm)
+        extra = 0.0
+        if calm > 0.0:
+            if bubble.display_target > 0.0:
+                bubble.display_wobble, bubble.display_target_dir = display_radius_filter.wobble_step(
+                    bubble.display_wobble, bubble.display_target, bubble.display_target_dir, target_radius, base, dt)
+            extra = display_radius_filter.calm_band(bubble.display_wobble, calm, DISPLAY_CALM_GAIN, DISPLAY_CALM_CAP,
+                                                    DISPLAY_REVERSAL_BAND, amount)
+        else:
+            bubble.display_wobble = 0.0
+            bubble.display_target_dir = 0
+        bubble.display_target = target_radius
         (bubble.display_radius, bubble.display_latch, bubble.display_dir, bubble.display_speed, bubble.display_hold,
          holding) = display_radius_filter.step(
             previous, bubble.display_latch, bubble.display_dir, bubble.display_speed, bubble.display_hold, target_radius,
-            max(bubble.radius, 1e-6), amount, dt, DISPLAY_REVERSAL_BAND, display_radius_filter.speed_alpha(dt),
-            floor=0.001)
+            base, amount, dt, DISPLAY_REVERSAL_BAND, display_radius_filter.speed_alpha(dt), floor=0.001, extra=extra)
         if track_diagnostics:
             self._tracked_big_smoothing_rate_hz = (
                 display_radius_filter.MAX_CUTOFF_HZ
@@ -2730,6 +2755,7 @@ class BubbleSimulation:
                  big_specular_max_size: float = 2.5,
                  big_visual_smoothing: float = 0.5,
                  small_visual_smoothing: float = 0.0,
+                 extra_calm: float = 0.0,
                  big_contraction_bias: float = 1.0,
                  big_size_clamp: float = 4.0) -> Tuple[List[float], List[float], List[float]]:
         """Return flat lists for uniform upload.
@@ -2849,6 +2875,7 @@ class BubbleSimulation:
                 b,
                 resolved_target_radius,
                 big_visual_smoothing if b.is_big else small_visual_smoothing,
+                extra_calm=extra_calm,
                 track_diagnostics=b.is_big and b is tracked_big,
             )
 

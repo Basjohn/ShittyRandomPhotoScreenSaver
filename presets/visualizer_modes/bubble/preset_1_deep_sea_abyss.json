@@ -68,6 +68,7 @@
         "bubble_small_freq_pulse": 1.1,
         "bubble_big_visual_smoothing": 1.0,
         "bubble_small_visual_smoothing": 0.0,
+        "bubble_extra_calm": 0.0,
         "bubble_big_size_max": 0.037,
         "bubble_small_size_max": 0.01,
         "bubble_big_specular_max_size": 4.03,

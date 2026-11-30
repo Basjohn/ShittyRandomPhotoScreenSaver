@@ -1735,6 +1735,11 @@ _BUBBLE = ModeSettings(
                logical=True, percent=True, tick=10, truncate=True,
                tooltip="Display-only smoothing for small bubble size, the same filter as Hero Visual Smoothing. "
                        "0% = the raw size (no smoothing); raise it if small bubbles judder."),
+        Slider("bubble_extra_calm", "Extra Calm:", 0.0, 1.0, bucket="reactivity",
+               logical=True, percent=True, tick=10, truncate=True,
+               tooltip="Extra display-only calm on top of Visual Smoothing (heroes and small bubbles): the wobble a bubble "
+                       "has shown lately is held back more, while swells and falls on a beat still arrive at once. "
+                       "0% = off. Works only where Visual Smoothing is above 0%."),
         Slider("bubble_big_size_max", "Big Bubble Size:", 0.010, 0.060, bucket="population",
                logical=True, scale=1000, decimals=0, tick=10, truncate=True, display_multiplier=1000,
                tooltip="Base starting radius for big bubbles. Actual size varies ±40% around this value."),
@@ -1947,6 +1952,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Choose how much extended musical energy supports the large-bubble body and influences other ongoing reactions.'),
         Slider("extruded_bubble_smoothing", "Smoothing:", 0.0, 1.0, bucket="reaction",
                tooltip='Display-only smoothing of each bubble’s drawn size: hides frame-to-frame wobble while swells and falls on a beat still arrive at once. 0% = the raw size. Does not change music analysis, physical contacts or emission targets.'),
+        Slider("extruded_bubble_extra_calm", "Extra Calm:", 0.0, 1.0, bucket="reaction",
+               tooltip='Extra display-only calm for small bubbles on top of Smoothing: the wobble a bubble has shown lately is held back more, while swells and falls on a beat still arrive at once (at most a frame later at 100%). Big bubbles are already calm and keep Smoothing alone. 0% = off. Works only where Smoothing is above 0%.'),
         Slider("extruded_bubble_idle", "Idle Energy:", 0.0, 1.0, bucket="reaction",
                tooltip='Set gentle baseline movement while music is quiet or stopped; it is not an audio sensitivity or gain control. Excludes surface-water animation.'),
         Triangle("extruded_bubble_collision", "Collision:", ("Fuse", "Pop", "Bounce"), bucket="collision",

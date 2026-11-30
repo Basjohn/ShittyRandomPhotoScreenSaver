@@ -131,6 +131,7 @@ class ExtrudedBubbleControls:
     small_pulse: tuple[float, float] = (0.001, 0.10)     # mid: quiet contraction depth, loud expansion
     sustained: float = 0.6                  # 0..1 loud-passage large support and change response; no held-small inflation
     smoothing: float = 0.5                  # 0 snappy .. 1 soft; DISPLAYED radius only, not audio/physics
+    extra_calm: float = 0.0                 # 0 off .. 1: small bubbles' band widens with their recent wobble (displayed only)
     collision: tuple[float, float, float] = (0.4, 0.3, 0.3)   # Fuse, Pop, Bounce shares
     collision_scope: str = "all"            # "all", "big", "small" or "off"
 
@@ -189,6 +190,8 @@ class _Bubble:
     display_dir: int = 0         # the way the drawn radius last moved (+1 grow, -1 shrink)
     display_speed: float = 0.0   # low-passed drawn movement, base radii per second
     display_hold: float = 0.0    # signed seconds a held reversal has stayed on one side
+    display_wobble: float = 0.0  # Extra Calm's wobble estimate (display_radius_filter.wobble_step)
+    display_target_dir: int = 0  # the way the physical target last moved (Extra Calm)
     alpha: float = 0.0
     leaving: bool = False
     popping: float = -1.0       # seconds into its pop, -1 when not popping
@@ -205,6 +208,14 @@ class _Bubble:
 # radius on a beat, so at the presets' .55 this keeps the old follower's calm (visible flips about equal on three takes)
 # with p90 rise lag 11-23 ms instead of 55-65 ms and falls as quick as rises (operator, 30 Nov; Current_Plan 8.13).
 DISPLAY_REVERSAL_BAND = 0.35
+# Extra Calm (Current_Plan 8.15), small bubbles only: the band widens by up to DISPLAY_CALM_GAIN x the recent wobble, the
+# wobble at most DISPLAY_CALM_CAP x the band. Gentler than Bubble's (2.0, 1.0): EB's band is already wide. samesea and
+# human_heavy1 replayed 60 s each (Preset 1, Smoothing .5) at full Extra Calm: small bubbles' visible flips down 18-19 %,
+# medians unchanged, p90 rise and fall at most one 90 Hz tick (10-12 ms) later on samesea and unchanged on human_heavy1, no
+# swell missed (a gain of 1.0 cost samesea two ticks). Big bubbles gained nothing (flips within 5 %) for a tick of lag,
+# so they keep the plain filter.
+DISPLAY_CALM_GAIN = 0.75
+DISPLAY_CALM_CAP = 0.5
 
 _LANE_GATHER = 0.6   # Stream Lanes 1: births keep 40% of their distance from the stream's axis
 
@@ -888,6 +899,7 @@ class ExtrudedBubbleSimulation:
         filter_dt = min(0.05, max(1.0 / 240.0, dt))
         move_alpha = display_radius_filter.speed_alpha(filter_dt)
         filter_step = display_radius_filter.step
+        calm = max(0.0, min(1.0, float(controls.extra_calm)))
         # Per class, the factors each bubble's expressions below would otherwise rebuild (same values, same order).
         classes = {large: (self._applied_sizes[large], low, high - low, amplitude, spread, rest, class_scale - rest,
                            top, top - rest)
@@ -905,18 +917,28 @@ class ExtrudedBubbleSimulation:
             scale = rest + swell * (amplitude - spread * size_t)
             if scale > rest and top > rest:
                 scale = rest + _soft_top(scale - rest, headroom, 0.85)
+            previous_target = b.current_radius
             current = b.current_radius = b.radius * scale
             shown = b.visual_radius
             if shown <= 0.0 or not smoothing_on:
                 b.visual_radius = b.display_latch = current
-                b.display_dir = 0
-                b.display_speed = b.display_hold = 0.0
+                b.display_dir = b.display_target_dir = 0
+                b.display_speed = b.display_hold = b.display_wobble = 0.0
             elif dt > 0.0:
+                extra = 0.0
+                if calm > 0.0 and not b.large:
+                    b.display_wobble, b.display_target_dir = display_radius_filter.wobble_step(
+                        b.display_wobble, previous_target, b.display_target_dir, current, b.radius, filter_dt)
+                    extra = display_radius_filter.calm_band(b.display_wobble, calm, DISPLAY_CALM_GAIN, DISPLAY_CALM_CAP,
+                                                            DISPLAY_REVERSAL_BAND, visual_smoothing)
+                elif b.display_target_dir:
+                    b.display_target_dir = 0
+                    b.display_wobble = 0.0
                 # A smaller bubble settles a little faster (pace), so identities stop breathing in lockstep.
                 (b.visual_radius, b.display_latch, b.display_dir, b.display_speed, b.display_hold,
                  _held) = filter_step(shown, b.display_latch, b.display_dir, b.display_speed, b.display_hold, current,
                                       b.radius, visual_smoothing,
-                    filter_dt, DISPLAY_REVERSAL_BAND, move_alpha, 0.75 + 0.5 * size_t, 1e-6)
+                    filter_dt, DISPLAY_REVERSAL_BAND, move_alpha, 0.75 + 0.5 * size_t, 1e-6, extra)
         t = self._motion_phase
         steering = controls.drift_direction if controls.drift_direction in DRIFT_DIRECTIONS else "wander"
         meander = 1.0 if steering == "wander" else _STEERED_WANDER

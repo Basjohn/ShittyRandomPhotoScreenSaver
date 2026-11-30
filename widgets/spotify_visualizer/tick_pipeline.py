@@ -708,6 +708,7 @@ def dispatch_bubble_simulation(widget: Any, now_ts: float) -> None:
         'big_specular_max_size': widget._bubble_big_specular_max_size,
         'big_visual_smoothing': widget._bubble_big_visual_smoothing,
         'small_visual_smoothing': widget._bubble_small_visual_smoothing,
+        'extra_calm': widget._bubble_extra_calm,
         'big_contraction_bias': widget._bubble_big_contraction_bias,
         'big_size_clamp': widget._bubble_big_size_clamp,
     })

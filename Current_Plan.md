@@ -182,6 +182,16 @@ runs. Order by reward:
   swells 35-82 -> 0. Still one slider for both classes. Smoothing 0 now draws the physical radius exactly. The filter
   gained a settle for both modes: a reversal held in the band for over 0.1 s on one side eases to the target at 1 Hz,
   so a pause or a sag smaller than the band still reaches its rest (EB's pause test caught the held offset).
+- [x] 8.15 Extra Calm, optional, both Bubble modes (operator, 30 Nov: "slightly more smoothing on bubbles ... without
+  risking latency? Even optionally?"): `display_radius_filter.wobble_step` follows the size of the target's recent
+  reversals (counted at a 90 Hz tick, so not frame-rate bound; beats move one way and barely feed it) and the deadband
+  widens by gain x Extra Calm x that wobble, at most cap x the band. A wider fixed hold was rejected (big EB bubbles
+  missed 11-36 swells, p90 falls 131-164 ms) and so was a lower resting cutoff (no change). Bubble (`bubble_extra_calm`,
+  heroes and small, gain 2, cap 1): samesea and human_heavy1, 60 s each, Preset 2 with small smoothing .5, at 100 %:
+  flips down 32-44 %, p90 rise/fall unchanged (11-12 ms), none missed. Extruded Bubble (`extruded_bubble_extra_calm`,
+  small bubbles only, gain .75, cap .5; big ones gained under 5 % for a tick): Preset 1, at 100 %: small flips down
+  18-19 %, medians unchanged, p90 at most one tick later (samesea), none missed. Default 0 everywhere (the plain filter
+  exactly); presets filled by the repair tool. Tests: `tests/test_display_radius_extra_calm.py`.
 - [ ] 8.14 Spectrum visual smoothing (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before 8.11's
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, stretched up to 4x on tall viewports). At the presets' 0.7 it is

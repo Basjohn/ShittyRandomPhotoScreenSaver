@@ -44,6 +44,7 @@
         "bubble_drift_speed": 0.15,
         "bubble_dynamic_floor": false,
         "bubble_dynamic_range_enabled": false,
+        "bubble_extra_calm": 0.0,
         "bubble_ghost_alpha": 0.15,
         "bubble_ghost_decay": 0.5,
         "bubble_ghosting_enabled": true,

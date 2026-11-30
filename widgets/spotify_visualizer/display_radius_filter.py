@@ -25,6 +25,13 @@ SPEED_CUTOFF_HZ = 8.0
 # Wobble changes side every frame and never starts it.
 SETTLE_AFTER_S = 0.10
 SETTLE_HZ = 1.0
+# Extra Calm (optional, 0 = off): the band widens by the size of the target's recent reversals (``wobble_step``), up to
+# the mode's own band again. Each raw reversal's step, counted at a WOBBLE_TICK_S tick (the Visualizer's 90 Hz) so the
+# estimate does not depend on the frame rate, is followed at WOBBLE_RISE_HZ; between reversals it fades at
+# WOBBLE_DECAY_HZ. Beats move one way for several ticks, so they barely feed it: a swell still arrives at once.
+WOBBLE_TICK_S = 1.0 / 90.0
+WOBBLE_RISE_HZ = 2.8
+WOBBLE_DECAY_HZ = 0.7
 
 
 def speed_alpha(dt: float) -> float:
@@ -32,8 +39,29 @@ def speed_alpha(dt: float) -> float:
     return 1.0 - math.exp(-dt * 2.0 * math.pi * SPEED_CUTOFF_HZ)
 
 
+def wobble_step(wobble: float, previous: float, raw_direction: int, target: float, base: float, dt: float):
+    """One tick of the wobble estimate for Extra Calm. ``wobble``: the estimate, base radii per 90 Hz tick;
+    ``previous``: last tick's target; ``raw_direction``: the way the target last moved. Returns (wobble,
+    raw_direction)."""
+    move = target - previous
+    direction = 1 if move > 0.0 else (-1 if move < 0.0 else raw_direction)
+    if raw_direction != 0 and direction != raw_direction:
+        size = abs(move) / base * (WOBBLE_TICK_S / dt)
+        wobble += (size - wobble) * (1.0 - math.exp(-dt * 2.0 * math.pi * WOBBLE_RISE_HZ))
+    else:
+        wobble *= math.exp(-dt * 2.0 * math.pi * WOBBLE_DECAY_HZ)
+    return wobble, direction
+
+
+def calm_band(wobble: float, calm: float, gain: float, cap: float, band_ratio: float, amount: float) -> float:
+    """The band Extra Calm adds, base radii: ``gain`` x ``calm`` (0..1) x the wobble, the wobble at most ``cap`` x the
+    mode's band at this amount."""
+    return gain * calm * min(wobble, cap * band_ratio * amount)
+
+
 def step(shown: float, latch: float, direction: int, speed: float, hold: float, target: float, base: float,
-         amount: float, dt: float, band_ratio: float, move_alpha: float, pace: float = 1.0, floor: float = 0.0):
+         amount: float, dt: float, band_ratio: float, move_alpha: float, pace: float = 1.0, floor: float = 0.0,
+         extra: float = 0.0):
     """One tick of the filter for one bubble.
 
     ``shown``: the radius drawn last tick (> 0); ``latch``/``direction``/``speed``/``hold``: the filter's state
@@ -43,7 +71,7 @@ def step(shown: float, latch: float, direction: int, speed: float, hold: float, 
     radii; ``move_alpha``: ``speed_alpha(dt)``; ``pace``: > 1 settles slower, < 1 faster.
     Returns (shown, latch, direction, speed, hold, holding), ``holding`` 1.0 while a reversal is held in the band.
     """
-    band = band_ratio * amount * base
+    band = (band_ratio * amount + extra) * base
     if latch <= 0.0:
         latch = shown
     error = target - latch
@@ -72,4 +100,4 @@ def step(shown: float, latch: float, direction: int, speed: float, hold: float, 
 
 
 __all__ = ["MAX_CUTOFF_HZ", "MIN_CUTOFF_HZ", "SETTLE_AFTER_S", "SETTLE_HZ", "SPEED_BETA", "SPEED_CUTOFF_HZ",
-           "speed_alpha", "step"]
+           "WOBBLE_DECAY_HZ", "WOBBLE_RISE_HZ", "WOBBLE_TICK_S", "calm_band", "speed_alpha", "step", "wobble_step"]
