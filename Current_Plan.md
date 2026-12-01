@@ -75,8 +75,8 @@ put off because other load is running: a take under load is the real-life case, 
 
 5. Done: the flip (Vulkan the default, OpenGL selectable; the backend setting landed 29 Nov).
 
-The Qt 6.12.1 bump (its N0.6 box) goes in at the first stage boundary after its four wheels publish (still 404 on
-29 Nov); never during a C++ round.
+The Qt 6.12.1 wheels are published; the operator directs the coordinated runtime/SDK bump and deferred Vulkan
+verification now (N0.6 below), without interrupting Waveform's remaining floor investigation.
 
 6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed
    (ABI 53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits:
@@ -683,7 +683,11 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
   at creation and after every readback and is never excused. Owed:
   - [~] The P1 desktop window's alpha, DPI and sleep/wake behaviour, validated by the lead on Display 1 (hidden-host
     results do not close it).
-  - [ ] **Qt 6.12.1 bump (lead; operator, 20 Nov: bump without asking).** Keep runtime and SDK on 6.12.0 until all
+  - [ ] **Qt 6.12.1 bump (operator, 1 Dec: bump now).** All four wheels are published. Upgrade the coordinated
+    runtime pins and repo venv, rebuild the matching native module and run the deferred validation below; keep
+    Waveform 8.5 and its open floor investigation intact. The existing dashboard must exit before wheel replacement
+    because its worker holds the Qt and Shiboken DLLs.
+    Previous gate: keep runtime and SDK on 6.12.0 until all
     four matching Python wheels (PySide6, PySide6_Addons, PySide6_Essentials, shiboken6) are on PyPI. The 6.12.1 SDK
     entry already passed an isolated download, checksum, extraction and layout check
     (`.artifacts/evidence/native_core/n06/20261123_qt_6121_readiness/`). Once wheels publish:
