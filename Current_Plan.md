@@ -4,10 +4,12 @@ Live, ordered work only. `[ ]` work remains; `[~]` a candidate exists but is una
 implicit pass). Remove completed work; retain only extremely brief, useful native-core reference boxes. Durable contracts live in
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
-**Operator sequencing (30 Nov, latest):** Spectrum smoothing (8.14), then finish reactivity hash/timing proof (8.11),
-then fix/optimise Waveform (8.5) using the completed proofing, then bounded best-effort Linux native-core
-compatibility (8.20). These four override the older optimisation queue;
-the remaining order below resumes afterward. Existing live/visible/load holds and the 95% usage checkpoint remain.
+**Operator sequencing (1 Dec, latest):** the trapped cursor / Visualizer drag and Bubble fullscreen border thickness
+(two priority defects in section 1), then Waveform fixes/optimisation (8.5), bounded best-effort Linux native-core
+compatibility (8.20), then Settings persistence in proportion to the change (step 7 / item 6, retaining its Studio
+prerequisite and L0-L7 contract). Keep that sequence contiguous before resuming the older optimisation queue.
+Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec). Existing live/visible/load holds for
+other work and the 95% usage checkpoint remain.
 **Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
 reconsidering SMP**. SMP is
@@ -36,8 +38,7 @@ product builds/installers still need a request. Visual work is judged on rendere
 its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim of "fixed" needs the failure reproduced first.
 
 **Linux compatibility:** `Linux_Plan.md` owns detailed Linux work. The operator has explicitly promoted its native-core
-compatibility port to priority 4 (8.20), after Spectrum, finished proofing and Waveform; other Linux work does not
-reorder this plan. This is bounded best effort and must not degrade Windows builds/core behavior or performance.
+compatibility port (8.20) immediately after Waveform and before Settings (operator, 1 Dec). Other Linux work does not reorder this plan. This is bounded best effort and must not degrade Windows builds/core behavior or performance.
 New platform-facing work (power, display, input) still ships a basic Linux path or an explicit inert one alongside
 the Windows path, so it never needs its own Linux audit later (operator, 5 Nov).
 
@@ -60,18 +61,54 @@ C pass on both APIs). Every port and
 optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L, P, T, C); per-mode
 tools are named in each mode's own guide.
 
-**Order (updated 30 Nov; the only global order in this plan; each step says why it sits there).**
-The latest operator order is **8.14 Spectrum smoothing → finish 8.11 proofing → 8.5 Waveform fixes/optimisation
-→ 8.20 bounded best-effort Linux native-core compatibility**.
-Waveform is promoted because the operator reports it is currently the slowest mode. Its fixes must use the completed
-proofing, rather than precede its reference/coverage gates. The older step 6/8 parallel queue resumes after these
-four; their live checklists and proof budgets are below. Operator, 29 Nov:
+**Order (updated 1 Dec; the only global order in this plan; each step says why it sits there).**
+The latest operator order is **trapped cursor / Visualizer drag → Bubble fullscreen border thickness → 8.5 Waveform
+fixes/optimisation → 8.20 bounded best-effort Linux native-core compatibility → step 7 Settings persistence**.
+The two defects take the first slots; keep the Waveform → Linux → Settings flow immediately after them (operator,
+1 Dec). Waveform is promoted because the operator reports it is currently the slowest mode. Its fixes must use the
+accepted reactivity reference sets for affected-case comparisons. Step 7 retains its Studio prerequisite. The older step 6/8 parallel queue
+resumes after this promoted sequence; their live checklists and proof budgets are below. Operator, 29 Nov:
 "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now are fixes that are
 needed ... and the optimizations because they are significantly needed. 90% Gpu usage is not a shippable screensaver,
-dashboard or SMP." So steps 6 and 8 run now, side by side, ahead of step 7: step 8 takes the slots it can use and step
-6 and the needed fixes (the NF residual defects below, the N5.x residuals that are real faults) take the rest. No
+dashboard or SMP." The 29 Nov standing step 6/8 arrangement is side by side: step 8 takes the slots it can use and
+step 6 and the needed fixes (the NF residual defects below, the N5.x residuals that are real faults) take the rest.
+The 1 Dec promoted sequence supersedes their earlier precedence over step 7; resume the residual parallel queue
+after Settings, with no unrelated work displacing the promoted sequence. No
 frozen build, live or load session is a gate for any step; one runs only when the operator calls it. Work is never
 put off because other load is running: a take under load is the real-life case, recorded with its conditions.
+
+**Priority defects (operator, 1 Dec; first, before Waveform).**
+
+- [ ] **Trapped cursor and Visualizer during Custom Layout drag — URGENT** (operator, 1 Dec): while moving the
+  Visualizer (Extruded Spectrum in the recorded session), both the cursor and the Visualizer became trapped; the
+  operator could escape only by Alt-Tabbing. Evidence: `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\evidence_chest\logsb218595b28.zip`.
+  Inspect the end of the session (14:21:50–14:23:00, 1 Dec): `screensaver.log` records Extruded Spectrum orbit saves
+  at 14:21:50 and 14:21:55; `screensaver_verbose.log` records an `[ORBIT_CAPTURE] Cancel` at 14:21:50, but no
+  corresponding cancel is logged after the 14:21:55 save before Custom Layout starts at 14:21:56.
+  `screensaver_geometry.log` records the Visualizer geometry commit and Custom Layout save at 14:22:57, followed
+  by `[INPUT_GUARD]` suppression on screen 1 (`reason=custom_layout_overlay_close`): mouse release (567.3 ms left),
+  mouse press (188.7 ms left), then mouse release at 14:22:58 (60.2 ms left). Exit is requested at 14:23:00.
+  - [ ] Reproduce the orbit → Custom Layout → Visualizer drag → save/close sequence, including release during
+    overlay recreation and focus loss/Alt-Tab; determine the first edge that strands ownership. Suspicions, not
+    proven causes: orbit confinement may outlive the handover to Custom Layout drag ownership; suppression of
+    release events during overlay close may strand the drag/grab state. The logs do not establish the actual
+    confinement rectangle or mouse-grab owner at the trapping edge. Attribute the two mechanisms separately
+    before changing anything; do not assume the later suppression initiated the earlier trap.
+  - [ ] Fix at the existing input/capture/geometry owners: ownership handover and retirement must release the
+    appropriate grab/confinement and end the drag on ordinary release, cancel, focus loss and overlay/window
+    retirement, including a release suppressed for ordinary input routing. Preserve intentional orbit confinement,
+    accepted input suppression, geometry commits and screen-local ownership; no global ungrab workaround, new
+    input owner, polling or timer. Use focused synthetic gesture/lifecycle checks, including the failing sequence,
+    ordinary drag/orbit, overlay close while held and focus loss. Prove that the cursor and Visualizer can move
+    normally afterward without Alt-Tab, that the committed geometry is correct and that input ownership is retired.
+    Actual desktop confinement/focus behaviour requiring a visible session stays Awaiting Validation under the
+    existing operator hold; hidden state assertions alone do not establish that physical escape is fixed.
+
+- [ ] **Bubble border thickness in fullscreen — VERY SOON (priority defect)** (operator, 1 Dec): Bubble's borders do not properly
+  scale in thickness when fullscreen, while adjusted viewports scale them correctly. Reproduce both paths with
+  the same authored settings and trace their thickness/geometry scaling owners. Fix the fullscreen discrepancy
+  and verify ordinary, adjusted-viewport and fullscreen thickness with bounded hidden captures; preserve the
+  working adjusted-viewport behaviour and authored border settings.
 
 5. Done: the flip (Vulkan the default, OpenGL selectable; the backend setting landed 29 Nov).
 
@@ -85,8 +122,8 @@ verification now (N0.6 below), without interrupting Waveform's remaining floor i
    - [ ] Reproduce the remaining swap gap with the same recording/settings; separate GUI resource work, route wait
      and native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched.
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
-   the Studio). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
-8. **The optimisations (latest four priorities above first; then alongside step 6)**: the Vulkan path's CPU cost (the Performance box), further measured GPU work, the general
+   the Studio; 1 Dec: immediately after 8.20 Linux in the promoted sequence, retaining that prerequisite). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
+8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's CPU cost (the Performance box), further measured GPU work, the general
    optimisation gates, the json and per-key settings residuals step 7 does not remove. GPU use per mode at 4K fullscreen is a
    headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90 %, Bubble 88 %, Extruded Bubble 95 %,
    Waveform 30-60 %, "absolutely mammoth figures for a 4090". Every take records the saver's GPU % and GPU ms per frame
@@ -128,8 +165,7 @@ Manager reads utilisation at the current clock (light modes run at 400-800 MHz, 
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
-runs. The latest operator sequence puts Waveform 8.5 immediately after completed 8.11, then Linux core compatibility
-8.20; the remaining boxes then follow reward:
+runs. The latest operator sequence puts the two priority defects first, then Waveform 8.5, Linux core compatibility 8.20 and step 7 Settings persistence; the remaining boxes then follow reward:
 - [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
   Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
@@ -153,11 +189,6 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   - [ ] Native core / Vulkan audit: follow its latest operator-session I5 and displays-on H findings; use nvidia-smi
     for cross-API comparisons. The earlier PDH-derived Vulkan/OpenGL overhead is disproved. Remaining GPU and
     first-frame work is routed in Resume here and 8.4; no repeat of the rejected resolve-change experiment.
-- [ ] **Bubble border thickness in fullscreen — VERY SOON** (operator, 1 Dec): Bubble's borders do not properly
-  scale in thickness when fullscreen, while adjusted viewports scale them correctly. Reproduce both paths with
-  the same authored settings and trace their thickness/geometry scaling owners. Fix the fullscreen discrepancy
-  and verify ordinary, adjusted-viewport and fullscreen thickness with bounded hidden captures; preserve the
-  working adjusted-viewport behaviour and authored border settings.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined EB
   reactivity"). **Later work: after the Transactional Live Settings work (section 1's Order step 10), before Melt
@@ -170,43 +201,16 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   the Studio, not to microbubbles. Root-cause (Studio adapter vs the simulation's microbubble path), compare live.
 - [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather
   hand-over around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
-- [~] **8.14 Spectrum perceived response — Awaiting Validation under the existing live/visible hold.** The shared
-  filter migration, Spectrum-owned Extra Calm, actual drawn-span transport and automated source/native gates are
-  complete; `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns reproduction, rejected candidate and retained
-  before/after evidence. When a visible run is requested, assess perceived calm plus meaningful rise AND fall with
-  the frozen fixture; automated sampled metrics/hidden playback do not establish physical latency or operator
-  acceptance. Do not repeat completed warm captures merely to reorient. This hold does not block 8.11 tooling.
-  Spectrum challenge promotion still needs an explicit evidence-backed admission decision: its investigative
-  [3366,4086) passage is currently admitted for Bubble/EB only. Intentional reading replacement follows Fast guide 11.1.
 - [ ] **Shared Extra Calm quality edge:** carry Spectrum's demonstrated tiny alternating-input latch cycle into the
   separately authorized 8.19 mechanism review. Extra Calm is optional/default-off and the shared implementation is
   unchanged. The port has no identified wiring blocker, but increasing Calm is not guaranteed to reduce every final
   motion metric. Preserve the retained counterexample; do not retune Bubble/EB or solid-bar hysteresis under this item.
-- [ ] **8.11 Reactivity hashes and timing — AFTER SPECTRUM, BEFORE WAVEFORM (operator, 30 Nov).** Owning method:
-  `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
-  instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
-  verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  All eight protected High/Vulkan L/P sets are complete; Fast guide sections 18.5.1–18.12 own their capture,
-  deterministic-repeat, comparison and publication receipts. Reuse the accepted files. Routine verification
-  selects only the affected mode/case/layers with `reactivity_plan --case ... --execute`; intentional reading
-  replacement follows section 11.1. This automated milestone permits the bounded Waveform investigation below;
-  the separate timing/live/physical holds remain open. No all-mode replay or further EB L cost chasing.
-  - [ ] Reference-store housekeeping: retire the obsolete `bubble_P_opengl.json.xz` after the next cleanup review.
-    Active P admission is Vulkan-only (`reactivity_store.P_APIS`); no current source/doc/test names that file,
-    and it is excluded from the completed protected sets. Do not spend captures on the unjudged backend.
-  **Sphere remains an intentionally unprotected placeholder (operator, 1 Dec).** Its reactivity is poor and does
-  not yet need protection. Do not run its response windows, branch admission or replacement captures. This deferral
-  does not block the active proofing; existing fullscreen/geometry checks are separate.
-  - [ ] Target T only where the affected mechanism needs live cadence/freshness evidence. Existing live/visible/load
-    holds still apply; hashes never establish timing acceptance. Prefer bounded hidden automation and retain any
-    truly display-dependent remaining gate explicitly as Awaiting Validation. Native trace events currently carry Qt
-    cycle IDs plus resolved logical companions. Fast guide section 12 owns the ABI 56 build and direct native stamp
-    proof; raw cycle events remain distinct. Native report values are observed samples; capture coverage stays
-    unknown and freshness acceptance unavailable. Sink/rolling-chain receipts and loss controls are documented in
-    Fast guide section 12; they do not prove source event emission. Keep real production Qt
-    cycle/swap observation as Awaiting Validation under the existing live-run hold; direct hidden stamp proof does
-    not close it. Never substitute a GUI snapshot/reader watermark for the drawn record, and preserve the
-    trace-disabled path without clocks, queries, maps or polling.
+**Accepted reactivity references (operator, 1 Dec; not live work):** use the eight protected High/Vulkan L/P
+sets and accepted proofing in `Docs/Guides/Fast_Reactivity_Baselines.md`; routine verification selects affected
+mode/case/layers (`reactivity_plan --case ... --execute`), intentional reading replacement follows section 11.1.
+Sphere remains intentionally unprotected: do not run its response windows, branch admission or replacement
+captures; fullscreen/geometry checks remain separate. L/P/T/C remain separate; timing evidence for new affected
+changes follows the same guide, without reopening accepted proofing or adding trace-disabled overhead.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
@@ -223,7 +227,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30
   Nov): at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before
-  any optimisation. After the promoted Waveform 8.5 and Linux core 8.20 passes, ahead of 8.3 round 2 in the remaining GPU queue.
+  any optimisation. After the promoted Waveform 8.5, Linux core 8.20 and step 7 Settings passes, ahead of 8.3 round 2 in the remaining GPU queue.
   - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds
     a 4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
     saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
@@ -234,7 +238,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
-- [ ] **8.5 Waveform — FIRST FIX/OPTIMISATION PASS AFTER FINISHED 8.11** (operator, 30 Nov: currently the slowest mode).
+- [ ] **8.5 Waveform — FIRST OPTIMISATION PASS AFTER THE TWO PRIORITY DEFECTS** (operator, 30 Nov: currently the slowest mode).
   Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
   Findings, hypotheses and resumable commands: `Docs/Future_Work/Waveform_Performance_Investigation.md`.
   The first exact CPU bounds slice passes focused controls, audit, C measurements and the complete affected-mode
@@ -246,7 +250,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   - [ ] At the end of any further Waveform optimisation pass, run its complete admitted reactivity comparison once.
     Exact changes retain identity; intentional response/lossy visual changes follow Fast guide 11.1.
     Do not replay unrelated modes or build a separate proof workflow.
-- [ ] **8.20 Linux native-core compatibility — PRIORITY 4, AFTER WAVEFORM** (operator, 30 Nov): bounded best-effort
+- [ ] **8.20 Linux native-core compatibility — AFTER WAVEFORM, BEFORE SETTINGS** (operator, 30 Nov: priority 4; order updated 1 Dec): bounded best-effort
   compatibility ports and build/distribution extensions. `Linux_Plan.md` section 2, Native core, owns the detailed
   checklist. Reuse Qt/QRhi rendering, shaders/QSB, compute, buffers and visualizer arithmetic; audit actual platform
   couplings before changing them. Port transport, Vulkan/platform loading/presentation, diagnostics and module
@@ -256,7 +260,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   feasible automated checks support best-effort status; unavailable Linux hardware/runtime proof stays explicit
   and is not an operator-machine requirement or a claim of runtime acceptance.
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
-- [ ] 8.7 Tools the boxes need: use 8.11 D's completed resource/player mappings and selected native readiness;
+- [ ] 8.7 Tools the boxes need: reuse the completed resource/player mappings and selected native readiness;
   remaining mode-specific admission is still required before claiming all-nine-mode accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the
   GPU clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
@@ -276,19 +280,16 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
-- [ ] Resume in the latest order: Spectrum 8.14, finish 8.11, Waveform 8.5, then Linux core 8.20; their checklists above own next actions.
-  For 8.11, finish the remaining admitted mode reference sets. Response capture/failure replay, independent
-  expanded-owner delivery, acceptance orchestration, resource/player packaging and
-  selected native readiness are complete; do not repeat those checks without an affected change.
-  New-method temporary canonical Oscilloscope L/P capture/compare is proved in fast guide 18.4; reuse its controls.
-  Further EB proof-cost cuts are not a gate (operator, 30 Nov). The lead owns checkpoints and next dispatch.
+- [ ] Resume in the latest order: trapped cursor / Visualizer drag, Bubble fullscreen borders, Waveform 8.5,
+  Linux core 8.20, then step 7 Settings persistence; their checklists above own next actions. Reuse accepted
+  reference sets and proof tooling for affected changes only. The lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
   The orchestration handbook remains unchanged; this session's explicit roster overrides older assignments.
   Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into
   main and document remaining work at 95% used (latest operator instruction). Recording/replay wall time is separate
   from model allowance; do not stop a useful capture merely because it takes time. Check allowance before each dispatch.
-- [ ] After the promoted Waveform 8.5 and Linux core 8.20 passes, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
+- [ ] After the promoted Waveform 8.5, Linux core 8.20 and step 7 Settings passes, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
   E rankings: nvidia-smi shows no material cross-API window overhead; PDH under-reports OpenGL. Bubble is landed.
   Remaining: EB visible/hidden attribution and fused near-lens fade (8.4), switch GUI/resource gaps (step 6), then
   Neon Lake's reflected-sky work (8.3 round 2). Retakes requiring real displays retain the existing operator hold.
@@ -350,7 +351,8 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Open work by slot**
 
-The latest sequence above owns dispatch: Spectrum 8.14 → finish proofing 8.11 → Waveform 8.5 → Linux core 8.20.
+The latest sequence above owns dispatch: trapped cursor / Visualizer drag → Bubble fullscreen border thickness →
+Waveform 8.5 → Linux core 8.20 → step 7 Settings persistence.
 Use the operator's Codex roster in Resume here;
 the lead audits every slice, with Terra 6.1 High only where critical risk justifies an independent audit.
 
@@ -456,7 +458,8 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
 
 ### Item 6. Hygiene
 
-- [ ] **Settings persistence in proportion to the change (operator, 29 Nov; after N5.8, the Studio's migration).** Every
+- [ ] **Settings persistence in proportion to the change (operator, 29 Nov; after N5.8, the Studio's migration;
+  1 Dec: immediately after Linux 8.20 in the promoted sequence).** Every
   write re-serialises the whole `settings_v2.json` (795 KB, a 711-key Visualizer section): the writer's `json.dumps`
   holds the GIL about 6 ms per write and grows with the file. The store is one encapsulated owner
   (`core/settings/json_store.py`: keys to values, one writer thread), so the change stays inside it: split the file by owner and rewrite only the
