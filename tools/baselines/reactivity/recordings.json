@@ -54,9 +54,6 @@
             "devcurve": [
               "L"
             ],
-            "extruded_spectrum": [
-              "L"
-            ],
             "shockwave_grid": [
               "L"
             ],
@@ -83,6 +80,18 @@
             ]
           },
           "selection": "Lead decision 1 Dec 2026: Fast_Reactivity_Baselines.md section 6. Fixed once from original-input frozen-fixture native response buckets; maximum sum of within-bucket u_widen (max-min) across six buckets; start >=90; coarse flare-width excursion, not onset count. See 20261201_osc_regime_selection/selection_proposal_revised.json; no runtime reselection."
+        },
+        "es_bar_excursion": {
+          "start_input": 1620,
+          "length": 540,
+          "start_s": 17.819784,
+          "end_s": 23.749183,
+          "modes": {
+            "extruded_spectrum": [
+              "L"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.6: max sum within-bucket range of per-input uploaded mean bar level; coarse excursion not onset count; six complete 90-input buckets, all540drawn with29bar_instances, earliest ties, input zero eligible. Fixed from actual consumed uploaded bar lanes; no onset/audio-loudness inference. Receipt 20261201_es_regime_selection/selected_mode_enabled/selection_proposal.json; never reselect at compare time."
         }
       }
     },
@@ -199,9 +208,6 @@
             "devcurve": [
               "L"
             ],
-            "extruded_spectrum": [
-              "L"
-            ],
             "shockwave_grid": [
               "L"
             ],
@@ -241,6 +247,31 @@
             ]
           },
           "selection": "Lead decision 1 Dec 2026: Fast_Reactivity_Baselines.md section 6. Fixed once from original-input frozen-fixture native response buckets; maximum mean u_bright across six buckets; start >=90. See 20261201_osc_regime_selection/selection_proposal_revised.json; no runtime reselection."
+        },
+        "es_sustained_bar_level": {
+          "start_input": 2160,
+          "length": 540,
+          "start_s": 23.760871,
+          "end_s": 29.689077,
+          "modes": {
+            "extruded_spectrum": [
+              "L"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.6: max mean uploaded mean bar level across six buckets; six complete 90-input buckets, all540drawn with29bar_instances, earliest ties, input zero eligible. Fixed from actual consumed uploaded bar lanes; no onset/audio-loudness inference. Receipt 20261201_es_regime_selection/selected_mode_enabled/selection_proposal.json; never reselect at compare time."
+        },
+        "es_branch": {
+          "start_input": 20,
+          "length": 12,
+          "start_s": 0.221527,
+          "end_s": 0.341416,
+          "modes": {
+            "extruded_spectrum": [
+              "L",
+              "P"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md18.6: missing High program tuple sentinels. Original prefix[0,32), selected[20,32), actual independently expanded4K/DPR1.5/default owner. All21 missing tuples drew32prefix inputs and hashed12selected with teardown; selected base eligibility29/ghost eligibility>=25 as relevant. Receipt20261201_es_branch_controls/coverage_receipt.json. Shader-entry eligibility and native readback, not isolated visible pass contribution or wallpaper crossfade. Never reselect at compare time."
         }
       }
     },
@@ -309,9 +340,6 @@
             "devcurve": [
               "L"
             ],
-            "extruded_spectrum": [
-              "L"
-            ],
             "shockwave_grid": [
               "L"
             ],
@@ -338,6 +366,18 @@
             ]
           },
           "selection": "Lead decision 1 Dec 2026: Fast_Reactivity_Baselines.md section 6. Fixed once from original-input frozen-fixture native response buckets; maximum last-three minus first-three bucket mean u_bright; input zero eligible, no invented prefix. See 20261201_osc_regime_selection/selection_proposal_revised.json; no runtime reselection."
+        },
+        "es_bar_level_rise": {
+          "start_input": 1980,
+          "length": 540,
+          "start_s": 21.779386,
+          "end_s": 27.708571,
+          "modes": {
+            "extruded_spectrum": [
+              "L"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.6: max mean last three minus first three buckets; relative native bar level, not an audio loudness claim; six complete 90-input buckets, all540drawn with29bar_instances, earliest ties, input zero eligible. Fixed from actual consumed uploaded bar lanes; no onset/audio-loudness inference. Receipt 20261201_es_regime_selection/selected_mode_enabled/selection_proposal.json; never reselect at compare time."
         }
       }
     },

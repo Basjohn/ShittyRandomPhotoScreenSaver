@@ -200,15 +200,15 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
   - [ ] **G:** select pending regime windows once from
-    actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
-    canonical/sentinel fixtures: Waveform still needs its complete coverage enumerator; Neon Lake is now
-    enumerated through the production predicate, with observed material/draw admission still pending. ES has
-    an audited production-resolved High partition: 22 material tuples and two skipped negative controls;
-    admit its missing material tuples only after bounded native draw controls.
-    Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
-    All acceptance quality is High (operator, 1 Dec); no Balanced/Performance capture work. Next specific mode is ES:
-    prove actual projected alpha/sample/reflection/ghost tuples and dependent draw gates, reusing existing expanded
-    geometry/native receipts. Oscilloscope's complete High/Vulkan reference capture, deterministic P repeat and
+    actual consumed response lanes. Use the landed production-resolved coverage enumerators; close actual
+    native draw/resource gates and expanded-P admission for Neon Lake and Waveform. Their setting reachability
+    and CPU builder controls do not establish native visibility. Neon response windows are proposed, not admitted.
+    Keep admission fail-closed; all acceptance quality is High (operator, 1 Dec), with no Balanced/Performance work.
+    ES material admission is complete (Fast guide §18.6): frozen fixture, three mode-local L windows,
+    21 short L/P branch sentinels and actual expanded 4K/DPR1.5 policy. Its latest fullscreen size has passed the
+    hidden native sizing/return check. Capture that mode's permanent set once, repeat P and compare once; a bounded
+    end-of-mode capture may use --full with a recorded milestone reason, serialized GPU and no all-mode sweep.
+    Oscilloscope's complete High/Vulkan reference capture, deterministic P repeat and
     all five scoped comparisons are closed; reuse Fast guide §18.5, never recapture to reorient. The short
     `--case ... --execute` routine command is documented in §18.1.
     **Sphere is an intentionally unprotected placeholder (operator, 1 Dec):** its reactivity is poor and does not

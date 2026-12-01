@@ -198,3 +198,17 @@ def test_coverage_reuses_the_registered_production_snapshot_predicate(monkeypatc
     assert len(seen) == 1 and seen[0].logical.common.bar_count > 0
     assert actual[0] == 4
 
+
+
+def test_admitted_es_material_covers_every_positive_tuple_without_skipped_pixel_cases():
+    configuration = settings.resolved_configuration(MODE)
+    selected = [configuration, *(settings.resolved_configuration(MODE, sentinel.run)
+                                 for sentinel in store.SENTINELS[MODE])]
+    reached = {store._es_variant_of_configuration(item) for item in selected}
+    assert reached == set(store._es_material_variants())
+    assert reached.isdisjoint(store._es_skipped_variants())
+    assert not store.uncovered_variants(MODE)
+    assert not store.material_problems(MODE)
+    assert store.select_material(MODE, all_material=True, layers=('L', 'P'))
+    from tools.visualizer_replay.virtual_display import normalize
+    assert normalize(store.P_PRESENTATIONS[MODE]) == store.P_PRESENTATIONS[MODE]

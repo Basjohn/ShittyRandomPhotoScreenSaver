@@ -1324,3 +1324,34 @@ The canonical comparison was reused; only the previously unexecuted short cases 
 Routine verification remains `reactivity_plan --mode oscilloscope --case CASE --layers L|P [--execute]` (§18.1),
 choosing only the affected case/layers. Intentional reactivity changes follow §11.1. These L/P results do not close
 physical perceived latency, cadence, Qt cycle/swap observation or any other mode's unfinished admission.
+
+
+### 18.6 Extruded Spectrum High material admission
+
+The lead admits the fixed code-variant-a Custom fixture (`extruded_spectrum_tier2_fixture.json`), expanded
+3840×2160/DPR 1.5/default P policy and these L-only response windows on 1 Dec. All bounds were selected once
+from the native consumed bar lanes, before any permanent capture; compare never selects them again.
+
+| Recording | Fixed window | Consumed-lane criterion |
+| --- | --- | --- |
+| anything_mixed2 | es_bar_excursion [1620,2160) | Maximum sum of within-90-input-bucket uploaded mean-bar-level ranges across six buckets. |
+| human_heavy1 | es_sustained_bar_level [2160,2700) | Maximum six-bucket mean uploaded mean bar level. |
+| ragdoll_quiet_intro_loud_end1 | es_bar_level_rise [1980,2520) | Maximum last-three minus first-three bucket mean uploaded mean bar level; input zero eligible. |
+
+Ties choose the earliest eligible window. All selected inputs are drawn with 29 bar instances. These are coarse
+bar excursion/sustained level/relative rise criteria, not onset counts or audio-loudness claims. Exact timestamps,
+recording/fixture SHAs and scores are retained in `20261201_es_regime_selection/selected_mode_enabled/selection_proposal.json`.
+
+Twenty-one missing High material tuples have current bounded native controls in
+`20261201_es_branch_controls/coverage_receipt.json`: each independently captures the original human_heavy1 prefix
+[0,32), hashes [20,32), checks its actual program tuple and completes Vulkan teardown. Together: 672 draws and
+252 selected readbacks; delivery 63.56 s, native playback 51.85 s. Every selected relevant input has 29 eligible
+base bars and at least 25 eligible ghosts. The checks prove shader-entry eligibility and observed native draw/readback,
+not isolated visible contribution of every pass. Their exact named edges become L/P sentinels on the same fixed
+`es_branch` window; the canonical 8-sample opaque/reflection/ghost program reuses its existing native control (§18.4).
+The two fully transparent skipped cases remain CPU negative controls and have no P golden.
+
+The static wallpaper/resource replacement and ordinary-restore checks remain distinct. Actual covered-wallpaper
+crossfade is still Awaiting Validation under the live-run hold; neither these branch controls nor the new reference
+set claims crossfade-history coverage. Material admission precedes the one-time permanent capture, deterministic
+P repeats and comparison; until those finish the ES replacement set remains incomplete.

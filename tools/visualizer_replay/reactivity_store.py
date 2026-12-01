@@ -90,7 +90,9 @@ CANONICAL_SECONDS = 60.0
 from tools.visualizer_replay.virtual_display import normalize as _expanded_presentation
 
 P_PRESENTATIONS = {"oscilloscope": _expanded_presentation(
-    {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"})}
+    {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"}),
+    "extruded_spectrum": _expanded_presentation(
+        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"})}
 
 FIXTURE_FOLDER = STORE / "settings"
 #: The frozen acceptance fixtures (section 8; never presets). A mode without one is fingerprinted on the code-defined
@@ -99,6 +101,7 @@ FIXTURES: dict[str, str] = {
     "bubble": "bubble_tier1_fixture.json",
     "extruded_bubble": "extruded_bubble_tier1_fixture.json",
     "oscilloscope": "oscilloscope_tier2_fixture.json",
+    "extruded_spectrum": "extruded_spectrum_tier2_fixture.json",
 }
 CODE_VARIANT = "a"
 
@@ -124,6 +127,29 @@ _EB_SENTINEL_WINDOW = ("human_heavy1", "branch_sentinel")
 #: packed values as well as pixels). Acceptance quality is High only (operator, 1 Dec); lower-quality captures
 #: are outside this scope. Oscilloscope's Glow off changes both delivered fields and its native program.
 SENTINELS: dict[str, tuple[Sentinel, ...]] = {
+    "extruded_spectrum": (
+        Sentinel('es_smooth0_none_reflection0_ghost1', ':es_smooth0_none_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_none_reflection1_ghost0', ':es_smooth0_none_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_none_reflection1_ghost1', ':es_smooth0_none_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_opaque_reflection0_ghost0', ':es_smooth0_opaque_reflection0_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_opaque_reflection0_ghost1', ':es_smooth0_opaque_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_opaque_reflection1_ghost0', ':es_smooth0_opaque_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_opaque_reflection1_ghost1', ':es_smooth0_opaque_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_translucent_reflection0_ghost0', ':es_smooth0_translucent_reflection0_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_translucent_reflection0_ghost1', ':es_smooth0_translucent_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_translucent_reflection1_ghost0', ':es_smooth0_translucent_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth0_translucent_reflection1_ghost1', ':es_smooth0_translucent_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_none_reflection0_ghost1', ':es_smooth1_none_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_none_reflection1_ghost0', ':es_smooth1_none_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_none_reflection1_ghost1', ':es_smooth1_none_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_opaque_reflection0_ghost0', ':es_smooth1_opaque_reflection0_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_opaque_reflection0_ghost1', ':es_smooth1_opaque_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_opaque_reflection1_ghost0', ':es_smooth1_opaque_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_translucent_reflection0_ghost0', ':es_smooth1_translucent_reflection0_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_translucent_reflection0_ghost1', ':es_smooth1_translucent_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_translucent_reflection1_ghost0', ':es_smooth1_translucent_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
+        Sentinel('es_smooth1_translucent_reflection1_ghost1', ':es_smooth1_translucent_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
+    ),
     "oscilloscope": (
         Sentinel("glow_off", ":osc_glow=0", ("nightsolong_acousticsoft1", "osc_glow_off"), ("L", "P")),
     ),
