@@ -26,8 +26,12 @@ _ARRAYS = {
 _SPECIAL = {"spectrum": ("bars", "bars_len", "peaks", "peaks_len"),
             "extruded_spectrum": ("bars", "bars_floats"), "bubble": ("u_bubbles_pos",),
             "waveform_ribbon": ("ribbon_knot_floats", "ribbon_pulse_floats", "ribbon_u_pulse_rim")}
-_DERIVED = {'waveform_ribbon': ('ribbon.valid_knots', 'ribbon.pulse_samples')}
+_DERIVED = {'waveform_ribbon': ('ribbon.valid_knots', 'ribbon.pulse_samples'),
+            'extruded_bubble': ('shells.positive_instances',)}
 _LIMITATIONS = {"bubble": "Counts and pooled radii only; no individual geometry or trajectories.",
+                "extruded_bubble": "Activity/count context and positive used standalone-shell physical radii only; "
+                "not projected size, visibility, energy or total population. No coordinates, trajectories, "
+                "cluster members, opacity or unused capacity.",
                 "waveform_ribbon": "Structural draw counts, retained valid knot half-width/emission and strength-gated "
                 "Pulse Rim field only; not acoustic energy, visible contribution or event counts. "
                 "No coordinates, chronology, raw geometry, burst or cohort rows."}
@@ -101,7 +105,26 @@ class ResponseView:
             self._pool(metrics, "bubble.radius", (row[2] for row in data["u_bubbles_pos"][:count]))
         elif self.mode == "waveform_ribbon":
             self._waveform_values(metrics, data, payload)
+        elif self.mode == "extruded_bubble":
+            self._shell_values(metrics, data, payload)
         return metrics
+
+    def _shell_values(self, metrics, data, payload):
+        """The actual standalone-shell stream's used physical-radius lane; never unpack its fixed capacity."""
+        import numpy as np
+        from rendering.gl_programs.extruded_bubble_scene import SHELL_FLOATS
+
+        field = self.schema.layout.field('shells')
+        used = data['shells_floats']
+        if used > field.count or used % SHELL_FLOATS:
+            raise ValueError('invalid Extruded Bubble shell length')
+        values = np.frombuffer(memoryview(payload)[field.offset:field.offset + used * 4], dtype='<f4')
+        radii = values[3::SHELL_FLOATS]  # aSphere.w; the nominal lens radius is a different lane
+        if not np.isfinite(radii).all():
+            raise ValueError('non-finite used Extruded Bubble shell radius')
+        positive = radii[radii > 0]
+        metrics['shells.positive_instances'] = float(len(positive))
+        self._pool(metrics, 'shells.radius', positive)
 
     def _waveform_values(self, metrics, data, payload):
         """Read only used stream bytes; never expand fixed native capacities into Python tuples."""
@@ -183,7 +206,8 @@ class ResponseView:
 def _pool_groups(mode):
     names = _ARRAYS.get(mode, ()) + {"spectrum": ("bars", "peaks"),
         "extruded_spectrum": ("bars.level", "bars.peak"), "bubble": ("bubble.radius",),
-        "waveform_ribbon": ("ribbon.half_width", "ribbon.emission", "ribbon.pulse")}.get(mode, ())
+        "waveform_ribbon": ("ribbon.half_width", "ribbon.emission", "ribbon.pulse"),
+        "extruded_bubble": ("shells.radius",)}.get(mode, ())
     suffixes = ("mean", "max", "range") if mode == 'devcurve' else ("mean", "max")
     return {name: {name + '.' + suffix for suffix in suffixes} for name in names}
 
@@ -255,7 +279,8 @@ def _validated_view(view):
             present = group & set(metrics)
             if present and (present != group or len({metrics[name]['count'] for name in present}) != 1):
                 raise ValueError('incomplete response metric group')
-        count_name = {"bubble": "u_bubble_count", "extruded_spectrum": "bar_instances"}.get(mode)
+        count_name = {"bubble": "u_bubble_count", "extruded_spectrum": "bar_instances",
+                      "extruded_bubble": "shells.positive_instances"}.get(mode)
         if drawn and count_name is not None:
             positive = metrics[count_name]["max"] > 0
             present = pooled & set(metrics)
@@ -263,6 +288,17 @@ def _validated_view(view):
                 raise ValueError("response pools disagree with instance count")
             if positive and metrics[count_name]["min"] > 0 and any(metrics[name]["count"] != drawn for name in present):
                 raise ValueError("response pool count disagrees with instance count")
+        if mode == 'extruded_bubble' and drawn:
+            from rendering.gl_programs.extruded_bubble_scene import SHELL_FLOATS
+
+            used = metrics['shells_floats']
+            count = metrics['shells.positive_instances']
+            if (any(used[k] < 0 or used[k] % SHELL_FLOATS for k in ('min', 'max'))
+                    or used['max'] > schema.layout.field('shells').count
+                    or any(count[k] < 0 or count[k] != int(count[k]) for k in ('min', 'max'))
+                    or count['max'] > used['max'] / SHELL_FLOATS
+                    or any(metrics[name]['min'] <= 0 for name in pooled & set(metrics))):
+                raise ValueError('invalid Extruded Bubble shell response count or radius')
         if mode == 'extruded_spectrum':
             present = pooled & set(metrics)
             if present and (present != pooled or len({metrics[name]['count'] for name in present}) != 1):

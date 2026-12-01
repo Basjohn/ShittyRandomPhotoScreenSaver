@@ -212,6 +212,11 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     This one-time finite coverage milestone reuses the two observed controls; no full-song branch repeats or
     process-batch renderer is justified by the measured warm2.5s native control. Keep the shared material/Sentinel schema stable.
     Keep admission fail-closed; all acceptance quality is High (operator, 1 Dec), with no Balanced/Performance work.
+    Replace EB's insufficient response selection lanes before ranking its five windows: the quiet-to-active
+    speck/chain visibility gates saturate on sustained music. The first qualification take is retained and the
+    remaining four were not run. Inspect bounded used-instance radii from the actual consumed native stream;
+    add a mode-local pooled view only with source/functional proof. Do not rank floating convergence as activity
+    or change EB behavior/its accepted114.25s L cost. Bubble's five proposed radius windows await native admission.
     Finish Waveform's in-flight five-case capture, then compare its admitted material (Fast guide §18.7), including its short positive
     stage sentinel. The bounded owner and native controls establish stage eligibility; permanent reference
     comparisons and physical cadence remain separate. Retain the aborted earlier counts-only selection take.

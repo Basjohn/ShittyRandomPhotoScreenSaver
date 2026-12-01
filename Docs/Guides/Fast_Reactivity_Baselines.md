@@ -586,6 +586,16 @@ positive. These are geometry/light input aggregates, not acoustic energy or visi
 counts remain fixed-capacity draw structure, never event counts; burst/cohort rows are not pooled. Bind the view to its schema, recording/manifest, fixture and
 selected material/window, and publish it in the same transaction as the accepted L reference.
 
+Extruded Bubble additionally pools positive reacted physical radii from the **used standalone-shell instance
+stream**, reporting `shells.radius.mean`, `shells.radius.max` and `shells.positive_instances`. Production
+`extruded_bubble_values.state_values` uses `bubble_instances`, whose eight-float rows put physical radius at lane 3;
+lane 7 is the nominal lens radius and is not this measure. Only `shells_floats` used entries are inspected, with
+stride/capacity/finiteness checks. Nonpositive radii do not contribute. Cluster-union members, coordinates,
+opacity, order and unused capacity are excluded. This measures consumed shell size, not musical energy, projected
+area, visibility, or the entire bubble population; projection, depth, alpha and occlusion remain separate gates.
+The existing activity/count lanes remain structural/context measures. Earlier EB views lacking these radius
+groups are insufficient and refuse; this mode-local diagnostic change does not migrate other modes' references.
+
 On ordinary passing compares, do not collect or replay this view. On an L failure, the exact compare can stop at its
 first differing input; then one bounded diagnostic replay collects the current view over that same failing
 take/window for comparison with the saved accepted view. It does not rerun the old implementation. Keep this
@@ -1282,7 +1292,8 @@ reports its conditional wall time separately. P-only captures never collect a re
 
 `response_view.py` keeps only whitelisted scalar or pooled statistics (count/min/max/mean) in fixed buckets. Spectrum
 and ES use only active level/peak lanes; ES indices are discarded. Devcurve pools each consumed lane. Oscilloscope
-uses flare/drive values without trace coordinates. Sphere, Neon Lake and EB retain their selected drives/counts.
+uses flare/drive values without trace coordinates. Sphere and Neon Lake retain their selected drives/counts;
+EB adds used standalone-shell physical-radius pools as described in §13.
 Bubble additionally pools the active payload radii (the verified native position row's radius component), discarding
 coordinates, alpha, order and padding. Positive Bubble/ES instance counts require their corresponding pools.
 Waveform pools retained valid knot half-width/emission and strength-gated used Pulse Rim fields as described
@@ -1316,7 +1327,7 @@ The standard is unchanged: **accepted behavior must not drift unnoticed**. The p
 cheap enough to run when it matters instead of becoming a two-hour ritual that people learn to avoid.
 
 
-### 18.5 First complete admitted mode set: Oscilloscope High/Vulkan
+#### 18.5.1 First complete admitted mode set: Oscilloscope High/Vulkan
 
 The 1 Dec permanent set closes Oscilloscope's L/P reference work: canonical Nightsolong, its three mode-local
 response windows in §6, and the observed Glow-off branch in §17G. Ordinary L remains separate from the independently

@@ -25,6 +25,103 @@ def view(mode, payload):
     return result.entry()
 
 
+def shell_record():
+    """Actual production instance packing from test-owned logical bubble rows."""
+    from rendering.gl_programs.extruded_bubble_scene import bubble_instances
+
+    logical = [(1, 2, 3, .25, .8, .4, 12, -1), (4, 5, 6, .75, .6, .2, 27, -1),
+               (7, 8, 9, 0., .7, .1, 34, -1), (8, 9, 1, -.2, .9, .3, 41, -1),
+               (2, 3, 4, 99., .8, .2, 48, 0), (3, 4, 5, 88., 0., .2, 55, -1)]
+    instances = bubble_instances(logical)
+    return record('extruded_bubble', shells=tuple(instances.flat), shells_floats=instances.size)
+
+
+def test_eb_pools_positive_used_physical_shell_radius_from_production_instances():
+    result = view('extruded_bubble', shell_record())
+    metrics = result['buckets'][0]['metrics']
+    assert metrics['shells.positive_instances']['mean'] == 2
+    assert metrics['shells.radius.mean']['mean'] == .5
+    assert metrics['shells.radius.max']['max'] == .75
+    assert compare_views(result, result)['identical']
+
+
+def test_eb_radius_ignores_xyz_opacity_lens_radius_order_and_unused_capacity():
+    from rendering.gl_programs.extruded_bubble_scene import SHELL_FLOATS
+
+    original = shell_record()
+    changed = bytearray(original)
+    field = schema_for_mode('extruded_bubble').layout.field('shells')
+    # Forbidden/unpooled lanes and padding can be nonfinite without leaking into response measures.
+    for row, lane in ((0, 0), (1, 2), (1, 6), (0, 7), (4, 3)):
+        struct.pack_into('<f', changed, field.offset + (row * SHELL_FLOATS + lane) * 4, float('nan'))
+    assert view('extruded_bubble', original) == view('extruded_bubble', changed)
+    rows = memoryview(changed)[field.offset:field.offset + SHELL_FLOATS * 4 * 2]
+    rows[:] = bytes(rows[SHELL_FLOATS * 4:]) + bytes(rows[:SHELL_FLOATS * 4])
+    assert view('extruded_bubble', original) == view('extruded_bubble', changed)
+    struct.pack_into('<f', changed, field.offset + 3 * 4, 1.25)
+    assert view('extruded_bubble', original) != view('extruded_bubble', changed)
+
+
+@pytest.mark.parametrize('bad', ['stride', 'capacity', 'nan', 'infinity'])
+def test_eb_refuses_malformed_used_shell_span_and_nonfinite_used_radii(bad):
+    schema = schema_for_mode('extruded_bubble')
+    data = bytearray(shell_record())
+    if bad in ('stride', 'capacity'):
+        value = 1 if bad == 'stride' else schema.layout.field('shells').count + 8
+        struct.pack_into('<I', data, schema.layout.field('shells_floats').offset, value)
+    else:
+        struct.pack_into('<f', data, schema.layout.field('shells').offset + 3 * 4,
+                         float('nan') if bad == 'nan' else float('inf'))
+    with pytest.raises(ValueError):
+        view('extruded_bubble', data)
+
+
+def test_eb_empty_or_nonpositive_used_shells_have_no_radius_pool():
+    for payload in (record('extruded_bubble'), record('extruded_bubble', shells_floats=8,
+                                                    shells=(0., 0., 0., -.5, 0., 0., 0., 0.))):
+        result = view('extruded_bubble', payload)
+        metrics = result['buckets'][0]['metrics']
+        assert metrics['shells.positive_instances']['mean'] == 0
+        assert not any(name.startswith('shells.radius.') for name in metrics)
+        assert compare_views(result, result)['identical']
+
+
+def test_eb_old_missing_partial_or_count_inconsistent_pools_refuse():
+    import copy
+
+    good = view('extruded_bubble', shell_record())
+    for remove in (('shells.radius.mean',), ('shells.radius.mean', 'shells.radius.max'),
+                   ('shells.positive_instances', 'shells.radius.mean', 'shells.radius.max')):
+        bad = copy.deepcopy(good)
+        for name in remove:
+            del bad['buckets'][0]['metrics'][name]
+        with pytest.raises(ValueError):
+            compare_views(good, bad)
+    bad = copy.deepcopy(good)
+    count = bad['buckets'][0]['metrics']['shells.positive_instances']
+    count.update(min=100., max=100., mean=100.)
+    with pytest.raises(ValueError, match='shell response'):
+        compare_views(good, bad)
+
+
+def test_eb_response_only_capture_seam_uses_actual_instance_bytes_without_block_packing():
+    from tools.visualizer_replay.native_record_identity import IdentityMirror
+
+    mirror = IdentityMirror.__new__(IdentityMirror)
+    mirror.delivery_only, mirror.response_only = False, True
+    mirror.window, mirror.selected_drawn = (4, 5), 0
+    mirror.response = ResponseView('extruded_bubble', 4, 5)
+    payload = shell_record()
+    seen = []
+    def native(*, pack_blocks):
+        seen.append(pack_blocks)
+        return {'drawn': True, 'record': payload}
+    mirror._native = native
+    assert mirror.frame(4) == {'input': 4, 'response_observed': True}
+    assert seen == [False] and mirror.selected_drawn == 1
+    assert mirror.response.entry() == view('extruded_bubble', payload)
+
+
 @pytest.mark.parametrize('mode,field', [
     ('spectrum', 'bar_count'), ('extruded_spectrum', 'bar_instances'), ('devcurve', 'u_devcurve_curve_bass'),
     ('oscilloscope', 'u_widen'), ('sphere', 'sphere_u_size_pulse'), ('shockwave_grid', 'sky_u_midband'),
