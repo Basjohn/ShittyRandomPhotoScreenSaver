@@ -287,21 +287,87 @@ def _osc_variant_of_configuration(configuration) -> bool:
     return variant_of(snapshot)
 
 
-#: Per mode with several native programs (``native_route.GENERIC_MODE_PROGRAM_VARIANTS``): variants in the High scope
+def _es_variants() -> dict[tuple, str]:
+    """Every reachable High ES tuple, including two skipped transparent negative controls."""
+    from itertools import product
+    from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
+
+    detail = scene3d_detail(CANONICAL_DETAIL)
+    samples = sorted({scene_samples(detail, overlay_factor=factor) for factor in (1, 2)})
+    return {(sample, bars, reflection, ghost):
+            ('transparent negative: no material draw' if bars is None and not reflection and not ghost else
+             f'{bars or "no base bars"}; reflection {reflection}; ghost {ghost}')
+            for sample, bars, reflection, ghost in product(samples, ('opaque', 'translucent', None),
+                                                           (False, True), (False, True))}
+
+
+def _es_variant_of_configuration(configuration) -> tuple:
+    """Capture actual applied ES parameters/style before calling its production snapshot predicate."""
+    from types import SimpleNamespace
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+    from tools.visualizer_replay.reactivity_settings import projected_capture_host
+    from widgets.spotify_visualizer import config_applier
+    from widgets.spotify_visualizer.logical_frame_capture import _base_extras, _common_style
+
+    mode = 'extruded_spectrum'
+    if configuration.presentation.mode != mode or configuration.presentation.scene3d_detail != CANONICAL_DETAIL:
+        raise Refused('extruded_spectrum: coverage requires its explicit High presentation')
+    try:
+        host = projected_capture_host(configuration)
+        parameters = _base_extras(host, mode, None)
+        parameters.update(config_applier.extruded_spectrum_parameters(host))
+        style = _common_style(host)
+        source = configuration.visualizer
+        if parameters['scene3d_detail'] != configuration.presentation.scene3d_detail:
+            raise ValueError('quality changed')
+        for key in ('extruded_spectrum_smooth_edges', 'extruded_spectrum_colouring', 'extruded_spectrum_reflection'):
+            if parameters[key] != source[key]:
+                raise ValueError(f'{key} changed')
+        for suffix in ('ghosting_enabled', 'ghost_alpha'):
+            if parameters[f'spectrum_{suffix}'] != source[f'extruded_spectrum_{suffix}']:
+                raise ValueError(f'{suffix} changed')
+        fill = config_applier._color_or_none(source['extruded_spectrum_bar_fill_color'])
+        border = config_applier._color_or_none(source['extruded_spectrum_bar_border_color'])
+        border = config_applier._with_alpha_f(border, source['extruded_spectrum_bar_border_opacity'])
+        if tuple(style['fill_color']) != fill or tuple(style['border_color']) != border:
+            raise ValueError('bar colour/opacity changed')
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise Refused(f'extruded_spectrum: incomplete or changed frame parameter/style projection: {error}') from error
+    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters),
+        common=SimpleNamespace(style=style, bar_count=host._bar_count)))
+    variant_of, _build = GENERIC_MODE_PROGRAM_VARIANTS[mode]
+    return variant_of(snapshot)
+
+
+#: ES's all-reachable partition is diagnostic; only material-required variants enter positive L/P admission.
+def _es_skipped_variants() -> dict[tuple, str]:
+    from rendering.native.extruded_spectrum_program import pass_names
+
+    return {variant: meaning for variant, meaning in _es_variants().items() if not pass_names(variant)}
+
+
+def _es_material_variants() -> dict[tuple, str]:
+    skipped = _es_skipped_variants()
+    return {variant: meaning for variant, meaning in _es_variants().items() if variant not in skipped}
+
+
+#: Per mode with several native programs (``native_route.GENERIC_MODE_PROGRAM_VARIANTS``): material-required High variants
 #: build -> its meaning, and the variant resolved acceptance settings select. This is settings reachability, not
 #: proof that a native pass drew; material admission still requires observed draw controls. A mode without an entry
 #: is not enumerated: ``uncovered_variants`` fails closed for it.
 VARIANT_ENUMERATORS = {
     "extruded_bubble": (_eb_variants, _eb_variant_of_configuration),
     "oscilloscope": (_osc_variants, _osc_variant_of_configuration),
+    "extruded_spectrum": (_es_material_variants, _es_variant_of_configuration),
 }
 
 
 def uncovered_variants(mode: str) -> list[str]:
-    """Variants not reached by actual resolved canonical/sentinel settings.
+    """Material-required High variants not reached by actual resolved canonical/sentinel settings.
 
     A multi-program mode without an enumerator fails closed. Settings reachability
-    alone does not admit missing material or establish per-pass draw coverage.
+    alone does not admit missing material or establish per-pass draw coverage. ES's two transparent skipped
+    tuples are separately exposed by _es_skipped_variants and verified by CPU schema controls, never P baselines.
     """
     from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
 

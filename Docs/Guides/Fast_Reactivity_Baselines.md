@@ -938,8 +938,9 @@ replacement references have not yet been captured.
   1.66 s). Accepted bytes stay unchanged. Production branch coverage itself remains the open admission gate below.
 - [ ] Close the remaining production-program coverage gaps using actual resolved snapshots and observed draws,
   rather than enumerating an impossible Cartesian product of settings. `reactivity_store.uncovered_variants`
-  now accounts for Oscilloscope's frozen canonical Glow-on fixture and admitted off sentinel; ES, Sphere, Neon Lake
-  and Waveform remain unenumerated. Oscilloscope's settings reachability runs the resolved activation through the real
+  now accounts for Oscilloscope's frozen canonical Glow-on fixture and admitted off sentinel. ES has the finite
+  High-only settings enumerator below, with native material admission still blocked; Neon Lake and Waveform remain
+  unenumerated, and Sphere is an explicitly unprotected placeholder. Oscilloscope's settings reachability runs the resolved activation through the real
   presentation applier and frame-parameter capture before the production Glow predicate. A dropped setting refuses.
   Reuse each mode's production variant/builder;
   verify the canonical fixture's observed tuple before assigning a sentinel. The mode-local controls must cover:
@@ -959,6 +960,22 @@ replacement references have not yet been captured.
     acceptance; those gates remain distinct. The existing canonical on proof was reused without another replay.
   - ES: sample policy, bar pass family (opaque/translucent/no bars), reflection and ghost dependencies. A no-bar
     tuple or skipped pass cannot establish pixel coverage of a drawn branch.
+    At concrete High, the reachable program tuples are `{4, 8}` samples (Smooth Edges off/on) ×
+    `{opaque, translucent, no base bars}` × floor reflection off/on × ghost off/on: 24 finite tuples.
+    Twenty-two can draw material; the two no-base-bars/effects-off tuples are transparent negative controls,
+    never successful P coverage. No-base-bars with an enabled reflection or ghost is a real effect-only program.
+    Resolve named spec-owned setting edges through the actual activation/model/presentation applier and ES
+    parameter/style capture before calling its production predicate. Alpha edges preserve the fixture's RGB.
+    Keep all 24 reachable tuples explicit, partitioned by the production `pass_names`: 22 material-required tuples
+    need observed native coverage; the two skipped tuples need CPU record controls with positive source bar count,
+    valid geometry and positive fade but zero `drawn`/instances. They never need positive P baselines. Enabling either
+    effect returns a case to the material-required set. A smaller structural basis or CPU builder checks do not
+    admit missing positive tuples. The vertex shader admits a ghost only when the consumed peak exceeds its bar
+    by more than one logical field unit (`extruded_height(uploaded, height_scale) * bars_u_field[3]`); base bars
+    and reflections require bar height of at least 0.5 in those same units. These tests precede DPR, fit and camera
+    projection, so they are not physical-pixel or visible-area measurements. Mirror Faces' actual wallpaper/history is a separate
+    state/resource gate. Reuse the actual expanded DPR 1.5 and final fullscreen-fit receipts in §18.4 and the
+    Expanded Visualizer plan §0.6; this settings/enumerator slice adds no sentinel, P policy or manifest admission.
   - Sphere: sample policy, shadow eligibility, soft-shadow dependency, incoming/outtake selection and Vulkan winding.
     Selecting the outtake program alone does not prove a departing cohort actually drew.
   - Neon Lake: detail-dependent post effects, style-dependent marks, sun-dependent rays, water lines/reflection,

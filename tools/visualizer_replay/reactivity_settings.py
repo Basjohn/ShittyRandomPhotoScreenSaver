@@ -7,8 +7,33 @@ from dataclasses import asdict, dataclass
 from typing import Any
 from pathlib import Path
 
+@dataclass(frozen=True, slots=True)
+class ColourAlpha:
+    """A named proof edge replaces only alpha; the selected fixture owns RGB."""
+    alpha: int
+
+
+def _es_edges() -> dict[str, dict]:
+    """Finite predicate representatives, not admitted sentinels or an arbitrary setting parser."""
+    from itertools import product
+
+    edges = {}
+    for smooth, bars, reflection, ghost in product((False, True), ('opaque', 'translucent', 'none'),
+                                                   (False, True), (False, True)):
+        name = f':es_smooth{int(smooth)}_{bars}_reflection{int(reflection)}_ghost{int(ghost)}'
+        edge = {'extruded_spectrum_smooth_edges': smooth,
+                'extruded_spectrum_bar_fill_color': ColourAlpha({'opaque': 255, 'translucent': 128, 'none': 0}[bars]),
+                'extruded_spectrum_reflection': 1.0 if reflection else 0.0,
+                'extruded_spectrum_ghosting_enabled': ghost,
+                'extruded_spectrum_ghost_alpha': 1.0 if ghost else 0.0}
+        if bars == 'none':
+            edge.update(extruded_spectrum_colouring='Bar Colours', extruded_spectrum_bar_border_opacity=0.0)
+        edges[name] = edge
+    return edges
+
+
 # A fixed branch declaration, not a general-purpose setting override interface.
-SETTING_EDGES = {'oscilloscope': {':osc_glow=0': {'osc_glow': 0.0}}}
+SETTING_EDGES = {'oscilloscope': {':osc_glow=0': {'osc_glow': 0.0}}, 'extruded_spectrum': _es_edges()}
 
 
 def load_settings_fixture(path: Path, mode: str) -> dict:
@@ -24,19 +49,37 @@ def load_settings_fixture(path: Path, mode: str) -> dict:
     return dict(values)
 
 
-def _validate_edge(mode: str, edge: dict) -> dict:
-    from core.settings.visualizer_mode_settings import Slider, require_mode_settings
+def _validate_edge(mode: str, edge: dict, *, settings: dict | None = None) -> dict:
+    from core.settings.visualizer_mode_settings import Choice, Colour, Slider, Toggle, require_mode_settings
 
     controls = {control.key: control for control in require_mode_settings(mode).controls if hasattr(control, 'key')}
+    projected = {}
     for key, value in edge.items():
         control = controls.get(key)
-        if not isinstance(control, Slider):
+        if isinstance(control, Colour) and isinstance(value, ColourAlpha):
+            if not control.alpha or type(value.alpha) is not int or not 0 <= value.alpha <= 255:
+                raise ValueError(f'{mode}: invalid alpha edge for {key}')
+            original = None if settings is None else settings.get(key)
+            if (not isinstance(original, (list, tuple)) or len(original) != 4
+                    or any(type(channel) is not int or not 0 <= channel <= 255 for channel in original)):
+                raise ValueError(f'{mode}: alpha edge needs the selected fixture RGBA for {key}')
+            value = [*original[:3], value.alpha]
+        elif isinstance(control, Toggle):
+            if type(value) is not bool:
+                raise ValueError(f'{mode}: invalid toggle edge for {key}')
+        elif isinstance(control, Choice):
+            if (control.indexed and (type(value) is not int or not 0 <= value < len(control.choices))
+                    or not control.indexed and value not in control.choices):
+                raise ValueError(f'{mode}: invalid choice edge for {key}')
+        elif isinstance(control, Slider):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f'{mode}: invalid edge value for {key}')
+        else:
             raise ValueError(f'{mode}: unknown or unsupported edge control {key!r}')
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-            raise ValueError(f'{mode}: invalid edge value for {key}')
         if control.admit(value, value) != value:
             raise ValueError(f'{mode}: edge value for {key} is changed by admission')
-    return dict(edge)
+        projected[key] = value
+    return projected
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +142,7 @@ def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict |
         if run_key:
             edge = SETTING_EDGES.get(mode, {}).get(run_key)
             if edge is not None:
-                settings.update(_validate_edge(mode, edge))
+                settings.update(_validate_edge(mode, edge, settings=settings))
             else:
                 from tools import conventions_identity
                 runs = dict(conventions_identity.mode_runs(mode, True))
@@ -126,7 +169,8 @@ def resolved_configuration(mode: str, run: str = '') -> AcceptanceConfiguration:
     selected = acceptance_configuration(mode, run, fixture)
     resolved = resolve_visualizer_activation_payload(selected.visualizer, mode=mode).resolved_config
     edge = SETTING_EDGES.get(mode, {}).get(run)
-    if edge is not None and any(resolved.get(key) != value for key, value in _validate_edge(mode, edge).items()):
+    if edge is not None and any(resolved.get(key) != value for key, value in
+                                _validate_edge(mode, edge, settings=selected.visualizer).items()):
         raise ValueError(f'{mode}: resolved activation changed declared edge {run}')
     return AcceptanceConfiguration(dict(resolved), selected.presentation)
 
@@ -156,3 +200,24 @@ def projected_presentation(configuration: AcceptanceConfiguration):
     kwargs = resolve_mode_source_config(mode, configuration.presentation.parameters(model, mode))
     apply_presentation_vis_mode_kwargs(state, kwargs)
     return state
+
+
+def projected_capture_host(configuration: AcceptanceConfiguration):
+    """The production logical/presentation appliers without ticking or creating a mode owner.
+
+    This host supplies the existing frame-capture helpers; it contains configuration only, never invented bars,
+    peaks or timing. Actual record/draw eligibility still belongs to a production-owner material run.
+    """
+    from types import SimpleNamespace
+    from core.settings.models import SpotifyVisualizerSettings
+    from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
+    from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
+
+    mode = configuration.presentation.mode
+    model = SpotifyVisualizerSettings.from_mapping(configuration.visualizer, apply_preset_overlay=False,
+                                                   resolve_preset_indices=False)
+    kwargs = resolve_mode_source_config(mode, configuration.presentation.parameters(model, mode))
+    host = SimpleNamespace(presentation_config_host=projected_presentation(configuration),
+                           _bar_count=model.resolve_bar_count(mode))
+    apply_logical_vis_mode_kwargs(host, kwargs)
+    return host

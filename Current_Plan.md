@@ -200,7 +200,9 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
   - [ ] **G:** select pending regime windows once from
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
-    canonical/sentinel fixtures: ES, Neon Lake and Waveform still need complete coverage enumerators.
+    canonical/sentinel fixtures: Neon Lake and Waveform still need complete coverage enumerators. ES now has
+    an audited production-resolved High partition: 22 material tuples and two skipped negative controls;
+    admit its missing material tuples only after bounded native draw controls.
     Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
     All acceptance quality is High (operator, 1 Dec); no Balanced/Performance capture work. Next specific mode is ES:
     prove actual projected alpha/sample/reflection/ghost tuples and dependent draw gates, reusing existing expanded
