@@ -1398,7 +1398,16 @@ Routine verification selects one affected case/layer through §18.1; intentional
 
 The lead admits the frozen Custom fixture, expanded 3840×2160/DPR 1.5/default P definition, and three fixed L windows: `waveform_pulse_excursion` [360,900), `waveform_sustained_width` [4500,5040), and `waveform_emission_rise` [90,630). Selection used respectively the sum of within-bucket pooled pulse ranges, mean retained knot width, and last-three minus first-three bucket mean emission. Each uses six fully drawn 90-input buckets and earliest ties; these describe consumed fields, not audio semantics. See `20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json`.
 
-The `waveform_stages` L/P sentinel selects original anything_mixed2 [360,372), warming from input zero. The expanded owner records positive ribbon, fog, floor-give, prepass, live stray-cohort and active burst payloads; `20261201_waveform_stage_eligibility/eligibility_receipt.json` records the gates. The bounded Vulkan control `20261201_waveform_stage_native/child.json` drew 309 inputs after legitimate priming and read back the selected 12. This is stage eligibility and readback, not isolated visible-pass contribution. The selected permanent capture and comparisons remain open; physical cadence remains a separate hold.
+The `waveform_stages` L/P sentinel selects original anything_mixed2 [360,372), warming from input zero. The expanded owner records positive ribbon, fog, floor-give, prepass, live stray-cohort and active burst payloads; `20261201_waveform_stage_eligibility/eligibility_receipt.json` records the gates. The bounded Vulkan control `20261201_waveform_stage_native/child.json` drew 309 inputs after legitimate priming and read back the selected 12. This is stage eligibility and readback, not isolated visible-pass contribution. The permanent five-case High/Vulkan set is complete. Capture took 907.1 s and comparison 562.9 s; all five L cases
+and both P cases compare exactly, and both P captures repeat exactly in fresh processes. The committed files
+contain 7,087 L input entries and 5,467 P entries. Canonical input-zero priming legitimately leaves 63 undrawn entries;
+the canonical native child draws 5,392 of 5,455 inputs, and the stage-prefix child draws 309 of 372. All six native
+children across capture/repeats/comparison complete clean teardown. The selected P windows therefore contain
+5,404 actual readbacks plus 63 undrawn priming placeholders.
+
+`20261201_waveform_high_capture/acceptance_receipt.json` binds reference hashes and child reports;
+`20261201_waveform_high_compare/reactivity_baselines.json` owns the comparison. Reuse this before-optimisation
+set and the scoped §18.1 commands; intentional replacement follows §11.1. Physical cadence remains a separate hold.
 
 The promoted fixture has LF SHA `96de67d43ff77906d80d8cc332efd6d44e348228cfe184917b724d792ce82048`.
 `20261201_waveform_stage_native/fixture_format_receipt.json` verifies parsed JSON equality with the historical

@@ -195,8 +195,8 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     Reuse EB's verified 114.25 s L result;
     the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof
     paths where reliable. CPU smoke at most 3 min; serialize GPU work. Over 10 min needs --full; over 15 min per
-    mode or 30 min multi-mode needs an explicit milestone decision. Oscilloscope and ES are complete (§18.5–18.6);
-    the remaining six protected modes still need their admitted replacement sets.
+    mode or 30 min multi-mode needs an explicit milestone decision. Oscilloscope, ES and Waveform are complete (§18.5–18.7);
+    the remaining five protected modes still need their admitted replacement sets.
     Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
   - [ ] **G:** select pending regime windows once from
@@ -207,22 +207,18 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     stored/whole-origin edges. Its one-time authored growth is complete; replay only the static record. Retained
     musical-window rankings are source-independent of that terrain, but their fixture provenance and pixels do
     not transfer. Two all-on origin controls have passed actual Vulkan draw/readback and teardown; finish the
-    explicitly selected190 remaining short High controls before admitting windows/P policy. Their32-input CPU
-    deliveries are running separately while Waveform owns the GPU; each native case hashes only[20,32).
+    explicitly selected190 remaining short High controls before admitting windows/P policy. All 190 CPU deliveries of 32 inputs
+    are complete; finish the in-flight native selection, with one fresh process per case hashing only[20,32).
     This one-time finite coverage milestone reuses the two observed controls; no full-song branch repeats or
     process-batch renderer is justified by the measured warm2.5s native control. Keep the shared material/Sentinel schema stable.
     Keep admission fail-closed; all acceptance quality is High (operator, 1 Dec), with no Balanced/Performance work.
     Select EB's five fixed windows from the landed used-shell radius pools (Fast guide§13), then finish actual
     expanded native draw/resource admission. Its retained activity-only qualification take was insufficient;
     preserve it without repeating the rejected ranking. Do not change EB behavior or chase its accepted114.25s L cost.
-    Capture and compare admitted Spline Curve, Spectrum and Bubble material after Waveform releases the GPU;
+    Capture and compare admitted Spline Curve, Spectrum and Bubble material after Neon releases the GPU;
     Fast guide§18.8–18.10 owns their bounded native controls and fixed windows. Reuse them, no new mode sweeps.
-    Finish Waveform's in-flight five-case capture, then compare its admitted material (Fast guide §18.7), including its short positive
-    stage sentinel. The bounded owner and native controls establish stage eligibility; permanent reference
-    comparisons and physical cadence remain separate. Retain the aborted earlier counts-only selection take.
-    Never relabel vertex counts or burst capacity as musical activity.
-    Oscilloscope and ES have complete High/Vulkan reference sets, deterministic P repeats and passing
-    comparisons; reuse Fast guide §18.5–18.6, never recapture to reorient. The short
+    Oscilloscope, ES and Waveform have complete High/Vulkan reference sets, deterministic P repeats and passing
+    comparisons; reuse Fast guide §18.5–18.7, never recapture to reorient. The short
     `--case ... --execute` routine command is documented in §18.1.
     **Sphere is an intentionally unprotected placeholder (operator, 1 Dec):** its reactivity is poor and does not
     yet need protecting. Do not spend on its reactivity windows, branch admission or replacement captures; this
