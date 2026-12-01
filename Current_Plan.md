@@ -216,6 +216,13 @@ mode/case/layers (`reactivity_plan --case ... --execute`), intentional reading r
 Sphere remains intentionally unprotected: do not run its response windows, branch admission or replacement
 captures; fullscreen/geometry checks remain separate. L/P/T/C remain separate; timing evidence for new affected
 changes follows the same guide, without reopening accepted proofing or adding trace-disabled overhead.
+- [ ] **Quick task: allow proof comparisons across driver/Windows updates** (operator, 1 Dec). Frequent driver
+  changes are not a reason to reject a proof. Record original/current driver and OS context without refusing
+  comparison solely for driver version, driver-associated pipeline-cache UUID or Windows version changes.
+  Compare retained expected records/pixels and report actual differences; do not restamp or recapture references
+  merely for an environment update. Preserve exact selected-device/runtime stability checks within each run and
+  unrelated device/backend/ABI safeguards. Add focused compatibility/refusal controls and update the Fast
+  Reactivity guide's current driver restriction.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
