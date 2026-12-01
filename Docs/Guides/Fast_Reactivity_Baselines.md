@@ -1500,8 +1500,20 @@ The existing frozen Bubble fixture and expanded 3840×2160/DPR 1.5/default P def
 `20261201_bubble_expanded_control/eligibility_receipt.json` records CPU owner prefix [0,32), selected [20,32), positive radius and alpha, ambient and trail payloads. The dedicated Bubble Vulkan control in
 `20261201_bubble_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean
 teardown in2.056s, with preselected GPU/runtime and a hashed native module. The lead admits this material;
-permanent capture, deterministic P repeat and comparison remain open. The control does not isolate visible
-contribution of every pass or establish physical cadence.
+the initial complete reference set, deterministic P repeat and comparison now pass. The control does not isolate
+visible contribution of every pass or establish physical cadence.
+
+The complete set has nine L cases (20,685 input entries) and one P case (5,455 actual readbacks). Capture took
+843.9 s and comparison 565.2 s; all three native children drew every input and completed clean teardown without
+a stop/error. Every L input and P readback compares identically. The references are `bubble_L.json.xz`
+(364,580 bytes, SHA `2fd0fe11904dd9ef876789fa4515c042c49f81969b11a7633b5f2e6bdc5bce1a`) and
+`bubble_P_vulkan.json.xz` (46,460 bytes, SHA `82925515259f604c97f1856cdc6d00ac9b85997fe0adf5aacf6b6d89cc95b080`).
+`20261201_bubble_high_capture/acceptance_receipt.json` binds current material/fixture/settings provenance and
+child reports; the sibling `key_migration_receipt.json` binds the post-comparison removal of four obsolete pipe-format
+keys per layer. The exact admitted entry mappings have identical before/after hashes; raw pre-migration files are
+retained as evidence. No reading was changed or recaptured for this migration.
+`20261201_bubble_high_compare/reactivity_baselines.json` owns comparison. Routine work selects the affected
+case/layer (§18.1); intentional replacement follows §11.1.
 
 ### 18.11 Neon Lake High material admission
 

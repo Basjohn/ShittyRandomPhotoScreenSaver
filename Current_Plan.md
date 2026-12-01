@@ -181,11 +181,15 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [ ] Finish the initial High/Vulkan L/P reference sets for **Bubble (in flight), Extruded Bubble and Neon Lake**. Their expanded-owner geometry, program/resource controls, frozen fixtures and
+  - [ ] Check obsolete-key retirement for EB (already running on the earlier tool), then require clean publication
+    for Neon Lake. The guarded publication fix and Bubble migration are complete. Retain before/after receipts and
+    preserve accepted admitted payloads; no recapture for key removal.
+  - [ ] Finish the initial High/Vulkan L/P reference sets for **Extruded Bubble (in flight) and Neon Lake**. Their
+    expanded-owner geometry, program/resource controls, frozen fixtures and
     fixed windows are admitted; Fast guide sections 18.8-18.12 own that evidence. Capture each complete set once,
     establish fresh-process pixel determinism, compare once, review child/teardown receipts and checkpoint it.
     Keep audio local and fixtures independent of mutable presets. Prune each completed mode from this checklist.
-    Oscilloscope, ES, Waveform, Spline Curve and Spectrum are complete (sections 18.5-18.9); reuse their accepted files.
+    Oscilloscope, ES, Waveform, Spline Curve, Spectrum and Bubble are complete (sections 18.5-18.10); reuse their accepted files.
     Ordinary work selects only the affected mode/case/layers through `reactivity_plan --case ... --execute`.
     Whole-mode capture admission checks remain mandatory; a scoped comparison does not claim whole-mode coverage.
     Serialize GPU work. Over 10 minutes needs `--full`; over 15 minutes per mode or 30 minutes across modes needs
