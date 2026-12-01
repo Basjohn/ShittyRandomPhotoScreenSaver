@@ -181,44 +181,19 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [ ] **D remaining:** extend verified expanded presentation to the remaining modes. Resource transport/adapters,
-    selected native readiness and sparse CLI controls are proved; Fast guide 18.1–18.3 owns their contracts/receipts.
-    The independent expanded production-owner capture and acceptance orchestration are proved for Oscilloscope;
-    Fast guide 18.4 owns the selected native receipts and separated cost accounting. For each remaining mode,
-    verify its actual expanded geometry/state and applicable branch fixtures before admitting its P policy.
-    Use explicit display/DPR/style and its own clock/simulation/resources from input zero; retain ordinary L
-    independently. Reusing ordinary logical frames misses world/population and geometry-dependent encoding,
-    and a parallel route can double-mutate reflection/drift state. Unsupported admission still refuses before native work.
-    Target-allocation diagnostics remain available; the shared stream-cost consumer rejects double scaling too.
-    Reuse the verified warm-window and first-difference controls in Fast guide 17 D. GPU-side tile hashing stays
-    later work; retain full-frame coverage until proved.
-    Reuse EB's verified 114.25 s L result;
-    the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof
-    paths where reliable. CPU smoke at most 3 min; serialize GPU work. Over 10 min needs --full; over 15 min per
-    mode or 30 min multi-mode needs an explicit milestone decision. Oscilloscope, ES and Waveform are complete (§18.5–18.7);
-    the remaining five protected modes still need their admitted replacement sets.
-    Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
-    introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
-  - [ ] **G:** select pending regime windows once from
-    actual consumed response lanes. Use the landed production-resolved coverage enumerators; close actual
-    native draw/resource gates and expanded-P admission for Neon Lake and Waveform. Their setting reachability
-    and CPU builder controls do not establish native visibility. Neon response windows are proposed, not admitted.
-    Capture and compare the remaining admitted sets: Spectrum, Spline Curve, Bubble, EB and Neon Lake.
-    Fast guide sections 18.8-18.12 own their fixed windows, fixtures and completed bounded native controls;
-    reuse those controls. Neon covers all 192 High tuples; EB now covers Deep Light without duplicating its
-    canonical Sunlit Surface setting. Run each complete initial set once, with explicit mode/layers and the
-    documented budget acknowledgement; ordinary changes select only the affected case. Keep the shared
-    material/Sentinel schema stable and acceptance quality High only.
-    Oscilloscope, ES and Waveform have complete High/Vulkan reference sets, deterministic P repeats and passing
-    comparisons; reuse Fast guide §18.5–18.7, never recapture to reorient. The short
-    `--case ... --execute` routine command is documented in §18.1.
-    **Sphere is an intentionally unprotected placeholder (operator, 1 Dec):** its reactivity is poor and does not
-    yet need protecting. Do not spend on its reactivity windows, branch admission or replacement captures; this
-    deferral does not block completion of the active proofing. Retain the note until a later reactivity improvement
-    is explicitly taken up. Existing fullscreen/geometry checks remain separate.
-  - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
-    changes are resolved (Spectrum 8.14 still precedes its capture). Capture fresh Vulkan L/P references explicitly,
-    establish P determinism, compare once; keep audio local and fixtures independent of mutable presets.
+  - [ ] Finish the initial High/Vulkan L/P reference sets for **Spectrum (in flight), Spline Curve, Bubble,
+    Extruded Bubble and Neon Lake**. Their expanded-owner geometry, program/resource controls, frozen fixtures and
+    fixed windows are admitted; Fast guide sections 18.8-18.12 own that evidence. Capture each complete set once,
+    establish fresh-process pixel determinism, compare once, review child/teardown receipts and checkpoint it.
+    Keep audio local and fixtures independent of mutable presets. Prune each completed mode from this checklist.
+    Oscilloscope, ES and Waveform are complete (sections 18.5-18.7); reuse their accepted files.
+    Ordinary work selects only the affected mode/case/layers through `reactivity_plan --case ... --execute`.
+    Whole-mode capture admission checks remain mandatory; a scoped comparison does not claim whole-mode coverage.
+    Serialize GPU work. Over 10 minutes needs `--full`; over 15 minutes per mode or 30 minutes across modes needs
+    the documented milestone acknowledgement. Reuse EB's accepted 114.25 s L result; no further EB cost chasing.
+  **Sphere remains an intentionally unprotected placeholder (operator, 1 Dec).** Its reactivity is poor and does
+  not yet need protection. Do not run its response windows, branch admission or replacement captures. This deferral
+  does not block the active proofing; existing fullscreen/geometry checks are separate.
   - [ ] Target T only where the affected mechanism needs live cadence/freshness evidence. Existing live/visible/load
     holds still apply; hashes never establish timing acceptance. Prefer bounded hidden automation and retain any
     truly display-dependent remaining gate explicitly as Awaiting Validation. Native trace events currently carry Qt
