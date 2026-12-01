@@ -369,18 +369,21 @@ window is operator-only (probes never show visible windows).
 | `tests/studio_worker_probe.py` | Test-only helpers for Studio clip-worker lifetime: `-m tests.studio_worker_probe clip SETTINGS OUTPUT SECONDS \| parent READY_FILE [unbound] \| suspended READY_FILE [unbound]`. | LIB (tests) | `.ready` file | `test_studio_worker_lifetime.py` |
 | `verify_compile.py` (repository root) | `py_compile` of three hard-coded UI files. See Candidates. | ANY | stdout | |
 
-## 11. Linux (development and CI only; software rendering proves correctness, never performance)
+## 11. Linux (development, Debian WSL2 and CI; software rendering proves correctness, never performance)
+
+Actual tool capabilities below; Linux native artifact and DEB/AppImage/Flatpak work is in `Linux_Plan.md` §2.
+WSL testing and isolated source staging: `Docs/Guides/Linux_Guide.md` §10. Windows paths/jobs never depend on WSL.
 
 | Path | What it does and how to run it | Who | Out | Tests / docs |
 |---|---|---|---|---|
 | `tools/linux_build.py` | Builds the Linux screensaver or Dashboard product (Nuitka standalone folder, installer, tarball). `[--output release/linux] [--jobs N] [--dry-run] [--profile screensaver\|dashboard]`. On the GitHub Ubuntu runner (`linux-build.yml`); `--dry-run` prints the Nuitka command only. | GH | `release/linux/` | `test_linux_build.py`, `test_build_linux_declarations.py` |
 | `scripts/linux/build.sh` | Shell front for it: `[--profile screensaver\|dashboard] [--output DIR] [--jobs N] [--dry-run]`; needs `.venv-linux` from `setup.sh --system-deps --build`. | GH | as above | Linux_Guide.md |
-| `scripts/linux/build_from_windows.ps1` | Triggers the Linux workflow for a pushed branch, follows it, downloads the tarball. `[-Branch B] [-Mode Auto\|Dispatch\|Tag] [-OutDir D] [-Commit SHA] [-Profile screensaver\|mc]`; needs `gh auth login`. | LEAD | `-OutDir` | Linux_Guide.md |
+| `scripts/linux/build_from_windows.ps1` | Triggers the Linux workflow for a pushed branch, follows it, downloads the tarball. `[-Branch B] [-Mode Auto\|Dispatch\|Tag] [-OutDir D] [-Commit SHA] [-Profile screensaver\|dashboard]`; needs `gh auth login`. | LEAD | `-OutDir` | Linux_Guide.md |
 | `scripts/linux/setup.sh` | Creates `.venv-linux`, installs the pinned requirements, compiles the Qt resource packs. `[--python P] [--venv DIR] [--system-deps] [--headless] [--build]`. | GH / Linux dev | `.venv-linux` | Linux_Guide.md |
 | `tools/linux_headless.py` | Shared Linux headless launch environment (Xvfb start, Mesa GL 4.6 override, `require_linux`) and the profile seeding script. | LIB | none | `test_linux_build.py` |
-| `tools/linux_pytest.py` | pytest under private Xvfb with the 4.6 Core override. `PY tools/linux_pytest.py [--display :96] [--chunked] [--] PYTEST_ARGS`; `--chunked` forwards to `tests/run_chunked.py` (`--isolated --jobs 3`). | ANY (Linux) | `logs/` | Linux_Compatibility.md |
+| `tools/linux_pytest.py` | pytest under private Xvfb with the 4.6 Core override. `PY tools/linux_pytest.py [--display :96] [--chunked] [--] PYTEST_ARGS`; `--chunked` forwards to `tests/run_chunked.py` (`--jobs 2` lead-only milestone; `--isolated` opt-in diagnosis). | ANY (Linux) | `logs/` | Linux_Compatibility.md |
 | `tools/linux_run_headless.py` | Runs SRPSS headless on Linux (Xvfb + Mesa), captures screenshots and log findings. `[--work-dir D] [--out D] [--display :97] [--geometry 1920x1080x24] [--mode /s\|/c] [--seconds 20] [--shots S,S] [--images 8] [--synthetic-images] [--interval 5] [--keep-widgets] [--no-seed] [-- main.py args]`. | ANY (Linux) | layout `display/linux_headless` | Linux_Guide.md |
-| `tools/linux_smoke_dist.py` | Smoke test of an installed frozen Linux build on isolated Xvfb (GL 4.6 Core present, scene appears, `--exit-after` exits clean, `/c` stays open). `PY tools/linux_smoke_dist.py PRODUCT_DIR`. | GH | layout `display/linux_smoke_dist` | `test_build_linux_declarations.py` |
+| `tools/linux_smoke_dist.py` | Smoke test of an installed frozen Linux build on isolated Xvfb (GL 4.6 Core present, scene appears, `--exit-after` exits clean, `/c` stays open; not native-route proof until §2 C of Linux_Plan lands). `PY tools/linux_smoke_dist.py PRODUCT_DIR`. | GH | layout `display/linux_smoke_dist` | `test_build_linux_declarations.py` |
 | `tools/linux_xvfb_hotplug_churn.py` | The unmodified app on Xvfb/Mesa with RandR monitors: add and remove the second monitor, report each generation's reveal latency and memory. `[--work-dir D] [--out D] [--display :98] [--cycles 1] [--hold 15] [--gap 5] [--timeout 30] [--images 24] [--interval 5] [--entry PY] [--covered-display]`. Not Windows evidence (R-96). | ANY (Linux) | layout `display/linux_hotplug_churn` | Linux_Guide.md |
 | `tools/visualizer_replay/eb_shaft_mesa_compile.py` | EB shaft shader link gate on Mesa/EGL, no Qt or OpenGL Python modules. | ANY (Linux) | stdout | EB Investigation |
 

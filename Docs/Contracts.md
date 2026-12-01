@@ -581,9 +581,10 @@ is replaced once and the run's recoveries are capped (`MAX_RECOVERIES_PER_RUN`),
 Every automatic fallback logs its reason at WARNING/ERROR. H1 capacity violations instead fail closed without a
 worker recovery or in-process retry. The worker is the default on every platform
 (`visualizer_engine_worker_platform_default`): measured and accepted on Windows; on Linux a source-level default
-since 11 Nov 2026 that has never run (no FIFO, forkserver spawn, Pulse capture in the worker or Linux worker;
-`Linux_Plan.md`, Phase 4), where the in-process fallback above is the safety net. No document may state that the
-Linux worker path was tested until a Linux run is recorded there. The path is chosen once
+since 11 Nov 2026, runtime unverified (FIFO, forkserver spawn, Pulse capture and worker path need actual
+Linux proof; `Linux_Plan.md` §2 C / Phase 4), where the in-process fallback above is the safety net.
+Debian WSL2 is available for that verification; no document may state that the Linux worker path was tested
+until a Linux run is recorded there. The path is chosen once
 per owner construction by `core.diagnostics.experiment_flags.visualizer_engine_worker_admitted`: the platform default,
 or the diagnostic argv tokens `--viz-in-process` (the A/B control; it wins) and `--viz-engine-worker`; never an
 environment flag. Design and gates: `Docs/Future_Work/Native_Core_P2_Engine_Design.md`.

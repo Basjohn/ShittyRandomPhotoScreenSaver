@@ -514,6 +514,10 @@ and are never selected, collected or run off Linux; Windows-branch owner selecti
 `tests/test_platform_selection.py`. A test that pins a Windows contract opts
 into it with the `windows_platform` fixture or skips off Windows with a stated reason; rules in
 `Docs/Guardrails/Linux_Compatibility.md` §7, current triage in `Linux_Plan.md` §2 Phase 3.
+For the admitted Linux port use the isolated Debian WSL2 lane (`Docs/Guides/Linux_Guide.md` §10), with focused
+foreground tests first. The balanced two-worker chunked suite is lead-only at an admitted milestone;
+`--isolated` is opt-in diagnosis. Record actual backend/module/driver identity separately from a test
+pass; software or WSLg results are not physical Linux desktop/pacing acceptance.
 
 ### 3.6 Test-authority hygiene
 
@@ -1304,7 +1308,8 @@ High-value permanent guards include:
   reentry / switch, `--order`, `--stress`; `--paced` for 5.1) and cost: `tools/visualizer_replay/live_engine_gate.py`,
   `tools/visualizer_replay/live_engine_cost.py` (below-normal priority; never in the suite);
   `tests/test_visualizer_owner_engine_worker.py` (work order 5 slice 5.2 and the core of 5.3: the production owner on
-  the engine worker, the default on Windows since 8 Nov and on every platform since H3 (Linux never run); each rig
+  the engine worker, the default on Windows since 8 Nov and on every platform since H3 (Linux runtime proof in
+  `Linux_Plan.md` §2 C / Phase 4); each rig
   states its path): the REAL owner built by the host
   binding's `construct` on an
   unshown runtime (`tools/visualizer_replay/owner_worker_gate.py`'s rig), the worker side a real

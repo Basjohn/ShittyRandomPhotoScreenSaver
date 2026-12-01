@@ -1,19 +1,31 @@
 # SRPSS | Linux Plan
 
-Live Linux compatibility details. `Current_Plan.md` owns global sequencing; its priority 4 / 8.20 promotes the
-bounded native-core compatibility port after Spectrum smoothing, completed proofing and Waveform fixes.
-`[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated).
+Live, ordered Linux work. [`Current_Plan.md` §1 / 8.20](Current_Plan.md#1-order-of-work-strict) is the sole global
+sequence: trapped cursor / Visualizer drag, Bubble fullscreen borders, Waveform fixes/optimisation, **8.20 Linux**,
+then Settings persistence (retaining its Studio prerequisite and L0-L7 contract). Spectrum and the admitted
+reactivity reference sets are accepted; do not reopen them. No other Linux backlog displaces that sequence.
+`[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated). Not a changelog.
 Durable rules: [`Docs/Guardrails/Linux_Compatibility.md`](Docs/Guardrails/Linux_Compatibility.md); how-to:
-[`Docs/Guides/Linux_Guide.md`](Docs/Guides/Linux_Guide.md). Not a changelog.
+[`Docs/Guides/Linux_Guide.md`](Docs/Guides/Linux_Guide.md).
 
-**Goal:** the same codebase runs on Linux wherever the feature can exist there, while Windows stays the
-unchanged reference product. Native-core work follows the current checkout and Current_Plan's checkpoint rules;
-the older Linux branch workflow in §6 applies only to that separate retained branch.
+**Operator, 1 Dec:** Debian WSL2 is installed on the Windows development machine and is available for agent-led
+Linux testing. A real Linux desktop is still not available. Use WSL for what it can prove; do not make physical
+Linux hardware, manual operator tests or unlimited extra work a prerequisite for continuing the Current Plan.
+The admitted work includes conventional dependency-aware DEB and portable AppImage packaging for both current
+profiles from their existing frozen payloads, retaining the tarball, plus bounded Flatpak assessment/implementation
+where justified. No publication, new product, unrelated Linux backlog or SMP implementation is admitted by this.
+
+**Non-negotiable:** Windows remains the reference product, buildable and runnable at every merged checkpoint even
+if all agent usage stops at that instant. The guardrail owns the full continuity and isolation rules. No local
+Windows/native product rebuild to accommodate Linux, no second renderer, no shared-artifact overwrite, no
+unrequested visible/frozen/load runs. Cross-platform defects genuinely found and proved may be fixed at their
+existing owner. Use the established worktrees, journals and the lead's GitHub build/merge authority.
 
 ## 0. How to run, use and build
 
-[`Docs/Guides/Linux_Guide.md`](Docs/Guides/Linux_Guide.md) owns setup, installation, screensaver activation,
-data locations, product builds (including from Windows) and the Linux test route. This plan keeps only live work.
+[`Docs/Guides/Linux_Guide.md`](Docs/Guides/Linux_Guide.md) owns installation, data locations, product builds
+(including from Windows), the Debian WSL2 procedure and the Linux test route. The plan is the work checklist;
+the guardrail owns policy. Start with the admitted §2 sequence, not the historical branch or the backlog.
 
 ## 1. Status by area
 
@@ -22,7 +34,7 @@ data locations, product builds (including from Windows) and the Linux test route
 | Import graph | all app modules import (only a deliberately Windows-only utility refuses) |
 | Settings (`/c`), Guided Setup, themes | renders; Glass/Acrylic use the opaque theme material underlay |
 | Saver (`/s`): sources, transitions, widgets, visualizer | Historical GL route was checked; this does not validate the current native renderer on Linux |
-| Current native core | Loader explicitly rejects non-Windows; compatibility port is priority 4 below; Linux runtime unverified |
+| Current native core | Loader explicitly rejects non-Windows; admitted port in §2; Linux runtime unverified |
 | Monitor hotplug (RandR add/remove) | generations reveal (churn harness) |
 | Media widget (now playing + transport + seek + artwork) | MPRIS controller (jeepney) |
 | Visualizer audio | default-sink monitor via `parec` sidecar |
@@ -31,46 +43,192 @@ data locations, product builds (including from Windows) and the Linux test route
 | Held-left orbit | Qt mouse grab (no cursor confinement) |
 | Credentials | IMAP password `plain::` 0600; OAuth tokens and Steam not persisted (see §2) |
 | `/p` preview, `.scr`, Reddit secure-desktop helper, Inno installer | Windows-only by nature |
-| Product build | Screensaver standalone validated locally; Dashboard standalone option wired to same Linux workflow, Build Runner GitHub Remote, and per-profile install scripts; Dashboard GitHub smoke pending |
+| Product build | Historical standalone Screensaver smoke; Dashboard 5.1.4 tarball installed/run in Debian WSL2 by operator, exposing absent native core; updated native-capable products and package smoke unverified |
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
+| Distribution | Existing tarball and per-user installer only; DEB / AppImage and Flatpak assessment admitted below, not shipped |
 
 ## 2. Ordered checklist
 
-### Native core: bounded best-effort compatibility (global priority 4)
+### 8.20: admitted native-core compatibility, Debian testing and packaging (after Waveform, before Settings)
 
-Operator, 30 Nov: enable Linux compatibility without degrading Windows builds/core at all. This is a compatibility
-port of existing owners, not a renderer rewrite. Windows output, timing, performance, lifecycle, build reliability
-and validation strength remain acceptance constraints. Linux hardware is unavailable; do not make operator Linux
-logs/eyes a prerequisite. Compile and automate what is feasible, and label unverified runtime behavior honestly.
+Run A → B → C → D → E. Independent read-only packaging research may use an otherwise free slot, but must not
+interrupt Waveform or the port, and no frozen format is admitted as functional until the native payload is proved.
+The lead owns checkpoints and evidence; actual local agent access and backend capability must be probed, not
+assumed. Existing live/visible/load holds and GitHub native-module standing authorization apply. A frozen product
+build, installer or release publication still needs the operator's explicit request; stage and validate scripts
+without it, retain the corresponding validation hold, and carry on. Bounded best effort is an evidence limit,
+not permission to ship a silently degraded renderer or skip Linux tests that the installed Debian can run.
 
-Expected reuse, subject to source/build verification: shaders and QSB packs, QRhi targets, compute passes, mesh
-buffers, visualizer arithmetic, bloom, defocus and compositing. These remain one shared rendering implementation.
-Platform boundaries require ports/extensions: native frame transport, Vulkan device/presentation integration,
-process diagnostics, module loading/validation, and build/distribution.
+#### A. Establish isolated Debian WSL2 verification and Windows continuity
 
-- [ ] Audit the actual exclusion and platform couplings, with a bounded file/owner inventory. Confirmed starting
-  points: `rendering/native/loader.py:load` rejects non-Windows; `native/core/src/vulkan_context.cpp` loads Vulkan
-  through Win32; `geometry_arena.cpp` has Windows mapping branches. Distinguish genuinely Windows-specific code
-  from portable QRhi/Qt code. Remove unsupported blanket exclusion only once the required Linux paths exist.
-- [ ] Port native frame/geometry transport through the existing mailbox/arena/session owners using Linux/POSIX
-  primitives where needed. Preserve packet ABI, atomic publication, ordering, bounds, generation fencing,
-  wake/stop semantics and cleanup; reuse existing POSIX worker support where correct.
-- [ ] Port Vulkan library/device and window presentation integration behind existing owners, preserving Qt/QRhi
-  device/resource lifetimes and capability checks. Reuse Qt platform surfaces; isolate Win32 APIs. Missing platform
-  capabilities refuse loudly; do not silently switch renderer/API or restore the deleted Python renderer.
-- [ ] Port process diagnostics and module loading/validation: resolve Linux extension/shared-library names and
-  dependencies, retain ABI/schema/Qt-version/build-identity checks, and replace PE/MSVC-specific checks with
-  appropriate Linux checks. Unsupported diagnostics report unavailable explicitly, never fabricated zero/success.
-- [ ] Extend the existing CMake/SDK/module-build/staging and distribution owners for Linux artifacts, matching
-  the pinned PySide6 Qt/private-header version and module ABI. Keep requirements and build identity authoritative;
-  retain Windows native-module builds unchanged and passing. Use GitHub native-module builds under standing
-  authorization; frozen full-product builds retain their separate request requirement.
-- [ ] Run the smallest focused transport/loader/platform guards and feasible Linux compile/import/ABI checks;
-  exercise shared changes through the Windows native-module build and affected L/P/lifecycle controls. No full
-  suite or all-mode sweep by default. A Windows regression blocks landing; fix or narrow the port at its owner.
-  Record Linux runtime/GPU proof as unverified where unavailable, separate from successful compilation.
-- [ ] Update the Linux guide, native tooling/build documentation and current status with exact supported paths,
-  loud limitations and reusable commands. Prune completed work here; leave only real unverified gates.
+- [ ] Lead: from the existing Windows agent environment, prove `wsl.exe -d Debian -- ...` works, inventory the
+  actual distro/version, architecture, glibc, Python, available disk, WSLg, `glxinfo -B` and `vulkaninfo --summary`
+  (if available), D-Bus/Pulse/PipeWire and `/dev/dxg` capabilities. Record the real results and exact permission
+  or tool failures. Do not switch agent defaults, enable features, change WSL settings or install another distro.
+  Give the smallest necessary execution approval if the local Codex/Claude sandbox blocks WSL; a cloud agent
+  cannot reach the operator's Debian. See the guide's WSL section for the command shapes.
+- [ ] Lead: establish one isolated Linux staging/checkout layout on Debian's native filesystem (not `/mnt/f`
+  or the Windows worktree); stage the exact committed task revision and explicit test resources, with commit,
+  dirty-diff hash if any, Qt/ABI and artifact identity recorded. Do not copy credentials, real Settings, authored
+  presets or the Windows `.venv`, and do not write back to Windows source/build trees from Linux. Keep Linux
+  environment `.venv-linux`, generated RCC/QSB, SDK/download/cache, logs and build/install roots separate and
+  synthetic test profiles isolated. Retain only needed evidence through the lead's existing evidence owner.
+  Verify Windows root, interpreter, module/artifact identity and normal Runner/Foundry/script contracts before
+  the first shared slice; each merge repeats only affected checks (§4).
+- [ ] Reuse `scripts/linux/setup.sh` and `tools/linux_pytest.py`/`linux_headless.py`; identify missing distro
+  packages and obtain operator approval for privileged provisioning rather than silently changing the machine.
+  Lead coordinates private Xvfb displays/IPC and a bounded single Debian testing lane initially; agents do not
+  start competing GUI/GPU/build/load jobs. Close test children, archive receipts, and terminate **only Debian**
+  once no operator/other agent is using it. A usage cut-off leaves the next lead an actionable journal and
+  cleanup instruction. No global WSL shutdown, no `.wslconfig`, VM resource tuning, Hyper-V or emulator changes.
+
+#### B. Port the existing native module; shared renderer, separate platform mechanisms
+
+Expected reuse, subject to source/build verification: shaders and QSB packs, QRhi targets, compute passes,
+mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remain one shared implementation.
+
+- [ ] Audit the actual exclusion and platform couplings in the current tree, with a bounded owner/file inventory.
+  Confirmed starting points in the 1 Dec snapshot: `rendering/native/loader.py` rejects non-Windows and searches
+  `.pyd`; `native/core/src/packet_reader.cpp` uses Win32 mappings, MSVC fence/intrinsics and architecture guards;
+  `geometry_arena.cpp` has Win32 mapping ownership; `vulkan_context.cpp` loads `vulkan-1.dll`, enables the Win32
+  surface extension and queries Win32 presentation; `module.cpp` and `process_counters.cpp` depend on Windows
+  DLL/runtime/diagnostic APIs. `tools/native_sdk_fetch.py` and `.github/workflows/native-module.yml` are
+  Windows/MSVC-specific. Identify dependencies, CMake/private Qt, shader ABI, platform policy and callers
+  before changing them; do not blanket-disable required functionality. Verify current source paths and other
+  couplings rather than treating this list as exhaustive.
+- [ ] Port native frame/geometry transport through existing mailbox/arena/session owners with POSIX primitives
+  (e.g. `shm_open`/`mmap`/`munmap`, where compatible with Python `SharedMemory` names, permissions and ownership).
+  Keep packet/arena ABI, atomic publication and seqlock acquire/release semantics, bounds and overflow checks,
+  generation fencing, wake/stop semantics, and cleanup; review cross-process atomic/compiler guarantees rather
+  than replacing a Win32 call with a nominal POSIX equivalent. Reuse the existing POSIX worker path; check
+  read/write permissions, single unlink owner, mapping sizes, attach races, stale names, resource tracking and
+  producer death. No duplicate engine, clock, mailbox or renderer.
+- [ ] Port Vulkan library/device and presentation integration through the existing owner: Linux loader discovery,
+  correct Qt/QRhi platform surface and queue capabilities (X11/XWayland and Wayland as applicable), resource
+  lifetime and device-loss teardown. Preserve Windows Win32 path, API selection and capability checks. Vulkan
+  stays default; explicitly selected OpenGL 4.6 Core remains supported. Missing GPU/features refuse loudly;
+  no implicit API switch, photo-only/hard-cut degradation masquerading as native success, or restored Python
+  renderer. Separate a WSLg/driver limit from a product defect.
+- [ ] Port module discovery and diagnostics: platform extension suffixes and dependencies, ELF/Linux compiler and
+  runtime metadata instead of PE/MSVC-only checks; retain exact CPython ABI, native ABI, Qt/PySide6/private-header
+  compatibility, build identity and refusal-before-use validation. Verify loader/Qt library origins and missing
+  dependency diagnostics; do not weaken Windows's existing MSVC contract. Process/thread/memory counters have
+  Linux equivalents where meaningful; unavailable data is explicit, never fabricated zero/success.
+- [ ] Extend the existing CMake/SDK/build/staging owners and GitHub native workflow(s) with Linux targets using
+  the exact Qt/PySide6 pin and matching private headers, CPython stable ABI contract where applicable, compatible
+  Linux compiler/libstdc++/glibc baseline and Vulkan headers. Pin and verify platform-specific SDK inputs;
+  include the `.so`, QSB pack and per-file hashes/compiler/Qt/ABI/commit metadata. Build on the authorized
+  GitHub runner, download/validate to a Linux-specific staging path, and preserve the Windows `.pyd`, shaders,
+  manifest, job keys and cache. No incompatible module or partial shader set may replace an accepted one.
+  Prove the minimum Ubuntu 22.04/glibc 2.35 release baseline from the actual linked payload; Debian WSL alone
+  is not that baseline. No ad hoc local native compilation by agents.
+- [ ] Integrate Linux native payload into `tools/linux_build.py`, the product workflow and both profile bundles.
+  Keep the established build declarations and one requirements authority, version/commit and profile identity.
+  Explicitly fail incomplete/wrong-ABI/wrong-Qt/missing-shader native payloads before publication. On Windows,
+  every shared slice passes focused §4 controls and the native-module build when C++/ABI/SDK changes require it;
+  preserve compatibility with the accepted Windows artifact until a validated replacement is staged. A change
+  that needs source plus a replacement Windows artifact is one admitted checkpoint, not two broken merges.
+
+#### C. Prove runtime in Debian and CI, not just a successful import
+
+- [ ] Execute the existing POSIX worker and platform probes/tests in Debian (see Phase 4 below): actual FIFO
+  and framed wake delivery, forkserver, shared mapping/seqlock, resource-tracker behaviour, close/stop and
+  parent/worker failure recovery, generation changes, no lingering descriptor/process or duplicated capture.
+  Test Pulse monitor capture with a test-owned sink/session where available; MPRIS against a session-bus test
+  player, never the operator's desktop/session data. The bounded in-process **engine** fallback remains a
+  separate, logged diagnostic/recovery contract; it must not hide a broken default during acceptance.
+- [ ] Check the native module's loading and exact version/ABI/Qt identity in Debian with the GitHub-built module;
+  run positive and negative controls (absent/wrong module, missing/incompatible dependency, missing shader,
+  unsupported backend). Exercise a native frame/geometry record in hidden hosts on the available API(s).
+  Prove actual native route, visualizer output and background/transition drawing, plus Settings and lifecycle/
+  retirement; use synthetic settings/inputs and the accepted affected L/P proof stores as appropriate. No
+  all-mode replay or full suite by default. Record unsupported capabilities and genuine residuals separately.
+- [ ] Repair the Linux product smoke contract at `tools/linux_smoke_dist.py`: current Xvfb check establishes
+  a detailed framebuffer, `/s` exit and `/c` liveness, not that the native renderer/selected API really loaded.
+  Add observable native identity/route and meaningful drawn visualizer + transition checks, with deliberate
+  missing-core/degraded-path negative controls. Keep existing installation, framebuffer and Settings checks.
+  Use a private profile and the existing diagnostic/receipt owner; do not enable persistent release logging
+  or infer renderer success from `glxinfo` alone. Admit both profiles on each supported API/test environment
+  where possible, and label any capability-bound skip honestly. Preserve production fail-loud policy.
+- [ ] Record per take the commit, module hash, exact backend/device/driver (including Mesa/WSLg/llvmpipe),
+  environment, commands, stdout/stderr/log paths, exit status and what actually drew. WSLg can supply additional
+  accelerated execution evidence if admitted, but never substitute it for native-desktop, monitor/DPI, real
+  hardware audio, power/idle or native GPU/pacing proof. Use private invisible runs; real WSLg windows on the
+  operator's desktop remain visible runs and need existing authorization.
+
+#### D. Distribution: one frozen Linux payload per profile, multiple wrappers
+
+- [ ] Establish one Linux package/staging inventory from `tools/linux_build.py` and its profile declaration:
+  compile each profile once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
+  AppImage. Do not compile separate copies for each format; keep one renderer, settings/runtime/data-path
+  authority and version/commit identity. Both Screensaver (`srpss-screensaver`) and Dashboard
+  (`srpss-dashboard`) retain distinct package IDs, launchers, settings roots and co-installability; no SMP
+  work. Keep GitHub Linux jobs/output separate from Windows and optional in Build Runner; existing Windows
+  defaults, commands, artifact retrieval and installation remain unchanged.
+- [ ] Audit actual dependencies of executable, native module, Qt plugins and sidecars (ELF dynamic imports,
+  dynamic plugin loads, audio/DBus, GL/Vulkan loader/ICD, fonts, glibc floor). Separate bundled libraries from
+  host driver/OS dependencies and required vs feature-optional tools. Use versioned host dependency
+  declarations, not a copy of the development apt list. Preserve redistribution notices/licenses; avoid
+  bundling a conflicting libc, host graphics driver or second incompatible Qt. Test missing-library negative
+  controls on a clean minimal baseline, not just the already provisioned Debian.
+- [ ] **DEB first:** package both profiles using the existing staged payload and deterministic metadata
+  (`amd64`, valid Debian version, unique package/desktop IDs, accurate Depends/Recommends, checksums). APT
+  installation (`sudo apt install ./<package>.deb`) resolves dependencies; no user-facing prerequisite list
+  of Qt libraries. Install immutable package files and desktop entries/icons in package-owned system paths,
+  not a root copy of the user's home. Reconcile shared curated assets through one owner (shared package or
+  equivalent non-conflicting design); user data remains XDG-owned, initialized per user through the product's
+  existing curated-data policy. Never run the tarball's per-user installer as root; no root writes to home,
+  destructive overwrite of authored presets/themes or peer profile removal. Verify clean install, launch
+  `/s` and `/c`, upgrade, both install orders, uninstall one while retaining the other, user Settings preservation,
+  migration/coexistence with the old per-user install and launcher resolution. Document optional idle activation
+  for the Screensaver; no new lock screen or unauthorized desktop autostart.
+- [ ] **AppImage second:** generate an AppDir per profile from the same payload, with relocatable AppRun,
+  desktop entry/icon and pinned packaging tools. Bundle portable runtime dependencies without overriding the
+  host graphics stack. Resolve all writes, logs, settings and curated-data initialization outside the read-only
+  mounted image through the existing platform path owner; no working-directory assumptions, no automatic
+  destructive import on every launch. Test moving/renaming the image, normal executable launch, upgrade by
+  replacing the file, side-by-side profile/data safety and optional user-controlled desktop integration.
+  Test actual FUSE mount/launch where available; `--appimage-extract-and-run` or extraction is a separately
+  labelled fallback check if WSL/CI lacks FUSE, not proof that mounting works on native desktops. Explicitly
+  document remaining host prerequisites. Screensaver idle integration may need a stable user-managed path;
+  Dashboard must remain usable without installation or privileged operations.
+- [ ] **Flatpak third, bounded:** assess a local package for Dashboard first (Flathub discoverability and updates
+  are its strongest benefit) and Screensaver separately. Start with the same validated payload; verify runtime
+  ABI/glibc/Qt compatibility, graphics extensions and sidecars instead of assuming host binaries are visible.
+  A runtime-specific rebuild is not the default or a second codebase; if necessary, report its exact cause,
+  cost and shared build route for operator admission. Use narrowly scoped permissions/portals for wallpaper
+  sources, D-Bus/MPRIS, Pulse/PipeWire, network, persistent profile data and graphics. Check input/idle,
+  display power and screensaver launch under the actual sandbox. Do not bypass confinement with unrestricted
+  filesystem/bus/host-spawn permissions, or silently drop functionality. Build/test a local prototype if
+  feasible under current authorization; otherwise record precise blockers, an explicit feature matrix and
+  remaining work. Flathub submission, public publishing, repository registration or broad permissions need
+  a separate operator decision. This assessment is not a gate that postpones Settings indefinitely.
+- [ ] Add Linux-only packaging stages, artifact naming, verified commit/profile/platform manifests/hashes,
+  atomic retrieval/staging and per-format smoke in the existing release/remote-build owners. Keep the tarball
+  working. Reuse the native identity and drawn-route smoke checks for installed DEB and AppImage (and a
+  feasible Flatpak prototype). Exercise clean minimal Debian/Ubuntu baseline plus a non-DEB distribution
+  runner/container if feasible; distinguish container package/layout checks from WSLg/native GPU execution.
+  Do not touch the operator's real Linux installation or Windows releases in package smoke; privileged clean
+  install/uninstall tests use a disposable CI environment or an explicitly approved isolated test instance.
+  Update `Linux_Guide.md` and remote-build/Tooling references with **actually implemented** commands and
+  limitations. No unrequested frozen run, installer dispatch or published release.
+
+#### E. Checkpoint, disposition and handoff
+
+- [ ] Lead: audit each slice against the Linux guardrail, §4/§5 and affected tests; prove Windows `.venv`,
+  Runner/Foundry/script and both profile build paths remain independently usable without Linux installed or
+  running. If a shared dependency/ABI change must land together, keep it unmerged until coherent and validated;
+  a Linux failure or usage exhaustion must never require Windows recovery or force a degraded Windows route.
+  Record each exact commit, receipts, accepted artifact and next bounded step in the journal. At the existing
+  95% usage checkpoint merge only coherent proved slices and document the rest in this plan; don't spend the
+  last allowance on cleanup-dependent or long-running work.
+- [ ] Lead: close all owned Linux test processes, retain cited evidence and terminate Debian only when idle and
+  exclusively safe to do so. Distinguish source, compile/import, headless software, WSLg, installed/frozen and
+  physical-desktop gates; record skipped/awaiting validation with reason. The absence of a native Linux PC,
+  Flathub publication or unauthorized frozen/visible test must not hold the Current Plan's next Settings step.
+  Keep remaining unrelated Linux work in the backlog below, not as another global prerequisite.
+
+### Existing Linux backlog (not promoted as a new global gate)
 
 ### Phase 1: boot
 
@@ -104,23 +262,26 @@ process diagnostics, module loading/validation, and build/distribution.
     not reap zombies (`test_worker_parent_death`);
   - a failed real-window test followed by another real window can segfault under llvmpipe
     (`test_visualizer_plain_orbit.py`, `test_extruded_bubble_tiny_temporal.py`; reproduces on `main`).
-  Full per-test table: rerun the suite (`tools/linux_pytest.py --chunked --isolated`) and diff against `main`.
+  At an admitted milestone, rerun the balanced two-worker suite (`tools/linux_pytest.py --chunked --jobs 2`)
+  and compare with the same baseline; `--isolated` is opt-in diagnosis, not a routine gate.
 
 ### Phase 4: Linux backends
 
 - [x] MPRIS media controller; parec monitor capture; pactl system/app volume.
 - [~] **Visualizer engine worker (native core P2) is the default on Linux too: source landed 11 Nov (H3), Linux
-  runtime UNVERIFIED.** Operator, 8 Nov: there is no Linux machine to prove it on, so assume it works with basic
-  support; no Linux proving step. `visualizer_engine_worker_platform_default` now answers the worker on every
-  platform; `--viz-in-process` chooses the in-process path. Order and context: `Current_Plan.md` §1, item 8b.
+  runtime UNVERIFIED.** The 8 Nov waiver of Linux proving reflected the then-unavailable environment. Operator,
+  1 Dec: Debian WSL2 is available; §2 C now owns actual POSIX runtime verification. This box supplies the
+  detailed starting facts, not a second dispatch or a physical Linux requirement.
+  `visualizer_engine_worker_platform_default` answers the worker on every platform; `--viz-in-process` chooses
+  the in-process path.
   - **What the source does on Linux.** The session's wake pipe is the POSIX wake pipe (a named pipe the session
     opens): the main process makes a FIFO in a private directory, `VIS_CONFIGURE` carries its name, and the worker
     opens its own writer end (`core/visualizer_engine/wake_channel.py`). Nothing crosses through the
     multiprocessing resource sharer, so a worker that dies before decoding its configure leaves no descriptor
     behind. The frame mapping is a `SharedMemory` the main process creates and unlinks and the worker attaches by
     name; capture in the worker goes through the ordinary Linux backend (`parec`).
-  - **What has never run.** No FIFO, no forkserver spawn of this worker, no Pulse capture inside it and no Linux
-    worker at all: every worker test and gate has run on Windows only. The POSIX branch of the wake pipe is covered
+  - **Unverified as of this handoff.** No recorded actual FIFO wake, forkserver spawn of this worker, Pulse
+    capture inside it or Linux worker execution: the recorded worker tests and gates are Windows-only. The POSIX branch of the wake pipe is covered
     by unit tests of its ordering and rollback with the system calls injected, which is all Windows can run. The
     attached mapping's resource-tracker behaviour and the non-blocking framed wake write are likewise unexercised.
   - **Known Linux behaviour to expect, unconfirmed.** The wake listener thread blocks in a read; closing its
@@ -131,25 +292,31 @@ process diagnostics, module loading/validation, and build/distribution.
     reason; a session that fails later is replaced once and then the run stays in process. So a Linux worker path
     that does not work should show as a logged fallback and a working Visualizer, not as a missing one. That
     outcome is itself unverified.
-  - **First evidence will come from** the worker tests when the suite runs on Linux
+  - **First evidence:** run the affected worker tests through the Debian lane in §2 C
     (`tests/test_visualizer_owner_production_path.py` is no longer gated to Windows; the owner, link and session
-    tests never were) and from an installed run's log: look for `[ENGINE_WORKER]` lines and any "runs in process"
-    reason. Record the result here before this box is ticked.
+    tests never were), then inspect the source-run or authorized installed-run log: look for `[ENGINE_WORKER]`
+    lines and any "runs in process" reason. Record the result here before this box is ticked.
 
 ### Phase 5: build and desktop integration
 
 - [x] `tools/linux_build.py` / `scripts/linux/build.sh` product + `install.sh`; local build and `tools/linux_smoke_dist.py` pass.
 - [~] `.github/workflows/linux-build.yml`: screensaver and Dashboard selectable (`profile` input or `linux-build/dashboard-*` tag); neither profile's updated workflow has yet received a GitHub acceptance run.
-- [~] **Dashboard Linux build:** `tools/linux_build.py --profile dashboard` compiles `main_dashboard.py` as `srpss-dashboard`; per-profile tarball, desktop entry, installed settings isolation and shared curated-data ownership. Source-contract tests passed; first Ubuntu build, installed `/s` and `/c` smoke still outstanding.
-- [~] `scripts/linux/build_from_windows.ps1` (parses; guards verified). Awaiting a first operator run.
+- [~] **Dashboard Linux build:** `tools/linux_build.py --profile dashboard` compiles `main_dashboard.py` as
+  `srpss-dashboard`; per-profile tarball, desktop entry, installed settings isolation and shared curated-data
+  ownership. Source-contract tests passed; operator's 5.1.4 WSL2 install exposed the absent Linux native core.
+  Updated GitHub payload identity and installed native `/s` and `/c` smoke are owned by §2 C/D; do not infer
+  native acceptance from the old standalone smoke.
+- [~] `scripts/linux/build_from_windows.ps1` (parses; guards verified). Verify the exact dispatch/retrieval receipt
+  when an authorized updated Linux product run occurs; the existence of the 5.1.4 archive alone is not that receipt.
 - [x] Idle activation documented (guide §3); exit-on-input verified on Linux.
 
 ### Phase 6: keep up with the default branch
 
-- [ ] Each time the default branch moves: merge it in, then import sweep, headless run and its changed tests
-  on Linux; port new Windows-only couplings.
+- [ ] Keep current shared source and Linux selection/owners coherent as main moves. Use the lead's normal
+  worktree synchronization, affected import/branch checks and focused Linux tests when touched; no whole-suite
+  or repeated full headless run on every unrelated Windows merge. Port new Windows-only couplings under the guardrail.
 
-## 3. Awaiting validation (needs a real Linux machine)
+## 3. Awaiting validation (physical Linux desktop; not a gate for 8.20)
 
 - [ ] Real GPU (NVIDIA/AMD/Intel) performance, vsync and pacing; X11 vs Wayland (XWayland) behaviour.
 - [ ] Physical multi-monitor and mixed DPI; real players (Spotify, Firefox) over MPRIS; PipeWire desktops.
@@ -160,8 +327,13 @@ process diagnostics, module loading/validation, and build/distribution.
 
 ## 4. Windows regression gates
 
-Shared files touched for Linux and the focused Windows tests that cover them. Run on Windows from the repo
-`.venv` before merging; failures block the merge.
+Shared files touched for Linux and the focused Windows tests that cover them. Select affected files from this
+historical inventory (and any current owners/tests discovered by the change); run on Windows using the accepted
+repo `.venv` before merging. No automatic whole-inventory rerun at every slice. A new regression blocks the merge;
+pre-existing reds are reproduced on the same baseline and never hidden. Native C++/ABI/SDK changes also require
+the authorized Windows native build and affected native/loader/route/retirement proof. Preserve build scripts,
+Foundry, Runner, remote job names and accepted Windows artifacts. Native source and a required validated
+Windows artifact form one coherent checkpoint.
 
 ```text
 tests/test_platform_selection.py tests/test_platform_paths.py tests/test_storage_paths.py
@@ -186,28 +358,45 @@ hides and restores Settings.
 
 `tests/test_linux_*.py` never run on Windows (selection, directory collection and explicit runs all skip them).
 
-Also on Windows: `tools/regen_qrc.py` reports current; one `main.py /c` and `/s` launch; Settings Glass/Acrylic
-unchanged; media widget, app volume slider, mute/OSD and visualizer audio unchanged.
+Also on Windows where affected: `tools/regen_qrc.py` reports current; `/c` and `/s` in existing invisible
+harnesses; Settings Glass/Acrylic, media widget, app volume slider, mute/OSD and visualizer audio unchanged.
+Do not require an unauthorized visible or frozen product launch to progress. Existing test fixture/preset,
+live/load and build holds apply; deferred physical proof is labelled, not silently accepted.
 
 ## 5. Verification (Linux)
 
-- Import sweep: import every module under `core engine rendering sources ui widgets utils weather helpers`.
-- `tools/linux_run_headless.py --shots …` (real artwork): exit 0, transitions/widgets visible, findings reviewed.
-- `tools/linux_xvfb_hotplug_churn.py --cycles 1`: every generation reveals.
-- Focused tests through `tools/linux_pytest.py`; product: `tools/linux_smoke_dist.py <product dir>`.
-- Real services when touched: MPRIS against a session-bus player, capture/volume against a PulseAudio null sink.
+- Import sweep: import every module under `core engine rendering sources ui widgets utils weather helpers`
+  in the isolated Debian source tree; distinguish platform-only utilities and actual import failures.
+- Focused tests through `tools/linux_pytest.py`; `tools/linux_run_headless.py --shots …` and
+  `tools/linux_xvfb_hotplug_churn.py --cycles 1` where affected; inspect actual native identity/drawn evidence.
+  Private Xvfb and Mesa software GL prove correctness and pixels only. Probe available Vulkan separately.
+- Real services when touched: MPRIS against a session-bus player, capture/volume against a test-owned PulseAudio
+  null sink. No operator audio or personal profiles as fixtures.
+- Product: `tools/linux_smoke_dist.py <product dir>` after §2 C's native smoke upgrade; per-format install/
+  upgrade/co-install/removal and launch checks after §2 D. Use authorized frozen artifacts only; CI clean
+  baseline and Debian WSL execution are distinct receipts. WSLg is not physical Linux acceptance.
+- Record commit, environment, route/backend identity, test selection, controls and evidence with each slice.
+  The balanced two-worker suite is lead-only at an admitted milestone; isolated mode is diagnostic only.
 
-## 6. Merge / rebase
+## 6. Merge / checkpoint / rebase
 
-- Linux work lands on its branch in narrow `linux:` commits; Windows work continues on the default branch.
-- Bring the default branch in with a merge (`git fetch origin main && git merge origin/main`); the branch is
-  shared through pushes, so it is never rewritten or force-pushed. Conflicts concentrate in docs
-  (`Current_Plan.md`, `Index.md`, `Spec.md`), `requirements.txt`, `tests/conftest.py` and the few shared
-  owners listed in §4; the Linux side of each is small (a pointer line, markers, one guarded branch). Keep the
-  operator's content and re-apply the Linux line.
+The original separate Linux branch was deleted and archived as `archive/linux-branch-2026-11-05` (13 Nov;
+Current Plan 1D.9). Use it only as a read-only historical source for the admitted credential backlog; do not
+resurrect a parallel long-lived branch, reset main or rewrite history.
+
+- Current native Linux work uses normal lead-assigned worktrees, narrow coherent commits and the handover
+  journal (`Docs/Guardrails/Agent_Worktree_Rules.md`, `Docs/Guides/Orchestrator_Handbook.md`). Agents never
+  push/build; lead coordinates authorized GitHub jobs and merge. Linux test staging is disposable, not another
+  source authority. Keep operator changes and work of other agents intact.
 - A new direct `%APPDATA%`/`%PROGRAMDATA%` read, `ctypes.windll` at import, `explorer`/`os.startfile`, or a new
-  Windows-only dependency without a marker is ported during the rebase (guardrail §2-§5).
-- Before merging: §4 green on Windows, §5 green on Linux.
+  Windows-only dependency without a marker is ported at its owner (guardrail §2-§5).
+- Before a merge: affected §4 Windows contracts and feasible §5 Linux controls are checked; Linux-specific
+  failures remain isolated, and main does not depend on completion of the next slice. Journal the exact
+  Windows artifact/ABI pairing, Linux stage, outstanding test processes and cleanup state before long commands.
+  The existing 95% usage checkpoint remains; do not wait for a complete port to commit a safe slice. If stopped
+  mid-slice, leave main usable and report the unmerged work rather than weaken a gate.
+- Any real Linux physical-desktop or operator-controlled frozen/visible gate remaining after bounded §2 work
+  stays explicit. Proceed to the next global task without making the Linux backlog a new priority.
 
 ## 7. Unrelated findings (not Linux work)
 

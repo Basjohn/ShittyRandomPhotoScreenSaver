@@ -257,7 +257,15 @@ defaults, the installer script) are committed and pushed at once, silently.
   a window on a real screen.
 - Load runs (game60) only after the operator's yes, at most 10 minutes, lead only, with nothing else running.
 - Builds only through GitHub workflows (`tools/github_remote_build.py`), never on this machine's resources; agents never build. Local frozen builds, local installer compiles (Build Runner's Inno step) and the Reddit Helper's local build stay the operator's own to run.
-- Linux is best effort: it passes on code quality and the tests that run on Windows.
+- Linux remains bounded best effort, with the installed Debian WSL2 now available for actual local tests
+  (operator, 1 Dec). Follow `Linux_Plan.md` for admitted scope/order and
+  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns
+  WSL lane admission, exact revision staging, bounded hidden verification, evidence and Debian-only
+  cleanup when safe; commands and limits are in `Docs/Guides/Linux_Guide.md` §10. Native compilation
+  stays GitHub-only, frozen/visible/load permissions unchanged. Physical Linux desktop validation may
+  remain pending; do not skip feasible Linux checks or make the operator perform them. At every merge
+  (and at the usage checkpoint), Windows remains independently buildable/runnable with coherent
+  source and accepted native artifacts.
 - Verification is the lead's job: what can be proved by a harness, a hidden run, a Display 1 run or a frozen build
   is proved, not handed to the operator; what has no simple test goes to the Watchlist and holds nothing open.
 

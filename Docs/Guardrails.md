@@ -9,8 +9,11 @@ This is the **short preflight**, not a second documentation authority. Use the f
 - Physical display owns one standalone `QQuickWindow` and retained Qt Quick scene; **Settings is Qt Widgets**. The only Qt Quick window opened from Settings is the Visualizer Studio, which saves through Settings' canonical preset/Custom authority and always restores the same Settings window ([Visualizer Studio](Reference/Visualizer_Studio.md)). No retired presenter fallback, duplicated scene authority or new presentation polling loop.
 - Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime. No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.
-- **The Visualizer runs in the engine worker by default (every platform; on Linux a source-level default that has
-  never run, `Spec.md` and `Linux_Plan.md` Phase 4):** capture, DSP and the tick live in
+- Windows must remain independently buildable and runnable at every Linux merge/checkpoint, even on
+  interruption. Follow [Linux Compatibility](Guardrails/Linux_Compatibility.md) for platform/build/WSL
+  isolation and evidence limits; `Linux_Plan.md` owns live Linux work.
+- **The Visualizer runs in the engine worker by default (every platform; Linux runtime proof in
+  `Linux_Plan.md` §2 C / Phase 4, not inferred from selection):** capture, DSP and the tick live in
   `WorkerType.VISUALIZER`; in process is the bounded automatic fallback and the `--viz-in-process` diagnostic
   control. Automatic fallbacks warn/error with their reason; capacity violations never fall back.
   One owner of logical state: never keep a main-side engine or tick copy beside the worker, never block the

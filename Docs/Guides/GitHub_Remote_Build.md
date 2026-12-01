@@ -6,6 +6,11 @@ GitHub's free Windows runners instead of this machine. Build Runner sends each o
 the result, validates it, puts it into `release\` exactly where a local build would, and can then compile the
 installers locally. Nothing is virtualised or compiled locally for the remote products: no WSL, Docker or Hyper-V.
 
+Local Debian WSL2 is a separate, on-demand Linux verification lane, not a dependency of Remote builds.
+`Linux_Plan.md` §2 owns the planned Linux-native artifact and packaging extensions; the
+[Linux guide](Linux_Guide.md) §10 and [guardrail](../Guardrails/Linux_Compatibility.md) own WSL isolation
+and Windows continuity. Existing Windows jobs, defaults, paths and artifact validation must stay unchanged.
+
 Owners: `tools/github_remote_build.py` (the remote contract, both sides), `.github/workflows/windows-build.yml` (the
 runner job), `tools/build_runner.py` (the tab). Normal and Repo Venv are unchanged. The native modules (the product's
 native core and the P1 harness) have their own workflow on the same contract (section "The native modules").
@@ -236,7 +241,9 @@ changes with the version, so the next run fetches the new SDK. Older entries sta
   `actions/setup-python`, not this machine's Build Tools; the requirement pins and Nuitka version are identical.
 - The Linux Dashboard artifact uses `srpss-linux-dashboard` and publishes `SRPSS-<version>-linux-dashboard-x86_64.tar.gz`;
   Linux Screensaver uses `srpss-linux-screensaver` and `SRPSS-<version>-linux-screensaver-x86_64.tar.gz`. Both are smoke-tested in Xvfb;
-  a full frozen build on GitHub and physical Linux acceptance are still required after this change.
+  the existing smoke does not yet establish native route identity. Linux-native artifacts and DEB/AppImage
+  packaging plus bounded Flatpak assessment are planned in `Linux_Plan.md` §2, not shipped. Future
+  authorized frozen checks and physical Linux acceptance remain separate from current WSL/CI verification.
 - The repository is public: its Actions minutes on standard runners are free, and run logs and artifacts are
   visible to signed-in GitHub users until they expire (3 days; failure logs 7).
 - Each run reinstalls `requirements.txt` into a fresh `.venv`; Nuitka's compile cache is kept between runs.

@@ -7,9 +7,19 @@ that stay true.
 
 ## 1. Windows behaviour is the reference
 
-- Linux support never changes Windows behaviour, resolution, defaults, timing or
-  rendering. A shared-code change for Linux must leave the Windows branch
-  byte-for-byte equivalent, or it is a Windows change and needs Windows evidence.
+- **Windows continuity is an invariant at every merged checkpoint, not merely the final Linux milestone.**
+  If the task is interrupted (including a usage cut-off), the operator must still be able to build and run
+  both Windows profiles through the existing Build Foundry, Runner, scripts and workflows, without Linux
+  being present/running, new Windows dependencies, configuration changes, recovery steps or regressions.
+  Preserve Windows behaviour, resolution, defaults, pixels, cadence, performance, lifecycle and validation
+  strength. A shared-code change leaves the Windows branch equivalent, or is a genuine shared defect fix
+  with Windows evidence; Linux convenience is not justification for a Windows change.
+- Land narrow coherent slices only after affected Windows tests and, for native C++/ABI/SDK changes, the
+  established GitHub native-module gate and affected native controls. Keep incomplete platform work in the
+  assigned worktree. If a source change needs a new Windows native module/shader pack, the validated artifact
+  and source must form a coherent checkpoint; never make Windows depend on the next Linux slice to run.
+  Do not replace a usable artifact with a partial, failed or incompatible build. Preserve existing operator
+  build/live/load permissions, the handover journal and the usage checkpoint.
 - Do not remove, weaken or "generalise away" a Windows mechanism (DWM, WinRT media,
   WASAPI loopback, secure-desktop helper, `.scr` modes) to make Linux simpler.
   Linux gets a parallel implementation behind the same owner, or the feature is
@@ -57,7 +67,23 @@ that stay true.
 - `requirements.txt` is the single dependency authority for both systems.
   Windows-only distributions carry `; sys_platform == "win32"`; Linux-only ones
   carry `; sys_platform == "linux"`. Never add a second Linux requirements list.
-- Pins stay identical across systems where a distribution exists on both.
+- Pins stay identical across systems where a distribution exists on both. A Linux-specific SDK/compiler/
+  dependency must not change Windows pins, setup, cache or accepted binary contracts. Exact Qt/PySide6,
+  private headers, CPython/native ABI and platform runtime provenance are verified on each target.
+- Keep Linux development and packaging dependencies distinct from required end-user dependencies.
+  A package declares or bundles what it actually needs; host graphics drivers/loaders/ICDs and foundational
+  system libraries follow the supported ABI/OS floor. No conflicting bundled driver, libc or second Qt.
+- Compile one Linux standalone payload per product profile and derive distribution formats from it. A
+  packaging format must not become a second application, settings owner, renderer or compile pipeline.
+  Linux artifact names, output paths, hashes, commit/profile/platform metadata, retrieval and atomic staging
+  must be distinct from the Windows equivalents. Linux jobs never block, rewrite or change default selection
+  of Windows jobs. No WSL dependency in Windows build/run paths.
+- Package-owned files are immutable; mutable user settings, logs and curated-data initialization use the
+  existing per-OS path/data owners. Preserve both profile identities and co-installation, upgrade and removal
+  contracts; never remove the other profile's data or write an operator's home as root. Do not overwrite
+  authored content merely because a package starts. AppImage/Flatpak read-only application locations must not
+  be used as write targets. Sandbox permissions are explicit and least privilege; no host-spawn/blanket
+  permissions or falsely successful unavailable features to bypass Flatpak's boundaries.
 
 ## 6. Rendering
 
@@ -66,7 +92,10 @@ that stay true.
   build reliability, pixels, performance, cadence, resource lifetime and validation strength.
 - Follow the shared backend policy (Vulkan default, explicitly selected OpenGL); unavailable devices/capabilities
   refuse loudly, with no automatic renderer/API fallback. The OpenGL 4.6 Core floor remains for that selected path;
-  no GLES/4.5 renderer fallback. Linux compilation does not establish GPU/runtime acceptance.
+  no GLES/4.5 renderer fallback. Native payload availability, ABI/Qt identity and actual drawn-route evidence
+  must be checked in the smoke/acceptance path. A detailed wallpaper, hard cuts or Settings liveness alone
+  do not prove native visualizer/transition support. Missing or incompatible native artifacts cannot pass
+  as native success. Linux compilation does not establish GPU/runtime acceptance.
 - Headless Linux harnesses may give their child process Mesa's 4.6 version
   override for llvmpipe (`tools/linux_headless.py` owns it). That is a test-environment
   knob, never product configuration, and software-rendered runs are never
@@ -98,8 +127,41 @@ that stay true.
 
 ## 8. Evidence limits
 
-Linux CI/cloud evidence (Xvfb, llvmpipe) proves imports, lifecycle, settings,
-correctness and rendered pixels. It does not prove real-GPU performance, vsync/pacing,
-compositor (X11/Wayland) behaviour, multi-monitor/DPI hardware, real audio
-devices or desktop integration. Those stay **Awaiting Validation** in `Linux_Plan.md`
-until checked on a physical Linux machine.
+- Distinguish source review, Linux compile/import/ABI proof, hidden Xvfb/llvmpipe execution, accelerated WSLg
+  execution, package installation/launch and physical Linux desktop acceptance. Record actual commit, module
+  identity, backend, device/driver, test environment and outcomes. An unavailable GPU/API is a stated limitation,
+  never a successful route or an excuse to silently fall back.
+- Linux CI/cloud or Debian WSL2 software evidence proves imports, IPC, lifecycle, settings, correctness and
+  rendered pixels where measured. WSLg may prove additional accelerated execution; neither proves native
+  Linux real-GPU performance, vsync/pacing, compositor (X11/Wayland) behaviour, physical multi-monitor/DPI,
+  hardware audio devices or desktop integration. Those stay **Awaiting Validation** in `Linux_Plan.md` until
+  checked on an appropriate native Linux system. A container install test is not a desktop launch test.
+- Test what the available Debian environment can establish. Do not declare an unexecuted gate passed;
+  equally, do not require the operator to supply a physical Linux machine to finish a bounded best-effort
+  port. Existing permission boundaries for builds, visible sessions, load and physical acceptance apply.
+
+## 9. WSL / Windows-host development isolation
+
+- Use a specifically named, operator-approved distribution on demand (the current environment is identified
+  in the Linux guide). The lead coordinates access, bounded execution and cleanup; a local agent may use
+  Windows-to-WSL interop when its sandbox permits, but no sandbox bypass, global agent migration or remote
+  agent access is implied. A refusal is a blocker to report, not permission to alter host settings.
+- Linux runs in a separate checkout or exact-revision source stage on the Linux-native filesystem. The
+  Windows checkout and worktrees, Windows `.venv`, generated resources, release artifacts and user data are
+  not Linux working directories. Mounted Windows drives are read-only sources for controlled staging;
+  only the lead may explicitly retrieve evidence/artifacts through the established worktree/build owners.
+  Do not bring a Windows `.git` worktree metadata pointer, junction, venv, SDK, mutable profile or credentials
+  into a Linux stage. Return changes through normal lead-controlled commits/merges; the stage is disposable.
+- Linux `.venv-linux`, SDKs, caches, RCC/QSB, native `.so`, Nuitka/package products, logs and isolated test
+  profiles remain within their platform/task roots. No global pip, no cross-platform artifact reuse and
+  no global environment-variable configuration. Privileged provisioning or installation in the operator's
+  distro requires explicit permission; do package install/removal checks in disposable test environments.
+- Lead coordinates one bounded Debian lane initially, avoids concurrent conflicting Xvfb/IPC/profile
+  runs, and keeps real WSLg windows under the existing visible-session rule. No agent-started loads,
+  unauthorized local native/frozen builds, unbounded background work or changes to Windows virtualization,
+  `.wslconfig`, resource caps, default distributions, emulator settings or other distributions.
+- Record ownership before each run and clean up its own children/IPC. Once no user or job needs Debian, the
+  lead terminates only that distribution (`wsl --terminate Debian` for the current installation); do not
+  globally shut down WSL, terminate another distribution or kill an unrelated process. If an interruption
+  prevents cleanup or another user needs Debian, journal what is still running and leave shared services alone.
+  Never leave a Windows build dependent on WSL or its cleanup.

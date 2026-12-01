@@ -37,10 +37,15 @@ not a routine agent gate; GitHub native-module builds have standing operator aut
 product builds/installers still need a request. Visual work is judged on rendered pixels against
 its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim of "fixed" needs the failure reproduced first.
 
-**Linux compatibility:** `Linux_Plan.md` owns detailed Linux work. The operator has explicitly promoted its native-core
-compatibility port (8.20) immediately after Waveform and before Settings (operator, 1 Dec). Other Linux work does not reorder this plan. This is bounded best effort and must not degrade Windows builds/core behavior or performance.
-New platform-facing work (power, display, input) still ships a basic Linux path or an explicit inert one alongside
-the Windows path, so it never needs its own Linux audit later (operator, 5 Nov).
+**Linux compatibility:** [`Linux_Plan.md`](Linux_Plan.md#2-ordered-checklist) owns the admitted 8.20 native-core
+port, Debian WSL2 testing and Linux distribution packaging, immediately after Waveform and before Settings
+(operator, 1 Dec). The Linux plan owns the internal order; its unrelated backlog does not reorder this plan.
+**Windows continuity at every merged checkpoint, including an interrupted task**, is binding
+(`Docs/Guardrails/Linux_Compatibility.md` §1, §5, §9). The operator's installed Debian WSL2 is now available
+for bounded, isolated automated Linux verification; native physical-desktop evidence remains best effort.
+GitHub-only native compilation and the existing frozen/live/load authorization rules remain. New platform-facing
+work (power, display, input) still ships a basic Linux path or an explicit inert one alongside the Windows path,
+so it never needs its own Linux audit later (operator, 5 Nov).
 
 **Architecture checklist:** `Docs/Reference/Architecture_Checklist.md` (the 6 Nov audit, verified against source on
 7 Nov: 16 items with severity, reward, effort, owning boundary, fix, regression bar). Its Tier 1 (AC-01 Settings tab
@@ -250,15 +255,22 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   - [ ] At the end of any further Waveform optimisation pass, run its complete admitted reactivity comparison once.
     Exact changes retain identity; intentional response/lossy visual changes follow Fast guide 11.1.
     Do not replay unrelated modes or build a separate proof workflow.
-- [ ] **8.20 Linux native-core compatibility — AFTER WAVEFORM, BEFORE SETTINGS** (operator, 30 Nov: priority 4; order updated 1 Dec): bounded best-effort
-  compatibility ports and build/distribution extensions. `Linux_Plan.md` section 2, Native core, owns the detailed
-  checklist. Reuse Qt/QRhi rendering, shaders/QSB, compute, buffers and visualizer arithmetic; audit actual platform
+- [ ] **8.20 Linux native-core compatibility — AFTER WAVEFORM, BEFORE SETTINGS** (operator, 30 Nov;
+  scope expanded 1 Dec): [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist) is the sole detailed dispatch
+  checklist: establish isolated Debian WSL2 execution; port and verify the existing native core/worker and
+  build/staging path; generate DEB and AppImage from the same per-profile frozen Linux payload, retaining the
+  tarball; make a bounded Flatpak feasibility/permissions and packaging pass with explicit disposition. Do
+  not wait for physical Linux hardware, a Flathub publication or an unauthorized frozen/visible/load run.
+  Reuse Qt/QRhi rendering, shaders/QSB, compute, buffers and visualizer arithmetic; audit actual platform
   couplings before changing them. Port transport, Vulkan/platform loading/presentation, diagnostics and module
   validation behind existing owners. No renderer rewrite, restored legacy renderer or silent fallback.
-  Windows builds/core must not degrade: preserve output, performance, cadence, lifecycle and validation strength;
-  shared changes need focused Windows regression proof and the native-module build gate. Linux compilation and
-  feasible automated checks support best-effort status; unavailable Linux hardware/runtime proof stays explicit
-  and is not an operator-machine requirement or a claim of runtime acceptance.
+  Windows remains buildable and runnable at every merged checkpoint through the existing Foundry, Runner,
+  scripts and workflows, with unchanged environments, artifacts, defaults, pixels, cadence and performance
+  except proved genuine shared defect fixes. Follow the Linux guardrail and guide for isolation, bounded tests
+  and terminating Debian once no other user/job needs it; never shut down other WSL distributions.
+  The lead checkpoints verified slices before the usage limit, journals incomplete work separately, and
+  records actual WSL/CI results and any physical-desktop or frozen-build validation holds in the Linux plan.
+  After this bounded admitted work, proceed directly to step 7; the Linux backlog cannot displace Settings.
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
 - [ ] 8.7 Tools the boxes need: reuse the completed resource/player mappings and selected native readiness;
   remaining mode-specific admission is still required before claiming all-nine-mode accepted stream cost
@@ -2519,10 +2531,9 @@ Live checklist: every box is an observation or a fix owed on evidence; delete an
 
 **Engine worker and platform (reopen only on evidence; no simple test exists)**
 
-- [ ] Linux engine worker (best effort, never run): the named wake pipe (FIFO), the worker's spawn under
-  forkserver, the shared mapping's tracker, Pulse capture in the worker, the listener thread ending when the
-  worker's writer closes, and a broken worker showing as a logged in-process fallback. `--viz-in-process` is
-  the escape if a Linux user reports the Visualizer missing.
+- Linux engine-worker verification is owned by [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist), in 8.20's
+  Debian WSL2 transport/worker checks. The POSIX path is not accepted merely because it is selectable;
+  `--viz-in-process` remains its diagnostic escape. No duplicate Watchlist dispatch.
 
 **Neon Lake (`shockwave_grid`) camera step on real music (pre-existing)**
 

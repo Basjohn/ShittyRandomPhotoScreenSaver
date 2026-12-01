@@ -44,8 +44,11 @@ Linux runs the same source: per-OS data roots come from `core/platform_paths.py`
 as unavailable there, and Windows behaviour never changes for Linux. Rules:
 [Linux Compatibility](Docs/Guardrails/Linux_Compatibility.md); live work: `Linux_Plan.md`.
 The native core also requires best-effort Linux compatibility through bounded platform ports, sharing the Qt/QRhi
-renderer. Windows builds/core behavior and performance must not degrade. `Linux_Plan.md` owns detailed port work;
-`Current_Plan.md` owns its priority. Compilation and unverified Linux runtime support remain distinct evidence.
+renderer. Windows remains independently buildable and runnable at every merged checkpoint, including interrupted
+Linux work; environment/artifact isolation and regression gates are binding in the Linux guardrail.
+`Linux_Plan.md` owns the detailed port, Debian WSL2 verification and Linux package-format work;
+`Current_Plan.md` owns its priority. The per-profile Linux payload is the shared distribution source, not
+another renderer. Compile, runtime and physical-desktop evidence remain distinct.
 
 ## Accepted runtime presentation
 
@@ -68,8 +71,8 @@ retired with it); the main process sends control edges and presents the worker's
 tick no longer holds the main process's GIL. In process is the bounded fallback when the worker cannot run or keeps
 failing, and the `--viz-in-process` diagnostic control. Automatic fallbacks log their reason at WARNING/ERROR;
 capacity-contract violations remain terminal. The worker is the default on every platform; it is measured and
-accepted on Windows, and on Linux it is a source-level default that has never run (`Linux_Plan.md`, Phase 4: the
-operator waived a Linux proving step, and the in-process fallback is the safety net there).
+accepted on Windows, and on Linux its runtime remains unverified until the actual POSIX path is proved
+(`Linux_Plan.md` §2 C / Phase 4: Debian WSL2 now available; the in-process fallback is the safety net there).
 A session whose cadence stops stepping while its process still answers heartbeats fails closed and is recovered like
 any failed session. The worker path draws the in-process path's pixels (gate 2, recorded 11 Nov 2026 at non-default
 settings for every mode). The session's wake pipe crosses to the worker as a pipe handle on Windows and as a name on

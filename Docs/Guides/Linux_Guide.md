@@ -7,8 +7,10 @@ Open Linux work and known gaps: [`Linux_Plan.md`](../../Linux_Plan.md).
 ## 1. Requirements
 
 - x86-64 Linux with glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch, …).
-- An **OpenGL 4.6 Core** driver: NVIDIA proprietary, AMD/Intel Mesa (radeonsi, iris) all qualify. SRPSS
-  refuses lower versions by design (no renderer fallback).
+- The shared native renderer's policy is Vulkan by default, explicitly selected OpenGL 4.6 Core otherwise.
+  A compatible driver and backend capabilities are required (no automatic API/renderer fallback).
+  The current Linux native-core port is tracked in `Linux_Plan.md` §2; this is the target contract, not
+  evidence that a current Linux package already provides it.
 - X11 or Wayland (Qt uses XWayland or native Wayland).
 - For media and audio features: a D-Bus session bus (every desktop session has one) and
   PulseAudio or PipeWire with `pactl`/`parec` (`pulseaudio-utils`; PipeWire serves them through pipewire-pulse).
@@ -26,8 +28,18 @@ srpss-screensaver /s                                          # the saver itself
 replaces the curated presets, themes and sounds in `~/.local/share/SRPSS` (the counterpart of the Windows
 installer's ProgramData step). `install.sh --uninstall` removes all of that and keeps your settings.
 
-Release builds write no log by default. To enable the main log, create `srpss-screensaver.logging.cfg` containing `1`
-next to the installed `srpss-screensaver` binary; logs then go to `~/.local/opt/srpss/logs`.
+Release builds write no log by default. For the existing writable tarball installation, to enable the main log,
+create `srpss-screensaver.logging.cfg` containing `1` next to the installed `srpss-screensaver` binary;
+logs then go to `~/.local/opt/srpss/logs`.
+
+The admitted packaging work is in `Linux_Plan.md` §2 D. DEB, AppImage and Flatpak are **not claimed shipped**
+by this guide. DEB should install via `sudo apt install ./<package>.deb` (APT resolves declared system
+dependencies); AppImage should run as a movable executable, with host driver/OS and FUSE requirements
+documented. Flatpak is a bounded evaluation of a runtime and permissions, Dashboard first. All derive from
+the validated Linux payload where compatible. The raw tarball remains available. Replace this paragraph
+with exact artifact names, actual install/upgrade/removal commands, any supported coexistence/migration
+rules and prerequisites when those stages land. Immutable package locations require user-owned log/state
+paths rather than sidecar writes next to the binary.
 
 ## 3. Use it as a screensaver
 
@@ -73,19 +85,23 @@ Anything unavailable says so once in the log with a `[PLATFORM]` line.
 ## 6. Run from source (development)
 
 ```bash
-scripts/linux/setup.sh --system-deps              # apt packages, .venv-linux, pinned requirements, rcc packs
+scripts/linux/setup.sh --system-deps              # apt runtime, .venv-linux, pinned requirements, rcc packs
+# Use --headless instead when preparing the private Xvfb test environment.
 .venv-linux/bin/python main.py /c
 .venv-linux/bin/python main.py /s
 ```
 
 `setup.sh --python /path/to/python3.14` selects the interpreter (CPython 3.14, 64-bit, standard GIL; without
-it the script uses `python3.14` or a uv-managed 3.14). The venv is `.venv-linux`, so a checkout shared with
-Windows never touches the Windows `.venv`. Requirements come from the one `requirements.txt`; Windows-only
-pins carry `sys_platform == "win32"` markers.
+it the script uses `python3.14` or a uv-managed 3.14). The venv is `.venv-linux`. On WSL use a separate
+Linux-native checkout/stage (§10), not a shared Windows checkout. Requirements come from the one
+`requirements.txt`; Windows-only pins carry `sys_platform == "win32"` markers. `--system-deps`, `--headless`
+and `--build` install distro packages using apt/sudo; in the operator's Debian use only approved provisioning.
+These are development setup commands, not a future packaged end-user dependency checklist.
 
 ## 7. Build the Linux product
 
-On Linux:
+On a Linux build runner (or the operator's explicitly authorized local build; agents do not locally compile
+native/frozen products):
 
 ```bash
 scripts/linux/setup.sh --system-deps --build
@@ -110,7 +126,7 @@ From Windows (no WSL, Hyper-V or Docker; needs only the GitHub CLI, `winget inst
 Both run `.github/workflows/linux-build.yml` on a GitHub Ubuntu 22.04 runner (build, smoke test) and download
 the distinct tarballs into `release\linux` (`SRPSS-<version>-linux-screensaver-x86_64.tar.gz` and
 `SRPSS-<version>-linux-dashboard-x86_64.tar.gz`). Both Linux builds can run concurrently with Windows jobs;
-there is no local Linux compiler. On Linux the Dashboard installer uses `~/.local/opt/srpss-mc` and
+the remote build path requires no local Linux compiler or running WSL. WSL is a separate testing lane (§10). On Linux the Dashboard installer uses `~/.local/opt/srpss-mc` and
 `~/.local/bin/srpss-dashboard` with its own desktop entries, leaving the screensaver install intact. The `srpss` and `srpss-mc` installation directories retain the earlier product identities so upgrades replace the existing installations; the executable, CLI links, and menu entries use the new product names.
 Both profiles share curated presets/themes but keep separate settings (`SRPSS` versus `SRPSS_Dashboard`).
 The branch must be pushed; GitHub builds the pushed commit (`-Commit <sha>` pins
@@ -122,14 +138,15 @@ them still dispatches without it; the Build Runner's GitHub Remote tab passes th
 ```bash
 .venv-linux/bin/python tools/linux_run_headless.py --shots 8,15     # Xvfb run with real artwork, screenshots
 .venv-linux/bin/python tools/linux_pytest.py -q tests/test_platform_paths.py
-.venv-linux/bin/python tools/linux_pytest.py --chunked --isolated --jobs 3
+.venv-linux/bin/python tools/linux_pytest.py --chunked --jobs 2   # lead, admitted milestone only; --isolated is diagnosis
 .venv-linux/bin/python tools/linux_xvfb_hotplug_churn.py --cycles 1
 ```
 
 The headless tools give only their child process an isolated profile, a private Xvfb display and Mesa's
 OpenGL 4.6 override for llvmpipe (`tools/linux_headless.py`); the child's main log directory is redirected with the
 product argument `--log-dir=<path>`, not an environment variable. Software rendering proves correctness and
-pixels, never performance.
+pixels, never performance. Verify the actual selected backend and native route separately; this GL-floor
+wrapper does not prove Vulkan capability. Existing source smoke and frozen smoke are different gates.
 
 Tests: Linux-only tests live in `tests/test_linux_*.py` and are never collected on Windows; a test pinning a
 Windows contract on any OS uses the `windows_platform` fixture or a stated skip
@@ -145,3 +162,82 @@ Windows contract on any OS uses the `windows_platform` fixture or a stated skip
 | `[PLATFORM] Visualizer audio capture needs parec` | install `pulseaudio-utils` |
 | Qt `xcb` plugin errors | `scripts/linux/setup.sh --system-deps` installs the xcb libraries |
 | Settings looks flat/opaque | expected: Linux has no Glass/Acrylic compositor primitive (§5) |
+
+
+## 10. Debian WSL2 testing from the Windows agents
+
+Operator environment (1 Dec): Debian WSL2 is installed on the Windows development machine. This is a local
+test environment, not a required Windows product dependency and not a replacement for a native Linux
+desktop. Codex/Claude running locally may use `wsl.exe` in their existing Windows sessions if their
+execution sandbox permits it; there is no need to switch their default execution environment. Cloud agents
+cannot access this installation. The lead coordinates the lane and records its actual capabilities.
+
+### Initial probe (PowerShell; each line independent)
+
+```powershell
+wsl -l -v
+wsl.exe -d Debian -- uname -a
+wsl.exe -d Debian -- cat /etc/os-release
+wsl.exe -d Debian -- id
+wsl.exe -d Debian -- getconf GNU_LIBC_VERSION
+wsl.exe -d Debian -- df -h /
+wsl.exe -d Debian -- glxinfo -B
+wsl.exe -d Debian -- vulkaninfo --summary
+```
+
+An unavailable command or access denial is recorded, not interpreted as a GPU failure. Confirm distro
+name, x86-64, backend/device, Mesa/WSLg, Python 3.14, `/dev/dxg`, available disk and session/audio services.
+Only the lead requests required permissions/provisioning. Do not install another distro, change `.wslconfig`,
+default WSL, Hyper-V, emulator or Windows graphics configuration. Microsoft references:
+[WSL commands](https://learn.microsoft.com/en-us/windows/wsl/basic-commands) and
+[filesystem placement](https://learn.microsoft.com/en-us/windows/wsl/filesystems).
+
+### Isolated source and testing
+
+Use a Linux-native directory under the Debian home (for example `~/SRPSS-testing/<task>/<commit>`); the
+lead chooses and records the actual path. Stage an exact commit (or a separately recorded working diff)
+from the lead's assigned Windows worktree, using a controlled archive/export or clone. Do not execute
+Linux tooling against `/mnt/f/Programming/Apps/ShittyRandomPhotoScreenSaver` or copy `.git` worktree
+pointers, Windows `.venv`, junctions, generated binaries, credentials or real Settings. Stage only needed
+source and explicitly approved test resources; use synthetic profiles and approved test-owned fixtures.
+Record the commit, source provenance, Python/Qt, native ABI, module hash and target backend. Do not
+push or create an external branch merely to move files. The normal lead worktree remains the source owner.
+
+Enter Debian from PowerShell with `wsl -d Debian`, then from the staged directory run the applicable
+commands in §6/§8. For noninteractive agent invocation, call the staged interpreter or a checked-in/
+task-owned script by explicit Linux path using `wsl.exe -d Debian -- <command> <arguments>`; use simple
+foreground calls within existing agent execution rules. Run `--help` before a tool's first use.
+Use a separately staged GitHub-built Linux native module once the port admits one. No local agent native
+compilation or frozen product build. The private Xvfb harness is preferred; visible WSLg windows use the
+operator's existing visible-run approval rule. Do not launch competing tests on the same Xvfb display or
+profile. Treat accelerated WSLg and software Xvfb as different evidence, neither as native desktop
+performance/pacing. Use only test-owned audio/DBus sessions where feasible.
+
+### Installed-artifact testing
+
+The existing tarball from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\release\linux` is
+readable at `/mnt/f/Programming/Apps/ShittyRandomPhotoScreenSaver/release/linux`. Copy a selected
+authorized artifact into the Linux test stage and verify its commit/profile/hash before extraction.
+Use `tools/linux_smoke_dist.py` on the extracted product (private HOME/XDG profile); the native-aware
+smoke upgrade is planned, so current detailed-wallpaper success alone is not native acceptance.
+Do not run a destructive install/uninstall on the operator's real Debian home. DEB package-manager
+tests belong in a disposable clean runner/container or specifically approved isolated instance.
+AppImage's [FUSE fallback](https://docs.appimage.org/user-guide/troubleshooting/fuse.html) is extraction,
+which does not establish normal mount/launch; Flatpak's [sandbox permissions](https://docs.flatpak.org/en/latest/sandbox-permissions.html)
+must be verified per feature rather than assumed. These formats are planned, not existing SRPSS CLI options.
+
+### Release the resources when finished
+
+Close only the task's processes, reap its private display/IPC, copy the small evidence receipts through
+the lead, and verify no other agent or operator is using Debian. Then, from Windows:
+
+```powershell
+wsl --terminate Debian
+wsl -l -v
+```
+
+WSL2 may retain VM memory while running; closing a terminal is not proof it stopped. Termination releases
+Debian's workload, but other distributions may still keep the shared VM resident. Never use `wsl --shutdown`
+for this task, terminate other distributions, alter global memory/CPU settings or disturb the operator's
+Android emulator. If Debian is in use, defer termination and journal the remaining processes/ownership.
+On interruption the next lead checks the journal and cleans up only the task's resources.
