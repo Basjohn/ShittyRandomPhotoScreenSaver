@@ -141,7 +141,7 @@ def extruded_fullscreen_fit(half_span: float, depth: float, tilt: float, reflect
               for y in heights for z in (-depth, 0.0)]
     left, right = min(p[0] for p in points), max(p[0] for p in points)
     bottom, top = min(p[1] for p in points), max(p[1] for p in points)
-    scale = 1.2 * min(0.96 * aspect / max(right - left, 1e-6), 0.96 / max(top - bottom, 1e-6))
+    scale = (1.2 * 1.3) * min(0.96 * aspect / max(right - left, 1e-6), 0.96 / max(top - bottom, 1e-6))
     if reflection > 0.0:
         ground = extruded_project((0.0, 0.0, 0.0), tilt, turn)
         floor = EXTRUDED_FULLSCREEN_GROUND_HEIGHT - ground[1] * scale

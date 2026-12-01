@@ -64,7 +64,7 @@ def sphere_pixel_geometry(presentation) -> tuple[float, float, float]:
 SPHERE_MAX_SIZE_PULSE = 0.42
 _SPHERE_BODY_BOUND = ((VOXEL_SHELL_RADIUS + 0.25) / VOXEL_SHELL_RADIUS * (1.0 + SPHERE_MAX_SIZE_PULSE)
                       + math.sqrt(3.0) * VOXEL_HALF_EXTENT * 1.09 * (1.0 + 0.28 * SPHERE_MAX_SIZE_PULSE))
-SPHERE_EXPANDED_RADIUS_FRACTION = 0.8 * 0.48 / scene3d_sphere_projected_radius(_SPHERE_BODY_BOUND)
+SPHERE_EXPANDED_RADIUS_FRACTION = (0.8 * 0.8) * 0.48 / scene3d_sphere_projected_radius(_SPHERE_BODY_BOUND)
 
 
 def sphere_reach(presentation, parameters) -> tuple[float, float, float, float]:

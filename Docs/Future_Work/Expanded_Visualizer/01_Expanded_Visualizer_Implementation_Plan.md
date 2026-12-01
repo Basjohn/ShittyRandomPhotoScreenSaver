@@ -166,6 +166,13 @@ not a different renderer.
   A real-voxel CPU control proves the earlier pulse-only Sphere fit clipped, while the corrected perspective/corner
   bound contains the undisplaced core. Direct wallpaper replacement does not establish actual Crossfade or full-shell
   acceptance; those remain under the existing validation hold.
+  **Operator sizing update (1 Dec):** widen the existing Extruded Spectrum fullscreen composition by 30%
+  and shrink the current fullscreen Sphere composition by another 20%. The existing Extruded projection has one
+  uniform scale, so its height grows proportionally; its reflected-ground anchor remains fixed. Preserve orbit and
+  ordinary return. Focused geometry/return checks pass (17 selected tests). The hidden ABI57 4K probe passes
+  13 checks per mode, observes wallpaper-resource replacement and restores the ordinary rectangle; the lead
+  inspected both new native images. Evidence: `.artifacts/handover/reactivity_windows/fullscreen_resize_20261201_4k/`.
+  This is static native sizing/resource/restore evidence; actual Crossfade and full-shell acceptance remain held.
   The focused two-mode display-hop regression also passes: D1 fullscreen -> D0 fullscreen -> D1 fullscreen ->
   collapse restores D1's ordinary rect/extent and preserves both displays' active mode-specific layout records,
   saved slot and orbit pose. It exercises the retained-home fix from `47e28de83` through two unshown production
