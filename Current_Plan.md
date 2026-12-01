@@ -181,12 +181,12 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [ ] Finish the initial High/Vulkan L/P reference sets for **Spectrum (in flight), Spline Curve, Bubble,
+  - [ ] Finish the initial High/Vulkan L/P reference sets for **Spline Curve (in flight), Bubble,
     Extruded Bubble and Neon Lake**. Their expanded-owner geometry, program/resource controls, frozen fixtures and
     fixed windows are admitted; Fast guide sections 18.8-18.12 own that evidence. Capture each complete set once,
     establish fresh-process pixel determinism, compare once, review child/teardown receipts and checkpoint it.
     Keep audio local and fixtures independent of mutable presets. Prune each completed mode from this checklist.
-    Oscilloscope, ES and Waveform are complete (sections 18.5-18.7); reuse their accepted files.
+    Oscilloscope, ES, Waveform and Spectrum are complete (sections 18.5-18.7 and 18.9); reuse their accepted files.
     Ordinary work selects only the affected mode/case/layers through `reactivity_plan --case ... --execute`.
     Whole-mode capture admission checks remain mandatory; a scoped comparison does not claim whole-mode coverage.
     Serialize GPU work. Over 10 minutes needs `--full`; over 15 minutes per mode or 30 minutes across modes needs

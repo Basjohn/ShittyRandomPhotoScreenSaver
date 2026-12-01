@@ -1464,8 +1464,17 @@ The admitted frozen codevariant-a Custom fixture and expanded 3840×2160/DPR 1.5
 `20261201_spectrum_expanded_control/eligibility_receipt.json` records a CPU owner prefix [0,32), selected [20,32), actual expanded geometry and29positive-data bars. The dedicated Spectrum Vulkan control in
 `20261201_spectrum_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean
 teardown in2.074s, with preselected GPU/runtime and a hashed native module. The lead admits the material;
-permanent capture, deterministic P repeat and comparison remain open. Physical smoothness/response remains
-the separate8.14hold, not an L/P claim.
+the initial complete reference set, deterministic P repeat and comparison now pass. Physical smoothness/response
+remains the separate 8.14 hold, not an L/P claim.
+
+The complete set has four L cases (7,075 input entries) and one P case (5,455 actual readbacks). Capture took
+690.3 s and comparison 360.8 s. Both capture children and the comparison child drew all 5,455 inputs, completed
+without a stop/error and reported clean teardown. L has no differing inputs and P is byte-identical.
+The references are `spectrum_L.json.xz` (128,276 bytes, SHA `199a2bb6c89f2439d39d9fe7b8151bce07571ed4ed0a9e0b9c7df6872463a49e`)
+and `spectrum_P_vulkan.json.xz` (43,588 bytes, SHA `9f12ea292975cb59e4621cf81ec00e8ada65d352944cda7a276cad6ce9cf09ae`).
+`20261201_spectrum_high_capture/acceptance_receipt.json` binds these files, exact current material/fixture/settings
+provenance and native child reports; `20261201_spectrum_high_compare/reactivity_baselines.json` owns comparison.
+Routine work selects an affected case/layer (§18.1); intentional replacement follows §11.1.
 
 ### 18.10 Bubble High material admission
 
