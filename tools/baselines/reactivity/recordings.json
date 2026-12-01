@@ -258,7 +258,21 @@
         "soft_acoustic"
       ],
       "admission": "Tier 1 canonical full take; Tier 2 canonical full take (historically the highest regression yield)",
-      "windows": {}
+      "windows": {
+        "osc_glow_off": {
+          "start_input": 90,
+          "length": 180,
+          "start_s": 0.990551,
+          "end_s": 2.958814,
+          "modes": {
+            "oscilloscope": [
+              "L",
+              "P"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 17 G: fixed frozen-fixture Glow-off program sentinel. Original prefix [0,270), selected [90,270); 180 positive beam records (6128 segments each), actual variant false, 270 Vulkan draws and 180 readback hashes with successful teardown. Existing canonical Glow-on proof reused. Evidence 20261201_osc_glow_off_control/receipt.json. Branch control, not response-regime or live-timing acceptance; never reselect at compare time."
+        }
+      }
     },
     "ragdoll_quiet_intro_loud_end1": {
       "file": "ragdoll_quiet_intro_loud_end1.jsonl",

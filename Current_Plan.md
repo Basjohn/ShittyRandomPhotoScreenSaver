@@ -200,14 +200,13 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
   - [ ] **G:** select pending regime windows once from
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
-    canonical/sentinel fixtures: Oscilloscope, ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
+    canonical/sentinel fixtures: ES, Sphere, Neon Lake and Waveform still need complete coverage enumerators.
     Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
-    Next bounded slice: resolve Oscilloscope's actual frozen activation and Glow setting-edge sentinel through one
-    acceptance-settings owner; enumerate both production Glow programs and keep the missing off branch blocked.
-    Reuse the completed canonical Glow-on native receipt. Proposed off control is `nightsolong_acousticsoft1`
-    [90,270), after its original input-zero prefix, L/P: retained ordinary L has positive beam segments throughout.
-    Prove the actual off variant, positive beam segments and native draw/readback before admitting this branch window;
-    it is a program control, not a reactivity challenge. Do not repeat the full canonical take.
+    All acceptance quality is High (operator, 1 Dec); no Balanced/Performance capture work. Next specific mode is ES:
+    prove actual projected alpha/sample/reflection/ghost tuples and dependent draw gates, reusing existing expanded
+    geometry/native receipts. Oscilloscope's material and both Glow branches are admitted; capture its replacement
+    set once, establish repeat P and compare once. Fast guide 6/17 G
+    owns the selected windows and branch receipt; 18.1 owns the short `--case ... --execute` routine command.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
     changes are resolved (Spectrum 8.14 still precedes its capture). Capture fresh Vulkan L/P references explicitly,
     establish P determinism, compare once; keep audio local and fixtures independent of mutable presets.

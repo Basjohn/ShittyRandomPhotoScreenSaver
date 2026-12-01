@@ -78,8 +78,11 @@ def _seam(monkeypatch, tmp_path, layers):
         {'test': 'settings'}, AcceptancePresentation(mode, 'High')))
     monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 57}))
     monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 57, 'sha256': 'module', 'commit': 'commit'})
-    monkeypatch.setattr(corpus, 'load_manifest', lambda: {})
-    monkeypatch.setattr(corpus, 'admitted', lambda _m: {'test_owned': {'file': 'test_owned.jsonl', 'sha256': 'recording'}})
+    manifest = {'format': corpus.FORMAT, 'recordings': {'test_owned': {
+        'file': 'test_owned.jsonl', 'sha256': 'recording', 'schema': 2, 'inputs': 8,
+        'windows': {'chosen': {'start_input': 2, 'length': 2, 'modes': {mode: list(layers)},
+                                'selection': 'test-owned selected interval'}}}}}
+    monkeypatch.setattr(corpus, 'load_manifest', lambda: manifest)
     monkeypatch.setattr(corpus, 'require_verified', lambda *args: None)
     monkeypatch.setattr(corpus, 'manifest_digest', lambda: 'manifest')
     monkeypatch.setattr(corpus, 'sha256_of', lambda _path: ('code', 1))
@@ -92,13 +95,16 @@ def _seam(monkeypatch, tmp_path, layers):
     return mode, item
 
 
-@pytest.mark.parametrize('changed', ['manifest', 'window', 'recording', 'fixture', 'settings', 'old_flat_settings'])
+@pytest.mark.parametrize('changed', ['manifest', 'window', 'recording', 'fixture', 'settings', 'old_flat_settings',
+                                    'schema', 'inputs', 'format', 'selected_layers', 'selected_declaration', 'legacy_global'])
 def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, monkeypatch, changed):
     import hashlib
+    from tools import recording_corpus as corpus
 
     mode, item = _seam(monkeypatch, tmp_path, ('L',))
     previous = {
-        'manifest_sha256': 'manifest', 'recording_sha256': 'recording',
+        'material_manifest_sha256': identity._material_manifest_sha256(mode, item, corpus.load_manifest()),
+        'recording_sha256': 'recording',
         'fixture': {'code_variant': rs.CODE_VARIANT, 'sha256': 'code'},
         'settings_sha256': hashlib.sha256(json.dumps(
             identity.acceptance_configuration(mode, '', None).provenance(),
@@ -110,7 +116,18 @@ def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, m
         previous['material']['start_input'] = 1
         assert rs.material_key(previous['material']) == rs.material_key(item)
     elif changed == 'manifest':
-        previous['manifest_sha256'] = 'older-manifest'
+        previous['material_manifest_sha256'] = 'older-material-manifest'
+    elif changed == 'legacy_global':
+        del previous['material_manifest_sha256']
+        previous['manifest_sha256'] = 'manifest'
+    elif changed in ('schema', 'inputs'):
+        corpus.load_manifest()['recordings']['test_owned'][changed] += 1
+    elif changed == 'format':
+        corpus.load_manifest()['format'] += 1
+    elif changed == 'selected_layers':
+        corpus.load_manifest()['recordings']['test_owned']['windows']['chosen']['modes'][mode].append('P')
+    elif changed == 'selected_declaration':
+        corpus.load_manifest()['recordings']['test_owned']['windows']['chosen']['start_input'] = 1
     elif changed == 'recording':
         previous['recording_sha256'] = 'older-recording'
     elif changed == 'fixture':
@@ -135,6 +152,47 @@ def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, m
         identity.baseline_runs(mode, 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
                                store=file.parent, layers=('L',), full=True)
     assert file.read_bytes() == saved and not (tmp_path / 'out').exists()
+
+
+@pytest.mark.parametrize('canonical', [False, True])
+def test_unrelated_manifest_admission_preserves_run_preflight(tmp_path, monkeypatch, canonical):
+    import copy
+    import hashlib
+    from tools import recording_corpus as corpus
+
+    mode, item = _seam(monkeypatch, tmp_path, ('L',))
+    if canonical:
+        item.update(window=None, start_input=0, length=None)
+    manifest = corpus.load_manifest()
+    scoped = identity._material_manifest_sha256(mode, item, manifest)
+    previous = {'material_manifest_sha256': scoped, 'recording_sha256': 'recording',
+        'fixture': {'code_variant': rs.CODE_VARIANT, 'sha256': 'code'},
+        'settings_sha256': hashlib.sha256(json.dumps(identity.acceptance_configuration(mode, '', None).provenance(),
+            sort_keys=True, separators=(',', ':')).encode()).hexdigest(), 'material': dict(item)}
+    file = rs.path(mode, 'L', store=tmp_path / 'store')
+    rs.store_run(file, mode=mode, layer='L', api=None, key=rs.material_key(item), entry={
+        'inputs': 2, 'columns': {'record': rs.ZERO * 2}, 'provenance': previous,
+        'module': {'abi': 57, 'sha256': 'old-module'}})
+    windows = manifest['recordings']['test_owned']['windows']
+    windows['new_es'] = {'start_input': 0, 'length': 4, 'modes': {'extruded_spectrum': ['L', 'P']}}
+    windows['chosen']['modes']['sphere'] = ['P']
+    manifest['recordings']['unrelated'] = copy.deepcopy(manifest['recordings']['test_owned'])
+    if canonical:
+        windows['chosen']['start_input'] = 5  # canonical has no selected-window dependency
+    monkeypatch.setattr(corpus, 'manifest_digest', lambda: 'changed-whole-manifest')
+    assert identity._material_manifest_sha256(mode, item, manifest) == scoped
+
+    class ReachedBudget(Exception):
+        pass
+
+    def budget(*_args, **_kwargs):
+        raise ReachedBudget
+
+    monkeypatch.setattr(rs, 'guard', budget)
+    monkeypatch.setattr(identity, 'run', lambda *_a, **_kw: pytest.fail('unexpected replay'))
+    with pytest.raises(ReachedBudget):
+        identity.baseline_runs(mode, 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=file.parent, layers=('L',), full=True)
 
 
 @pytest.mark.parametrize('layers,fail_l,fail_p,bad_player', [(('P',), False, False, None), (('L',), False, False, None),
@@ -202,6 +260,7 @@ def test_selected_owners_are_serial_and_failures_cannot_publish_partial_sets(
     if 'P' in layers and not fail_l:
         expected += ['expanded'] + ([] if fail_p else ['native'])
     assert calls == expected
+    assert report['manifest_sha256'] == 'manifest'
     assert report['pass'] == (not fail_l and not fail_p and bad_player is None)
     entry = report['runs'][rs.material_key(item)]
     if 'L' not in layers:

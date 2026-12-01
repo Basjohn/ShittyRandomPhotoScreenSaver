@@ -118,20 +118,20 @@ class Sentinel(tuple):
 _EB_SENTINEL_WINDOW = ("human_heavy1", "branch_sentinel")
 #: The short branch sentinels per mode. Extruded Bubble's replace its old 30 s runs on two songs (28 Nov, the lead's
 #: cut): variant b and the three materially distinct Choice offers (L and P: each changes the frame runtime or the
-#: packed values as well as pixels), plus one per scene multisampling the 3D Detail tiers reach besides the canonical
-#: tier's (its native program variant, ``extruded_bubble_program.variant_of``; render targets only: P).
+#: packed values as well as pixels). Acceptance quality is High only (operator, 1 Dec); lower-quality captures
+#: are outside this scope. Oscilloscope's Glow off changes both delivered fields and its native program.
 SENTINELS: dict[str, tuple[Sentinel, ...]] = {
+    "oscilloscope": (
+        Sentinel("glow_off", ":osc_glow=0", ("nightsolong_acousticsoft1", "osc_glow_off"), ("L", "P")),
+    ),
     "extruded_bubble": (
         Sentinel("variant_b", ":b", _EB_SENTINEL_WINDOW, ("L", "P")),
         Sentinel("light_type_0", ":extruded_bubble_light_type=0", _EB_SENTINEL_WINDOW, ("L", "P")),
         Sentinel("emission_geometry_0", ":extruded_bubble_emission_geometry=0", _EB_SENTINEL_WINDOW, ("L", "P")),
         Sentinel("lighting_coverage_0", ":extruded_bubble_lighting_coverage=0", _EB_SENTINEL_WINDOW, ("L", "P")),
-        Sentinel("detail_balanced", ":scene3d_detail=Balanced", _EB_SENTINEL_WINDOW, ("P",)),
-        Sentinel("detail_performance", ":scene3d_detail=Performance", _EB_SENTINEL_WINDOW, ("P",)),
     ),
 }
-#: The 3D Detail tier the canonical material and every sentinel without its own tier run on (pinned, so the judged
-#: program never depends on the machine's GPU).
+#: The sole acceptance quality (operator, 1 Dec), explicit so the judged program never depends on the machine's GPU.
 CANONICAL_DETAIL = "High"
 #: A sentinel run that selects a 3D Detail tier (the capture tools' support for it is section 17 C).
 TIER_RUN = ":scene3d_detail="
@@ -242,57 +242,49 @@ def material_problems(mode: str, manifest: dict | None = None) -> list[str]:
 
 
 def _eb_variants() -> dict[tuple, str]:
-    """Extruded Bubble's native program variants (``extruded_bubble_program.variant_of``: the scene's samples) by
-    the 3D Detail tier that reaches each."""
-    from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS, scene_samples
-
-    found: dict[tuple, str] = {}
-    for name, detail in SCENE3D_DETAIL_TIERS.items():
-        found.setdefault((int(scene_samples(detail, at_least=1)),), name)
-    return found
+    """Extruded Bubble's program within the operator's High-only acceptance scope."""
+    from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
+    return {(int(scene_samples(scene3d_detail(CANONICAL_DETAIL), at_least=1)),): CANONICAL_DETAIL}
 
 
 def _eb_variant_of_configuration(configuration) -> tuple:
-    from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
+    from types import SimpleNamespace
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+    from widgets.spotify_visualizer.config_applier import extruded_bubble_parameters
+    from tools.visualizer_replay.reactivity_settings import projected_presentation
 
-    return (int(scene_samples(scene3d_detail(configuration.presentation.scene3d_detail), at_least=1)),)
+    parameters = extruded_bubble_parameters(projected_presentation(configuration))
+    if parameters['scene3d_detail'] != configuration.presentation.scene3d_detail:
+        raise Refused('extruded_bubble: presentation parameter projection changed quality')
+    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
+    variant_of, _build = GENERIC_MODE_PROGRAM_VARIANTS['extruded_bubble']
+    return variant_of(snapshot)
 
 
 def _osc_variants() -> dict[bool, str]:
     return {False: 'Glow off', True: 'Glow on'}
 
 
-def _osc_variant_of_settings(settings: dict) -> bool:
+def _osc_variant_of_configuration(configuration) -> bool:
     """Apply and capture the production presentation parameters before selecting a program."""
-    from dataclasses import asdict
     from types import SimpleNamespace
-    from core.settings.models import SpotifyVisualizerSettings
     from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
     from widgets.spotify_visualizer import config_applier
-    from widgets.spotify_visualizer.presentation_state import VisualizerPresentationState, install_default_presentation_state
-    from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
+    from tools.visualizer_replay.reactivity_settings import projected_presentation
 
-    state = VisualizerPresentationState(SimpleNamespace(mode_id='oscilloscope'))
-    install_default_presentation_state(state)
-    model = SpotifyVisualizerSettings.from_mapping(settings, apply_preset_overlay=False, resolve_preset_indices=False)
-    kwargs = resolve_mode_source_config('oscilloscope', asdict(model))
-    config_applier.apply_presentation_vis_mode_kwargs(state, kwargs)
+    state = projected_presentation(configuration)
     try:
         parameters = config_applier.spec_mode_parameters(state, 'oscilloscope')
     except AttributeError as error:
         raise Refused('oscilloscope: incomplete presentation parameter projection') from error
-    if parameters.get('osc_glow') != settings['osc_glow']:
+    if parameters.get('osc_glow') != configuration.visualizer['osc_glow']:
         raise Refused('oscilloscope: presentation parameter projection changed Glow')
     snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
     variant_of, _build = GENERIC_MODE_PROGRAM_VARIANTS['oscilloscope']
     return variant_of(snapshot)
 
 
-def _osc_variant_of_configuration(configuration) -> bool:
-    return _osc_variant_of_settings(configuration.visualizer)
-
-
-#: Per mode with several native programs (``native_route.GENERIC_MODE_PROGRAM_VARIANTS``): every variant it can
+#: Per mode with several native programs (``native_route.GENERIC_MODE_PROGRAM_VARIANTS``): variants in the High scope
 #: build -> its meaning, and the variant resolved acceptance settings select. This is settings reachability, not
 #: proof that a native pass drew; material admission still requires observed draw controls. A mode without an entry
 #: is not enumerated: ``uncovered_variants`` fails closed for it.

@@ -74,6 +74,8 @@ def _acceptance_presentation(mode: str, run_key: str | None) -> AcceptancePresen
     requested = run_key[len(rs.TIER_RUN):] if run_key and run_key.startswith(rs.TIER_RUN) else rs.CANONICAL_DETAIL
     if requested not in SCENE3D_DETAIL_TIERS:
         raise ValueError(f'unknown 3D Detail tier {requested!r}')
+    if requested != rs.CANONICAL_DETAIL:
+        raise ValueError(f'acceptance quality is {rs.CANONICAL_DETAIL}; {requested} is outside the proof scope')
     # Use the production section resolver with every applicable level explicit;
     # no Auto, desktop settings or detected GPU can choose acceptance quality.
     section = {'detail': requested, 'visualizers_detail': requested, scene3d_entry_key(mode): requested}
@@ -132,3 +134,25 @@ def resolved_configuration(mode: str, run: str = '') -> AcceptanceConfiguration:
 def resolved_settings(mode: str, run: str = '') -> dict:
     """Logical settings only; presentation is owned by resolved_configuration."""
     return resolved_configuration(mode, run).visualizer
+
+
+def projected_presentation(configuration: AcceptanceConfiguration):
+    """Apply a resolved acceptance configuration at the real frame-parameter boundary.
+
+    No owner, cadence, Qt application or renderer starts. The explicit quality
+    fact replaces initialization defaults before any parameter is inspected.
+    """
+    from types import SimpleNamespace
+    from core.settings.models import SpotifyVisualizerSettings
+    from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
+    from widgets.spotify_visualizer.presentation_state import VisualizerPresentationState, install_default_presentation_state
+    from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
+
+    mode = configuration.presentation.mode
+    state = VisualizerPresentationState(SimpleNamespace(mode_id=mode))
+    install_default_presentation_state(state)
+    model = SpotifyVisualizerSettings.from_mapping(configuration.visualizer, apply_preset_overlay=False,
+                                                   resolve_preset_indices=False)
+    kwargs = resolve_mode_source_config(mode, configuration.presentation.parameters(model, mode))
+    apply_presentation_vis_mode_kwargs(state, kwargs)
+    return state

@@ -309,6 +309,13 @@ history. A hash pass does not accept an existing authoring violation or authoris
 
 ## 8. Frozen settings are acceptance fixtures, not presets
 
+**Acceptance quality is High only (operator, 1 Dec).** This applies to every mode's L/P material and program
+coverage. Balanced and Performance are outside this proof scope; no extra captures are required for them and
+non-High acceptance selections refuse. Product quality support remains intact. The small CPU transport tests for
+all product tiers check the presentation boundary; they are not acceptance captures. Mode-authored branches such
+as Smooth Edges still need their relevant coverage within High. Tier 1/2 above describes proof risk and material
+volume, independently of this fixed rendering-quality scope.
+
 Presets are authored, mutable product content and are not regression oracles.
 
 Tier 1 currently seeds its frozen values from accepted authored presets. Once copied, those values become **reactivity
@@ -395,6 +402,13 @@ affected mode pass; it is unacceptable as an inner-loop operation after every ed
 ---
 
 ## 11. Stored set and provenance
+
+Comparison identity is material-local: the admitted recording metadata, selected window declaration projected to
+this mode, and exact selected material must be bound along with fixture, effective settings/presentation and native
+module identity. Preserve the whole manifest's SHA as report-level audit metadata. Adding another mode's unrelated
+window must not invalidate an unchanged mode's reading. Selected bounds/layers or recording identity changes still
+refuse before replay. This corrects the earlier whole-manifest binding before permanent replacement sets are made;
+no legacy hash acceptance is introduced. It permits per-mode admission without repeatedly recapturing other modes.
 
 A stored set remains one compressed file per mode/layer/backend under `tools/baselines/reactivity/`. It is not shipped.
 Its header records enough to prove that the comparison itself is valid before spending time rendering:
@@ -768,8 +782,9 @@ new expensive captures.
   with the most drawn big bubbles); a test checks every alternate run of the old store has its sentinel.
 - [x] Where possible, verify that every materially distinct native program/variant identity has a declared sentinel or
   is covered by the canonical fixture.
-  Declared 30 Nov: Extruded Bubble's intended scene-sample variants 4/2/1 are assigned to High canonical material
-  and Balanced/Performance P sentinels. The 1 Dec 3D tier proof-boundary correction below supersedes tier-name-only reachability
+  The operator's 1 Dec High-only scope removes the earlier Balanced/Performance P sentinel declarations.
+  Extruded Bubble's admitted scene-sample variant is High's 4 samples. The 1 Dec 3D tier proof-boundary correction
+  below supersedes tier-name-only reachability
   check: a stripped logical key never proved what the owner consumed. The typed presentation fact now reaches
   the actual owner and program-sample controls; native draws and material admission remain separate gates.
   A multi-program mode without an enumerator fails closed.
@@ -899,6 +914,8 @@ tier resolved through the canonical `scene3d` section owner, independently of lo
 supply that same fact to initial bind, subsequent activation and variant enumeration. No stripped key is restored
 and no desktop/GPU default may decide acceptance. Explicit canonical High preserves the previously observed
 RTX 4090 canonical path; selected-tier proof still requires actual owner program-sample controls.
+The later High-only operator instruction removes lower-tier acceptance work. The completed CPU controls establish
+the typed transport for product tiers; all permanent references and coverage claims are scoped to High.
 The typed provenance hashes `{visualizer, presentation}` rather than the old flat mapping containing the stripped
 key. Existing temporary canonical Oscilloscope stores therefore refuse new compare preflight after this migration;
 no legacy hash acceptance is retained. Keep their observed native pixels, draw counts and on-branch proof as
@@ -915,20 +932,25 @@ replacement references have not yet been captured.
   1.66 s). Accepted bytes stay unchanged. Production branch coverage itself remains the open admission gate below.
 - [ ] Close the remaining production-program coverage gaps using actual resolved snapshots and observed draws,
   rather than enumerating an impossible Cartesian product of settings. `reactivity_store.uncovered_variants`
-  still blocks complete Oscilloscope admission on its missing off sentinel; ES, Sphere, Neon Lake and Waveform
-  remain unenumerated. Oscilloscope's settings reachability now runs the resolved activation through the real
+  now accounts for Oscilloscope's frozen canonical Glow-on fixture and admitted off sentinel; ES, Sphere, Neon Lake
+  and Waveform remain unenumerated. Oscilloscope's settings reachability runs the resolved activation through the real
   presentation applier and frame-parameter capture before the production Glow predicate. A dropped setting refuses.
   Reuse each mode's production variant/builder;
   verify the canonical fixture's observed tuple before assigning a sentinel. The mode-local controls must cover:
   - Oscilloscope: the Glow program stage on/off selected at the settings edge. Its successful canonical P tooling
-    pass does not establish the other program branch or complete permanent material coverage.
+    pass does not establish the other program branch on its own.
     Resolve the frozen fixture plus declared setting edge through the same acceptance-settings/activation owner
-    as capture; do not infer Slider branches from Choice offers or 3D tiers. The next proposed off control is
+    as capture; do not infer Slider branches from Choice offers or 3D tiers. The admitted off control is
     `nightsolong_acousticsoft1` [90,270), L/P, with original input-zero warm prefix. Retained canonical ordinary L
     records all 180 inputs drawn with 6128 beam segments and nonzero bloom; canonical expanded P already reports
     variant `true` and 5455 draws (18.4). The proposed interval is about 1.98 s after about 0.99 s pre-roll. It is a
-    branch control, not a selected response regime. Admission waits for actual variant `false`, positive beam
-    segments and native draw/readback on the off control; no full canonical rerun or manifest promotion is implied.
+    branch control, not a selected response regime. The 1 Dec bounded native control at
+    `.artifacts/evidence/native_core/fast_proof/20261201_osc_glow_off_control/receipt.json` establishes variant `false`,
+    6128 beam segments on each of 180 selected records, 270 original-prefix Vulkan draws, all 180 selected hashes
+    and successful teardown. Delivery took 4.86 s and native playback 12.35 s. The child reports zero errors and
+    one registry layer-manifest lookup warning; validation layers were not enabled. The lead admits this fixed
+    L/P branch sentinel from that evidence. It is not a permanent reference set, repeat-P determinism or live T
+    acceptance; those gates remain distinct. The existing canonical on proof was reused without another replay.
   - ES: sample policy, bar pass family (opaque/translucent/no bars), reflection and ghost dependencies. A no-bar
     tuple or skipped pass cannot establish pixel coverage of a drawn branch.
   - Sphere: sample policy, shadow eligibility, soft-shadow dependency, incoming/outtake selection and Vulkan winding.
@@ -956,6 +978,30 @@ replacement references have not yet been captured.
    change is intentionally accepted and the reason is recorded.
 
 ### 18.1 Select the work explicitly
+
+The routine entrypoint is the existing planner with one named case. It resolves the recording, fixed bounds,
+frozen settings and declared run; quality is High. Planning never starts Qt, reads audio or loads the native core.
+
+```powershell
+# Inventory case names and outstanding admission facts for one mode.
+python -m tools.visualizer_replay.reactivity_plan --mode oscilloscope
+
+# Plan one short pixel verification; add --execute to compare it.
+python -m tools.visualizer_replay.reactivity_plan --mode oscilloscope --case glow_off --layers P
+python -m tools.visualizer_replay.reactivity_plan --mode oscilloscope --case glow_off --layers P --execute
+
+# A focused logical comparison (L is the default).
+python -m tools.visualizer_replay.reactivity_plan --mode oscilloscope --case osc_flare_excursion --execute
+```
+
+`--case` accepts a unique material role, role suffix or window name. Add `--recording` when a role such as
+`canonical` names several takes. JSON output includes the exact backend arguments and the cost estimate; unknown
+cost is explicit. `--execute` reuses the recorder's strict corpus/reference/module preflight and compare pipeline,
+creates a unique canonical evidence destination, and returns its exit code. `--out` selects an explicit evidence
+folder. Missing/stale references refuse; this command never captures or replaces readings. Case ambiguity,
+capture execution and bulk execution refuse. Full-mode milestone captures/compares use the explicit recorder
+interface below. Once material is admitted, routine checks reuse its fixtures and bounds; do not redo window
+selection, branch admission or full canonical captures merely to verify one affected case.
 
 Supporting every mode does not authorize running every mode. `native_record_identity` requires one `--mode` and
 defaults to CPU-only layer L. There is no implicit all-mode sweep. Agents select the smallest material and layer

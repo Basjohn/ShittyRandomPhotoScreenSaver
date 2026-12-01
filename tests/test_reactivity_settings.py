@@ -36,7 +36,7 @@ def test_existing_choice_and_tier_sentinels_keep_fixture_overlay():
     b = settings.acceptance_settings(mode, ':b', fixture)
     assert b['unrelated_test_key'] == 42
     assert all(b[key] == value for key, value in runs[':b'].items() if runs[''].get(key) != value)
-    tier = next(iter(SCENE3D_DETAIL_TIERS))
+    tier = rs.CANONICAL_DETAIL
     selected = settings.acceptance_configuration(mode, rs.TIER_RUN + tier, fixture)
     assert selected.presentation.scene3d_detail == tier
     assert 'scene3d_detail' not in selected.visualizer
@@ -45,6 +45,9 @@ def test_existing_choice_and_tier_sentinels_keep_fixture_overlay():
         settings.acceptance_settings(mode, ':osc_glow=0', fixture)
     with pytest.raises(ValueError, match='unknown 3D Detail'):
         settings.acceptance_settings(mode, rs.TIER_RUN + 'invalid', fixture)
+    for excluded in set(SCENE3D_DETAIL_TIERS) - {tier}:
+        with pytest.raises(ValueError, match='outside the proof scope'):
+            settings.acceptance_configuration(mode, rs.TIER_RUN + excluded, fixture)
 
 
 def test_recorder_reexports_single_settings_owner():
@@ -67,7 +70,9 @@ def test_actual_owner_initial_and_target_activation_select_native_program_sample
     from rendering.native.extruded_bubble_program import SCENE
     mode='extruded_bubble'
     fixture={**frozen_visualizer_settings(mode),'mode':mode,'mode_activation':{mode:True}}
-    selected=settings.acceptance_configuration(mode,rs.TIER_RUN+tier,fixture)
+    # Functional transport control for all product tiers; acceptance itself is High-only.
+    selected=settings.AcceptanceConfiguration(settings.acceptance_settings(mode,'',fixture),
+                                              settings.AcceptancePresentation(mode,tier))
     # A conflicting ambient Auto tier cannot select the acceptance program.
     monkeypatch.setattr(bootstrap,'last_validated_gpu',lambda:('software','llvmpipe'))
     # The program target declaration is real; this CPU-only test does not load
@@ -123,7 +128,7 @@ def test_tier_only_changes_explicit_presentation_provenance_not_logical_activati
     from tools.visualizer_replay import reactivity_store as rs
     fixture={'mode':'extruded_bubble','mode_activation':{'extruded_bubble':True}}
     high=settings.acceptance_configuration('extruded_bubble','',fixture)
-    balanced=settings.acceptance_configuration('extruded_bubble',rs.TIER_RUN+'Balanced',fixture)
+    balanced=settings.AcceptanceConfiguration(high.visualizer, settings.AcceptancePresentation('extruded_bubble','Balanced'))
     assert high.visualizer==balanced.visualizer
     assert high.presentation!=balanced.presentation
     def digest(value):

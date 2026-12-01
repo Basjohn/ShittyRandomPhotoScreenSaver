@@ -1578,6 +1578,26 @@ def _probe_runtime(module_dir: Path, out: Path, abi: int) -> dict:
     return identity
 
 
+def _material_manifest_sha256(mode: str, item: dict, manifest: dict) -> str:
+    """Bind this recording and mode's selected window, excluding unrelated corpus/window admissions.
+
+    Corpus remains the admission/audio verification owner. Exact selected material is separately bound in
+    provenance; canonical material has no window dependency, even when this recording gains new windows.
+    """
+    from tools import recording_corpus as corpus
+    from widgets.spotify_visualizer.feature_frame import canonical_json
+
+    recording = corpus.admitted(manifest)[item['recording']]
+    selected = None
+    if item['window'] is not None:
+        window = corpus.window(item['recording'], item['window'], manifest)
+        selected = {**window, 'modes': {mode: window['modes'][mode]}}
+    scoped = {'manifest_format': manifest['format'], 'recording_name': item['recording'],
+              'recording': {key: value for key, value in recording.items() if key != 'windows'},
+              'window': selected}
+    return hashlib.sha256(canonical_json(scoped)).hexdigest()
+
+
 def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
@@ -1781,7 +1801,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     for item in runs:
         values = acceptance_configuration(mode, item['run'], load_settings_fixture(fixture, mode) if fixture else None)
         settings_sha = hashlib.sha256(json.dumps(_jsonable(values.provenance()), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-        identities[rs.material_key(item)] = {'manifest_sha256': manifest_hash,
+        identities[rs.material_key(item)] = {'material_manifest_sha256': _material_manifest_sha256(mode, item, manifest),
             'recording_sha256': entries[item['recording']]['sha256'], 'fixture': fixture_id,
             'settings_sha256': settings_sha, 'material': item}
     prior_p_runtime = []
@@ -1826,6 +1846,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     out.mkdir(parents=True, exist_ok=True)
     scratch = Path(scratch) if scratch is not None else SCRATCH
     report: dict = {"mode": mode, "action": action, "layers": list(layers), "apis": list(apis),
+                    "manifest_sha256": manifest_hash,
                     "estimated_s": plan["total_s"],
                     "controls": [list(c) for c in controls], "shader_control": shader_control, "runs": {}}
     started = time.perf_counter()
