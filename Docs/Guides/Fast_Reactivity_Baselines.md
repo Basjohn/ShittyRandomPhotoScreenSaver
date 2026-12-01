@@ -1573,5 +1573,17 @@ The selection receipt is `20261201_eb_regime_selection/shell_radius/selection_pr
 draws 32 original inputs; the other cases each draw 2,631, hashing only their selected 12 inputs. All use the same
 preselected Vulkan runtime/module and complete clean teardown. Their wall times are 2.519/41.937/25.525/21.674/22.262 s;
 the redundant Sunlit Surface control is retained as CPU evidence and was not redrawn. The lead admits the material.
-Permanent capture, deterministic repeats and comparison remain open. The accepted 114.25 s EB L cost and the
-physical cadence hold remain unchanged.
+The initial complete reference set, deterministic repeats and comparison now pass. The accepted 114.25 s EB L
+cost is not an optimisation target; physical cadence remains a separate hold.
+
+The complete set has thirteen L cases (22,125 input entries) and five P cases (6,895 selected readbacks). Capture
+took 2,135.1 s and comparison 1,654.1 s. All fifteen fresh native children drew every original prefix input,
+reported no stop/error and completed clean teardown. All L entries and P readbacks compare identically.
+The references are `extruded_bubble_L.json.xz` (400,588 bytes, SHA `b26a46a81dae57079bad925d1eb01781392b8f5fb3e082605fd6ef2791d5d359`)
+and `extruded_bubble_P_vulkan.json.xz` (58,912 bytes, SHA `1dc63a24eb945c3606ee5c8780772cfd4818a253c11393be755ab68c472bfb5c`).
+`20261201_extruded_bubble_high_capture/acceptance_receipt.json` binds current material/fixture/settings provenance
+and all child reports. The sibling `key_migration_receipt.json` records removal of eleven obsolete keys per layer
+after comparison, including the superseded light-type-0 identity. Admitted entry mappings retain identical
+before/after hashes and raw pre-migration files remain evidence; no reading was changed or recaptured.
+`20261201_extruded_bubble_high_compare/reactivity_baselines.json` owns comparison. Routine work selects only the
+affected case/layer (§18.1); intentional replacement follows §11.1.
