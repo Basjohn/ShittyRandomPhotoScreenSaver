@@ -86,3 +86,32 @@ def test_ring_wrap_culling_uses_original_station_indices():
     body,span,extensions=_continuation_draw_ranges(packet,(20.,22.,2048),frame_x,8)
     assert body[0]>0 and body[1]>0 and not extensions
     assert body[0]%(8*6*8)==0 and body[1]%(8*6*8)==0
+
+
+@pytest.mark.parametrize('steps', (0, 3, 5, 32, 100))
+@pytest.mark.parametrize('camber', (0., .7))
+def test_bounds_batch_independent_and_endpoint_work_once_per_path(monkeypatch, steps, camber):
+    from core import ribbon_continuation as bounds
+    ring=RibbonRing(3,capacity=32)
+    for i in range(steps):
+        ring.append(i/6,[(i*.25,2.+np.sin(i*.3+j),.4*j) for j in range(3)],
+                    [.4,.6,.8],twists=.1*i)
+    packet=ring.packet();shift=np.array((1.25,-.2,.4))
+    jet,anchor=bounds._spline_jet,bounds.anchors
+    batches=[];anchor_calls=[]
+    def observed_jet(history, xs):
+        batches.append(len(xs));return jet(history,xs)
+    def observed_anchor(*args):
+        anchor_calls.append(1);return anchor(*args)
+    monkeypatch.setattr(bounds,'_spline_jet',observed_jet)
+    monkeypatch.setattr(bounds,'anchors',observed_anchor)
+    actual=bounds.continuation_bounds(packet,shift,camber)
+    assert np.isfinite(actual).all()
+    anchored=steps>=2*bounds.ANCHOR_INSET+2
+    assert len(anchor_calls)==(packet.instances if anchored else 0)
+    assert batches==([2]*packet.instances if anchored else [])
+    def scalar_jets(history, xs):
+        pieces=[jet(history,[x]) for x in xs]
+        return tuple(np.concatenate([p[k] for p in pieces]) for k in range(3))
+    monkeypatch.setattr(bounds,'_spline_jet',scalar_jets)
+    assert bounds.continuation_bounds(packet,shift,camber)==actual

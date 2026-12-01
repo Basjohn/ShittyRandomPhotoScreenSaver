@@ -153,10 +153,11 @@ def continuation_bounds(packet, translation, camber):
         indices=(start+np.array((0,1,2,count-3,count-2,count-1)))%capacity
         controls=path[4:].reshape(-1,5,4)[indices]
         anchored=count>=2*ANCHOR_INSET+2
-        for before,knots in ((True,controls[:3]),(False,controls[3:])):
+        anchored_jets = _spline_jet(history, anchors(history,path[1,3])) if anchored else None
+        for endpoint,(before,knots) in enumerate(((True,controls[:3]),(False,controls[3:]))):
             if anchored:
-                # The continuation starts at the anchors (see ``anchors``); bound their jets instead.
-                v,d,dd=(value[0] for value in _spline_jet(history,[anchors(history,path[1,3])[0 if before else 1]]))
+                # Both endpoints use the same local history; evaluate the vectorized jet once.
+                v,d,dd=(value[endpoint] for value in anchored_jets)
                 i=ANCHOR_INSET if before else count-2-ANCHOR_INSET
                 reach=abs(float(history[i+1,0,0]-history[i,0,0]))
             else:

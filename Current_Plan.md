@@ -229,17 +229,15 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 - [ ] **8.5 Waveform — FIRST FIX/OPTIMISATION PASS AFTER FINISHED 8.11** (operator, 30 Nov: currently the slowest mode).
   Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
   Findings, hypotheses and resumable commands: `Docs/Future_Work/Waveform_Performance_Investigation.md`.
-  - [ ] Run the documented B01 paired continuation-bounds candidate experiment before a production edit. C01–C04
-    attribution is complete: GPU floor/pre-pass and CPU conservative bounds are the measured leads. Reuse the
-    admitted fixture, preserve exact bounds, alternate pair order and retain every mismatch/timing receipt.
-    No optimisation candidate is implemented. Do not infer production Qt delivery/swap timing from hidden work.
-  - [ ] Fix the measured bottlenecks at their existing owners, then cut the largest measured per-frame costs.
-    Preserve authored 90 Hz logical cadence, swap/vsync/pacer, visual response and lifecycle/resource contracts.
-    Each slice uses only affected L/P windows, T where necessary, and before/after C measurements (CPU/GPU ms,
-    GPU utilisation/clock and actual draw rate). Serialize GPU work and retain the existing live/load holds.
-  - [ ] Run Waveform's complete admitted reactivity compare once at the end of its pass. Exact changes retain
-    accepted identity; any intentional response or lossy visual change follows the existing review/reference
-    replacement contract. Do not run unrelated modes or rebuild a separate proof workflow.
+  The first exact CPU bounds slice passes focused controls, audit, C measurements and the complete affected-mode
+  L/P comparison without replacing reference bytes. The investigation document owns findings and receipts.
+  - [ ] Investigate GPU floor/pre-pass work from C01 and remaining CPU projection cost from C03–C05. Document
+    measured findings, rejected theories and the next bounded experiment before each implementation. Preserve
+    authored 90 Hz cadence, swap/vsync/pacer, appearance/reactivity and lifecycle/resource contracts.
+    Use only affected L/P cases, T where necessary and before/after C evidence. Existing live/load holds remain.
+  - [ ] At the end of any further Waveform optimisation pass, run its complete admitted reactivity comparison once.
+    Exact changes retain identity; intentional response/lossy visual changes follow Fast guide 11.1.
+    Do not replay unrelated modes or build a separate proof workflow.
 - [ ] **8.20 Linux native-core compatibility — PRIORITY 4, AFTER WAVEFORM** (operator, 30 Nov): bounded best-effort
   compatibility ports and build/distribution extensions. `Linux_Plan.md` section 2, Native core, owns the detailed
   checklist. Reuse Qt/QRhi rendering, shaders/QSB, compute, buffers and visualizer arithmetic; audit actual platform

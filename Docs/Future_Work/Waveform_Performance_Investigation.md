@@ -199,3 +199,44 @@ After B01, only if identical and materially cheaper: make the smallest owner edi
 equivalence control independent of mutable presets, run the affected stored Waveform stage/regime L/P cases, audit
 for allocation/performance neutrality and preserve lifecycle. The complete Waveform comparison remains the final
 pass gate, not a re-run of any other mode. If usage ends, these findings and this exact next action are the handoff.
+
+### B01 result and admitted narrow edit
+
+B01 passed all 597 exact baseline/candidate bounds comparisons, zero mismatches/nonfinite outputs, complete 660/597/63
+and zero route/resource failures. Candidate source and hash plus all paired timings are retained under
+`20261201_b01/{candidate.py,paired_bounds.json}`. Alternating execution order, the 537 steady pairs measured baseline
+median 1.4941 ms, candidate 0.8426 ms and paired saved median 0.6683 ms. This admits the smallest source edit below,
+not a schema change or live latency claim.
+
+Implement the same per-call two-endpoint jet evaluation at the existing continuation_bounds owner. Validate
+vectorized/scalar endpoint equivalence, priming/wrapped and multiple-ribbon bounds, and the removal of duplicate
+endpoint work. Then run the complete affected Waveform L/P comparison once for this bounded first optimisation
+slice (5L/2P cases only), and repeat the same bounded CPU function timing once for the changed owner route.
+Do not replace readings: this candidate must remain byte-identical. GPU floor optimisation and live timing stay open.
+
+### First source slice: accepted exact CPU optimisation
+
+The per-call batched endpoint calculation is implemented at the existing owner. Seventeen focused CPU continuation/
+culling tests pass (six Qt tests deselected); controls cover empty/short history, anchored history, ring wrap, three
+ribbons, camber, scalar/batched exact equality and one endpoint evaluation per path. Terra6.1High source audit found
+no blocker: row-independent operations, original endpoint order, no shared-result mutation, unchanged unanchored
+logic/equations, no cache/lifetime change.
+
+C05 repeats the C03 bounded production-function measurement once after the edit. All 597 calls/537 steady samples
+and 660/597/63 completion checks pass, zero route/resource failures. `20261201_c05/cpu_functions.json` records
+encode median/p90 2.9483/3.2354 ms against C03 3.5750/3.8826 ms; pass-values 1.8776/2.0800 ms against 2.5171/2.7387 ms.
+Encoding median is about 17.5% lower in this diagnostic. Packing remains 0.2259 ms; it is not the first optimisation
+target. C05 is a separate take, not a clock-pinned live benchmark; B01's alternating pairs establish the specific
+removed work more directly. No production FPS/latency/physical acceptance claim follows.
+
+The complete affected-mode L/P comparison passed once in 567.6 s under
+`waveform_performance/20261201_bounds_b01_compare/reactivity_baselines.json`, with the exact command logged in
+`waveform_performance/bounds_b01_compare_runner.log`. No other mode is replayed and no reference is replaced.
+All five L cases and both P cases compare identically. The two native children draw 5,392/5,455 and 309/372 inputs,
+retaining 63 legitimate priming inputs each, with clean teardown. `slice_receipt.json` binds unchanged accepted
+reference SHA values and child reports. No baseline bytes were changed or replaced.
+
+Next investigation after this slice: examine the GPU floor/pre-pass source against C01's measured attribution,
+and remaining per-frame projection work against the accepted CPU records. Require a concrete owner/work-removal
+hypothesis and an exact bounded experiment before another change. Keep original physical frustum/conservative
+bounds, floor geometry/reflections and temporal behaviour; no quality shortcut or cadence/pacer change.
