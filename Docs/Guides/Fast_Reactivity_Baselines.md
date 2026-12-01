@@ -978,9 +978,10 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
     and reflections require bar height of at least 0.5 in those same units. These tests precede DPR, fit and camera
     projection, so they are not physical-pixel or visible-area measurements. Mirror Faces' actual wallpaper/history is a separate
     state/resource gate. Reuse the actual expanded DPR 1.5 and final fullscreen-fit receipts in §18.4 and the
-    Expanded Visualizer plan §0.6; this settings/enumerator slice adds no sentinel, P policy or manifest admission.
-  - Sphere: sample policy, shadow eligibility, soft-shadow dependency, incoming/outtake selection and Vulkan winding.
-    Selecting the outtake program alone does not prove a departing cohort actually drew.
+    Expanded Visualizer plan §0.6. Section18.6 owns subsequent sentinel/P-policy admission and the complete reference set.
+  - Sphere is intentionally unprotected and deferred (operator, 1 Dec); no current branch/window/capture work.
+    If reactivity protection is later admitted, review sample policy, shadow/soft-shadow eligibility, incoming/outtake
+    cohorts and Vulkan winding. A selected outtake program alone would not establish a departing cohort draw.
   - Neon Lake: detail-dependent post effects, style-dependent marks, sun-dependent rays, water lines/reflection,
     reflected-stage dependencies and terrain delta presence. A present all-zero terrain delta is distinct from None.
     At explicit High the sample request is fixed at 4. The finite tuple has Glow off/on, Sky off/on, three reachable
@@ -1381,3 +1382,14 @@ with the branch controls. No stored readings were restamped.
 
 Routine verification selects one affected case/layer through §18.1; intentional reading replacement follows
 §11.1. Reuse this complete set rather than repeating capture or expanding into an all-mode sweep.
+
+### 18.7 Waveform Ribbon High material admission
+
+The lead admits the frozen Custom fixture, expanded 3840×2160/DPR 1.5/default P definition, and three fixed L windows: `waveform_pulse_excursion` [360,900), `waveform_sustained_width` [4500,5040), and `waveform_emission_rise` [90,630). Selection used respectively the sum of within-bucket pooled pulse ranges, mean retained knot width, and last-three minus first-three bucket mean emission. Each uses six fully drawn 90-input buckets and earliest ties; these describe consumed fields, not audio semantics. See `20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json`.
+
+The `waveform_stages` L/P sentinel selects original anything_mixed2 [360,372), warming from input zero. The expanded owner records positive ribbon, fog, floor-give, prepass, live stray-cohort and active burst payloads; `20261201_waveform_stage_eligibility/eligibility_receipt.json` records the gates. The bounded Vulkan control `20261201_waveform_stage_native/child.json` drew 309 inputs after legitimate priming and read back the selected 12. This is stage eligibility and readback, not isolated visible-pass contribution. The selected permanent capture and comparisons remain open; physical cadence remains a separate hold.
+
+The promoted fixture has LF SHA `96de67d43ff77906d80d8cc332efd6d44e348228cfe184917b724d792ce82048`.
+`20261201_waveform_stage_native/fixture_format_receipt.json` verifies parsed JSON equality with the historical
+response fixture before permanent capture; it does not rewrite any stored reading. All54 closed Oscilloscope/ES
+reference entries retain their exact material, fixture and settings provenance.

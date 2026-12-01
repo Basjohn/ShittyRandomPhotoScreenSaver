@@ -695,10 +695,11 @@ def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
     item = rs.select_material(mode, recording='nightsolong_acousticsoft1', layers=('P',))[0]
     key = rs.material_key(item)
     fixture = identity.load_settings_fixture(rs.fixture(mode), mode)
-    values = identity.acceptance_settings(mode, item['run'], fixture)
+    values = identity.acceptance_configuration(mode, item['run'], fixture).provenance()
     settings_sha = hashlib.sha256(json.dumps(identity._jsonable(values), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     manifest = corpus.load_manifest()
-    provenance = {'manifest_sha256': 'manifest', 'recording_sha256': corpus.admitted(manifest)[item['recording']]['sha256'],
+    provenance = {'material_manifest_sha256': identity._material_manifest_sha256(mode, item, manifest),
+                  'recording_sha256': corpus.admitted(manifest)[item['recording']]['sha256'],
                   'fixture': rs.fixture_identity(mode), 'settings_sha256': settings_sha, 'material': item}
     rs.store_run(rs.path(mode, 'P', 'vulkan', tmp_path), mode=mode, layer='P', api='vulkan', key=key,
                  entry={'hashes': ''.join(_column(4, 'p')), 'module': {'abi': 53, 'sha256': 'old'},
@@ -849,3 +850,21 @@ def test_capture_refuses_competing_writer_before_publishing(tmp_path, monkeypatc
     assert not (tmp_path / '.bubble.publication-incomplete.json').exists()
     report = json.loads((output / 'reactivity_baselines.json').read_text(encoding='utf-8'))
     assert not report['pass'] and 'changed during capture' in report['error']
+
+def test_waveform_fixed_material_has_distinct_windows_and_stage_sentinel():
+    from tools.visualizer_replay.reactivity_settings import resolved_configuration
+
+    mode = 'waveform_ribbon'
+    items = rs.material(mode)
+    assert rs.material_problems(mode) == []
+    assert rs.uncovered_variants(mode) == []
+    windows = {item['window']: item for item in items if item['window'] is not None}
+    assert set(windows) == {'waveform_pulse_excursion', 'waveform_sustained_width',
+                            'waveform_emission_rise', 'waveform_stages'}
+    assert all(windows[name]['layers'] == ['L'] for name in windows if name != 'waveform_stages')
+    assert windows['waveform_stages']['layers'] == ['L', 'P']
+    assert len({rs.material_key(item) for item in items}) == len(items)
+    assert rs.fixture(mode).is_file()
+    assert resolved_configuration(mode).presentation.scene3d_detail == rs.CANONICAL_DETAIL
+    assert rs.P_PRESENTATIONS[mode]['display_pixels'] == [3840, 2160]
+    assert rs.P_PRESENTATIONS[mode]['dpr'] == 1.5

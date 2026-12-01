@@ -92,6 +92,8 @@ from tools.visualizer_replay.virtual_display import normalize as _expanded_prese
 P_PRESENTATIONS = {"oscilloscope": _expanded_presentation(
     {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"}),
     "extruded_spectrum": _expanded_presentation(
+        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
+    "waveform_ribbon": _expanded_presentation(
         {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"})}
 
 FIXTURE_FOLDER = STORE / "settings"
@@ -103,6 +105,7 @@ FIXTURES: dict[str, str] = {
     "oscilloscope": "oscilloscope_tier2_fixture.json",
     "extruded_spectrum": "extruded_spectrum_tier2_fixture.json",
     "shockwave_grid": "shockwave_grid_tier2_fixture.json",
+    "waveform_ribbon": "waveform_tier2_fixture.json",
 }
 CODE_VARIANT = "a"
 
@@ -128,6 +131,9 @@ _EB_SENTINEL_WINDOW = ("human_heavy1", "branch_sentinel")
 #: packed values as well as pixels). Acceptance quality is High only (operator, 1 Dec); lower-quality captures
 #: are outside this scope. Oscilloscope's Glow off changes both delivered fields and its native program.
 SENTINELS: dict[str, tuple[Sentinel, ...]] = {
+    "waveform_ribbon": (
+        Sentinel("waveform_stages", "", ("anything_mixed2", "waveform_stages"), ("L", "P")),
+    ),
     "extruded_spectrum": (
         Sentinel('es_smooth0_none_reflection0_ghost1', ':es_smooth0_none_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
         Sentinel('es_smooth0_none_reflection1_ghost0', ':es_smooth0_none_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),

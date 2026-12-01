@@ -62,9 +62,6 @@
             ],
             "sphere": [
               "L"
-            ],
-            "waveform_ribbon": [
-              "L"
             ]
           },
           "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
@@ -92,6 +89,31 @@
             ]
           },
           "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.6: max sum within-bucket range of per-input uploaded mean bar level; coarse excursion not onset count; six complete 90-input buckets, all540drawn with29bar_instances, earliest ties, input zero eligible. Fixed from actual consumed uploaded bar lanes; no onset/audio-loudness inference. Receipt 20261201_es_regime_selection/selected_mode_enabled/selection_proposal.json; never reselect at compare time."
+        },
+        "waveform_pulse_excursion": {
+          "start_input": 360,
+          "length": 540,
+          "start_s": 3.959701,
+          "end_s": 9.888698,
+          "modes": {
+            "waveform_ribbon": [
+              "L"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.7: Maximum sum within-bucket pooled pulse mean ranges, coarse appearance excursion, not onset count. Six contiguous fully drawn 90-input buckets with positive pooled counts, earliest ties; input zero eligible. Receipt 20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json; never reselect."
+        },
+        "waveform_stages": {
+          "start_input": 360,
+          "length": 12,
+          "start_s": 3.959701,
+          "end_s": 4.080636,
+          "modes": {
+            "waveform_ribbon": [
+              "L",
+              "P"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.7: original prefix [0,372), selected [360,372); actual expanded 4K/DPR1.5 owner has positive fog, floor give, live strand cohorts and burst births, and Vulkan control has 309 draws and 12 readbacks. Receipt 20261201_waveform_stage_eligibility/eligibility_receipt.json and 20261201_waveform_stage_native/child.json; not isolated pass visibility. Never reselect."
         }
       }
     },
@@ -216,9 +238,6 @@
             ],
             "sphere": [
               "L"
-            ],
-            "waveform_ribbon": [
-              "L"
             ]
           },
           "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
@@ -272,6 +291,18 @@
             ]
           },
           "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md18.6: missing High program tuple sentinels. Original prefix[0,32), selected[20,32), actual independently expanded4K/DPR1.5/default owner. All21 missing tuples drew32prefix inputs and hashed12selected with teardown; selected base eligibility29/ghost eligibility>=25 as relevant. Receipt20261201_es_branch_controls/coverage_receipt.json. Shader-entry eligibility and native readback, not isolated visible pass contribution or wallpaper crossfade. Never reselect at compare time."
+        },
+        "waveform_sustained_width": {
+          "start_input": 4500,
+          "length": 540,
+          "start_s": 49.500562,
+          "end_s": 55.429194,
+          "modes": {
+            "waveform_ribbon": [
+              "L"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.7: Maximum six-bucket mean pooled retained knot width. Six contiguous fully drawn 90-input buckets with positive pooled counts, earliest ties; input zero eligible. Receipt 20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json; never reselect."
         }
       }
     },
@@ -348,9 +379,6 @@
             ],
             "sphere": [
               "L"
-            ],
-            "waveform_ribbon": [
-              "L"
             ]
           },
           "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
@@ -378,6 +406,18 @@
             ]
           },
           "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.6: max mean last three minus first three buckets; relative native bar level, not an audio loudness claim; six complete 90-input buckets, all540drawn with29bar_instances, earliest ties, input zero eligible. Fixed from actual consumed uploaded bar lanes; no onset/audio-loudness inference. Receipt 20261201_es_regime_selection/selected_mode_enabled/selection_proposal.json; never reselect at compare time."
+        },
+        "waveform_emission_rise": {
+          "start_input": 90,
+          "length": 540,
+          "start_s": 0.989585,
+          "end_s": 6.918287,
+          "modes": {
+            "waveform_ribbon": [
+              "L"
+            ]
+          },
+          "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.7: Maximum last-three minus first-three bucket mean pooled emission, not audio loudness. Six contiguous fully drawn 90-input buckets with positive pooled counts, earliest ties; input zero eligible. Receipt 20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json; never reselect."
         }
       }
     },

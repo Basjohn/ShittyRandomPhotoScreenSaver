@@ -209,10 +209,9 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     not transfer. Observe the new fixture through the actual owner before admitting its windows/P policy.
     Keep the shared material/Sentinel schema stable.
     Keep admission fail-closed; all acceptance quality is High (operator, 1 Dec), with no Balanced/Performance work.
-    Review Waveform's fixed-window proposals against native draw/resource gates, using the bounded consumed
-    knot-width/emission and gated Pulse Rim aggregates (Fast guide §13). Proposal receipt:
-    `.artifacts/evidence/native_core/fast_proof/20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json`.
-    Its earlier counts-only view was insufficient; retain the aborted initial take.
+    Capture and compare Waveform's admitted five-case material (Fast guide §18.7), including its short positive
+    stage sentinel. The bounded owner and native controls establish stage eligibility; permanent reference
+    comparisons and physical cadence remain separate. Retain the aborted earlier counts-only selection take.
     Never relabel vertex counts or burst capacity as musical activity.
     Oscilloscope and ES have complete High/Vulkan reference sets, deterministic P repeats and passing
     comparisons; reuse Fast guide §18.5–18.6, never recapture to reorient. The short
