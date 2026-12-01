@@ -213,6 +213,7 @@ try:
         QHeaderView,
         QLabel,
         QLineEdit,
+        QLayout,
         QMainWindow,
         QPlainTextEdit,
         QProgressBar,
@@ -5104,16 +5105,17 @@ class GodzipFoundryWindow(QMainWindow):
             except AttributeError:
                 self.tabs.tabBar().setTabEnabled(hidden_index, False)
 
-        # Keep all navigation in one explicitly managed row. QTabWidget's
-        # TopRightCorner corner-widget allocation compressed the right buttons
-        # despite abundant room, and silently cropped FOUNDRIES at high DPI.
-        # An independent QTabBar allows the left tabs to scroll while the
-        # right-hand controls have guaranteed, non-compressible width.
+        # Keep all navigation in one explicitly managed row. The independent
+        # QTabBar scrolls on the left, while the right layout reserves the
+        # buttons' *styled* size hints. Never freeze their pre-polish geometry:
+        # the theme font, weight and padding are applied after _build_ui, and
+        # can change again when the Foundry theme changes.
         navigation_row = QHBoxLayout()
         navigation_row.setContentsMargins(0, 0, 0, 0)
         navigation_row.setSpacing(8)
         self.primary_tab_bar = QTabBar(body)
         self.primary_tab_bar.setObjectName("foundryPrimaryNavigation")
+        self.primary_tab_bar.setDrawBase(False)
         self.primary_tab_bar.setExpanding(False)
         self.primary_tab_bar.setUsesScrollButtons(True)
         self.primary_tab_bar.setElideMode(Qt.TextElideMode.ElideRight)
@@ -5135,23 +5137,24 @@ class GodzipFoundryWindow(QMainWindow):
         right_nav_layout = QHBoxLayout(right_nav)
         right_nav_layout.setContentsMargins(0, 0, 0, 0)
         right_nav_layout.setSpacing(5)
+        # Let layout activation recalculate the fixed footprint when the
+        # styled size hints change (font, theme, DPI). The left bar alone yields
+        # space; the three right-hand actions never elide or overlap.
+        right_nav_layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         right_nav.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.run_tab_button = QPushButton("RUN")
         self.run_tab_button.setObjectName("cmdTabButton")
         self.run_tab_button.setCheckable(True)
-        self.run_tab_button.setFixedHeight(38)
         self.run_tab_button.clicked.connect(lambda: self.tabs.setCurrentWidget(self.run_tab))
         right_nav_layout.addWidget(self.run_tab_button)
         self.cmd_tab_button = QPushButton("CMD")
         self.cmd_tab_button.setObjectName("cmdTabButton")
         self.cmd_tab_button.setCheckable(True)
-        self.cmd_tab_button.setFixedHeight(38)
         self.cmd_tab_button.clicked.connect(lambda: self.tabs.setCurrentWidget(self.command_tab))
         right_nav_layout.addWidget(self.cmd_tab_button)
         self.foundries_tab_button = QPushButton("FOUNDRIES")
         self.foundries_tab_button.setObjectName("cmdTabButton")
         self.foundries_tab_button.setCheckable(True)
-        self.foundries_tab_button.setFixedHeight(38)
         self.foundries_tab_button.clicked.connect(
             lambda: self.tabs.setCurrentWidget(self.foundries_tab)
         )
@@ -5160,11 +5163,6 @@ class GodzipFoundryWindow(QMainWindow):
             self.run_tab_button, self.cmd_tab_button, self.foundries_tab_button,
         ):
             button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-            button.setFixedWidth(max(
-                button.sizeHint().width(),
-                button.fontMetrics().horizontalAdvance(button.text()) + 38,
-            ))
-        right_nav.setFixedWidth(right_nav_layout.sizeHint().width())
         navigation_row.addWidget(right_nav, 0, Qt.AlignmentFlag.AlignRight)
         body_l.addLayout(navigation_row)
         # The underlying QTabWidget remains the sole page-state authority;

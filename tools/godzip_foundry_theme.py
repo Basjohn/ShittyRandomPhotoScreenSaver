@@ -119,6 +119,71 @@ def _color(theme: SettingsThemeSpec, token: str) -> str:
     return render_qss_color(theme.color(token))
 
 
+def _opaque(value: Rgba) -> Rgba:
+    """Small interactive marks must not inherit the glass backdrop's alpha."""
+    return replace(value, a=255)
+
+
+def _mix_color(start: Rgba, end: Rgba, amount: float) -> Rgba:
+    return Rgba(
+        round(start.r + (end.r - start.r) * amount),
+        round(start.g + (end.g - start.g) * amount),
+        round(start.b + (end.b - start.b) * amount),
+    )
+
+
+def _contrast_ratio(first: Rgba, second: Rgba) -> float:
+    def luminance(value: Rgba) -> float:
+        def linear(channel: int) -> float:
+            fraction = channel / 255.0
+            return fraction / 12.92 if fraction <= 0.04045 else ((fraction + 0.055) / 1.055) ** 2.4
+
+        return 0.2126 * linear(value.r) + 0.7152 * linear(value.g) + 0.0722 * linear(value.b)
+
+    a, b = sorted((luminance(first), luminance(second)))
+    return (b + 0.05) / (a + 0.05)
+
+
+def _visible_indicator_color(preferred: Rgba, surface: Rgba, theme_ink: Rgba) -> Rgba:
+    """Preserve authored hue where possible; give small marks 3:1 local contrast."""
+    preferred = _opaque(preferred)
+    surface = _opaque(surface)
+    if _contrast_ratio(preferred, surface) >= 3.0:
+        return preferred
+    theme_ink = _opaque(theme_ink)
+    target = theme_ink
+    if _contrast_ratio(target, surface) < 3.0:
+        target = max((Rgba(0, 0, 0), Rgba(255, 255, 255)), key=lambda c: _contrast_ratio(c, surface))
+    # Walk toward a readable theme colour only as far as necessary.
+    for step in range(1, 17):
+        candidate = _mix_color(preferred, target, step / 16)
+        if _contrast_ratio(candidate, surface) >= 3.0:
+            return candidate
+    return target
+
+
+def _checkbox_palette(theme: SettingsThemeSpec) -> dict[str, Rgba]:
+    """Foundry-local projection of checkbox roles; never rewrite theme files."""
+    ink = _opaque(theme.color("control.checkbox.text"))
+    empty = _opaque(theme.color("control.checkbox.indicator.surface"))
+    filled = _visible_indicator_color(theme.color("control.checkbox.checked.surface"), empty, ink)
+    ring = _visible_indicator_color(theme.color("control.checkbox.indicator.highlight_border"), empty, ink)
+    filled_ring = _visible_indicator_color(theme.color("control.checkbox.checked.highlight_border"), filled, ink)
+    panel = _opaque(theme.color("panel.subsection.surface"))
+    return {
+        "empty": empty,
+        "filled": filled,
+        "ring": ring,
+        "filled_ring": filled_ring,
+        "focus_ring": _visible_indicator_color(ink, empty, ring),
+        "filled_focus_ring": _visible_indicator_color(ink, filled, filled_ring),
+        "disabled_empty": _mix_color(empty, panel, 0.45),
+        "disabled_filled": _mix_color(filled, panel, 0.45),
+        "disabled_ring": _mix_color(ring, panel, 0.45),
+        "disabled_filled_ring": _mix_color(filled_ring, panel, 0.45),
+    }
+
+
 def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls: bool = False) -> str:
     """Render Foundry chrome entirely from Settings ``ThemeSpec`` semantics.
 
@@ -165,10 +230,7 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
     list_hover = _rgba(theme, "control.list.hover_surface")
     list_text = _color(theme, "control.list.text")
     checkbox_text = _color(theme, "control.checkbox.text")
-    checkbox_surface = _rgba(theme, "control.checkbox.indicator.surface")
-    checkbox_border = _rgba(theme, "control.checkbox.indicator.highlight_border")
-    checkbox_checked = _rgba(theme, "control.checkbox.checked.surface")
-    checkbox_checked_border = _rgba(theme, "control.checkbox.checked.highlight_border")
+    checkbox = {name: render_qss_color(value) for name, value in _checkbox_palette(theme).items()}
     tooltip_surface = _rgba(theme, "tooltip.surface")
     tooltip_text = _color(theme, "tooltip.text")
     tooltip_border = _rgba(theme, "tooltip.border")
@@ -188,12 +250,17 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QSlider::handle:horizontal {{ width: 14px; margin: -5px 0; border-radius: 7px; background: {action_surface}; }}
     """
     generic_controls = "" if use_settings_controls else f"""
-        QCheckBox {{ color: {checkbox_text}; spacing: 8px; min-height: 20px; }}
-        /* Even indicator dimensions + vertical breathing room prevent Qt/Windows
-           fractional-DPI clipping that made empty circles render like “( )”. */
-        QCheckBox::indicator {{ width: 14px; height: 14px; border-radius: 7px; margin: 2px 1px; background-color: {checkbox_surface}; border: 1.5px solid {checkbox_border}; }}
-        QCheckBox::indicator:checked {{ background-color: {checkbox_checked}; border: 1.5px solid {checkbox_checked_border}; }}
-        QCheckBox::indicator:disabled {{ background-color: {subsection}; border-color: {helper}; }}
+        QCheckBox {{ color: {checkbox_text}; spacing: 8px; min-height: 22px; }}
+        /* Solid local paint on Glass/Acrylic: no mottled backdrop in either
+           state. The 14px content plus two 2px edges is an 18px circle;
+           a 9px radius and whole logical-pixel stroke keep its ring intact. */
+        QCheckBox::indicator {{ width: 14px; height: 14px; border-radius: 9px; margin: 2px 1px; background-color: {checkbox["empty"]}; border: 2px solid {checkbox["ring"]}; }}
+        QCheckBox::indicator:checked {{ background-color: {checkbox["filled"]}; border-color: {checkbox["filled_ring"]}; }}
+        QCheckBox::indicator:hover, QCheckBox::indicator:focus {{ border-color: {checkbox["focus_ring"]}; }}
+        QCheckBox::indicator:checked:hover, QCheckBox::indicator:checked:focus {{ border-color: {checkbox["filled_focus_ring"]}; }}
+        QCheckBox:disabled {{ color: {helper}; }}
+        QCheckBox::indicator:disabled {{ background-color: {checkbox["disabled_empty"]}; border-color: {checkbox["disabled_ring"]}; }}
+        QCheckBox::indicator:disabled:checked {{ background-color: {checkbox["disabled_filled"]}; border-color: {checkbox["disabled_filled_ring"]}; }}
 
         QLineEdit, QComboBox, QPlainTextEdit, QSpinBox, QDoubleSpinBox {{ background: {input_surface}; color: {input_text}; border: 1.75px solid {input_border}; border-radius: 7px; padding: 7px 9px; min-height: 20px; selection-background-color: {list_selected}; selection-color: {list_text}; }}
         QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {{ background: {input_focus}; border-color: {input_border}; }}
@@ -238,6 +305,14 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QTabBar::tab {{ background: {tab_surface}; color: {secondary}; border: 1.5px solid {border}; padding: 9px 15px; margin-right: 3px; border-radius: 8px; font-weight: 650; }}
         QTabBar::tab:selected {{ background: {tab_selected}; color: {tab_text}; }}
         QTabBar::tab:hover {{ background: {tab_hover}; color: {tab_text}; }}
+        /* The standalone Godzip navigation is not a QTabWidget pane. Its
+           unused stretch must reveal the Foundry shell, never the native base. */
+        QTabBar#foundryPrimaryNavigation, QWidget#foundryRightNavigation {{ background: transparent; border: none; }}
+        QTabBar#foundryPrimaryNavigation::tab {{ border: 2px solid {border}; padding: 9px 15px; min-height: 20px; }}
+        QTabBar#foundryPrimaryNavigation QToolButton {{ background: {tab_surface}; color: {tab_text}; border: 2px solid {border}; border-radius: 5px; padding: 0px; }}
+        QTabBar#foundryPrimaryNavigation QToolButton:hover {{ background: {tab_hover}; }}
+        QTabBar#foundryPrimaryNavigation QToolButton:pressed {{ background: {tab_selected}; }}
+        QTabBar#foundryPrimaryNavigation QToolButton:disabled {{ color: {helper}; border-color: {helper}; background: {subsection}; }}
 
 
         QFrame#toolTitleBar {{ background: {titlebar}; border: 2px solid {border}; border-radius: 9px; }}
@@ -247,7 +322,7 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QPushButton#toolTitleCloseButton:hover {{ background: {error}; }}
         QPushButton#toolTitlePlanButton {{ background: {tab_surface}; color: {tab_text}; border: 1.5px solid {border}; border-radius: 7px; padding: 0px 11px; font-size: 11px; font-weight: 800; }}
         QPushButton#toolTitlePlanButton:hover {{ background: {tab_hover}; border-color: {action_border}; }}
-        QPushButton#cmdTabButton {{ background: {tab_surface}; color: {secondary}; border: 1.5px solid {border}; border-radius: 8px; padding: 5px 13px; font-weight: 700; }}
+        QPushButton#cmdTabButton {{ background: {tab_surface}; color: {secondary}; border: 2px solid {border}; border-radius: 8px; padding: 9px 15px; min-height: 20px; font-weight: 650; }}
         QPushButton#cmdTabButton:hover {{ background: {tab_hover}; color: {tab_text}; }}
         QPushButton#cmdTabButton:checked {{ background: {tab_selected}; color: {tab_text}; }}
         QPushButton#cleanModeButton {{ background: {tab_surface}; color: {popup_title}; border: 1.5px solid {action_border}; border-radius: 8px; padding: 7px 13px; min-height: 20px; font-weight: 800; }}
