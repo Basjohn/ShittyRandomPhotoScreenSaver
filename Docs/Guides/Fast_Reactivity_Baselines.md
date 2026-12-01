@@ -1035,6 +1035,9 @@ Failure evidence remains in `20261201_es_regime_selection/anything_mixed2/wrappe
 
 ### 18.1 Select the work explicitly
 
+Selected-case output contains the selected material, cost and blocker counts; it does not repeat unrelated
+branches. The mode-only command retains the full inventory and blocker details.
+
 The routine entrypoint is the existing planner with one named case. It resolves the recording, fixed bounds,
 frozen settings and declared run; quality is High. Planning never starts Qt, reads audio or loads the native core.
 

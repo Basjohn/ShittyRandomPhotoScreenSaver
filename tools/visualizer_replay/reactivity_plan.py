@@ -106,7 +106,16 @@ def main(argv=None):
     except (ValueError, OSError) as error:
         print(json.dumps({'error': str(error)}), file=sys.stderr)
         return 2
-    print(json.dumps(report, indent=2), flush=True)
+    console = report
+    if report['selected'] is not None:
+        # A scoped command should explain that selection, without dumping every
+        # unrelated branch again. The mode-only command retains the full inventory.
+        console = {key: value for key, value in report.items()
+                   if key not in ('inventory', 'coverage_blockers')}
+        console['inventory_count'] = len(report['inventory'])
+        console['coverage_blocker_counts'] = {key: len(value) for key, value in report['coverage_blockers'].items()}
+        console['inventory_argv'] = ['--mode', args.mode]
+    print(json.dumps(console, indent=2), flush=True)
     if args.execute:
         from tools.visualizer_replay import native_record_identity
         return native_record_identity.main(report['compare_argv'])
