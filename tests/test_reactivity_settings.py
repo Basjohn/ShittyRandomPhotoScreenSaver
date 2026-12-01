@@ -57,19 +57,29 @@ def test_recorder_reexports_single_settings_owner():
 
 
 @pytest.mark.usefixtures('qt_app')
-def test_selected_disabled_mode_reaches_actual_initial_and_target_binding_without_mutating_fixture():
+@pytest.mark.parametrize('has_activation', [False, True])
+def test_selected_disabled_mode_reaches_actual_initial_and_target_binding_without_mutating_fixture(has_activation):
     from tools.visualizer_replay import owner_worker_gate as gate
     from tests._visualizer_frozen_settings import frozen_visualizer_settings
 
     mode = 'extruded_spectrum'
     fixture = frozen_visualizer_settings(mode)
-    fixture['mode'] = 'extruded_bubble'
-    fixture['mode_activation'] = {mode: False, 'extruded_bubble': True}
+    fixture['mode'] = 'extruded_bubble' if has_activation else mode
+    fixture.pop('mode_activation', None)
+    if has_activation:
+        fixture['mode_activation'] = {mode: False, 'extruded_bubble': True}
     selected = settings.acceptance_configuration(mode, '', fixture)
     assert selected.visualizer['mode'] == mode
-    assert selected.visualizer['mode_activation'] == {mode: True, 'extruded_bubble': True}
-    assert fixture['mode'] == 'extruded_bubble'
-    assert fixture['mode_activation'] == {mode: False, 'extruded_bubble': True}
+    if has_activation:
+        assert selected.visualizer['mode_activation'] == {mode: True, 'extruded_bubble': True}
+        assert fixture['mode'] == 'extruded_bubble'
+        assert fixture['mode_activation'] == {mode: False, 'extruded_bubble': True}
+    else:
+        assert 'mode_activation' not in selected.visualizer and 'mode_activation' not in fixture
+        # Apart from the documented Custom preset/retired quality key overlay, preserve exact prior inputs.
+        prior = {**fixture, f'preset_{mode}': selected.visualizer[f'preset_{mode}']}
+        prior.pop('scene3d_detail', None)
+        assert selected.visualizer == prior
     rig = gate.OwnerRig(mode, worker=False, playing=False, clock=[1.], settings=selected.visualizer,
                         acceptance_presentation=selected.presentation)
     try:

@@ -153,11 +153,12 @@ def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict |
     settings.pop('scene3d_detail', None)  # retired Visualizer key is never a logical acceptance input
     # A proof selects its mode explicitly. Frozen authoring state may disable it;
     # leaving that map intact lets the real binding substitute another mode.
-    activation = settings.get('mode_activation', {})
-    if not isinstance(activation, dict):
-        raise ValueError(f'{mode}: acceptance mode_activation must be a mapping')
     settings['mode'] = mode
-    settings['mode_activation'] = {**activation, mode: True}
+    if 'mode_activation' in settings:
+        activation = settings['mode_activation']
+        if not isinstance(activation, dict):
+            raise ValueError(f'{mode}: acceptance mode_activation must be a mapping')
+        settings['mode_activation'] = {**activation, mode: True}
     settings[f'preset_{mode}'] = get_custom_preset_index(mode)
     return settings
 

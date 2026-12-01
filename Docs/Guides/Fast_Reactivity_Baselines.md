@@ -1001,7 +1001,9 @@ replacement references have not yet been captured.
    change is intentionally accepted and the reason is recorded.
 
 Acceptance selects and enables its requested mode explicitly before the production host binding resolves mode
-substitution. The frozen fixture and its activation map are copied; unrelated activation entries remain intact.
+substitution. An existing activation map is copied and the selected mode enabled; unrelated entries remain intact.
+An absent map stays absent: the actual owner rig already supplies its selected-mode activation. This preserves
+unchanged raw provenance instead of adding a redundant field; both paths have actual initial/target binding controls.
 A 1 Dec ES response diagnostic exposed the defect: its code-variant fixture disabled ES, so the real binding selected
 EB and the mode-bound presentation correctly refused before input zero. The acceptance overlay now selects/enables
 ES at that boundary; the actual-owner control verifies initial and target activation and fixture immutability.
