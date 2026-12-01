@@ -32,8 +32,31 @@ def _es_edges() -> dict[str, dict]:
     return edges
 
 
+def _neon_edges() -> dict[str, dict]:
+    """Finite nonterrain representatives; the selected authored terrain is never replaced or grown."""
+    from itertools import product
+    from rendering.gl_programs.neon_lake_basin_options import BASIN_SURFACE_STYLES
+
+    styles = {marks: next(name for name, bits in BASIN_SURFACE_STYLES.items() if bool(bits & 2) == marks)
+              for marks in (False, True)}
+    edges = {}
+    for glow, sky, celestial, marks, lines, reflection in product((False, True), (False, True),
+            ('off', 'body', 'rays'), (False, True), (False, True), (False, True)):
+        name = (f':neon_glow{int(glow)}_sky{int(sky)}_{celestial}_marks{int(marks)}'
+                f'_lines{int(lines)}_reflection{int(reflection)}')
+        edges[name] = {'shockwave_grid_glow': 1.0 if glow else 0.0,
+                       'shockwave_grid_sky_enabled': sky, 'shockwave_grid_sun_enabled': celestial != 'off',
+                       'shockwave_grid_sun_rays_enabled': celestial == 'rays',
+                       'shockwave_grid_sun_rays_strength': 1.0 if celestial == 'rays' else 0.0,
+                       'shockwave_grid_wire_display': styles[marks],
+                       'shockwave_grid_water_lines': 1.0 if lines else 0.0,
+                       'shockwave_grid_water_reflection': 1.0 if reflection else 0.0}
+    return edges
+
+
 # A fixed branch declaration, not a general-purpose setting override interface.
-SETTING_EDGES = {'oscilloscope': {':osc_glow=0': {'osc_glow': 0.0}}, 'extruded_spectrum': _es_edges()}
+SETTING_EDGES = {'oscilloscope': {':osc_glow=0': {'osc_glow': 0.0}}, 'extruded_spectrum': _es_edges(),
+                 'shockwave_grid': _neon_edges()}
 
 
 def load_settings_fixture(path: Path, mode: str) -> dict:

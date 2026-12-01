@@ -980,6 +980,18 @@ replacement references have not yet been captured.
     Selecting the outtake program alone does not prove a departing cohort actually drew.
   - Neon Lake: detail-dependent post effects, style-dependent marks, sun-dependent rays, water lines/reflection,
     reflected-stage dependencies and terrain delta presence. A present all-zero terrain delta is distinct from None.
+    At explicit High the sample request is fixed at 4. The finite tuple has Glow off/on, Sky off/on, three reachable
+    celestial states (body off, body on without rays, body on with rays), marks off/on, Water Lines off/on, water
+    reflection off/on and terrain delta absent/present: 192 material-capable tuples. Rays without a body are
+    unreachable. Ninety-six named nonterrain setting edges preserve the selected terrain; the audio/input-only
+    replay cannot turn an unextended authored terrain into a grown one. Grown input is a separate static authored
+    heightfield (persisted origin/basin) carried by the existing frozen settings-sidecar path, never a fabricated
+    texture, injected delta, new setting or new authoring lifecycle. Its all-zero present delta still selects grown.
+    Settings reachability and CPU builder checks admit no native material. Actual records must establish positive
+    `drawn`; mirrored stages additionally need reflection on, a reflected lines/marks stage and eye height above
+    0.001; rays additionally need `shaft_on`, body depth at least 0.05 and nonzero shaft energy. Alpha/strength,
+    surface/mark visibility, real terrain resources and relevant consumed events remain distinct draw obligations.
+    No sentinel, window or expanded-P admission is added by this enumeration slice; choose native controls sparsely.
   - Waveform: the program tuple carries backdrop identity; dynamic fog/stray/burst/floor-give pass gates are separate
     draw coverage. Do not invent quality variants or enumerate arbitrary continuous backdrop colours.
   Synthetic one-predicate CPU controls prove builder dependencies; short fixed native sentinels cover only branches

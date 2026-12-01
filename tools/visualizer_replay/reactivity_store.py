@@ -351,6 +351,53 @@ def _es_material_variants() -> dict[tuple, str]:
     return {variant: meaning for variant, meaning in _es_variants().items() if variant not in skipped}
 
 
+def _neon_variants() -> dict[tuple, str]:
+    """High Neon tuples with the production sun/rays dependency; terrain presence is a static authored fact."""
+    from itertools import product
+    from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
+
+    samples = int(scene_samples(scene3d_detail(CANONICAL_DETAIL)))
+    return {(samples, glow, sky, sun, rays, marks, lines, reflection, grown):
+            f'glow {glow}; sky {sky}; body {sun}; rays {rays}; marks {marks}; lines {lines}; '
+            f'reflection {reflection}; terrain delta {grown}'
+            for glow, sky, (sun, rays), marks, lines, reflection, grown in product(
+                (False, True), (False, True), ((False, False), (True, False), (True, True)),
+                (False, True), (False, True), (False, True), (False, True))}
+
+
+def _neon_variant_of_configuration(configuration) -> tuple:
+    """Capture the actual applied terrain/renderer parameters before the registered Neon snapshot predicate."""
+    from types import SimpleNamespace
+    from rendering.gl_programs.heightfield import heightfield_origin, normalize_heightfield
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+    from tools.visualizer_replay.reactivity_settings import projected_presentation
+    from widgets.spotify_visualizer.config_applier import shockwave_grid_parameters
+
+    mode = 'shockwave_grid'
+    if configuration.presentation.mode != mode or configuration.presentation.scene3d_detail != CANONICAL_DETAIL:
+        raise Refused('shockwave_grid: coverage requires its explicit High presentation')
+    try:
+        parameters = shockwave_grid_parameters(projected_presentation(configuration))
+        source = configuration.visualizer
+        if parameters['scene3d_detail'] != configuration.presentation.scene3d_detail:
+            raise ValueError('quality changed')
+        for key in ('shockwave_grid_glow', 'shockwave_grid_sky_enabled', 'shockwave_grid_sun_enabled',
+                    'shockwave_grid_sun_rays_enabled', 'shockwave_grid_sun_rays_strength',
+                    'shockwave_grid_wire_display', 'shockwave_grid_water_lines', 'shockwave_grid_water_reflection'):
+            if parameters[key] != source[key]:
+                raise ValueError(f'{key} changed')
+        # A static persisted origin selects the real overlay owner; never synthesize a delta or grow at replay.
+        terrain = normalize_heightfield(source['shockwave_grid_terrain'])
+        grown = heightfield_origin(terrain) != (0, 0, terrain['size'] - 1)
+        if (parameters['shockwave_grid_terrain'].get('delta') is not None) != grown:
+            raise ValueError('authored terrain origin/delta presence changed')
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise Refused(f'shockwave_grid: incomplete or changed frame parameter projection: {error}') from error
+    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
+    variant_of, _build = GENERIC_MODE_PROGRAM_VARIANTS[mode]
+    return variant_of(snapshot)
+
+
 #: Per mode with several native programs (``native_route.GENERIC_MODE_PROGRAM_VARIANTS``): material-required High variants
 #: build -> its meaning, and the variant resolved acceptance settings select. This is settings reachability, not
 #: proof that a native pass drew; material admission still requires observed draw controls. A mode without an entry
@@ -359,6 +406,7 @@ VARIANT_ENUMERATORS = {
     "extruded_bubble": (_eb_variants, _eb_variant_of_configuration),
     "oscilloscope": (_osc_variants, _osc_variant_of_configuration),
     "extruded_spectrum": (_es_material_variants, _es_variant_of_configuration),
+    "shockwave_grid": (_neon_variants, _neon_variant_of_configuration),
 }
 
 
