@@ -153,6 +153,11 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   - [ ] Native core / Vulkan audit: follow its latest operator-session I5 and displays-on H findings; use nvidia-smi
     for cross-API comparisons. The earlier PDH-derived Vulkan/OpenGL overhead is disproved. Remaining GPU and
     first-frame work is routed in Resume here and 8.4; no repeat of the rejected resolve-change experiment.
+- [ ] **Bubble border thickness in fullscreen — VERY SOON** (operator, 1 Dec): Bubble's borders do not properly
+  scale in thickness when fullscreen, while adjusted viewports scale them correctly. Reproduce both paths with
+  the same authored settings and trace their thickness/geometry scaling owners. Fix the fullscreen discrepancy
+  and verify ordinary, adjusted-viewport and fullscreen thickness with bounded hidden captures; preserve the
+  working adjusted-viewport behaviour and authored border settings.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined EB
   reactivity"). **Later work: after the Transactional Live Settings work (section 1's Order step 10), before Melt
