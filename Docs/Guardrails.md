@@ -20,11 +20,10 @@ This is the **short preflight**, not a second documentation authority. Use the f
   decision's addendum and `Future_Work/Native_Core_P3_Decisions.md`):** Vulkan (or any non-GL API) is a **native (compiled) render core that renders into targets it owns and reaches the window through a scene-graph texture
   node with a material of its own (not a `QSGRenderNode`), hosted by Qt Quick on its RHI backend**: that is better than today (no GIL on the render thread; DLSS/FSR via the RHI native handles). A
   Python-driven Vulkan/D3D port is forbidden: far more API calls per frame, each fighting for the GIL, so it is worse
-  than today's GL. Whole-frame upscalers are rejected for our content (FSR 1/spatial: soft lines, ringing on dot grids
-  and 1-px cores; FSR 2-3/DLSS temporal: smear emissive lines, particles, OIT and fog unless each mode supplies masks):
-  reduce cost with mixed resolution (only soft layers such as mist, bloom, reflection/glass blur at reduced resolution
-  with depth-aware upsampling; lines, dots, particles and rims always native). New GPU code follows the port-readiness
-  rules in that decision.
+  than today's GL. The operator withdrew the DLSS/FSR ban on 1 Dec now that Vulkan is in use; the current
+  [performance contract](Guardrails/Performance_Optimization_Contract.md) owns eligibility and proof. Investigate
+  waste, churn and Vulkan-specific costs before upscaling. New GPU code follows the port-readiness rules in the
+  backend decision.
 - Settings remembers only the active tab/pill editing path and necessary ancestors. Inactive buckets close; Settings values and presets remain freely editable.
 - Use the present virtual environment and bounded focused tests. **No environment-variable flags or toggles (feature switches, A/B, exports into the operator's shell); setting a spawned child process's own environment for isolation or rendering (offscreen QPA, QT_QPA_FONTDIR, PYTHONDONTWRITEBYTECODE) is allowed. No local frozen builds.** Prefer agent-executable verification: the lead verifies (frozen GitHub builds, real-product runs on Display 1, renders), and the operator gives only final sign-off.
 - Treat source-only validation as source evidence. Do not close an unverified functional or visual failure.

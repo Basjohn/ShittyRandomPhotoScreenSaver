@@ -10,6 +10,10 @@ renderer is not a production implementation yet. `Current_Plan.md` §8b controls
 The intended post-port default is Vulkan through QRhi, with the same core supporting an OpenGL fallback.
 The old phrase "No Vulkan backend now" below describes the 5 Nov decision, not an indefinite ban on modernization.
 
+**Current upscaling policy (operator, 1 Dec 2026):** the historical DLSS/FSR ban below is superseded for the
+native Vulkan core. `Docs/Guardrails/Performance_Optimization_Contract.md` owns current eligibility and proof;
+investigate waste, churn and Vulkan-specific costs first. The dated reasoning below remains historical evidence.
+
 ## Decision
 
 1. **Next large series: SMP & Full Display**, in the order its own plans set: Expanded Visualizer

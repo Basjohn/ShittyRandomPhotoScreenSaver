@@ -12,6 +12,8 @@ Operator music capture and replay format are documented in `Docs/Reference/Harne
 `Docs/Guides/Fast_Reactivity_Baselines.md` owns the Vulkan reactivity fingerprint method, local recording-corpus
 protection, warm-window proof budgets and native timing identity/coverage limits; `Current_Plan.md` 8.11 owns its
 remaining implementation and captures.
+Native performance admission and Vulkan upscaling eligibility are owned by
+`Docs/Guardrails/Performance_Optimization_Contract.md`; investigate waste and churn before upscaling.
 Spectrum's display-filter ownership, physical motion-span transport and retained family behavior are documented in
 `Docs/Reference/Visualizer_Reference.md` under Spectrum display filtering; measured evidence and acceptance limits
 live in `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`.

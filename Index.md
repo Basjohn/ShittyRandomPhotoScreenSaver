@@ -77,7 +77,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | ordered visualizer controls, synchronous admission and transferred wake-handle ownership | `core/process/control_messages.py`; `Docs/Contracts.md` → Process path; `Docs/Future_Work/Native_Core_P2_Phase_Boundary_Audit.md` → L1 |
 | engine worker wake pipe per platform (a handle on Windows, a name on POSIX), cadence liveness, worker-versus-in-process drawn parity | `core/visualizer_engine/wake_channel.py`; `core/visualizer_engine/engine_worker.py` → `watch_cadence_liveness`; `tools/visualizer_replay/owner_render_parity.py`; `Docs/Future_Work/Native_Core_P2_Phase_Boundary_Audit.md` → 11 Nov |
 | safety / guardrail router | `Docs/Guardrails.md` |
-| performance admission / reopen rules | `Docs/Guardrails/Performance_Optimization_Contract.md` |
+| performance admission / reopen rules; Vulkan upscaling eligibility | `Docs/Guardrails/Performance_Optimization_Contract.md` |
 | wallpaper cache, speculative source batches and image-worker ownership | `Docs/Contracts.md` → Wallpaper image cache and prefetch |
 | Just Make It Work pool selection, provider admission and legacy feed migration | `Docs/Reference/Wallpaper_Pool_Selection.md`; `sources/rss/pools.py` |
 | Sources' pool/feed rows and their stored validity marks | `Docs/Reference/Feeds.md` § Wallpaper feeds; `sources/rss/source_health.py`; `ui/tabs/online_source_rows.py` |

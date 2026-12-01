@@ -206,10 +206,13 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     Prove Neon native draw/resource eligibility with its frozen extended authored terrain and strict declared
     stored/whole-origin edges. Its one-time authored growth is complete; replay only the static record. Retained
     musical-window rankings are source-independent of that terrain, but their fixture provenance and pixels do
-    not transfer. Observe the new fixture through the actual owner before admitting its windows/P policy.
-    Keep the shared material/Sentinel schema stable.
+    not transfer. Two all-on origin controls have passed actual Vulkan draw/readback and teardown; finish the
+    explicitly selected190 remaining short High controls before admitting windows/P policy. Their32-input CPU
+    deliveries are running separately while Waveform owns the GPU; each native case hashes only[20,32).
+    This one-time finite coverage milestone reuses the two observed controls; no full-song branch repeats or
+    process-batch renderer is justified by the measured warm2.5s native control. Keep the shared material/Sentinel schema stable.
     Keep admission fail-closed; all acceptance quality is High (operator, 1 Dec), with no Balanced/Performance work.
-    Capture and compare Waveform's admitted five-case material (Fast guide §18.7), including its short positive
+    Finish Waveform's in-flight five-case capture, then compare its admitted material (Fast guide §18.7), including its short positive
     stage sentinel. The bounded owner and native controls establish stage eligibility; permanent reference
     comparisons and physical cadence remain separate. Retain the aborted earlier counts-only selection take.
     Never relabel vertex counts or burst capacity as musical activity.
@@ -262,6 +265,10 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
 - [ ] **8.5 Waveform — FIRST FIX/OPTIMISATION PASS AFTER FINISHED 8.11** (operator, 30 Nov: currently the slowest mode).
   Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
+  - [ ] Investigate and document measured findings, evidence paths/limits, ranked theories and the next bounded
+    experiment before implementation (operator, 1 Dec). Keep the investigation resumable before experimenting,
+    including rejected explanations and exact commands if usage ends. First examine avoidable work, churn and
+    Vulkan-specific costs. DLSS/FSR is now permitted by the performance contract, but is not the initial route.
   - [ ] Use the completed Waveform references and admitted fixtures/windows to establish a bounded current
     reproduction; separate CPU owner/route/resource waits from native GPU pass cost. Reuse the route/draw findings
     in Waveform follow-ups below; older per-pass timings are leads, not a new baseline.

@@ -16,11 +16,16 @@ Cross-links:
 
 ## Retired audit proposals (R-100 and legacy repaint failures)
 
-The September 2026 runtime audit explicitly rejected treating small theoretical CPU savings as permission to weaken the accepted logical freshness, Bubble fidelity, or Qt Quick scheduling authority. Do **not** re-propose, without new measured evidence, forced swap interval 1, arbitrary GIL switch/GC tuning, render-thread priority boosts, visualizer cadence/Update coalescing, speculative per-frame presentation caches, a Python display-refresh timer or `frameSwapped → requestUpdate()` rescue, legacy pending-paint/paint-ack throttles, or restoring the old QWidget/GL overlay repaint machinery. These ideas were tested or rejected for architecture/fidelity reasons, not merely forgotten. Also rejected (5 Nov 2026,
-`Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md`): whole-frame upscaling of visualizer content (FSR 1 / any
-spatial upscaler softens thin emissive lines and rings on dot grids and 1-px cores; FSR 2-3 / DLSS temporal upscaling and
-frame generation smear particles, OIT sheets, fog and fast music flashes without per-mode masks), and any Python-driven
-Vulkan/D3D port (more GIL-bound API calls per frame than GL). Use mixed resolution for soft layers instead. Keep diagnostic deep traces opt-in and outside normal frame work. An old repair's **30-second/no-paint** workaround is not current Qt Quick policy.
+The September 2026 runtime audit explicitly rejected treating small theoretical CPU savings as permission to weaken the accepted logical freshness, Bubble fidelity, or Qt Quick scheduling authority. Do **not** re-propose, without new measured evidence, forced swap interval 1, arbitrary GIL switch/GC tuning, render-thread priority boosts, visualizer cadence/Update coalescing, speculative per-frame presentation caches, a Python display-refresh timer or `frameSwapped → requestUpdate()` rescue, legacy pending-paint/paint-ack throttles, or restoring the old QWidget/GL overlay repaint machinery. These ideas were tested or rejected for architecture/fidelity reasons, not merely forgotten. The prohibition on a Python-driven
+Vulkan/D3D port remains: rendering belongs to the compiled native core. Keep diagnostic deep traces opt-in and outside normal frame work.
+
+**Vulkan upscaling policy (operator override, 1 Dec 2026):** the earlier DLSS/FSR prohibition is withdrawn now that
+the native Vulkan core is in use. These techniques are eligible for a later measured optimisation; they are not
+the initial route. First investigate avoidable work, allocation/resource churn and Vulkan-specific opportunities
+at their existing owners. Keep the earlier thin-line, particle, transparency and temporal-response concerns as
+risks to measure on the affected content, rather than treating them as a categorical ban. Admission still requires
+this contract's fidelity, reactivity, cadence and lifecycle proof; permission to investigate upscaling does not
+itself accept a visual change or alter Qt Quick's scheduling authority. An old repair's **30-second/no-paint** workaround is not current Qt Quick policy.
 
 ## 1. Definition of good performance
 
