@@ -56,6 +56,34 @@ def test_recorder_reexports_single_settings_owner():
     assert recorder.load_settings_fixture is settings.load_settings_fixture
 
 
+@pytest.mark.usefixtures('qt_app')
+def test_selected_disabled_mode_reaches_actual_initial_and_target_binding_without_mutating_fixture():
+    from tools.visualizer_replay import owner_worker_gate as gate
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+
+    mode = 'extruded_spectrum'
+    fixture = frozen_visualizer_settings(mode)
+    fixture['mode'] = 'extruded_bubble'
+    fixture['mode_activation'] = {mode: False, 'extruded_bubble': True}
+    selected = settings.acceptance_configuration(mode, '', fixture)
+    assert selected.visualizer['mode'] == mode
+    assert selected.visualizer['mode_activation'] == {mode: True, 'extruded_bubble': True}
+    assert fixture['mode'] == 'extruded_bubble'
+    assert fixture['mode_activation'] == {mode: False, 'extruded_bubble': True}
+    rig = gate.OwnerRig(mode, worker=False, playing=False, clock=[1.], settings=selected.visualizer,
+                        acceptance_presentation=selected.presentation)
+    try:
+        owner = rig.build()
+        assert owner.controller.mode_id == mode
+        inputs = gate.activation_inputs(rig.widgets, mode, acceptance_presentation=selected.presentation)
+        assert owner.request_preset_change(mode, **inputs)
+        owner._activate_pending_mode(2.)
+        assert owner.controller.mode_id == mode
+        assert owner.controller.presentation_state._scene3d_detail == selected.presentation.scene3d_detail
+    finally:
+        rig.close()
+
+
 @pytest.mark.parametrize('tier',['High','Balanced','Performance'])
 @pytest.mark.usefixtures('qt_app')
 def test_actual_owner_initial_and_target_activation_select_native_program_samples(tier,monkeypatch):

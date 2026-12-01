@@ -1000,6 +1000,13 @@ replacement references have not yet been captured.
 5. **Never turn a mismatch into a new baseline by reflex.** Investigate first. Re-capture only after the behavioral
    change is intentionally accepted and the reason is recorded.
 
+Acceptance selects and enables its requested mode explicitly before the production host binding resolves mode
+substitution. The frozen fixture and its activation map are copied; unrelated activation entries remain intact.
+A 1 Dec ES response diagnostic exposed the defect: its code-variant fixture disabled ES, so the real binding selected
+EB and the mode-bound presentation correctly refused before input zero. The acceptance overlay now selects/enables
+ES at that boundary; the actual-owner control verifies initial and target activation and fixture immutability.
+Failure evidence remains in `20261201_es_regime_selection/anything_mixed2/wrapper.log`; it admits no response window.
+
 ### 18.1 Select the work explicitly
 
 The routine entrypoint is the existing planner with one named case. It resolves the recording, fixed bounds,
