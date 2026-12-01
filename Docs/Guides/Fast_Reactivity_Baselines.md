@@ -1095,6 +1095,18 @@ python -m tools.visualizer_replay.reactivity_plan --mode oscilloscope --recordin
 
 The second command only previews its selected work; it does not run it. `--window`, `--role`, `--run` and `--stored`
 follow the execution selector rules. Whole-mode coverage blockers remain separate from the selected command.
+The measured Neon single-case preview took 17.311 s because it resolved all 192 configurations: cProfile charged
+56.831 of 56.836 s inside selection to `uncovered_variants` (profiling overhead included). Fixture reads were
+only 0.462 s; repeated production model/terrain normalization and projection dominated. Selected previews and
+selected compare execution therefore leave whole-mode coverage explicitly **not evaluated** (`null` counts).
+Mode-only inventory and `--stored` planning retain the complete actual-configuration scan. Every capture must
+pass complete material and program-variant coverage after declaration validation and before module loading,
+budgeting or replay. Selected compares retain their selected reference/provenance gates without scanning unrelated
+sentinels. This introduces no settings cache, alternate predicate or terrain-validation shortcut.
+The same one-case command after this correction took 0.244 s wall time (exit 0, 3,105 output bytes); selected
+material, fixture, estimate and comparison arguments were unchanged apart from the unique output destination.
+Evidence: `.artifacts/evidence/native_core/fast_proof/20261201_neon_preview_profile/` contains the original
+profile and the measured `after_preview.json` / `after_timing.json`. These are CLI planning costs, not replay costs.
 Missing measured costs stay unknown. A window's pre-roll estimate conservatively uses the full admitted recording
 duration without reading input timestamps; measured store costs may refine it. This inventory does not validate
 corpus contents, store provenance, native runtime identity or replay acceptance; execution still performs those gates.

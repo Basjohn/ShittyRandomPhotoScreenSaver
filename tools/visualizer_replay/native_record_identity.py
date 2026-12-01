@@ -1773,6 +1773,13 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     for item in runs:
         rs.select_material(mode, recording=item['recording'], window=item['window'], role=item['role'],
                            run=item['run'], layers=layers, manifest=manifest)
+    if action == 'capture':
+        # A selected capture still creates accepted reference material. Require the
+        # complete mode declaration and actual settings-to-program coverage here;
+        # selected comparisons only judge their already-bound references.
+        blockers = rs.material_problems(mode, manifest) + rs.uncovered_variants(mode)
+        if blockers:
+            raise rs.Refused('capture requires complete mode material/program coverage: ' + '; '.join(blockers))
     if 'P' in layers and any('P' in item['layers'] for item in runs) and presentation is None:
         raise rs.Refused(f'{mode}: acceptance P needs a verified expanded presentation policy; '
                          'target-allocation playback is diagnostic only')

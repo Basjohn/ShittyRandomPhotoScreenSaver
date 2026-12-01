@@ -72,6 +72,8 @@ def _seam(monkeypatch, tmp_path, layers):
             'layers': list(layers), 'start_input': 2, 'length': 2}
     monkeypatch.setattr(rs, 'material', lambda *args: [item])
     monkeypatch.setattr(rs, 'select_material', lambda *args, **kwargs: [item])
+    monkeypatch.setattr(rs, 'material_problems', lambda *args: [])
+    monkeypatch.setattr(rs, 'uncovered_variants', lambda *args: [])
     monkeypatch.setattr(rs, 'fixture', lambda _mode: None)
     from tools.visualizer_replay.reactivity_settings import AcceptanceConfiguration, AcceptancePresentation
     monkeypatch.setattr(identity, 'acceptance_configuration', lambda *args: AcceptanceConfiguration(
@@ -353,6 +355,10 @@ def test_l_reference_view_publishes_atomically_and_only_failure_replays_response
     entry = rs.load(file)['runs'][rs.material_key(item)]
     assert entry['response_view'] == response(0) and entry['provenance']['material'] == item
     assert len(calls) == 1 and calls[0]['collect_response']
+    def forbidden_coverage(*args, **kwargs):
+        pytest.fail('selected comparison performed unrelated whole-mode coverage work')
+    monkeypatch.setattr(rs, 'material_problems', forbidden_coverage)
+    monkeypatch.setattr(rs, 'uncovered_variants', forbidden_coverage)
     assert execute('compare')['pass']
     assert len(calls) == 2 and calls[1]['collect_response'] is False
     failing[0] = True

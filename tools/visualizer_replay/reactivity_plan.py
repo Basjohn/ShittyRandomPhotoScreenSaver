@@ -35,14 +35,16 @@ def describe_selection(mode, *, layers=('L',), recording=None, window=None, role
         item = matches[0]
         recording, window, role, run = item['recording'], item['window'], item['role'], item['run']
     policy = rs.P_PRESENTATIONS.get(mode)
+    full_coverage = stored or recording is None
     result = {
         'mode': mode, 'layers': list(layers), 'action': action,
         'deferred': rs.DEFERRED_MODES.get(mode),
         'quality_scope': {'detail': rs.CANONICAL_DETAIL,
                           'coverage': 'High acceptance only; other product qualities are outside this proof scope'},
         'fixture': rs.fixture_identity(mode), 'inventory': inventory,
-        'coverage_blockers': {'material': rs.material_problems(mode, manifest),
-                              'variants': rs.uncovered_variants(mode)},
+        'coverage_status': 'evaluated' if full_coverage else 'not_evaluated',
+        'coverage_blockers': {'material': rs.material_problems(mode, manifest) if full_coverage else None,
+                              'variants': rs.uncovered_variants(mode) if full_coverage else None},
         'p_policy': {'admitted': policy is not None, 'presentation': policy,
                      'apis': list(rs.P_APIS.get(mode, ()))},
         'selected': None, 'estimate': None,
@@ -113,7 +115,8 @@ def main(argv=None):
         console = {key: value for key, value in report.items()
                    if key not in ('inventory', 'coverage_blockers')}
         console['inventory_count'] = len(report['inventory'])
-        console['coverage_blocker_counts'] = {key: len(value) for key, value in report['coverage_blockers'].items()}
+        console['coverage_blocker_counts'] = {key: None if value is None else len(value)
+                                              for key, value in report['coverage_blockers'].items()}
         console['inventory_argv'] = ['--mode', args.mode]
     print(json.dumps(console, indent=2), flush=True)
     if args.execute:

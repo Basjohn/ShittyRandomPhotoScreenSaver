@@ -133,7 +133,8 @@ def test_execute_forwards_exact_command_and_return_code(monkeypatch, tmp_path, c
     assert result == 7 and calls == [report['compare_argv']]
     assert 'inventory' not in report
     assert report['inventory_count'] >= len(report['selected'])
-    assert report['coverage_blocker_counts'] == {'material': 0, 'variants': 0}
+    assert report['coverage_status'] == 'not_evaluated'
+    assert report['coverage_blocker_counts'] == {'material': None, 'variants': None}
     assert report['inventory_argv'] == ['--mode', 'oscilloscope']
     assert '--store' in calls[0] and calls[0][calls[0].index('--store')+1] == 'compare'
 
