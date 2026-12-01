@@ -416,6 +416,14 @@ window must not invalidate an unchanged mode's reading. Selected bounds/layers o
 refuse before replay. This corrects the earlier whole-manifest binding before permanent replacement sets are made;
 no legacy hash acceptance is introduced. It permits per-mode admission without repeatedly recapturing other modes.
 
+On a successful staged capture, each published layer/backend retires keys outside that mode's current declared
+material for the layer. A scoped capture preserves other currently declared entries; failed captures and comparisons
+never migrate the store. The capture report and log identify removed keys. Publication remains protected by the
+existing interruption marker and concurrent-writer check; removal occurs only inside the staged transaction.
+Freeze the mode's material declarations and their material-local manifest identities before capture; refuse before
+publication if those identities change, or if a selected staged entry does not carry the frozen provenance.
+An unrelated mode's window change does not invalidate this capture.
+
 A stored set remains one compressed file per mode/layer/backend under `tools/baselines/reactivity/`. It is not shipped.
 Its header records enough to prove that the comparison itself is valid before spending time rendering:
 

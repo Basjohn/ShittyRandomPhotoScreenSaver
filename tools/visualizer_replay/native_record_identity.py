@@ -1627,10 +1627,16 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                   shader_control=shader_control, reason=reason, scratch=scratch, full=full,
                   milestone_reason=milestone_reason)
     files = []
+    file_layers = {}
     if any(isinstance(item, dict) and 'L' in item.get('layers', ()) for item in runs) and 'L' in layers:
-        files.append(rs.path(mode, 'L', store=target))
+        file = rs.path(mode, 'L', store=target)
+        files.append(file)
+        file_layers[file] = ('L', None)
     if any(isinstance(item, dict) and 'P' in item.get('layers', ()) for item in runs) and 'P' in layers:
-        files.extend(rs.path(mode, 'P', api, target) for api in apis)
+        for api in apis:
+            file = rs.path(mode, 'P', api, target)
+            files.append(file)
+            file_layers[file] = ('P', api)
     from tools import recording_corpus as corpus
     def snapshot():
         return {file: corpus.sha256_of(file)[0] if file.is_file() else None for file in files}
@@ -1647,6 +1653,19 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
             raise rs.Refused(error)
         return report
     target.mkdir(parents=True, exist_ok=True)
+    def material_snapshot():
+        manifest = corpus.load_manifest()
+        material = rs.material(mode, manifest)
+        signature = {rs.material_key(item): (_material_manifest_sha256(mode, item, manifest), item) for item in material}
+        if len(signature) != len(material):
+            raise rs.Refused(f'{mode}: duplicate material identities prevent capture publication')
+        return material, signature
+
+    frozen_material, frozen_signature = material_snapshot()
+    structured = [item for item in runs if isinstance(item, dict)
+                  and all(key in item for key in ('role', 'recording', 'window', 'run'))]
+    if any(item not in frozen_material for item in structured):
+        raise rs.Refused('selected material does not match the pre-capture declaration')
     before = snapshot()
     with tempfile.TemporaryDirectory(prefix='.reactivity-stage-', dir=target) as temporary:
         staged = Path(temporary)
@@ -1655,8 +1674,41 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                 shutil.copy2(source, staged / source.name)
         report = _baseline_runs(mode, action, runs, store=staged, **kwargs)
         if report.get('pass'):
+            def refuse_staged(error):
+                report['pass'] = False
+                report['error'] = error
+                report_file = Path(out) / 'reactivity_baselines.json'
+                if report_file.is_file():
+                    report_file.write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+                raise rs.Refused(error)
+
             if not files or any(not (staged / file.name).is_file() for file in files):
-                raise rs.Refused('capture passed without every staged reference file; nothing was published')
+                refuse_staged('capture passed without every staged reference file; nothing was published')
+            if material_snapshot()[1] != frozen_signature:
+                refuse_staged('mode material changed during capture; no staged files were published, repeat the capture')
+            retired = {}
+            for source in files:
+                layer, api = file_layers[source]
+                file = staged / source.name
+                document = rs.load(file)
+                if (document.get('mode'), document.get('layer'), document.get('api')) != (mode, layer, api):
+                    raise rs.Refused(f'{file}: staged reference identity does not match publication target')
+                rs.check(document)
+                for item in structured:
+                    if layer not in item['layers']:
+                        continue
+                    key = rs.material_key(item)
+                    provenance = document.get('runs', {}).get(key, {}).get('provenance', {})
+                    if (provenance.get('material') != item
+                            or provenance.get('material_manifest_sha256') != frozen_signature[key][0]):
+                        refuse_staged(f'{file}: selected capture provenance does not match the pre-capture declaration')
+                admitted = {rs.material_key(item) for item in frozen_material if layer in item['layers']}
+                removed = sorted(set(document['runs']) - admitted)
+                if removed:
+                    for key in removed:
+                        del document['runs'][key]
+                    rs.save(file, document)
+                    retired[source.name] = removed
             try:
                 with marker.open('x', encoding='utf-8') as stream:
                     json.dump({'mode': mode, 'files': [f.name for f in files], 'reason': reason}, stream)
@@ -1674,6 +1726,9 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
             for source in files:
                 (staged / source.name).replace(source)
             marker.unlink()
+            report['retired_material_keys'] = retired
+            for name, keys in retired.items():
+                print(f'[BASELINE] {mode}: retired {len(keys)} obsolete keys from {name}: {keys}', flush=True)
             report['sizes'] = rs.sizes(target)
             for entry in report.get('runs', {}).values():
                 for api, result in (entry.get('P', {}).get('results') or {}).items():

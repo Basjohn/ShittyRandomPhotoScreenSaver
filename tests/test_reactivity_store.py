@@ -312,8 +312,7 @@ def _timed_store(folder: Path, mode: str, runs, wall_s: float) -> None:
             rs.store_run(rs.path(mode, "P", api, folder), mode=mode, layer="P", api=api, key=key,
                          entry={"hashes": "".join(_column(4, "p")), "seconds": seconds, "wall_s": wall_s,
                                 "delivery_wall_s": wall_s * 0.1,
-                                "render": {"presentation": rs._expanded_presentation(
-                                    {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"})}})
+                                "render": {"presentation": rs.P_PRESENTATIONS.get(mode)}})
 
 
 def test_an_invocation_past_the_limit_is_refused_with_the_scoped_command_unless_full(tmp_path):
@@ -474,10 +473,11 @@ def test_material_selection_rejects_unselected_and_distinguishes_windows():
     canonical = rs.select_material('bubble', recording='human_heavy1', manifest=manifest)[0]
     challenge = rs.select_material('bubble', recording='samesea_sustainedchallenge', window='sustained_smoothing', manifest=manifest)[0]
     assert rs.material_key(canonical) != rs.material_key(challenge)
+    manifest['recordings']['anything_mixed2']['windows']['bubble_radius_excursion']['start_input'] = None
     with pytest.raises(rs.Refused):
         rs.select_material('bubble', all_material=True, manifest=manifest)
     with pytest.raises(rs.Refused):
-        rs.select_material('bubble', recording='anything_mixed2', window='tier1_regime', manifest=manifest)
+        rs.select_material('bubble', recording='anything_mixed2', window='bubble_radius_excursion', manifest=manifest)
 
 
 def test_changed_module_artifact_fails_provenance(tmp_path):
@@ -496,8 +496,7 @@ def test_structured_cost_uses_window_identity_and_independent_p_only_delivery_co
     key = rs.material_key(item)
     rs.store_run(rs.path('bubble', 'P', 'vulkan', tmp_path), mode='bubble', layer='P', api='vulkan', key=key,
                  entry={'hashes': ''.join(_column(4, 'p')), 'wall_s': 12.0, 'delivery_wall_s': 8.0, 'seconds': 40.0,
-                        'render': {'presentation': rs._expanded_presentation(
-                            {'display_pixels': [3840, 2160], 'dpr': 1.0, 'style': 'default'})}})
+                        'render': {'presentation': rs.P_PRESENTATIONS['bubble']}})
     plan = rs.estimate('bubble', 'compare', [item], ['P'], ('vulkan',), store=tmp_path)
     assert plan['runs'][0]['key'] == key
     assert plan['runs'][0]['parts_s'] == {'delivery_cpu': 8.0, 'vulkan': 12.0}
@@ -533,12 +532,13 @@ def test_capture_is_staged_and_controls_cannot_poison_reference(tmp_path, monkey
         identity.baseline_runs('bubble', 'capture', [], out=tmp_path, module_dir=tmp_path, store=tmp_path)
     assert target.read_bytes() == b'old-reference'
     def succeeded(mode, action, runs, *, store, out, **kwargs):
-        rs.path(mode, 'L', store=store).write_bytes(b'new-reference')
+        rs.save(rs.path(mode, 'L', store=store),
+                {'format': rs.FORMAT, 'mode': mode, 'layer': 'L', 'api': None, 'runs': {}})
         out.mkdir()
         return {'pass': True}
     monkeypatch.setattr(identity, '_baseline_runs', succeeded)
     assert identity.baseline_runs('bubble', 'capture', runs, **kwargs)['pass']
-    assert target.read_bytes() == b'new-reference'
+    assert rs.load(target)['layer'] == 'L'
 
 
 def test_runtime_probe_fails_closed_on_bad_or_missing_identity(tmp_path, monkeypatch):
@@ -652,8 +652,9 @@ def test_multifile_publication_marker_blocks_after_interruption(tmp_path, monkey
     l_file.write_bytes(b'old-l')
     p_file.write_bytes(b'old-p')
     def stage(mode, action, runs, *, store, **kwargs):
-        rs.path(mode, 'L', store=store).write_bytes(b'new-l')
-        rs.path(mode, 'P', 'vulkan', store).write_bytes(b'new-p')
+        for layer, api in (('L', None), ('P', 'vulkan')):
+            rs.save(rs.path(mode, layer, api, store),
+                    {'format': rs.FORMAT, 'mode': mode, 'layer': layer, 'api': api, 'runs': {}})
         return {'pass': True}
     monkeypatch.setattr(identity, '_baseline_runs', stage)
     original_replace = Path.replace
@@ -666,7 +667,7 @@ def test_multifile_publication_marker_blocks_after_interruption(tmp_path, monkey
     runs = [{'layers': ['L', 'P']}]
     with pytest.raises(OSError, match='interrupted'):
         identity.baseline_runs('bubble', 'capture', runs, **kwargs)
-    assert l_file.read_bytes() == b'new-l' and p_file.read_bytes() == b'old-p'
+    assert rs.load(l_file)['layer'] == 'L' and p_file.read_bytes() == b'old-p'
     marker = tmp_path / '.bubble.publication-incomplete.json'
     assert marker.is_file()
     with pytest.raises(rs.Refused, match='recover'):
@@ -806,6 +807,7 @@ def test_acceptance_p_refuses_target_allocation_only_modes_before_native_work(tm
     import rendering.native as native
     from tools.visualizer_replay import native_record_identity as identity
     item = rs.select_material('bubble', recording='human_heavy1', layers=('P',))[0]
+    monkeypatch.delitem(rs.P_PRESENTATIONS, 'bubble')
     monkeypatch.setattr(native, 'load', lambda *_: pytest.fail('native work started'))
     with pytest.raises(rs.Refused, match='expanded presentation policy'):
         identity.baseline_runs('bubble', 'capture', [item], out=tmp_path / 'out', module_dir=tmp_path,
@@ -844,7 +846,8 @@ def test_capture_refuses_competing_writer_before_publishing(tmp_path, monkeypatc
     target.write_bytes(b'original')
     output = tmp_path / 'out'
     def competing_writer(mode, action, runs, *, store, out, **kwargs):
-        rs.path(mode, 'L', store=store).write_bytes(b'staged')
+        rs.save(rs.path(mode, 'L', store=store),
+                {'format': rs.FORMAT, 'mode': mode, 'layer': 'L', 'api': None, 'runs': {}})
         target.write_bytes(b'competing-result')
         out.mkdir()
         (out / 'reactivity_baselines.json').write_text(json.dumps({'pass': True}), encoding='utf-8')
@@ -875,3 +878,112 @@ def test_waveform_fixed_material_has_distinct_windows_and_stage_sentinel():
     assert resolved_configuration(mode).presentation.scene3d_detail == rs.CANONICAL_DETAIL
     assert rs.P_PRESENTATIONS[mode]['display_pixels'] == [3840, 2160]
     assert rs.P_PRESENTATIONS[mode]['dpr'] == 1.5
+
+
+def test_capture_retires_only_obsolete_material_per_layer_after_success(tmp_path, monkeypatch, capsys):
+    from tools.visualizer_replay import native_record_identity as identity
+
+    mode = 'bubble'
+    items = rs.material(mode)
+    canonical = next(item for item in items if item['role'] == 'canonical' and 'P' in item['layers'])
+    l_only = next(item for item in items if item['role'].startswith('window:') and item['layers'] == ['L'])
+    selected_key, retained_key = rs.material_key(canonical), rs.material_key(l_only)
+    files = {'L': rs.path(mode, 'L', store=tmp_path), 'P': rs.path(mode, 'P', 'vulkan', tmp_path)}
+    for layer, file in files.items():
+        api = None if layer == 'L' else 'vulkan'
+        rs.store_run(file, mode=mode, layer=layer, api=api, key='old|a|display', entry={'payload': 'obsolete'})
+        rs.store_run(file, mode=mode, layer=layer, api=api, key=selected_key, entry={'payload': 'before'})
+        rs.store_run(file, mode=mode, layer=layer, api=api, key=retained_key, entry={'payload': 'other'})
+    original_l_entry = rs.load(files['L'])['runs'][retained_key]
+    def stage(mode, action, runs, *, store, out, **kwargs):
+        from tools import recording_corpus as corpus
+        out.mkdir(exist_ok=True)
+        provenance = {'material': canonical, 'material_manifest_sha256':
+                      identity._material_manifest_sha256(mode, canonical, corpus.load_manifest())}
+        for layer in ('L', 'P'):
+            api = None if layer == 'L' else 'vulkan'
+            rs.store_run(rs.path(mode, layer, api, store), mode=mode, layer=layer, api=api,
+                         key=selected_key, entry={'payload': 'captured', 'provenance': provenance})
+        return {'pass': True, 'runs': {}}
+    monkeypatch.setattr(identity, '_baseline_runs', stage)
+    report = identity.baseline_runs(mode, 'capture', [canonical], out=tmp_path / 'out', module_dir=tmp_path,
+                                    store=tmp_path, reason='test', layers=('L', 'P'), apis=('vulkan',))
+    assert rs.load(files['L'])['runs'][retained_key] == original_l_entry
+    assert set(rs.load(files['L'])['runs']) == {selected_key, retained_key}
+    assert set(rs.load(files['P'])['runs']) == {selected_key}
+    assert report['retired_material_keys'] == {files['L'].name: ['old|a|display'],
+                                               files['P'].name: sorted(['old|a|display', retained_key])}
+    assert json.loads((tmp_path / 'out' / 'reactivity_baselines.json').read_text())['retired_material_keys'] == report['retired_material_keys']
+    assert 'retired' in capsys.readouterr().out
+
+
+def test_comparison_never_retires_obsolete_material(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+
+    item = next(item for item in rs.material('bubble') if 'L' in item['layers'])
+    file = rs.path('bubble', 'L', store=tmp_path)
+    rs.store_run(file, mode='bubble', layer='L', api=None, key='old|a|display', entry={'payload': 'old'})
+    before = file.read_bytes()
+    monkeypatch.setattr(identity, '_baseline_runs', lambda *a, **kw: {'pass': True})
+    result = identity.baseline_runs('bubble', 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
+                                    store=tmp_path, layers=('L',))
+    assert result['pass'] and file.read_bytes() == before
+
+
+@pytest.mark.parametrize('relevant', [True, False])
+def test_capture_refuses_only_mode_relevant_manifest_changes(tmp_path, monkeypatch, relevant):
+    from tools import recording_corpus as corpus
+    from tools.visualizer_replay import native_record_identity as identity
+
+    mode = 'bubble'
+    item = next(item for item in rs.material(mode) if item['role'] == 'canonical' and 'L' in item['layers'])
+    key = rs.material_key(item)
+    manifest = json.loads(json.dumps(corpus.load_manifest()))
+    monkeypatch.setattr(corpus, 'load_manifest', lambda: json.loads(json.dumps(manifest)))
+    file = rs.path(mode, 'L', store=tmp_path)
+    rs.store_run(file, mode=mode, layer='L', api=None, key='obsolete|a|display', entry={'payload': 'old'})
+    before = file.read_bytes()
+    output = tmp_path / 'out'
+    def stage(mode, action, runs, *, store, out, **kwargs):
+        out.mkdir()
+        provenance = {'material': item, 'material_manifest_sha256':
+                      identity._material_manifest_sha256(mode, item, corpus.load_manifest())}
+        rs.store_run(rs.path(mode, 'L', store=store), mode=mode, layer='L', api=None,
+                     key=key, entry={'payload': 'new', 'provenance': provenance})
+        (out / 'reactivity_baselines.json').write_text(json.dumps({'pass': True}), encoding='utf-8')
+        if relevant:
+            manifest['recordings'][item['recording']]['sha256'] = 'changed'
+        else:
+            manifest['recordings'][item['recording']]['windows']['other_mode_only'] = {
+                'start_input': 0, 'length': 1, 'modes': {'devcurve': ['L']}, 'selection': 'test'}
+        return {'pass': True, 'runs': {}}
+    monkeypatch.setattr(identity, '_baseline_runs', stage)
+    kwargs = dict(out=output, module_dir=tmp_path, store=tmp_path, reason='test', layers=('L',))
+    if relevant:
+        with pytest.raises(rs.Refused, match='mode material changed'):
+            identity.baseline_runs(mode, 'capture', [item], **kwargs)
+        assert file.read_bytes() == before
+        assert not json.loads((output / 'reactivity_baselines.json').read_text())['pass']
+    else:
+        assert identity.baseline_runs(mode, 'capture', [item], **kwargs)['pass']
+        assert set(rs.load(file)['runs']) == {key}
+    assert not (tmp_path / f'.{mode}.publication-incomplete.json').exists()
+
+
+def test_capture_refuses_staged_selected_provenance_from_another_manifest(tmp_path, monkeypatch):
+    from tools.visualizer_replay import native_record_identity as identity
+
+    mode = 'bubble'
+    item = next(item for item in rs.material(mode) if item['role'] == 'canonical' and 'L' in item['layers'])
+    file = rs.path(mode, 'L', store=tmp_path)
+    file.write_bytes(b'original')
+    def stage(mode, action, runs, *, store, **kwargs):
+        rs.save(rs.path(mode, 'L', store=store), {'format': rs.FORMAT, 'mode': mode, 'layer': 'L', 'api': None,
+                'runs': {rs.material_key(item): {'provenance': {'material': item, 'material_manifest_sha256': 'stale'}}}})
+        return {'pass': True}
+    monkeypatch.setattr(identity, '_baseline_runs', stage)
+    with pytest.raises(rs.Refused, match='selected capture provenance'):
+        identity.baseline_runs(mode, 'capture', [item], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=tmp_path, reason='test', layers=('L',))
+    assert file.read_bytes() == b'original'
+    assert not (tmp_path / f'.{mode}.publication-incomplete.json').exists()
