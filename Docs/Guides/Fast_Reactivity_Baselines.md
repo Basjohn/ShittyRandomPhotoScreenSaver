@@ -448,8 +448,10 @@ A compare refuses before the first frame if:
 - the module/runtime identity is incompatible with the stored set;
 - a requested render branch is not actually judged by that set.
 
-After a driver/Qt upgrade, P may legitimately require a decision. L remains meaningful because it is not a driver
-render result.
+Qt patch releases within the same major/minor version do not invalidate P's expected pixels: compare them and report
+actual changes, retaining the reference's original runtime metadata. Device, driver, backend and ABI identity remain
+checked; the current run's runtime must also remain exact before and after rendering. Other incompatible runtime changes
+require a decision. L remains meaningful because it is not a driver render result.
 
 A re-baseline is explicit (`capture` + reason), never the automatic response to a mismatch.
 

@@ -1,12 +1,12 @@
 """The native core's harness rule for validation messages (the N0.6 rule, `QT_DEFECTS`; Current_Plan.md item 8b).
 
 The module's messenger (``native/core/src/vulkan_context.cpp``) keeps every Vulkan validation error and warning with its
-phase, thread and the caller's stack. A message is clean only when it is none of these; Qt 6.12.0's own recorded
+phase, thread and the caller's stack. A message is clean only when it is none of these; remaining recorded Qt
 defects are excused by their id, text and Qt caller, each only where the harness cannot avoid it
 (``Docs/Future_Work/Native_Core_N06_N07_Qt_Facts.md`` section I has the record and the owners). This is the rule's
 one source (``QT_DEFECTS``, ``classify_group``, ``excused``): the N0.6 harness it came from
-(``native/spike_p1/python/run_n06.py``, evidence only, never imported here) imports it from here, so the excuse for A
-goes in one edit when the project takes the Qt patch release that fixes it (the plan's N0.6 box).
+(``native/spike_p1/python/run_n06.py``, evidence only, never imported here) imports it from here. A is retained for
+diagnosis but is not excused under Qt 6.12.1.
 
 Also the environment rule: no variable that changes what Qt or the Vulkan loader does may be set, except
 ``VK_ADD_LAYER_PATH`` when the lead passes ``--layer-path`` (the validation layer is installed outside the registry).
@@ -25,7 +25,7 @@ RECORDED_PREFIXES = CONTAMINATING_PREFIXES + ("QT_QPA", "QT_OPENGL", "QT_D3D", "
 QT_DEFECTS = {
     "A": "VUID-VkImageCreateInfo-initialLayout-12478: QVkTexture::create (qtbase v6.12.0, src/gui/rhi/qrhivulkan.cpp) "
          "creates every texture image with initialLayout PREINITIALIZED and tiling OPTIMAL (prepareCreate tracks "
-         "PREINITIALIZED); the 6.12 branch head has UNDEFINED. Every QRhi texture on Vulkan; excused everywhere.",
+         "PREINITIALIZED); Qt 6.12.1 uses UNDEFINED. Recorded for diagnosis; never excused.",
     "B": "SYNC-HAZARD-WRITE-AFTER-WRITE at vkCmdBeginRenderPass: QRhiVulkan::createOffscreenRenderPass gives a texture "
          "target without PreserveColorContents initialLayout UNDEFINED and no VK_SUBPASS_EXTERNAL dependency, so the "
          "pass's layout transition is unordered against the previous frame's storeOp. Excused only in phases named "
@@ -105,7 +105,7 @@ def excused(g: dict) -> bool:
         return phase in HARNESS_ARTEFACT_PHASES.get(defect, ())
     if defect not in QT_DEFECTS:
         return False
-    return (defect == "A" or (defect == "B" and "discard" in phase) or (defect == "D" and "grab" in phase))
+    return (defect == "B" and "discard" in phase) or (defect == "D" and "grab" in phase)
 
 
 def message_groups(messages: dict) -> list[dict]:

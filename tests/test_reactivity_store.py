@@ -692,6 +692,16 @@ def test_multifile_capture_failure_does_not_publish(tmp_path, monkeypatch):
     assert not (tmp_path / '.bubble.publication-incomplete.json').exists()
 
 
+def test_reference_runtime_allows_only_qt_patch_changes():
+    from tools.visualizer_replay.native_record_identity import _reference_runtime_compatible
+
+    old = {'backend': 'vulkan', 'qt_runtime': '6.12.0', 'module_abi': 57, 'device': {'device_id': 1}}
+    assert _reference_runtime_compatible(old, {**old, 'qt_runtime': '6.12.1'})
+    for changed in ({'qt_runtime': '6.13.0'}, {'qt_runtime': '7.12.0'}, {'qt_runtime': 'invalid'},
+                    {'module_abi': 58}, {'device': {'device_id': 2}}, {'backend': 'opengl'}):
+        assert not _reference_runtime_compatible(old, {**old, **changed})
+
+
 def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
     import hashlib
     from types import SimpleNamespace

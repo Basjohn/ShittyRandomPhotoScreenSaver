@@ -590,8 +590,7 @@ def test_the_validation_rule_excuses_only_qts_recorded_defects(monkeypatch):
                 "count": count, "stack": ["VkLayer_khronos_validation.dll+0x10", f"{caller}+0x20"]}
 
     excused = {"errors": 5, "entries": [entry("VUID-VkImageCreateInfo-initialLayout-12478", "Qt6Gui.dll", 5)]}
-    if "A" in validation.QT_DEFECTS:
-        assert validation.validation_summary(excused)["clean"] is True
+    assert validation.validation_summary(excused)["clean"] is False
     monkeypatch.delitem(validation.QT_DEFECTS, "A", raising=False)
     with_a_retired = validation.validation_summary(excused)
     assert with_a_retired["recorded_qt_defects_excused"] == {}
@@ -651,10 +650,7 @@ def test_the_n06_spike_reads_the_cores_validation_rule(monkeypatch):
         return module.validation_summary({"errors": 1, "entries": [entry]})
 
     assert run_n06.QT_DEFECTS is validation.QT_DEFECTS
-    assert summary_of_a(run_n06)["clean"] is True and summary_of_a(validation)["clean"] is True
-    # The upgrade's one edit: A is no longer excused. Both harnesses now count it.
-    real = validation.excused
-    monkeypatch.setattr(validation, "excused", lambda g: g.get("qt_defect") != "A" and real(g))
+    # Qt 6.12.1 no longer excuses A; both harnesses count it.
     assert summary_of_a(validation)["clean"] is False
     assert summary_of_a(run_n06)["clean"] is False
 

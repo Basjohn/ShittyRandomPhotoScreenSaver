@@ -683,7 +683,7 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
   at creation and after every readback and is never excused. Owed:
   - [~] The P1 desktop window's alpha, DPI and sleep/wake behaviour, validated by the lead on Display 1 (hidden-host
     results do not close it).
-  - [ ] **Qt 6.12.1 bump (operator, 1 Dec: bump now).** All four wheels are published. Upgrade the coordinated
+  - [~] **Qt 6.12.1 bump (operator, 1 Dec: bump now).** All four wheels are published. Upgrade the coordinated
     runtime pins and repo venv, rebuild the matching native module and run the deferred validation below; keep
     Waveform 8.5 and its open floor investigation intact. The existing dashboard must exit before wheel replacement
     because its worker holds the Qt and Shiboken DLLs.
@@ -691,16 +691,21 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
     four matching Python wheels (PySide6, PySide6_Addons, PySide6_Essentials, shiboken6) are on PyPI. The 6.12.1 SDK
     entry already passed an isolated download, checksum, extraction and layout check
     (`.artifacts/evidence/native_core/n06/20261123_qt_6121_readiness/`). Once wheels publish:
-    - [ ] Pick a stage boundary (decision D11): no agent mid-build on `native/core`; agents merged or checkpointed.
-    - [ ] Change the four pins in `requirements.txt`, then `pip install -r requirements.txt` with no venv process
-      running (locked PySide6 DLLs make pip fail; restore a mixed set at once if it does).
-    - [ ] Rebuild the native module on GitHub: the workflow reads Qt's version from that pin
-      (`tools/native_sdk_fetch.py --print-qt-version`). Regenerate the `.qsb` packs if `regen_qrc --shaders --check`
-      reports drift.
-    - [ ] Run focused native loader, host and composite tests and one Vulkan live check of a native mode on Display 1.
-    - [ ] With A removed from `native/core/python/vk_validation.py`, run the current N0.6 proof owners
-      `host_check.py` and `composite_check.py` on Vulkan with `--require-validation` and `--layer-path`. Save the loaded
-      Qt version and validation receipts. The released source uses `UNDEFINED`; close A when these rounds pass.
+    - [x] Pick a stage boundary (decision D11): no agent mid-build on `native/core`; agents merged or checkpointed.
+    - [x] Change the four pins in `requirements.txt` and upgrade the venv. The first pip install left PySide6 as a
+      namespace package; coordinated force-reinstall of the four wheels plus Pdf/WebEngine restored imports and all
+      report Qt/PySide/Shiboken 6.12.1. Logs: `.artifacts/handover/reactivity_windows/qt6121_*`.
+    - [x] Rebuild the native module on GitHub (run 46638080430, Qt 6.12.1; pyd SHA-256
+      `1b844e2544ad2a93643796c857ca3a266f03ebd8e174f83583aa3ad7f49d3eed`).
+    - [~] Focused native loader, host and composite tests passed (121); one Vulkan live check of a native mode on
+      Display 1 remains Awaiting Validation.
+    - [x] With A no longer excused, Vulkan host and composite proof owners passed with validation loaded and zero
+      unexplained errors/warnings: `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/summary.json` and
+      `.artifacts/evidence/native_core/n2_4/20261201_qt6121_composite/summary.json`. A is closed for these rounds.
+    Existing reactivity P references retain their original Qt 6.12.0 provenance; compare their pixels across Qt patch
+    releases with the same major/minor while keeping device, backend and ABI checks and current-run identity exact.
+    A Waveform 12-frame P comparison passed byte-identically on 6.12.1; its log is
+    `.artifacts/handover/reactivity_windows/qt6121_waveform_compare.log`. Do not restamp or recapture references.
   - [ ] The translucent swapchain under a DPI change and a sleep and wake on Display 1 (see-through, the system
     backdrop and glass passed on 29 Nov, D10's gate record; resize ran inside those rounds).
 - [ ] N0.3: run the three scenes on Metal when a Metal machine is available (Watchlist).

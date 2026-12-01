@@ -1541,6 +1541,24 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
 SCRATCH = Path("D:/Temp/Scratch/SRPSS/reactivity_baselines")
 
 
+def _reference_runtime_compatible(previous: dict, current: dict) -> bool:
+    """Allow Qt patch changes; all other reference identity stays exact."""
+    if previous == current and isinstance(previous, dict):
+        return True
+    if not isinstance(previous, dict) or not isinstance(current, dict):
+        return False
+    def qt_version(value):
+        if not isinstance(value, str):
+            return None
+        parts = value.split('.')
+        return tuple(int(part) for part in parts) if len(parts) == 3 and all(p.isascii() and p.isdigit() for p in parts) else None
+    old_qt, new_qt = qt_version(previous.get('qt_runtime')), qt_version(current.get('qt_runtime'))
+    if old_qt is None or new_qt is None or old_qt[:2] != new_qt[:2]:
+        return False
+    return {k: v for k, v in previous.items() if k != 'qt_runtime'} == {
+        k: v for k, v in current.items() if k != 'qt_runtime'}
+
+
 def _probe_runtime(module_dir: Path, out: Path, abi: int) -> dict:
     """Ask the native player for its selected Vulkan device before replaying material."""
     import subprocess
@@ -1901,7 +1919,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     needs_p = 'P' in layers and any('P' in item['layers'] for item in runs)
     runtime = _probe_runtime(module_dir, Path(out) / 'runtime_preflight', module['abi']) if needs_p else None
     for file, key, previous in prior_p_runtime:
-        if previous != runtime:
+        if not _reference_runtime_compatible(previous, runtime):
             raise rs.Refused(f'{file}: missing or changed selected-device runtime identity for {key}')
     print(rs.describe(plan), flush=True)
     out = Path(out)
