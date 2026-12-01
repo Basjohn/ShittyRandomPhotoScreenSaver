@@ -189,15 +189,23 @@ def test_a_challenge_window_is_fixed_and_reaches_only_the_modes_it_names():
     assert any("outside" in p for p in rs.material_problems(mode, moved))
 
 
-def test_the_old_extruded_bubble_alternate_runs_became_sentinels():
-    """Every non-default run the old Extruded Bubble store holds (variant b and the Choice offers) has a sentinel."""
-    stored = rs.load(rs.path("extruded_bubble", "L"))["runs"]
-    old = {key.split("|")[1] for key in stored} - {"a"}
-    assert old
-    runs = {rs.variant_label(s.run) for s in rs.SENTINELS["extruded_bubble"]}
-    assert old <= runs
-    for sentinel in rs.SENTINELS["extruded_bubble"]:
-        assert 1 <= len(sentinel.layers) and set(sentinel.layers) <= {"L", "P"}
+def test_extruded_bubble_sentinels_cover_production_choice_offers():
+    from core.settings.visualizer_mode_settings import Choice, require_mode_settings
+    from tools.visualizer_replay.reactivity_settings import projected_presentation, resolved_configuration
+    from widgets.spotify_visualizer.config_applier import extruded_bubble_parameters
+
+    mode = 'extruded_bubble'
+    sentinels = rs.SENTINELS[mode]
+    assert len({s.name for s in sentinels}) == len(sentinels)
+    assert len({s.run for s in sentinels}) == len(sentinels)
+    assert all(s.layers and set(s.layers) <= {'L', 'P'} for s in sentinels)
+    keys = ('extruded_bubble_light_type', 'extruded_bubble_lighting_coverage',
+            'extruded_bubble_emission_geometry')
+    controls = {c.key: c for c in require_mode_settings(mode).controls if isinstance(c, Choice)}
+    actual = [extruded_bubble_parameters(projected_presentation(resolved_configuration(mode, run)))
+              for run in ('', *(s.run for s in sentinels))]
+    for key in keys:
+        assert {values[key] for values in actual} == set(controls[key].choices)
 
 
 def test_every_native_program_variant_is_covered_or_fails_closed(monkeypatch):

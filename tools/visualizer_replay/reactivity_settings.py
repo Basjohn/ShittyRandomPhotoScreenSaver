@@ -67,6 +67,7 @@ def _neon_edges() -> dict[str, dict]:
 
 # A fixed branch declaration, not a general-purpose setting override interface.
 SETTING_EDGES = {'oscilloscope': {':osc_glow=0': {'osc_glow': 0.0}}, 'extruded_spectrum': _es_edges(),
+                 'extruded_bubble': {':eb_deep_light': {'extruded_bubble_light_type': 'Deep Light'}},
                  'shockwave_grid': _neon_edges()}
 
 

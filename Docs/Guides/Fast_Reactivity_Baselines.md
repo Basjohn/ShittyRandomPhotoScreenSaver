@@ -797,8 +797,9 @@ new expensive captures.
   the big bubbles (.115; seconds 41-44 at .12-.15), lead-in included; on the same trace Extruded Bubble's busiest
   big-bubble window (1 of 52). Bubble and Extruded Bubble, L only (simulation state, not presentation or delivery).
 - [x] Convert old Extruded Bubble alternate-offer coverage into short branch sentinels rather than deleting it.
-  Done 30 Nov: variant b and the three Choice offers, L and P, on `human_heavy1` inputs 2619-2978 (4 s, warm; the window
-  with the most drawn big bubbles); a test checks every alternate run of the old store has its sentinel.
+  Variant b and three distinct Choice offers use L and P on `human_heavy1` inputs 2619-2978 (4 s, warm). The frozen
+  fixture already resolves the old light-type-0 offer, so the explicitly admitted Deep Light edge replaces that
+  duplicate. Expanded-owner and native controls for this corrected edge remain open; no references are restamped.
 - [x] Where possible, verify that every materially distinct native program/variant identity has a declared sentinel or
   is covered by the canonical fixture.
   The operator's 1 Dec High-only scope removes the earlier Balanced/Performance P sentinel declarations.
@@ -1474,3 +1475,64 @@ The existing frozen Bubble fixture and expanded 3840×2160/DPR 1.5/default P def
 teardown in2.056s, with preselected GPU/runtime and a hashed native module. The lead admits this material;
 permanent capture, deterministic P repeat and comparison remain open. The control does not isolate visible
 contribution of every pass or establish physical cadence.
+
+### 18.11 Neon Lake High material admission
+
+The lead admits the frozen extended authored fixture
+`shockwave_grid_tier2_fixture.json`, LF SHA
+`5dbb1b2b31e53547bb9758cba62a801a721afdc7f8a1316ecdf973fb18289279`, and an independently expanded
+3840×2160/DPR 1.5/default production owner. Replay performs no terrain growth or authoring mutation.
+
+The three admitted L windows reuse **rankings only** from
+`20261201_neon_regime_selection/selected_mode_enabled/selection_proposal.json`, whose earlier fixture SHA was
+`86989d36bcb8884d8c98e488e86c11d3cf648e08edfb23181d1b9d345014f08b`:
+
+| Recording | Fixed L-only window | Consumed-lane criterion |
+| --- | --- | --- |
+| anything_mixed2 | neon_sky_pulse_excursion [1170,1710) | Maximum sum of within-bucket sky beat-pulse ranges across six buckets. |
+| human_heavy1 | neon_sustained_terrain_drives [2250,2790) | Maximum six-bucket mean pooled basin reaction-band drive. |
+| ragdoll_quiet_intro_loud_end1 | neon_terrain_drive_rise [0,540) | Maximum last-three minus first-three bucket mean pooled reaction-band drive. |
+
+These lanes are independent of static terrain size/origin through production logical capture, `frame_terms` and
+`bind_reaction`; unchanged frozen reactivity controls permit ranking reuse. Old fixture/settings provenance,
+geometry, resources, native pixels and visibility do **not** transfer. New captures bind the extended fixture.
+Each window has six complete all-drawn 90-input buckets; ties choose the earliest and input zero is valid, so the
+ragdoll window has no invented warm prefix. The measures describe consumed pulse/drives, not onset counts or audio loudness.
+
+The authoritative finite High set remains all 192 program tuples from §17G. The actual resolved canonical
+fixture selects marks **off**, so the explicit 191 named L/P sentinels exclude only its matching tuple and cover
+every other tuple on `human_heavy1` [20,32), with original input-zero prefix [0,32). Both existing marks-on
+stored/whole all-on controls remain sentinel cases. Their native receipts and the remaining explicitly selected
+controls must jointly establish actual resource/record prerequisites, exact native draws/readbacks and clean
+teardown. Builder reachability and CPU qualification alone do not admit those controls.
+
+The complete native aggregate passes: `20261201_neon_native_selection/coverage_receipt.json` binds the 190 new
+controls and the two reused all-on controls to all 192 unique High tuples. Together they draw 6,144 original
+prefix inputs and hash 2,304 selected inputs. The 190 CPU qualifications took 1,097.214 s; the new native selection
+took 445.871 s. Every new child checks the preselected Vulkan device/runtime before and after replay, the exact
+module file and clean teardown. Reused controls match ABI/Qt/module runtime but carry no retrospective selected-device
+fact; permanent acceptance preselects that runtime for every case.
+
+The lead admits these settings, windows and P policy from that evidence. Branch flags and resource checks establish
+prerequisites, not isolated visible contribution. Permanent capture, deterministic repeats and comparison remain
+open and use this mode only. Routine changes select the affected named case, rather than all 195 admitted cases.
+
+### 18.12 Extruded Bubble High material admission
+
+The existing frozen Tier 1 fixture, `samesea_sustainedchallenge`, variant b and three distinct Choice sentinels remain in use. The corrected Deep Light edge replaces the old light-type-0 sentinel because that offer resolves to the canonical frozen setting. The admitted expanded P owner uses 3840×2160/DPR 1.5/default. The five L windows below were selected once from actual positive used-shell radius fields; each has eight fully drawn 90-input buckets, positive shell/pool counts and earliest ties, with input zero eligible. These are shell-radius statistics, not audio or event semantics.
+
+| Recording | Fixed L-only window | Consumed-radius criterion |
+| --- | --- | --- |
+| ragdoll_quiet_intro_loud_end1 | eb_shell_radius_rise [1890,2610) | Last-four minus first-four bucket mean shell radius. |
+| anything_mixed2 | eb_shell_radius_excursion [270,990) | Sum of within-bucket mean-radius ranges. |
+| cindarellaman_heavy2 | eb_shell_sustained_large_radius [90,810) | Eight-bucket mean pooled maximum radius. |
+| dontyouseemetrying_mixed | eb_shell_max_radius_excursion [3060,3780) | Sum of within-bucket maximum-radius ranges. |
+| growingpains_triplehitbeat | eb_shell_sustained_mean_radius [4410,5130) | Eight-bucket mean pooled mean radius. |
+
+The selection receipt is `20261201_eb_regime_selection/shell_radius/selection_proposal.json`. Expanded CPU owner controls for canonical and the existing branch inputs are in `20261201_eb_expanded_controls/`; the corrected Deep Light control has its own receipt. Positive payloads and arena writes are prerequisites, not isolated visibility. The bounded native controls in
+`20261201_eb_expanded_native/coverage_receipt.json` pass for canonical and all four distinct branches. Canonical
+draws 32 original inputs; the other cases each draw 2,631, hashing only their selected 12 inputs. All use the same
+preselected Vulkan runtime/module and complete clean teardown. Their wall times are 2.519/41.937/25.525/21.674/22.262 s;
+the redundant Sunlit Surface control is retained as CPU evidence and was not redrawn. The lead admits the material.
+Permanent capture, deterministic repeats and comparison remain open. The accepted 114.25 s EB L cost and the
+physical cadence hold remain unchanged.

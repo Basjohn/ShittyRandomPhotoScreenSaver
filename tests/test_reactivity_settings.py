@@ -173,3 +173,15 @@ def test_tier_only_changes_explicit_presentation_provenance_not_logical_activati
         return hashlib.sha256(json.dumps(value.provenance(),sort_keys=True,separators=(',',':')).encode()).hexdigest()
     assert digest(high)!=digest(balanced)
     assert 'scene3d_detail' not in high.visualizer
+
+
+def test_eb_deep_light_edge_reaches_actual_scene_knobs():
+    from rendering.gl_programs.extruded_bubble_scene import scene_knobs
+    from widgets.spotify_visualizer.config_applier import extruded_bubble_parameters
+
+    configuration = settings.resolved_configuration('extruded_bubble', ':eb_deep_light')
+    params = extruded_bubble_parameters(settings.projected_presentation(configuration))
+    assert params['extruded_bubble_light_type'] == 'Deep Light'
+    assert scene_knobs(params)['mode'] == 'deep'
+    with pytest.raises(ValueError):
+        settings._validate_edge('extruded_bubble', {'extruded_bubble_light_type': 'invalid light'})

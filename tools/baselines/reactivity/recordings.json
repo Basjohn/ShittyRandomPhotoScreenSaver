@@ -34,23 +34,10 @@
       ],
       "admission": "Tier 1 regime window; Tier 2 dense-onset window",
       "windows": {
-        "tier1_regime": {
-          "start_input": null,
-          "length": 720,
-          "modes": {
-            "extruded_bubble": [
-              "L"
-            ]
-          },
-          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
-        },
         "tier2_dense_onsets": {
           "start_input": null,
           "length": 540,
           "modes": {
-            "shockwave_grid": [
-              "L"
-            ],
             "sphere": [
               "L"
             ]
@@ -141,6 +128,30 @@
             ]
           },
           "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
+        },
+        "neon_sky_pulse_excursion": {
+          "start_input": 1170,
+          "length": 540,
+          "start_s": 12.86987,
+          "end_s": 18.798743,
+          "modes": {
+            "shockwave_grid": [
+              "L"
+            ]
+          },
+          "selection": "Lead-selected candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.11: max sum within-bucket sky beat-pulse ranges; coarse pulse excursion, not onset count. Six fully drawn contiguous 90-input buckets; earliest ties, input zero permitted. Ranking only reused from old fixture86989d36; consumed pulse/reaction-band lanes are static-terrain independent. All new material binds committed extended fixture5dbb1b2b, not old geometry/pixels/provenance. Receipt 20261201_neon_regime_selection/selected_mode_enabled/selection_proposal.json; native aggregate pending, never reselect."
+        },
+        "eb_shell_radius_excursion": {
+          "start_input": 270,
+          "length": 720,
+          "start_s": 2.969604,
+          "end_s": 10.878724,
+          "modes": {
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.12: selected once by predeclared positive used-shell radius criterion; eight fully drawn 90-input buckets, positive shell/pool counts, earliest ties and input zero eligible. Receipt 20261201_eb_regime_selection/shell_radius/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -159,16 +170,6 @@
       ],
       "admission": "Tier 1 regime window",
       "windows": {
-        "tier1_regime": {
-          "start_input": null,
-          "length": 720,
-          "modes": {
-            "extruded_bubble": [
-              "L"
-            ]
-          },
-          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
-        },
         "bubble_sustained_large_radius": {
           "start_input": 3870,
           "length": 720,
@@ -180,6 +181,18 @@
             ]
           },
           "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
+        },
+        "eb_shell_sustained_large_radius": {
+          "start_input": 90,
+          "length": 720,
+          "start_s": 0.989706,
+          "end_s": 8.898672,
+          "modes": {
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.12: selected once by predeclared positive used-shell radius criterion; eight fully drawn 90-input buckets, positive shell/pool counts, earliest ties and input zero eligible. Receipt 20261201_eb_regime_selection/shell_radius/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -198,16 +211,6 @@
       ],
       "admission": "Tier 1 regime window",
       "windows": {
-        "tier1_regime": {
-          "start_input": null,
-          "length": 720,
-          "modes": {
-            "extruded_bubble": [
-              "L"
-            ]
-          },
-          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
-        },
         "bubble_max_radius_excursion": {
           "start_input": 4590,
           "length": 720,
@@ -219,6 +222,18 @@
             ]
           },
           "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
+        },
+        "eb_shell_max_radius_excursion": {
+          "start_input": 3060,
+          "length": 720,
+          "start_s": 33.659847,
+          "end_s": 41.56877,
+          "modes": {
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.12: selected once by predeclared positive used-shell radius criterion; eight fully drawn 90-input buckets, positive shell/pool counts, earliest ties and input zero eligible. Receipt 20261201_eb_regime_selection/shell_radius/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -237,16 +252,6 @@
       ],
       "admission": "Tier 1 regime window",
       "windows": {
-        "tier1_regime": {
-          "start_input": null,
-          "length": 720,
-          "modes": {
-            "extruded_bubble": [
-              "L"
-            ]
-          },
-          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
-        },
         "bubble_sustained_mean_radius": {
           "start_input": 4680,
           "length": 720,
@@ -258,6 +263,18 @@
             ]
           },
           "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
+        },
+        "eb_shell_sustained_mean_radius": {
+          "start_input": 4410,
+          "length": 720,
+          "start_s": 48.508887,
+          "end_s": 56.418664,
+          "modes": {
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.12: selected once by predeclared positive used-shell radius criterion; eight fully drawn 90-input buckets, positive shell/pool counts, earliest ties and input zero eligible. Receipt 20261201_eb_regime_selection/shell_radius/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -281,9 +298,6 @@
           "start_input": null,
           "length": 540,
           "modes": {
-            "shockwave_grid": [
-              "L"
-            ],
             "sphere": [
               "L"
             ]
@@ -375,6 +389,31 @@
             ]
           },
           "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.9: selected once by predeclared consumed bars criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_spectrum_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
+        },
+        "neon_sustained_terrain_drives": {
+          "start_input": 2250,
+          "length": 540,
+          "start_s": 24.750901,
+          "end_s": 30.678963,
+          "modes": {
+            "shockwave_grid": [
+              "L"
+            ]
+          },
+          "selection": "Lead-selected candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.11: max six-bucket mean of pooled basin reaction-band drives. Six fully drawn contiguous 90-input buckets; earliest ties, input zero permitted. Ranking only reused from old fixture86989d36; consumed pulse/reaction-band lanes are static-terrain independent. All new material binds committed extended fixture5dbb1b2b, not old geometry/pixels/provenance. Receipt 20261201_neon_regime_selection/selected_mode_enabled/selection_proposal.json; native aggregate pending, never reselect."
+        },
+        "neon_branch": {
+          "start_input": 20,
+          "length": 12,
+          "start_s": 0.221527,
+          "end_s": 0.341416,
+          "modes": {
+            "shockwave_grid": [
+              "L",
+              "P"
+            ]
+          },
+          "selection": "Lead-selected candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.11: 191 named High branch sentinels excluding only actual resolved canonical tuple; original input-zero prefix[0,32), selected[20,32), actual expanded4K/DPR1.5/default owner with frozen extended fixture5dbb1b2b. CPU resource/record qualification and complete192 native controls are separate; native aggregate pending. Not isolated visible-pass contribution. Never reselect."
         }
       }
     },
@@ -423,23 +462,10 @@
       ],
       "admission": "Tier 1 regime window; Tier 2 quiet-to-loud window",
       "windows": {
-        "tier1_regime": {
-          "start_input": null,
-          "length": 720,
-          "modes": {
-            "extruded_bubble": [
-              "L"
-            ]
-          },
-          "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
-        },
         "tier2_quiet_to_loud": {
           "start_input": null,
           "length": 540,
           "modes": {
-            "shockwave_grid": [
-              "L"
-            ],
             "sphere": [
               "L"
             ]
@@ -517,6 +543,30 @@
             ]
           },
           "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
+        },
+        "neon_terrain_drive_rise": {
+          "start_input": 0,
+          "length": 540,
+          "start_s": 0.0,
+          "end_s": 5.928418,
+          "modes": {
+            "shockwave_grid": [
+              "L"
+            ]
+          },
+          "selection": "Lead-selected candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.11: max last-three minus first-three mean pooled basin reaction-band drives; not audio loudness. Six fully drawn contiguous 90-input buckets; earliest ties, input zero permitted. Ranking only reused from old fixture86989d36; consumed pulse/reaction-band lanes are static-terrain independent. All new material binds committed extended fixture5dbb1b2b, not old geometry/pixels/provenance. Receipt 20261201_neon_regime_selection/selected_mode_enabled/selection_proposal.json; native aggregate pending, never reselect."
+        },
+        "eb_shell_radius_rise": {
+          "start_input": 1890,
+          "length": 720,
+          "start_s": 20.790156,
+          "end_s": 28.699113,
+          "modes": {
+            "extruded_bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.12: selected once by predeclared positive used-shell radius criterion; eight fully drawn 90-input buckets, positive shell/pool counts, earliest ties and input zero eligible. Receipt 20261201_eb_regime_selection/shell_radius/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },

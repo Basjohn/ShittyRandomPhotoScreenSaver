@@ -203,20 +203,12 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     actual consumed response lanes. Use the landed production-resolved coverage enumerators; close actual
     native draw/resource gates and expanded-P admission for Neon Lake and Waveform. Their setting reachability
     and CPU builder controls do not establish native visibility. Neon response windows are proposed, not admitted.
-    Prove Neon native draw/resource eligibility with its frozen extended authored terrain and strict declared
-    stored/whole-origin edges. Its one-time authored growth is complete; replay only the static record. Retained
-    musical-window rankings are source-independent of that terrain, but their fixture provenance and pixels do
-    not transfer. Two all-on origin controls have passed actual Vulkan draw/readback and teardown; finish the
-    explicitly selected190 remaining short High controls before admitting windows/P policy. All 190 CPU deliveries of 32 inputs
-    are complete; finish the in-flight native selection, with one fresh process per case hashing only[20,32).
-    This one-time finite coverage milestone reuses the two observed controls; no full-song branch repeats or
-    process-batch renderer is justified by the measured warm2.5s native control. Keep the shared material/Sentinel schema stable.
-    Keep admission fail-closed; all acceptance quality is High (operator, 1 Dec), with no Balanced/Performance work.
-    Select EB's five fixed windows from the landed used-shell radius pools (Fast guide§13), then finish actual
-    expanded native draw/resource admission. Its retained activity-only qualification take was insufficient;
-    preserve it without repeating the rejected ranking. Do not change EB behavior or chase its accepted114.25s L cost.
-    Capture and compare admitted Spline Curve, Spectrum and Bubble material after Neon releases the GPU;
-    Fast guide§18.8–18.10 owns their bounded native controls and fixed windows. Reuse them, no new mode sweeps.
+    Capture and compare the remaining admitted sets: Spectrum, Spline Curve, Bubble, EB and Neon Lake.
+    Fast guide sections 18.8-18.12 own their fixed windows, fixtures and completed bounded native controls;
+    reuse those controls. Neon covers all 192 High tuples; EB now covers Deep Light without duplicating its
+    canonical Sunlit Surface setting. Run each complete initial set once, with explicit mode/layers and the
+    documented budget acknowledgement; ordinary changes select only the affected case. Keep the shared
+    material/Sentinel schema stable and acceptance quality High only.
     Oscilloscope, ES and Waveform have complete High/Vulkan reference sets, deterministic P repeats and passing
     comparisons; reuse Fast guide §18.5–18.7, never recapture to reorient. The short
     `--case ... --execute` routine command is documented in §18.1.
