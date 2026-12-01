@@ -942,8 +942,8 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
 - [ ] Close the remaining production-program coverage gaps using actual resolved snapshots and observed draws,
   rather than enumerating an impossible Cartesian product of settings. `reactivity_store.uncovered_variants`
   now accounts for Oscilloscope's frozen canonical Glow-on fixture and admitted off sentinel. ES has the finite
-  High-only settings enumerator below, with native material admission still blocked; Neon Lake and Waveform remain
-  unenumerated, and Sphere is an explicitly unprotected placeholder. Oscilloscope's settings reachability runs the resolved activation through the real
+  High-only settings enumerator and admitted material (§18.6); Neon Lake and Waveform are enumerated below,
+  with native draw/resource admission still pending. Sphere is an explicitly unprotected placeholder. Oscilloscope's settings reachability runs the resolved activation through the real
   presentation applier and frame-parameter capture before the production Glow predicate. A dropped setting refuses.
   Reuse each mode's production variant/builder;
   verify the canonical fixture's observed tuple before assigning a sentinel. The mode-local controls must cover:
@@ -1276,8 +1276,9 @@ and ES use only active level/peak lanes; ES indices are discarded. Devcurve pool
 uses flare/drive values without trace coordinates. Sphere, Neon Lake and EB retain their selected drives/counts.
 Bubble additionally pools the active payload radii (the verified native position row's radius component), discarding
 coordinates, alpha, order and padding. Positive Bubble/ES instance counts require their corresponding pools.
-Waveform currently retains counts only, explicitly labelled as a limitation; its view cannot explain waveform
-shape or musical amplitude. No view retains raw audio, native records, point positions
+Waveform pools retained valid knot half-width/emission and strength-gated used Pulse Rim fields as described
+in §13, with structural counts kept separate. Its view cannot establish waveform shape, acoustic amplitude or
+visible response. No view retains raw audio, native records, point positions
 or individual trajectories. An identical view does not prove that unobserved state or pixels are unchanged.
 
 Missing accepted views report diagnostic unavailability without spending a replay; malformed/incompatible views
