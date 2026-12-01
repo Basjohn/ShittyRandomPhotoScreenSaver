@@ -398,6 +398,30 @@ def _neon_variant_of_configuration(configuration) -> tuple:
     return variant_of(snapshot)
 
 
+def _waveform_variants() -> dict[tuple, str]:
+    """The sole reachable code-owned backdrop; stages and fixed samples are not program axes."""
+    from core.waveform_ribbon_scene import Recipe
+
+    return {(tuple(float(c) for c in Recipe().environment.backdrop),): 'production compiler backdrop'}
+
+
+def _waveform_variant_of_configuration(configuration) -> tuple:
+    from types import SimpleNamespace
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+    from tools.visualizer_replay.reactivity_settings import projected_waveform_configuration
+
+    mode = 'waveform_ribbon'
+    if configuration.presentation.mode != mode or configuration.presentation.scene3d_detail != CANONICAL_DETAIL:
+        raise Refused('waveform_ribbon: coverage requires its explicit High presentation')
+    try:
+        compiled = projected_waveform_configuration(configuration)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise Refused(f'waveform_ribbon: incomplete or changed frame configuration projection: {error}') from error
+    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(scene=compiled.base)))
+    variant_of, _build = GENERIC_MODE_PROGRAM_VARIANTS[mode]
+    return variant_of(snapshot)
+
+
 #: Per mode with several native programs (``native_route.GENERIC_MODE_PROGRAM_VARIANTS``): material-required High variants
 #: build -> its meaning, and the variant resolved acceptance settings select. This is settings reachability, not
 #: proof that a native pass drew; material admission still requires observed draw controls. A mode without an entry
@@ -407,6 +431,7 @@ VARIANT_ENUMERATORS = {
     "oscilloscope": (_osc_variants, _osc_variant_of_configuration),
     "extruded_spectrum": (_es_material_variants, _es_variant_of_configuration),
     "shockwave_grid": (_neon_variants, _neon_variant_of_configuration),
+    "waveform_ribbon": (_waveform_variants, _waveform_variant_of_configuration),
 }
 
 

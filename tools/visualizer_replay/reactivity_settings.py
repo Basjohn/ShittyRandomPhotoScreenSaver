@@ -252,3 +252,28 @@ def projected_capture_host(configuration: AcceptanceConfiguration):
                            _bar_count=model.resolve_bar_count(mode))
     apply_logical_vis_mode_kwargs(host, kwargs)
     return host
+
+
+def projected_waveform_configuration(configuration: AcceptanceConfiguration):
+    """Compile Waveform through its actual capture reads, without advancing its logical clock."""
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    from widgets.spotify_visualizer.waveform_ribbon_capture import _reads
+    from widgets.spotify_visualizer.waveform_ribbon_frame_runtime import WaveformRibbonFrameRuntime
+    from widgets.spotify_visualizer.waveform_ribbon_parameters import detached
+
+    if configuration.presentation.mode != 'waveform_ribbon':
+        raise ValueError('Waveform projection requires its own presentation')
+    host = projected_capture_host(configuration)
+    reads, configuration_keys, _camera_keys = _reads(require_mode_settings('waveform_ribbon'))
+    values = {key: getattr(host if logical else host.presentation_config_host, attribute)
+              for key, logical, attribute in reads if key in configuration_keys}
+    if any(detached(values[key]) != detached(configuration.visualizer[key]) for key in configuration_keys):
+        raise ValueError('Waveform capture changed resolved configuration')
+    runtime = WaveformRibbonFrameRuntime()
+    try:
+        compiled = runtime.configure(values)
+        if compiled is None:
+            raise ValueError('Waveform compiler did not admit configuration')
+        return compiled
+    finally:
+        runtime.retire()

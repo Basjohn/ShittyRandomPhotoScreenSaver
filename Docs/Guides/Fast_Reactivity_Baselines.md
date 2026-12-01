@@ -994,6 +994,15 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
     No sentinel, window or expanded-P admission is added by this enumeration slice; choose native controls sparsely.
   - Waveform: the program tuple carries backdrop identity; dynamic fog/stray/burst/floor-give pass gates are separate
     draw coverage. Do not invent quality variants or enumerate arbitrary continuous backdrop colours.
+    The reachable backdrop is the production compiler's code-owned `Environment` policy, with no exposed backdrop
+    control: exactly one reachable tuple. The fixed scene sample request and all stage passes remain in that program.
+    Settings reachability uses the actual logical/presentation appliers, capture control reads and runtime compiler
+    before the registered native predicate. Mist/Free Strands/Sparks toggles and Floor Give change stage counts,
+    not program identity. Positive fog dispatch, yielding-floor groups, ribbon/stray vertices, active burst payload
+    and the size-dependent floor pre-pass remain separate material obligations; declaring their passes proves none
+    drew. The route holds priming history and mismatched/absent framed views. Floor textures and valid actual
+    history/cohort/birth streams still require native evidence. No setting edge, sentinel, P policy or window is
+    admitted by the one-tuple enumeration.
   Synthetic one-predicate CPU controls prove builder dependencies; short fixed native sentinels cover only branches
   not already exercised by admitted canonical material. Supporting a builder does not establish observed coverage.
 - [ ] Only after the applicable A–G gates are green for a mode: capture that mode's replacement set once.
