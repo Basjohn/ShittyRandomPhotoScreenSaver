@@ -94,6 +94,13 @@ P_PRESENTATIONS = {"oscilloscope": _expanded_presentation(
     "extruded_spectrum": _expanded_presentation(
         {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
     "waveform_ribbon": _expanded_presentation(
+        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
+    # Native expanded-owner draw controls admitted in guide18.8–18.10; permanent reference gates stay separate.
+    "devcurve": _expanded_presentation(
+        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
+    "spectrum": _expanded_presentation(
+        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
+    "bubble": _expanded_presentation(
         {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"})}
 
 FIXTURE_FOLDER = STORE / "settings"
@@ -106,6 +113,8 @@ FIXTURES: dict[str, str] = {
     "extruded_spectrum": "extruded_spectrum_tier2_fixture.json",
     "shockwave_grid": "shockwave_grid_tier2_fixture.json",
     "waveform_ribbon": "waveform_tier2_fixture.json",
+    "devcurve": "devcurve_tier2_fixture.json",
+    "spectrum": "spectrum_tier2_fixture.json",
 }
 CODE_VARIANT = "a"
 

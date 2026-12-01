@@ -1404,3 +1404,52 @@ The promoted fixture has LF SHA `96de67d43ff77906d80d8cc332efd6d44e348228cfe1849
 `20261201_waveform_stage_native/fixture_format_receipt.json` verifies parsed JSON equality with the historical
 response fixture before permanent capture; it does not rewrite any stored reading. All54 closed Oscilloscope/ES
 reference entries retain their exact material, fixture and settings provenance.
+
+### 18.8 Spline Curve High material admission
+
+The lead admits Spline Curve (`devcurve`) windows selected once from actual consumed curve extents under the frozen
+Custom fixture, before permanent capture. Each consists of six fully drawn 90-input buckets; ties choose the
+earliest eligible window and input zero is allowed. The four bass/vocals/mids/transients curve ranges describe
+coarse native input extent, not musical onsets, acoustic loudness or visible contribution.
+
+| Recording | Fixed L-only window | Consumed-lane criterion |
+| --- | --- | --- |
+| anything_mixed2 | devcurve_extent_excursion [180,720) | Maximum sum of within-bucket extent ranges over six buckets and four lanes. |
+| human_heavy1 | devcurve_sustained_extent [4680,5220) | Maximum six-bucket mean sum of the four consumed curve extents. |
+| ragdoll_quiet_intro_loud_end1 | devcurve_extent_rise [4500,5040) | Maximum last-three minus first-three bucket mean summed extent. |
+
+`20261201_devcurve_regime_selection/{predeclared_criteria,selection_proposal}.json` retains criteria, scores,
+recording identities and exact timestamps. The promoted `devcurve_tier2_fixture.json` preserves the captured LF
+bytes with SHA `f3c73d02f8e0db15244e91f683442250a6e8a4a63633ab49d5b3658664cb7449`; it is a frozen proof input,
+not a mutable preset or a test of authorable defaults. Ordinary canonical Nightsolong L and independently expanded
+canonical P remain the Tier 2 full takes. The admitted P definition is 3840×2160, DPR 1.5, default style through
+`expanded_production_owner_v1`, with no additional sentinel: this mode has one program and no distinct stage fixture
+has been identified.
+
+`20261201_devcurve_expanded_control/eligibility_receipt.json` records the real expanded owner prefix [0,32),
+selected [20,32), 96 consumed samples, four positive curve extents and positive foreground-specular alpha. These
+are CPU record/geometry facts. The bounded Vulkan control in
+`20261201_devcurve_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean
+teardown in2.209s. Its fresh child uses the preselected GPU/runtime and an explicitly hashed native module.
+The lead admits this material; permanent capture, deterministic P repeat and comparison remain separate.
+This does not establish physical cadence or isolated visible-pass contribution.
+
+### 18.9 Spectrum High material admission
+
+The admitted frozen codevariant-a Custom fixture and expanded 3840×2160/DPR 1.5/default P definition accompany three L-only windows: `spectrum_bar_excursion` [1620,2160), `spectrum_sustained_bar_level` [2160,2700), and `spectrum_bar_level_rise` [1980,2520). Each was selected once from six fully drawn 90-input buckets using respectively pooled mean-bar excursion, sustained mean, and last-three minus first-three mean; earliest ties, input zero eligible. These are consumed bar statistics, not audio semantics. The receipt `20261201_spectrum_regime_selection/selection_proposal.json` records identities and exact timestamps. The LF fixture SHA is `1b7f78503e92addb69db6e4802f2943646ce06c1c41a7729e109981aa44bcf20`; this is separate from the Spectrum smoothing investigation.
+
+`20261201_spectrum_expanded_control/eligibility_receipt.json` records a CPU owner prefix [0,32), selected [20,32), actual expanded geometry and29positive-data bars. The dedicated Spectrum Vulkan control in
+`20261201_spectrum_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean
+teardown in2.074s, with preselected GPU/runtime and a hashed native module. The lead admits the material;
+permanent capture, deterministic P repeat and comparison remain open. Physical smoothness/response remains
+the separate8.14hold, not an L/P claim.
+
+### 18.10 Bubble High material admission
+
+The existing frozen Bubble fixture and expanded 3840×2160/DPR 1.5/default P definition accompany five L-only 720-input windows, all selected from eight fully drawn 90-input buckets with positive radius pools, earliest ties and input zero eligible. Existing `samesea` challenge material remains unchanged. The windows and consumed-radius criteria are recorded in `20261201_bubble_regime_selection/selection_proposal.json`: ragdoll `bubble_radius_rise` [1890,2610), anything `bubble_radius_excursion` [1530,2250), cindarellaman `bubble_sustained_large_radius` [3870,4590), dontyousee `bubble_max_radius_excursion` [4590,5310), and growingpains `bubble_sustained_mean_radius` [4680,5400). These are radius statistics, not onset counts or audio semantics.
+
+`20261201_bubble_expanded_control/eligibility_receipt.json` records CPU owner prefix [0,32), selected [20,32), positive radius and alpha, ambient and trail payloads. The dedicated Bubble Vulkan control in
+`20261201_bubble_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean
+teardown in2.056s, with preselected GPU/runtime and a hashed native module. The lead admits this material;
+permanent capture, deterministic P repeat and comparison remain open. The control does not isolate visible
+contribution of every pass or establish physical cadence.

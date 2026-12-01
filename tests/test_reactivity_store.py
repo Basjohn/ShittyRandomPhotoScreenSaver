@@ -287,7 +287,6 @@ def test_oscilloscope_resolved_branches_keep_draw_and_attachment_dependencies():
         assert any(isinstance(p, BloomStep) for p in program['passes']) == variant
         assert {p.form for p in program['passes'] if isinstance(p, CompositeStep)} == ({'overlay_glow'} if variant else {'overlay'})
     assert rs._osc_variant_of_configuration(canonical) == (canonical.visualizer['osc_glow'] > 0)
-    assert rs.fixture_identity("devcurve") == {"code_variant": rs.CODE_VARIANT}
 
 
 def _timed_store(folder: Path, mode: str, runs, wall_s: float) -> None:

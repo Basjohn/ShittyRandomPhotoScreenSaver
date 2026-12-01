@@ -38,9 +38,6 @@
           "start_input": null,
           "length": 720,
           "modes": {
-            "bubble": [
-              "L"
-            ],
             "extruded_bubble": [
               "L"
             ]
@@ -51,13 +48,7 @@
           "start_input": null,
           "length": 540,
           "modes": {
-            "devcurve": [
-              "L"
-            ],
             "shockwave_grid": [
-              "L"
-            ],
-            "spectrum": [
               "L"
             ],
             "sphere": [
@@ -114,6 +105,42 @@
             ]
           },
           "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.7: original prefix [0,372), selected [360,372); actual expanded 4K/DPR1.5 owner has positive fog, floor give, live strand cohorts and burst births, and Vulkan control has 309 draws and 12 readbacks. Receipt 20261201_waveform_stage_eligibility/eligibility_receipt.json and 20261201_waveform_stage_native/child.json; not isolated pass visibility. Never reselect."
+        },
+        "devcurve_extent_excursion": {
+          "start_input": 180,
+          "length": 540,
+          "start_s": 1.979781,
+          "end_s": 7.908787,
+          "modes": {
+            "devcurve": [
+              "L"
+            ]
+          },
+          "selection": "Lead-selected candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.8: maximum sum of within-bucket range over four consumed curve extents across six buckets. Six contiguous fully drawn 90-input buckets, earliest ties; input zero eligible. Coarse consumed curve extent, not onset/audio loudness or visible contribution. Receipt 20261201_devcurve_regime_selection/selection_proposal.json; native gate pending, never reselect at compare time."
+        },
+        "spectrum_bar_excursion": {
+          "start_input": 1620,
+          "length": 540,
+          "start_s": 17.819784,
+          "end_s": 23.749183,
+          "modes": {
+            "spectrum": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.9: selected once by predeclared consumed bars criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_spectrum_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
+        },
+        "bubble_radius_excursion": {
+          "start_input": 1530,
+          "length": 720,
+          "start_s": 16.829411,
+          "end_s": 24.738518,
+          "modes": {
+            "bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -136,14 +163,23 @@
           "start_input": null,
           "length": 720,
           "modes": {
-            "bubble": [
-              "L"
-            ],
             "extruded_bubble": [
               "L"
             ]
           },
           "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        },
+        "bubble_sustained_large_radius": {
+          "start_input": 3870,
+          "length": 720,
+          "start_s": 42.56986,
+          "end_s": 50.47918,
+          "modes": {
+            "bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -166,14 +202,23 @@
           "start_input": null,
           "length": 720,
           "modes": {
-            "bubble": [
-              "L"
-            ],
             "extruded_bubble": [
               "L"
             ]
           },
           "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        },
+        "bubble_max_radius_excursion": {
+          "start_input": 4590,
+          "length": 720,
+          "start_s": 50.489437,
+          "end_s": 58.398307,
+          "modes": {
+            "bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -196,14 +241,23 @@
           "start_input": null,
           "length": 720,
           "modes": {
-            "bubble": [
-              "L"
-            ],
             "extruded_bubble": [
               "L"
             ]
           },
           "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        },
+        "bubble_sustained_mean_radius": {
+          "start_input": 4680,
+          "length": 720,
+          "start_s": 51.479526,
+          "end_s": 59.38813,
+          "modes": {
+            "bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -227,13 +281,7 @@
           "start_input": null,
           "length": 540,
           "modes": {
-            "devcurve": [
-              "L"
-            ],
             "shockwave_grid": [
-              "L"
-            ],
-            "spectrum": [
               "L"
             ],
             "sphere": [
@@ -303,6 +351,30 @@
             ]
           },
           "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.7: Maximum six-bucket mean pooled retained knot width. Six contiguous fully drawn 90-input buckets with positive pooled counts, earliest ties; input zero eligible. Receipt 20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json; never reselect."
+        },
+        "devcurve_sustained_extent": {
+          "start_input": 4680,
+          "length": 540,
+          "start_s": 51.480148,
+          "end_s": 57.409112,
+          "modes": {
+            "devcurve": [
+              "L"
+            ]
+          },
+          "selection": "Lead-selected candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.8: maximum six-bucket mean sum of four consumed curve extents. Six contiguous fully drawn 90-input buckets, earliest ties; input zero eligible. Coarse consumed curve extent, not onset/audio loudness or visible contribution. Receipt 20261201_devcurve_regime_selection/selection_proposal.json; native gate pending, never reselect at compare time."
+        },
+        "spectrum_sustained_bar_level": {
+          "start_input": 2160,
+          "length": 540,
+          "start_s": 23.760871,
+          "end_s": 29.689077,
+          "modes": {
+            "spectrum": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.9: selected once by predeclared consumed bars criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_spectrum_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
@@ -355,9 +427,6 @@
           "start_input": null,
           "length": 720,
           "modes": {
-            "bubble": [
-              "L"
-            ],
             "extruded_bubble": [
               "L"
             ]
@@ -368,13 +437,7 @@
           "start_input": null,
           "length": 540,
           "modes": {
-            "devcurve": [
-              "L"
-            ],
             "shockwave_grid": [
-              "L"
-            ],
-            "spectrum": [
               "L"
             ],
             "sphere": [
@@ -418,6 +481,42 @@
             ]
           },
           "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md 18.7: Maximum last-three minus first-three bucket mean pooled emission, not audio loudness. Six contiguous fully drawn 90-input buckets with positive pooled counts, earliest ties; input zero eligible. Receipt 20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json; never reselect."
+        },
+        "devcurve_extent_rise": {
+          "start_input": 4500,
+          "length": 540,
+          "start_s": 49.499551,
+          "end_s": 55.429157,
+          "modes": {
+            "devcurve": [
+              "L"
+            ]
+          },
+          "selection": "Lead-selected candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.8: maximum last-three minus first-three bucket mean summed consumed curve extent. Six contiguous fully drawn 90-input buckets, earliest ties; input zero eligible. Coarse consumed curve extent, not onset/audio loudness or visible contribution. Receipt 20261201_devcurve_regime_selection/selection_proposal.json; native gate pending, never reselect at compare time."
+        },
+        "spectrum_bar_level_rise": {
+          "start_input": 1980,
+          "length": 540,
+          "start_s": 21.779386,
+          "end_s": 27.708571,
+          "modes": {
+            "spectrum": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.9: selected once by predeclared consumed bars criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_spectrum_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
+        },
+        "bubble_radius_rise": {
+          "start_input": 1890,
+          "length": 720,
+          "start_s": 20.790156,
+          "end_s": 28.699113,
+          "modes": {
+            "bubble": [
+              "L"
+            ]
+          },
+          "selection": "Lead candidate 1 Dec 2026, Fast_Reactivity_Baselines.md 18.10: selected once by predeclared consumed radius criterion; all inputs drawn, earliest ties, input zero eligible. Receipt 20261201_bubble_regime_selection/selection_proposal.json. Awaiting native; never reselect at compare."
         }
       }
     },
