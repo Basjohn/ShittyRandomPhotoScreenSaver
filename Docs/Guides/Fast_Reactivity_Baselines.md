@@ -986,10 +986,15 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
     At explicit High the sample request is fixed at 4. The finite tuple has Glow off/on, Sky off/on, three reachable
     celestial states (body off, body on without rays, body on with rays), marks off/on, Water Lines off/on, water
     reflection off/on and terrain delta absent/present: 192 material-capable tuples. Rays without a body are
-    unreachable. Ninety-six named nonterrain setting edges preserve the selected terrain; the audio/input-only
-    replay cannot turn an unextended authored terrain into a grown one. Grown input is a separate static authored
-    heightfield (persisted origin/basin) carried by the existing frozen settings-sidecar path, never a fabricated
-    texture, injected delta, new setting or new authoring lifecycle. Its all-zero present delta still selects grown.
+    unreachable. The frozen fixture preserves the resolved code-variant reactivity controls and extends its authored
+    terrain once, offline, with production `grow_heightfield`: original cells remain exact, with a persisted smaller
+    basin/origin. Replay performs no growth. The 192 named edges combine the 96 nonterrain representatives with
+    strictly typed `TerrainOrigin("stored"|"whole")`: retain that authored origin or interpret the same grid as whole
+    authored terrain, preserving size, heights and basin. Only the existing Neon terrain Custom key is supported;
+    strict normalization precedes its real admission hook and changed results refuse. No arbitrary Custom record,
+    fabricated texture, injected delta, new setting or authoring lifecycle is added. A present all-zero delta still
+    selects grown. Existing response-lane rankings remain music-window candidates by source independence from
+    terrain; old fixture provenance and native pixels do not transfer to the new fixture or origin interpretation.
     Settings reachability and CPU builder checks admit no native material. Actual records must establish positive
     `drawn`; mirrored stages additionally need reflection on, a reflected lines/marks stage and eye height above
     0.001; rays additionally need `shaft_on`, body depth at least 0.05 and nonzero shaft energy. Alpha/strength,

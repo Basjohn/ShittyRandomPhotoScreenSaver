@@ -13,6 +13,16 @@ class ColourAlpha:
     alpha: int
 
 
+@dataclass(frozen=True, slots=True)
+class TerrainOrigin:
+    """Finite interpretation of the selected static Neon terrain, never a replacement grid."""
+    policy: str
+
+    def __post_init__(self) -> None:
+        if type(self.policy) is not str or self.policy not in ('stored', 'whole'):
+            raise ValueError('terrain origin policy must be stored or whole')
+
+
 def _es_edges() -> dict[str, dict]:
     """Finite predicate representatives, not admitted sentinels or an arbitrary setting parser."""
     from itertools import product
@@ -33,24 +43,25 @@ def _es_edges() -> dict[str, dict]:
 
 
 def _neon_edges() -> dict[str, dict]:
-    """Finite nonterrain representatives; the selected authored terrain is never replaced or grown."""
+    """Finite representatives; origin interpretation never replaces or grows the selected grid."""
     from itertools import product
     from rendering.gl_programs.neon_lake_basin_options import BASIN_SURFACE_STYLES
 
     styles = {marks: next(name for name, bits in BASIN_SURFACE_STYLES.items() if bool(bits & 2) == marks)
               for marks in (False, True)}
     edges = {}
-    for glow, sky, celestial, marks, lines, reflection in product((False, True), (False, True),
-            ('off', 'body', 'rays'), (False, True), (False, True), (False, True)):
+    for glow, sky, celestial, marks, lines, reflection, origin in product((False, True), (False, True),
+            ('off', 'body', 'rays'), (False, True), (False, True), (False, True), ('stored', 'whole')):
         name = (f':neon_glow{int(glow)}_sky{int(sky)}_{celestial}_marks{int(marks)}'
-                f'_lines{int(lines)}_reflection{int(reflection)}')
+                f'_lines{int(lines)}_reflection{int(reflection)}_origin_{origin}')
         edges[name] = {'shockwave_grid_glow': 1.0 if glow else 0.0,
                        'shockwave_grid_sky_enabled': sky, 'shockwave_grid_sun_enabled': celestial != 'off',
                        'shockwave_grid_sun_rays_enabled': celestial == 'rays',
                        'shockwave_grid_sun_rays_strength': 1.0 if celestial == 'rays' else 0.0,
                        'shockwave_grid_wire_display': styles[marks],
                        'shockwave_grid_water_lines': 1.0 if lines else 0.0,
-                       'shockwave_grid_water_reflection': 1.0 if reflection else 0.0}
+                       'shockwave_grid_water_reflection': 1.0 if reflection else 0.0,
+                       'shockwave_grid_terrain': TerrainOrigin(origin)}
     return edges
 
 
@@ -78,6 +89,9 @@ def _validate_edge(mode: str, edge: dict, *, settings: dict | None = None) -> di
     controls = {control.key: control for control in require_mode_settings(mode).controls if hasattr(control, 'key')}
     projected = {}
     for key, value in edge.items():
+        if isinstance(value, TerrainOrigin):
+            projected[key] = _terrain_origin_edge(mode, key, value, settings)
+            continue
         control = controls.get(key)
         if isinstance(control, Colour) and isinstance(value, ColourAlpha):
             if not control.alpha or type(value.alpha) is not int or not 0 <= value.alpha <= 255:
@@ -103,6 +117,37 @@ def _validate_edge(mode: str, edge: dict, *, settings: dict | None = None) -> di
             raise ValueError(f'{mode}: edge value for {key} is changed by admission')
         projected[key] = value
     return projected
+
+
+def _terrain_origin_edge(mode: str, key: str, edge: TerrainOrigin, settings: dict | None) -> dict:
+    """The one supported Custom edge, validated strictly before the product's repairing admission hook."""
+    from copy import deepcopy
+    from importlib import import_module
+    from core.settings.visualizer_mode_settings import Custom, require_mode_settings
+    from rendering.gl_programs.heightfield import heightfield_origin, normalize_heightfield
+
+    if mode != 'shockwave_grid' or key != 'shockwave_grid_terrain' or settings is None:
+        raise ValueError('terrain origin edge requires the selected Neon terrain')
+    original = settings.get(key)
+    candidate = normalize_heightfield(original)  # malformed proof input never reaches repair/fallback
+    if candidate != original:
+        raise ValueError('terrain origin edge requires canonical authored terrain')
+    if edge.policy == 'stored' and heightfield_origin(candidate) == (0, 0, candidate['size'] - 1):
+        raise ValueError('stored terrain origin requires an extended authored fixture')
+    if edge.policy == 'whole':
+        candidate.pop('origin', None)
+    candidate = normalize_heightfield(candidate)
+    owners = [entry for entry in require_mode_settings(mode).entries
+              if isinstance(entry, Custom) and entry.keys == (key,) and entry.admit]
+    if len(owners) != 1:
+        raise ValueError('terrain origin edge has no unique spec-owned Custom admission')
+    module, separator, name = owners[0].admit.partition(':')
+    if not separator:
+        raise ValueError('terrain origin edge has no valid Custom admission hook')
+    admitted = getattr(import_module(module), name)(key, deepcopy(candidate), deepcopy(candidate))
+    if normalize_heightfield(admitted) != candidate:
+        raise ValueError('terrain origin edge is changed by Custom admission')
+    return candidate
 
 
 @dataclass(frozen=True, slots=True)

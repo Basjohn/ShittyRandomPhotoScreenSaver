@@ -41,17 +41,16 @@ def _configuration(**updates):
     return replace(selected, visualizer=dict(resolved))
 
 
-@pytest.mark.parametrize('grown', [False, True])
 @pytest.mark.parametrize('run', RUNS)
 def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builder(
-        monkeypatch, authored_fixtures, grown, run):
+        run):
     from rendering.native import shockwave_grid_program as program
     from rendering.native.shockwave_grid_shaders import pass_name
     from widgets.spotify_visualizer.config_applier import shockwave_grid_parameters
 
-    _select_fixture(monkeypatch, authored_fixtures, grown)
     configuration = settings.resolved_configuration(MODE, run)
     edge = settings.SETTING_EDGES[MODE][run]
+    grown = edge['shockwave_grid_terrain'].policy == 'stored'
     expected = (4, edge['shockwave_grid_glow'] > 0, edge['shockwave_grid_sky_enabled'],
         edge['shockwave_grid_sun_enabled'], edge['shockwave_grid_sun_rays_enabled'],
         edge['shockwave_grid_wire_display'] != 'Glass', edge['shockwave_grid_water_lines'] > 0,
@@ -62,8 +61,7 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     delta = parameters['shockwave_grid_terrain'].get('delta')
     assert (delta is not None) == grown
     if grown:
-        # The real terrain overlay owner emits a present all-zero delta for this water-only authored grid.
-        assert len(delta) == 25 * 4 and not any(delta)
+        assert len(delta) == configuration.visualizer['shockwave_grid_terrain']['size'] ** 2 * 4
     built = program.program(actual)
     assert built['targets'][0].samples == actual[0]
     passes = {draw.name: draw for draw in built['passes']}
@@ -88,13 +86,12 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
             assert draw.when == 'reflections' and not draw.depth_write
 
 
-def test_registry_stays_complete_without_promoting_named_edges_to_material(monkeypatch, authored_fixtures):
-    _select_fixture(monkeypatch, authored_fixtures, False)
+def test_registry_stays_complete_without_promoting_named_edges_to_material(monkeypatch):
     every = store._neon_variants()
-    assert len(every) == 192 and len(RUNS) == 96
+    assert len(every) == len(RUNS) == 192
     assert all(not variant[4] or variant[3] for variant in every)
     reached = {store._neon_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in RUNS}
-    assert len(reached) == 96 and all(not variant[-1] for variant in reached)
+    assert reached == set(every)
     monkeypatch.setitem(store.SENTINELS, MODE, ())
     canonical = store._neon_variant_of_configuration(settings.resolved_configuration(MODE))
     missing = store.uncovered_variants(MODE)
@@ -108,9 +105,121 @@ def test_edges_preserve_selected_authored_terrain_and_colours(authored_fixtures)
     fixture['shockwave_grid_sun_color'] = [19, 47, 101, 199]
     for run in RUNS:
         selected = settings.acceptance_settings(MODE, run, fixture)
-        assert selected['shockwave_grid_terrain'] == fixture['shockwave_grid_terrain']
+        assert {k: v for k, v in selected['shockwave_grid_terrain'].items() if k != 'origin'} == {
+            k: v for k, v in fixture['shockwave_grid_terrain'].items() if k != 'origin'}
+        if settings.SETTING_EDGES[MODE][run]['shockwave_grid_terrain'].policy == 'stored':
+            assert selected['shockwave_grid_terrain'] == fixture['shockwave_grid_terrain']
+        else:
+            assert 'origin' not in selected['shockwave_grid_terrain']
         assert selected['shockwave_grid_sun_color'] == [19, 47, 101, 199]
     assert fixture['shockwave_grid_terrain']['origin'] == [1, 1, 2]
+
+
+def test_production_growth_preserves_test_owned_authored_cells_without_input_mutation():
+    from copy import deepcopy
+    from rendering.gl_programs.neon_terrain_extent import GROW_STEP, grow_heightfield
+
+    terrain = {'version': 1, 'size': 5, 'heights': [index / 32 for index in range(25)]}
+    before = deepcopy(terrain)
+    left = GROW_STEP // 2
+    grown = grow_heightfield(terrain, left, GROW_STEP - left, 0, GROW_STEP)
+    assert terrain == before
+    size, n = grown['size'], terrain['size']
+    assert all(grown['heights'][row * size + left:row * size + left + n] == terrain['heights'][row * n:(row + 1) * n]
+               for row in range(n))
+
+
+def test_frozen_fixture_has_valid_extended_authored_origin_and_stable_lf_bytes():
+    from rendering.gl_programs.heightfield import heightfield_basin, heightfield_origin, normalize_heightfield
+
+    terrain = settings.load_settings_fixture(store.fixture(MODE), MODE)['shockwave_grid_terrain']
+    assert normalize_heightfield(terrain) == terrain
+    origin = heightfield_origin(terrain)
+    basin = heightfield_basin(terrain)
+    assert origin != (0, 0, terrain['size'] - 1)
+    assert origin[0] <= basin[0] and origin[1] <= basin[1]
+    assert origin[0] + origin[2] >= basin[0] + basin[2]
+    assert origin[1] + origin[2] >= basin[1] + basin[2]
+    raw = store.fixture(MODE).read_bytes()
+    assert b'\r' not in raw and raw.endswith(b'\n')
+
+
+@pytest.mark.parametrize('policy', ['stored', 'whole'])
+def test_zero_delta_and_whole_origin_use_real_static_terrain_admission(monkeypatch, authored_fixtures, policy):
+    from copy import deepcopy
+    from core.settings.models import _visualizer_helpers
+    from widgets.spotify_visualizer.config_applier import shockwave_grid_parameters
+
+    _select_fixture(monkeypatch, authored_fixtures, True)
+    selected = settings.load_settings_fixture(authored_fixtures[True], MODE)
+    before = deepcopy(selected)
+    original = _visualizer_helpers.admit_heightfield_key
+    calls = []
+    def admitted(key, value, default):
+        calls.append(key)
+        return original(key, value, default)
+    monkeypatch.setattr(_visualizer_helpers, 'admit_heightfield_key', admitted)
+    run = next(name for name in RUNS if name.endswith('_origin_' + policy))
+    configuration = settings.resolved_configuration(MODE, run)
+    parameters = shockwave_grid_parameters(settings.projected_presentation(configuration))
+    delta = parameters['shockwave_grid_terrain'].get('delta')
+    assert (delta is not None) == (policy == 'stored')
+    if delta is not None:
+        assert len(delta) == 25 * 4 and not any(delta)
+    assert selected == before and 'shockwave_grid_terrain' in calls
+
+
+@pytest.mark.parametrize('bad', [None, {'version': 1, 'size': 5, 'heights': []},
+    {'version': 1, 'size': 2, 'heights': [float('nan')] * 4},
+    {'version': 1, 'size': 5, 'heights': [0.] * 25, 'origin': [1, 1, 2]}])
+def test_malformed_terrain_refuses_before_product_repair_can_substitute_default(monkeypatch, bad):
+    from core.settings.models import _visualizer_helpers
+
+    def forbidden(*args):
+        pytest.fail('malformed proof input reached repairing admission')
+    monkeypatch.setattr(_visualizer_helpers, 'admit_heightfield_key', forbidden)
+    with pytest.raises(ValueError):
+        settings._validate_edge(MODE, {'shockwave_grid_terrain': settings.TerrainOrigin('whole')},
+                                settings={'shockwave_grid_terrain': bad})
+
+
+def test_origin_edge_refuses_whole_stored_source_wrong_owner_policy_and_changed_admission(monkeypatch, authored_fixtures):
+    from core.settings.models import _visualizer_helpers
+
+    whole = settings.load_settings_fixture(authored_fixtures[False], MODE)
+    grown = settings.load_settings_fixture(authored_fixtures[True], MODE)
+    edge = {'shockwave_grid_terrain': settings.TerrainOrigin('stored')}
+    with pytest.raises(ValueError, match='extended authored fixture'):
+        settings._validate_edge(MODE, edge, settings=whole)
+    with pytest.raises(ValueError, match='selected Neon terrain'):
+        settings._validate_edge('oscilloscope', edge, settings=grown)
+    with pytest.raises(ValueError):
+        settings._validate_edge(MODE, {'shockwave_grid_terrain': grown['shockwave_grid_terrain']}, settings=grown)
+    with pytest.raises(ValueError, match='stored or whole'):
+        settings.TerrainOrigin('grow')
+    monkeypatch.setattr(_visualizer_helpers, 'admit_heightfield_key', lambda key, value, default:
+        {**value, 'heights': [1.] * len(value['heights'])})
+    with pytest.raises(ValueError, match='changed by Custom admission'):
+        settings._validate_edge(MODE, edge, settings=grown)
+
+
+def test_neon_edges_do_not_mutate_other_modes_configuration_or_material(authored_fixtures):
+    from copy import deepcopy
+    from tools import recording_corpus as corpus
+    from tools.visualizer_replay.native_record_identity import _material_manifest_sha256
+
+    manifest = corpus.load_manifest()
+    material = store.material('oscilloscope', manifest)
+    def identity():
+        return {'fixture': store.fixture_identity('oscilloscope'), 'runs': [
+            (item, _material_manifest_sha256('oscilloscope', item, manifest),
+             settings.resolved_configuration('oscilloscope', item.get('run', '')).provenance())
+            for item in material]}
+    before = deepcopy(identity())
+    fixture = settings.load_settings_fixture(authored_fixtures[True], MODE)
+    for run in RUNS:
+        settings.acceptance_settings(MODE, run, fixture)
+    assert identity() == before and store.material('oscilloscope', manifest) == material
 
 
 @pytest.mark.parametrize('sun,enabled,strength,expected', [

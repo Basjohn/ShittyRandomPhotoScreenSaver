@@ -102,6 +102,7 @@ FIXTURES: dict[str, str] = {
     "extruded_bubble": "extruded_bubble_tier1_fixture.json",
     "oscilloscope": "oscilloscope_tier2_fixture.json",
     "extruded_spectrum": "extruded_spectrum_tier2_fixture.json",
+    "shockwave_grid": "shockwave_grid_tier2_fixture.json",
 }
 CODE_VARIANT = "a"
 

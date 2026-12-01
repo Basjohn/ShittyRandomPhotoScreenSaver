@@ -203,14 +203,20 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     actual consumed response lanes. Use the landed production-resolved coverage enumerators; close actual
     native draw/resource gates and expanded-P admission for Neon Lake and Waveform. Their setting reachability
     and CPU builder controls do not establish native visibility. Neon response windows are proposed, not admitted.
+    Prove Neon native draw/resource eligibility with its frozen extended authored terrain and strict declared
+    stored/whole-origin edges. Its one-time authored growth is complete; replay only the static record. Retained
+    musical-window rankings are source-independent of that terrain, but their fixture provenance and pixels do
+    not transfer. Observe the new fixture through the actual owner before admitting its windows/P policy.
+    Keep the shared material/Sentinel schema stable.
     Keep admission fail-closed; all acceptance quality is High (operator, 1 Dec), with no Balanced/Performance work.
     ES material admission is complete (Fast guide §18.6): frozen fixture, three mode-local L windows,
     21 short L/P branch sentinels and actual expanded 4K/DPR1.5 policy. Its latest fullscreen size has passed the
-    hidden native sizing/return check. Capture that mode's permanent set once, repeat P and compare once; a bounded
-    end-of-mode capture may use --full with a recorded milestone reason, serialized GPU and no all-mode sweep.
-    Finish the in-flight ES capture before starting another GPU job, then compare the admitted cases once.
-    Select Waveform's response windows from the bounded consumed knot-width/emission and gated Pulse Rim
-    aggregates (Fast guide §13). Its earlier counts-only view was insufficient; retain the aborted initial take.
+    hidden native sizing/return check. Its25-case capture and22 deterministic P repeats are complete; finish
+    the in-flight comparison before another GPU job, then review/commit the references. No recapture or all-mode sweep.
+    Review Waveform's fixed-window proposals against native draw/resource gates, using the bounded consumed
+    knot-width/emission and gated Pulse Rim aggregates (Fast guide §13). Proposal receipt:
+    `.artifacts/evidence/native_core/fast_proof/20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json`.
+    Its earlier counts-only view was insufficient; retain the aborted initial take.
     Never relabel vertex counts or burst capacity as musical activity.
     Oscilloscope's complete High/Vulkan reference capture, deterministic P repeat and
     all five scoped comparisons are closed; reuse Fast guide §18.5, never recapture to reorient. The short
