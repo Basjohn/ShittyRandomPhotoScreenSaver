@@ -228,6 +228,9 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
 - [ ] **8.5 Waveform — FIRST FIX/OPTIMISATION PASS AFTER FINISHED 8.11** (operator, 30 Nov: currently the slowest mode).
   Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
+  Findings, hypotheses and resumable commands: `Docs/Future_Work/Waveform_Performance_Investigation.md`.
+  C01 hidden GPU attribution passed; floor/pre-pass lead the unit cost. C02 is the bounded CPU attribution next;
+  no optimisation candidate is implemented. Hidden GPU timing does not explain or close the production draw deficit.
   - [ ] Investigate and document measured findings, evidence paths/limits, ranked theories and the next bounded
     experiment before implementation (operator, 1 Dec). Keep the investigation resumable before experimenting,
     including rejected explanations and exact commands if usage ends. First examine avoidable work, churn and
