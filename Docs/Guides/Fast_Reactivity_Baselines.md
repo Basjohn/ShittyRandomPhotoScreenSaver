@@ -1365,5 +1365,19 @@ The two fully transparent skipped cases remain CPU negative controls and have no
 
 The static wallpaper/resource replacement and ordinary-restore checks remain distinct. Actual covered-wallpaper
 crossfade is still Awaiting Validation under the live-run hold; neither these branch controls nor the new reference
-set claims crossfade-history coverage. Material admission precedes the one-time permanent capture, deterministic
-P repeats and comparison; until those finish the ES replacement set remains incomplete.
+set claims crossfade-history coverage.
+
+The permanent High/Vulkan set is complete. All 25 L cases and 22 P cases compare byte-identically, and all
+22 P captures repeat exactly in fresh processes. Capture took 806.4 s; the full comparison took 463.5 s.
+The references contain 7,327 selected L inputs and 5,707 P hashes. All 66 native children across capture,
+repeat and comparison completed clean teardown without a route/resource failure or early stop. The set includes
+the latest fullscreen size (30% wider with proportional height) and preserves the admitted ground position.
+
+`20261201_es_high_capture/acceptance_receipt.json` binds the two reference file hashes and native child reports;
+`20261201_es_high_compare/reactivity_baselines.json` owns the comparison results. The frozen LF fixture SHA is
+`1e4e12aa89d0a17eb7b201c56c35185f06b658e85e95281abc98d6dff35ee71a`, matching its committed Git blob.
+The earlier CRLF response-proposal fixture is JSON-equivalent; its format-only conversion receipt is retained
+with the branch controls. No stored readings were restamped.
+
+Routine verification selects one affected case/layer through §18.1; intentional reading replacement follows
+§11.1. Reuse this complete set rather than repeating capture or expanding into an all-mode sweep.

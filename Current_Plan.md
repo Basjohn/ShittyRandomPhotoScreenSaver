@@ -195,8 +195,8 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     Reuse EB's verified 114.25 s L result;
     the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof
     paths where reliable. CPU smoke at most 3 min; serialize GPU work. Over 10 min needs --full; over 15 min per
-    mode or 30 min multi-mode needs an explicit milestone decision. Oscilloscope is complete (§18.5);
-    the remaining protected modes still need their admitted replacement sets.
+    mode or 30 min multi-mode needs an explicit milestone decision. Oscilloscope and ES are complete (§18.5–18.6);
+    the remaining six protected modes still need their admitted replacement sets.
     Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
   - [ ] **G:** select pending regime windows once from
@@ -209,17 +209,13 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     not transfer. Observe the new fixture through the actual owner before admitting its windows/P policy.
     Keep the shared material/Sentinel schema stable.
     Keep admission fail-closed; all acceptance quality is High (operator, 1 Dec), with no Balanced/Performance work.
-    ES material admission is complete (Fast guide §18.6): frozen fixture, three mode-local L windows,
-    21 short L/P branch sentinels and actual expanded 4K/DPR1.5 policy. Its latest fullscreen size has passed the
-    hidden native sizing/return check. Its25-case capture and22 deterministic P repeats are complete; finish
-    the in-flight comparison before another GPU job, then review/commit the references. No recapture or all-mode sweep.
     Review Waveform's fixed-window proposals against native draw/resource gates, using the bounded consumed
     knot-width/emission and gated Pulse Rim aggregates (Fast guide §13). Proposal receipt:
     `.artifacts/evidence/native_core/fast_proof/20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json`.
     Its earlier counts-only view was insufficient; retain the aborted initial take.
     Never relabel vertex counts or burst capacity as musical activity.
-    Oscilloscope's complete High/Vulkan reference capture, deterministic P repeat and
-    all five scoped comparisons are closed; reuse Fast guide §18.5, never recapture to reorient. The short
+    Oscilloscope and ES have complete High/Vulkan reference sets, deterministic P repeats and passing
+    comparisons; reuse Fast guide §18.5–18.6, never recapture to reorient. The short
     `--case ... --execute` routine command is documented in §18.1.
     **Sphere is an intentionally unprotected placeholder (operator, 1 Dec):** its reactivity is poor and does not
     yet need protecting. Do not spend on its reactivity windows, branch admission or replacement captures; this
