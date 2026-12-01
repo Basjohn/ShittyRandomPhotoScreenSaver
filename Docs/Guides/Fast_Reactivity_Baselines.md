@@ -858,8 +858,8 @@ new expensive captures.
   Temporary window-store capture/compare also passes; the alpha-drop control stops at absolute input 34 and retains
   that one PNG. The ordinary negative control deliberately bypasses the new draw guard; its instrumented counters,
   rather than the unmodified player's row/policy labels, establish the withheld first draw.
-  Waveform's harness texture-wait frames must be removed from material playback or proved
-  harmless before its certification; the draw-count guard rejects an extra draw rather than hiding it.
+  Waveform subsequently proved exact native draw counts without extra texture-wait material frames (§18.7);
+  the draw-count guard rejects an extra draw rather than hiding it. Legitimate priming stays undrawn.
 - [x] Support P readback windows: `--readback-start-input N --readback-end-input END` renders every input from 0,
   reads/hashes only [N, END), and refuses an incomplete prefix. Native Vulkan control: the 12 hashes of inputs
   100-111 exactly match a 112-frame continuous 4K run; a fake cold-state control differs.
@@ -949,12 +949,13 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
   re-baseline, too-costly run, worktree retirement, and protected-master immutability.
   The focused corpus/store gate passes 16 controls in 3.50 s on 30 Nov; expanded acceptance adds valid-but-moved
   window bounds plus changed manifest/recording/fixture/settings refusal before budget/probe/replay (27 checks,
-  1.66 s). Accepted bytes stay unchanged. Production branch coverage itself remains the open admission gate below.
-- [ ] Close the remaining production-program coverage gaps using actual resolved snapshots and observed draws,
-  rather than enumerating an impossible Cartesian product of settings. `reactivity_store.uncovered_variants`
-  now accounts for Oscilloscope's frozen canonical Glow-on fixture and admitted off sentinel. ES has the finite
-  High-only settings enumerator and admitted material (§18.6); Neon Lake and Waveform are enumerated below,
-  with native draw/resource admission still pending. Sphere is an explicitly unprotected placeholder. Oscilloscope's settings reachability runs the resolved activation through the real
+  1.66 s). Accepted bytes stay unchanged. Subsequent production branch admission is recorded below.
+- [x] Close protected-mode production-program coverage using actual resolved snapshots and observed draws,
+  rather than enumerating an impossible Cartesian product of settings. All eight protected High modes now have
+  admitted material, native program/resource controls and fixed windows (§18.5.1–18.12). Initial replacement
+  capture and comparison remain separate; Current_Plan.md owns the outstanding sets. Sphere is an explicitly
+  unprotected placeholder. The following records the reachability and draw obligations that remain binding.
+  Oscilloscope's settings reachability runs the resolved activation through the real
   presentation applier and frame-parameter capture before the production Glow predicate. A dropped setting refuses.
   Reuse each mode's production variant/builder;
   verify the canonical fixture's observed tuple before assigning a sentinel. The mode-local controls must cover:
@@ -1021,8 +1022,8 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
     not program identity. Positive fog dispatch, yielding-floor groups, ribbon/stray vertices, active burst payload
     and the size-dependent floor pre-pass remain separate material obligations; declaring their passes proves none
     drew. The route holds priming history and mismatched/absent framed views. Floor textures and valid actual
-    history/cohort/birth streams still require native evidence. No setting edge, sentinel, P policy or window is
-    admitted by the one-tuple enumeration.
+    history/cohort/birth streams require native evidence beyond the one-tuple enumeration. Section 18.7 records
+    the subsequent native stage control, admitted P policy/windows and completed deterministic reference set.
   Synthetic one-predicate CPU controls prove builder dependencies; short fixed native sentinels cover only branches
   not already exercised by admitted canonical material. Supporting a builder does not establish observed coverage.
 - [ ] Only after the applicable A–G gates are green for a mode: capture that mode's replacement set once.
@@ -1290,8 +1291,8 @@ L/P references total 145,072 bytes. Evidence reports are
 `native_core/fast_proof/20261130_full_owner57_capture/reactivity_baselines.json` and
 `native_core/fast_proof/20261130_full_owner57_compare/reactivity_baselines.json`; references remain under
 `.artifacts/scratch/reactivity_resume/full_owner57_store`. The preview CLI in 18.1 reads these measured costs.
-This is a tooling proof, not permanent admission: pending fixed windows and the Glow branch still prevent a
-complete Oscilloscope set. Do not repeat this full take for an unrelated change or extend it into an all-mode sweep.
+This earlier tooling proof preceded fixed-window and Glow-branch admission. Section 18.5.1 owns the subsequent
+complete Oscilloscope reference set. Do not repeat this take for an unrelated change or extend it into an all-mode sweep.
 
 ### 18.5 Accepted response views and failure-only replay
 

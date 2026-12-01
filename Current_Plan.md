@@ -278,7 +278,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
 - [ ] Resume in the latest order: Spectrum 8.14, finish 8.11, Waveform 8.5, then Linux core 8.20; their checklists above own next actions.
-  For 8.11, close mode-local material/branch and P admission gates. Response capture/failure replay, independent
+  For 8.11, finish the remaining admitted mode reference sets. Response capture/failure replay, independent
   expanded-owner delivery, acceptance orchestration, resource/player packaging and
   selected native readiness are complete; do not repeat those checks without an affected change.
   New-method temporary canonical Oscilloscope L/P capture/compare is proved in fast guide 18.4; reuse its controls.
