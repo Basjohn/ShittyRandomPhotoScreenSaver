@@ -229,15 +229,10 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 - [ ] **8.5 Waveform — FIRST FIX/OPTIMISATION PASS AFTER FINISHED 8.11** (operator, 30 Nov: currently the slowest mode).
   Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
   Findings, hypotheses and resumable commands: `Docs/Future_Work/Waveform_Performance_Investigation.md`.
-  C01 hidden GPU attribution passed; floor/pre-pass lead the unit cost. C02 is the bounded CPU attribution next;
-  no optimisation candidate is implemented. Hidden GPU timing does not explain or close the production draw deficit.
-  - [ ] Investigate and document measured findings, evidence paths/limits, ranked theories and the next bounded
-    experiment before implementation (operator, 1 Dec). Keep the investigation resumable before experimenting,
-    including rejected explanations and exact commands if usage ends. First examine avoidable work, churn and
-    Vulkan-specific costs. DLSS/FSR is now permitted by the performance contract, but is not the initial route.
-  - [ ] Use the completed Waveform references and admitted fixtures/windows to establish a bounded current
-    reproduction; separate CPU owner/route/resource waits from native GPU pass cost. Reuse the route/draw findings
-    in Waveform follow-ups below; older per-pass timings are leads, not a new baseline.
+  - [ ] Run the documented B01 paired continuation-bounds candidate experiment before a production edit. C01–C04
+    attribution is complete: GPU floor/pre-pass and CPU conservative bounds are the measured leads. Reuse the
+    admitted fixture, preserve exact bounds, alternate pair order and retain every mismatch/timing receipt.
+    No optimisation candidate is implemented. Do not infer production Qt delivery/swap timing from hidden work.
   - [ ] Fix the measured bottlenecks at their existing owners, then cut the largest measured per-frame costs.
     Preserve authored 90 Hz logical cadence, swap/vsync/pacer, visual response and lifecycle/resource contracts.
     Each slice uses only affected L/P windows, T where necessary, and before/after C measurements (CPU/GPU ms,

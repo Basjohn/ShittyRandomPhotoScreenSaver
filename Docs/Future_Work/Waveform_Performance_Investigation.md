@@ -88,7 +88,7 @@ improved, compare unit/whole blocks as identical input, or predict a live utilis
 
 ## C02: bounded CPU attribution, before implementation
 
-Status: prepared. Profile one 660-input CPU-only delivery using the accepted LF fixture at actual expanded geometry.
+Status: completed. Profile one 660-input CPU-only delivery using the accepted LF fixture at actual expanded geometry.
 Separate cProfile cumulative/self time for production owner/update, waveform_native_schema.project,
 waveform_pass_values and NativeLayout.pack from recorder/file I/O, JSON loading, hashing and imports.
 The recording is local and the QApplication is offscreen; native rendering and playback are not started.
@@ -101,3 +101,101 @@ Require 660 original inputs, 63 legitimate priming inputs and 597 drawn, no rout
 instruments Python calls and this recorder serializes records to disk: none of its aggregate wall times is live
 frame latency. An expensive owner/projection function is a lead for a production-shaped micro-measurement, not
 authority to change the schema, bypass validation, cache mutable state or alter the cadence.
+
+### C02 findings and next check
+
+Capture passed: 660 original inputs, 597 drawn and 63 legitimate priming inputs, zero route/resource failures.
+Retained `20261201_c02/cpu.pstats` and `summary.txt` include the complete attribution; the command reported 10.5 s
+for capture. Instrumented cumulative times below are overlapping Python profiler figures, not live frame latency:
+
+| Function | Calls | Cumulative seconds |
+| --- | ---: | ---: |
+| waveform_native_schema.encode | 597 | 4.1221 |
+| waveform_native_schema.project | 597 | 3.9008 |
+| waveform_pass_values | 597 | 2.2263 |
+| NativeLayout.pack | 597 | 0.2076 |
+| flat_numbers (recursive calls) | 815,102 | 0.8406 |
+
+This demotes fixed-record copying as the first CPU explanation: projection/pass-value construction dominates packing
+in this instrumented diagnostic. It does not rule out transport copies on the live route. Source confirms that
+project reconstructs pass values and recursively normalizes/validates uniform numbers; NativeLayout.pack allocates
+the record and copies byte streams. No validation or schema change is justified without exact output proof.
+
+CProfile includes imports, recorder I/O and worker shutdown; thread join totals overlap and cannot be added to owner
+times. Do not infer live FPS, the unprofiled encode budget or a GPU/CPU overlap from this report.
+
+C03 is the next bounded measurement: repeat the same 660-input delivery without cProfile, timing only the four
+existing production functions encode/project/waveform_pass_values/NativeLayout.pack with perf_counter_ns in a
+local diagnostic wrapper. Keep all function results unchanged, save per-call median/p90 and discard the first 60
+drawn calls for a steady prefix. Do not instrument recursive flat_numbers (that would add substantial work).
+Use `.artifacts/scratch/reactivity_resume/waveform_c03_profile.py`; its exact command is:
+
+```powershell
+.venv/Scripts/python.exe .artifacts/scratch/reactivity_resume/waveform_c03_profile.py
+```
+
+Require 597 calls per measured production function, the same 660/597/63 completion and zero route/resource failures.
+This measures those synchronous calls in the hidden production owner route, still not live scheduling or transport
+waits. Only after its result is documented should a specific projection/pass-value candidate be selected.
+
+C03 first attempt: delivery completed 660/597/63 with no route/resource failure, but the diagnostic refused on
+zero calls to the wrapped module-level encode function. NativeSchema already holds the original encoder callable;
+wrapping its module attribute cannot observe that registered callable. This is an instrumentation failure, not a
+product defect. The first capture remains under `20261201_c03/capture`; no timing result is accepted. Retry once
+with the existing NativeSchema.encode_drawn entry point filtered to Waveform, preserve results before assertions,
+and use separate `20261201_c03_retry`/`waveform_c03_retry` output folders.
+
+### C03 retry findings
+
+Retry passed: 597 calls per function, 537 steady calls after excluding the first 60 drawn calls, complete 660/597/63,
+no route/resource failures. Raw result: `20261201_c03_retry/cpu_functions.json`. Times are nested and must not be added:
+
+| Function | Median ms | p90 ms |
+| --- | ---: | ---: |
+| NativeSchema.encode_drawn | 3.5750 | 3.8826 |
+| waveform_native_schema.project | 3.3493 | 3.6229 |
+| waveform_pass_values | 2.5171 | 2.7387 |
+| NativeLayout.pack | 0.2072 | 0.2800 |
+
+This supports investigating pass-value geometry before record packing or a transport rewrite. The wrapper preserves
+all returned records; its counters are diagnostic only. It still does not include production Qt delivery/swap waits.
+
+C04 next: use the same bounded input and add timers around existing waveform_plan.frame_geometry and its imported
+continuation_bounds callable, each once per encoded frame. Source reconstructs physical frustum/continuation bounds
+for each frame. continuation_bounds computes anchored endpoint jets separately for both ends; a possible exact
+reuse/vectorization would need measured attribution and byte-identical output. Do not cache across mutable packets
+or weaken conservative bounds. No candidate is implemented.
+
+```powershell
+.venv/Scripts/python.exe .artifacts/scratch/reactivity_resume/waveform_c04_profile.py
+```
+
+Require 597 calls to each function and preserve all C03 checks. Save under `20261201_c04`; no GPU, accepted references
+or product settings are changed. If continuation bounds is not significant, reject that optimisation lead and
+investigate the next measured pass-value component instead.
+
+### C04 findings and first candidate
+
+C04 passed 660/597/63 and all six function-call counts (597 each), zero route/resource failures. Raw result is
+`20261201_c04/cpu_functions.json`. After the first 60 drawn calls, frame_geometry median/p90 is 1.6566/1.8805 ms,
+continuation_bounds 1.4826/1.6814 ms, pass-values 2.5276/2.8011 ms and encoding 3.6352/3.9423 ms. Nested timings are not
+additive; this is a specific bounds-construction lead, not proof of live latency or of a transport issue.
+
+Source: `core/ribbon_continuation.py:continuation_bounds` builds current history bounds and both anchored endpoint
+jets. On each anchored path it calls anchors(history,...) twice and evaluates _spline_jet separately at each returned
+anchor. Both endpoints depend on the same immutable local history/camber inputs for this one call. No cross-frame
+cache, new owner, relaxed validation or GPU-resolution change is needed to examine the duplicate work.
+
+B01 bounded candidate experiment (before production edit): compute both anchors once per path and evaluate their
+existing vectorized _spline_jet together, then use each endpoint result in the unchanged bound equations. Instrument
+a local candidate on the same real 660-input hidden owner route: compare baseline/candidate result tuples exactly
+on every invocation, alternate which runs first to reduce ordering bias, time both, and return the original result
+to production. Reject on any changed value/nonfinite output. Keep raw counts and pairwise timing; this is no
+authorization to replace conservative bounds or accept visual drift. No native-module build is needed for this
+Python arithmetic candidate. Exact command and candidate source will be retained in
+`.artifacts/scratch/reactivity_resume/waveform_bounds_b01.py`; output `waveform_performance/20261201_b01`.
+
+After B01, only if identical and materially cheaper: make the smallest owner edit, add a focused functional bound
+equivalence control independent of mutable presets, run the affected stored Waveform stage/regime L/P cases, audit
+for allocation/performance neutrality and preserve lifecycle. The complete Waveform comparison remains the final
+pass gate, not a re-run of any other mode. If usage ends, these findings and this exact next action are the handoff.
