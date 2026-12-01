@@ -1034,8 +1034,9 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
     the subsequent native stage control, admitted P policy/windows and completed deterministic reference set.
   Synthetic one-predicate CPU controls prove builder dependencies; short fixed native sentinels cover only branches
   not already exercised by admitted canonical material. Supporting a builder does not establish observed coverage.
-- [ ] Only after the applicable A–G gates are green for a mode: capture that mode's replacement set once.
-  Other modes' incomplete admission does not authorize a sweep or require repeating this mode's completed proof.
+- [x] Capture each protected mode's replacement set once after its applicable A–G gates are green. All eight
+  initial High/Vulkan sets now pass (§18.5.1–18.12); Sphere remains the agreed unprotected placeholder.
+  Routine changes select affected cases/layers; another mode's change does not require repeating a completed set.
 
 ---
 
@@ -1553,8 +1554,19 @@ module file and clean teardown. Reused controls match ABI/Qt/module runtime but 
 fact; permanent acceptance preselects that runtime for every case.
 
 The lead admits these settings, windows and P policy from that evidence. Branch flags and resource checks establish
-prerequisites, not isolated visible contribution. Permanent capture, deterministic repeats and comparison remain
-open and use this mode only. Routine changes select the affected named case, rather than all 195 admitted cases.
+prerequisites, not isolated visible contribution. The initial complete reference set, deterministic repeats and
+comparison now pass. Routine changes select the affected named case, rather than all 195 admitted cases.
+
+The complete set has 195 L cases (9,367 input entries) and 192 P cases (7,747 selected readbacks). Capture took
+1,960.8 s and comparison 1,300.4 s. All 576 fresh native children completed their original prefix, drew every input
+and reported clean teardown without a stop/error. All L entries and P readbacks compare identically. Publication
+reports `retired_material_keys={}`: only current material keys exist, with no stale entries to remove.
+The references are `shockwave_grid_L.json.xz` (177,712 bytes, SHA `eb6acff1cc90509f736964ed54adc37ae34886b5ee424769b817a1e1c14bb830`)
+and `shockwave_grid_P_vulkan.json.xz` (76,868 bytes, SHA `02eacb1c554de13659835901378305815ec18bb9e1fecb837c5845dcf5838667`).
+`20261201_shockwave_grid_high_capture/acceptance_receipt.json` binds the reference hashes, current material/fixture/
+settings provenance and child reports; `20261201_shockwave_grid_high_compare/reactivity_baselines.json` owns
+comparison. Intentional replacement follows §11.1; physical cadence and isolated visible-pass contribution remain
+separate gates.
 
 ### 18.12 Extruded Bubble High material admission
 

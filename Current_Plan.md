@@ -181,19 +181,11 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
   verified against the manifest on 30 Nov. Old stored sets are stale and must not judge the replacement recordings.
-  - [ ] Verify clean publication for Neon Lake, including the guarded obsolete-key retirement report. Bubble and
-    EB migrations are complete with identical admitted entry hashes; no recapture for key removal.
-  - [ ] Finish the initial High/Vulkan L/P reference sets for **Neon Lake (in flight)**. Its
-    expanded-owner geometry, program/resource controls, frozen fixtures and
-    fixed windows are admitted; Fast guide sections 18.8-18.12 own that evidence. Capture each complete set once,
-    establish fresh-process pixel determinism, compare once, review child/teardown receipts and checkpoint it.
-    Keep audio local and fixtures independent of mutable presets. Prune each completed mode from this checklist.
-    Oscilloscope, ES, Waveform, Spline Curve, Spectrum, Bubble and EB are complete (sections 18.5-18.10 and 18.12);
-    reuse their accepted files.
-    Ordinary work selects only the affected mode/case/layers through `reactivity_plan --case ... --execute`.
-    Whole-mode capture admission checks remain mandatory; a scoped comparison does not claim whole-mode coverage.
-    Serialize GPU work. Over 10 minutes needs `--full`; over 15 minutes per mode or 30 minutes across modes needs
-    the documented milestone acknowledgement. Reuse EB's accepted 114.25 s L result; no further EB cost chasing.
+  All eight protected High/Vulkan L/P sets are complete; Fast guide sections 18.5.1–18.12 own their capture,
+  deterministic-repeat, comparison and publication receipts. Reuse the accepted files. Routine verification
+  selects only the affected mode/case/layers with `reactivity_plan --case ... --execute`; intentional reading
+  replacement follows section 11.1. This automated milestone permits the bounded Waveform investigation below;
+  the separate timing/live/physical holds remain open. No all-mode replay or further EB L cost chasing.
   **Sphere remains an intentionally unprotected placeholder (operator, 1 Dec).** Its reactivity is poor and does
   not yet need protection. Do not run its response windows, branch admission or replacement captures. This deferral
   does not block the active proofing; existing fullscreen/geometry checks are separate.
