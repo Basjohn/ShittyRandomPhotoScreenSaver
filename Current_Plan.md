@@ -195,7 +195,8 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     Reuse EB's verified 114.25 s L result;
     the operator accepts that reduction and stops further EB cost chasing (30 Nov). Seek savings in other proof
     paths where reliable. CPU smoke at most 3 min; serialize GPU work. Over 10 min needs --full; over 15 min per
-    mode or 30 min multi-mode needs an explicit milestone decision. No permanent replacement set is captured.
+    mode or 30 min multi-mode needs an explicit milestone decision. Oscilloscope is complete (§18.5);
+    the remaining protected modes still need their admitted replacement sets.
     Every ordinary invocation selects its mode/material/layers/windows explicitly; supporting all modes must not
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
   - [ ] **G:** select pending regime windows once from
@@ -207,13 +208,9 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
     All acceptance quality is High (operator, 1 Dec); no Balanced/Performance capture work. Next specific mode is ES:
     prove actual projected alpha/sample/reflection/ghost tuples and dependent draw gates, reusing existing expanded
-    geometry/native receipts. Oscilloscope's material and both Glow branches are admitted; capture its replacement
-    set once, establish repeat P and compare once. Fast guide 6/17 G
-    owns the selected windows and branch receipt; 18.1 owns the short `--case ... --execute` routine command.
-    Oscilloscope milestone is one explicit High/Vulkan mode set (five material cases, ordinary L plus independently
-    expanded P). Prior canonical capture was 610.7 s; added short branch and three L windows put this first complete
-    replacement capture near 12 min. Use `--full` with that milestone reason, keep GPU serialized, then compare the
-    admitted cases once. This is the mode's final reference pass, not a routine iteration or an all-mode sweep.
+    geometry/native receipts. Oscilloscope's complete High/Vulkan reference capture, deterministic P repeat and
+    all five scoped comparisons are closed; reuse Fast guide §18.5, never recapture to reorient. The short
+    `--case ... --execute` routine command is documented in §18.1.
     **Sphere is an intentionally unprotected placeholder (operator, 1 Dec):** its reactivity is poor and does not
     yet need protecting. Do not spend on its reactivity windows, branch admission or replacement captures; this
     deferral does not block completion of the active proofing. Retain the note until a later reactivity improvement

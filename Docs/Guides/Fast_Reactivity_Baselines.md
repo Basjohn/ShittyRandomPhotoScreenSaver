@@ -926,7 +926,7 @@ The typed provenance hashes `{visualizer, presentation}` rather than the old fla
 key. Existing temporary canonical Oscilloscope stores therefore refuse new compare preflight after this migration;
 no legacy hash acceptance is retained. Keep their observed native pixels, draw counts and on-branch proof as
 historical evidence. No full canonical rerun is required to restore temporary compatibility, and permanent
-replacement references have not yet been captured.
+replacement references had not yet been captured at that boundary; §18.5 owns the subsequent permanent Oscilloscope set.
 
 - [x] Update `Native_Parity_And_Timing_Proof.md`, `Harness_Index.md`, `Docs/Guardrails.md` and tool help so they agree on
   local-only master/working recordings, tiers, challenges, branch sentinels and run budgets.
@@ -1292,3 +1292,26 @@ bounded source audit is clear after the pooled-group validation fix. No addition
 
 The standard is unchanged: **accepted behavior must not drift unnoticed**. The process is changed so the standard is
 cheap enough to run when it matters instead of becoming a two-hour ritual that people learn to avoid.
+
+
+### 18.5 First complete admitted mode set: Oscilloscope High/Vulkan
+
+The 1 Dec permanent set closes Oscilloscope's L/P reference work: canonical Nightsolong, its three mode-local
+response windows in §6, and the observed Glow-off branch in §17G. Ordinary L remains separate from the independently
+expanded P owner (3840×2160, DPR 1, default style). All five L cases and both P cases compare byte-identically.
+Both P captures repeat exactly; every native child completes teardown with no route/resource failure.
+
+Evidence: `native_core/fast_proof/20261201_osc_high_capture/acceptance_receipt.json` binds file hashes, counts,
+child receipts and the five scoped comparison reports in `20261201_osc_high_compare/`. Capture took 690.5 s;
+comparisons totalled 386.5 s. The full canonical comparison took 336.3 s, the three L windows 7.2/23.3/3.5 s,
+and the Glow-off L/P check 16.2 s. Committed references contain 7,255 selected L inputs across five cases and
+5,635 P hashes across two cases. The capture-only repeat is not paid during ordinary comparisons.
+
+The first scoped-window attempt refused before replay because an acceptance correction inserted a redundant
+activation-map key into the frozen Oscilloscope input. Preserving the absent key restored the exact previous
+settings SHA; readings were never replaced or restamped. The failed preflight remains in the evidence directory.
+The canonical comparison was reused; only the previously unexecuted short cases continued afterward.
+
+Routine verification remains `reactivity_plan --mode oscilloscope --case CASE --layers L|P [--execute]` (§18.1),
+choosing only the affected case/layers. Intentional reactivity changes follow §11.1. These L/P results do not close
+physical perceived latency, cadence, Qt cycle/swap observation or any other mode's unfinished admission.
