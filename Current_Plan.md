@@ -209,9 +209,9 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     hidden native sizing/return check. Capture that mode's permanent set once, repeat P and compare once; a bounded
     end-of-mode capture may use --full with a recorded milestone reason, serialized GPU and no all-mode sweep.
     Finish the in-flight ES capture before starting another GPU job, then compare the admitted cases once.
-    Waveform's existing response view exposes topology/capacity counts only; extend it with bounded actual
-    consumed knot-width/emission and gated Pulse Rim aggregates before selecting meaningful response windows.
-    Do not relabel vertex counts or burst capacity as musical activity; retain the aborted initial take.
+    Select Waveform's response windows from the bounded consumed knot-width/emission and gated Pulse Rim
+    aggregates (Fast guide §13). Its earlier counts-only view was insufficient; retain the aborted initial take.
+    Never relabel vertex counts or burst capacity as musical activity.
     Oscilloscope's complete High/Vulkan reference capture, deterministic P repeat and
     all five scoped comparisons are closed; reuse Fast guide §18.5, never recapture to reorient. The short
     `--case ... --execute` routine command is documented in §18.1.

@@ -24,9 +24,13 @@ _ARRAYS = {
     "devcurve": tuple(f"u_devcurve_curve_{lane}" for lane in ("bass", "vocals", "mids", "transients")),
 }
 _SPECIAL = {"spectrum": ("bars", "bars_len", "peaks", "peaks_len"),
-            "extruded_spectrum": ("bars", "bars_floats"), "bubble": ("u_bubbles_pos",)}
+            "extruded_spectrum": ("bars", "bars_floats"), "bubble": ("u_bubbles_pos",),
+            "waveform_ribbon": ("ribbon_knot_floats", "ribbon_pulse_floats", "ribbon_u_pulse_rim")}
+_DERIVED = {'waveform_ribbon': ('ribbon.valid_knots', 'ribbon.pulse_samples')}
 _LIMITATIONS = {"bubble": "Counts and pooled radii only; no individual geometry or trajectories.",
-                "waveform_ribbon": "Counts only; no waveform or ribbon geometry."}
+                "waveform_ribbon": "Structural draw counts, retained valid knot half-width/emission and strength-gated "
+                "Pulse Rim field only; not acoustic energy, visible contribution or event counts. "
+                "No coordinates, chronology, raw geometry, burst or cohort rows."}
 
 
 class ResponseView:
@@ -95,7 +99,51 @@ class ResponseView:
             if count > len(data["u_bubbles_pos"]):
                 raise ValueError("bubble count exceeds position capacity")
             self._pool(metrics, "bubble.radius", (row[2] for row in data["u_bubbles_pos"][:count]))
+        elif self.mode == "waveform_ribbon":
+            self._waveform_values(metrics, data, payload)
         return metrics
+
+    def _waveform_values(self, metrics, data, payload):
+        """Read only used stream bytes; never expand fixed native capacities into Python tuples."""
+        import numpy as np
+        from core.ribbon_geometry import MAX_PATH_SAMPLES
+        from core.ribbon_packet import KNOT_ROWS, METADATA_BYTES, RIBBON_BYTES
+
+        def stream(name, used):
+            field = self.schema.layout.field(name)
+            if used > field.count:
+                raise ValueError(f'{name} length exceeds capacity')
+            return np.frombuffer(memoryview(payload)[field.offset:field.offset + used * 4], dtype='<f4')
+
+        used, count = data['ribbon_knot_floats'], data['ribbon_instances']
+        if used * 4 != count * RIBBON_BYTES:
+            raise ValueError('invalid Waveform knot length')
+        paths = stream('ribbon_knots', used).reshape(count, RIBBON_BYTES // 16, 4)
+        widths, emission = [], []
+        for path in paths:
+            header = (path[0, 0], path[1, 1], path[1, 2])
+            if any(not math.isfinite(float(v)) or float(v) != int(v) for v in header):
+                raise ValueError('invalid Waveform ring header')
+            retained, start, capacity = (int(v) for v in header)
+            if not 2 <= capacity <= MAX_PATH_SAMPLES or not 0 <= start < capacity or not 0 <= retained <= capacity:
+                raise ValueError('invalid Waveform ring bounds')
+            knots = path[METADATA_BYTES // 16:].reshape(MAX_PATH_SAMPLES, KNOT_ROWS, 4)
+            for offset in range(retained):
+                knot = knots[(start + offset) % capacity]
+                valid = self._finite(knot[1, 2])
+                if valid > .5:
+                    widths.append(knot[0, 3])
+                    emission.append(knot[3, 3])
+        self._pool(metrics, 'ribbon.half_width', widths)
+        self._pool(metrics, 'ribbon.emission', emission)
+        metrics['ribbon.valid_knots'] = float(len(widths))
+        strength = self._finite(data['ribbon_u_pulse_rim'][2])
+        pulse_used = data['ribbon_pulse_floats']
+        metrics['ribbon.pulse_samples'] = float(pulse_used if strength > 0 else 0)
+        if strength > 0:
+            if not pulse_used:
+                raise ValueError('active Waveform Pulse Rim has no samples')
+            self._pool(metrics, 'ribbon.pulse', stream('ribbon_pulse', pulse_used))
 
     def add(self, index, native):
         if isinstance(index, bool) or not isinstance(index, int) or index != self._next or index >= self.end:
@@ -134,13 +182,14 @@ class ResponseView:
 
 def _pool_groups(mode):
     names = _ARRAYS.get(mode, ()) + {"spectrum": ("bars", "peaks"),
-        "extruded_spectrum": ("bars.level", "bars.peak"), "bubble": ("bubble.radius",)}.get(mode, ())
+        "extruded_spectrum": ("bars.level", "bars.peak"), "bubble": ("bubble.radius",),
+        "waveform_ribbon": ("ribbon.half_width", "ribbon.emission", "ribbon.pulse")}.get(mode, ())
     suffixes = ("mean", "max", "range") if mode == 'devcurve' else ("mean", "max")
     return {name: {name + '.' + suffix for suffix in suffixes} for name in names}
 
 
 def _metric_names(mode):
-    return set(_SCALARS[mode]), set().union(*_pool_groups(mode).values())
+    return set(_SCALARS[mode]) | set(_DERIVED.get(mode, ())), set().union(*_pool_groups(mode).values())
 
 
 def _validated_view(view):
@@ -218,6 +267,20 @@ def _validated_view(view):
             present = pooled & set(metrics)
             if present and (present != pooled or len({metrics[name]['count'] for name in present}) != 1):
                 raise ValueError('inconsistent Extruded Spectrum response groups')
+        if mode == 'waveform_ribbon':
+            knots = groups['ribbon.half_width'] | groups['ribbon.emission']
+            present = knots & set(metrics)
+            if present and (present != knots or len({metrics[name]['count'] for name in present}) != 1):
+                raise ValueError('inconsistent Waveform knot response groups')
+            for count_name, group in (('ribbon.valid_knots', knots),
+                                      ('ribbon.pulse_samples', groups['ribbon.pulse'])):
+                if not drawn:
+                    continue
+                positive = metrics[count_name]['max'] > 0
+                if (bool(group & set(metrics)) != positive
+                        or positive and metrics[count_name]['min'] > 0
+                        and any(metrics[name]['count'] != drawn for name in group)):
+                    raise ValueError('Waveform response pools disagree with used sample count')
     return view
 
 

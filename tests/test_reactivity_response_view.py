@@ -28,7 +28,7 @@ def view(mode, payload):
 @pytest.mark.parametrize('mode,field', [
     ('spectrum', 'bar_count'), ('extruded_spectrum', 'bar_instances'), ('devcurve', 'u_devcurve_curve_bass'),
     ('oscilloscope', 'u_widen'), ('sphere', 'sphere_u_size_pulse'), ('shockwave_grid', 'sky_u_midband'),
-    ('extruded_bubble', 'bead_instances'), ('bubble', 'u_bubble_count'), ('waveform_ribbon', 'ribbon_instances'),
+    ('extruded_bubble', 'bead_instances'), ('bubble', 'u_bubble_count'), ('waveform_ribbon', 'ribbon_vertices'),
 ])
 def test_actual_schemas_produce_bounded_views(mode, field):
     # ES counts require corresponding complete bar rows.
@@ -188,3 +188,100 @@ def test_required_pools_and_optional_pool_groups_cannot_be_partially_removed(mod
     del bad['buckets'][0]['metrics'][remove]
     with pytest.raises(ValueError):
         compare_views(good, bad)
+
+
+def waveform_record(*, start=0, valid=(1., 1., 0.), widths=(.25, .75, 99.), emission=(1., 3., 99.),
+                    pulse=(.2, .6), strength=1., **updates):
+    """Test-owned admitted ring headers; unrelated native coordinates and birth rows stay excluded."""
+    import numpy as np
+    from core.ribbon_geometry import MAX_PATH_SAMPLES
+    from core.ribbon_packet import KNOT_ROWS, RIBBON_BYTES
+
+    path = np.zeros((4 + MAX_PATH_SAMPLES * KNOT_ROWS, 4), dtype='<f4')
+    path[0, 0], path[1, 1], path[1, 2] = 3, start, 3
+    for index, (flag, width, light) in enumerate(zip(valid, widths, emission)):
+        row = 4 + ((start + index) % 3) * KNOT_ROWS
+        path[row, 3], path[row + 1, 2], path[row + 3, 3] = width, flag, light
+    values = dict(ribbon_instances=1, ribbon_knot_floats=RIBBON_BYTES // 4,
+        ribbon_knots=tuple(path.ravel()), ribbon_pulse_floats=len(pulse), ribbon_pulse=tuple(pulse),
+        ribbon_u_pulse_rim=(0., 1., strength, 0.))
+    values.update(updates)
+    return record('waveform_ribbon', **values)
+
+
+def test_waveform_pools_only_retained_valid_width_emission_and_enabled_used_pulse():
+    metrics = view('waveform_ribbon', waveform_record())['buckets'][0]['metrics']
+    assert metrics['ribbon.half_width.mean']['mean'] == .5
+    assert metrics['ribbon.emission.max']['mean'] == 3.
+    assert metrics['ribbon.valid_knots']['mean'] == 2.
+    assert metrics['ribbon.pulse_samples']['mean'] == 2.
+    assert metrics['ribbon.pulse.mean']['mean'] == pytest.approx(.4)
+    assert metrics['ribbon.pulse.max']['mean'] == pytest.approx(.6)
+    assert view('waveform_ribbon', waveform_record(start=0)) == view('waveform_ribbon', waveform_record(start=2))
+    assert view('waveform_ribbon', waveform_record(widths=(.25, .75, float('nan')))) == view('waveform_ribbon', waveform_record())
+    assert view('waveform_ribbon', waveform_record(widths=(.25, 1., 99.))) != view('waveform_ribbon', waveform_record())
+    assert view('waveform_ribbon', waveform_record(emission=(1., 4., 99.))) != view('waveform_ribbon', waveform_record())
+
+
+def test_waveform_ignores_coordinates_clock_padding_and_unborn_burst_capacity():
+    from core.ribbon_packet import RIBBON_BYTES
+
+    a = bytearray(waveform_record(strength=0.))
+    b = bytearray(a)
+    schema = schema_for_mode('waveform_ribbon')
+    knots = schema.layout.field('ribbon_knots').offset
+    for offset in (4 * 16, (4 + 1) * 16, RIBBON_BYTES + 4 * 16):
+        struct.pack_into('<f', b, knots + offset, 999.)  # retained position/time, unused second path
+    struct.pack_into('<f', b, schema.layout.field('ribbon_bursts').offset + 12 * 4, 999.)
+    struct.pack_into('<f', b, schema.layout.field('ribbon_pulse').offset, float('nan'))
+    assert view('waveform_ribbon', a) == view('waveform_ribbon', b)
+    metrics = view('waveform_ribbon', b)['buckets'][0]['metrics']
+    assert 'ribbon.pulse.mean' not in metrics and metrics['ribbon.pulse_samples']['mean'] == 0
+
+
+@pytest.mark.parametrize('updates', [
+    {'ribbon_knot_floats': 1}, {'ribbon_instances': 2}, {'ribbon_pulse_floats': 999999},
+    {'ribbon_pulse_floats': 0}, {'ribbon_pulse': (float('nan'),)},
+])
+def test_waveform_refuses_bad_used_stream_bounds_or_active_values(updates):
+    with pytest.raises(ValueError):
+        view('waveform_ribbon', waveform_record(**updates))
+
+
+@pytest.mark.parametrize('index,value', [(0, float('nan')), (0, 4), (5, 3), (6, 1), (6, 257)])
+def test_waveform_refuses_nonfinite_fractional_or_outside_ring_headers(index, value):
+    data = bytearray(waveform_record())
+    field = schema_for_mode('waveform_ribbon').layout.field('ribbon_knots')
+    struct.pack_into('<f', data, field.offset + index * 4, value)
+    with pytest.raises(ValueError, match='ring'):
+        view('waveform_ribbon', data)
+
+
+def test_waveform_pool_groups_cannot_be_removed_or_partially_discarded():
+    from copy import deepcopy
+
+    good = view('waveform_ribbon', waveform_record())
+    for removed in (('ribbon.half_width.max',), ('ribbon.half_width.mean', 'ribbon.half_width.max'),
+                    ('ribbon.pulse.mean', 'ribbon.pulse.max')):
+        bad = deepcopy(good)
+        for name in removed:
+            del bad['buckets'][0]['metrics'][name]
+        with pytest.raises(ValueError):
+            compare_views(good, bad)
+    assert compare_views(good, good)['identical']
+
+
+def test_waveform_actual_production_frame_streams_extract_without_repacking():
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from core.visualizer_engine import waveform_native_schema as schema
+    from tests.test_waveform_pulse_rim import _settled, _state
+
+    values, configuration, _model, snapshot = _settled(pulse_rim=.8)
+    state = replace(_state(values, configuration, snapshot), framed_view=(1.5, 1., 1.))
+    payload = schema.encode(SimpleNamespace(mode_id='waveform_ribbon', mode_state=state))
+    metrics = view('waveform_ribbon', payload)['buckets'][0]['metrics']
+    assert metrics['ribbon.valid_knots']['mean'] > 0
+    assert metrics['ribbon.half_width.max']['mean'] > 0
+    assert metrics['ribbon.pulse_samples']['mean'] == len(state.pulse) // 4
+    assert compare_views(view('waveform_ribbon', payload), view('waveform_ribbon', payload))['identical']

@@ -580,7 +580,10 @@ The existing response tools remain valuable because they explain *why* L changed
 Capture an accepted reference response view with the baseline. Its source is the same native record that reaches
 the L digest seam, under the same frozen fixture and original input order. Store only explicitly whitelisted,
 pooled response measures in fixed input-index buckets (counts, minima, maxima and means); never store raw records,
-waveform samples, positions, trajectories or audio. Bind the view to its schema, recording/manifest, fixture and
+waveform samples, positions, trajectories or audio. Waveform's response adapter pools retained valid knot half-width
+and emission from the used ring slots, plus the used Pulse Rim appearance field while its native strength is
+positive. These are geometry/light input aggregates, not acoustic energy or visible contribution. Burst instance
+counts remain fixed-capacity draw structure, never event counts; burst/cohort rows are not pooled. Bind the view to its schema, recording/manifest, fixture and
 selected material/window, and publish it in the same transaction as the accepted L reference.
 
 On ordinary passing compares, do not collect or replay this view. On an L failure, the exact compare can stop at its
