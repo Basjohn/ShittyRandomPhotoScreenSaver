@@ -186,6 +186,9 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   selects only the affected mode/case/layers with `reactivity_plan --case ... --execute`; intentional reading
   replacement follows section 11.1. This automated milestone permits the bounded Waveform investigation below;
   the separate timing/live/physical holds remain open. No all-mode replay or further EB L cost chasing.
+  - [ ] Reference-store housekeeping: retire the obsolete `bubble_P_opengl.json.xz` after the next cleanup review.
+    Active P admission is Vulkan-only (`reactivity_store.P_APIS`); no current source/doc/test names that file,
+    and it is excluded from the completed protected sets. Do not spend captures on the unjudged backend.
   **Sphere remains an intentionally unprotected placeholder (operator, 1 Dec).** Its reactivity is poor and does
   not yet need protection. Do not run its response windows, branch admission or replacement captures. This deferral
   does not block the active proofing; existing fullscreen/geometry checks are separate.
