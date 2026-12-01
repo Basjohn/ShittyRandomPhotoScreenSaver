@@ -1454,8 +1454,17 @@ selected [20,32), 96 consumed samples, four positive curve extents and positive 
 are CPU record/geometry facts. The bounded Vulkan control in
 `20261201_devcurve_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean
 teardown in2.209s. Its fresh child uses the preselected GPU/runtime and an explicitly hashed native module.
-The lead admits this material; permanent capture, deterministic P repeat and comparison remain separate.
+The lead admits this material. Its initial complete reference set, deterministic P repeat and comparison now pass.
 This does not establish physical cadence or isolated visible-pass contribution.
+
+The complete set has four L cases (7,075 input entries) and one P case (5,455 actual readbacks). Capture took
+676.7 s and comparison 368.2 s. All three native children drew every input, reported no stop/error and completed
+clean teardown. L has no differing inputs and P is byte-identical. The references are `devcurve_L.json.xz`
+(143,352 bytes, SHA `de7cf84f00acbe72499784055b9c7f212b6535910380e37b6bcc6847b965d127`) and
+`devcurve_P_vulkan.json.xz` (46,456 bytes, SHA `fd775fd693496303af2c63ab143e868a082446eb525405e5f8314c9aeaf8c22d`).
+`20261201_devcurve_high_capture/acceptance_receipt.json` binds the files, exact current material/fixture/settings
+provenance and child reports; `20261201_devcurve_high_compare/reactivity_baselines.json` owns comparison.
+Routine work selects an affected case/layer (§18.1); intentional replacement follows §11.1.
 
 ### 18.9 Spectrum High material admission
 
