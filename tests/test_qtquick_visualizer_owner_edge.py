@@ -362,7 +362,7 @@ def test_display_transfer_moves_publication_edge_without_recreating_controller()
             self.framed_view_sinks = []
             self.presentation_image = None
 
-        def set_visualizer_viewport_config_sink(self, sink, *, framed_view_sink=None):
+        def set_visualizer_viewport_config_sink(self, sink, *, framed_view_sink=None, motion_span_sink=None):
             self.sinks.append(sink)
             self.framed_view_sinks.append(framed_view_sink)
 

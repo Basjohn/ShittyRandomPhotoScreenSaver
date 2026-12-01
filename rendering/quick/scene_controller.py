@@ -485,6 +485,8 @@ class QuickSceneController(QObject):
         self._visualizer_framed_view_sink: Callable[[object], None] | None = None
         self._visualizer_framed_view_key: tuple | None = None
         self._visualizer_framed_view: object = None
+        self._visualizer_motion_span_sink: Callable[[float | None], None] | None = None
+        self._visualizer_motion_span_px: float | None = None
         self._visualizer_loader: QQuickItem | None = None
         self._visualizer_root: QQuickItem | None = None
         self._visualizer_startup_reveal_opacity = 1.0
@@ -1863,6 +1865,7 @@ class QuickSceneController(QObject):
         sink: Callable[[tuple[float, float] | None, object], None] | None,
         *,
         framed_view_sink: Callable[[object], None] | None = None,
+        motion_span_sink: Callable[[float | None], None] | None = None,
     ) -> None:
         """Bind the CUSTOM viewport/orientation config seam.
 
@@ -1882,6 +1885,7 @@ class QuickSceneController(QObject):
 
         self._visualizer_viewport_config_sink = sink
         self._visualizer_framed_view_sink = framed_view_sink if sink is not None else None
+        self._visualizer_motion_span_sink = motion_span_sink if sink is not None else None
         if sink is not None:
             self._publish_visualizer_viewport_config()
             self._publish_visualizer_framed_view()
@@ -1893,17 +1897,21 @@ class QuickSceneController(QObject):
         view = self._visualizer_framed_view
         if sink is not None and view is not None:
             sink(view)
+        if self._visualizer_motion_span_sink is not None:
+            self._visualizer_motion_span_sink(self._visualizer_motion_span_px)
 
     def _resolve_visualizer_framed_view(self, presentation: ResolvedVisualizerPresentation) -> None:
         """At a record the item draws: a geometry edge (not a fade) resolves the framed view once and publishes it."""
 
-        from rendering.quick.visualizer.framed_view import framed_view_geometry_key, resolve_framed_view
+        from rendering.quick.visualizer.framed_view import (
+            framed_view_geometry_key, resolve_framed_view, resolve_spectrum_motion_span_px)
 
         key = framed_view_geometry_key(presentation)
         if key == self._visualizer_framed_view_key:
             return
         self._visualizer_framed_view_key = key
         self._visualizer_framed_view = resolve_framed_view(presentation)
+        self._visualizer_motion_span_px = resolve_spectrum_motion_span_px(presentation)
         self._publish_visualizer_framed_view()
 
     def _publish_visualizer_viewport_config(self) -> None:
@@ -2467,6 +2475,7 @@ class QuickSceneController(QObject):
         self._visualizer_volume_wheel_handler = None
         self._visualizer_viewport_config_sink = None
         self._visualizer_framed_view_sink = None
+        self._visualizer_motion_span_sink = None
         self._custom_layout_visualizer_baseline = None
         return identity
 

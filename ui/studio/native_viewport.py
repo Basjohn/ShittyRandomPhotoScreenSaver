@@ -274,6 +274,21 @@ class NativeStudioViewport(QQuickItem):
         except Exception:
             return 1.0
 
+    def display_motion_span_px(self) -> float:
+        """Resolve Spectrum motion at a Studio geometry edge, before evaluation.
+
+        Uses the same presentation inputs/ratio rounding as _sync. This is not
+        called on ordinary playback frames and never queries the native item.
+        """
+        from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+        window = self.window()
+        if window is None:
+            raise RuntimeError('Studio motion geometry requires its actual window')
+        card = studio_presentation(self._mode_id, (float(self.width()), float(self.height())),
+                                   self._extent, self._style, dpr=round(float(window.effectiveDevicePixelRatio()), 4),
+                                   content_rotation_quarters=self.content_rotation_quarters)
+        return resolve_spectrum_motion_span_px(card)
+
     @Slot()
     def _geometry_changed(self) -> None:
         QQuickItem.update(self)

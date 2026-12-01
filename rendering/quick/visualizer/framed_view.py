@@ -74,6 +74,18 @@ def resolve_framed_view(presentation: Any) -> FramedView | None:
     return framed_view_of_frame(drawn_card_frame(presentation))
 
 
+def resolve_spectrum_motion_span_px(presentation: Any) -> float:
+    """The shader's oriented bar-field travel in device pixels, before its bar boost.
+
+    Spectrum's margin is 6 authored pixels at each end. World height alone
+    misses fullscreen's uniform magnification. A subpixel/empty field uses one
+    raster pixel as the normalization unit; it cannot draw a larger excursion.
+    """
+    axis = 2 if presentation.content_rotation_quarters & 1 else 3
+    height = float(presentation.content_rect[axis])
+    return max(1.0, (height - 12.0 * presentation.uniform_visual_scale) * presentation.dpr)
+
+
 def framed_view_geometry_key(presentation: Any) -> tuple:
     """Everything ``resolve_framed_view`` reads of a record: equal keys, equal views (a fade changes no key)."""
     style = presentation.shell_style
@@ -82,4 +94,4 @@ def framed_view_geometry_key(presentation: Any) -> tuple:
             presentation.baseline_viewport_size, style["content_inset"], style["authored_border_width"])
 
 
-__all__ = ["drawn_card_frame", "framed_view_geometry_key", "framed_view_of_frame", "resolve_framed_view"]
+__all__ = ["resolve_spectrum_motion_span_px", "drawn_card_frame", "framed_view_geometry_key", "framed_view_of_frame", "resolve_framed_view"]

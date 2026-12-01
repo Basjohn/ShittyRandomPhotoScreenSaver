@@ -502,6 +502,7 @@ class QuickDisplayVisualizerOwner:
             playing=playing,
             refresh_presentation=self._refresh_backdrop,
         )
+
         self._configured = True
 
     def _apply_configuration(
@@ -583,8 +584,14 @@ class QuickDisplayVisualizerOwner:
                 activation_id=int(activation_id),
             )
         self._runtime.bind_visualizer_viewport_config(
-            self._controller.set_custom_viewport_override, framed_view_sink=self._controller.set_framed_view
+            self._controller.set_custom_viewport_override, framed_view_sink=self._controller.set_framed_view,
+            motion_span_sink=self._controller.set_display_motion_span_px
         )
+        # Resolve the exact prospective drawn record before producer start.
+        # Waiting for the first logical publication would race worker ticks.
+        if self._controller.mode_id == 'spectrum':
+            resolve, _commit = self._route_pair()
+            self._presentation_runtime.scene_controller._resolve_visualizer_framed_view(resolve())
         self._presentation_runtime.scene_controller.set_presentation_image_listener(self._refresh_backdrop)
         self._refresh_backdrop()
         from widgets.spotify_visualizer.quick_presentation_sync import (
@@ -737,8 +744,14 @@ class QuickDisplayVisualizerOwner:
             self._presentation_runtime = runtime
             self._runtime = runtime
             runtime.bind_visualizer_viewport_config(
-                self._controller.set_custom_viewport_override, framed_view_sink=self._controller.set_framed_view
+                self._controller.set_custom_viewport_override, framed_view_sink=self._controller.set_framed_view,
+                motion_span_sink=self._controller.set_display_motion_span_px
             )
+            if self._controller.mode_id == 'spectrum':
+                resolve, _commit = self._route_pair()
+                runtime.scene_controller._resolve_visualizer_framed_view(resolve())
+            if self._worker is not None:
+                self._worker.send_view(force=True)
             runtime.scene_controller.set_presentation_image_listener(self._refresh_backdrop)
             self._refresh_backdrop()      # the new display's own photograph
             self._controller.logical_mailbox.set_trace_screen_index(
@@ -768,8 +781,14 @@ class QuickDisplayVisualizerOwner:
                 int(old_presentation_runtime.screen_index)
             )
             old_presentation_runtime.bind_visualizer_viewport_config(
-                self._controller.set_custom_viewport_override, framed_view_sink=self._controller.set_framed_view
+                self._controller.set_custom_viewport_override, framed_view_sink=self._controller.set_framed_view,
+                motion_span_sink=self._controller.set_display_motion_span_px
             )
+            if self._controller.mode_id == 'spectrum':
+                resolve, _commit = self._route_pair()
+                old_presentation_runtime.scene_controller._resolve_visualizer_framed_view(resolve())
+            if self._worker is not None:
+                self._worker.send_view(force=True)
             old_presentation_runtime.scene_controller.set_presentation_image_listener(self._refresh_backdrop)
             raise
         neighbour = self._neighbour_prewarm
@@ -1206,10 +1225,10 @@ class QuickDisplayVisualizerOwner:
         if callable(setter):
             setter(drawn)
 
-    def _resolve_expanded_presentation(self, style: str | None = None) -> Any:
+    def _resolve_expanded_presentation(self, style: str | None = None, *, mode_id: str | None = None) -> Any:
         """The display-wide record in ``style`` (the owner's display style when None: the steady route)."""
 
-        ordinary = self._resolve_current_presentation()
+        ordinary = self._resolve_current_presentation(mode_id=mode_id)
         if ordinary is None:
             return None
         from widgets.spotify_visualizer.presentation_geometry import (
@@ -1217,10 +1236,18 @@ class QuickDisplayVisualizerOwner:
         )
 
         style = self._expanded_display_style if style is None else style
-        self._expanded_source = ordinary
+        if mode_id is None:
+            self._expanded_source = ordinary
         return resolve_expanded_visualizer_presentation(
             ordinary, display_size=_expanded_display_size(self._presentation_runtime, style),
             dpr=self._presentation_runtime.display_identity.device_pixel_ratio, display_style=style)
+
+    def _resolve_motion_presentation(self, mode_id: str) -> Any:
+        """Prospective target geometry on the actual drawn route, without publishing or changing its source."""
+        if self._expanded_drawn():
+            style = self._takeover.drawn_style if self._takeover is not None else None
+            return self._resolve_expanded_presentation(style, mode_id=mode_id)
+        return self._resolve_current_presentation(mode_id=mode_id)
 
     def _apply_expanded_presentation(self, presentation: Any) -> None:
         """Commit a display-wide record: the scene shows it; the controller keeps the ordinary metrics, and learns the
@@ -1522,7 +1549,8 @@ class QuickDisplayVisualizerOwner:
             return 1.0
         return linear * linear * (3.0 - 2.0 * linear)
 
-    def _resolve_current_presentation(self) -> Any:
+    def _resolve_current_presentation(self, *, mode_id: str | None = None) -> Any:
+        mode_id = self._controller.mode_id if mode_id is None else mode_id
         scene_fade = self._activation_scene_fade()
         if self._presentation_resolver is not None:
             presentation = self._presentation_resolver()
@@ -1550,14 +1578,14 @@ class QuickDisplayVisualizerOwner:
         # only until the first retained presentation consumes it; after that
         # the controller's committed extent is authoritative as before.
         controller_extent, content_rotation_quarters, has_custom_override = (
-            self._controller.presentation_layout_metrics
+            self._controller.presentation_layout_metrics_for_mode(mode_id)
         )
         if has_custom_override:
             # A display-wide card is never the ordinary working stage (Fullscreen Edit's orientation preview sets an
             # override while the scene draws the expanded variant): resolve the ordinary record from committed truth.
             working = (None if self._expanded_drawn()
                        else self._presentation_runtime.scene_controller.visualizer_item.presentation)
-            if (working is not None and
+            if (mode_id == self._controller.mode_id and working is not None and
                     tuple(working.viewport_extent) == tuple(controller_extent) and
                     working.content_rotation_quarters == content_rotation_quarters):
                 # GUI-side sync: retained CUSTOM's live stage is already the
@@ -1583,10 +1611,11 @@ class QuickDisplayVisualizerOwner:
         else:
             outer_origin = (committed_rect[0], committed_rect[1])
             uniform_scale = committed_rect[2] / max(1e-6, viewport_extent[0])
-        from core.settings.visualizer_mode_registry import get_visualizer_geometry_kind
-        is_freeform = get_visualizer_geometry_kind(self._controller.mode_id) == "freeform_3d"
+        from core.settings.visualizer_mode_registry import get_visualizer_geometry_kind, get_visualizer_presentation_policy
+        is_freeform = get_visualizer_geometry_kind(mode_id) == "freeform_3d"
         return resolve_visualizer_presentation(
-            policy=self._controller.presentation_policy,
+            policy=(self._controller.presentation_policy if mode_id == self._controller.mode_id
+                    else get_visualizer_presentation_policy(mode_id)),
             display_size=(float(width), float(height)),
             outer_origin=outer_origin,
             committed_outer_size=(committed_rect[2], committed_rect[3]) if (
@@ -2111,6 +2140,7 @@ class QuickDisplayVisualizerOwner:
                                                   edit_profile_switched=edit_profile_switched)
             return
         progress = ActivationProgress()
+        outgoing_motion_span = controller.display_motion_span_px
 
         def change_layout_profile(profile_target: str) -> None:
             # The logical runtime is stopped and the target is still hidden.
@@ -2128,6 +2158,7 @@ class QuickDisplayVisualizerOwner:
             # boundary may otherwise discard the Python traceback, leaving only
             # an invisible Visualizer and a stopped logical runtime. Record the
             # exact failed transaction stage.
+            controller.set_display_motion_span_px(outgoing_motion_span)
             logger.exception(
                 "[SPOTIFY_VIS] Hidden %s activation FAILED step=%s "
                 "source=%s target=%s; retained Edit Save must refuse",
@@ -2234,6 +2265,10 @@ class QuickDisplayVisualizerOwner:
     def _start_logical_runtime(self, *, interval_s: float | None = None) -> None:
         # The cadence owner (``logical_edges.start_logical_cadence``; the engine worker's session paces itself with
         # the same one).
+        if self._controller.mode_id == 'spectrum':
+            from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+            self._controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(
+                self._resolve_motion_presentation('spectrum')))
         start_logical_cadence(self._controller, interval_s=interval_s)
 
     def start(self, *, interval_s: float | None = None) -> None:
@@ -2521,6 +2556,7 @@ class QuickDisplayVisualizerOwner:
 
         state = controller.presentation_state
         commit = {"link": link, "kind": kind, "target": target, "outgoing": outgoing_mode, "inputs": inputs,
+                  "outgoing_motion_span_px": controller.display_motion_span_px,
                   "profile_changed": profile_changed, "edit_profile_switched": edit_profile_switched,
                   # The main side's view records as the commit is sent: one the GUI thread replaces before the reply
                   # (a camera key meanwhile) is newer than the session's commit and is kept (A8-L2).
@@ -2530,21 +2566,28 @@ class QuickDisplayVisualizerOwner:
         self._mode_transition_phase = "waiting_target"
         self._mode_transition_started_at = 0.0
         self._mode_transition_fade = 0.0
-        if profile_changed:
-            # The hidden transaction's profile switch, before the session commits the target: its configuration and
-            # first tick read the target's committed layout metrics, as in process (sent now, before VIS_SET_MODE).
-            controller.render_bridge.discard_pending()
-            # The discarded snapshot was the fade-out's last, at zero content opacity, published in this same GUI
-            # turn: the render item never consumed it and still retains the frame before it. In process the
-            # target's identity is bound in this turn, which drops that frame at the next sync; here the identity
-            # waits for the reply, so the outgoing frame is dropped explicitly (R-184).
-            drop = getattr(self._presentation_runtime.scene_controller, "drop_visualizer_retained_frame", None)
-            if callable(drop):
-                drop()
-            self._activate_committed_layout_profile(target)
-            self._view_dirty = False
-            link.send_view(force=True)
         try:
+            if profile_changed:
+                # The hidden transaction's profile switch, before the session commits the target: its configuration and
+                # first tick read the target's committed layout metrics, as in process (sent now, before VIS_SET_MODE).
+                controller.render_bridge.discard_pending()
+                # The discarded snapshot was the fade-out's last, at zero content opacity, published in this same GUI
+                # turn: the render item never consumed it and still retains the frame before it. In process the
+                # target's identity is bound in this turn, which drops that frame at the next sync; here the identity
+                # waits for the reply, so the outgoing frame is dropped explicitly (R-184).
+                drop = getattr(self._presentation_runtime.scene_controller, "drop_visualizer_retained_frame", None)
+                if callable(drop):
+                    drop()
+                self._activate_committed_layout_profile(target)
+                self._view_dirty = False
+            if target == 'spectrum':
+                # Target ticks precede the GUI reply; preserve the actual expanded
+                # route/style/DPR as well as target policy/profile/orientation.
+                from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+                prospective = self._resolve_motion_presentation(target)
+                controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(prospective))
+            if profile_changed or target == 'spectrum':
+                link.send_view(force=True)
             link.set_mode(target, inputs,
                           on_committed=lambda identity, records, _commit=commit: self._on_worker_committed(
                               _commit, identity, records),
@@ -2634,6 +2677,7 @@ class QuickDisplayVisualizerOwner:
                 self._activate_committed_layout_profile(outgoing)
             except Exception:
                 logger.exception("[SPOTIFY_VIS] Could not restore the outgoing layout profile mode=%s", outgoing)
+        self._controller.set_display_motion_span_px(commit['outgoing_motion_span_px'])
         self._pending_mode_activation = None
 
     def _on_engine_worker_lost(self, link: Any, reason: str) -> None:

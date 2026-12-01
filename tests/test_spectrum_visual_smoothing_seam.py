@@ -49,25 +49,23 @@ def _residual(reference, drawn) -> float:
     return sum(abs(a - b) for left, right in zip(reference, drawn) for a, b in zip(left, right))
 
 
-def _jerk(drawn) -> float:
-    return sum(abs(c - 2.0 * b + a) for x, y, z in zip(drawn, drawn[1:], drawn[2:]) for a, b, c in zip(x, y, z))
-
-
 def _assert_smoothing_is_live(clip) -> None:
     off, off_sources = _replay(clip, False, 0.0)
-    residuals, jerks = [], [_jerk(off)]
+    residuals = []
     for strength in STRENGTHS:
         drawn, sources = _replay(clip, True, strength)
         # Visual only: the analysis Spectrum draws from is identical whatever the smoothing does.
         assert sources == off_sources
         residuals.append(_residual(off, drawn))
-        jerks.append(_jerk(drawn))
     assert residuals[0] > 0.0, "visual smoothing drew the unsmoothed bars"
     assert residuals == sorted(residuals) and len(set(residuals)) == len(residuals), residuals
-    assert jerks == sorted(jerks, reverse=True) and len(set(jerks)) == len(jerks), jerks
+    # Nonlinear reversal holds plus solid hysteresis have no fixture-wide jerk
+    # monotonicity law. Test-owned tiny-motion/rise/fall controls in
+    # test_spectrum_adaptive_display_filter protect calm and useful travel;
+    # actual warmed challenge quality remains a separate gate.
 
 
-def test_visual_smoothing_changes_drawn_bars_monotonically_on_the_production_tick(clip):
+def test_visual_smoothing_changes_response_and_preserves_sources_on_the_production_tick(clip):
     _assert_smoothing_is_live(clip)
 
 

@@ -459,6 +459,7 @@ class QuickDisplayRuntime(QObject):
         override_sink: Callable[[tuple[float, float] | None, object], None],
         *,
         framed_view_sink: Callable[[object], None] | None = None,
+        motion_span_sink: Callable[[float | None], None] | None = None,
     ) -> None:
         """Bind the visualizer CUSTOM viewport/orientation ownership once.
 
@@ -479,8 +480,10 @@ class QuickDisplayRuntime(QObject):
             raise TypeError("visualizer viewport override sink must be callable")
         if framed_view_sink is not None and not callable(framed_view_sink):
             raise TypeError("visualizer framed view sink must be callable or None")
+        if motion_span_sink is not None and not callable(motion_span_sink):
+            raise TypeError("visualizer motion span sink must be callable or None")
         self.scene_controller.set_visualizer_viewport_config_sink(
-            override_sink, framed_view_sink=framed_view_sink)
+            override_sink, framed_view_sink=framed_view_sink, motion_span_sink=motion_span_sink)
 
     def get_target_size(self) -> QSize:
         """Return this display's target image pixel size (logical size x DPR).

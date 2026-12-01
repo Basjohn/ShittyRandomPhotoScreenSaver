@@ -183,7 +183,7 @@ def build_schema() -> StudioSchema:
                     minimum=0.0, maximum=255.0, decimals=0, integer=True, icon="",
                     priority=_PRIORITY.get(control.key, 100) + 1, **common)
 
-    # The visual smoothing row (Custom): Spectrum's own one-pole on the resolved bars.
+    # The visual smoothing row (Custom): Spectrum-owned shared adaptive display filter.
     render = titles["render"]
     smoothing_on = PREFIX + "visual_smoothing_enabled"
     add(smoothing_on, (smoothing_on,), "Visual Smoothing", "bars", render, SWITCH,

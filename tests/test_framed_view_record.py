@@ -308,6 +308,7 @@ def test_the_scene_publishes_the_framed_view_at_geometry_edges_only(qt_app):
     published = []
     scene = SimpleNamespace(_visualizer_framed_view_sink=None, _visualizer_framed_view_key=None,
                             _visualizer_framed_view=None, _visualizer_viewport_config_sink=None,
+                            _visualizer_motion_span_sink=None, _visualizer_motion_span_px=None,
                             _custom_layout_session=None, _custom_layout_fullscreen=False)
     for name in ("_publish_visualizer_framed_view", "_resolve_visualizer_framed_view",
                  "set_visualizer_viewport_config_sink", "_publish_visualizer_viewport_config"):

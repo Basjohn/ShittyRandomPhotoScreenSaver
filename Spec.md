@@ -12,6 +12,9 @@ Operator music capture and replay format are documented in `Docs/Reference/Harne
 `Docs/Guides/Fast_Reactivity_Baselines.md` owns the Vulkan reactivity fingerprint method, local recording-corpus
 protection, warm-window proof budgets and native timing identity/coverage limits; `Current_Plan.md` 8.11 owns its
 remaining implementation and captures.
+Spectrum's display-filter ownership, physical motion-span transport and retained family behavior are documented in
+`Docs/Reference/Visualizer_Reference.md` under Spectrum display filtering; measured evidence and acceptance limits
+live in `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`.
 `tools/music_recorder.py` is the standalone DPR-aware 60-second clip UI. Capture remains private to the tool,
 with no added runtime owner or idle recorder timer. GODZIP Foundry's FOUNDRIES tab also provides a separate
 TOOLS quick-launch section; its maintained entries and launch contract live in that same Harness Index.

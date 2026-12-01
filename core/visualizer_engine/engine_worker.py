@@ -739,7 +739,7 @@ class EngineSession:
 
     def set_view(self, *, version: Any, extent: Any, rotations: Any, override_extent: Any = None,
                  override_rotations: Any = None, framed_view: Any = None, presentation: Any = None,
-                 drawn_world_extent: Any = None) -> None:
+                 drawn_world_extent: Any = None, display_motion_span_px: Any = None) -> None:
         """The framed view the tick reads (``VIS_SET_VIEW``, latest wins; work order 5 slice 5.2): the owner's
         controller's layout metrics (committed extent and per-mode rotations, the live CUSTOM override or None) onto
         this session's controller, which resolves them for its own mode as the owner's does. The tick reads them under
@@ -757,6 +757,10 @@ class EngineSession:
         if version != VIEW_MESSAGE_VERSION:
             raise ValueError(f"VIS_SET_VIEW version {version!r} is not {VIEW_MESSAGE_VERSION}")
         framed_view = admit_framed_view(framed_view)
+        if display_motion_span_px is not None:
+            display_motion_span_px = float(display_motion_span_px)
+            if not math.isfinite(display_motion_span_px) or display_motion_span_px <= 0.0:
+                raise ValueError('VIS_SET_VIEW display motion span must be finite and positive')
         if drawn_world_extent is not None:
             drawn_world_extent = (float(drawn_world_extent[0]), float(drawn_world_extent[1]))
             if not all(math.isfinite(v) and v > 0.0 for v in drawn_world_extent):
@@ -770,6 +774,7 @@ class EngineSession:
             dict(override_rotations) if override_rotations is not None else 0)
         controller.set_framed_view(framed_view)
         controller.set_drawn_world_extent(drawn_world_extent)
+        controller.set_display_motion_span_px(display_motion_span_px)
 
     @property
     def bar_count(self) -> int:

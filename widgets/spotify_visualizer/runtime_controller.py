@@ -143,6 +143,7 @@ class VisualizerRuntimeController:
         # None. The committed metrics above stay the ordinary card's; a mode whose simulation world is the drawn
         # card's world (Bubble) reads ``logical_world_extent``.
         self._drawn_world_extent: tuple[float, float] | None = None
+        self._display_motion_span_px: float | None = None
         self._render_bridge = VisualizerSnapshotBridge()
         # The presentation-neutral destination owner for this generation's
         # authored per-tick logical state. The authored logical step advances
@@ -428,6 +429,14 @@ class VisualizerRuntimeController:
         while keeping temporary CUSTOM overrides coherent.
         """
 
+        return self.presentation_layout_metrics_for_mode(self._mode_id)
+
+    def presentation_layout_metrics_for_mode(self, mode_id: str) -> tuple[tuple[float, float], int, bool]:
+        """The same layout owner for a prospective hidden activation, without changing active mode."""
+        policy = self._presentation_policy
+        if mode_id != self._mode_id:
+            from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+            policy = get_visualizer_presentation_policy(mode_id)
         with self._lock:
             has_override = self._custom_viewport_override is not None
             extent = (
@@ -441,8 +450,8 @@ class VisualizerRuntimeController:
                 else self._committed_content_rotations
             )
             quarters = (
-                int(rotations.get(self._mode_id, 0))
-                if self._presentation_policy.content_rotation_capable
+                int(rotations.get(mode_id, 0))
+                if policy.content_rotation_capable
                 else 0
             )
             return extent, quarters, has_override
@@ -459,7 +468,7 @@ class VisualizerRuntimeController:
     @property
     def layout_metrics_snapshot(self) -> tuple:
         """(committed extent, committed rotations, override extent or None, override rotations or None, framed view or
-        None, drawn world extent or None): the raw layout metrics, mode-independent (each controller resolves them for
+        None, drawn world extent or None, display motion span pixels or None): the raw layout metrics, mode-independent (each controller resolves them for
         its own mode), the drawn card's framed view (``set_framed_view``) and the display-wide card's world while it is
         drawn (``set_drawn_world_extent``)."""
         with self._lock:
@@ -471,7 +480,23 @@ class VisualizerRuntimeController:
                 else dict(self._custom_content_rotation_override),
                 self._framed_view,
                 self._drawn_world_extent,
+                self._display_motion_span_px,
             )
+
+    @property
+    def display_motion_span_px(self) -> float | None:
+        """Drawn Spectrum bar travel, edge-published by the scene, independent of world metrics."""
+        return self._display_motion_span_px
+
+    def set_display_motion_span_px(self, span: Any) -> None:
+        value = None if span is None else float(span)
+        if value is not None and (not math.isfinite(value) or value <= 0.0):
+            raise ValueError('display motion span must be finite and positive')
+        with self._lock:
+            if value == self._display_motion_span_px:
+                return
+            self._display_motion_span_px = value
+        self._layout_metrics_written()
 
     def set_drawn_world_extent(self, extent: Any) -> None:
         """The display-wide card's physical world extent while the scene draws it, or None while the ordinary card is

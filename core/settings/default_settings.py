@@ -6031,6 +6031,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'spectrum_transient_pulse_gain': 1.0,
                                     'spectrum_unique_colors': True,
                                     'spectrum_visual_smoothing': 0.5,
+                                    'spectrum_extra_calm': 0.0,
                                     'spectrum_visual_smoothing_enabled': True,
                                     'spectrum_wave_amplitude': 0.5,
                                     'sphere_adaptive_sensitivity': True,

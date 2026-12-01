@@ -1600,6 +1600,7 @@ class StudioController(QObject):
         self.viewport = None
         self.state = "idle"           # idle -> opening -> presented -> closed
         self._eval_dirty = True
+        self._motion_geometry_dirty = True
         self._pose: dict[str, Any] = {}
         self._initial_pose = dict(initial_pose or {})
         self._navigation_keys: set[str] = set()
@@ -1697,6 +1698,7 @@ class StudioController(QObject):
             # a filling framing) re-projects them.
             self.viewport.widthChanged.connect(self._on_viewport_resized, Qt.ConnectionType.QueuedConnection)
             self.viewport.heightChanged.connect(self._on_viewport_resized, Qt.ConnectionType.QueuedConnection)
+            self.viewport.framebufferChanged.connect(self._on_viewport_resized, Qt.ConnectionType.QueuedConnection)
             self._preview_jobs = []
             self._preview_sent = {}
             self._preview_done = {}
@@ -2036,6 +2038,10 @@ class StudioController(QObject):
                     # A mode whose logical step reads the card's world extent (Bubble's domain) is evaluated at
                     # the extent actually presented.
                     spatial(self.logical_presented_extent())
+                motion = getattr(self.evaluator, 'set_display_motion_span_px', None)
+                if self._motion_geometry_dirty and callable(motion) and self.adapter.mode_id == 'spectrum':
+                    motion(self.viewport.display_motion_span_px())
+                    self._motion_geometry_dirty = False
                 playing = getattr(self.evaluator, "set_playing", None)
                 if callable(playing):
                     # While playing, a change whose exact replay would chase the moving instant restarts the pass.
@@ -2166,6 +2172,7 @@ class StudioController(QObject):
 
     # -------------------------------------------------------------- framing
     def _on_viewport_resized(self, *_args) -> None:
+        self._motion_geometry_dirty = True
         if self.viewport is not None and self.state == "presented":
             self.refresh_handles()
             if callable(getattr(self.evaluator, "set_viewport_extent", None)):
@@ -2223,6 +2230,7 @@ class StudioController(QObject):
             return
         from widgets.spotify_visualizer.presentation_orientation import rotate_quarters_clockwise
         self.content_rotation_quarters = rotate_quarters_clockwise(self.content_rotation_quarters)
+        self._motion_geometry_dirty = True
         self.viewport.set_content_rotation(self.content_rotation_quarters)
         self.bridge.contentRotationChanged.emit()
         if self.bridge.brush is not None:
@@ -2236,6 +2244,7 @@ class StudioController(QObject):
         if framing is None or self.viewport is None:
             return
         self.viewport.set_extent(framing.extent, framing.style, fill=framing.fill)
+        self._motion_geometry_dirty = True
         if self.bridge is not None:
             self.bridge.set_framing(framing.id)
         self._invalidate()

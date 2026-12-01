@@ -435,6 +435,26 @@ def offline_activation_request(mode, preset: int = 0, overrides=None, settings=N
     }
 
 
+
+def offline_canonical_presentation(mode: str):
+    """Declare the replay's unscaled, borderless canonical card at DPR 1.
+
+    This is an explicit offline coordinate contract, never a live geometry
+    fallback. A replay that presents another card must replace its motion fact
+    from that actual presentation before its first logical input.
+    """
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+    from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
+    from widgets.spotify_visualizer.render_state import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
+    extent = CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
+    return resolve_visualizer_presentation(
+        policy=get_visualizer_presentation_policy(mode), display_size=extent,
+        outer_origin=(0.,0.), viewport_extent=extent, uniform_visual_scale=1., dpr=1.,
+        border_width=0., corner_radius=0., content_inset=0., background_color=(0,0,0,0),
+        border_color=(0,0,0,0), shadow_enabled=False, shadow_color=(0,0,0,0),
+        shadow_blur=0., shadow_offset=(0.,0.), shadow_spread=0., shadow_extensions=(0.,0.,0.,0.))
+
+
 def configure_offline_controller(controller, mode, preset: int = 0, overrides=None, settings=None,
                                  seed: int | None = REPLAY_SEED):
     """The offline replays' configure (Studios, replay tools, the evidence owner replay): no owner, no bind, no start
@@ -449,7 +469,11 @@ def configure_offline_controller(controller, mode, preset: int = 0, overrides=No
     ``settings``: a complete resolved settings mapping (or ``mode -> mapping``) used instead of the curated
     ``preset``; tests pass frozen copies so authored presets never decide them (Current_Plan N2). ``seed``: the mode
     generators' seed (Bubble's spawn; ``REPLAY_SEED`` unless the caller names another, None leaves them on OS
-    entropy as production), so an offline replay is reproducible without seeding the process RNG."""
+    entropy as production), so an offline replay is reproducible without seeding the process RNG.
+
+    Spectrum declares the canonical unscaled borderless card at DPR 1 before admission. A caller that presents
+    another card replaces its motion-span fact from that actual record before ticking; product owners never
+    use this offline contract as a missing-live-geometry fallback."""
     if seed is not None:
         controller.seed_mode_generators(seed)
     model, activation = _offline_model(mode, preset, overrides, settings)
@@ -467,6 +491,11 @@ def configure_offline_controller(controller, mode, preset: int = 0, overrides=No
     controller.technical_config_cache = build_technical_cache(None, model)
     apply_controller_technical_config(controller, resolve_technical_config(controller.technical_config_cache, mode),
                                       reason="offline_replay")
+    if mode == "spectrum":
+        # Configure before opening admission: direct offline logical_tick
+        # consumers have no Quick owner to publish their geometry.
+        from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+        controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(offline_canonical_presentation(mode)))
     controller.enabled = True
     controller.playing = True
     controller.begin_render_activation(
@@ -568,5 +597,5 @@ def fed_events(engine, feature) -> list:
 __all__ = [
     "PRODUCTION_WAVEFORM_BLOCK", "PcmReanalysis", "ProductionLaneEngine", "ReplayBeatEngine", "SCHEMA_1_MUSIC",
     "fed_events", "lane_engine",
-    "configure_offline_controller", "deterministic_clock",
+    "configure_offline_controller", "offline_canonical_presentation", "deterministic_clock",
 ]

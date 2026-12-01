@@ -1,16 +1,10 @@
-"""Spectrum viewport-temporal contract shared by authored logical presentation.
+"""Display-only Spectrum temporal coordinates and retained family one-pole law.
 
-Spectrum bar values live in a normalized 0..1 domain, but the visible motion is
-vertical.  A wide CUSTOM viewport changes bar width/distribution without making a
-bar value travel farther vertically; a tall CUSTOM viewport does.  Temporal
-smoothing therefore scales from *viewport height only*.  Width must never enter
-this contract.
-
-The scaling is intentionally conservative: the existing authored one-pole time
-constant is multiplied by the expanded vertical bar-field ratio.  This preserves
-canonical/wide behavior exactly while reducing the growth of per-tick pixel jumps
-on tall cards without compressing bar amplitude, source energy, cadence, or the
-renderer height transfer.
+Spectrum uses the shared radius filter with a device-pixel reversal band mapped
+through the existing bar transfer. Authored viewport height still owns boost and
+solid hysteresis; the separately published motion span owns the pixel band.
+Extruded Spectrum and Neon retain the authored height-scaled one-pole helpers.
+Neither path changes source energy, cadence, or renderer amplitude.
 """
 from __future__ import annotations
 
@@ -25,6 +19,34 @@ SPECTRUM_MIN_TIME_CONSTANT_SECONDS = 0.002
 SPECTRUM_MAX_TIME_CONSTANT_SECONDS = 0.014
 SPECTRUM_STALL_SNAP_SECONDS = 0.100
 SPECTRUM_SETTLED_EPSILON = 1.0e-4
+
+# Device-pixel reversal travel at full smoothing; Extra Calm can add at most
+# this same band again. Larger 12/24 px bands delayed the retained challenge's
+# falls; 4 px keeps this a sub-feature spatial tolerance, not a beat hold.
+SPECTRUM_DISPLAY_REVERSAL_PIXELS = 4.0
+SPECTRUM_DISPLAY_CALM_GAIN = 1.0
+SPECTRUM_DISPLAY_CALM_CAP = 1.0
+# Spectrum's normalized bar motion opens the shared follower faster than the
+# radius consumers. Retained-input comparison restored meaningful rise/fall
+# travel at this caller pace; the shared law and other consumers stay unchanged.
+SPECTRUM_DISPLAY_FILTER_PACE = 0.5
+
+
+def spectrum_display_band_ratio(motion_span_px: float, viewport_height: float) -> float:
+    """A pixel-band upper bound in normalized bars, with no target-value division.
+
+    The unchanged shader transfer is (.55 * bar)**1.15 * height_scale.
+    Its maximum slope on [0,1] converts raw-bar reversal travel to device
+    pixels conservatively. Geometry changes the band, never the shared cutoff.
+    Called at geometry edges by the runtime's cache, not per bar/tick.
+    """
+    from widgets.spotify_visualizer.spectrum_solid_hysteresis import spectrum_bar_maximum_slope
+
+    span = float(motion_span_px)
+    if not math.isfinite(span) or span <= 0.0:
+        raise ValueError('Spectrum display motion span must be finite and positive')
+    max_slope = spectrum_bar_maximum_slope(viewport_height)
+    return min(1.0, SPECTRUM_DISPLAY_REVERSAL_PIXELS / (span * max_slope))
 
 # Paused Spectrum owns a deliberately gentle handoff into its resting scene.
 # This is presentation-only state advanced by the existing logical clock; it
@@ -200,6 +222,11 @@ def spectrum_visual_alpha(
 
 
 __all__ = [
+    "spectrum_display_band_ratio",
+    "SPECTRUM_DISPLAY_REVERSAL_PIXELS",
+    "SPECTRUM_DISPLAY_CALM_GAIN",
+    "SPECTRUM_DISPLAY_CALM_CAP",
+    "SPECTRUM_DISPLAY_FILTER_PACE",
     "SPECTRUM_IDLE_TRAVEL_AMPLITUDE",
     "SPECTRUM_IDLE_TRAVEL_BARS_PER_SECOND",
     "SPECTRUM_MAX_TIME_CONSTANT_SECONDS",

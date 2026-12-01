@@ -165,34 +165,18 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   the Studio, not to microbubbles. Root-cause (Studio adapter vs the simulation's microbubble path), compare live.
 - [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather
   hand-over around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
-- [~] **8.14 Spectrum visual smoothing — FIRST ACTION** (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before finishing 8.11 and its
-  Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
-  (`spectrum_temporal_contract.py`, tau 2-14 ms, theoretically stretched up to 4x on tall viewports). The actual
-  production-owner prefix probe supplies height 280 to both ordinary and expanded filter paths at strength 0.7
-  (configured tau 10.4 ms); the previously quoted 41.6 ms at height 2160 is hypothetical, not observed fullscreen
-  behavior. Native target expansion does not itself update `controller.presentation_viewport_extent`.
-  `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns the measured boundary and its limits. Use the shared
-  low-latency reversal-deadband/speed-adaptive display filter already used by Bubble/Extruded Bubble per bar,
-  including its Extra Calm mechanism. Reuse the shared implementation with Spectrum-owned bar state and canonical
-  settings ownership. Correct the actual fullscreen size input; express size sensitivity as a pixel-travel rule
-  without activating the old fourfold time-constant delay. Preserve audio/DSP, amplitude, cadence and existing
-  solid-bar hysteresis (single piece). Measure rise AND fall plus calmness on identical recorded inputs.
-  - [ ] Establish a balanced calm/response benefit before landing the shared-filter candidate. Frozen settings
-    reapplication reproduces all 720 target samples exactly; the first warmed candidate loses meaningful travel
-    despite fewer reversals, so it is unaccepted. Resolve Spectrum-specific speed scaling without retuning Bubble/EB.
-    The warmed baseline for inputs [3366,4086), including separate pre-hysteresis/final native lanes, is retained in
-    `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`; do not repeat it without a
-    material change. This passage is admitted for Bubble/EB only: Spectrum challenge promotion still requires an
-    explicit evidence-backed decision. Quantify meaningful rise AND fall travel plus small-reversal calmness on
-    identical inputs; do not compare differently trimmed windows or infer visible latency from these metrics.
-    Preserve hysteresis and resolve the fullscreen pixel-travel input at its actual owner. No GPU/audio playback,
-    preset tuning or baseline replacement; at most 3 min CPU diagnostic per selected run.
-  - [ ] Implement and prove the shared low-latency/Extra Calm bar filter against that reproduction, including
-    ordinary/fullscreen and activation/reset boundaries. Commit exact drawn geometry before worker start; prove
-    multiple worker ticks before GUI delivery, display replacement/rollback and Studio geometry changes without
-    stale or assumed spans. Keep tuning with its canonical settings owner; regressions
-    check behavior, not authored defaults. Record the intended response change and replace affected readings only
-    through Fast guide 11.1 after acceptance; then finish 8.11 before Waveform fixes begin.
+- [~] **8.14 Spectrum perceived response — Awaiting Validation under the existing live/visible hold.** The shared
+  filter migration, Spectrum-owned Extra Calm, actual drawn-span transport and automated source/native gates are
+  complete; `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns reproduction, rejected candidate and retained
+  before/after evidence. When a visible run is requested, assess perceived calm plus meaningful rise AND fall with
+  the frozen fixture; automated sampled metrics/hidden playback do not establish physical latency or operator
+  acceptance. Do not repeat completed warm captures merely to reorient. This hold does not block 8.11 tooling.
+  Spectrum challenge promotion still needs an explicit evidence-backed admission decision: its investigative
+  [3366,4086) passage is currently admitted for Bubble/EB only. Intentional reading replacement follows Fast guide 11.1.
+- [ ] **Shared Extra Calm quality edge:** carry Spectrum's demonstrated tiny alternating-input latch cycle into the
+  separately authorized 8.19 mechanism review. Extra Calm is optional/default-off and the shared implementation is
+  unchanged. The port has no identified wiring blocker, but increasing Calm is not guaranteed to reduce every final
+  motion metric. Preserve the retained counterexample; do not retune Bubble/EB or solid-bar hysteresis under this item.
 - [ ] **8.11 Reactivity hashes and timing — AFTER SPECTRUM, BEFORE WAVEFORM (operator, 30 Nov).** Owning method:
   `Docs/Guides/Fast_Reactivity_Baselines.md` (especially sections 14 and 17); L/P/T/C remain separate. The operator's
   instruction to continue supersedes the earlier A/B-only hold. A/B are landed; all nine working/master recordings
@@ -218,6 +202,12 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
     canonical/sentinel fixtures: Oscilloscope, ES, Sphere, Neon Lake and Waveform still have no admitted coverage enumerator.
     Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
+    Next bounded slice: resolve Oscilloscope's actual frozen activation and Glow setting-edge sentinel through one
+    acceptance-settings owner; enumerate both production Glow programs and keep the missing off branch blocked.
+    Reuse the completed canonical Glow-on native receipt. Proposed off control is `nightsolong_acousticsoft1`
+    [90,270), after its original input-zero prefix, L/P: retained ordinary L has positive beam segments throughout.
+    Prove the actual off variant, positive beam segments and native draw/readback before admitting this branch window;
+    it is a program control, not a reactivity challenge. Do not repeat the full canonical take.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
     changes are resolved (Spectrum 8.14 still precedes its capture). Capture fresh Vulkan L/P references explicitly,
     establish P determinism, compare once; keep audio local and fixtures independent of mutable presets.

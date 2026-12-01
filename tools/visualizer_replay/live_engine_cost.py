@@ -86,6 +86,16 @@ def _lane_totals(engine) -> tuple[float, float, int]:
             int(snapshot["logical_steps_completed"]))
 
 
+def _offline_spectrum_view() -> dict:
+    """The benchmark declares a canonical offline card before session input."""
+    from core.framed_view import VIEW_MESSAGE_VERSION
+    from widgets.spotify_visualizer.feature_replay import offline_canonical_presentation
+    from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+    card = offline_canonical_presentation("spectrum")
+    return {"version": VIEW_MESSAGE_VERSION, "extent": card.viewport_extent, "rotations": {},
+            "display_motion_span_px": resolve_spectrum_motion_span_px(card)}
+
+
 def _live(frames, mode) -> dict:
     """The live session's own per-input sequence (``EngineSession._tick_live``), timed piece by piece."""
     from core.visualizer_engine.engine_worker import EngineSession
@@ -98,6 +108,8 @@ def _live(frames, mode) -> dict:
     session = EngineSession(mapping=reader.mapping_name, mode=mode, runtime_generation=GENERATION, inputs="live")
     engine, state = session._engine, session._controller.logical_tick_state
     try:
+        if mode == "spectrum":
+            session.set_view(**_offline_spectrum_view())
         session.tick(frames[0])                       # opens capture; not timed
         reader.take()
         with _GcWatch() as watch:
@@ -167,6 +179,12 @@ def _take(clips, modes) -> dict:
                          "inputs": "live"}, timeout_ms=60_000)
                     if ok is None or not ok.success:
                         raise RuntimeError(f"{mode}: {ok and ok.error}")
+                    if mode == "spectrum":
+                        view = supervisor.send_request_and_await_response(
+                            WorkerType.VISUALIZER, MessageType.VIS_SET_VIEW, _offline_spectrum_view(),
+                            timeout_ms=30_000)
+                        if view is None or not view.success:
+                            raise RuntimeError(f"{mode}: offline presentation refused: {view and view.error}")
                     with _GcWatch() as watch:
                         for feature in clip.frames:
                             response = supervisor.send_request_and_await_response(

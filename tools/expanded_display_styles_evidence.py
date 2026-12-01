@@ -78,6 +78,11 @@ def render_mode(mode: str, *, logical: tuple[int, int], dpr: float, frames: int,
                                                          engine_factory=lambda _count, e=engine: e)
                 controller.engine = engine
                 configure_offline_controller(controller, mode, settings=frozen_visualizer_settings(mode))
+                if mode == "spectrum":
+                    # This diagnostic actually draws the expanded record; its
+                    # motion fact replaces the common canonical offline card.
+                    from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+                    controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(record))
                 identity = controller.begin_render_activation(
                     engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id())
                 scene.set_visualizer_render_source(controller.render_bridge, identity)

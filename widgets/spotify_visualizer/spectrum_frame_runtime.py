@@ -6,6 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
+from widgets.spotify_visualizer import display_radius_filter
+
 from widgets.spotify_visualizer.frame_runtime_lifecycle import (
     RetirableFrameRuntime,
     retirement_fenced,
@@ -21,6 +23,10 @@ from widgets.spotify_visualizer.spectrum_temporal_contract import (
     idle_spectrum_baseline,
     idle_spectrum_travel_scene,
     spectrum_visual_alpha,
+    spectrum_display_band_ratio,
+    SPECTRUM_DISPLAY_CALM_GAIN,
+    SPECTRUM_DISPLAY_CALM_CAP,
+    SPECTRUM_DISPLAY_FILTER_PACE,
 )
 from widgets.spotify_visualizer.spectrum_solid_hysteresis import (
     apply_spectrum_solid_hysteresis,
@@ -64,6 +70,18 @@ class SpectrumResolvedFrame:
     reactive_source_ready: bool
 
 
+@dataclass(slots=True)
+class _DisplayBar:
+    shown: float
+    latch: float
+    target: float
+    direction: int = 0
+    speed: float = 0.0
+    hold: float = 0.0
+    wobble: float = 0.0
+    target_direction: int = 0
+
+
 class SpectrumFrameRuntime(RetirableFrameRuntime):
     """Small Spectrum-only state owner with no Qt or render-loop authority."""
 
@@ -81,7 +99,17 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
         self._pause_transition_origin: list[float] = []
         self._idle_travel_position = -1.0
         self._activation_identity: tuple[int, int, int] | None = None
+        self._display_filter: list[_DisplayBar] | None = None
+        self._display_filter_kind = 'unready'
+        self._display_motion_span_px = None
+        self._display_viewport_height = None
+        self._display_band = 0.0
         reset_spectrum_solid_hysteresis_state(self)
+
+    @property
+    def display_filter_kind(self) -> str:
+        """The law actually selected on the last resolve, for passive diagnostics."""
+        return self._display_filter_kind
 
     @retirement_fenced
     def rebase_clock(self) -> None:
@@ -103,6 +131,8 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
         self._pause_transition_origin = []
         self._idle_travel_position = -1.0
         self._activation_identity = None
+        self._display_filter = None
+        self._display_filter_kind = 'unready'
         reset_spectrum_solid_hysteresis_state(self)
 
     @retirement_fenced
@@ -127,6 +157,9 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
         ghosting_enabled: bool,
         ghost_decay: float,
         animation_enabled: bool,
+        filter_kind: str = 'one_pole',
+        display_motion_span_px: float | None = None,
+        extra_calm: float = 0.0,
     ) -> SpectrumResolvedFrame | None:
         count = max(0, int(bar_count))
         timestamp = float(now_ts)
@@ -147,6 +180,8 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
         )
         values = _normalise_bars(source_bars, count)
         strength = _clamp01(smoothing_strength)
+        if filter_kind not in ('one_pole', 'shared_display_radius'):
+            raise ValueError(f'Unknown Spectrum display filter {filter_kind!r}')
         presentation_identity = (
             activation_identity,
             int(source_generation),
@@ -154,6 +189,7 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
             count,
             bool(single_piece),
             round(strength, 4),
+            filter_kind,
         )
 
         previous_bars = list(self._presentation_bars)
@@ -167,6 +203,8 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
         )
 
         if not is_playing:
+            self._display_filter_kind = 'idle'
+            self._display_filter = None
             # Spectrum's idle scene is presentation-owned. On a real playback
             # pause edge only, preserve the last live bars and ease them slowly
             # into that scene. Natural low-energy drops while `playing` remains
@@ -215,6 +253,8 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
             else:
                 resolved_bars = idle_scene
         elif not source_ready:
+            self._display_filter_kind = 'unready'
+            self._display_filter = None
             self._pause_transition_started_ts = 0.0
             self._pause_transition_origin = []
             # Keep the presentation-owned resting scene while Play waits for a
@@ -227,10 +267,13 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
                 else idle_spectrum_baseline(count)
             )
         elif not smoothing_enabled or strength <= 0.0:
+            self._display_filter_kind = 'bypass'
+            self._display_filter = None
             self._pause_transition_started_ts = 0.0
             self._pause_transition_origin = []
             resolved_bars = values
         else:
+            self._display_filter_kind = filter_kind
             self._pause_transition_started_ts = 0.0
             self._pause_transition_origin = []
             last_ts = self._presentation_last_ts
@@ -242,9 +285,51 @@ class SpectrumFrameRuntime(RetirableFrameRuntime):
                 or dt <= 0.0
                 or dt >= SPECTRUM_STALL_SNAP_SECONDS
             )
-            if reset_boundary:
+            if filter_kind == 'shared_display_radius':
+                if reset_boundary or self._display_filter is None or len(self._display_filter) != count:
+                    self._display_filter = [_DisplayBar(value, value, value) for value in values]
+                    resolved_bars = values
+                else:
+                    # Input zero can seed the first publication without a card.
+                    # An evolving filter requires the scene's actual geometry.
+                    if display_motion_span_px is None:
+                        raise RuntimeError('Spectrum display filter requires the drawn card motion span before capture')
+                    if (display_motion_span_px != self._display_motion_span_px
+                            or viewport_height != self._display_viewport_height):
+                        self._display_band = spectrum_display_band_ratio(display_motion_span_px, viewport_height)
+                        self._display_motion_span_px = display_motion_span_px
+                        self._display_viewport_height = viewport_height
+                    calm = _clamp01(extra_calm)
+                    move_alpha = display_radius_filter.speed_alpha(dt)
+                    band = self._display_band
+                    resolved_bars = []
+                    for state, target in zip(self._display_filter, values):
+                        extra = 0.0
+                        if calm > 0.0:
+                            state.wobble, state.target_direction = display_radius_filter.wobble_step(
+                                state.wobble, state.target, state.target_direction, target, 1.0, dt)
+                            extra = display_radius_filter.calm_band(
+                                state.wobble, calm, SPECTRUM_DISPLAY_CALM_GAIN, SPECTRUM_DISPLAY_CALM_CAP,
+                                band, strength)
+                        else:
+                            state.wobble = 0.0
+                            state.target_direction = 0
+                        state.target = target
+                        state.shown, state.latch, state.direction, state.speed, state.hold, _held = display_radius_filter.step(
+                            state.shown, state.latch, state.direction, state.speed, state.hold,
+                            target, 1.0, strength, dt, band, move_alpha,
+                            pace=SPECTRUM_DISPLAY_FILTER_PACE, floor=0.0, extra=extra)
+                        if abs(target - state.shown) <= SPECTRUM_SETTLED_EPSILON:
+                            state.shown = state.latch = target
+                            if target == 0.0:
+                                state.direction = state.target_direction = 0
+                                state.speed = state.hold = state.wobble = 0.0
+                        resolved_bars.append(state.shown)
+            elif reset_boundary:
+                self._display_filter = None
                 resolved_bars = values
             else:
+                self._display_filter = None
                 # Spectrum motion is vertical.  Preserve canonical/wide
                 # temporal behaviour exactly, but lengthen the existing
                 # presentation-only one-pole on tall viewport extents so the

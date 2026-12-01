@@ -652,6 +652,7 @@ class EngineAnswerEvaluator(ExactReplay):
         self._engine = None
         self._view = None
         self._extent: tuple[float, float] | None = None
+        self._display_motion_span_px: float | None = None
         self._environment = None
         self._invalidate: Callable[[], None] | None = None
         self._job = None
@@ -707,6 +708,17 @@ class EngineAnswerEvaluator(ExactReplay):
             return
         self._environment = image
         self._retire()
+
+    def set_display_motion_span_px(self, span: float) -> None:
+        """An actual Spectrum presentation geometry edge replays only its owned history."""
+        if self.mode.mode_id != 'spectrum':
+            return
+        span = float(span)
+        if not math.isfinite(span) or span <= 0.0:
+            raise ValueError('Studio display motion span must be finite and positive')
+        if span != self._display_motion_span_px:
+            self._display_motion_span_px = span
+            self._retire()
 
     def release_only_keys(self, keys) -> frozenset[str]:
         """Of ``keys``, the engine-owned ones: a live gesture keeps the previous answers on screen (``evaluate``
@@ -818,6 +830,16 @@ class EngineAnswerEvaluator(ExactReplay):
         controller.logical_mailbox.detach_frame_trace()
         if self._extent is not None:
             controller.hydrate_committed_layout_metrics(self._extent, 0)
+        if self.mode.mode_id == 'spectrum':
+            if self._display_motion_span_px is not None:
+                controller.set_display_motion_span_px(self._display_motion_span_px)
+            elif self._extent is not None:
+                # Standalone offline evaluations explicitly draw their extent
+                # unscaled at DPR 1; no live window is inferred.
+                from ui.studio.framed import presentation
+                from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+                card = presentation('spectrum', self._extent, self._extent, (), dpr=1.)
+                controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(card))
         view = RecordedEngineAnswers(self._engine, inputs.arrays)
         controller.engine = view
         # Capture the pristine step state BEFORE committing the controller: if the capture fails, nothing is left

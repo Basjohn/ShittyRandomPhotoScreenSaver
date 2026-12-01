@@ -119,6 +119,7 @@ def test_spectrum_frame_capture_advances_rainbow_from_presentation_owner() -> No
         _display_bars_source_activation=7,
         _spectrum_visual_smoothing_enabled=False,
         _spectrum_visual_smoothing=0.5,
+        _spectrum_extra_calm=0.0,
         _spectrum_single_piece=False,
         _spectrum_ghosting_enabled=False,
         _spectrum_ghost_decay=0.4,

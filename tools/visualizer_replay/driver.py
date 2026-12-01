@@ -183,9 +183,10 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
 
         sync = QuickVisualizerPresentationSync(controller, resolve_presentation=presentation)
         # The replayed card is the one a scene would draw: its framed view (N0.4) is what the scene would publish.
-        from rendering.quick.visualizer.framed_view import resolve_framed_view
+        from rendering.quick.visualizer.framed_view import resolve_framed_view, resolve_spectrum_motion_span_px
 
         controller.set_framed_view(resolve_framed_view(presentation()))
+        controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(presentation()))
         try:
             for index, feature in enumerate(clip.frames):
                 clock[0] = feature.timestamp_us / 1_000_000.0

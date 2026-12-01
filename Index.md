@@ -10,6 +10,8 @@
 - **Names:** [Naming Reference](Docs/Reference/Naming.md) (generated, `tools/naming_reference.py --write`) maps every product name to its persisted id and every other spelling in code, with the grep hazards. Read it before searching for a mode, transition or widget by name: Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`.
 
 - **Tools and harnesses:** [Tooling](Docs/Reference/Tooling.md) lists scripts under `tools/`, `scripts/` and `native/core/python/`, plus historical P1 evidence, with their flags, owners and outputs; [Harness Index](Docs/Reference/Harness_Index.md) routes recurring acceptance commands and the core's bounded translucent proof.
+  [Spectrum filter reproduction](Docs/Diagnostics/Spectrum_Filter_Reproduction.md) separates frozen-input response,
+  native visual diagnostics and outstanding perceived-latency acceptance.
 
 - **Test suite:** [Test Suite Guide](Docs/TestSuite.md) owns commands and gates (`tests/run_chunked.py --isolated [--changed]` at milestones (lead only), focused files per slice).
 

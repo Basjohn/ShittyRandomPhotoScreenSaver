@@ -1451,6 +1451,10 @@ _SPECTRUM = ModeSettings(
                input_aliases=("spectrum_single_piece",)),
         Custom("render_mode", "render"),
         Custom("smoothing", "render", keys=("spectrum_visual_smoothing_enabled", "spectrum_visual_smoothing")),
+        Slider('spectrum_extra_calm', 'Extra Calm:', 0.0, 1.0, bucket='render', logical=True,
+               tooltip='Widen the display reversal band in response to repeated small direction changes. '
+                       'Does not change the audio or add a release envelope.',
+               percent=True, when=('spectrum_visual_smoothing_enabled', True)),
         Toggle('spectrum_unique_colors', " ", 'Unique Colours Per Bar',
                "When 'Taste the Rainbow' is enabled: each bar gets its own unique colour spread across the rainbow. Off = all bars share one shifting colour.", bucket='render', runtime_attr='_rainbow_per_bar', read='core.settings.visualizer_settings_contract:resolve_spectrum_unique_colors', input_aliases=('spectrum_rainbow_per_bar', 'rainbow_per_bar')),
         Toggle('spectrum_rainbow_fill', " ", 'Rainbow Fill',

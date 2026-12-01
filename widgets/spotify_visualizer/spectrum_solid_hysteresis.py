@@ -60,6 +60,12 @@ def compute_spectrum_height_scale(render_height: float) -> float:
     return min(1.85, height_scale)
 
 
+def spectrum_bar_maximum_slope(render_height: float) -> float:
+    """Maximum raw-bar to boosted-height derivative on [0,1], before the cap."""
+    return (_SPECTRUM_CURVE_POWER * _SPECTRUM_UPLOAD_SCALE ** _SPECTRUM_CURVE_POWER
+            * compute_spectrum_height_scale(render_height))
+
+
 def spectrum_bar_to_boosted(bar_value: float, *, height_scale: float) -> float:
     uploaded = _clamp01(bar_value) * _SPECTRUM_UPLOAD_SCALE
     curved = uploaded ** _SPECTRUM_CURVE_POWER

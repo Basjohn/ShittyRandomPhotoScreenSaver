@@ -582,6 +582,10 @@ class EngineWorkerLink:
         """``VIS_START``: the host binding's play edge and the owner's ``start`` (the worker's cadence)."""
         from core.process.types import MessageType
 
+        # The exact first presentation geometry is already resolved by bind.
+        # Both requests use the same ordered transport/outbox; no wait or tick
+        # can intervene before the session receives its initial view.
+        self.send_view(force=True)
         self._send(MessageType.VIS_START, {"playing": bool(playing)}, on_failed=on_failed)
 
     def set_playing(self, playing: bool, *, on_reply: Callable[[dict], None] | None = None) -> None:
@@ -653,14 +657,14 @@ class EngineWorkerLink:
             return False
         from core.framed_view import VIEW_MESSAGE_VERSION
 
-        extent, rotations, override_extent, override_rotations, framed_view, drawn_world_extent = snapshot
+        extent, rotations, override_extent, override_rotations, framed_view, drawn_world_extent, motion_span = snapshot
         self._view_sent = snapshot
         sent.update(changed)
         self._view_in_flight = True
         payload = {"version": VIEW_MESSAGE_VERSION, "extent": extent, "rotations": rotations,
                    "override_extent": override_extent, "override_rotations": override_rotations,
                    "framed_view": None if framed_view is None else tuple(float(v) for v in framed_view),
-                   "drawn_world_extent": drawn_world_extent}
+                   "drawn_world_extent": drawn_world_extent, "display_motion_span_px": motion_span}
         if changed:
             payload["presentation"] = changed
         self._send(MessageType.VIS_SET_VIEW, payload, on_reply=self._view_answered)

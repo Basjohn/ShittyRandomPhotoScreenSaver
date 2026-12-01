@@ -138,6 +138,26 @@ This declaration migration does not change simulation, renderer equations, audio
 native replay/GPU comparison is routed through `Docs/Reference/Harness_Index.md`; audible/physical timing remains
 subject to Bubble Temporal Fidelity.
 
+### Spectrum display filtering
+
+Spectrum's logical runtime owns per-bar state for the shared reversal-band/speed-adaptive display filter.
+`spectrum_visual_smoothing` controls its amount and `spectrum_extra_calm` reuses the shared wobble-dependent band
+mechanism. Both belong to Spectrum's canonical settings spec; neither changes capture, DSP, source shaping, renderer
+amplitude or the authored logical cadence. Disabled/zero smoothing passes targets exactly into the existing solid-bar
+hysteresis and retains no active filter state. Zero is a valid initialized bar value. Activation, source, count,
+clock and readiness boundaries prevent stale filter state crossing into the next active stream.
+
+The drawn card's oriented device-pixel motion span is separate from authored viewport height. The scene resolves
+it at the existing presentation-geometry edge, and the versioned worker view carries it before cadence starts or a
+hidden target activation commits. Display replacement and failed transactions replace or restore that fact. Studio
+uses its actual presentation/DPR at geometry edges; explicitly offline extraction uses a declared canonical card.
+Geometry changes the spatial band, not a fullscreen time-constant multiplier. Authored height still owns boost and
+solid-bar hysteresis. Extruded Spectrum and Neon Lake retain their existing one-pole law.
+
+A wider adaptive band does not imply monotonic reduction in every final motion metric: the retained tiny-reversal
+control exposes a shared-law latch cycle. `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns the measured
+response/quality evidence and limits; `Current_Plan.md` owns any further mechanism review and visible acceptance.
+
 ### Spectrum-family ghost and rainbow ownership
 
 Spectrum and Extruded Spectrum expose separate **Rainbow Ghost** controls in their existing Ghost settings. Each setting persists under its own mode (`spectrum_rainbow_ghost`, `extruded_spectrum_rainbow_ghost`) and colours **only existing falling-peak geometry**, not the bars, faces, edges or reflection. A ghost uses its own enabled/opacity/decay ownership and remains visible when the authored bar border is black or transparent. Spectrum's segmented and solid paths use the same spectral ghost rule; a ghost must never be recoloured a second time by Rainbow Borders. Extruded uses its existing Scene3D ghost-column pass and hue, not a second texture, draw loop, clock or BeatEngine. Both advance colours on their existing Spectrum logical animation time; dormant/disabled modes create no extra work. User-authored presets are editable and are not golden-value test fixtures. Real GL tests must verify visible peak-only pixels with dark borders and bar-fill independence.

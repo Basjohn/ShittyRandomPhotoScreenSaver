@@ -221,11 +221,11 @@ def view_message(snapshot: tuple) -> dict:
 
     from core.framed_view import VIEW_MESSAGE_VERSION
 
-    extent, rotations, override_extent, override_rotations, framed_view, drawn_world_extent = snapshot
+    extent, rotations, override_extent, override_rotations, framed_view, drawn_world_extent, motion_span = snapshot
     return {"version": VIEW_MESSAGE_VERSION, "extent": extent, "rotations": rotations,
             "override_extent": override_extent, "override_rotations": override_rotations,
             "framed_view": None if framed_view is None else tuple(float(v) for v in framed_view),
-            "drawn_world_extent": drawn_world_extent}
+            "drawn_world_extent": drawn_world_extent, "display_motion_span_px": motion_span}
 
 
 # ------------------------------------------------------------------------------- production host, hidden render
@@ -460,6 +460,8 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
     from widgets.spotify_visualizer.quick_presentation_sync import QuickVisualizerPresentationSync
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
     from widgets.spotify_visualizer.tick_pipeline import logical_tick
+    from rendering.quick.visualizer.framed_view import (
+        framed_view_geometry_key, resolve_spectrum_motion_span_px)
 
     width, height = logical
     host = HiddenDisplayHost(width, height, dpr=dpr)
@@ -505,8 +507,10 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
                 identity = controller.begin_render_activation(
                     engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id())
                 scene.set_visualizer_render_source(controller.render_bridge, identity)
+                spectrum_record = None
+                motion_geometry = None
                 sync = QuickVisualizerPresentationSync(
-                    controller, resolve_presentation=resolve,
+                    controller, resolve_presentation=(lambda: spectrum_record) if mode == "spectrum" else resolve,
                     commit_presentation=lambda presentation: scene.apply_visualizer_presentation(
                         presentation, active=True),
                     request_present=scene.request_visualizer_present,
@@ -523,6 +527,14 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
                         route.update(start=clock[0], target=True)
                     if index == collapse_at:
                         route.update(start=clock[0], target=False)
+                    if mode == "spectrum":
+                        # Resolve the record once before capture and reuse it
+                        # for sync. Only route geometry edges publish a span.
+                        spectrum_record = resolve()
+                        key = framed_view_geometry_key(spectrum_record)
+                        if key != motion_geometry:
+                            controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(spectrum_record))
+                            motion_geometry = key
                     if logical_tick(controller.logical_tick_state) is None:
                         raise RuntimeError(f"missing logical frame {index}")
                     if not sync.sync_latest():
