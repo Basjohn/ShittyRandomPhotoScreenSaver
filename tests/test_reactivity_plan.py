@@ -25,10 +25,22 @@ def test_inventory_is_one_mode_and_reports_unselected_material(monkeypatch):
 
 
 def test_selected_material_cost_unknown_without_store(tmp_path):
-    result = plan.describe_selection('sphere', recording='nightsolong_acousticsoft1', store_dir=tmp_path)
+    result = plan.describe_selection('oscilloscope', recording='nightsolong_acousticsoft1', store_dir=tmp_path)
     assert len(result['selected']) == 1 and result['selected'][0]['role'] == 'canonical'
     assert result['estimate']['total_s'] is None
     assert result['estimate']['runs'][0]['parts_s']['L'] is None
+
+
+def test_deferred_mode_inventory_is_honest_and_execution_refuses_before_replay(monkeypatch, capsys):
+    import tools.visualizer_replay as package
+    from types import SimpleNamespace
+    monkeypatch.setattr(package, 'native_record_identity',
+                        SimpleNamespace(main=lambda _argv: pytest.fail('deferred replay started')), raising=False)
+    result = plan.describe_selection('sphere')
+    assert 'intentionally unprotected placeholder' in result['deferred']
+    assert result['selected'] is None
+    assert plan.main(['--mode', 'sphere', '--case', 'canonical', '--execute']) == 2
+    assert 'unprotected placeholder' in capsys.readouterr().err
 
 
 @pytest.mark.parametrize('kwargs', [

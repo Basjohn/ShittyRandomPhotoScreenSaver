@@ -200,13 +200,21 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
     introduce an implicit all-mode run. Agents execute only what their change needs; broad sweeps stay exceptional.
   - [ ] **G:** select pending regime windows once from
     actual consumed response lanes. Enumerate observed program variants and exercised draw gates under resolved
-    canonical/sentinel fixtures: ES, Sphere, Neon Lake and Waveform still need complete coverage enumerators.
+    canonical/sentinel fixtures: ES, Neon Lake and Waveform still need complete coverage enumerators.
     Keep admission fail-closed; tier names alone do not prove dependent branches or actual draws.
     All acceptance quality is High (operator, 1 Dec); no Balanced/Performance capture work. Next specific mode is ES:
     prove actual projected alpha/sample/reflection/ghost tuples and dependent draw gates, reusing existing expanded
     geometry/native receipts. Oscilloscope's material and both Glow branches are admitted; capture its replacement
     set once, establish repeat P and compare once. Fast guide 6/17 G
     owns the selected windows and branch receipt; 18.1 owns the short `--case ... --execute` routine command.
+    Oscilloscope milestone is one explicit High/Vulkan mode set (five material cases, ordinary L plus independently
+    expanded P). Prior canonical capture was 610.7 s; added short branch and three L windows put this first complete
+    replacement capture near 12 min. Use `--full` with that milestone reason, keep GPU serialized, then compare the
+    admitted cases once. This is the mode's final reference pass, not a routine iteration or an all-mode sweep.
+    **Sphere is an intentionally unprotected placeholder (operator, 1 Dec):** its reactivity is poor and does not
+    yet need protecting. Do not spend on its reactivity windows, branch admission or replacement captures; this
+    deferral does not block completion of the active proofing. Retain the note until a later reactivity improvement
+    is explicitly taken up. Existing fullscreen/geometry checks remain separate.
   - [ ] Before each permanent mode capture, verify the mode's admitted set is complete and its pending behaviour
     changes are resolved (Spectrum 8.14 still precedes its capture). Capture fresh Vulkan L/P references explicitly,
     establish P determinism, compare once; keep audio local and fixtures independent of mutable presets.

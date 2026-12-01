@@ -37,6 +37,7 @@ def describe_selection(mode, *, layers=('L',), recording=None, window=None, role
     policy = rs.P_PRESENTATIONS.get(mode)
     result = {
         'mode': mode, 'layers': list(layers), 'action': action,
+        'deferred': rs.DEFERRED_MODES.get(mode),
         'quality_scope': {'detail': rs.CANONICAL_DETAIL,
                           'coverage': 'High acceptance only; other product qualities are outside this proof scope'},
         'fixture': rs.fixture_identity(mode), 'inventory': inventory,

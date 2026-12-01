@@ -67,6 +67,9 @@ TIERS: dict[str, int] = {
     "waveform_ribbon": 2,
 }
 DEFAULT_TIER = 1
+DEFERRED_MODES = {
+    'sphere': 'Operator 1 Dec: current Sphere reactivity is poor; intentionally unprotected placeholder until it improves.',
+}
 _TIER2_DECISION = ("Fast_Reactivity_Baselines.md section 3, 30 Nov 2026 (operator): simpler reaction/render path for "
                    "which a lighter permanent fingerprint has proven sufficient")
 #: The recorded decision for every mode below Tier 1 (a demotion is a lead/operator decision, never an agent's).
@@ -353,6 +356,8 @@ def select_material(mode: str, *, recording: str | None = None, window: str | No
                     role: str | None = None, run: str | None = None, all_material: bool = False,
                     layers: tuple[str, ...] = ('L',), manifest: dict | None = None) -> list[dict]:
     """Resolve only declared material; unselected or ambiguous windows are never guessed."""
+    if mode in DEFERRED_MODES:
+        raise Refused(DEFERRED_MODES[mode])
     items = [m for m in material(mode, manifest) if set(m['layers']) & set(layers)]
     if not all_material:
         items = [m for m in items if m['recording'] == recording and m['window'] == window
@@ -693,6 +698,7 @@ def sizes(store: Path | None = None) -> dict[str, int]:
 
 
 __all__ = ["CANONICAL", "CANONICAL_DETAIL", "CANONICAL_OVERRIDES", "CODE_VARIANT", "DEFAULT_TIER",
+           "DEFERRED_MODES",
            "FIXTURES", "SENTINELS", "Sentinel", "TIERS", "TIER_DECISIONS", "TIER_RUN", "VARIANT_ENUMERATORS",
            "canonical", "fixture", "fixture_identity", "material", "material_problems", "tier",
            "tier_problems", "uncovered_variants", "DIGEST_BYTES", "FLOOR_MARGIN", "FULL_LIMIT_S", "L_COLUMNS", "NoJudge", "P_APIS", "Refused",
