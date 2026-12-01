@@ -263,6 +263,25 @@ Use this rule instead:
 
 The generic music envelope remains a helper and diagnostic view, not the proof oracle.
 
+**Oscilloscope L windows, selected once on 1 Dec:** three verified original-input CPU response captures with the
+frozen Oscilloscope fixture each cover 5455 inputs. The decision uses the native record's consumed lanes, not a bass
+or audible-label oracle. The 90-input response buckets select six complete, drawn buckets per window; ties select
+the earliest input. These mode-local names replace only Oscilloscope's membership in the shared pending windows,
+leaving other modes' bounds unselected.
+
+| Recording | Fixed inputs, exclusive end | Consumed-state criterion |
+| --- | --- | --- |
+| `anything_mixed2` | [810,1350) | Maximum sum of within-bucket `u_widen` ranges after input 90; width directly carries the mode's onset flare. This is coarse flare excursion, not an onset count. |
+| `human_heavy1` | [4500,5040) | Maximum six-bucket mean `u_bright`, with at least 90 original prefix inputs. |
+| `ragdoll_quiet_intro_loud_end1` | [0,540) | Maximum last-three minus first-three bucket mean `u_bright`, including input zero. There is no earlier state or artificial warm-up; this preserves the recording's real cold-start response rise. |
+
+All selected inputs draw a beam; segment minima are 6128, 6128 and 383 respectively. Other consumed lanes
+(`u_hot`, bloom strength and width/brightness) are retained in the selection receipt. The rise selection does not
+certify audible quietness, and the aggregate variation does not count musical onsets. Evidence is under
+`.artifacts/evidence/native_core/fast_proof/20261201_osc_regime_selection/`, with original SHA verification,
+fixture identity, exact timestamps and `selection_proposal_revised.json`. Do not reselect after a behavior change;
+intentional reading replacement follows 11.1 with these same bounds.
+
 ---
 
 ## 7. Warm state is mandatory for windows
@@ -318,11 +337,13 @@ not by multiplying every full-song run.
 
 ## 9. P: one full canonical take plus short high-value windows
 
-P remains 4K because the purpose is product-scale fidelity, not a tiny harness-card approximation. Use the expanded
-card's real device size (`native_stream_cost.SCALES["4k"]`, currently 3840 x 2112 device pixels).
-The player reuses that tool's target/content-rect scaling and retains delivered blur radii; the accepted delivery
-state and scale are part of the oracle. This is a renderer fingerprint, not a claim that rescaling reproduces every
-setting derived by a live expanded viewport. A compare refuses a different stored render scale/window.
+P remains 4K because the purpose is product-scale fidelity. Its admitted virtual display, DPR and style come from
+`reactivity_store.P_PRESENTATIONS` for that mode; the current Oscilloscope definition is 3840 x 2160 display pixels,
+DPR 1, default style. A separate actual expanded production owner resolves the mode's drawn card and all
+geometry-dependent state from input zero. The player uses `--scale card` to retain that record's exact device size;
+it must not project or rescale an ordinary delivery stream. `native_stream_cost.SCALES["4k"]` is only a target-size
+diagnostic, not this presentation authority. A compare refuses a different stored render definition or window.
+Sections 17 D and 18.4 own the implementation and native proof of this contract.
 
 ### Permanent P set per mode
 
@@ -747,9 +768,11 @@ new expensive captures.
   with the most drawn big bubbles); a test checks every alternate run of the old store has its sentinel.
 - [x] Where possible, verify that every materially distinct native program/variant identity has a declared sentinel or
   is covered by the canonical fixture.
-  Done 30 Nov: `uncovered_variants`: Extruded Bubble's programs (scene samples 4/2/1 by 3D Detail) are covered by the
-  canonical tier (High) and two P sentinels (Balanced, Performance; their capture needs a tier run, 17 C); a
-  multi-program mode without an enumerator (Neon Lake, Extruded Spectrum, Sphere, Waveform Ribbon) fails closed.
+  Declared 30 Nov: Extruded Bubble's intended scene-sample variants 4/2/1 are assigned to High canonical material
+  and Balanced/Performance P sentinels. The 1 Dec 3D tier proof-boundary correction below supersedes tier-name-only reachability
+  check: a stripped logical key never proved what the owner consumed. The typed presentation fact now reaches
+  the actual owner and program-sample controls; native draws and material admission remain separate gates.
+  A multi-program mode without an enumerator fails closed.
 
 ### C. Fast warm windows
 
@@ -867,6 +890,21 @@ new expensive captures.
 
 ### G. Documentation/tests before first new baseline
 
+**3D tier proof boundary:** the legacy `spotify_visualizer.scene3d_detail` key is stripped by production activation
+resolution. Injecting it into acceptance fixture values therefore does not select the actual owner's tier:
+`OwnerRig` previously resolved presentation through `scene3d=None` and the last validated desktop GPU instead.
+Tier sentinels named Balanced/Performance could consequently enumerate those samples while the actual owner
+used High. Historical tier-sentinel coverage is unaccepted. Acceptance must carry one typed, concrete presentation
+tier resolved through the canonical `scene3d` section owner, independently of logical activation settings, and
+supply that same fact to initial bind, subsequent activation and variant enumeration. No stripped key is restored
+and no desktop/GPU default may decide acceptance. Explicit canonical High preserves the previously observed
+RTX 4090 canonical path; selected-tier proof still requires actual owner program-sample controls.
+The typed provenance hashes `{visualizer, presentation}` rather than the old flat mapping containing the stripped
+key. Existing temporary canonical Oscilloscope stores therefore refuse new compare preflight after this migration;
+no legacy hash acceptance is retained. Keep their observed native pixels, draw counts and on-branch proof as
+historical evidence. No full canonical rerun is required to restore temporary compatibility, and permanent
+replacement references have not yet been captured.
+
 - [x] Update `Native_Parity_And_Timing_Proof.md`, `Harness_Index.md`, `Docs/Guardrails.md` and tool help so they agree on
   local-only master/working recordings, tiers, challenges, branch sentinels and run budgets.
 - [x] Remove/retire old OpenGL routine baseline instructions where Vulkan is the sole judge.
@@ -877,10 +915,20 @@ new expensive captures.
   1.66 s). Accepted bytes stay unchanged. Production branch coverage itself remains the open admission gate below.
 - [ ] Close the remaining production-program coverage gaps using actual resolved snapshots and observed draws,
   rather than enumerating an impossible Cartesian product of settings. `reactivity_store.uncovered_variants`
-  currently fails closed for Oscilloscope, ES, Sphere, Neon Lake and Waveform. Reuse each mode's production variant/builder;
+  still blocks complete Oscilloscope admission on its missing off sentinel; ES, Sphere, Neon Lake and Waveform
+  remain unenumerated. Oscilloscope's settings reachability now runs the resolved activation through the real
+  presentation applier and frame-parameter capture before the production Glow predicate. A dropped setting refuses.
+  Reuse each mode's production variant/builder;
   verify the canonical fixture's observed tuple before assigning a sentinel. The mode-local controls must cover:
   - Oscilloscope: the Glow program stage on/off selected at the settings edge. Its successful canonical P tooling
     pass does not establish the other program branch or complete permanent material coverage.
+    Resolve the frozen fixture plus declared setting edge through the same acceptance-settings/activation owner
+    as capture; do not infer Slider branches from Choice offers or 3D tiers. The next proposed off control is
+    `nightsolong_acousticsoft1` [90,270), L/P, with original input-zero warm prefix. Retained canonical ordinary L
+    records all 180 inputs drawn with 6128 beam segments and nonzero bloom; canonical expanded P already reports
+    variant `true` and 5455 draws (18.4). The proposed interval is about 1.98 s after about 0.99 s pre-roll. It is a
+    branch control, not a selected response regime. Admission waits for actual variant `false`, positive beam
+    segments and native draw/readback on the off control; no full canonical rerun or manifest promotion is implied.
   - ES: sample policy, bar pass family (opaque/translucent/no bars), reflection and ghost dependencies. A no-bar
     tuple or skipped pass cannot establish pixel coverage of a drawn branch.
   - Sphere: sample policy, shadow eligibility, soft-shadow dependency, incoming/outtake selection and Vulkan winding.
@@ -891,7 +939,8 @@ new expensive captures.
     draw coverage. Do not invent quality variants or enumerate arbitrary continuous backdrop colours.
   Synthetic one-predicate CPU controls prove builder dependencies; short fixed native sentinels cover only branches
   not already exercised by admitted canonical material. Supporting a builder does not establish observed coverage.
-- [ ] Only after A–G are green: capture the replacement Tier 1 sets and each Tier 2 mode once.
+- [ ] Only after the applicable A–G gates are green for a mode: capture that mode's replacement set once.
+  Other modes' incomplete admission does not authorize a sweep or require repeating this mode's completed proof.
 
 ---
 

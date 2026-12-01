@@ -252,21 +252,62 @@ def _eb_variants() -> dict[tuple, str]:
     return found
 
 
-def _eb_variant_of_tier(name: str) -> tuple:
+def _eb_variant_of_configuration(configuration) -> tuple:
     from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
 
-    return (int(scene_samples(scene3d_detail(name), at_least=1)),)
+    return (int(scene_samples(scene3d_detail(configuration.presentation.scene3d_detail), at_least=1)),)
+
+
+def _osc_variants() -> dict[bool, str]:
+    return {False: 'Glow off', True: 'Glow on'}
+
+
+def _osc_variant_of_settings(settings: dict) -> bool:
+    """Apply and capture the production presentation parameters before selecting a program."""
+    from dataclasses import asdict
+    from types import SimpleNamespace
+    from core.settings.models import SpotifyVisualizerSettings
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+    from widgets.spotify_visualizer import config_applier
+    from widgets.spotify_visualizer.presentation_state import VisualizerPresentationState, install_default_presentation_state
+    from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
+
+    state = VisualizerPresentationState(SimpleNamespace(mode_id='oscilloscope'))
+    install_default_presentation_state(state)
+    model = SpotifyVisualizerSettings.from_mapping(settings, apply_preset_overlay=False, resolve_preset_indices=False)
+    kwargs = resolve_mode_source_config('oscilloscope', asdict(model))
+    config_applier.apply_presentation_vis_mode_kwargs(state, kwargs)
+    try:
+        parameters = config_applier.spec_mode_parameters(state, 'oscilloscope')
+    except AttributeError as error:
+        raise Refused('oscilloscope: incomplete presentation parameter projection') from error
+    if parameters.get('osc_glow') != settings['osc_glow']:
+        raise Refused('oscilloscope: presentation parameter projection changed Glow')
+    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
+    variant_of, _build = GENERIC_MODE_PROGRAM_VARIANTS['oscilloscope']
+    return variant_of(snapshot)
+
+
+def _osc_variant_of_configuration(configuration) -> bool:
+    return _osc_variant_of_settings(configuration.visualizer)
 
 
 #: Per mode with several native programs (``native_route.GENERIC_MODE_PROGRAM_VARIANTS``): every variant it can
-#: build -> what reaches it, and the variant a 3D Detail tier selects. A mode with program variants and no entry here
+#: build -> its meaning, and the variant resolved acceptance settings select. This is settings reachability, not
+#: proof that a native pass drew; material admission still requires observed draw controls. A mode without an entry
 #: is not enumerated: ``uncovered_variants`` fails closed for it.
-VARIANT_ENUMERATORS = {"extruded_bubble": (_eb_variants, _eb_variant_of_tier)}
+VARIANT_ENUMERATORS = {
+    "extruded_bubble": (_eb_variants, _eb_variant_of_configuration),
+    "oscilloscope": (_osc_variants, _osc_variant_of_configuration),
+}
 
 
 def uncovered_variants(mode: str) -> list[str]:
-    """``mode``'s native program variants that neither the canonical tier nor a sentinel reaches; ["not enumerated"]
-    for a multi-program mode without an enumerator (fails closed). [] for a single-program mode."""
+    """Variants not reached by actual resolved canonical/sentinel settings.
+
+    A multi-program mode without an enumerator fails closed. Settings reachability
+    alone does not admit missing material or establish per-pass draw coverage.
+    """
     from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
 
     if mode not in GENERIC_MODE_PROGRAM_VARIANTS:
@@ -274,11 +315,12 @@ def uncovered_variants(mode: str) -> list[str]:
     enumerate_variants = VARIANT_ENUMERATORS.get(mode)
     if enumerate_variants is None:
         return [f"{mode}: program variants not enumerated"]
-    every, of_tier = enumerate_variants
-    reached = {of_tier(CANONICAL_DETAIL)}
-    reached |= {of_tier(s.run.split("=", 1)[1]) for s in SENTINELS.get(mode, ())
-                if s.run.startswith(TIER_RUN)}
-    return [f"{mode}: variant {variant} ({tier_name}) has no sentinel" for variant, tier_name in every().items()
+    from tools.visualizer_replay.reactivity_settings import resolved_configuration
+
+    every, of_configuration = enumerate_variants
+    reached = {of_configuration(resolved_configuration(mode))}
+    reached |= {of_configuration(resolved_configuration(mode, s.run)) for s in SENTINELS.get(mode, ())}
+    return [f"{mode}: variant {variant} ({meaning}) has no sentinel" for variant, meaning in every().items()
             if variant not in reached]
 
 

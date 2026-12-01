@@ -73,7 +73,9 @@ def _seam(monkeypatch, tmp_path, layers):
     monkeypatch.setattr(rs, 'material', lambda *args: [item])
     monkeypatch.setattr(rs, 'select_material', lambda *args, **kwargs: [item])
     monkeypatch.setattr(rs, 'fixture', lambda _mode: None)
-    monkeypatch.setattr(identity, 'acceptance_settings', lambda *args: {'test': 'settings'})
+    from tools.visualizer_replay.reactivity_settings import AcceptanceConfiguration, AcceptancePresentation
+    monkeypatch.setattr(identity, 'acceptance_configuration', lambda *args: AcceptanceConfiguration(
+        {'test': 'settings'}, AcceptancePresentation(mode, 'High')))
     monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 57}))
     monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 57, 'sha256': 'module', 'commit': 'commit'})
     monkeypatch.setattr(corpus, 'load_manifest', lambda: {})
@@ -90,7 +92,7 @@ def _seam(monkeypatch, tmp_path, layers):
     return mode, item
 
 
-@pytest.mark.parametrize('changed', ['manifest', 'window', 'recording', 'fixture', 'settings'])
+@pytest.mark.parametrize('changed', ['manifest', 'window', 'recording', 'fixture', 'settings', 'old_flat_settings'])
 def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, monkeypatch, changed):
     import hashlib
 
@@ -98,7 +100,9 @@ def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, m
     previous = {
         'manifest_sha256': 'manifest', 'recording_sha256': 'recording',
         'fixture': {'code_variant': rs.CODE_VARIANT, 'sha256': 'code'},
-        'settings_sha256': hashlib.sha256(b'{"test":"settings"}').hexdigest(),
+        'settings_sha256': hashlib.sha256(json.dumps(
+            identity.acceptance_configuration(mode, '', None).provenance(),
+            sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
         'material': dict(item),
     }
     if changed == 'window':
@@ -111,6 +115,8 @@ def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, m
         previous['recording_sha256'] = 'older-recording'
     elif changed == 'fixture':
         previous['fixture'] = {**previous['fixture'], 'sha256': 'older-fixture'}
+    elif changed == 'old_flat_settings':
+        previous['settings_sha256'] = hashlib.sha256(b'{"test":"settings","scene3d_detail":"High"}').hexdigest()
     else:
         previous['settings_sha256'] = 'older-settings'
     file = rs.path(mode, 'L', store=tmp_path / 'store')

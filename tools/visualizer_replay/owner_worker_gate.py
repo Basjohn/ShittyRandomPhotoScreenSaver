@@ -132,7 +132,7 @@ def identity_script_view(clip_frames, mode: str) -> list[tuple[str, Any]]:
 # ------------------------------------------------------------------------------------------------- the owner rig
 
 
-def activation_inputs(widgets: dict, mode: str) -> dict:
+def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any = None) -> dict:
     """``DisplayManager._request_quick_visualizer_mode``'s resolution of a target activation (no Settings manager)."""
     from dataclasses import asdict
 
@@ -148,7 +148,7 @@ def activation_inputs(widgets: dict, mode: str) -> dict:
                                                    resolve_preset_indices=False)
     return {"settings_model": model, "resolved_activation": activation,
             "technical_cache": build_technical_cache(None, model), "logical_kwargs": asdict(model),
-            "presentation_kwargs": _presentation_kwargs(model, mode)}
+            "presentation_kwargs": _presentation_kwargs(model, mode, acceptance_presentation=acceptance_presentation)}
 
 
 class OwnerRig:
@@ -165,7 +165,12 @@ class OwnerRig:
     def __init__(self, mode: str, *, worker: bool | None, supervisor: Any = None, playing: bool = True,
                  clock: list | None = None, cadence: str = "manual", paced: Any = None, extra_modes=(),
                  settings: Any = None, scene_mirror: Any = None, virtual_display: Any = None,
-                 collect_logical: bool = True) -> None:
+                 collect_logical: bool = True, acceptance_presentation: Any = None) -> None:
+        if acceptance_presentation is not None:
+            from tools.visualizer_replay.reactivity_settings import AcceptancePresentation
+            if not isinstance(acceptance_presentation, AcceptancePresentation) or acceptance_presentation.mode != mode:
+                raise ValueError('OwnerRig requires a typed acceptance presentation for its mode')
+        self.acceptance_presentation = acceptance_presentation
         self.mode = mode
         #: ``settings``: Settings-section values laid over the rig's section before the binding resolves the
         #: activation (non-default controls, a preset index). ``scene_mirror``: ``owner_render_parity.SceneMirror``,
@@ -247,7 +252,9 @@ class OwnerRig:
         # 0.6 only when the mirror is off (its default), so the mode reflects at all.
         current = float(getattr(owner.controller.presentation_state, f"_{setting}", 0.0) or 0.0)
         apply_presentation_vis_mode_kwargs(owner.controller.presentation_state,
-                                           {setting: current if current > 0.0 else 0.6, "scene3d_detail": "High"})
+                                           {setting: current if current > 0.0 else 0.6, "scene3d_detail": (
+                                               self.acceptance_presentation.scene3d_detail
+                                               if self.acceptance_presentation is not None else "High")})
         photo = int(photo)
         if photo < 1:
             raise ValueError(f"the rig's photographs are numbered from 1, not {photo}")
@@ -335,7 +342,8 @@ class OwnerRig:
             committed_layout_profile_resolver=lambda _mode: None, edit_layout_profile_activator=lambda _mode: True,
             transition_failure=lambda reason: (record.update(transition_failure=reason),
                                                setattr(self, "transition_failure", reason)),
-            presentation_kwargs=_presentation_kwargs,
+            presentation_kwargs=lambda model, mode: _presentation_kwargs(
+                model, mode, acceptance_presentation=self.acceptance_presentation),
             media_model_for=lambda _unit: type(
                 "Media", (), {"playbackState": "playing" if self.playing[0] else "paused"})(),
             bind_media=lambda _model: None, disconnect_media=lambda: None, publish_view_orbit_admission=lambda: None,
@@ -461,7 +469,8 @@ def rig_reflect_source(mode: str) -> str | None:
 
 def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = None,
                  namespace: int | None = None, settings: Any = None, scene_mirror: Any = None,
-                 virtual_display: Any = None, collect_logical: bool = True) -> dict:
+                 virtual_display: Any = None, collect_logical: bool = True,
+                 acceptance_presentation: Any = None) -> dict:
     """One owner through ``script`` (``("input", frame)``, ``("display", on)``, ``("mode", target)``, ``("preset",
     mode)``, ``("orbit", (turn, tilt) | None)``, ``("reflect", True)``, ``("present", presentation kwargs)``,
     ``("settings", Settings-section values)``); the digests of the logical frames it published to its render bridge. ``worker``
@@ -481,7 +490,8 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
     partner = next((value for kind, value in script if kind == "mode"), None)
     rig = OwnerRig(mode, worker=worker, supervisor=supervisor, playing=bool(first.playing), clock=clock,
                    extra_modes=(partner,) if partner else (), settings=settings, scene_mirror=scene_mirror,
-                   virtual_display=virtual_display, collect_logical=collect_logical)
+                   virtual_display=virtual_display, collect_logical=collect_logical,
+                   acceptance_presentation=acceptance_presentation)
     worker = rig.worker
     stream = CaptureHistoryStream()
     saved_revisions = extruded_bubble_drift_log._REVISIONS
@@ -533,10 +543,10 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     owner.set_display_power(bool(value))
                     rig.settle()
                 elif kind == "mode":
-                    if not owner.request_mode_change(value, **activation_inputs(rig.widgets, value)):
+                    if not owner.request_mode_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation)):
                         raise RuntimeError(f"the owner refused the switch to {value}")
                 elif kind == "preset":
-                    if not owner.request_preset_change(value, **activation_inputs(rig.widgets, value)):
+                    if not owner.request_preset_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation)):
                         raise RuntimeError(f"the owner refused the preset activation of {value}")
                 elif kind == "settings":
                     # A Settings edit of logical controls (a "present" edit reaches only presentation controls): the
@@ -544,7 +554,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     # preset activation the product runs for a changed section (DisplayManager's preset cycle).
                     rig.widgets["spotify_visualizer"].update(dict(value))
                     current = controller.mode_id
-                    inputs_now = activation_inputs(rig.widgets, current)
+                    inputs_now = activation_inputs(rig.widgets, current, acceptance_presentation=rig.acceptance_presentation)
                     # A curated preset overrides the section: the edit must reach the resolved config, or the step
                     # would draw nothing new (Sphere audit F4).
                     resolved = inputs_now["resolved_activation"].resolved_config

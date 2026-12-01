@@ -1294,42 +1294,8 @@ class IdentityMirror:
 
 # --------------------------------------------------------------------------------------------------- the run
 
-def load_settings_fixture(path: Path, mode: str) -> dict:
-    """Read a frozen acceptance fixture, refusing the wrong mode or malformed contents."""
-    from tools.visualizer_replay import reactivity_store as rs
-
-    document = json.loads(Path(path).read_text(encoding="utf-8"))
-    if document.get("mode") != mode or document.get("acceptance_fixture", {}).get("tier") != rs.tier(mode):
-        raise ValueError(f"{path}: fixture mode or tier does not match {mode}")
-    values = document.get("snapshot", {}).get("widgets", {}).get("spotify_visualizer")
-    if not isinstance(values, dict) or not values:
-        raise ValueError(f"{path}: missing visualizer settings")
-    return dict(values)
-
-
-def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict | None) -> dict:
-    from core.settings.visualizer_presets import get_custom_preset_index
-    from tools.visualizer_replay import reactivity_store as rs
-    from tools.visualizer_replay import owner_render_parity as parity
-    from tools import conventions_identity
-
-    settings = dict(fixture_settings if fixture_settings is not None else parity.section_settings(mode, rs.CODE_VARIANT))
-    if run_key and run_key.startswith(rs.TIER_RUN):
-        from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
-        detail = run_key[len(rs.TIER_RUN):]
-        if detail not in SCENE3D_DETAIL_TIERS:
-            raise ValueError(f"unknown 3D Detail tier {detail!r}")
-    else:
-        detail = rs.CANONICAL_DETAIL
-        if run_key:
-            runs = dict(conventions_identity.mode_runs(mode, True))
-            if run_key not in runs:
-                raise ValueError(f"unknown acceptance sentinel {run_key!r}")
-            base = runs[""]
-            settings.update({key: value for key, value in runs[run_key].items() if base.get(key) != value})
-    settings["scene3d_detail"] = detail
-    settings[f"preset_{mode}"] = get_custom_preset_index(mode)
-    return settings
+from tools.visualizer_replay.reactivity_settings import (
+    acceptance_settings, acceptance_configuration, load_settings_fixture)
 
 
 def normalize_delivery_presentation(mode: str, value: dict) -> dict:
@@ -1413,8 +1379,10 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
             raise ValueError("recording prefix is shorter than the requested capture end")
         clip = replace(clip, frames=clip.frames[:capture_end_input])
     scripted = SCRIPTED_RUNS.get(mode, {}).get(run_key) if run_key is not None and not acceptance else None
+    acceptance_config = None
     if acceptance:
-        settings = acceptance_settings(mode, run_key, fixture_settings)
+        acceptance_config = acceptance_configuration(mode, run_key, fixture_settings)
+        settings = acceptance_config.visualizer
     elif run_key is None or scripted is not None:
         settings = parity.section_settings(mode, variant if run_key is None else "a")
     else:
@@ -1470,6 +1438,9 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                    "positional": dict(MODES[mode].positional), "controls": [list(c) for c in controls]}
     if run_key is not None:
         mirror.meta["run"] = run_key
+    if acceptance_config is not None:
+        from dataclasses import asdict
+        mirror.meta['presentation_settings'] = asdict(acceptance_config.presentation)
     if delivery_only:
         from widgets.spotify_visualizer.feature_replay import REPLAY_SEED
         from widgets.spotify_visualizer.feature_frame import canonical_json
@@ -1481,7 +1452,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                        "seconds": seconds, "clip_frames": len(clip.frames), "run": run_key,
                        "presentation": delivery_presentation, "seed": REPLAY_SEED,
                        "input_clip_sha256": clip_hash.hexdigest(),
-                       "settings_sha256": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()}
+                       "settings_sha256": hashlib.sha256(json.dumps(acceptance_config.provenance(), sort_keys=True).encode()).hexdigest(),
+                       "presentation_settings": asdict(acceptance_config.presentation)}
     engine_worker_link.reset_run_state_for_testing()
     register = MODES[mode].register
     try:
@@ -1516,6 +1488,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                 options = ({"collect_logical": False} if delivery_only or response_only else {})
                 if delivery_only:
                     options['virtual_display'] = virtual_display
+                if acceptance_config is not None:
+                    options['acceptance_presentation'] = acceptance_config.presentation
                 run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
                                                settings=settings, scene_mirror=mirror, **options)
             except FirstDifference as difference:
@@ -1805,8 +1779,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     entries = corpus.admitted(manifest)
     identities = {}
     for item in runs:
-        values = acceptance_settings(mode, item['run'], load_settings_fixture(fixture, mode) if fixture else None)
-        settings_sha = hashlib.sha256(json.dumps(_jsonable(values), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        values = acceptance_configuration(mode, item['run'], load_settings_fixture(fixture, mode) if fixture else None)
+        settings_sha = hashlib.sha256(json.dumps(_jsonable(values.provenance()), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         identities[rs.material_key(item)] = {'manifest_sha256': manifest_hash,
             'recording_sha256': entries[item['recording']]['sha256'], 'fixture': fixture_id,
             'settings_sha256': settings_sha, 'material': item}

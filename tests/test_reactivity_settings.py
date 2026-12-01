@@ -1,0 +1,132 @@
+import json
+import pytest
+
+from tools.visualizer_replay import reactivity_settings as settings
+
+
+def test_declared_edge_survives_canonical_custom_activation(tmp_path, monkeypatch):
+    from tools.visualizer_replay import reactivity_store as rs
+    from core.settings.visualizer_presets import get_custom_preset_index
+    path = tmp_path / 'fixture.json'
+    original = {'mode': 'oscilloscope', 'osc_glow': .73, 'osc_display': 'Trace'}
+    path.write_text(json.dumps({'mode': 'oscilloscope', 'acceptance_fixture': {'tier': rs.tier('oscilloscope')},
+                                'snapshot': {'widgets': {'spotify_visualizer': original}}}))
+    monkeypatch.setattr(rs, 'fixture', lambda mode: path)
+    result = settings.resolved_settings('oscilloscope', ':osc_glow=0')
+    assert result['osc_glow'] == 0 and result['osc_display'] == original['osc_display']
+    assert result['preset_oscilloscope'] == get_custom_preset_index('oscilloscope')
+    assert original['osc_glow'] == .73
+    assert settings.resolved_settings('oscilloscope')['osc_glow'] == .73
+
+
+@pytest.mark.parametrize('edge', [{'unknown': 0}, {'osc_glow': -1}, {'osc_glow': float('nan')},
+                                 {'osc_glow': float('inf')}, {'osc_glow': True}])
+def test_invalid_or_clamped_edge_is_refused(edge):
+    with pytest.raises(ValueError):
+        settings._validate_edge('oscilloscope', edge)
+
+
+def test_existing_choice_and_tier_sentinels_keep_fixture_overlay():
+    from tools import conventions_identity
+    from tools.visualizer_replay import reactivity_store as rs
+    from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
+    mode = 'extruded_bubble'
+    fixture = {'unrelated_test_key': 42}
+    runs = dict(conventions_identity.mode_runs(mode, True))
+    b = settings.acceptance_settings(mode, ':b', fixture)
+    assert b['unrelated_test_key'] == 42
+    assert all(b[key] == value for key, value in runs[':b'].items() if runs[''].get(key) != value)
+    tier = next(iter(SCENE3D_DETAIL_TIERS))
+    selected = settings.acceptance_configuration(mode, rs.TIER_RUN + tier, fixture)
+    assert selected.presentation.scene3d_detail == tier
+    assert 'scene3d_detail' not in selected.visualizer
+    assert 'scene3d_detail' not in settings.resolved_settings(mode, rs.TIER_RUN + tier)
+    with pytest.raises(ValueError, match='unknown acceptance sentinel'):
+        settings.acceptance_settings(mode, ':osc_glow=0', fixture)
+    with pytest.raises(ValueError, match='unknown 3D Detail'):
+        settings.acceptance_settings(mode, rs.TIER_RUN + 'invalid', fixture)
+
+
+def test_recorder_reexports_single_settings_owner():
+    from tools.visualizer_replay import native_record_identity as recorder
+    assert recorder.acceptance_settings is settings.acceptance_settings
+    assert recorder.load_settings_fixture is settings.load_settings_fixture
+
+
+@pytest.mark.parametrize('tier',['High','Balanced','Performance'])
+@pytest.mark.usefixtures('qt_app')
+def test_actual_owner_initial_and_target_activation_select_native_program_samples(tier,monkeypatch):
+    from types import SimpleNamespace
+    from tools.visualizer_replay import owner_worker_gate as gate,reactivity_store as rs
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+    from rendering.quick import bootstrap
+    from widgets.spotify_visualizer.config_applier import extruded_bubble_parameters,apply_presentation_vis_mode_kwargs
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+    from rendering.gl_programs.scene3d import scene3d_detail,scene_samples
+    from rendering.native import extruded_bubble_shaders
+    from rendering.native.extruded_bubble_program import SCENE
+    mode='extruded_bubble'
+    fixture={**frozen_visualizer_settings(mode),'mode':mode,'mode_activation':{mode:True}}
+    selected=settings.acceptance_configuration(mode,rs.TIER_RUN+tier,fixture)
+    # A conflicting ambient Auto tier cannot select the acceptance program.
+    monkeypatch.setattr(bootstrap,'last_validated_gpu',lambda:('software','llvmpipe'))
+    # The program target declaration is real; this CPU-only test does not load
+    # or execute shader packs. Sample selection is independent of their bytes.
+    monkeypatch.setattr(extruded_bubble_shaders,'pack',lambda _name:b'test-owned-unused-shader-pack')
+    rig=gate.OwnerRig(mode,worker=False,playing=False,clock=[1.],settings=selected.visualizer,
+                      acceptance_presentation=selected.presentation)
+    try:
+        owner=rig.build()
+        def samples():
+            params=extruded_bubble_parameters(owner.controller.presentation_state)
+            assert params['scene3d_detail']==tier
+            snapshot=SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=params)))
+            variant,build=GENERIC_MODE_PROGRAM_VARIANTS[mode]
+            program=build(variant(snapshot))
+            scene=next(target for target in program['targets'] if target.name==SCENE)
+            return variant(snapshot),scene.samples
+        expected=scene_samples(scene3d_detail(tier),at_least=1)
+        assert samples()==((expected,),expected)
+        if tier!='High':
+            assert expected!=scene_samples(scene3d_detail('High'),at_least=1)
+        # A target activation must replace stale presentation state as the
+        # initial binding does; the stripped logical config cannot do this.
+        apply_presentation_vis_mode_kwargs(owner.controller.presentation_state,
+                                          {'scene3d_detail':'Performance' if tier=='High' else 'High'})
+        inputs=gate.activation_inputs(rig.widgets,mode,acceptance_presentation=selected.presentation)
+        assert 'scene3d_detail' not in inputs['resolved_activation'].resolved_config
+        assert owner.request_preset_change(mode,**inputs)
+        owner._activate_pending_mode(2.)
+        assert samples()==((expected,),expected)
+    finally:
+        rig.close()
+
+
+def test_acceptance_presentation_is_concrete_mode_bound_and_separate_from_legacy_values():
+    from dataclasses import FrozenInstanceError
+    from tools.visualizer_replay import reactivity_store as rs
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+    original=frozen_visualizer_settings('extruded_bubble')
+    original['scene3d_detail']='Performance'
+    selected=settings.acceptance_configuration('extruded_bubble','',original)
+    assert selected.presentation.scene3d_detail==rs.CANONICAL_DETAIL
+    assert 'scene3d_detail' not in selected.visualizer and original['scene3d_detail']=='Performance'
+    with pytest.raises(FrozenInstanceError):selected.presentation.scene3d_detail='Balanced'
+    with pytest.raises(ValueError,match='unknown 3D Detail'):
+        settings.AcceptancePresentation('extruded_bubble','Auto')
+    with pytest.raises(ValueError,match='cannot configure'):
+        selected.presentation.parameters(None,'oscilloscope')
+
+
+def test_tier_only_changes_explicit_presentation_provenance_not_logical_activation():
+    import hashlib
+    from tools.visualizer_replay import reactivity_store as rs
+    fixture={'mode':'extruded_bubble','mode_activation':{'extruded_bubble':True}}
+    high=settings.acceptance_configuration('extruded_bubble','',fixture)
+    balanced=settings.acceptance_configuration('extruded_bubble',rs.TIER_RUN+'Balanced',fixture)
+    assert high.visualizer==balanced.visualizer
+    assert high.presentation!=balanced.presentation
+    def digest(value):
+        return hashlib.sha256(json.dumps(value.provenance(),sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    assert digest(high)!=digest(balanced)
+    assert 'scene3d_detail' not in high.visualizer

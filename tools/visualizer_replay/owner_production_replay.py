@@ -111,10 +111,12 @@ class _Host:
         return True
 
 
-def _presentation_kwargs(model: Any, mode: str) -> dict:
+def _presentation_kwargs(model: Any, mode: str, *, acceptance_presentation: Any = None) -> dict:
     """``DisplayManager._visualizer_presentation_kwargs`` with no Settings manager (the model plus the 3D tier)."""
     from dataclasses import asdict
 
+    if acceptance_presentation is not None:
+        return acceptance_presentation.parameters(model, str(mode))
     from core.settings.scene3d_quality import resolve_visualizer_tier
     from rendering.quick.bootstrap import last_validated_gpu
 

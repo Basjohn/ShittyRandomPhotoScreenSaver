@@ -220,6 +220,70 @@ def test_each_acceptance_fixture_names_its_mode_and_tier():
         assert document["mode"] == mode and document["acceptance_fixture"]["tier"] == rs.tier(mode)
         identity = rs.fixture_identity(mode)
         assert identity["fixture"] == rs.fixture(mode).name and len(identity["sha256"]) == 64
+
+
+def test_oscilloscope_coverage_resolves_fixture_and_declared_edge(tmp_path, monkeypatch):
+    """A tier label cannot hide a changed Slider-selected native program."""
+    from rendering.quick.visualizer import native_route
+    from tools.visualizer_replay.reactivity_settings import resolved_settings
+
+    fixture = tmp_path / 'scope.json'
+
+    def save(glow):
+        fixture.write_text(json.dumps({
+            'mode': 'oscilloscope', 'acceptance_fixture': {'tier': rs.tier('oscilloscope')},
+            'snapshot': {'widgets': {'spotify_visualizer': {'mode': 'oscilloscope', 'osc_glow': glow}}},
+        }), encoding='utf-8')
+
+    monkeypatch.setattr(rs, 'fixture', lambda _mode: fixture)
+    save(.7)
+    missing_off = ['oscilloscope: variant False (Glow off) has no sentinel']
+    assert rs.uncovered_variants('oscilloscope') == missing_off
+    sentinel = rs.Sentinel('glow_off', ':osc_glow=0', ('test_take', 'test_branch'), ('L', 'P'))
+    monkeypatch.setitem(rs.SENTINELS, 'oscilloscope', (sentinel,))
+    assert rs.uncovered_variants('oscilloscope') == []
+    # Control: miswiring the actual production predicate leaves off uncovered.
+    predicate, build = native_route.GENERIC_MODE_PROGRAM_VARIANTS['oscilloscope']
+    monkeypatch.setitem(native_route.GENERIC_MODE_PROGRAM_VARIANTS, 'oscilloscope', (lambda _s: True, build))
+    assert rs.uncovered_variants('oscilloscope') == missing_off
+    monkeypatch.setitem(native_route.GENERIC_MODE_PROGRAM_VARIANTS, 'oscilloscope', (predicate, build))
+    # Control: the actual fixture, rather than CANONICAL_DETAIL, selects on/off.
+    save(0.)
+    assert rs.uncovered_variants('oscilloscope') == ['oscilloscope: variant True (Glow on) has no sentinel']
+    assert resolved_settings('oscilloscope')['osc_glow'] == 0.
+
+
+def test_oscilloscope_reachability_refuses_a_dropped_presentation_setting(monkeypatch):
+    from widgets.spotify_visualizer import config_applier
+    from tools.visualizer_replay.reactivity_settings import resolved_settings
+
+    original = config_applier.apply_presentation_vis_mode_kwargs
+
+    def drop_glow(state, values):
+        original(state, {key: value for key, value in values.items() if key != 'osc_glow'})
+
+    monkeypatch.setattr(config_applier, 'apply_presentation_vis_mode_kwargs', drop_glow)
+    with pytest.raises(rs.Refused, match='presentation parameter projection'):
+        rs._osc_variant_of_settings(resolved_settings('oscilloscope', ':osc_glow=0'))
+
+
+def test_oscilloscope_resolved_branches_keep_draw_and_attachment_dependencies():
+    from rendering.native.mode import BloomStep, CompositeStep, ModePass
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+    from tools.visualizer_replay.reactivity_settings import resolved_settings
+
+    _predicate, build = GENERIC_MODE_PROGRAM_VARIANTS['oscilloscope']
+    # The committed fixture is resolved, never replaced by a mutable preset.
+    canonical = resolved_settings('oscilloscope')
+    for run in ('', ':osc_glow=0'):
+        variant = rs._osc_variant_of_settings(resolved_settings('oscilloscope', run))
+        program = build(variant)
+        beam = next(p for p in program['passes'] if isinstance(p, ModePass) and p.name == 'oscilloscope_beam')
+        assert beam.geometry.instances == 'osc_segments'
+        assert {a.name for a in program['targets'][0].colour} == ({'colour', 'emission'} if variant else {'colour'})
+        assert any(isinstance(p, BloomStep) for p in program['passes']) == variant
+        assert {p.form for p in program['passes'] if isinstance(p, CompositeStep)} == ({'overlay_glow'} if variant else {'overlay'})
+    assert rs._osc_variant_of_settings(canonical) == (canonical['osc_glow'] > 0)
     assert rs.fixture_identity("devcurve") == {"code_variant": rs.CODE_VARIANT}
 
 
@@ -384,9 +448,10 @@ def test_acceptance_fixture_survives_activation_and_sentinel_uses_canonical_deta
     resolved = activation_inputs({'spotify_visualizer': settings}, mode)['resolved_activation'].resolved_config
     key = 'extruded_bubble_light_strength'
     assert resolved[key] == fixture[key]
-    detail = identity.acceptance_settings(mode, ':scene3d_detail=Balanced', fixture)
-    assert detail['scene3d_detail'] == 'Balanced'
-    assert detail[key] == settings[key]
+    detail = identity.acceptance_configuration(mode, ':scene3d_detail=Balanced', fixture)
+    assert detail.presentation.scene3d_detail == 'Balanced'
+    assert 'scene3d_detail' not in detail.visualizer
+    assert detail.visualizer[key] == settings[key]
     with pytest.raises(ValueError):
         identity.acceptance_settings(mode, ':scene3d_detail=unknown', fixture)
 

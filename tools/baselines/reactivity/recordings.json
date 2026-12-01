@@ -57,9 +57,6 @@
             "extruded_spectrum": [
               "L"
             ],
-            "oscilloscope": [
-              "L"
-            ],
             "shockwave_grid": [
               "L"
             ],
@@ -74,6 +71,18 @@
             ]
           },
           "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        },
+        "osc_flare_excursion": {
+          "start_input": 810,
+          "length": 540,
+          "start_s": 8.909547,
+          "end_s": 14.838593,
+          "modes": {
+            "oscilloscope": [
+              "L"
+            ]
+          },
+          "selection": "Lead decision 1 Dec 2026: Fast_Reactivity_Baselines.md section 6. Fixed once from original-input frozen-fixture native response buckets; maximum sum of within-bucket u_widen (max-min) across six buckets; start >=90; coarse flare-width excursion, not onset count. See 20261201_osc_regime_selection/selection_proposal_revised.json; no runtime reselection."
         }
       }
     },
@@ -193,9 +202,6 @@
             "extruded_spectrum": [
               "L"
             ],
-            "oscilloscope": [
-              "L"
-            ],
             "shockwave_grid": [
               "L"
             ],
@@ -223,6 +229,18 @@
             ]
           },
           "selection": "4 s, warm (28.8 s in): of every 4 s window from 10 s on, the one with the most drawn mature Extruded Bubble large bubbles (11.8 on average, never under 11; song mean 9.3, all bubbles 123.6 against 113.1), from the replay trace performance/bubble_reactivity/20261130_human_heavy1_smooth0 (rows = inputs, same recording sha256)"
+        },
+        "osc_sustained_brightness": {
+          "start_input": 4500,
+          "length": 540,
+          "start_s": 49.500562,
+          "end_s": 55.429194,
+          "modes": {
+            "oscilloscope": [
+              "L"
+            ]
+          },
+          "selection": "Lead decision 1 Dec 2026: Fast_Reactivity_Baselines.md section 6. Fixed once from original-input frozen-fixture native response buckets; maximum mean u_bright across six buckets; start >=90. See 20261201_osc_regime_selection/selection_proposal_revised.json; no runtime reselection."
         }
       }
     },
@@ -280,9 +298,6 @@
             "extruded_spectrum": [
               "L"
             ],
-            "oscilloscope": [
-              "L"
-            ],
             "shockwave_grid": [
               "L"
             ],
@@ -297,6 +312,18 @@
             ]
           },
           "selection": "pending: chosen once from the modes' consumed lanes (guide section 6, checklist 17 C); never at run time"
+        },
+        "osc_consumed_brightness_rise": {
+          "start_input": 0,
+          "length": 540,
+          "start_s": 0.0,
+          "end_s": 5.928418,
+          "modes": {
+            "oscilloscope": [
+              "L"
+            ]
+          },
+          "selection": "Lead decision 1 Dec 2026: Fast_Reactivity_Baselines.md section 6. Fixed once from original-input frozen-fixture native response buckets; maximum last-three minus first-three bucket mean u_bright; input zero eligible, no invented prefix. See 20261201_osc_regime_selection/selection_proposal_revised.json; no runtime reselection."
         }
       }
     },

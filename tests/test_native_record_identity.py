@@ -183,7 +183,7 @@ def test_the_rigs_second_photograph_is_another_picture_of_its_own_identity(monke
     state = SimpleNamespace(_backdrop=object())
     owner = SimpleNamespace(controller=SimpleNamespace(mode_id="extruded_spectrum", presentation_state=state),
                             presentation_runtime=SimpleNamespace(scene_controller=Scene()))
-    rig = SimpleNamespace(owner=owner)
+    rig = SimpleNamespace(owner=owner, acceptance_presentation=None)
     monkeypatch.setattr(applier, "apply_presentation_vis_mode_kwargs", lambda *_a, **_k: None)
     for photo in (1, 2, 3):
         gate.OwnerRig.reflect(rig, photo)
@@ -211,7 +211,7 @@ def _reflected_strength(monkeypatch, mode: str, state) -> dict:
     owner = SimpleNamespace(controller=SimpleNamespace(mode_id=mode, presentation_state=state),
                             presentation_runtime=SimpleNamespace(scene_controller=Scene()))
     monkeypatch.setattr(applier, "apply_presentation_vis_mode_kwargs", lambda _s, kwargs: written.update(kwargs))
-    gate.OwnerRig.reflect(SimpleNamespace(owner=owner), 1)
+    gate.OwnerRig.reflect(SimpleNamespace(owner=owner, acceptance_presentation=None), 1)
     return written
 
 
