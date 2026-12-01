@@ -3,7 +3,9 @@
 The CPU diagnostic `tools/visualizer_replay/spectrum_filter_diagnostic.py` observes the production
 `SpectrumFrameRuntime.resolve` target and result, then the recording route's native-consumed bar lane.
 Two sequential real owners consume identical original inputs: ordinary and expanded at an explicit
-3840 Ã— 2160 display, DPR 1, default style. It loads no native module and renders no GPU frames.
+3840 x 2160 display, DPR 1, default style. It loads no native module and renders no GPU frames.
+The CLI prints compact metrics and settings identities; `summary.json` retains complete resolved settings
+and source provenance alongside the lane JSONL files.
 
 ```powershell
 .venv\Scripts\python.exe tools/visualizer_replay/spectrum_filter_diagnostic.py --recording samesea_sustainedchallenge --seconds 10 --out .artifacts/evidence/performance/spectrum_filter/20261130_production_boundary
@@ -19,7 +21,7 @@ The original capture used hidden Windows QPA without a render host; the final re
 requests Qt's offscreen platform.
 
 Observed production preset 0, without overrides: smoothing enabled, strength 0.7, single-piece enabled.
-Both owners supplied filter viewport height 280. Native targets were 632 Ã— 422 ordinary and 3812 Ã— 2132 expanded.
+Both owners supplied filter viewport height 280. Native targets were 632 x 422 ordinary and 3812 x 2132 expanded.
 All raw target lanes, resolved display bars and native-consumed bars matched exactly across owners; native
 and display bars also matched exactly within each owner (37 bars per input).
 
@@ -54,7 +56,7 @@ the canonical resolver, with settings SHA256 `8926284735a87cdf71647375d61f126206
 That reconstruction does not prove every original setting was unchanged. The raw rows retain the actual
 observed target/display/native lanes and smoothing flags independently of later preset edits.
 
-This closes the viewport/filter-boundary reproduction only. The first 10 s is outside the declared 37â€“45 s
+This closes the viewport/filter-boundary reproduction only. The first 10 s is outside the declared 37-45 s
 sustained challenge, so the reported smoothing defect remains unreproduced. Upstream DSP/AGC/shaping already
 affect the target. No visible latency, physical swap, full-recording or all-preset acceptance follows from these
 measurements. No filter behavior, authored setting, manifest or reference was changed.

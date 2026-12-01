@@ -280,6 +280,23 @@ def activation_facts(payload):
             'resolved_settings': json.loads(text), 'settings_sha256': hashlib.sha256(text.encode()).hexdigest()}
 
 
+def stdout_summary(result, out):
+    """Keep detailed activation settings in summary.json, not the console."""
+    owner_keys = ('filter_kind', 'filter_heights', 'motion_spans_px', 'strengths', 'extra_calm',
+                  'native_drawn_inputs', 'variation_display_over_target',
+                  'second_difference_display_over_target', 'target_reversals', 'display_reversals',
+                  'reversal_delay_by_direction')
+    return {'out': str(out), 'recording': result['recording'], 'recording_sha256': result['recording_sha256'],
+            'input_clip_sha256': result['input_clip_sha256'], 'window': result['window'],
+            'inputs': result['inputs'], 'elapsed_s': result['elapsed_s'],
+            'settings_file_sha256': result['settings_file_sha256'],
+            'source_targets_identical': result['source_targets_identical'],
+            'display_outputs_identical': result['display_outputs_identical'],
+            'results': {name: {**{key: values[key] for key in owner_keys},
+                               'settings_sha256': values['resolved_activation']['settings_sha256']}
+                        for name, values in result['results'].items()}}
+
+
 def main(argv=None):
     from tools import artifact_paths
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -293,9 +310,7 @@ def main(argv=None):
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication(['spectrum-filter-diagnostic', '-platform', 'offscreen'])
     result = run(args.recording, args.seconds, args.out, start_input=args.start_input, end_input=args.end_input, settings_file=args.settings_file)
-    print(json.dumps({key: value for key, value in result.items() if key != 'results'}), flush=True)
-    for name, values in result['results'].items():
-        print(name, json.dumps(values), flush=True)
+    print(json.dumps(stdout_summary(result, args.out)), flush=True)
     return 0
 
 

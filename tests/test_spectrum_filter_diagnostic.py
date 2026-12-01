@@ -145,3 +145,38 @@ def test_frozen_fixture_uses_custom_activation_despite_catalog_preset_changes(tm
     assert first.is_custom and second.is_custom
     assert first.resolved_config['spectrum_visual_smoothing'] == values['spectrum_visual_smoothing']
     assert second.resolved_config['spectrum_visual_smoothing'] == values['spectrum_visual_smoothing']
+
+
+def test_main_stdout_is_compact_and_detailed_summary_is_preserved(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from types import SimpleNamespace
+    from tools import artifact_paths
+    from tools.visualizer_replay import spectrum_filter_diagnostic as diagnostic
+
+    monkeypatch.setattr(artifact_paths, 'evidence_arg', lambda value: tmp_path)
+    monkeypatch.setitem(sys.modules, 'PySide6.QtWidgets',
+                        SimpleNamespace(QApplication=SimpleNamespace(instance=lambda: object())))
+    owner = {'filter_kind': 'shared_display_radius', 'filter_heights': [280], 'motion_spans_px': [100],
+             'strengths': [.5], 'extra_calm': [0], 'native_drawn_inputs': 2,
+             'variation_display_over_target': .8, 'second_difference_display_over_target': .7,
+             'target_reversals': 2, 'display_reversals': 1,
+             'reversal_delay_by_direction': {'rise': {'count': 1}, 'fall': {'count': 1}},
+             'resolved_activation': {'settings_sha256': 'settings-hash', 'resolved_settings': {'large': 'secret-detail'}}}
+    result = {'recording': 'take', 'recording_sha256': 'recording-hash', 'input_clip_sha256': 'clip-hash',
+              'window': {'start_input': 1, 'end_input': 3}, 'inputs': 3, 'elapsed_s': 2,
+              'settings_file_sha256': 'fixture-hash', 'source_targets_identical': True,
+              'display_outputs_identical': False, 'source_sha256': {'large': 'source-detail'},
+              'results': {'ordinary': owner, 'expanded': owner}}
+    def fake_run(*args, **kwargs):
+        (tmp_path / 'summary.json').write_text(json.dumps(result))
+        return result
+    monkeypatch.setattr(diagnostic, 'run', fake_run)
+    assert diagnostic.main(['--recording', 'take', '--out', 'ignored']) == 0
+    text = capsys.readouterr().out
+    printed = json.loads(text)
+    assert printed['out'] == str(tmp_path) and printed['window'] == result['window']
+    assert printed['results']['ordinary']['settings_sha256'] == 'settings-hash'
+    assert printed['results']['ordinary']['reversal_delay_by_direction'] == owner['reversal_delay_by_direction']
+    assert 'secret-detail' not in text and 'source-detail' not in text
+    assert json.loads((tmp_path / 'summary.json').read_text()) == result
