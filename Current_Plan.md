@@ -165,7 +165,7 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   the Studio, not to microbubbles. Root-cause (Studio adapter vs the simulation's microbubble path), compare live.
 - [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather
   hand-over around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
-- [ ] **8.14 Spectrum visual smoothing — FIRST ACTION** (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before finishing 8.11 and its
+- [~] **8.14 Spectrum visual smoothing — FIRST ACTION** (operator, 30 Nov: Spectrum "absolutely needs visual smoothing"; before finishing 8.11 and its
   Tier 2 Spectrum capture): `spectrum_visual_smoothing` is a symmetric one-pole on each bar
   (`spectrum_temporal_contract.py`, tau 2-14 ms, theoretically stretched up to 4x on tall viewports). The actual
   production-owner prefix probe supplies height 280 to both ordinary and expanded filter paths at strength 0.7
@@ -177,9 +177,11 @@ runs. The latest operator sequence puts Waveform 8.5 immediately after completed
   settings ownership. Correct the actual fullscreen size input; express size sensitivity as a pixel-travel rule
   without activating the old fourfold time-constant delay. Preserve audio/DSP, amplitude, cadence and existing
   solid-bar hysteresis (single piece). Measure rise AND fall plus calmness on identical recorded inputs.
-  - [ ] Freeze and reapply the captured resolved Spectrum settings for before/candidate comparison through the
-    canonical activation owner. The warmed baseline for inputs [3366,4086), including separate pre-hysteresis/final
-    native lanes, is retained in `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`; do not repeat it without a
+  - [ ] Establish a balanced calm/response benefit before landing the shared-filter candidate. Frozen settings
+    reapplication reproduces all 720 target samples exactly; the first warmed candidate loses meaningful travel
+    despite fewer reversals, so it is unaccepted. Resolve Spectrum-specific speed scaling without retuning Bubble/EB.
+    The warmed baseline for inputs [3366,4086), including separate pre-hysteresis/final native lanes, is retained in
+    `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`; do not repeat it without a
     material change. This passage is admitted for Bubble/EB only: Spectrum challenge promotion still requires an
     explicit evidence-backed decision. Quantify meaningful rise AND fall travel plus small-reversal calmness on
     identical inputs; do not compare differently trimmed windows or infer visible latency from these metrics.

@@ -1313,7 +1313,7 @@ docstring before running one. Anything that opens a window is operator-only (pro
   material selection with a capture/compare cost preview. No audio reads, Qt/native startup, replay or writes.
   Unknown costs remain unknown; corpus/store/runtime provenance is checked only by execution. Fast guide 18.1
   owns the scoped recipes; `tests/test_reactivity_plan.py` guards selection and the no-replay boundary.
-- `tools/visualizer_replay/spectrum_filter_diagnostic.py`: one explicit admitted prefix, two sequential CPU/offscreen
+- `tools/visualizer_replay/spectrum_filter_diagnostic.py`: one explicit verified recording prefix, two sequential CPU/offscreen
   production owners, separate target/display/native bars and rise/fall reversal metrics. No GPU/native module or
   acceptance references. Explicit `--start-input N --end-input END` warms original inputs from zero, measures only
   the selected at-most-10 s window and retains pre-hysteresis bars separately. The warm prefix is at most 60 s.

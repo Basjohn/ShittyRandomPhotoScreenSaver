@@ -181,6 +181,8 @@ def run(recording, seconds, out, *, start_input=None, end_input=None, settings_f
                             'filter_kind': getattr(self, 'display_filter_kind', 'unknown'),
                             'playing': kwargs['playing'], 'ready': resolved.reactive_source_ready,
                             'first_frame': kwargs['first_frame'], 'viewport_height': kwargs['viewport_height'],
+                            'motion_span_px': kwargs.get('display_motion_span_px'),
+                            'extra_calm': kwargs.get('extra_calm', 0.0),
                             'strength': kwargs['smoothing_strength'], 'enabled': kwargs['smoothing_enabled'],
                             'single_piece': kwargs['single_piece']})
             return resolved
@@ -232,11 +234,13 @@ def run(recording, seconds, out, *, start_input=None, end_input=None, settings_f
                           'inputs': len(rows),
                           'native_drawn_inputs': sum(row['native_drawn'] for row in rows),
                           'filter_heights': sorted(set(row['viewport_height'] for row in rows)),
+                          'motion_spans_px': sorted({row['motion_span_px'] for row in rows if row['motion_span_px'] is not None}),
+                          'extra_calm': sorted(set(row['extra_calm'] for row in rows)),
                           'strengths': sorted(set(row['strength'] for row in rows)),
                           'enabled': sorted(set(row['enabled'] for row in rows)),
                           'single_piece': sorted(set(row['single_piece'] for row in rows)),
                           'observed_config_tau_ms': spectrum_visual_time_constant(strength, viewport_height=height) * 1000 if filter_kind == 'one_pole' else None,
-                          'hypothetical_2160_height_tau_ms': spectrum_visual_time_constant(strength, viewport_height=2160) * 1000,
+                          'hypothetical_2160_height_tau_ms': spectrum_visual_time_constant(strength, viewport_height=2160) * 1000 if filter_kind == 'one_pole' else None,
                           'native_targets': sorted(set(tuple(row['native_target']) for row in rows if row['native_target']))}
         all_rows[label] = rows
     result = {'recording': recording, 'recording_sha256': corpus.admitted(manifest)[recording]['sha256'],

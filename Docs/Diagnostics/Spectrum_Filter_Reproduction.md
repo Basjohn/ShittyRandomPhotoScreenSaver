@@ -96,3 +96,33 @@ activation owner and distinguish nonlinear-filter metrics from one-pole fits bef
 The reusable diagnostic reads the runtime's explicit filter-kind metadata. Missing or mixed metadata receives
 no pole fit; source fingerprints remain provenance, never a second filter registry. The saved baseline predates
 this guard and identifies the measured one-pole implementation through its retained source hashes.
+
+## First warmed shared-filter candidate: unaccepted
+
+`20261201_shared_candidate/` under the same evidence root retains the first candidate's summary and both
+720-row lanes. It replayed the same original prefix and frozen fixture in 32.58 s. Recording, prefix, timestamps,
+indices and every target value match the baseline. The resolved settings differ only in Spectrum's Custom selector
+and its preset-reference metadata, plus the new inactive `spectrum_extra_calm = 0` field. The actual drawn motion
+spans are 260 px ordinary and 2032.63 px expanded; authored height remains 280 for amplitude/hysteresis.
+
+| Final-bar diagnostic | Before, both owners | Candidate ordinary | Candidate expanded |
+| --- | ---: | ---: | ---: |
+| Total variation / target | 0.74740 | 0.75390 | 0.73961 |
+| Second-difference variation / target | 0.62782 | 0.63018 | 0.62094 |
+| Display reversals | 2368 | 2312 | 2212 |
+| Rise direction-follow p95, ms | 20.808 | 21.857 | 21.315 |
+| Fall direction-follow median / p95, ms | 11.662 / 44.434 | 21.209 / 44.974 | 21.672 / 44.535 |
+
+Fewer reversals do not establish a low-lag improvement. An additional saved-row analysis fixes each baseline
+reversal's horizon at the next opposite target step or 16 subsequent samples, and measures directional display
+travel from its preceding display sample. On all 2028 rising events, 50% of target excursion is reached by 823
+baseline events (1205 censored), versus 757 ordinary (1271 censored) and 780 expanded (1248 censored).
+Resolved median delays are 22.93, 32.28 and 32.28 ms respectively. For 1879 falling events, 25% travel is reached
+by 1039 baseline events (840 censored), versus 1013 ordinary (866 censored) and 1027 expanded (852 censored);
+resolved median delays are 55.58, 65.27 and 65.27 ms. Short events censor strongly; these are descriptive sampled
+event-relative measurements, not physical latency or an acceptance threshold. The paired scratch analysis refuses
+changed targets/indices/timestamps and fixes its small-excursion subset from the baseline.
+
+The candidate remains unlanded. At strength 0.7 the shared law starts at 11.1 Hz before speed adaptation, while
+the previous actual 10.4 ms pole corresponds to about 15.3 Hz. Spectrum's caller-owned speed scale needs evidence
+before accepting the migration. The shared Bubble/Extruded Bubble implementation and audio/DSP remain unchanged.
