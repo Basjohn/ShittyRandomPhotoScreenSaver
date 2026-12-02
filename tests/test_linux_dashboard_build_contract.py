@@ -76,7 +76,6 @@ def test_both_linux_install_scripts_have_separate_executables_desktop_entries_an
         assert '"$APP:$APP_LABEL:/s"' in script
         assert '"$APP-settings:$APP_LABEL Settings:/c"' in script
         assert '$APPS/$id.desktop' in script
-        assert 'if [[ ! -d "$HOME/.local/opt/$PEER_ID" ]]; then' in script
         assert "__APP_" not in script and "__RUN_MODE__" not in script
     assert "SRPSS Screensaver" in standard and "SRPSS Dashboard" in dashboard
 
@@ -141,7 +140,7 @@ def test_installing_and_uninstalling_dashboard_preserves_existing_screensaver(tm
     for folder in (screensaver, dashboard):
         subprocess.run([bash, str(folder / "install.sh")], cwd=folder, env=env, check=True, capture_output=True)
     assert (home / ".local/opt/srpss/srpss-screensaver").exists()
-    assert (home / ".local/opt/srpss-mc/srpss-dashboard").exists()
+    assert (home / ".local/opt/srpss-dashboard/srpss-dashboard").exists()
     assert (home / ".local/bin/srpss-screensaver").is_symlink()
     assert (home / ".local/bin/srpss-dashboard").is_symlink()
     assert (data / "applications/srpss-screensaver.desktop").is_file()
@@ -149,7 +148,7 @@ def test_installing_and_uninstalling_dashboard_preserves_existing_screensaver(tm
     shared = data / "SRPSS/presets/visualizer_modes/bubble/preset_1.json"
     assert shared.is_file()
     subprocess.run([bash, str(dashboard / "install.sh"), "--uninstall"], cwd=dashboard, env=env, check=True, capture_output=True)
-    assert not (home / ".local/opt/srpss-mc").exists()
+    assert not (home / ".local/opt/srpss-dashboard").exists()
     assert (home / ".local/opt/srpss/srpss-screensaver").exists()
     assert shared.is_file(), "uninstalling Dashboard must not wipe the other installed profile's preset tree"
 
@@ -307,7 +306,8 @@ def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path, bi
     def install_or_probe(argv, **kwargs):
         assert argv[0] == str(product / "install.sh")
         home = Path(kwargs["env"]["HOME"])
-        installed = home / ".local" / "opt" / binary / binary
+        install_id = next(values[2] for values in linux_build.PROFILES.values() if values[1] == binary)
+        installed = home / ".local" / "opt" / install_id / binary
         installed.parent.mkdir(parents=True, exist_ok=True)
         installed.write_bytes(b"installed binary")
         data = tmp_path / "work" / "profile" / "data" / "SRPSS"

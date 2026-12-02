@@ -141,6 +141,8 @@ runners through the same venv workers, downloads them to staging, validates them
 pushed commit, and only then publishes them into `release\`; its opt-in local installers package only builds validated
 in the same run whose repository installer inputs equal the built commit (`Docs/Guides/GitHub_Remote_Build.md`).
 Dashboard uses its own Settings profile and shares the Screensaver data root for caches and credentials.
+Linux per-user application-directory identities and migration/refusal rules are maintained in
+`Docs/Guides/Linux_Guide.md` §2; they do not rename the Settings profiles or shared data root.
 The forward-only profile and settings-key migration is owned by `core/settings/json_store.py` and
 `core/settings/legacy_setting_aliases.py`. See `Docs/Architecture/Persisted_Input_Compatibility.md`.
 

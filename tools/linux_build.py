@@ -39,7 +39,7 @@ WINDOWS_LAYOUT_SCRIPT = REPO / "tools" / "build_layout.ps1"
 # The third field is the established install-directory name used for in-place upgrades.
 PROFILES = {
     "screensaver": ("main.py", "srpss-screensaver", "srpss"),
-    "dashboard": ("main_dashboard.py", "srpss-dashboard", "srpss-mc"),
+    "dashboard": ("main_dashboard.py", "srpss-dashboard", "srpss-dashboard"),
 }
 
 
@@ -197,13 +197,14 @@ INSTALL_SH = r"""#!/usr/bin/env bash
 # Replacement is the default for both independent catalogues, like Windows' checked
 # installer tasks. Preservation switches opt out without merging the catalogues.
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 APP="__APP_BINARY__"
 APP_LABEL="__APP_LABEL__"
 INSTALL_ID="__INSTALL_ID__"
 PEER_ID="__PEER_ID__"
 PREFIX="$HOME/.local/opt/$INSTALL_ID"
+LEGACY_DASHBOARD="$HOME/.local/opt/srpss-mc"
 BIN="$HOME/.local/bin"
 APPS="$DATA/applications"
 REPLACE_THEMES=1
@@ -228,23 +229,60 @@ fi
 remove_launchers() {
   rm -f "$BIN/$1" "$APPS/$1.desktop" "$APPS/$1-settings.desktop"
 }
+# Both recognised Dashboard installations must have the expected release structure.
+known_dashboard() {
+  local dir="$1"
+  [[ ! -L "$dir" && -d "$dir" && ! -L "$dir/$APP" && -f "$dir/$APP" &&
+     -f "$dir/install.sh" && -d "$dir/themes" && -d "$dir/presets/visualizer_modes" &&
+     -f "$dir/resources/tutuogg.ogg" && -f "$dir/resources/jedimodeyall.mp3" ]]
+}
+if [[ "$APP" == "srpss-dashboard" ]]; then
+  if [[ ( -e "$PREFIX" || -L "$PREFIX" ) && ( -e "$LEGACY_DASHBOARD" || -L "$LEGACY_DASHBOARD" ) ]]; then
+    echo '[INSTALL] Dashboard install conflict: both canonical and legacy directories exist' >&2
+    exit 2
+  fi
+  for existing in "$PREFIX" "$LEGACY_DASHBOARD"; do
+    if [[ -e "$existing" || -L "$existing" ]] && ! known_dashboard "$existing"; then
+      echo "[INSTALL] Unrecognised Dashboard directory; refusing: $existing" >&2
+      exit 2
+    fi
+  done
+fi
 if (( UNINSTALL )); then
   rm -rf "$PREFIX"
+  if [[ "$APP" == "srpss-dashboard" && -d "$LEGACY_DASHBOARD" ]]; then
+    rm -rf "$LEGACY_DASHBOARD"
+    remove_launchers "srpss-mc"
+  fi
   remove_launchers "$APP"
   remove_launchers "$INSTALL_ID"
-  if [[ ! -d "$HOME/.local/opt/$PEER_ID" ]]; then
+  if [[ ! -d "$HOME/.local/opt/$PEER_ID" && !( "$APP" == "srpss-screensaver" && -d "$LEGACY_DASHBOARD" ) ]]; then
     rm -rf "$DATA/SRPSS/presets/visualizer_modes" "$DATA/SRPSS/themes" "$DATA/SRPSS/sounds"
   fi
   echo "[INSTALL] $APP removed (user settings kept)."
   exit 0
 fi
 # Refuse a damaged/incomplete release before deleting existing application files.
-[[ -f "$HERE/$APP" && -d "$HERE/themes" && -d "$HERE/presets/visualizer_modes" ]] || {
+[[ -f "$HERE/$APP" && -d "$HERE/themes" && -d "$HERE/presets/visualizer_modes" && -f "$HERE/resources/tutuogg.ogg" && -f "$HERE/resources/jedimodeyall.mp3" ]] || {
   echo '[INSTALL] Incomplete release payload (executable, themes or presets missing)' >&2
   exit 2
 }
-mkdir -p "$PREFIX" "$BIN" "$APPS" "$DATA/SRPSS/presets" "$DATA/SRPSS/sounds"
-rm -rf "$PREFIX" && cp -a "$HERE" "$PREFIX"
+# Never delete the source payload when an installed installer is invoked in place.
+PHYSICAL_PREFIX="$(readlink -m -- "$PREFIX")"
+if [[ "$HERE" == "$PHYSICAL_PREFIX" || "$HERE" == "$PHYSICAL_PREFIX/"* ]]; then
+  echo '[INSTALL] Cannot install from inside the target directory' >&2
+  exit 2
+fi
+mkdir -p "$(dirname "$PREFIX")" "$BIN" "$APPS" "$DATA/SRPSS/presets" "$DATA/SRPSS/sounds"
+rm -rf "$PREFIX"
+if ! cp -a "$HERE" "$PREFIX"; then
+  rm -rf "$PREFIX"
+  echo '[INSTALL] Copy failed; incomplete target removed' >&2
+  if [[ "$APP" == "srpss-dashboard" && -d "$LEGACY_DASHBOARD" ]]; then
+    echo '[INSTALL] Existing legacy Dashboard retained' >&2
+  fi
+  exit 1
+fi
 remove_launchers "$INSTALL_ID"
 ln -sf "$PREFIX/$APP" "$BIN/$APP"
 if (( REPLACE_PRESETS )); then
@@ -274,6 +312,10 @@ Categories=Graphics;Settings;
 Terminal=false
 EOF
 done
+if [[ "$APP" == "srpss-dashboard" && -d "$LEGACY_DASHBOARD" ]]; then
+  rm -rf "$LEGACY_DASHBOARD"
+  remove_launchers "srpss-mc"
+fi
 echo "[INSTALL] Installed $APP to $PREFIX; run '$APP /c' for Settings or '$APP /s' for the main window."
 if [[ "$APP" == "srpss-screensaver" ]]; then
   echo '[INSTALL] Screensaver idle launch: configure xss-lock (X11) or an idle manager (Wayland).'

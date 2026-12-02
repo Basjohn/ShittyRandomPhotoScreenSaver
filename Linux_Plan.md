@@ -141,6 +141,11 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
 
+- [ ] Make existing canonical tarball upgrades preserve/restore the prior application payload when copying or
+  later catalogue/launcher installation fails. The current installer still removes that canonical payload before
+  copying; the bounded Dashboard legacy-ID migration retains its old directory on failure, but does not solve
+  this existing all-profile upgrade transaction gap. Prove failure/rollback on temporary homes before package smoke.
+
 - [ ] **Build Runner integration and UX** (operator, 2 Dec): when extending `tools/build_runner.py` for Linux,
   improve spacing, grouping and task order, including the existing short-work-area sizing issue in
   `Current_Plan.md`. Trace the internal batch dispatch and reproduce the reported GitHub failures when an

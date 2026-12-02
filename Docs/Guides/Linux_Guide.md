@@ -28,6 +28,16 @@ srpss-screensaver /s                                          # the saver itself
 replaces the curated presets, themes and sounds in `~/.local/share/SRPSS` (the counterpart of the Windows
 installer's ProgramData step). `install.sh --uninstall` removes all of that and keeps your settings.
 
+The Dashboard build's installer uses `~/.local/opt/srpss-dashboard`, the executable/CLI name `srpss-dashboard`
+and its own desktop entries. A recognized old `~/.local/opt/srpss-mc` install migrates to that canonical directory
+after the new payload installs successfully; old-only uninstall is also supported. Both old and new directories
+present, unrecognized Dashboard directories or symlink targets cause an explicit refusal before deletion.
+Installation from inside the canonical target is refused to avoid deleting the source payload. Settings under
+`SRPSS_Dashboard` and shared `SRPSS` caches retain their existing owners; the separate `SRPSS_MC` Settings migration
+is unrelated to this application-directory correction. Uninstalling one profile retains shared catalogues while
+its peer remains installed, including a recognized legacy Dashboard location. These are generated installer
+contracts; updated native-capable frozen products remain subject to the open validation gates below.
+
 Release builds write no log by default. For the existing writable tarball installation, to enable the main log,
 create `srpss-screensaver.logging.cfg` containing `1` next to the installed `srpss-screensaver` binary;
 logs then go to `~/.local/opt/srpss/logs`.

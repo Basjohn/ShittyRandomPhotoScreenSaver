@@ -351,3 +351,20 @@ before/after pixels, nonblack draws, owner delivery, replacement/retry and teard
 Accepted R2 receipts are `n3_6/20261202_20261202_linux_port_windows_continuity_r2/summary.json` and
 `n3_6/20261202_20261202_linux_port_prior_services_control_r2/summary.json`. Initial failed receipts are retained.
 This closes Windows continuity for the Vulkan source checkpoint; Linux native compilation and runtime remain open.
+
+## Dashboard install identity correction
+
+The confirmed active naming mismatch was Linux `tools/linux_build.py`'s install ID `srpss-mc`, despite its
+`srpss-dashboard` executable. Current Windows source already publishes `SRPSS_Dashboard.exe`; no current Windows
+naming defect was established. Linux now installs to the canonical Dashboard directory, migrating/removing only
+recognized legacy application directories after success and refusing old/new conflicts, unrecognized/symlinked
+targets or source-inside-target deletion. Legacy Settings migration remains with `json_store.py` and shared
+caches with `storage_paths.py`; neither owner's semantics changed.
+
+Corrected Terra High source audit is clear. Twenty-four focused Debian build/profile/shell controls passed, then
+ten migration shell controls passed after the final legacy-launcher/failing-copy additions. They exercise both
+profile orders, conflict/incomplete payload, physical-path aliases, peer uninstall and Settings/cache bytes on
+temporary homes only. Initial two stale test-fixture assumptions were corrected without changing product policy.
+Evidence: `.artifacts/evidence/builds/linux_dashboard_identity/20261202/{tests_r2,migration_final}.log`.
+The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
+bounded legacy migration; no operator installation or frozen build ran.
