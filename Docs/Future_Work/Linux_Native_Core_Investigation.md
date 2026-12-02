@@ -432,5 +432,11 @@ under the isolated stage's `tooling/validation-layers-debian-1.4.309`. A separat
 by absolute path for the existing `--layer-path` control; original package files are retained. The library loads,
 with no system install or native-core/device execution. Receipt:
 `20261202_remote_artifact/debian_validation_tool.json` (package/library/manifest hashes and exact paths).
+
+First Linux native run is in progress: [46867871594](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46867871594),
+exact source `9ff6d39998fa83ad413da593da7e903a3e693eb3`, token `20261202_130618_625924`.
+Build Runner verified its exact identity at normal discovery; follow the existing session/log rather than
+redispatch. Log: `logs/build_runner_native_module_linux_20261202_130618_625924.log`.
+Next gate is downloaded manifest/ELF admission, then isolated Debian native import/transport/counters/drawing/loss.
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.
