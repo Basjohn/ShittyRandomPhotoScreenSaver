@@ -20,6 +20,8 @@ if str(ROOT) not in sys.path:
 
 from rendering.native.elf_check import ElfFacts, ElfFormatError, numeric_version, parse_elf  # noqa: E402
 
+_UBUNTU_GLIBC_IMAGES = ('libc.so.6', 'ld-linux-x86-64.so.2', 'libm.so.6', 'libresolv.so.2')
+
 
 def facts_record(facts: ElfFacts) -> dict:
     """Stable JSON facts shared by the runner receipt and downloaded-byte comparison."""
@@ -43,7 +45,7 @@ def facts_from_record(record: dict) -> ElfFacts:
 
 
 def glibc_problems(facts: ElfFacts, maximum: tuple[int, ...], provenance: dict | None = None) -> list[str]:
-    """Apply the linked floor; only proven Ubuntu libc/loader internal private requirements are allowed."""
+    """Apply the linked floor; proven Ubuntu glibc images may privately reference libc/loader."""
     problems = []
     versions = facts.glibc_requirements()
     if versions and max(versions) > maximum:
@@ -62,7 +64,7 @@ def glibc_problems(facts: ElfFacts, maximum: tuple[int, ...], provenance: dict |
                        and provenance['version'].startswith('2.35-')
                        and provenance.get('file_list_verified') is True
                        and provenance.get('package_bytes_verified') is True
-                       and facts.soname in ('libc.so.6', 'ld-linux-x86-64.so.2')
+                       and facts.soname in _UBUNTU_GLIBC_IMAGES
                        and provider in ('libc.so.6', 'ld-linux-x86-64.so.2'))
             if not allowed:
                 problems.append(f'non-release GLIBC requirement: {name}')
@@ -70,9 +72,9 @@ def glibc_problems(facts: ElfFacts, maximum: tuple[int, ...], provenance: dict |
 
 
 def _system_provenance(image, system: dict) -> dict | None:
-    """Prove package ownership only for the two foundational Ubuntu glibc images."""
-    if (system.get('distribution'), system.get('release'), image.facts.soname) not in (
-            ('ubuntu', '22.04', 'libc.so.6'), ('ubuntu', '22.04', 'ld-linux-x86-64.so.2')):
+    """Prove registered package bytes for the observed Ubuntu glibc system images."""
+    if ((system.get('distribution'), system.get('release')) != ('ubuntu', '22.04')
+            or image.facts.soname not in _UBUNTU_GLIBC_IMAGES):
         return None
     try:
         listing = subprocess.run(['dpkg-query', '--control-show', 'libc6:amd64', 'md5sums'],

@@ -195,16 +195,27 @@ def test_nested_publish_and_failed_replacement_preserve_siblings(artifact, tmp_p
     assert not list(final.parent.glob('.remote_previous_*'))
 
 
-def test_private_glibc_requires_explicit_foundational_ubuntu_package_proof():
-    facts = ElfFacts(('ld-linux-x86-64.so.2',), 'libc.so.6', None, None,
-                     {'ld-linux-x86-64.so.2': frozenset({'GLIBC_PRIVATE'})}, frozenset())
+@pytest.mark.parametrize('soname', ['libc.so.6', 'ld-linux-x86-64.so.2', 'libm.so.6', 'libresolv.so.2'])
+@pytest.mark.parametrize('provider', ['libc.so.6', 'ld-linux-x86-64.so.2'])
+def test_private_glibc_requires_explicit_foundational_ubuntu_package_proof(soname, provider):
+    facts = ElfFacts((provider,), soname, None, None,
+                     {provider: frozenset({'GLIBC_PRIVATE'})}, frozenset())
     proof = dict(distribution='ubuntu', release='22.04', package='libc6:amd64', version='2.35-fixture',
                  file_list_verified=True, package_bytes_verified=True)
     assert glibc_problems(facts, (2, 35), proof) == []
-    for changed in ({}, {**proof, 'release': '24.04'}, {**proof, 'file_list_verified': False}):
+    for changed in ({}, {**proof, 'distribution': 'debian'}, {**proof, 'release': '24.04'},
+                    {**proof, 'package': 'other'}, {**proof, 'version': '2.36-fixture'},
+                    {**proof, 'file_list_verified': False}, {**proof, 'package_bytes_verified': False}):
         assert glibc_problems(facts, (2, 35), changed)
-    native = ElfFacts(facts.needed, None, None, None, facts.version_needed, frozenset())
-    assert glibc_problems(native, (2, 35), proof)
+    for unsupported in (None, 'distributed.so', 'libpthread.so.0'):
+        assert glibc_problems(ElfFacts(facts.needed, unsupported, None, None,
+                                      facts.version_needed, frozenset()), (2, 35), proof)
+    wrong_provider = ElfFacts(('libm.so.6',), soname, None, None,
+                             {'libm.so.6': frozenset({'GLIBC_PRIVATE'})}, frozenset())
+    assert glibc_problems(wrong_provider, (2, 35), proof)
+    newer = ElfFacts(facts.needed, soname, None, None,
+                     {provider: frozenset({'GLIBC_PRIVATE', 'GLIBC_2.36'})}, frozenset())
+    assert any('above requested floor' in problem for problem in glibc_problems(newer, (2, 35), proof))
 
 
 def test_shared_closure_reports_only_needed_providers(tmp_path):
@@ -307,18 +318,21 @@ def test_inventory_applies_floor_to_resolved_providers_not_unrelated_maps(tmp_pa
     assert not owner.inventory([candidate], (2, 35), loaded_pyside=True)['ok']
 
 
-def test_foundational_provenance_checks_package_registered_bytes(tmp_path, monkeypatch):
+@pytest.mark.parametrize('soname', ['libc.so.6', 'ld-linux-x86-64.so.2', 'libm.so.6', 'libresolv.so.2'])
+def test_foundational_provenance_checks_package_registered_bytes(tmp_path, monkeypatch, soname):
     from tools import linux_native_inventory as owner
-    path = tmp_path / 'libc.so.6'
+    path = tmp_path / soname
     data = b'declared fixture system image'
     path.write_bytes(data)
-    facts = ElfFacts((), 'libc.so.6', None, None, {}, frozenset())
+    facts = ElfFacts((), soname, None, None, {}, frozenset())
     observed = MappedLibrary(path, 'fixture', facts, sha256=hashlib.sha256(data).hexdigest())
     system = dict(distribution='ubuntu', release='22.04', architecture='x86_64', libc='glibc', libc_version='2.35')
+    registered_md5 = hashlib.md5(data).hexdigest()
     def run(args, **kwargs):
         assert kwargs['check']
+        assert 'libc6:amd64' in args
         if '--control-show' in args:
-            return SimpleNamespace(stdout=hashlib.md5(data).hexdigest() + '  ' + path.as_posix().lstrip('/') + '\n')
+            return SimpleNamespace(stdout=registered_md5 + '  ' + path.as_posix().lstrip('/') + '\n')
         return SimpleNamespace(stdout='2.35-fixture')
     monkeypatch.setattr(owner.subprocess, 'run', run)
     # This owner executes on Linux; emulate its POSIX dpkg path namespace only in the fixture.
@@ -326,6 +340,9 @@ def test_foundational_provenance_checks_package_registered_bytes(tmp_path, monke
     monkeypatch.setattr(Path, 'resolve', lambda p, *a, **k: path if p.as_posix().endswith(path.name)
                         else original_resolve(p, *a, **k))
     assert owner._system_provenance(observed, system)['package_bytes_verified'] is True
+    registered_md5 = '0' * 32
+    assert owner._system_provenance(observed, system) is None
+    registered_md5 = hashlib.md5(data).hexdigest()
     path.write_bytes(b'changed after mapped observation')
     assert owner._system_provenance(observed, system) is None
 

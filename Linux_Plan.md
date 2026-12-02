@@ -96,9 +96,11 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   compatibility, build identity and refusal-before-use validation. Verify loader/Qt library origins and missing
   dependency diagnostics; do not weaken Windows's existing MSVC contract. Process/thread/memory counters have
   Linux equivalents where meaningful; unavailable data is explicit, never fabricated zero/success.
-- [~] Finish GitHub workflow/exact-discovery integration and prove the Linux artifact candidate through an actual
-  native-module build. The optional target, strict import/ELF/manifest validator, source payload selection and
-  nested publication rollback are implemented; no Linux compiled artifact is accepted yet. Use the existing
+- [~] Finish actual Linux artifact admission: workflow/exact-discovery integration is implemented, and GitHub
+  compilation plus canonical import pass. Correct the observed Ubuntu system-component private-link provenance
+  refusal, rerun the native build and prove the ELF floor/manifest/download gates. The optional target, strict
+  import/ELF/manifest validator, source payload selection and nested publication rollback are implemented;
+  no Linux compiled artifact is accepted yet. Use the existing
   CMake/build/staging owners and the landed SDK fetcher's
   explicit Linux target and separate prefix (Linux Guide §6), with
   the exact Qt/PySide6 pin and matching private headers, CPython stable ABI contract where applicable, compatible

@@ -374,8 +374,9 @@ workflow registration check. Windows job defaults, target identities and manifes
 manifests require the built commit's exact Qt/PySide, native/stable ABI and compiler/runtime contracts, verified
 Actions run/attempt, and hashed import and resolved-provider ELF receipts. The downloaded `.so` is independently
 parsed before publication: its hash/facts must agree with the independently mapped import-time image and inventory,
-with no RPATH/RUNPATH and a complete resolved dependency/version/floor check. Only the Ubuntu 22.04 libc/loader
-internal `GLIBC_PRIVATE` pair can use explicit matching package-byte provenance; there is no blanket private-symbol
+with no RPATH/RUNPATH and a complete resolved dependency/version/floor check. Only the observed Ubuntu 22.04
+libc/loader/libm/libresolv images can use explicit matching package-byte provenance for internal `GLIBC_PRIVATE`
+references to libc/loader; there is no blanket private-symbol
 exception. Source bootstrap selects the Linux payload while packaged-module priority and the Windows path remain.
 
 Terra High caught and re-reviewed two corrections: import-time mapped-image hash binding, and cleanup of a partially
@@ -474,3 +475,15 @@ fallback or an OpenGL floor change. Terra High source review finds no blocker; a
 dependency/version and GLIBC gates remain required. No loader bypass, guessed preload or Windows build change.
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.
+
+The fifth run [46870521581](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46870521581),
+source `b186fef14`, token `20261202_132210_965720`, compiled successfully and passed the canonical import check.
+The ELF floor gate then refused Ubuntu22.04 system `libm.so.6` and `libresolv.so.2` for their internal
+`GLIBC_PRIVATE` requirements on libc/loader. Retained receipts: `20261202_github_fifth/` in the Linux compatibility
+evidence directory. The bounded correction extends the recognized system images by these two observed SONAMEs
+only. Exact Ubuntu22.04 `libc6:amd64` package version `2.35-`, file ownership, mapped SHA and registered MD5 proof
+remain required; private providers remain libc/loader only and the numeric GLIBC2.35 floor is unchanged. Native
+and other distributed images gain no exception. Repeat artifact-floor/publication and actual runtime gates remain
+root-owned; successful compilation/import alone is not renderer acceptance.
+Terra High's bounded source review is clear. Root's focused artifact/ELF controls pass: 63 tests in 1.53s,
+including package-byte/provenance refusals and the numeric floor. Actual CI remains required.
