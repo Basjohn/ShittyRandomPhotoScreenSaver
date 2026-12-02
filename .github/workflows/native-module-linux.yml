@@ -106,14 +106,14 @@ jobs:
           { cat /etc/os-release; uname -m; command -v c++; c++ --version; cmake --version; \
             "$RUNNER_TEMP/native_sdk_linux/venv/bin/ninja" --version; .venv-linux-native/bin/python --version; \
             getconf GNU_LIBC_VERSION; dpkg-query -W libc6 libstdc++6; } 2>&1 | tee "logs/native_module_linux_tools_${RUN_TOKEN}.log"
-      # First native run proved Qt6Gui's WrapOpenGL requires these development files.
+      # Native configure runs proved Qt6Gui WrapOpenGL and GuiPrivate XKB require these development files.
       # libgl-dev supplies GL headers and depends on libglx-dev; libopengl-dev supplies libOpenGL.so.
-      - name: Install QtGui link prerequisites
+      - name: Install QtGui development prerequisites
         run: |
           set -euo pipefail
           { sudo apt-get update
-            sudo apt-get install -y --no-install-recommends libgl-dev libopengl-dev
-            dpkg-query -W libgl-dev libglx-dev libopengl-dev
+            sudo apt-get install -y --no-install-recommends libgl-dev libopengl-dev libxkbcommon-dev
+            dpkg-query -W libgl-dev libglx-dev libopengl-dev libxkbcommon-dev
           } 2>&1 | tee "logs/native_module_linux_prerequisites_${RUN_TOKEN}.log"
       - name: Configure and build
         run: |

@@ -445,5 +445,14 @@ native build; downloaded manifest/ELF admission and isolated Debian import/trans
 Ubuntu's [libgl-dev dependency record](https://packages.ubuntu.com/jammy/libgl-dev) and
 [libopengl-dev file inventory](https://packages.ubuntu.com/jammy/amd64/libopengl-dev/filelist) support this narrow
 package mapping. These are development inputs for the disposable runner, not a product runtime/package dependency list.
+
+The second run [46868413441](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46868413441),
+source `0d323158b144fa853fc23737daaf782dc8a46f17`, token `20261202_130932_744496`, found the corrected OpenGL
+dependencies but stopped at Qt6GuiPrivate's missing XKB development dependency, again before C++ compilation.
+Failure files are retained at `20261202_github_second/`. Exact pinned SDK dependency declarations were inspected
+across the Core/Gui/Qml/Quick public/private and transitive QmlModels/QmlMeta/Network/OpenGL packages: required
+third-party configuration is WrapAtomic, WrapOpenGL, XKB and optional WrapVulkanHeaders. The SDK's
+`Qt6/3rdparty/kwin/FindXKB.cmake` specifically requests `xkbcommon/xkbcommon.h`, `libxkbcommon` and its pkg-config
+version. Add only `libxkbcommon-dev` to the measured workflow prerequisites; do not copy Qt's full source-build list.
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.
