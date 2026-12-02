@@ -277,3 +277,10 @@ contract intact. The Linux build entry uses explicit SDK/venv/build CLI paths an
 RPATH. Import/ABI/origin and actual linked ELF GLIBC 2.35 checks gate publishing the Linux module; compilation is
 GitHub-only through Build Runner. A downloaded module is still not functional renderer acceptance: the bounded
 Debian native transport, hidden rendering, surface/loss/lifecycle controls remain separate gates.
+
+The Linux CMake entry is accepted as a command-orchestration foundation after root source review and six focused
+fake-subprocess controls executed in Debian (0.17 s). Space-containing explicit paths, configure/build/discovery
+failures, unsupported platform, missing inputs and out-of-venv qsb are covered without invoking CMake or compiling.
+Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_build_entry/tests_r2.log`. The initial
+root staging command contained a mistyped destination and ran no tests; it is retained separately, not counted as
+validation. Workflow, canonical loader, linked artifact and runtime acceptance remain open.
