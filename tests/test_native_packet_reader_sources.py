@@ -109,9 +109,9 @@ def test_the_reader_keeps_the_modules_runtime_rule_and_is_built():
     assert "src/packet_reader.cpp" in sources.split()
 
 
-def _target_guard_refuses(text: str, *, defined: set[str]) -> bool:
+def _target_guard_refuses(text: str, *, defined: set[str], label: str = "the packet reader's seqlock") -> bool:
     """Whether the reader's ``#if ... #error`` target guard fires for a compiler defining ``defined``."""
-    condition = re.search(r"^#if (.+)\n#error \"the packet reader's seqlock", text, re.M).group(1)
+    condition = re.search(r'^#if (.+)\n#error "' + re.escape(label), text, re.M).group(1)
     python = re.sub(r"defined\((\w+)\)", lambda m: str(m.group(1) in defined), condition)
     python = python.replace("!", " not ").replace("||", " or ").replace("&&", " and ")
     return bool(eval(python, {"__builtins__": {}}, {}))
@@ -127,6 +127,41 @@ def test_the_seqlock_target_guard_admits_x64_only():
     # Negative control: the guard before the fix (x64 alone) admits ARM64EC.
     old = cpp.replace("#if !defined(_M_X64) || defined(_M_ARM64EC)\n", "#if !defined(_M_X64)\n")
     assert old != cpp and not _target_guard_refuses(old, defined={"_M_X64", "_M_ARM64EC"})
+
+
+def test_the_linux_transport_selection_requires_amd64_compiler_atomics():
+    # Pure compiler/platform selection: no Linux system call or native module runs here.
+    for filename,label in (("packet_reader.cpp","the Linux packet reader's seqlock"),
+                           ("geometry_arena.cpp","the Linux geometry seqlock")):
+        cpp=(SRC / filename).read_text(encoding="utf-8")
+        for compiler in ("__GNUC__","__clang__"):
+            defined={"__x86_64__",compiler}
+            assert not _target_guard_refuses(cpp,defined=defined,label=label)
+            assert _target_guard_refuses(cpp,defined=defined|{"__ILP32__"},label=label)
+        for defined in ({"__aarch64__","__GNUC__"},{"__x86_64__"},{"__i386__","__GNUC__"}):
+            assert _target_guard_refuses(cpp,defined=defined,label=label)
+
+
+def test_the_reader_posix_view_and_mapped_word_source_contract():
+    cpp=(SRC / "packet_reader.cpp").read_text(encoding="utf-8")
+    assert "__atomic_always_lock_free(sizeof(quint64), nullptr)" in cpp
+    assert "__atomic_load_n(reinterpret_cast<const quint64 *>(p), __ATOMIC_ACQUIRE)" in cpp
+    assert "__atomic_store_n(reinterpret_cast<quint64 *>(p), value, __ATOMIC_RELEASE)" in cpp
+    assert "shm_open(path.constData(), O_RDWR | O_CLOEXEC, 0)" in cpp
+    assert 'QByteArrayLiteral("/") + name.toUtf8()' in cpp
+    assert "if (code != ENOENT)" in cpp  # a live permission/resource failure must not masquerade as retirement
+    assert "fstat(fd, &info)" in cpp and "info.st_size <= 0" in cpp
+    assert "quint64(info.st_size) > quint64(std::numeric_limits<size_t>::max())" in cpp
+    assert "mmap(nullptr, size_t(info.st_size), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0)" in cpp
+    assert "munmap(m_base, size_t(m_viewBytes))" in cpp
+    assert "shm_unlink" not in cpp and "#include <atomic>" not in cpp
+
+
+def test_the_linux_geometry_open_refuses_unaligned_sequence_words():
+    cpp=(SRC / "geometry_arena.cpp").read_text(encoding="utf-8")
+    assert "bankBytes % alignof(quint32) != 0" in cpp
+    assert cpp.index("bankBytes % alignof(quint32) != 0") < cpp.index("m_families = families;")
+    assert "__atomic_load_n(reinterpret_cast<const quint32 *>(p), __ATOMIC_ACQUIRE)" in cpp
 
 
 def _module_entries(text: str) -> set[str]:

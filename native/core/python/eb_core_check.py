@@ -893,6 +893,30 @@ def round_geometry(core, engine, app, api: str, packs: dict) -> dict:
             facts["second_item_resident"] = _live(core).get("geometry_resident")
         finally:
             _close(scene, host, app)
+        if sys.platform == "linux":
+            # An otherwise whole arena with an unaligned second bank must be refused before its atomic sequence
+            # load. The ordinary arena above is the aligned positive control through this same native owner.
+            malformed = Arena(bank_bytes=arena.bank_bytes + 1)
+            try:
+                malformed.write(1, key_c, _rows(4.0, 128))
+                before = _live(core)
+                scene = _streamed(core, engine, host, "geometry", (copy,), (), {}, entries,
+                                  {"geo_key": _key_words(key_c)}, buffers=(geo, result))
+                try:
+                    scene.mode._module.composite_mode_geometry_arena(scene.mode._handle(), malformed.name)
+                    for _ in range(5):
+                        scene.draw(1, geo_key=_key_words(key_c))
+                    live = _live(core)
+                    facts["unaligned_bank_header"] = {
+                        "arenas": live.get("geometry_arenas"), "resident": live.get("geometry_resident"),
+                        "uploads": _delta(live, before, "geometry_uploads"),
+                        "reads_found": _delta(live, before, "geometry_reads_found")}
+                    checks["unaligned_bank_header_refused_before_read"] = (
+                        facts["unaligned_bank_header"] == {"arenas": 0, "resident": 0, "uploads": 0, "reads_found": 0})
+                finally:
+                    _close(scene, host, app)
+            finally:
+                malformed.close()
     finally:
         host.close()
         host_check._flush_deletes(app)

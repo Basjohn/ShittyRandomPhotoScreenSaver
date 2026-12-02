@@ -7,11 +7,18 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
-#else
+#elif defined(Q_OS_LINUX)
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if !defined(__x86_64__) || defined(__ILP32__) || !(defined(__GNUC__) || defined(__clang__))
+#error "the Linux geometry seqlock requires GCC/Clang on LP64 x86-64"
+#endif
+static_assert(__atomic_always_lock_free(sizeof(quint32), nullptr),
+              "mapped geometry sequences must be lock-free, without a libatomic fallback");
+#else
+#error "geometry arena mappings support Windows and Linux amd64 only"
 #endif
 
 namespace srpss_core {
@@ -40,13 +47,15 @@ quint64 u64At(const unsigned char *p)
 // reader's rule, D2 as built: no <atomic> in the module).
 quint32 sequenceAt(const unsigned char *p)
 {
-    const quint32 v = *reinterpret_cast<const volatile quint32 *>(p);
 #if defined(_MSC_VER)
+    const quint32 v = *reinterpret_cast<const volatile quint32 *>(p);
     _ReadWriteBarrier();
-#else
-    __asm__ __volatile__("" ::: "memory");
-#endif
     return v;
+#else
+    // Also keep a preceding payload copy ahead of its final sequence reread.
+    __asm__ __volatile__("" ::: "memory");
+    return __atomic_load_n(reinterpret_cast<const quint32 *>(p), __ATOMIC_ACQUIRE);
+#endif
 }
 
 } // namespace
@@ -183,6 +192,18 @@ bool GeometryArena::open(const QByteArray &name, QString *error)
         close();
         return false;
     }
+#ifdef Q_OS_LINUX
+    // Every bank sequence is an atomic quint32. A malformed stride must not form an unaligned atomic pointer.
+    static_assert(kGeometryHeaderBytes % alignof(quint32) == 0
+                      && kGeometryBankHeaderBytes % alignof(quint32) == 0,
+                  "geometry sequence headers must be naturally aligned");
+    if (bankBytes % alignof(quint32) != 0) {
+        *error = QStringLiteral("geometry arena '%1' has an unaligned bank stride for its sequence words")
+                     .arg(QString::fromLatin1(name));
+        close();
+        return false;
+    }
+#endif
     m_families = families;
     m_bankBytes = bankBytes;
     return true;

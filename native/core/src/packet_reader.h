@@ -5,8 +5,8 @@
 // range rules come from frame_abi_generated.h, generated from those Python modules.
 //
 // D1, the barrier against the GUI thread closing the mapping:
-// - the reader maps its own view of the mapping BY NAME (OpenFileMappingW, MapViewOfFile) and never borrows Python's
-//   pointer: a mapped view keeps the section alive after the owner closes and unlinks its name, so a close can never
+// - the reader maps its own view BY NAME (Win32 file mapping or POSIX shared mmap) and never borrows Python's
+//   pointer: a mapped view keeps the storage alive after the owner closes and unlinks its name, so a close can never
 //   unmap memory the reader is copying. A name that no longer opens is a retired stream (state Retired), never an
 //   error loop;
 // - three states changed by one atomic: Open, Retiring, Retired. retire() (any thread, the GUI's "retire stream" call)
@@ -46,7 +46,7 @@
 // admitted by its id, version and size at the head, and its record's range rules hold after the copy. A slot of any
 // other schema is refused as before.
 //
-// Windows x64 only (the module's one target); no STL container, lock or function wrapper (README: msvcp140).
+// Windows x64 and Linux amd64 only; no STL container, lock or function wrapper (README: msvcp140).
 #pragma once
 
 #include "frame_abi_generated.h"

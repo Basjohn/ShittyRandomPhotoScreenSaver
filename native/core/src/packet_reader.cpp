@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstring>
 
+#ifdef Q_OS_WIN
 #include <intrin.h>
 
 #define WIN32_LEAN_AND_MEAN
@@ -21,6 +22,23 @@
 // MSVC also defines _M_X64 for ARM64EC, a weakly ordered target where a compiler barrier is not an acquire load: refused.
 #if !defined(_M_X64) || defined(_M_ARM64EC)
 #error "the packet reader's seqlock loads rely on x86-64 load ordering (the module's one target)"
+#endif
+#elif defined(Q_OS_LINUX)
+#include <cerrno>
+#include <fcntl.h>
+#include <limits>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+// The Python writer's aligned publication stores share this x86-64 ordering contract.
+#if !defined(__x86_64__) || defined(__ILP32__) || !(defined(__GNUC__) || defined(__clang__))
+#error "the Linux packet reader's seqlock requires GCC/Clang on LP64 x86-64"
+#endif
+static_assert(__atomic_always_lock_free(sizeof(quint64), nullptr),
+              "mapped frame sequences must be lock-free, without a libatomic fallback");
+#else
+#error "the packet reader supports Windows x64 and Linux amd64 only"
 #endif
 
 namespace srpss_core {
@@ -46,28 +64,43 @@ static_assert(offsetof(SlotHead, engineGeneration) == fa::kSlotEngineGeneration,
 static_assert(offsetof(SlotHead, activationId) == fa::kSlotActivationId, "slot head layout");
 static_assert(offsetof(SlotHead, modeCode) == fa::kSlotModeCode, "slot head layout");
 static_assert(offsetof(SlotHead, publishNs) == fa::kSlotPublishNs, "slot head layout");
+static_assert(fa::kHeaderLatestSequence % alignof(quint64) == 0
+                  && fa::kHeaderConsumedSequence % alignof(quint64) == 0
+                  && fa::kSlotSequenceBegin % alignof(quint64) == 0,
+              "mapped sequence words must be naturally aligned");
 
 // A compiler barrier: no load or store is moved across it. On x86-64 the hardware never reorders a load with an earlier
 // load, nor a store with an earlier store, so with it an aligned load is an acquire load and an aligned store a release
 // store (packet_abi.py's ordering: "the P3 C reader acquire-loads latest_sequence and sequence_end, copies, then loads
-// sequence_begin after a load fence"). MSVC's intrinsic, not the standard library's fence (the module's runtime rule
-// keeps <atomic> out of the core's sources).
+// sequence_begin after a load fence"). Compiler primitives keep <atomic> and libatomic out of the module.
 inline void barrier()
 {
+#ifdef Q_OS_WIN
     _ReadWriteBarrier();
+#else
+    __asm__ __volatile__("" ::: "memory");
+#endif
 }
 
 inline quint64 loadAcquire64(const uchar *p)
 {
+#ifdef Q_OS_WIN
     const quint64 value = static_cast<quint64>(__iso_volatile_load64(reinterpret_cast<const volatile __int64 *>(p)));
     barrier();
     return value;
+#else
+    return __atomic_load_n(reinterpret_cast<const quint64 *>(p), __ATOMIC_ACQUIRE);
+#endif
 }
 
 inline void storeRelease64(uchar *p, quint64 value)
 {
+#ifdef Q_OS_WIN
     barrier();
     __iso_volatile_store64(reinterpret_cast<volatile __int64 *>(p), static_cast<__int64>(value));
+#else
+    __atomic_store_n(reinterpret_cast<quint64 *>(p), value, __ATOMIC_RELEASE);
+#endif
 }
 
 inline quint32 read32(const uchar *p)
@@ -297,6 +330,7 @@ PacketReader *PacketReader::open(const QString &name, const PacketReaderConfig &
         return nullptr;
     }
     auto *reader = new PacketReader(name, config);
+#ifdef Q_OS_WIN
     HANDLE mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, reinterpret_cast<LPCWSTR>(name.utf16()));
     if (!mapping) {
         // D1 rule 1: a name that no longer opens is a retired stream, never an error loop.
@@ -324,6 +358,56 @@ PacketReader *PacketReader::open(const QString &name, const PacketReaderConfig &
     VirtualQuery(view, &info, sizeof info);
     reader->m_base = static_cast<uchar *>(view);
     reader->m_viewBytes = quint64(info.RegionSize);
+#else
+    // Python exposes the public name without POSIX's leading slash. The reader owns only this RW view;
+    // consumed_sequence is written through it, while the main process remains the sole unlink owner.
+    const QByteArray path = QByteArrayLiteral("/") + name.toUtf8();
+    const int fd = shm_open(path.constData(), O_RDWR | O_CLOEXEC, 0);
+    if (fd < 0) {
+        const int code = errno;
+        if (code != ENOENT) {
+            *error = QStringLiteral("the mapping %1 could not be opened (POSIX error %2)").arg(name).arg(code);
+            reader->m_unmapped.storeRelease(1);
+            delete reader;
+            return nullptr;
+        }
+        reader->m_openError = QStringLiteral("the mapping %1 does not open (POSIX error %2): the stream is retired")
+                                  .arg(name).arg(code);
+        reader->m_state.storeRelease(Retired);
+        reader->m_unmapped.storeRelease(1);
+        return reader;
+    }
+    struct stat info = {};
+    if (fstat(fd, &info) != 0) {
+        const int code = errno;
+        ::close(fd);
+        *error = QStringLiteral("the mapping %1 opened but its size could not be read (POSIX error %2)")
+                     .arg(name).arg(code);
+        reader->m_unmapped.storeRelease(1);
+        delete reader;
+        return nullptr;
+    }
+    if (info.st_size <= 0 || quint64(info.st_size) > quint64(std::numeric_limits<size_t>::max())) {
+        ::close(fd);
+        *error = QStringLiteral("the mapping %1 opened but has an invalid size %2")
+                     .arg(name).arg(qlonglong(info.st_size));
+        reader->m_unmapped.storeRelease(1);
+        delete reader;
+        return nullptr;
+    }
+    void *view = mmap(nullptr, size_t(info.st_size), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    const int mapCode = view == MAP_FAILED ? errno : 0;
+    ::close(fd); // the view survives fd close and the owner's unlink, until the last reader pin goes.
+    if (view == MAP_FAILED) {
+        *error = QStringLiteral("the mapping %1 opened but could not be mapped (POSIX error %2)")
+                     .arg(name).arg(mapCode);
+        reader->m_unmapped.storeRelease(1);
+        delete reader;
+        return nullptr;
+    }
+    reader->m_base = static_cast<uchar *>(view);
+    reader->m_viewBytes = quint64(info.st_size);
+#endif
     g_views.ref();
     reader->m_pins.storeRelease(1);
     reader->m_ownPin = true;
@@ -397,7 +481,11 @@ void PacketReader::unpin()
 void PacketReader::unmap()
 {
     if (m_base && m_unmapped.testAndSetOrdered(0, 1)) {
+#ifdef Q_OS_WIN
         UnmapViewOfFile(m_base);
+#else
+        munmap(m_base, size_t(m_viewBytes));
+#endif
         g_views.deref();
     }
 }
