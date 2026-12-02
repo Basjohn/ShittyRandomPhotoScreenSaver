@@ -139,6 +139,15 @@ Focused negative tests cover malformed/missing/nonfinite measurements and invali
 equivalence, a GitHub native-module build and affected GPU-free checks gate the checkpoint; actual Linux origin,
 counter-direction and lifecycle proof waits for the legitimate Linux module/build/loader.
 
+Platform-services source is accepted at `3b8f6a543` after Terra High audit and eleven Windows source-equivalence
+controls. The [Windows GitHub native run 46854898354](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46854898354)
+passed; the staged module is SHA-256 `11a2bceebe8d55404b7e3b0bc74849af6ee9e816592e59d64968227cac66e4e2`,
+ABI 57 / Qt 6.12.1. Three GPU-free built-module import/identity/runtime checks pass, and an actual counter call
+retains the six Windows fields with finite nonnegative values and MSVC metadata. Twenty-six shared Windows
+controls and 27 Debian synthetic-measurement/consumer controls pass. Receipt:
+`.artifacts/evidence/native_core/linux_compatibility/20261202_services/slice_receipt.json`.
+Linux native procfs/origin execution remains open; source and synthetic checks do not establish that gate.
+
 ## Actual Linux Python transport proof
 
 `tests/test_linux_visualizer_posix_transport.py` passes both normal and abrupt-producer-exit cases in Debian

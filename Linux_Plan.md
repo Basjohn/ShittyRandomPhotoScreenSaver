@@ -153,6 +153,12 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   declarations and AppImage bundling cover Qt plugins, sidecars and optional features as appropriate. Validate
   deliberate missing-dependency controls and installed/frozen boundaries within existing authorization;
   avoid speculative dependency removal or bundling host graphics drivers/libc.
+  **PyOpenGL migration direction** (operator follow-up, 2 Dec): move remaining product GL driver/version/entry-point
+  queries and capability diagnostics from Python bootstrap into the existing native/Qt backend owners, alongside
+  Vulkan's native facts. Keep Python's before-window Qt configuration, backend selection and failure routing;
+  do not remove supported native OpenGL. Remove unconditional Vulkan-start GL policy/import work, audit reachable
+  legacy GL helpers, then prove both profiles/backends with PyOpenGL absent before excluding it from shipped
+  bundles. Retain independent diagnostic/reference-tool needs explicitly in the development/tooling contract.
 - [ ] Establish one Linux package/staging inventory from `tools/linux_build.py` and its profile declaration:
   compile each profile once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
   AppImage. Do not compile separate copies for each format; keep one renderer, settings/runtime/data-path
