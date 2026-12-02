@@ -193,3 +193,53 @@ Trace remaining runtime consumers before removal; tests/tools and shipped payloa
 permission to drop the supported OpenGL backend. Qt platform/multimedia/QML plugins, RCC/QSB/assets, Pulse utilities,
 D-Bus services and host driver/loader dependencies need actual frozen inventory and missing-dependency controls
 before deriving DEB Depends/Recommends and AppImage bundled libraries. `Linux_Plan.md` §2D owns the live tasks.
+
+## Admitted pre-import dependency validation
+
+Build on the accepted ELF reader to compare a candidate's dependency closure and GNU version requirements against
+unique already-mapped images after the existing PySide Qt bind. Inspect process maps and on-disk ELF/SONAME facts
+without loading a candidate or guessed dependency. Match map inode/device to the current file; refuse deleted,
+changed, ambiguous or unresolved required images. Require the four bound Qt origins to match the PySide package's
+actual source/venv Qt libraries; frozen layout admission remains separate until measured. Missing versions and
+invalid required images are errors, not an OS-loader experiment. Keep Windows PE checks and the Linux loader hold.
+Expose this as an explicit inventory diagnostic first; positive/negative fixture controls plus actual bound-PySide
+dependency facts gate its use by the later canonical loader. No image execution, silent library search or dependency
+auto-install belongs to the check.
+
+The first actual dependency probe refused `libicudata.so.73`: the initial map reader considered executable
+mappings only, while ICU's data-only ELF has no executable segment. This is a diagnostic defect, not a missing
+runtime library. Inspect offset-zero header mappings instead, ignore positively identified non-ELF data files,
+and retain separate mapping instances. Also refuse any uninspectable potential ELF mapping, even beside a valid
+same-SONAME image, so invalid competitors cannot disappear from the uniqueness check. The running CPython
+executable is an explicit non-dependency provider; its ABI remains validated by the canonical interpreter/module
+contract. These process-map facts still do not prove ELF symbol interposition/binding.
+
+## Admitted Linux Vulkan implementation
+
+Use the existing Vulkan/host/bootstrap owners and the exact-Qt design at
+`.artifacts/handover/waveform_batch/LINUX_VULKAN_IMPLEMENTATION_PLAN.md` (source hashes beside it).
+Keep Windows executed source/calls/output, rendering arithmetic, device/loss policy and public native ABI intact.
+Linux uses `libvulkan.so.1`, the active xcb/Wayland WSI extension, and explicit non-null function/surface checks plus
+generic `VK_SUCCESS` + `VK_TRUE` and Qt platform presentation checks. Qt's own missing-function/unchecked-result
+and same-surface retry paths cannot substitute for admission. Hidden RenderControl uses graphics-only admission.
+
+The existing WindowRecord owns a Linux GUI application event filter: application filters precede Qt's later
+object swapchain-teardown filter. Revoke its generation-scoped surface admission under the record mutex, release
+before Qt waits, and re-admit synchronously on surface creation for the same physical device/family. Device-loss
+replacement consumes the current fact under that mutex without GUI/QPA queries or blocking GUI dispatch.
+Invalid admission blocks only positive exposure/update requests; negative exposure/hide/destruction must reach Qt.
+No per-frame driver queries, timer, thread, observer manager or second window registry.
+
+Terminal recreation failure records/logs the error immediately and queues one lifetime-guarded sceneGraphError
+delivery after the platform-create/event-filter stack unwinds. Never emit synchronously there: an external direct
+slot could destroy the watched window reentrantly. A Linux-only bootstrap receiver calls the existing queued
+application-quit authority with a distinct graphics-error reason; initial refusal uses the existing host error path.
+Port Linux stack/thread diagnostics and pointer loss injection under existing owners; admit matching Linux-only
+validation basename attribution without broadening defect IDs/phases/excuses. Direct production grab/render
+bypasses were not found in the source trace; desktop grabs are QScreen operations, not Quick direct rendering.
+
+Focused shared production admission logic may use a private injected-dispatch native test target (GitHub-only
+compilation), without exported module/test ABI or a copied Python algorithm. Scope negatives proportionally;
+source checks cannot claim unexecuted native failures. Windows source-equivalence, built-module and affected loss/
+retry proof gate merge. Actual Linux hidden/window startup, surface recreation, terminal refusal, loss/retry,
+teardown and complete loader/build validation remain required before functional Linux acceptance.

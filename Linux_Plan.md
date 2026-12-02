@@ -84,6 +84,7 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   read/write permissions, single unlink owner, mapping sizes, attach races, stale names, resource tracking and
   producer death. No duplicate engine, clock, mailbox or renderer.
 - [ ] Port Vulkan library/device and presentation integration through the existing owner: Linux loader discovery,
+  follow the admitted exact-Qt WindowRecord surface/recovery design in the native-core investigation,
   correct Qt/QRhi platform surface and queue capabilities (X11/XWayland and Wayland as applicable), resource
   lifetime and device-loss teardown. Preserve Windows Win32 path, API selection and capability checks. Vulkan
   stays default; explicitly selected OpenGL 4.6 Core remains supported. Missing GPU/features refuse loudly;
