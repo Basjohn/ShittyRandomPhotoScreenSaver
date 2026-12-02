@@ -86,6 +86,7 @@ class QuickDisplayWindow(QQuickWindow):
         self._plain_orbit_releasing = False
         self._plain_orbit_acquiring = False
         self._plain_orbit_acquire_cancel = None
+        self._pointer_handover_pending = False
         # The held gesture's kind (plan 1B.13): 'orbit' (held left) or 'pan' (held right over a pan-capable card).
         # One pending -> capture machine, one capture owner, one cursor fade, one cancel for both.
         self._plain_orbit_kind = 'orbit'
@@ -244,7 +245,9 @@ class QuickDisplayWindow(QQuickWindow):
         """
 
         if blocked:
-            self.cancel_plain_orbit()
+            self._finish_pointer_handover()
+            if self.orbit_cleanup_pending:
+                raise RuntimeError('cannot enter Custom Layout while native orbit cleanup is pending')
         self._custom_layout_input_blocked = bool(blocked)
         self._refresh_framed_scene_input_filter()
 
@@ -277,7 +280,21 @@ class QuickDisplayWindow(QQuickWindow):
 
     def _cancel_orbit_on_deactivation(self) -> None:
         if not self.isActive():
-            self.cancel_plain_orbit()
+            self._finish_pointer_handover()
+
+    def _finish_pointer_handover(self, *reason) -> None:
+        busy = self._plain_orbit_releasing or self._plain_orbit_acquiring
+        if busy and reason != ('UngrabMouse',):
+            self._pointer_handover_pending = True
+        self.cancel_plain_orbit(*reason)
+        if not busy and self._input_controller is not None:
+            self._input_controller.finish_pointer_gestures()
+
+    def _flush_pointer_handover(self) -> None:
+        if self._pointer_handover_pending and not (self._plain_orbit_acquiring or self._plain_orbit_releasing):
+            self._pointer_handover_pending = False
+            if self._input_controller is not None:
+                self._input_controller.finish_pointer_gestures()
 
     def cancel_plain_orbit(self, *_args) -> None:
         """One idempotent unwind for pending press, native resources and orbit."""
@@ -317,6 +334,7 @@ class QuickDisplayWindow(QQuickWindow):
                         self._input_controller.finish_plain_orbit(settle=not (_args and _args[0] == 'reset'))
             if self._plain_orbit_capture is None:
                 self._plain_orbit_kind = 'orbit'
+            self._flush_pointer_handover()
         if self._plain_orbit_capture is None and not active:
             self.orbit_cleanup_completed.emit()
 
@@ -424,6 +442,7 @@ class QuickDisplayWindow(QQuickWindow):
             if capture is None or not capture.cleanup_pending:
                 self._plain_orbit_capture = None
                 self._plain_orbit_kind = 'orbit'
+            self._flush_pointer_handover()
             cursor.end_orbit_fade()
             return False
         return True
@@ -468,7 +487,11 @@ class QuickDisplayWindow(QQuickWindow):
                             QEvent.Type.Hide, QEvent.Type.Close, QEvent.Type.DeferredDelete,
                             QEvent.Type.PlatformSurface):
             if hasattr(self, '_plain_orbit_pending'):
-                self.cancel_plain_orbit(kind.name)
+                if kind in (QEvent.Type.UngrabMouse, QEvent.Type.WindowDeactivate, QEvent.Type.Hide, QEvent.Type.Close,
+                            QEvent.Type.DeferredDelete, QEvent.Type.PlatformSurface):
+                    self._finish_pointer_handover(kind.name)
+                else:
+                    self.cancel_plain_orbit(kind.name)
         return False
 
     def nativeEvent(self, event_type, message):
@@ -516,14 +539,14 @@ class QuickDisplayWindow(QQuickWindow):
     def queue_hide(self) -> None:
         """Hide through Qt's event loop so Python never waits on the render thread."""
 
-        self.cancel_plain_orbit()
+        self._finish_pointer_handover()
         self._desired_visible = False
         self._queue_meta_call("hide")
 
     def queue_close(self) -> None:
         """Queue render-safe scene invalidation and native-window retirement once."""
 
-        self.cancel_plain_orbit()
+        self._finish_pointer_handover()
         if self._close_queued:
             return
         self._close_queued = True

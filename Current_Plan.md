@@ -84,47 +84,20 @@ put off because other load is running: a take under load is the real-life case, 
 
 **Priority defects (operator, 1 Dec; first, before Waveform).**
 
-- [ ] **Trapped cursor and Visualizer during Custom Layout drag — URGENT** (operator, 1 Dec): while moving the
-  Visualizer (Extruded Spectrum in the recorded session), both the cursor and the Visualizer became trapped; the
-  operator could escape only by Alt-Tabbing. Evidence: `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\evidence_chest\logsb218595b28.zip`.
-  Operator clarification (2 Dec): the trap occurred after/while adjusting or orbiting a freeform mode such as
-  Extruded Spectrum or Sphere. Reproduce both actual freeform mode routes, including an adjustment/orbit still held
-  during handover; do not restrict attribution to generic 3D or to the later overlay-close suppression.
-  Inspect the end of the session (14:21:50–14:23:00, 1 Dec): `screensaver.log` records Extruded Spectrum orbit saves
-  at 14:21:50 and 14:21:55; `screensaver_verbose.log` records an `[ORBIT_CAPTURE] Cancel` at 14:21:50, but no
-  corresponding cancel is logged after the 14:21:55 save before Custom Layout starts at 14:21:56.
-  `screensaver_geometry.log` records the Visualizer geometry commit and Custom Layout save at 14:22:57, followed
-  by `[INPUT_GUARD]` suppression on screen 1 (`reason=custom_layout_overlay_close`): mouse release (567.3 ms left),
-  mouse press (188.7 ms left), then mouse release at 14:22:58 (60.2 ms left). Exit is requested at 14:23:00.
-  - [ ] Reproduce the orbit → Custom Layout → Visualizer drag → save/close sequence, including release during
-    overlay recreation and focus loss/Alt-Tab; determine the first edge that strands ownership. Suspicions, not
-    proven causes: orbit confinement may outlive the handover to Custom Layout drag ownership; suppression of
-    release events during overlay close may strand the drag/grab state. The logs do not establish the actual
-    confinement rectangle or mouse-grab owner at the trapping edge. Attribute the two mechanisms separately
-    before changing anything; do not assume the later suppression initiated the earlier trap.
-    Source audit: Custom admission already calls orbit cancellation, and active Edit forwards release before the
-    recreation guard. A failed native release can nevertheless leave cleanup pending while Edit admission proceeds;
-    the archive contains no such failure. Test that conditional handover separately from the incident reproduction.
-    Next bounded gate: hidden ES/Sphere gesture/handover/deactivation checks, no live window or GPU sweep, under 3 min.
-    Reproduced (2 Dec, hidden actual freeform capabilities): Alt-left orbit held across Custom admission, released
-    during Edit, then Edit cancellation leaves `_view_orbit_drag` active in both ES and Sphere. Plain held-left
-    controls retire correctly. The reused framed fixture must disable scene transforms for these descriptor routes;
-    its earlier apparent Alt-left pass was invalid. Complete the no-button-motion and adjustment controls, then
-    retire pointer gesture state at the existing input/handover owner; retain the separate native-release failure
-    case and the physical confinement validation limit.
-    Candidate boundary: finish existing pointer orbit/pan/adjustment state at Custom admission and window lifecycle
-    cancellation, with a refusal if native capture cleanup remains pending. Do not broaden every plain-orbit cancel:
-    wheel events call it too and must preserve one adjustment gesture until its existing finish edge. Focused
-    regression controls must cover ordinary plain orbit, freeform Alt gestures and wheel settlement once.
-  - [ ] Fix at the existing input/capture/geometry owners: ownership handover and retirement must release the
-    appropriate grab/confinement and end the drag on ordinary release, cancel, focus loss and overlay/window
-    retirement, including a release suppressed for ordinary input routing. Preserve intentional orbit confinement,
-    accepted input suppression, geometry commits and screen-local ownership; no global ungrab workaround, new
-    input owner, polling or timer. Use focused synthetic gesture/lifecycle checks, including the failing sequence,
-    ordinary drag/orbit, overlay close while held and focus loss. Prove that the cursor and Visualizer can move
-    normally afterward without Alt-Tab, that the committed geometry is correct and that input ownership is retired.
-    Actual desktop confinement/focus behaviour requiring a visible session stays Awaiting Validation under the
-    existing operator hold; hidden state assertions alone do not establish that physical escape is fixed.
+- [~] **Trapped cursor and Visualizer after/while freeform adjustment/orbit — Awaiting Validation**
+  (operator, 1–2 Dec; Extruded Spectrum / Sphere). Hidden reproduction and input-owner fix are complete:
+  an Alt-left orbit held across Custom admission, released during Edit, then Edit cancellation left runtime orbit
+  active; unheld motion continued it after the guard expired. Both actual freeform descriptor routes now retire
+  pointer gestures at handover/lifecycle edges, including reentrant native unwind. Failed native cleanup refuses
+  Edit and remains retryable; wheel grouping and camera-reset settlement are preserved. Contract: `Docs/Contracts.md`,
+  "Pointer handover". Hidden gate/audit and negative controls:
+  `.artifacts/evidence/native_core/freeform_pointer/20261202_handover/slice_receipt.json`.
+  - [~] **Awaiting Validation under the existing visible/live hold:** during the next authorized session, repeat
+    freeform orbit/adjust → Custom drag → save/close and focus loss, with native confinement/grab facts at the
+    trapping edge. Confirm cursor and Visualizer move afterward without Alt-Tab and committed geometry is correct.
+    Archived incident: `logs/evidence_chest/logsb218595b28.zip`, 1 Dec 14:21:50–14:23:00. Its missing cancel log and
+    later overlay-close suppression do not establish native clip ownership; hidden assertions do not prove physical
+    escape. Do not claim the injected native-release failure caused that incident. No new visible run is authorized.
 
 - [ ] **Bubble border thickness in fullscreen — VERY SOON (priority defect)** (operator, 1 Dec): Bubble's borders do not properly
   scale in thickness when fullscreen, while adjusted viewports scale them correctly. Reproduce both paths with
@@ -3450,6 +3423,11 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
   - [ ] Side defect (C++): the core refusing a still for "no card" draws black silently and `content_status`
     reports no failure, so the layer's fade-out on failure would not trigger; report it and fail closed.
 ### Test-failure triage (19 Nov)
+
+- [ ] **Combined Qt test cleanup/isolation** (2 Dec): the exit-pointer test saw 27 other test-created windows when
+  combined with Visualizer fixtures (`.artifacts/handover/reactivity_windows/freeform_pointer_gate.log`). Attribute
+  fixture retirement/global window-count assumptions before changing tests; this is not a product verdict. Its
+  native-capture/visible fixtures remain excluded from hidden-only gates; do not rerun them without suitable scope.
 
 Investigate on real Qt before changing anything; none is proof of a production defect or licence to retune visuals,
 relax thresholds or wake the dormant native worker. The runner now balances 32 historical-duration batches, two

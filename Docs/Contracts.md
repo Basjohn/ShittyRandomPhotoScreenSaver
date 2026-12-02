@@ -37,6 +37,10 @@ currently implemented full-stop Settings lifecycle until accepted.
 
 **Settings construction contract:** SettingsManager repairs the OpenGL-only backend and acceleration before the dialog exists. The dialog constructs its selected/restored page immediately, warms only Display/Transitions after visibility with bounded, cancellable callbacks, and constructs other tabs only when visited. Pre-UI Settings/Widget Theme activation, first-visit reload, built-only reset/import and close durability are independent of hidden pages. No silent hidden-tab normalization or speculative About/Scene3D artwork construction.
 
+**Pointer handover:** entering Custom Layout and retiring, hiding or deactivating a window finish its held Visualizer
+pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup
+has failed and remains pending; the retained cleanup may be retried. Ordinary wheel events retain their gesture lifetime.
+
 **Native cursor retirement:** `QuickAuxiliaryController.close()` withdraws cursor admission before
 `QuickCursorController.close()` runs. Loss of admission and controller retirement must restore
 `ArrowCursor` on the still-live Quick window, stop the Halo fade timer, and fence late auxiliary

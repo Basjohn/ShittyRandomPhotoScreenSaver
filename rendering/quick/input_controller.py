@@ -133,6 +133,12 @@ class QuickInputController(RuntimeInputOwner):
             self._scene_pan_origin = None
             self.scene_pan_finished.emit()
 
+    def finish_pointer_gestures(self) -> None:
+        """Settle held pointer gestures at an input ownership or window lifecycle edge."""
+        self.finish_plain_orbit()
+        self.finish_plain_pan()
+        self._end_visualizer_gesture()
+
     def request_context_menu_at(self, global_point: QPoint) -> bool:
         """A held-right press over a pan-capable card released without a pan: the retained menu opens at the
         release point through the one ``context_menu_requested`` route (plan 1B.13)."""
