@@ -438,6 +438,10 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
     and Dashboard identities explicit and consistent across Windows/Linux, preserve authored settings during
     migration and shared-data ownership, and keep future SMP compatible without implementing it. Use focused
     profile-isolation/build-declaration controls; do not infer the cause from the old folder name alone.
+    Source audit found Linux `tools/linux_build.py` actively uses `srpss-mc` as its install-directory ID while
+    emitting `srpss-dashboard`; Windows declarations already use `SRPSS_Dashboard`. Correct the Linux install ID
+    with old-only upgrade, conflict refusal and peer-profile/uninstall controls; retain Settings migration from
+    `SRPSS_MC` and the shared `SRPSS` data root. Exact operator-observed output remains unlocated.
   - [ ] Shape it for L0-L7 (operator, 29 Nov: keep the coming changes in mind, for efficiency and to avoid problems;
     `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`). SettingsManager stays the one source of
     truth. A write that changes nothing writes nothing and moves no revision (L0-L7's A1 asserts revisions unchanged
