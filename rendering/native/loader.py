@@ -9,6 +9,8 @@ A missing or wrong module fails here, in one place, with one reason (``NativeCor
 - the CPython stable ABI it was built for is newer than this interpreter;
 - its MSVC runtime arrangement is unsupported (``runtime_check``): read from the file before the import, so such a
   module never runs code here, and checked again after it with the compiler version the module reports.
+- on Linux amd64, its ELF dependency/version closure or source/venv PySide/native mapped origins are unsupported
+  (``linux_runtime``); Linux uses these pre/post-import checks instead of MSVC. Frozen Linux layouts remain unadmitted.
 
 Where it is loaded from: by default the package itself (``rendering/native/_srpss_native_core.pyd``, where the product
 build places it and where a frozen build carries it); tools and tests name a folder instead (``module_dir``, for
@@ -400,27 +402,57 @@ def _bind_pyside6_qt() -> str:
     return QtCore.qVersion()
 
 
+def _module_candidates(folder: Path) -> list[Path]:
+    if os.name == "nt":
+        return sorted(folder.glob(f"{MODULE_NAME}*.pyd")) if folder.is_dir() else []
+    names = {f"{MODULE_NAME}{suffix}" for suffix in importlib.machinery.EXTENSION_SUFFIXES}
+    candidates = sorted(path for path in folder.iterdir() if path.is_file() and path.name in names) if folder.is_dir() else []
+    if len(candidates) > 1:
+        raise NativeCoreUnavailable(f"ambiguous native core modules in {folder}: "
+                                    + ", ".join(path.name for path in candidates))
+    return candidates
+
+
 def _module_file(module_dir: Path | None) -> Path | None:
     """The file the import will load, found without importing it; None when the module is already in this process
     (there is nothing left to refuse before its import)."""
     if module_dir is None:
+        packaged = None
+        if sys.platform == "linux":
+            candidates = _module_candidates(Path(__file__).resolve().parent)
+            if not candidates:
+                raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: no Linux extension in "
+                                            f"{Path(__file__).resolve().parent}")
+            packaged = candidates[0]
         if PACKAGE_MODULE in sys.modules:
+            if packaged is not None:
+                _loaded_linux_alias(packaged)
             return None
         try:
             spec = importlib.util.find_spec(PACKAGE_MODULE)
         except (ImportError, ValueError) as exc:
             raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: {exc}") from exc
         if spec is None:
+            if sys.platform == "linux":
+                raise NativeCoreUnavailable(
+                    f"{MODULE_NAME} cannot be imported: no Linux extension in {Path(__file__).resolve().parent}")
             raise NativeCoreUnavailable(
                 f"{MODULE_NAME} cannot be imported: no {MODULE_NAME}.pyd in {Path(__file__).resolve().parent}")
         if not spec.origin or not Path(spec.origin).is_file():
+            if sys.platform == "linux":
+                raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: no file origin for ELF preflight "
+                                            f"({spec.origin!r})")
             raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: the import system names no file for it "
                                         f"({spec.origin!r}), so its MSVC runtime cannot be checked first")
+        if packaged is not None and Path(spec.origin).resolve() != packaged.resolve():
+            raise NativeCoreUnavailable(f"{MODULE_NAME}: import origin {spec.origin} differs from package candidate "
+                                        f"{packaged}")
         return Path(spec.origin)
     folder = Path(module_dir)
-    candidates = sorted(folder.glob(f"{MODULE_NAME}*.pyd")) if folder.is_dir() else []
+    candidates = _module_candidates(folder)
     if not candidates:
-        raise NativeCoreUnavailable(f"the native core is not built: no {MODULE_NAME}.pyd in {folder}")
+        suffix = ".pyd" if os.name == "nt" else ".abi3.so"
+        raise NativeCoreUnavailable(f"the native core is not built: no {MODULE_NAME}{suffix} in {folder}")
     return None if MODULE_NAME in sys.modules else candidates[0]
 
 
@@ -437,6 +469,15 @@ def _refuse_by_runtime(problems_of) -> None:
 def _check_before_import(path: Path) -> None:
     """The runtime rule from the file alone (``runtime_check.check_file``), so a module it refuses is never imported:
     importing runs the module's code (its ``DllMain``, its static initialisers, ``PyInit``) in this process."""
+    if sys.platform == "linux":
+        from rendering.native import linux_runtime
+        try:
+            problems = linux_runtime.check_file(path)
+        except (OSError, ValueError) as exc:
+            problems = [f"file/dependency inspection failed: {exc}"]
+        if problems:
+            raise NativeCoreUnavailable(f"{MODULE_NAME}'s Linux runtime: {problems[0]}")
+        return
     try:
         problems = runtime_check.check_file(path)
     except (OSError, runtime_check.PeFormatError) as exc:   # not a readable image: Windows could not load it either
@@ -446,13 +487,43 @@ def _check_before_import(path: Path) -> None:
     _refuse_by_runtime(lambda: problems)
 
 
+def _loaded_linux_alias(path: Path) -> ModuleType | None:
+    """The package and explicit-directory names must never load different native images in one process."""
+    result = None
+    for name in (MODULE_NAME, PACKAGE_MODULE):
+        loaded = sys.modules.get(name)
+        if loaded is None:
+            continue
+        origin = getattr(loaded, "__file__", None)
+        if not origin or Path(origin).resolve() != path.resolve():
+            raise NativeCoreUnavailable(f"{MODULE_NAME} is already loaded from {origin}; "
+                                        "a process holds one copy of the module")
+        result = loaded
+    return result
+
+
 def _import_module(module_dir: Path | None) -> ModuleType:
     if module_dir is None:
+        if sys.platform == "linux":
+            expected = _module_file(None)
+            if expected is None:
+                origin = getattr(sys.modules[PACKAGE_MODULE], "__file__", None)
+                if not origin:
+                    raise NativeCoreUnavailable(f"{MODULE_NAME} is cached without a file origin")
+                expected = Path(origin)
+            reused = _loaded_linux_alias(expected)
+            if reused is not None:
+                return reused
         return importlib.import_module(PACKAGE_MODULE)
     folder = Path(module_dir)
-    candidates = sorted(folder.glob(f"{MODULE_NAME}*.pyd")) if folder.is_dir() else []
+    candidates = _module_candidates(folder)
     if not candidates:
-        raise NativeCoreUnavailable(f"the native core is not built: no {MODULE_NAME}.pyd in {folder}")
+        suffix = ".pyd" if os.name == "nt" else ".abi3.so"
+        raise NativeCoreUnavailable(f"the native core is not built: no {MODULE_NAME}{suffix} in {folder}")
+    if sys.platform == "linux":
+        reused = _loaded_linux_alias(candidates[0])
+        if reused is not None:
+            return reused
     if MODULE_NAME in sys.modules:
         loaded = sys.modules[MODULE_NAME]
         if Path(getattr(loaded, "__file__", "")).resolve() != candidates[0].resolve():
@@ -499,9 +570,12 @@ def checked(module: ModuleType, running_qt: str, *, hexversion: int | None = Non
 def load(module_dir: Path | None = None) -> NativeCore:
     """Check, import and check again the native core; raises ``NativeCoreUnavailable`` with the one reason it cannot be
     used. The MSVC runtime rule runs on the file before the import (PySide6's Qt, and with it shiboken6's runtime
-    copies, is loaded first, so the copies the module would bind to are the ones checked)."""
+    copies, is loaded first, so the copies the module would bind to are the ones checked). Linux source/venv uses
+    the same Qt/native/CPython gates with ELF/mapped-origin validation instead of the Windows runtime rule."""
     if os.name != "nt":
-        raise NativeCoreUnavailable("the native core is built for Windows only so far")
+        import platform
+        if sys.platform != "linux" or platform.machine().lower() not in ("x86_64", "amd64"):
+            raise NativeCoreUnavailable("the native core supports Windows or best-effort Linux x86_64")
     running_qt = _bind_pyside6_qt()
     path = _module_file(module_dir)
     if path is not None:
@@ -516,4 +590,17 @@ def load(module_dir: Path | None = None) -> NativeCore:
     if path is not None and imported and os.path.normcase(Path(imported).resolve()) != os.path.normcase(path.resolve()):
         raise NativeCoreUnavailable(f"{MODULE_NAME} was imported from {imported}, not from {path}, the file checked "
                                     "before the import")
+    if sys.platform == "linux":
+        from rendering.native import linux_runtime
+        # Reuse the one Qt/native/CPython ABI gate. Linux's ELF and native-origin checks replace MSVC only.
+        core = checked(module, running_qt, runtime_problems=lambda _path, _msc: [])
+        try:
+            if not imported:
+                raise ValueError("the imported module names no own-image file")
+            problems = linux_runtime.module_problems(dict(core.info), Path(imported))
+        except (OSError, ValueError) as exc:
+            problems = [f"native origin inspection failed: {exc}"]
+        if problems:
+            raise NativeCoreUnavailable(f"{MODULE_NAME}'s Linux runtime: {problems[0]}")
+        return core
     return checked(module, running_qt)

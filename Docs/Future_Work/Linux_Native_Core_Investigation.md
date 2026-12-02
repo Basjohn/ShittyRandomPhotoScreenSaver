@@ -284,3 +284,15 @@ failures, unsupported platform, missing inputs and out-of-venv qsb are covered w
 Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_build_entry/tests_r2.log`. The initial
 root staging command contained a mistyped destination and ran no tests; it is retained separately, not counted as
 validation. Workflow, canonical loader, linked artifact and runtime acceptance remain open.
+
+The canonical Linux source/venv loader foundation is accepted after corrected Terra High source review,
+28 focused existing Windows loader/dependency controls and 27 Debian loader controls (nine Windows-only controls
+skip there). It reuses the common exact Qt/native/CPython gate, validates the ELF dependency closure before import
+and checks native origins/compiler metadata afterward. Package and explicit-directory candidates are unique;
+cross-name cached modules cannot load a second image. Own-image admission requires a unique independent map with
+matching extension filename, ELF facts and hash, separate from the Qt providers. The own-image consumer positive
+uses a declared synthetic map because no legitimate Linux module exists yet; actual Qt/runtime mappings are read.
+Initial review caught the package-path ambiguity bypass and missing independent own map; both have negative
+controls. Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_loader/tests_r2.log` and
+`.artifacts/handover/reactivity_audit/LINUX_LOADER_CANDIDATE_REVIEW.md`. Actual built-module import, linked baseline,
+native counters/transport/rendering and frozen layouts remain unaccepted, with no automatic API fallback.

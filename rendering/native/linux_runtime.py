@@ -1,7 +1,7 @@
 """Linux pre-import dependency facts: inspect already mapped files, never load a candidate.
 
-This supports the canonical runtime-check boundary; the Linux module loader is
-still held separately. Current Qt-origin admission covers source/venv packages.
+This supports the canonical runtime-check boundary. Qt-origin admission covers
+source/venv packages; actual built-module and frozen-layout proof remain separate.
 """
 from __future__ import annotations
 
@@ -135,3 +135,80 @@ def bound_pyside_origins() -> dict[str, Path]:
 
     prefix = Path(PySide6.__file__).resolve().parent / 'Qt' / 'lib'
     return {f'libQt6{name}.so.6': prefix / f'libQt6{name}.so.6' for name in ('Core', 'Gui', 'Qml', 'Quick')}
+
+
+def check_file(path: Path) -> list[str]:
+    """Canonical pre-import check for a Linux source/venv candidate, without executing it."""
+    from .elf_check import read_elf
+
+    expected = bound_pyside_origins()
+    return dependency_problems(read_elf(path), mapped_libraries(), expected)
+
+
+def module_problems(info: dict, imported_path: Path) -> list[str]:
+    """Check native-reported identity against independently inspected mapped source/venv images."""
+    problems = []
+    if info.get('platform') != 'linux' or info.get('architecture') != 'x86_64':
+        problems.append('native platform/architecture is not Linux x86_64')
+    compiler = info.get('compiler')
+    if (not isinstance(compiler, dict) or compiler.get('id') not in ('gcc', 'clang')
+            or not isinstance(compiler.get('version'), str) or not compiler['version'].strip()
+            or any(type(compiler.get(key)) is not int or compiler[key] < (1 if key == 'major' else 0)
+                   for key in ('major', 'minor', 'patch'))):
+        problems.append('missing or unsupported native Linux compiler metadata')
+    stdlib = info.get('stdlib_compiled')
+    if (not isinstance(stdlib, dict) or stdlib.get('id') != 'libstdc++'
+            or type(stdlib.get('headers_release')) is not int or stdlib['headers_release'] <= 0
+            or type(stdlib.get('headers_date')) is not int or stdlib['headers_date'] <= 0
+            or type(stdlib.get('cxx11_abi')) is not int or stdlib['cxx11_abi'] not in (0, 1)):
+        problems.append('missing or unsupported native C++ header metadata')
+    own = info.get('module_path')
+    try:
+        if info.get('module_path_error') or not isinstance(own, str) or not Path(own).is_absolute():
+            raise ValueError('native module reports no valid absolute own-image path')
+        if Path(own).resolve(strict=True) != imported_path.resolve(strict=True):
+            raise ValueError('native own-image path differs from the imported module')
+    except (OSError, ValueError) as exc:
+        problems.append(f'own module origin: {exc}')
+
+    expected_qt = bound_pyside_origins()
+    loaded = mapped_libraries()
+    from importlib.machinery import EXTENSION_SUFFIXES
+    from .loader import MODULE_NAME
+    data = imported_path.read_bytes()
+    facts = parse_elf(data)
+    own_images = [image for image in loaded if image.path.resolve() == imported_path.resolve()]
+    if (imported_path.name not in {MODULE_NAME + suffix for suffix in EXTENSION_SUFFIXES}
+            or imported_path.resolve() in {path.resolve() for path in expected_qt.values()}
+            or len(own_images) != 1 or own_images[0].error or own_images[0].facts != facts
+            or own_images[0].sha256 != hashlib.sha256(data).hexdigest()):
+        problems.append('own module must be one independently mapped native extension with matching ELF/hash facts')
+    problems.extend(dependency_problems(facts, loaded, expected_qt))
+    reported = info.get('loaded_modules')
+    statuses = info.get('loaded_module_status')
+    candidates = info.get('loaded_module_candidates')
+    if not all(isinstance(value, dict) for value in (reported, statuses, candidates)):
+        return [*problems, 'native loaded-image origins/status/candidates are missing']
+    required = (*expected_qt, 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6')
+    for name in (*required, 'libvulkan.so.1'):
+        state = statuses.get(name)
+        entries = candidates.get(name)
+        matches = [image for image in loaded if image.facts is not None and image.facts.soname == name]
+        if (name == 'libvulkan.so.1' and not matches and isinstance(state, dict)
+                and state.get('state') == 'not_loaded' and entries == [] and reported.get(name) is None):
+            continue  # The Vulkan loader is opened only when the Vulkan backend creates its instance.
+        if (not isinstance(state, dict) or state.get('state') != 'available'
+                or not isinstance(entries, list) or len(entries) != 1 or len(matches) != 1):
+            problems.append(f'{name}: native and independent origins must both be unique and available')
+            continue
+        entry = entries[0]
+        try:
+            if not isinstance(entry, dict) or entry.get('error') or not isinstance(reported.get(name), str):
+                raise ValueError('native origin is invalid')
+            paths = (reported[name], entry.get('path'))
+            if any(not isinstance(path, str) or not Path(path).is_absolute()
+                   or Path(path).resolve(strict=True) != matches[0].path.resolve(strict=True) for path in paths):
+                raise ValueError('native origin differs from independently mapped image')
+        except (OSError, ValueError) as exc:
+            problems.append(f'{name}: {exc}')
+    return list(dict.fromkeys(problems))
