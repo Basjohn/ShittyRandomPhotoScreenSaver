@@ -311,3 +311,56 @@ bytes/resources, require exact hashes and clean teardown. Floor receiver fog-off
 it is not a whole-scene fog-off test. Then root reviews the controls and applies only the already-measured statement
 moves to the canonical text, regenerates/bakes the two affected packs and checks their scratch candidate hashes.
 Run focused shader-generation controls and the affected durable P cases, retaining original readings unchanged.
+
+### G01 production candidate and pixel controls
+
+Root reviewed the scratch byte-offset controls. All eight prepass/inline × yielding/rigid × lit/unlit floor-receiver
+pairs pass 12/12 exact readbacks (96 per pack version), 16 serialized children in 41.36 s, 129 actual draws each,
+clean teardown, zero errors. The shared production fields are `floor_u_floor_give`, `floor_u_fog_lit` and
+`floor_u_fog_range`; only their named scalar components are altered. Input 180 originally has give Y > 0, fog-lit 1,
+fog-range W > 0.5, specular mode 2 and prepass draws 1. All other record bytes/resources remain unchanged. Receipts
+retain original and reconstructed post-control values. These diagnostic pairs match module/runtime metadata but
+do not separately probe physical GPU identity; the durable comparisons retain their normal strict selected-device
+checks. Evidence: `20261202_g01_branch_controls/summary.json` and the two retained scratch scripts.
+
+The canonical source now contains only the measured statement moves. Regenerated floor body and both affected
+packs match the scratch candidate byte-for-byte (floor SHA `9ee0d18f730e6c8eb4d34e59dd5051ab2aebf0d5e9be7339aa894965385ca1a9`,
+prepass SHA `4d951a6c149c640b46be50aec7453cb8bc4fd3c2a3ede4ad569b4badc92f3199`). Two focused shader-generation tests pass;
+one Qt compilation test is excluded because the actual all-backend QSB bake and native Vulkan pixels cover this
+change. No simulation, settings, record, ABI, scheduling, resource or target change occurs. The durable Waveform stage
+P comparison passes 12/12 in 9.0 s (`20261202_g01_compare/stages`). The canonical P comparison passes all 5,455
+input entries in 371.1 s: 5,392 actual draws and 63 legitimate priming inputs, zero differences, no route/resource
+failures and clean native teardown. The stage child draws 309 inputs including pre-roll. All 16 held reference files
+remain byte-identical; no reading is updated for this exact optimisation. `20261202_g01_compare/slice_receipt.json`
+binds both comparisons, unchanged reference hashes and the controls/cost evidence. Root source review found no new
+state, cache, per-frame allocation owner, timer, upload, approximation or arithmetic reassociation. G01 is accepted
+as this narrow shader slice; the deeper investigation below remains the first priority.
+
+## D01: deeper CPU and Vulkan investigation remains first (operator, 2 Dec)
+
+G01 is one exact work-removal slice, not completion of Waveform optimisation. The operator requests deeper work
+in Waveform and/or its Vulkan interactions before Linux. Preserve the same fidelity and cadence contracts.
+
+Current leads, before another experiment or implementation:
+
+- C05 still leaves roughly 0.84 ms between projection and pass-value construction. This includes field mapping,
+  recursive numeric flattening/finite validation and stream preparation; it is not yet attributed to one owner.
+  The older C02 profile has 815,102 `flat_numbers` calls for 597 records (about 1,365 calls/record), 0.841 s cumulative
+  under cProfile. Those are pre-B01, instrumented figures: useful call-count evidence, not current unprofiled cost.
+  Do not weaken finite/range/schema checks or rewrite transport based on that profile.
+- Remaining pass construction still contains conservative continuation bounds, ribbon/stray draw ranges and camera/
+  floor values. `_spline_jet` performs five inversion steps; reducing them would change arithmetic and is not an
+  exact optimisation. Reusing duplicate arithmetic with identical operand order is a hypothesis to test separately.
+- Native CPU record preparation, stream writes and Vulkan submission/synchronisation are distinct from the hidden
+  GPU units. Inspect existing `composite_live`/mode-source counters and their inclusion boundaries before adding
+  diagnostics. A hidden cost number does not measure the historical production swap gap.
+- Source already guards unchanged presentation settings, target sizes, material resources and several native build/
+  rebind edges. Repeated allocation/upload is therefore unproven; measure those edges before proposing a cache.
+  Waveform uses record streams rather than Extruded Bubble's geometry arena, so arena transport is not the first lead.
+
+Next CPU measurement, after the current canonical P child releases the machine: repeat the maintained C02
+660-input delivery profile once on the current source/Qt, to `20261202_c06/cpu.pstats` and isolated deliveries
+`waveform_c06`. Retain 660 inputs / 597 drawn / 63 priming, zero route/resource failures and the accepted LF fixture.
+Read function counts and nested attribution separately from import, recorder I/O and worker shutdown; never sum
+nested times or claim live performance from cProfile. Follow a significant lead with a bounded unprofiled,
+same-input equivalence/timing experiment before editing its owner. The parallel source audit owns no code changes.

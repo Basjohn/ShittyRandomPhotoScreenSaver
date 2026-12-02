@@ -1,7 +1,7 @@
 # SRPSS | Linux Plan
 
 Live, ordered Linux work. [`Current_Plan.md` §1 / 8.20](Current_Plan.md#1-order-of-work-strict) is the sole global
-sequence: trapped cursor / Visualizer drag, Bubble fullscreen borders, Waveform fixes/optimisation, **8.20 Linux**,
+sequence: Waveform fixes/optimisation, **8.20 Linux**,
 then Settings persistence (retaining its Studio prerequisite and L0-L7 contract). Spectrum and the admitted
 reactivity reference sets are accepted; do not reopen them. No other Linux backlog displaces that sequence.
 `[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated). Not a changelog.

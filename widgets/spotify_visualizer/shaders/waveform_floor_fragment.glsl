@@ -655,15 +655,6 @@ void main() {
     mat2 dMaterialXz=mat2(dWorldXz[0]*materialScale,dWorldXz[1]*materialScale);
     vec2 uv=materialXz/uFloor.x;
     vec2 dUvdx=dMaterialXz[0]/uFloor.x, dUvdy=dMaterialXz[1]/uFloor.x;
-    // Mip-biased: at this grazing angle the colour scan aliases into horizontal bands once lit. The concrete's own
-    // variation is restored around its exact mean (the 1x1 level), so legibility never changes the floor's level.
-    // The albedo is stored sRGB-encoded in plain RGBA8 and decoded here (N0.3 decision F4).
-    vec3 grain=mix(srgbToLinear(mapRead(uAlbedo,uv,dUvdx,dUvdy,uHot.w).rgb),
-                   srgbToLinear(mapRead(uAlbedo,turn*uv*1.37+vec2(.31,.47),turn*dUvdx*1.37,turn*dUvdy*1.37,
-                                        uHot.w).rgb),.4);
-    vec3 mean=srgbToLinear(textureLod(uAlbedo,vec2(0.5),20.0).rgb);
-    vec3 albedo=max(mean+(grain-mean)*uMaterial.x,vec3(0.0))*uFloorTone.x;
-    float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
     // Offsets and relief follow the viewed ground axes, so a turned camera streaks along its own view.
     vec3 groundForward=normalize(vec3(uForward.x,0.0,uForward.z));
     vec3 groundRight=cross(groundForward,vec3(0,1,0));
@@ -675,6 +666,7 @@ void main() {
     if(uSpecMode==2) {
         specular=textureLod(uSpecular,screenUv,0.0).rgb;   // one level: no derivative
     } else {
+    float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
     vec2 broad=broadSlope*uFloorTone.y;
     vec2 micro=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
     vec2 axes=vec2(dot(vec3(broad.x,0,broad.y),groundRight),dot(vec3(broad.x,0,broad.y),groundForward));
@@ -730,6 +722,14 @@ void main() {
     if(level>1e-6) specular*=ceiling*(1.0-exp(-level/ceiling))/level;
     }
     if(uSpecMode==1) { FragColor=vec4(specular,1.0); Emission=vec4(0.0); return; }
+    // Mip-biased: at this grazing angle the colour scan aliases into horizontal bands once lit. The concrete's own
+    // variation is restored around its exact mean (the 1x1 level), so legibility never changes the floor's level.
+    // The albedo is stored sRGB-encoded in plain RGBA8 and decoded here (N0.3 decision F4).
+    vec3 grain=mix(srgbToLinear(mapRead(uAlbedo,uv,dUvdx,dUvdy,uHot.w).rgb),
+                   srgbToLinear(mapRead(uAlbedo,turn*uv*1.37+vec2(.31,.47),turn*dUvdx*1.37,turn*dUvdy*1.37,
+                                        uHot.w).rgb),.4);
+    vec3 mean=srgbToLinear(textureLod(uAlbedo,vec2(0.5),20.0).rgb);
+    vec3 albedo=max(mean+(grain-mean)*uMaterial.x,vec3(0.0))*uFloorTone.x;
     // Local source light uses the same physical cloth field as the atmosphere, never a projected envelope. A grazing
     // view compresses its depth falloff into one bright line across the image, so the receiver reads it with depth
     // spread out from the sheets' plane and its peak lowered by the square root of that spread (a soft pool, not a

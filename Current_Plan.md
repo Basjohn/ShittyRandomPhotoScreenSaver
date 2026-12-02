@@ -212,12 +212,15 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 - [ ] **8.5 Waveform — FIRST OPTIMISATION PRIORITY** (operator, 30 Nov: currently the slowest mode).
   Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
   Findings, hypotheses and resumable commands: `Docs/Future_Work/Waveform_Performance_Investigation.md`.
-  The first exact CPU bounds slice passes focused controls, audit, C measurements and the complete affected-mode
-  L/P comparison without replacing reference bytes. The investigation document owns findings and receipts.
-  - [ ] Investigate GPU floor/pre-pass work from C01 and remaining CPU projection cost from C03–C05. Document
-    measured findings, rejected theories and the next bounded experiment before each implementation. Preserve
-    authored 90 Hz cadence, swap/vsync/pacer, appearance/reactivity and lifecycle/resource contracts.
-    Use only affected L/P cases, T where necessary and before/after C evidence. Existing live/load holds remain.
+  The exact CPU bounds slice and G01 floor shader slice pass their affected proof gates without replacing
+  reference bytes. The investigation document owns findings, measurements and receipts.
+  - [ ] **Deeper Waveform investigation remains first** (operator, 2 Dec): G01's exact floor shader saving is a
+    slice, not the end of optimisation. Follow investigation D01: current bounded CPU profile of projection/field
+    flattening and remaining geometry; inspect existing native CPU record/stream-write and Vulkan resource,
+    pipeline, target and synchronisation counters before a new cache or transport change. Keep source findings,
+    hidden costs and the historical production draw gap distinct. C06's current 660-input CPU profile is the next
+    bounded measurement. Record the next falsifiable experiment before
+    implementation; no fidelity/resolution/cadence concession. Linux does not displace this investigation.
   - [ ] At the end of any further Waveform optimisation pass, run its complete admitted reactivity comparison once.
     Exact changes retain identity; intentional response/lossy visual changes follow Fast guide 11.1.
     Do not replay unrelated modes or build a separate proof workflow.
