@@ -215,12 +215,12 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   The exact CPU bounds slice and G01 floor shader slice pass their affected proof gates without replacing
   reference bytes. The investigation document owns findings, measurements and receipts.
   - [ ] **Deeper Waveform investigation remains first** (operator, 2 Dec): G01's exact floor shader saving is a
-    slice, not the end of optimisation. Follow investigation D01: current bounded CPU profile of projection/field
-    flattening and remaining geometry; inspect existing native CPU record/stream-write and Vulkan resource,
-    pipeline, target and synchronisation counters before a new cache or transport change. Keep source findings,
-    hidden costs and the historical production draw gap distinct. C06's current 660-input CPU profile is the next
-    bounded measurement. Record the next falsifiable experiment before
-    implementation; no fidelity/resolution/cadence concession. Linux does not displace this investigation.
+    slice, not the end of optimisation. B02's field flattening and D01's stable warmed native CPU/churn
+    investigation are complete; detailed receipts live in the investigation document. Next analyse the preserved
+    2 Dec production trace and run D02's controlled floor-path attribution before another shader candidate.
+    Keep production delivery gaps, hidden GPU costs and CPU recording costs distinct; no cache/transport rewrite
+    without measured cause. Record each falsifiable experiment before implementation; no fidelity/resolution/
+    cadence concession. Linux does not displace this investigation.
     Tell the operator explicitly before moving to Linux or Settings. The eventual Waveform report must distinguish
     mode-specific savings from any proved shared Vulkan/Core/Pipeline gains; do not count diagnostics as runtime gains.
   - [ ] At the end of any further Waveform optimisation pass, run its complete admitted reactivity comparison once.

@@ -454,3 +454,86 @@ No shared Vulkan/Core/Pipeline runtime improvement has been made by G01, B02 or 
 gains remain Waveform-specific. Next investigate remaining active floor paths and production delivery boundaries,
 with an explicitly scoped attribution experiment before another candidate; do not turn a path-ablation control
 into a production fidelity change.
+
+### D02: remaining floor-path cost attribution (completed, no product change)
+
+The stable warmed native record cost and zero churn redirect the next hidden GPU experiment to the remaining
+active floor paths. Reuse the already-proved scratch record/settings controls and maintained `native_stream_cost`
+loop: delivered, rigid floor, unlit floor receiver, both, then reverse the order. Use current G01 packs, the same
+retained expanded delivery and C01's 60-warm/240-unit/240-whole sample shape. Keep exact injection identity, complete
+native checks, GPU state and teardown. No concurrent agent timing/load; do not redraw references or other modes.
+
+These are intentionally appearance-changing diagnostic ablations, not proposed product settings or acceptable
+fidelity changes. Rigid disables yielding ray-hit/normal work; receiver-unlit also switches its fog receiver to
+analytic mist while other scene fog remains. Differences rank active paths with these confounds; they do not
+isolate one instruction or establish that a visual feature may be removed. Reject any production shortcut that
+changes the floor shape, reflections, sample counts, target resolution, cadence or held reference pixels.
+
+Source follow-up if yielding work is material: `FLOOR_GIVE_GLSL` samples depth, centre and inverse at the same x
+coordinate for each floor depth query. The two z-offset queries in `floorGiveGradient` use that same x coordinate;
+reusing their identical three samples might remove work without changing equations or arithmetic order. The driver
+may already eliminate those reads. This is a hypothesis only, requiring scratch exact-pixel/cost evidence and all
+shared shader callers before editing; do not approximate the ray march or replace finite differences analytically.
+
+D02 passes all eight symmetric-order runs (`20261202_d02_floor_ablation/summary.json`), with 60 actual warm draws,
+240 unit and 240 whole-record samples each, all six checks and clean teardown. Per-run median ranges (ms):
+
+| Control | Floor | Prepass | Whole record |
+| --- | --- | --- | --- |
+| Delivered | 1.6292–1.6394 | 0.5806 | 3.5608–3.5687 |
+| Rigid | 1.0332–1.0383 | 0.4270 | 2.7884–2.7909 |
+| Receiver unlit | 1.4961–1.4981 | 0.5806 | 3.4234–3.4304 |
+| Both | 0.9037–0.9062 | 0.4270–0.4280 | 2.6701–2.6741 |
+
+Yielding work is material: the rigid control removes about 0.75 ms from floor plus prepass and about 0.78 ms
+from the whole record. Lighting's receiver control removes about 0.13–0.14 ms. These are path-ablation costs,
+not candidate savings or a licence to remove either feature. The repeated ends are consistent; GPU state is
+retained per run, without pinned clocks or claims about physical presentation.
+
+### G02: reuse equal field samples in floor gradient (scratch hypothesis)
+
+Start with the floor fragment only (two packs), retaining ribbon callers unchanged to bound the experiment.
+The two z-offset central-difference evaluations have the same x coordinate and hence identical three field reads.
+Fetch that column once and evaluate the original depth equation separately at the two original z coordinates;
+retain the original x-offset evaluations, boundary guard, arithmetic order, finite differences and ray march.
+Generate and bake isolated scratch packs, compare a short active-yielding pixel span first, then use ABBA cost.
+Only a useful measured saving with exact pixels admits a production edit and the affected durable P checks.
+If the compiler already removes these reads, reject the candidate without changing product code.
+
+G02 floor-only first experiment: `20261202_g02_pixels/receipt.json` compares 12 active-yielding inputs exactly,
+129 actual draws per version and clean teardown. ABBA `20261202_g02_cost/summary.json` has floor/prepass median
+1.6389/0.5796, 1.5954/0.5683, 1.5933/0.5683, 1.6399/0.5796 ms; whole-record medians
+3.5719, 3.5409, 3.5260, 3.5805 ms. This is about 0.055 ms less floor/prepass work and 0.043 ms whole-record,
+not production FPS. These short pixels and costs admit further proof only.
+
+Terra High source audit found the positive inside-domain test changes NaN behavior versus the old rejection test.
+G02b restores the exact original `!(u<=0.0 || u>=1.0)` gate. Its packs are separately retained; do not transfer the
+first candidate's acceptance or exact cost to this revision. The shared shader owner also serves ribbon normal/
+contact calculations. Next prepare G02c with the same corrected change in the shared source and all generated
+callers, so there is one gradient equation owner. Recheck active pixels and cost, then branch controls and durable
+P for this broader shared-caller scope before any production checkpoint. No sampling, shape or finite-difference
+approximation is admitted. Reject if broader pixels differ or the cost benefit disappears.
+
+### D03: passive 2 Dec production session (diagnostic, no agent launch)
+
+The cleanly closed operator session 10:04:41–10:07:33 +02 is preserved in `20261202_operator_session/`, including
+all logs, trace and hash-bound `preservation.json`. Trace SHA-256
+`25ff4577421c4a730c7159dbcfe2e7c1ff5e1a0ea26e06f78ed95e2564600106` contains 206,715 records with clean drain,
+zero dropped/pending/write-error records and no rotations. Native-fault log contains enable/close only. This is
+existing production evidence, not an agent live run or a paired optimisation take.
+
+The reproducible `waveform_intervals.py` uses maintained trace readers/cadence reports. Presumed stable interiors
+of activation 1 and 5 (original trace seconds [25,60) and [90,122)) show 70.3 and 67.1 observed native draws/s,
+publication gap median 11.08 ms in both, native Qt swap gap median 13.79/14.51 ms. Observed matched publication
+to Qt swap median/p95 is 13.49/17.97 and 13.01/18.35 ms. Matched Qt sync median/p95 is 0.170/0.351 and
+0.169/0.369 ms; rendering 0.617/3.687 and 0.615/3.994 ms. These phase intervals exclude later GPU completion/
+physical display and do not explain the full frame-cycle gap on their own. Short large-gap classifications are
+leads, not root-cause attribution.
+
+Clock mapping uses an authored playback-edge perf_counter anchor recorded at wall second 10:04:48; source permits
+an earlier observed timestamp, so exact activation boundaries cannot be proved from that anchor. Selected spans
+leave several seconds of margin. Capture health proves retained sink integrity, not source-emission coverage;
+native freshness acceptance remains unavailable. These are different presets, with no exact source/pack identity
+bound at session startup, and must not be reported as a G01/B02 gain or compared as paired variants. Scene/swap
+counters may exceed the display's 60 Hz and are not physical refresh counts. The passive evidence confirms a
+remaining mode-specific delivery lead; it does not authorise changing scheduling, Qt synchronization or cadence.
