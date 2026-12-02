@@ -312,3 +312,20 @@ canonical importer, retaining full native runtime/compiler/ABI metadata and chec
 origins. Eight synthetic report/refusal controls pass in Debian (0.21 s), and two existing Windows import-report
 controls pass unchanged. This validates the report consumer, not a compiled Linux module. Receipt:
 `20261202_loader/import_report_tests.log` under the Linux compatibility evidence directory.
+
+Windows Vulkan checkpoint build 46861552437 succeeded for source `124167220`; Build Runner validated/published 48
+files against Qt/PySide 6.12.1 and MSVC 19.44.35230. Three actual import/ABI/runtime controls pass. The focused native
+loss run reports failure: hidden `lost` and `retry` Crossfade fixtures are black before loss, despite their loss,
+replacement, cleanup and before/after equality checks passing. Both actual window loss/retry rounds pass, including
+their nonblack probe and exact pixels. This is not a full continuity pass. Retain the failure at
+`.artifacts/evidence/native_core/n3_6/20261202_20261202_linux_port_windows_continuity/summary.json`; next compare the
+same hidden fixture with the prior accepted services module before attributing the cause or changing an oracle.
+
+The Linux GitHub build integration design is admitted at
+`.artifacts/handover/waveform_batch/LINUX_NATIVE_GITHUB_BUILD_DESIGN.md`: first extend existing target/manifest/ELF
+validation and nested publication with focused artifact controls, then the workflow/optional Build Runner row and
+exact discovery/recovery. Keep Windows target defaults/manifest shape/cache/artifact intact. Use the existing ELF
+and dependency owners for the resolved provider closure rather than another resolver or parser. A first-run
+prerequisite gate records actual runner tools/dependencies and concrete configure/import errors; add only packages
+shown needed on GitHub, without a speculative Qt-source-build dependency list. Product packaging and general
+Build Runner UX/batch repair stay separate admitted tasks, not claims made by this module-target slice.
