@@ -87,6 +87,9 @@ put off because other load is running: a take under load is the real-life case, 
 - [ ] **Trapped cursor and Visualizer during Custom Layout drag — URGENT** (operator, 1 Dec): while moving the
   Visualizer (Extruded Spectrum in the recorded session), both the cursor and the Visualizer became trapped; the
   operator could escape only by Alt-Tabbing. Evidence: `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\evidence_chest\logsb218595b28.zip`.
+  Operator clarification (2 Dec): the trap occurred after/while adjusting or orbiting a freeform mode such as
+  Extruded Spectrum or Sphere. Reproduce both actual freeform mode routes, including an adjustment/orbit still held
+  during handover; do not restrict attribution to generic 3D or to the later overlay-close suppression.
   Inspect the end of the session (14:21:50–14:23:00, 1 Dec): `screensaver.log` records Extruded Spectrum orbit saves
   at 14:21:50 and 14:21:55; `screensaver_verbose.log` records an `[ORBIT_CAPTURE] Cancel` at 14:21:50, but no
   corresponding cancel is logged after the 14:21:55 save before Custom Layout starts at 14:21:56.
@@ -99,6 +102,10 @@ put off because other load is running: a take under load is the real-life case, 
     release events during overlay close may strand the drag/grab state. The logs do not establish the actual
     confinement rectangle or mouse-grab owner at the trapping edge. Attribute the two mechanisms separately
     before changing anything; do not assume the later suppression initiated the earlier trap.
+    Source audit: Custom admission already calls orbit cancellation, and active Edit forwards release before the
+    recreation guard. A failed native release can nevertheless leave cleanup pending while Edit admission proceeds;
+    the archive contains no such failure. Test that conditional handover separately from the incident reproduction.
+    Next bounded gate: hidden ES/Sphere gesture/handover/deactivation checks, no live window or GPU sweep, under 3 min.
   - [ ] Fix at the existing input/capture/geometry owners: ownership handover and retirement must release the
     appropriate grab/confinement and end the drag on ordinary release, cancel, focus loss and overlay/window
     retirement, including a release suppressed for ordinary input routing. Preserve intentional orbit confinement,
