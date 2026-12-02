@@ -272,3 +272,42 @@ Proposed bounded experiment, before a product edit:
 
 No shader change or new GPU experiment is admitted as a result merely of this investigation. The root reviews the
 scratch evidence before a narrow production edit; the existing Waveform proof workflow remains the acceptance gate.
+
+Scratch preparation is complete under `20261202_g01_prep`: the maintained 6.12.1 baker reproduces both current
+committed packs exactly. `prepare.py`, `floor.diff`, `receipt.json` and `run_with_packs.py` retain the candidate,
+pack hashes and same-process injection into the existing player/cost tools, with no product mutation or native build.
+Root reviewed the exact statement moves. A first cheap eligibility check (`20261202_g01_pixels`) draws the retained
+stream through input 191 and hashes inputs [180,192): all 12 expanded 3798×2118 images match exactly, both children
+draw 129 inputs and tear down cleanly. This is not complete branch or durable-reference acceptance.
+
+Next, use C01's existing cost CLI through the scratch wrapper on the same retained delivery, `--api vulkan --scale
+card --start 180 --warm 60`, in current/candidate/candidate/current order, retaining each injection and cost report
+under `20261202_g01_cost`. This inexpensive scratch eligibility measurement precedes the broader branch controls:
+reject on no reliable saving; only a worthwhile candidate proceeds to those controls and the production edit gate.
+
+### G01 scratch cost result and next gate
+
+All four current/candidate/candidate/current runs pass the six maintained checks: 60 actual warm draws, 240 unit
+and 240 whole-record samples, no timer overflow/error/refusal and clean teardown. The same delivery, geometry,
+module and Qt 6.12.1 are used; injection receipts bind the exact two packs in each run.
+
+| Run | Floor median ms | Prepass median ms | Whole-record median ms |
+| --- | ---: | ---: | ---: |
+| Current 1 | 1.9804 | 0.6738 | 4.1550 |
+| Candidate 1 | 1.6620 | 0.5806 | 3.8203 |
+| Candidate 2 | 1.6456 | 0.5796 | 3.5782 |
+| Current 2 | 2.0065 | 0.6748 | 4.1507 |
+
+The average of the two per-run medians falls by 0.434 ms for floor+prepass (about 16%) and 0.454 ms for the whole
+record (about 11%). The initial baseline enters at P8; all remaining before/after GPU snapshots show P0 at
+2775/10501 MHz. Clocks are not pinned or sampled per frame and other desktop processes remain present. Bracketing
+baseline medians agree closely and both candidates improve, supporting this narrow work-removal candidate; this
+does not establish live FPS, Qt delivery latency or power savings. Do not compare this result with C01's older Qt.
+
+Before production: use the same retained 12 readbacks to cross prepass/inline, original/rigid floor and original/
+unlit floor receiver, both pack versions, serially. Original and altered field values must demonstrate exercised
+branches; mutate only the named scratch settings/record fields through the production schema, preserve all other
+bytes/resources, require exact hashes and clean teardown. Floor receiver fog-off retains the analytic mist path;
+it is not a whole-scene fog-off test. Then root reviews the controls and applies only the already-measured statement
+moves to the canonical text, regenerates/bakes the two affected packs and checks their scratch candidate hashes.
+Run focused shader-generation controls and the affected durable P cases, retaining original readings unchanged.
