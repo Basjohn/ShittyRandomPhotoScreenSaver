@@ -46,6 +46,7 @@ def test_configure_then_build_preserves_space_paths_and_explicit_sdk(inputs, mon
     assert f'-DCORE_QSB={venv / "lib/site-packages/PySide6/qsb"}' in configure
     assert f'-DCORE_VULKAN_INCLUDE={sdk / "vulkan_headers/include"}' in configure
     assert '-DCMAKE_BUILD_TYPE=Release' in configure and '-DCMAKE_SKIP_BUILD_RPATH=ON' in configure
+    assert '-DOpenGL_GL_PREFERENCE=LEGACY' in configure
     assert calls[2][0] == ['cmake', '--build', str(build)]
 
 

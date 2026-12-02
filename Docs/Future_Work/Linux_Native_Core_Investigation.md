@@ -461,5 +461,16 @@ entered shader generation. PySide's qsb could not start because `libEGL.so.1` wa
 Add the measured runtime package `libegl1` to the disposable runner and a GPU-free Qt import/qsb-version preflight
 before compilation. This makes repeat runs expose missing tool/runtime dependencies directly instead of reporting
 the same loader error once per shader. Keep actual compile/import/dependency acceptance unchanged.
+
+The fourth run [46869529652](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46869529652),
+source `217ffc5184a46765bd933332d3f17c1043c42e22`, token `20261202_131612_880120`, compiled all native sources and
+shaders successfully. Canonical pre-import refused the resulting module because its NEEDED `libOpenGL.so.0` was
+not already mapped by PySide. Failure files are retained at `20261202_github_fourth/`. Actual pinned PySide QtGui
+NEEDED facts and mapped images show `libGL.so.1` plus GLX; the SDK's Qt6Gui interface uses WrapOpenGL -> OpenGL::GL,
+whose CMake default selects the separate GLVND libOpenGL/GLX pair. The bounded correction is the Linux build entry's
+explicit `-DOpenGL_GL_PREFERENCE=LEGACY`, selecting the existing libGL ABI provider used by PySide. This is CMake's
+[documented provider preference](https://cmake.org/cmake/help/latest/module/FindOpenGL.html#hints), not a renderer/API
+fallback or an OpenGL floor change. Terra High source review finds no blocker; actual linked import, no-RPATH,
+dependency/version and GLIBC gates remain required. No loader bypass, guessed preload or Windows build change.
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.
