@@ -258,6 +258,36 @@ def judge_retry(loss: dict, state: dict, refused: list, remaining: int) -> dict:
     }
 
 
+def complete_fixture_warming(scene, image):
+    """Finish only explicitly reported pipeline warming before judging this fixture's draw.
+
+    No new input is published and a black non-warming result is returned unchanged for the caller's failure gate.
+    The native build-unit count bounds advancement; a broken warm-up cannot turn this into an unbounded wait.
+    """
+    observations = []
+
+    def observe():
+        state = scene.mode.state()
+        warm = dict(state.get("warm") or {})
+        observations.append({"max_rgb": int(image[..., :3].max()), "draws": state.get("draws"),
+                             "reason": state.get("last_reason"), "warm": warm})
+        return state, warm
+
+    state, warm = observe()
+    if not str(state.get("last_reason") or "").startswith("warming:"):
+        return image, observations
+    units = warm.get("build_units")
+    if type(units) is not int or not 0 < units <= 32:
+        raise RuntimeError(f"loss fixture has invalid/unbounded warm-up units: {units!r}")
+    for _ in range(units + 1):
+        scene.mode.update()
+        image = scene.read()
+        state, _warm = observe()
+        if not str(state.get("last_reason") or "").startswith("warming:"):
+            return image, observations
+    raise RuntimeError("loss fixture did not complete its reported pipeline warm-up")
+
+
 def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap: bool, tiles: list,
                  mode: str = "forced") -> dict:
     fsc = _fsc()
@@ -275,7 +305,7 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
         # no program", which would then stand for every later reading of the driver's error.
         scene.program("crossfade", fsc.transition_pass("crossfade", folder / "loss"), settings)
         scene.pictures(images)
-        before = scene.show(record)
+        before, facts["before_draw"] = complete_fixture_warming(scene, scene.show(record))
         checks["drawn_before_the_loss"] = float(before[..., :3].max()) > 0.0
         checks["no_driver_error_before_the_loss"] = not (host.state().get("driver") or {}).get("error")
         calls: list[list[str]] = []
@@ -300,7 +330,7 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
             scene.settle()                          # the images sent again, handed to their jobs and waited for
             app.processEvents()                     # the jobs' frame requests (queued to the item on the GUI thread)
             scene.mode.update()
-            after = scene.read()                    # the commit's frame
+            after, draw_observations = complete_fixture_warming(scene, scene.read())
             state = host.state()
             losses = state.get("device_losses") or []
             loss = losses[-1] if losses else {}
@@ -320,6 +350,7 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
                     checks[prefix + key] = ok
             checks[prefix + "lost_frame_draws_nothing_stale"] = float(lost_frame[..., :3].max()) == 0.0
             checks[prefix + "owner_called_once"] = len(calls) == index + 1 and calls[-1] == ["new", "old"]
+            checks[prefix + "drawn_after_the_loss"] = float(after[..., :3].max()) > 0.0
             comparison = fsc.compare(after, before)
             checks[prefix + "frame_equals_the_one_before"] = comparison["equal"]
             driver = state.get("driver") or {}
@@ -332,7 +363,8 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
                 checks[prefix + "one_job_service"] = core.job_counts().get("job_services") == 1
                 checks[prefix + "resent_through_the_devices_jobs"] = resent_through_jobs(
                     services, loss.get("qrhi_device"), len(images))
-            facts["losses"].append({"loss": loss, "comparison": comparison, "texture_jobs": jobs_after, "met": met,
+            facts["losses"].append({"loss": loss, "comparison": comparison, "draw": draw_observations,
+                                    "texture_jobs": jobs_after, "met": met,
                                     "injection": core.device_create_failures() if vulkan else None,
                                     "driver": {k: driver.get(k) for k in ("released", "error", "edges",
                                                                           "frames_recorded", "detach_requested")},

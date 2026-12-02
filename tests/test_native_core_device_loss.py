@@ -24,6 +24,53 @@ import device_loss_check as dlc  # noqa: E402
 OLD, NEW = "1111", "2222"
 
 
+def _warm_scene(states):
+    import numpy as np
+    pending = iter(states)
+    current = [next(pending)]
+    calls = []
+
+    def read():
+        calls.append("read")
+        current[0] = next(pending)
+        return np.full((2, 2, 4), current[0][1], dtype=np.uint8)
+
+    scene = SimpleNamespace(mode=SimpleNamespace(state=lambda: current[0][0],
+                                                update=lambda: calls.append("update")), read=read)
+    return scene, np.full((2, 2, 4), current[0][1], dtype=np.uint8), calls
+
+
+def test_loss_fixture_advances_explicit_warming_without_publishing():
+    scene, image, calls = _warm_scene([
+        ({"last_reason": "warming: pipeline", "draws": 0, "warm": {"build_units": 1}}, 0),
+        ({"last_reason": "", "draws": 1, "warm": {"build_units": 1}}, 123),
+    ])
+    drawn, observations = dlc.complete_fixture_warming(scene, image)
+    assert calls == ["update", "read"] and drawn[..., :3].max() == 123
+    assert [item["draws"] for item in observations] == [0, 1]
+
+
+def test_loss_fixture_keeps_black_nonwarming_output_as_a_failed_draw():
+    scene, image, calls = _warm_scene([({"last_reason": "waiting for missing textures", "draws": 0}, 0)])
+    drawn, _observations = dlc.complete_fixture_warming(scene, image)
+    assert not calls and drawn is image and drawn[..., :3].max() == 0
+
+
+def test_loss_fixture_never_waits_forever_for_pipeline_warming():
+    state = ({"last_reason": "warming: stuck", "draws": 0, "warm": {"build_units": 1}}, 0)
+    scene, image, _calls = _warm_scene([state] * 4)
+    with pytest.raises(RuntimeError, match="did not complete"):
+        dlc.complete_fixture_warming(scene, image)
+
+
+def test_loss_fixture_refuses_unbounded_reported_warmup():
+    scene, image, calls = _warm_scene([
+        ({"last_reason": "warming: corrupt", "warm": {"build_units": 10**9}}, 0)])
+    with pytest.raises(RuntimeError, match="invalid/unbounded"):
+        dlc.complete_fixture_warming(scene, image)
+    assert not calls
+
+
 def _stop(told: bool, save: str = "nothing to save: the job QRhi built no pipeline") -> str:
     return "job service stopped: " + json.dumps({"thread_started": True, "told_device_lost": told, "device_lost": told,
                                                  "pipeline_cache_save": {"save": save}})

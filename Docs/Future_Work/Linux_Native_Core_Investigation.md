@@ -343,3 +343,11 @@ pipeline warming, bounded by its reported build-unit count, recording each obser
 non-warming output as failure; require a nonblack draw after loss as well as before and retain exact image equality.
 No new input publication, sleep, product warm-up/pacer change or reference replacement. Prove on current and prior
 artifacts, with focused synthetic helper controls, before closing the continuity gate.
+
+The repaired fixture passed bounded Terra High source review and 64 focused GPU-free controls. The actual
+current Windows module passes all four selected validated Vulkan `lost`, `retry`, `window_lost`, `window_retry`
+rounds; the separately validated prior services module passes both hidden rounds with the same repair. Exact
+before/after pixels, nonblack draws, owner delivery, replacement/retry and teardown checks all remain required.
+Accepted R2 receipts are `n3_6/20261202_20261202_linux_port_windows_continuity_r2/summary.json` and
+`n3_6/20261202_20261202_linux_port_prior_services_control_r2/summary.json`. Initial failed receipts are retained.
+This closes Windows continuity for the Vulkan source checkpoint; Linux native compilation and runtime remain open.

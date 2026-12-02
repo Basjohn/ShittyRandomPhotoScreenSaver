@@ -895,6 +895,9 @@ python native/core/python/job_service_check.py --module-dir release/native_modul
 # Vulkan validated. Tests: tests/test_native_core_device_loss.py, tests/test_native_core_release_timing.py (no build)
 python native/core/python/device_loss_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis opengl vulkan] [--rounds rebuild control release] [--photos A.png B.png] [--label n36_device_loss]
+# Focused Vulkan replacement/retry gate: --apis vulkan --rounds lost retry window_lost window_retry.
+# Hidden fixtures complete explicitly reported bounded pipeline warming before judging the drawn baseline/recovery;
+# no extra input is published. Both frames must be nonblack and exactly equal; warm observations remain in facts.
 # N5.7a (D7 point 1): the display's background layer on the native core, through the product's route
 # (rendering/quick/render/native_background.py), hidden hosts only: draw (PERSONALSET photos processed by the worker's
 # own FILL/FIT at dpr 1 and 1.5 under the overscan placement; OpenGL native equal to the Python presenter's frames, rule
