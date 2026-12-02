@@ -217,7 +217,9 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   - [ ] **Deeper Waveform investigation remains first** (operator, 2 Dec): G01's exact floor shader saving is a
     slice, not the end of optimisation. B02's field flattening and D01's stable warmed native CPU/churn
     investigation are complete; detailed receipts live in the investigation document. Next analyse the preserved
-    2 Dec production trace and run D02's controlled floor-path attribution before another shader candidate.
+    2 Dec production trace request boundary. B03/B04's exact CPU reuses pass complete mode L/P.
+    Next finish B05's finite-validator slice and use the offered quiet window for G02c's bounded cost check;
+    G02c remains scratch-only until stable benefit is shown. D02 attribution is complete.
     Keep production delivery gaps, hidden GPU costs and CPU recording costs distinct; no cache/transport rewrite
     without measured cause. Record each falsifiable experiment before implementation; no fidelity/resolution/
     cadence concession. Linux does not displace this investigation.

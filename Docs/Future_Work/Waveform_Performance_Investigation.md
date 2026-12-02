@@ -537,3 +537,89 @@ native freshness acceptance remains unavailable. These are different presets, wi
 bound at session startup, and must not be reported as a G01/B02 gain or compared as paired variants. Scene/swap
 counters may exceed the display's 60 Hz and are not physical refresh counts. The passive evidence confirms a
 remaining mode-specific delivery lead; it does not authorise changing scheduling, Qt synchronization or cadence.
+
+G02c shared-caller preparation changes three generated bodies and six pass sources. All current bakes match
+product; candidate strays packs remain byte-identical. Its initial 12 pixels match exactly and every injected
+pack is used. The first corrected/shared ABBA timing is inconclusive: floor medians 2.4822, 3.4294, 1.6230,
+1.7423 ms and whole 4.5304, 4.4774, 3.7713, 3.6276 ms are nonstationary. GPU snapshots show changing load/clocks;
+no candidate saving can be claimed from that run, despite all native checks passing. Preserve it as
+`20261202_g02c_cost`, run one bounded reverse-order repeat to resolve repeatability, and reject/defer the product
+edit if it stays noisy. Do not silently transfer G02's cost result to the corrected shared candidate.
+
+The reverse G02c repeat remains inconclusive (`20261202_g02c_cost_repeat`): candidate/current/current/candidate
+floor medians 2.0403/2.0879/2.0838/2.9317 ms, whole 3.9900/4.4062/4.0126/3.7432 ms. The prepass is consistent
+(0.5683 candidate versus 0.5796–0.5806 current), but this does not establish whole-candidate benefit. All native
+checks pass. All eight branch combinations compare 12 readbacks per version exactly, with all six packs injected,
+129 draws per child and clean teardown (`20261202_g02c_branch_controls`, 47.8 s). G02c remains scratch-only and
+is deferred until a stable cost opportunity; do not spend more repeated GPU timing on the present noisy conditions.
+No reference or product shader changed.
+
+D03 source follow-up: `waveform_delivery_phases.py/.json` matches exact per-revision GUI boundaries within the
+same approximate interiors. Commit-ready to request-ready median/p95 is 4.2310/5.3333 and 4.5537/5.7933 ms
+(3,141 and 2,869 pairs); wake to snapshot 0.2323/0.2338 ms median and snapshot to commit 0.0818/0.0843 ms.
+`VisualizerRenderItem.update` calls `NativeVisualizerRoute.sync` synchronously on the GUI thread; the route builds
+settings/card, calls `content.encode`, and publishes the record before returning. Thus record construction is inside
+the measured request interval, outside the later Qt before/after-synchronizing interval. Do not mistake that small
+Qt sync interval for a cheap GUI preparation path. Boundary costs include other callbacks and trace overhead,
+not function-only CPU times.
+
+No new profile is needed to identify the main preparation boundary: the existing C06 pstats already includes the
+production route, not merely an isolated encoder. It has 691 `_sync` calls / 5.0202 s cumulative; 597 encode calls /
+3.8397 s, 660 cards / 0.2305 s, 660 settings calculations / 0.1087 s, 660 target-size checks / 0.0606 s. Resources
+check is 0.0054 s across 660 calls, with a one-time send. These are instrumented nested totals before B02, include
+startup and unequal call populations, and cannot be summed or converted into current unprofiled latency. They
+support continuing exact CPU owner work instead of a speculative cache or resource/presentation rewrite.
+
+### B03/B04: bounded remaining CPU expression reuse (scratch)
+
+Use the existing 660-input owner capture and paired alternating function calls, excluding cloning/assertion costs.
+B03: `_spline_jet.weights` computes identical `u**3` three times; reuse that local array as `cloth_values` already
+does. B04: `_advance_bands` computes identical `PULSE_GRID-position` for its Gaussian and edge; reuse that local
+array within each band. Retain original operators, numerical order, integration and all state. For stateful B04,
+clone all mutated state before either timed call and compare every written field exactly. No cache/new lifetime,
+sampling/cadence change or approximation. Admit only useful paired savings with complete identity, then focused
+functional tests and the affected admitted L proof; unchanged shader pixels need not be re-rendered per CPU edit.
+
+Both CPU candidates pass paired experiments (`20261202_paired_small/{spline,bands}/receipt.json`), each with complete
+660-input capture, 597 drawn and 63 legitimate priming inputs, zero route/resource failures. B03 has 1,268 paired
+spline calls: baseline/candidate median 0.3356/0.3132 ms, median paired saving 0.01815 ms per call. B04 has 596
+paired calls (567 with existing bands): 0.47615/0.45930 ms medians, median paired saving 0.01680 ms per call.
+First 60 calls are excluded, call order alternates, and clone/comparison costs are outside timers. B03 compares
+all three returned arrays bitwise; B04 compares every mutated field bitwise with cloned band rows and all four
+output arrays. Small per-call gains do not establish whole-mode or live FPS gains. Root reviewed the wrappers,
+unchanged operations and state ownership. These two local expression reuses retain one owner and no new state;
+use existing continuation/culling and pulse width/count/falloff functional tests, then affected stored L proof.
+G02 stays unlanded and contributes no accepted saving.
+
+B03/B04 production diff matches both paired candidate source SHA-256 values exactly. Terra High independently
+finds no alias/lifetime/numerical-order issue. Focused continuation, non-Qt culling and pulse-count/falloff tests:
+35 passed, 6 Qt deselected. The full admitted Waveform L/P comparison is running under `20261202_b03_b04_compare`;
+no product shader or reference has changed. Other modes are not replayed.
+
+### B05: finite-validation dispatch (scratch only)
+
+C06's 857,292 finite-check generator yields cost 0.1815 s cumulative over 597 records. Test replacing only
+`all(math.isfinite(v) for v in numbers)` in Waveform `project` with `all(map(math.isfinite, numbers))`.
+The tuple already holds converted floats; both forms are lazy, short-circuit in order and use the same finite
+predicate. This can remove Python generator resumptions without moving validation or relaxing rejection.
+Pair complete projection calls on actual owner inputs, exact dictionary outputs, plus NaN/Inf refusal controls.
+Do not mutate product source during the running L/P proof. Admit a later scoped L-only slice only for a useful
+measured gain; the ongoing P proof remains applicable only if record bytes and shader identities stay exact.
+
+B05 scratch passes 597 paired complete projections on 660 inputs, with zero route/resource failures. Median
+baseline/candidate projection is 2.5556/2.4943 ms; paired median saving 0.0637 ms per call after the first 60,
+alternating order. Actual-project poison controls for NaN, positive/negative infinity and a late NaN raise the
+same NativeSchemaError. Root and Terra High find the two lazy finite predicates equivalent for the converted
+float tuple. The scratch uses Python dictionary equality, so this is value equality rather than signed-zero/
+bitwise proof; the affected L proof must establish record-byte identity before acceptance.
+
+The operator offered a quiet GPU opportunity (2 Dec). Finish the current pixel proof first, then use one bounded
+G02c ABBA run with the same retained stream/packs and 60/240/240 sampling shape while operator load is low.
+Do not overlap our other work with timing. Preserve before/after GPU state, per-run checks, exact injection and
+teardown. Compare repeated ends and individual units before claiming a benefit; if still noisy, keep it deferred.
+
+B03/B04 complete admitted Waveform L/P comparison passes in 489.7 s (`20261202_b03_b04_compare/slice_receipt.json`):
+five L cases identical (canonical 5,455 inputs; three 540-input challenges; 12-input stage sentinel), canonical P
+5,455 input entries and stage P 12/12 exact with clean native teardown. All 16 reference file hashes remain
+unchanged. The two local CPU reuses are accepted; no shader, target, schema, ABI, reactivity or cadence change.
+B05 is still scratch-only until its own L proof. The newly offered quiet G02c cost run is separate from this proof.

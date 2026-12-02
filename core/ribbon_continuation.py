@@ -66,7 +66,9 @@ def _spline_jet(knots, xs):
     values[last,3,:2]=controls[last,3,0,1:3]
     axial=controls[:,:,0,0]
     u=np.clip((xs-axial[:,1])/(axial[:,2]-axial[:,1]),0,1)
-    def weights(u):return np.stack(((1-u)**3,3*u**3-6*u*u+4,-3*u**3+3*u*u+3*u+1,u**3),1)/6
+    def weights(u):
+        cube=u**3
+        return np.stack(((1-u)**3,3*cube-6*u*u+4,-3*cube+3*u*u+3*u+1,cube),1)/6
     def slope(u):return np.stack((-3*(1-u)**2,9*u*u-12*u,-9*u*u+6*u+3,3*u*u),1)/6
     def bend(u):return np.stack((6*(1-u),18*u-12,-18*u+6,6*u),1)/6
     for _ in range(5):

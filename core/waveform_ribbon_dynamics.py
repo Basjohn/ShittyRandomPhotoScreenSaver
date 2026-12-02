@@ -1024,11 +1024,12 @@ class WaveformDynamics:
         presence = np.zeros(PULSE_GRID.size)
         light = np.zeros(PULSE_GRID.size)
         for position,sign,strength,target,age in self._bands:
-            window = np.exp(-.5*((PULSE_GRID-position)/sigma)**2)
+            delta = PULSE_GRID-position
+            window = np.exp(-.5*(delta/sigma)**2)
             index = 0 if sign < 0. else 1
             np.maximum(long[index],strength*window,out=long[index])
             np.maximum(fresh[index],strength*math.exp(-age/FRESH_FADE)*window,out=fresh[index])
-            edge = np.clip((reach-np.abs(PULSE_GRID-position))/p.falloff,0.,1.)   # core, then Pulse Falloff
+            edge = np.clip((reach-np.abs(delta))/p.falloff,0.,1.)   # core, then Pulse Falloff
             edge = edge*edge*(3.-2.*edge)
             np.maximum(light,(1.-math.exp(-strength/APP_SCALE))*edge,out=light)   # the band itself: Pulse Width wide
             if target >= BAND_PRESENT:
