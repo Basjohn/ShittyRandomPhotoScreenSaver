@@ -80,8 +80,10 @@ settings for every mode). The session's wake pipe crosses to the worker as a pip
 POSIX (source-level only there); no control message registers a descriptor with the multiprocessing resource sharer.
 Contract: `Docs/Contracts.md` "Process path".
 
-The dependency floor is PySide6/Qt 6.12.0 (pinned in `requirements.txt`; bumped from 6.11.2 on 12 Nov 2026, commit 655b04bf). Vulkan (the native core) is the default production graphics API since the flip
-(`Docs/Future_Work/Native_Core_P3_Decisions.md` D10); OpenGL is the fallback and the user's alternative (below). The OpenGL backend requests OpenGL
+The exact PySide6/Qt runtime pin is owned by `requirements.txt`; the native SDK/private headers must match it.
+Vulkan (the native core) is the default production graphics API since the flip
+(`Docs/Future_Work/Native_Core_P3_Decisions.md` D10); OpenGL is the user's alternative and the Windows startup fallback
+described below. The OpenGL backend requests OpenGL
 4.6 Core and uses GLSL 460 core. The existing render-context initialization boundary records actual
 GL/GLSL, vendor, renderer and required capabilities, and rejects unsupported contexts. Validation is scoped to
 context lifetime, with no steady-frame driver queries. The accepted swap interval remains zero.
@@ -89,9 +91,12 @@ Maintained render/capture diagnostics reuse `rendering.quick.bootstrap`; owned o
 and validate the same floor.
 
 Graphics backend selection happens once, at start-up, in `rendering/quick/bootstrap.py`, before any window exists.
-A Vulkan start that cannot load the native core or create its instance runs on OpenGL at once and logs CRITICAL; the
+On Windows, a Vulkan start that cannot load the native core or create its instance runs on OpenGL at once and logs CRITICAL; the
 next start runs on OpenGL and logs ERROR with the reason, and the start after that tries Vulkan again. There is never a
-fallback in a running process: a failure of the running backend logs critical and quits. The backend asked for is
+fallback in a running process: a failure of the running backend logs critical and quits. Linux preserves the selected
+API and refuses missing native support, failed Vulkan instance creation or window hosting through the existing quit
+owner; it never accepts an API switch or photo-only degraded path as native success
+([Linux compatibility](Docs/Guardrails/Linux_Compatibility.md#6-rendering)). The backend asked for is
 the Settings → Display → Quality → "Graphics Backend" row (Vulkan, OpenGL; Vulkan by default) on
 `display.render_backend_mode` (`core/settings/render_backend.py`), read once by the bootstrap at the product start;
 `--vulkan` / `--graphics-backend=<name>` overrides it for one start. A change applies at the next start, never in a
@@ -99,7 +104,7 @@ running process, and the row says so; when this start fell back to OpenGL the ro
 before the row existed (its `opengl` was a repair, not a choice) reads as the default once and is stamped. The key
 is per machine and never travels in an SST transfer.
 
-The native core's ABI is 50. It probes `VK_EXT_mesh_shader` and reports it in the device facts (readiness only; no
+The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK_EXT_mesh_shader` and reports it in the device facts (readiness only; no
 mesh pipeline exists), and it recovers from device loss on Qt's threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in

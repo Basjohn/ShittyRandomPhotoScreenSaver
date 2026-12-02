@@ -389,5 +389,22 @@ Debian import/ELF controls pass (22, 0.32 s) and pure bootstrap selection contro
 This is artifact admission machinery, not a Linux compile or renderer pass. Next: finish the Ubuntu workflow and
 exact normal-dispatch/cancellation identity, run the authorized GitHub native build, then execute the downloaded
 module in Debian. Product packaging, general Runner UX/batch pacing and dependency removal remain separate items.
+
+### Linux selected-API refusal and owner lifetime (2 Dec)
+
+The shared bootstrap previously inherited Windows's recorded-start OpenGL fallback and missing-core/window-host
+degradation. Linux now preserves the selected API and requests the existing queued quit with the actual failure
+reason before raising for a missing core, failed Vulkan instance or failed native window host. It does not consume
+Windows startup-fallback records. Windows policy and branches remain unchanged; Spec distinguishes the contracts
+and points to canonical requirements/ABI authorities instead of restating obsolete pins.
+
+Terra High found an initial OpenGL attach bypass and then a cleanup/lifetime issue: failure to add a later window
+must preserve the existing core, started state and hosted resources until shutdown. Both are corrected and reviewed;
+the owner-identity control verifies that the existing core, started state and hosts survive the refusal.
+Root Debian startup/selection controls pass (12, 0.56 s), and 17 exact GPU-free Windows backend controls pass (1.43 s).
+Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_startup_refusal/`.
+The initial Debian run failed in the fixture before product code because a patched application instance lacked
+pytest-qt event processing; the test now uses the existing isolated `qt_app` fixture. The original log is retained.
+These are production-boundary refusal controls, not actual Linux renderer acceptance.
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.

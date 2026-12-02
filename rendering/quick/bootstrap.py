@@ -611,6 +611,10 @@ def _choose_quick_backend(backend: str | None, state_dir: Path | None, *,
     if requested == "opengl":
         _owner.backend = QuickBackend(requested_by=requested_by)
         return _owner.backend
+    if sys.platform == "linux":
+        # Linux never changes the selected API because of a previous start failure.
+        _owner.backend = QuickBackend("vulkan", requested, requested_by=requested_by)
+        return _owner.backend
     if state_dir is None and not product_start:
         _owner.backend = QuickBackend("vulkan", requested, requested_by=requested_by)
         _logger().info("[QUICK_BACKEND] Vulkan start not recorded: not the product start, so no start record is read "
@@ -739,6 +743,17 @@ def degraded_reason() -> str:
     return _owner.degraded_reason
 
 
+def _refuse_linux_start(api: str, reason: str, *, window_failure: bool = False) -> None:
+    from engine.runtime_destruction import request_application_quit
+
+    if not window_failure:
+        _owner.started = False
+        _owner.core = None
+    _logger().critical("[QUICK_BACKEND] Linux %s start refused: %s", api, reason)
+    request_application_quit("quick_backend_start_failed")
+    raise RuntimeError(f"Linux {api} start refused: {reason}")
+
+
 def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
     """After the application and before any Qt Quick window: on Vulkan, load the native core and create the process
     instance (D6 point 1). A failure falls back to OpenGL here, before any window exists, and is remembered.
@@ -746,6 +761,7 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
     N5.2h: on OpenGL the core is loaded too (the background family is native on both APIs); a Vulkan start that fails
     falls back to native OpenGL with the core it loaded. A module that loads on neither leaves the process on the
     degraded display (``native_core()`` None: the photos through Qt's own image node, hard cuts, one logged error).
+    Linux instead refuses a failed selected API without fallback or degraded rendering.
     Returns the backend the process runs."""
     backend = _owner.backend
     if _owner.started:
@@ -762,7 +778,10 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
         try:
             _owner.core = loader()
         except Exception as exc:
-            _degrade(f"the native core did not load: {getattr(exc, 'reason', '') or exc}")
+            reason = f"the native core did not load: {getattr(exc, 'reason', '') or exc}"
+            if sys.platform == "linux":
+                _refuse_linux_start(backend.api, reason)
+            _degrade(reason)
         return _owner.backend
     core = None
     try:
@@ -773,6 +792,8 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
             raise RuntimeError(f"the native core's Vulkan instance was not created: {detail}")
     except Exception as exc:
         reason = str(getattr(exc, "reason", "") or exc)
+        if sys.platform == "linux":
+            _refuse_linux_start(backend.api, reason)
         _fall_back_before_any_window(reason)
         if core is not None:
             _owner.core = core            # native OpenGL: the module loaded, only its Vulkan instance failed
@@ -873,14 +894,19 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
     device (D6) and the first frame any hosted window presents completes the Vulkan start; a failure there is
     remembered (the next start runs OpenGL) and raised. On OpenGL a failure leaves that window alone on the degraded
     display (None, ``window_hosted`` False, logged once per window as an error naming ``degraded``: what that window
-    shows instead), the core loaded for every other window; a process without a core returns None."""
+    shows instead), the core loaded for every other window; a process without a core returns None. Linux refuses
+    any unhosted window on its selected API and requests application shutdown."""
     core = _owner.core
     if _owner.backend.api != "vulkan":
         if core is None or window in _owner.unhosted_windows:
+            if sys.platform == "linux":
+                _refuse_linux_start(_owner.backend.api, "the window has no native host", window_failure=True)
             return None
         try:
             host = core.attach_host(window)
         except Exception as exc:
+            if sys.platform == "linux":
+                _refuse_linux_start(_owner.backend.api, f"the window could not be hosted: {exc}", window_failure=True)
             _owner.unhosted_windows.add(window)
             _logger().error("[QUICK_BACKEND] Degraded display on one window: the window could not be hosted on the "
                             "native core (%s); %s", exc, degraded)
@@ -900,6 +926,8 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         host = core.attach_host(window)
     except Exception as exc:
         reason = f"the window could not be hosted on the native core's device: {exc}"
+        if sys.platform == "linux":
+            _refuse_linux_start(_owner.backend.api, reason, window_failure=True)
         _record_failed_start(reason)
         _logger().critical("[QUICK_BACKEND] %s; the next start runs on OpenGL", reason)
         raise RuntimeError(reason) from exc

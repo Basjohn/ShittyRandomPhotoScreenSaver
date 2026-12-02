@@ -37,6 +37,18 @@ def _fresh_owner():
     bootstrap._owner = saved
 
 
+@pytest.fixture
+def windows_backend_policy(monkeypatch):
+    # Select the Windows policy without changing sys.platform for Qt or pytest.
+    class WindowsSys:
+        platform = "win32"
+
+        def __getattr__(self, name):
+            return getattr(sys, name)
+
+    monkeypatch.setattr(bootstrap, "sys", WindowsSys())
+
+
 def _records(state_dir: Path) -> list[dict]:
     folder = state_dir / bootstrap.START_RECORD_FOLDER
     return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("*.json"))]
@@ -71,6 +83,7 @@ def test_the_switch_is_the_request_when_none_is_named(tmp_path):
         ef.override_active_flags_for_testing(None)
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_vulkan_request_records_one_pending_start_for_this_process(tmp_path):
     chosen = bootstrap._choose_quick_backend("vulkan", tmp_path)
     assert (chosen.api, chosen.requested, chosen.fell_back, chosen.qt_graphics_api) == ("vulkan", "vulkan", False,
@@ -81,6 +94,7 @@ def test_a_vulkan_request_records_one_pending_start_for_this_process(tmp_path):
         bootstrap._choose_quick_backend("metal", tmp_path)
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_failed_start_sends_the_next_start_to_opengl_once_and_says_why(tmp_path, caplog):
     _write(tmp_path, "1", {"backend": "vulkan", "state": "failed", "pid": 1, "started": "2026-11-13T01:00:00+00:00",
                            "reason": "vkCreateDevice: VK_ERROR_INITIALIZATION_FAILED"})
@@ -94,6 +108,7 @@ def test_a_failed_start_sends_the_next_start_to_opengl_once_and_says_why(tmp_pat
     assert bootstrap._choose_quick_backend("vulkan", tmp_path).api == "vulkan"
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_pending_start_whose_process_is_gone_did_not_complete(tmp_path):
     # This pid is alive but was created at another time: the recorded process is gone (a reused pid).
     _write(tmp_path, "2", {"backend": "vulkan", "state": "pending", "pid": os.getpid(), "process_created": 1.0,
@@ -102,6 +117,7 @@ def test_a_pending_start_whose_process_is_gone_did_not_complete(tmp_path):
     assert chosen.api == "opengl" and "ended before its first frame" in chosen.reason
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_pending_start_of_a_running_process_is_another_start_and_left_alone(tmp_path):
     live = _write(tmp_path, "3", {"backend": "vulkan", "state": "pending", "pid": os.getpid(),
                                   "process_created": bootstrap._process_created(os.getpid()),
@@ -110,6 +126,7 @@ def test_a_pending_start_of_a_running_process_is_another_start_and_left_alone(tm
     assert live.is_file()
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_an_unreadable_record_counts_as_a_start_that_did_not_complete(tmp_path):
     folder = tmp_path / bootstrap.START_RECORD_FOLDER
     folder.mkdir(parents=True)
@@ -117,6 +134,7 @@ def test_an_unreadable_record_counts_as_a_start_that_did_not_complete(tmp_path):
     assert bootstrap._choose_quick_backend("vulkan", tmp_path).api == "opengl"
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_clean_quit_or_the_first_frame_completes_the_start(tmp_path):
     bootstrap._choose_quick_backend("vulkan", tmp_path)
     assert len(_records(tmp_path)) == 1
@@ -128,6 +146,7 @@ def test_a_clean_quit_or_the_first_frame_completes_the_start(tmp_path):
     assert _records(tmp_path) == []
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_recorded_failure_survives_the_clean_quit_that_follows_it(tmp_path):
     bootstrap._choose_quick_backend("vulkan", tmp_path)
     bootstrap._record_failed_start("forced")
@@ -136,6 +155,7 @@ def test_a_recorded_failure_survives_the_clean_quit_that_follows_it(tmp_path):
     assert record["state"] == "failed" and record["reason"] == "forced"
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_normal_interpreter_exit_forgets_a_pending_start_and_keeps_a_failure(tmp_path):
     # The atexit hook (a return, sys.exit or an exception before Qt's quit edge): the start did not crash.
     bootstrap._choose_quick_backend("vulkan", tmp_path)
@@ -158,6 +178,7 @@ def _product_state(tmp_path: Path, monkeypatch) -> Path:
     return product
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_caller_other_than_the_product_start_reads_and_keeps_no_product_record(tmp_path, monkeypatch):
     # 29 Nov: a tool run with --vulkan wrote a pending record into the operator's folder (and could eat a real one).
     product = _product_state(tmp_path, monkeypatch)
@@ -186,6 +207,7 @@ def test_the_test_suite_resolves_the_state_folder_inside_its_own_data_root():
     assert storage_paths.get_state_dir().resolve().is_relative_to(test_root)
 
 
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_hosting_a_window_on_opengl_hosts_it_on_the_core_or_degrades_that_window_alone(qt_app, caplog):
     # N5.2h: OpenGL windows are hosted on the native core too (its frame driver records the background layer); with no
     # core there is nothing to host on. Audit item 6: a window the core refuses shows the degraded display alone (one
