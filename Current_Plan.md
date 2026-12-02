@@ -4,7 +4,7 @@ Live, ordered work only. `[ ]` work remains; `[~]` a candidate exists but is una
 implicit pass). Remove completed work; retain only extremely brief, useful native-core reference boxes. Durable contracts live in
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
-**Operator sequencing (2 Dec, latest):** Bubble fullscreen border thickness (section 1), then Waveform fixes/optimisation (8.5), bounded best-effort Linux native-core
+**Operator sequencing (2 Dec, latest):** Waveform fixes/optimisation (8.5), bounded best-effort Linux native-core
 compatibility (8.20), then Settings persistence in proportion to the change (step 7 / item 6, retaining its Studio
 prerequisite and L0-L7 contract). Keep that sequence contiguous before resuming the older optimisation queue.
 Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec). Existing live/visible/load holds for
@@ -66,9 +66,9 @@ optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proo
 tools are named in each mode's own guide.
 
 **Order (updated 1 Dec; the only global order in this plan; each step says why it sits there).**
-The latest operator order is **Bubble fullscreen border thickness → 8.5 Waveform
+The latest operator order is **8.5 Waveform
 fixes/optimisation → 8.20 bounded best-effort Linux native-core compatibility → step 7 Settings persistence**.
-The Bubble defect takes the first slot; keep the Waveform → Linux → Settings flow immediately after it. The
+Keep the Waveform → Linux → Settings flow contiguous. The
 intermittent cursor report is on the Watchlist after its automated fix (operator, 2 Dec). Waveform is promoted because the operator reports it is currently the slowest mode. Its fixes must use the
 accepted reactivity reference sets for affected-case comparisons. Step 7 retains its Studio prerequisite. The older step 6/8 parallel queue
 resumes after this promoted sequence; their live checklists and proof budgets are below. Operator, 29 Nov:
@@ -80,25 +80,6 @@ The 1 Dec promoted sequence supersedes their earlier precedence over step 7; res
 after Settings, with no unrelated work displacing the promoted sequence. No
 frozen build, live or load session is a gate for any step; one runs only when the operator calls it. Work is never
 put off because other load is running: a take under load is the real-life case, recorded with its conditions.
-
-**Priority defects (operator, 1 Dec; first, before Waveform).**
-
-- [ ] **Bubble border thickness in fullscreen — VERY SOON (priority defect)** (operator, 1 Dec): Bubble's borders do not properly
-  scale in thickness when fullscreen, while adjusted viewports scale them correctly. Reproduce both paths with
-  the same authored settings and trace their thickness/geometry scaling owners. Fix the fullscreen discrepancy
-  and verify ordinary, adjusted-viewport and fullscreen thickness with bounded hidden captures; preserve the
-  working adjusted-viewport behaviour and authored border settings.
-  Terra implementation; root reviews source and pixels. Start with the existing geometry/value tests and at most
-  three scoped hidden captures (ordinary, adjusted viewport, fullscreen); no all-mode or timing sweep. Reuse fixed
-  inputs/settings and existing native capture tooling; retain receipts and test the failure before correcting it.
-  The fullscreen projection correction and focused controls pass; ordinary/adjusted complete settings maps and the
-  Border Scaling=0 pixel control are unchanged. Fresh owner P comparison reaches its first intended visual change at
-  input 2 (`.artifacts/evidence/native_core/fast_proof/20261202_bubble_border/old_reference_compare/`).
-  - [ ] After root pixel review, validate the intentional fullscreen-only correction against Bubble's retained P
-    canonical (`human_heavy1`): compare until first difference, preserve the old file/provenance, then replace only
-    that affected P reading with an explicit reason and compare once. Budget about 15–20 min total, serialized GPU,
-    because Vulkan capture repeats the complete take for determinism. This is a single-mode visual-change admission,
-    not an environment restamp; L, recordings, windows, fixtures and other modes' references stay unchanged.
 
 5. Done: the flip (Vulkan the default, OpenGL selectable; the backend setting landed 29 Nov).
 
@@ -155,7 +136,7 @@ Manager reads utilisation at the current clock (light modes run at 400-800 MHz, 
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
-runs. The latest operator sequence puts Bubble fullscreen borders first, then Waveform 8.5, Linux core compatibility 8.20 and step 7 Settings persistence; the remaining boxes then follow reward:
+runs. The latest operator sequence puts Waveform 8.5 first, then Linux core compatibility 8.20 and step 7 Settings persistence; the remaining boxes then follow reward:
 - [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
   Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
@@ -228,7 +209,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
-- [ ] **8.5 Waveform — FIRST OPTIMISATION PASS AFTER THE TWO PRIORITY DEFECTS** (operator, 30 Nov: currently the slowest mode).
+- [ ] **8.5 Waveform — FIRST OPTIMISATION PRIORITY** (operator, 30 Nov: currently the slowest mode).
   Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
   Findings, hypotheses and resumable commands: `Docs/Future_Work/Waveform_Performance_Investigation.md`.
   The first exact CPU bounds slice passes focused controls, audit, C measurements and the complete affected-mode
@@ -277,7 +258,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
-- [ ] Resume in the latest order: Bubble fullscreen borders, Waveform 8.5,
+- [ ] Resume in the latest order: Waveform 8.5,
   Linux core 8.20, then step 7 Settings persistence; their checklists above own next actions. Reuse accepted
   reference sets and proof tooling for affected changes only. The lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
@@ -348,8 +329,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Open work by slot**
 
-The latest sequence above owns dispatch: Bubble fullscreen border thickness →
-Waveform 8.5 → Linux core 8.20 → step 7 Settings persistence.
+The latest sequence above owns dispatch: Waveform 8.5 → Linux core 8.20 → step 7 Settings persistence.
 Use the operator's Codex roster in Resume here;
 the lead audits every slice, with Terra 6.1 High only where critical risk justifies an independent audit.
 

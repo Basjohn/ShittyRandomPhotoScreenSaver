@@ -1511,7 +1511,7 @@ teardown in2.056s, with preselected GPU/runtime and a hashed native module. The 
 the initial complete reference set, deterministic P repeat and comparison now pass. The control does not isolate
 visible contribution of every pass or establish physical cadence.
 
-The complete set has nine L cases (20,685 input entries) and one P case (5,455 actual readbacks). Capture took
+The initial complete set has nine L cases (20,685 input entries) and one P case (5,455 actual readbacks). Capture took
 843.9 s and comparison 565.2 s; all three native children drew every input and completed clean teardown without
 a stop/error. Every L input and P readback compares identically. The references are `bubble_L.json.xz`
 (364,580 bytes, SHA `2fd0fe11904dd9ef876789fa4515c042c49f81969b11a7633b5f2e6bdc5bce1a`) and
@@ -1522,6 +1522,17 @@ keys per layer. The exact admitted entry mappings have identical before/after ha
 retained as evidence. No reading was changed or recaptured for this migration.
 `20261201_bubble_high_compare/reactivity_baselines.json` owns comparison. Routine work selects the affected
 case/layer (§18.1); intentional replacement follows §11.1.
+
+**Intentional fullscreen outline revision (2 Dec, `7b7a35a85`).** The existing bounded stroke rule now follows
+fullscreen drawn scale; ordinary/adjusted complete settings maps and Border Scaling=0 pixels remain identical.
+Root reviewed before/after native pixels. The old canonical comparison stops at its intended first change, input 2.
+Only `bubble_P_vulkan.json.xz` is replaced under §11.1: deterministic capture/repeat passes all 5,455 frames in
+719.7 s; the published-file comparison passes all 5,455 in 305.3 s, zero differences, clean native teardown.
+The current P file is 46,556 bytes, SHA
+`fb169e9cee791a18272b2a74452955ef3371f5b98d95c10507d1a04b62de616b`.
+Material, fixture, recording, settings, presentation and input provenance are unchanged. The original P file is
+preserved, and all other 15 reference files (including all L files) remain byte-identical. Receipt:
+`.artifacts/evidence/native_core/fast_proof/20261202_bubble_border/slice_receipt.json`.
 
 ### 18.11 Neon Lake High material admission
 
