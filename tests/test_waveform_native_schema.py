@@ -21,6 +21,46 @@ def _frame_state():
     return replace(_state(values, configuration, snapshot), framed_view=(1.6, 1.0, 1.0))
 
 
+@pytest.mark.parametrize(('value', 'expected'), [
+    (3, (3.0,)),
+    (np.float32(2.5), (2.5,)),
+    ((), ()),
+    ([True, np.int32(8)], (1.0, 8.0)),
+    ((1, [2.5, np.array([[3, 4], [5, 6]])]), (1.0, 2.5, 3.0, 4.0, 5.0, 6.0)),
+])
+def test_numeric_fields_flatten_scalars_and_nested_sequences_in_order(value, expected):
+    from core.visualizer_engine.waveform_native_schema import flat_numbers
+
+    assert flat_numbers(value) == expected
+
+
+@pytest.mark.parametrize('value', [b'1234', bytearray(b'1234'), [b'1234']])
+def test_numeric_fields_refuse_byte_payloads(value):
+    from core.visualizer_engine.native_schema import NativeSchemaError
+    from core.visualizer_engine.waveform_native_schema import flat_numbers
+
+    with pytest.raises(NativeSchemaError, match='not bytes'):
+        flat_numbers(value)
+
+
+@pytest.mark.parametrize(('member', 'value'), [
+    ('uFloor', (1, 2, 3)),
+    ('uFloor', (1, 2, float('nan'), 4)),
+    ('uFloor', (1, 2, float('inf'), 4)),
+    ('uFogLit', -1),
+    ('uFogLit', 0.5),
+    ('uFogLit', 1 << 31),
+])
+def test_project_preserves_numeric_count_finite_and_integer_range_checks(monkeypatch, member, value):
+    from core.visualizer_engine import waveform_native_schema as schema
+    from core.visualizer_engine.native_schema import NativeSchemaError
+    from rendering.quick.visualizer.implementations import waveform_ribbon
+
+    monkeypatch.setattr(waveform_ribbon, 'waveform_pass_values', lambda *_: ({'floor': {member: value}}, {}))
+    with pytest.raises(NativeSchemaError):
+        schema.project(_logical(SimpleNamespace(framed_view=(1, 1, 1))))
+
+
 def test_the_fields_are_the_pass_files_members_but_the_cards():
     from core.visualizer_engine import waveform_native_schema as schema
     from rendering.gl_programs.waveform_shader_files import member_name, pass_numbers

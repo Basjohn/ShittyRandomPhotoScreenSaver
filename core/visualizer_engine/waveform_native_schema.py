@@ -151,7 +151,10 @@ def flat_numbers(value: Any) -> tuple[float, ...]:
         return (float(value),)
     numbers: list[float] = []
     for item in value:
-        numbers.extend(flat_numbers(item))
+        if isinstance(item, (int, float)) or hasattr(item, "__float__") and not hasattr(item, "__len__"):
+            numbers.append(float(item))
+        else:
+            numbers.extend(flat_numbers(item))
     return tuple(numbers)
 
 

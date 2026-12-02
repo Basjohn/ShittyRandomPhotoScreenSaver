@@ -221,6 +221,8 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     hidden costs and the historical production draw gap distinct. C06's current 660-input CPU profile is the next
     bounded measurement. Record the next falsifiable experiment before
     implementation; no fidelity/resolution/cadence concession. Linux does not displace this investigation.
+    Tell the operator explicitly before moving to Linux or Settings. The eventual Waveform report must distinguish
+    mode-specific savings from any proved shared Vulkan/Core/Pipeline gains; do not count diagnostics as runtime gains.
   - [ ] At the end of any further Waveform optimisation pass, run its complete admitted reactivity comparison once.
     Exact changes retain identity; intentional response/lossy visual changes follow Fast guide 11.1.
     Do not replay unrelated modes or build a separate proof workflow.

@@ -340,6 +340,9 @@ as this narrow shader slice; the deeper investigation below remains the first pr
 
 G01 is one exact work-removal slice, not completion of Waveform optimisation. The operator requests deeper work
 in Waveform and/or its Vulkan interactions before Linux. Preserve the same fidelity and cadence contracts.
+The operator requires an explicit notice before switching to Linux or Settings, and the eventual report must
+separately identify any proved shared Vulkan/Core/Pipeline gains. G01 and B02 are Waveform-specific; existing
+counter access and investigation tooling do not themselves establish a general runtime improvement.
 
 Current leads, before another experiment or implementation:
 
@@ -364,3 +367,90 @@ Next CPU measurement, after the current canonical P child releases the machine: 
 Read function counts and nested attribution separately from import, recorder I/O and worker shutdown; never sum
 nested times or claim live performance from cProfile. Follow a significant lead with a bounded unprofiled,
 same-input equivalence/timing experiment before editing its owner. The parallel source audit owns no code changes.
+
+### C06 findings; B02 bounded scalar-flattening experiment
+
+C06 completes 660 inputs / 597 drawn / 63 priming in 10.9 s with zero route/resource failures. Current profile:
+`20261202_c06/{cpu.pstats,functions.json}`. It still records 815,102 recursive `flat_numbers` calls for 597 records,
+0.865 s cumulative (0.584 s self); projection is 3.581 s cumulative, pass values 1.850 s, frame geometry 0.820 s,
+continuation bounds 0.677 s and packing 0.227 s. These nested cProfile totals contain instrumentation overhead;
+they are attribution, not per-frame production latency or a comparison with the earlier unprofiled C05 medians.
+
+`flat_numbers` recursively calls itself for every scalar, allocates a singleton tuple and extends a list with it.
+One concrete allocation/call-removal candidate is to apply its existing scalar predicate inside the sequence loop,
+append `float(item)` directly for a scalar, and recurse only for a nested sequence. Preserve root scalar handling,
+bytes rejection, traversal/conversion order and all later finite/count/integer/range checks. This adds no cache,
+transport path or validation bypass; do not change unsupported-value semantics in the same slice.
+
+B02 before production: on the same bounded 660-input CPU-only owner delivery, call unchanged and scratch candidate
+flatteners on each actual top-level field value, require identical tuples, alternate their order per record, and
+return the unchanged result. Keep each function's recursion bound to itself, rather than through the observation
+wrapper, so recursive wrapper/timer overhead cannot artificially penalise the baseline. Aggregate paired timings
+per record, discard the first 60 drawn records for steady statistics and preserve all 597 equivalence/call counts,
+function source hashes and completion checks. Reject on mismatch, nonfinite output or no worthwhile saving. An
+accepted experiment still needs focused functional/error controls and the affected L proof before a source edit
+is accepted. No GPU or reference replacement is involved in this experiment.
+
+B02 passes all 123,804 top-level field comparisons across 597 records, zero mismatches, complete 660/597/63 with
+zero route/resource failures. Script: `.artifacts/scratch/reactivity_resume/waveform_flat_b02.py`; retained baseline/
+candidate source hashes, per-record alternating pairs and type counts: `20261202_b02/paired_flatten.json`.
+The 537 steady records measure flattening median 0.3878 ms before and 0.2443 ms after, paired saved median 0.1456 ms.
+This is about 37% of this helper's measured time, not a claim about total mode CPU or FPS. Both algorithms keep
+their own recursive global binding; candidate results are observed and the baseline result still feeds production.
+
+This admits the smallest helper edit after focused scalar/nested/error controls. Preserve all existing validation
+and stream/record layout. Run the affected Waveform L cases only; G01's just-completed P cases cover the unchanged
+renderer, so do not repeat the GPU songs. Checkpoint only if L remains identical and original reference files stay
+unchanged. The native/Vulkan counter investigation continues independently and remains open.
+
+B02 source slice passes 18 focused functional checks: scalar and nested NumPy/list/tuple traversal, bytes rejection,
+field length, NaN/Inf and integer/range rejection, plus existing actual pass-value/stream/empty-frame schema checks.
+All five admitted Waveform L cases compare identically in 171.0 s (`20261202_b02_compare`); all 16 reference files
+remain unchanged. The only source edit inlines the existing scalar predicate/append; nested recursion and project
+validation remain in the same owner. No shader, renderer, record/schema/ABI, simulation or resource change occurs.
+`20261202_b02_compare/slice_receipt.json` binds the gate and unchanged references. G01's P proof is reused, not replayed.
+
+### D01 native CPU/churn probe design (before execution)
+
+Current source investigation is retained in
+`.artifacts/handover/reactivity_windows/waveform_interaction_source_20261202.txt`. Native CPU record timing is
+always collected for successful drawn streamed records, with no enable switch. The timer starts before texture/
+field/mesh work and ensure/build; its nested stream-write timer includes stream uploads, uniform arena filling,
+dispatch decisions and arena writes. Warming-kept, failed and undrawn records are not counted. Target-readback
+bookkeeping follows the counter increment; GPU completion, caller readback and Qt presentation/swap are outside it.
+Process-wide counters require an isolated scene and strict record-count deltas. GPU `time_scene_passes` is separate.
+
+Use a scratch observer of the existing player, preserving its loop, resources and record bytes. Retain the actual
+scene from its factory and snapshot its module `composite_live()` plus item `state()` immediately before publication
+of inputs 120, 180 and each 20 inputs through 420. Require 60 actual warm records between 120/180 and exactly 20
+new timed records per subsequent batch (240 total); reject missing/regressing counters, changed scene identity or
+refusal. Preserve complete state to attribute any build, rebind, upload, wait or target-generation change to a real
+owner edge. Report record and nested stream-write batch means separately, with byte/write/allocation deltas.
+
+The maintained player hashes only input 420 (`--readback-start-input 420 --readback-end-input 421`), after the last
+measured snapshot; there are no readbacks in the measured interval. This gives a real control image without fake
+pixels, a copied renderer loop, GPU timers or a product API change. Require 358 actual draws, clean teardown and
+module/runtime, shader and delivery hashes. Run after B02's CPU comparison finishes, with no competing agent work;
+do not interpret hidden-host wall time as production presentation or swap latency. The scratch script is retained
+with the receipt; a useful diagnostic can later be admitted into maintained CLI tooling, rather than reconstructed.
+
+### D01 native CPU/churn result
+
+The scratch probe passes (`20261202_d01_native_cpu/receipt.json`): one scene, selected runtime identity stable,
+358 consecutive actual draws, 60 counted warm records and 12 exact 20-record measured batches, one real readback
+after measurement, clean native teardown. No GPU timer or record/shader control is used. The median of batch mean
+native record CPU times is 0.49291 ms (range 0.43408–0.53472); nested stream/arena writes 0.05097 ms
+(0.04412–0.05651). These are batch means, not per-frame medians or Qt/swap latency.
+
+The 240 measured records contain 960 stream writes, 98,735,040 stream bytes and 240 arena writes. They contain
+zero new buffers, mesh uploads, scene-target allocations, texture uploads, builds, rebinds, waiting/warming-kept,
+refusals or content failures; target layout/object generations stay fixed. Thus recurring resource churn is
+falsified for this stable warmed material, and the observed stream-write interval is too small to explain the old
+production draw gap by itself. This does not cover dynamic material, resize/topology or device-loss edges, and does
+not rule out other production CPU/submission/presentation work. The counters include CPU command recording; they
+exclude GPU completion and Qt presentation/swap. Do not add a cache, transport rewrite or remove barriers on this evidence.
+
+No shared Vulkan/Core/Pipeline runtime improvement has been made by G01, B02 or this diagnostic. The measured
+gains remain Waveform-specific. Next investigate remaining active floor paths and production delivery boundaries,
+with an explicitly scoped attribution experiment before another candidate; do not turn a path-ablation control
+into a production fidelity change.
