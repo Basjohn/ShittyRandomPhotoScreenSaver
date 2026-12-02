@@ -838,7 +838,10 @@ def round_steady(core, engine, app, api: str, packs: dict) -> dict:
                 host.frames(1)
                 i += 1
                 if i % 200 == 0:
-                    samples.append(round(core.process_counters().get("private_mib", 0.0), 2))
+                    if sys.platform == "linux":
+                        samples.append(core.process_counters())
+                    else:
+                        samples.append(round(core.process_counters().get("private_mib", 0.0), 2))
             after, counters_after = _live(core), core.process_counters()
             state_after = scene.mode.state()
         finally:
@@ -852,11 +855,16 @@ def round_steady(core, engine, app, api: str, packs: dict) -> dict:
              # The render thread's record time of a program with stages (EB's shape at 4x, the card's size).
              "record_us_mean": (round((after["stage_record_ns"] - before["stage_record_ns"]) / 1e3
                                       / max(1, after["stage_records_timed"] - before["stage_records_timed"]), 2)
-                                if "stage_record_ns" in after else None),
-             "private_mib": [round(counters_before.get("private_mib", 0.0), 2),
-                             round(counters_after.get("private_mib", 0.0), 2)],
-             "private_mib_samples": samples}
-    facts["private_mib_growth"] = round(facts["private_mib"][1] - facts["private_mib"][0], 2)
+                                if "stage_record_ns" in after else None)}
+    if sys.platform == "linux":
+        measurements = host_check.process_measurements([counters_before, *samples, counters_after])
+        facts["process_measurements"] = measurements
+        checks["process_measurements_available"] = measurements["valid"]
+    else:
+        facts.update({"private_mib": [round(counters_before.get("private_mib", 0.0), 2),
+                                     round(counters_after.get("private_mib", 0.0), 2)],
+                      "private_mib_samples": samples})
+        facts["private_mib_growth"] = round(facts["private_mib"][1] - facts["private_mib"][0], 2)
     checks["no_stage_object_created_over_the_minute"] = facts["objects_created"] == 0 and \
         facts["stage_records"]["stage_bloom_records"] > 0
     checks["no_python_thread_state_on_the_render_thread"] = bool(

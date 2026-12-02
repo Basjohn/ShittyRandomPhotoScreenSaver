@@ -263,7 +263,7 @@ class NativeCore:
         self.module.vulkan_set_phase(str(phase))
 
     def process_counters(self) -> dict:
-        """Handles, GDI and USER objects, threads, private bytes and working set (lifecycle proofs)."""
+        """Platform process measurements; Linux returns explicit per-metric availability and resident semantics."""
         return json.loads(self.module.process_counters())
 
     def live_hosts(self) -> int:

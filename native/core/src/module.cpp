@@ -58,9 +58,16 @@
 #include <memory>
 #include <new>
 
+#ifdef Q_OS_WIN
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#elif defined(Q_OS_LINUX)
+#include <QtCore/QFileInfo>
+#include <QtCore/QList>
+#include <dlfcn.h>
+#include <link.h>
+#endif
 
 namespace {
 
@@ -88,6 +95,7 @@ PyObject *pyJson(const QJsonObject &object)
     return pyJson(QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 
+#ifdef Q_OS_WIN
 QString loadedModulePath(const wchar_t *name)
 {
     HMODULE module = GetModuleHandleW(name);
@@ -97,7 +105,136 @@ QString loadedModulePath(const wchar_t *name)
     const DWORD n = GetModuleFileNameW(module, buffer, DWORD(std::size(buffer)));
     return QString::fromWCharArray(buffer, int(n));
 }
+#else
+QString canonicalOrigin(const QString &reported, QString *error)
+{
+    const QFileInfo file(reported);
+    if (reported.isEmpty() || !file.isAbsolute()) {
+        *error = QStringLiteral("the loaded image reports no absolute path");
+        return {};
+    }
+    const QString canonical = file.canonicalFilePath();
+    if (canonical.isEmpty() || !file.isFile()) {
+        *error = QStringLiteral("the loaded image path is not an existing regular file: %1").arg(reported);
+        return {};
+    }
+    return canonical;
+}
 
+QString ownModulePath(QString *reported, QString *error)
+{
+    Dl_info info = {};
+    if (!dladdr(reinterpret_cast<const void *>(&ownModulePath), &info) || !info.dli_fname) {
+        *error = QStringLiteral("dladdr could not locate the native module");
+        return {};
+    }
+    *reported = QString::fromLocal8Bit(info.dli_fname);
+    return canonicalOrigin(*reported, error);
+}
+
+struct LoadedImage {
+    QString reported, canonical, error;
+    quint64 address = 0;
+};
+
+const char *const kLinuxLibraries[] = { "libQt6Core.so.6", "libQt6Gui.so.6", "libQt6Qml.so.6", "libQt6Quick.so.6",
+                                      "libstdc++.so.6", "libgcc_s.so.1", "libc.so.6", "libvulkan.so.1" };
+using LoadedImages = QHash<QString, QList<LoadedImage>>;
+
+bool libraryBasename(const QString &name, const QString &wanted)
+{
+    if (name == wanted)
+        return true;
+    if (!name.startsWith(wanted + QLatin1Char('.')))
+        return false;
+    const QStringList parts = name.mid(wanted.size() + 1).split(QLatin1Char('.'));
+    for (const QString &part : parts) {
+        if (part.isEmpty())
+            return false;
+        for (QChar c : part) {
+            if (c < QLatin1Char('0') || c > QLatin1Char('9'))
+                return false;
+        }
+    }
+    return true;
+}
+
+int collectLoadedImage(dl_phdr_info *info, size_t, void *context)
+{
+    if (!info->dlpi_name || !*info->dlpi_name)
+        return 0;
+    const QString reported = QString::fromLocal8Bit(info->dlpi_name);
+    const QString basename = QFileInfo(reported).fileName();
+    auto *images = static_cast<LoadedImages *>(context);
+    for (const char *label : kLinuxLibraries) {
+        const QString wanted = QString::fromLatin1(label);
+        if (!libraryBasename(basename, wanted))
+            continue;
+        LoadedImage image;
+        image.reported = reported;
+        image.address = quint64(info->dlpi_addr);
+        image.canonical = canonicalOrigin(reported, &image.error);
+        (*images)[wanted].append(image); // distinct loader entries remain distinct, even with the same path
+    }
+    return 0;
+}
+
+void linuxRuntimeInfo(PyObject *d)
+{
+    put(d, "platform", PyUnicode_FromString("linux"));
+    put(d, "architecture", PyUnicode_FromString("x86_64"));
+#if defined(__clang__)
+    put(d, "compiler", Py_BuildValue("{s:s,s:s,s:i,s:i,s:i}", "id", "clang", "version", __clang_version__,
+                                    "major", __clang_major__, "minor", __clang_minor__, "patch", __clang_patchlevel__));
+#else
+    put(d, "compiler", Py_BuildValue("{s:s,s:s,s:i,s:i,s:i}", "id", "gcc", "version", __VERSION__,
+                                    "major", __GNUC__, "minor", __GNUC_MINOR__, "patch", __GNUC_PATCHLEVEL__));
+#endif
+#if defined(__GLIBCXX__) && defined(_GLIBCXX_RELEASE) && defined(_GLIBCXX_USE_CXX11_ABI)
+    put(d, "stdlib_compiled", Py_BuildValue("{s:s,s:i,s:i,s:i}", "id", "libstdc++", "headers_release", _GLIBCXX_RELEASE,
+                                           "headers_date", __GLIBCXX__, "cxx11_abi", _GLIBCXX_USE_CXX11_ABI));
+#else
+    put(d, "stdlib_compiled", Py_BuildValue("{s:s,s:s}", "id", "unknown", "reason", "unsupported C++ header metadata"));
+#endif
+    QString reported, error;
+    const QString own = ownModulePath(&reported, &error);
+    put(d, "module_path", own.isEmpty() ? (Py_INCREF(Py_None), Py_None) : pyStr(own));
+    put(d, "module_path_reported", reported.isEmpty() ? (Py_INCREF(Py_None), Py_None) : pyStr(reported));
+    put(d, "module_path_error", error.isEmpty() ? (Py_INCREF(Py_None), Py_None) : pyStr(error));
+    LoadedImages images;
+    dl_iterate_phdr(&collectLoadedImage, &images);
+    PyObject *paths = PyDict_New(), *candidates = PyDict_New(), *statuses = PyDict_New();
+    for (const char *label : kLinuxLibraries) {
+        const auto list = images.value(QString::fromLatin1(label));
+        PyObject *entries = PyList_New(0);
+        for (const LoadedImage &image : list) {
+            PyObject *entry = PyDict_New();
+            put(entry, "reported", pyStr(image.reported));
+            put(entry, "path", image.canonical.isEmpty() ? (Py_INCREF(Py_None), Py_None) : pyStr(image.canonical));
+            put(entry, "error", image.error.isEmpty() ? (Py_INCREF(Py_None), Py_None) : pyStr(image.error));
+            put(entry, "address", PyLong_FromUnsignedLongLong(image.address));
+            PyList_Append(entries, entry);
+            Py_DECREF(entry);
+        }
+        put(candidates, label, entries);
+        const bool unique = list.size() == 1 && list.first().error.isEmpty();
+        put(paths, label, unique ? pyStr(list.first().canonical) : (Py_INCREF(Py_None), Py_None));
+        const bool optional = std::strcmp(label, "libvulkan.so.1") == 0;
+        const char *state = unique ? "available" : list.isEmpty() ? (optional ? "not_loaded" : "error")
+                                                  : list.size() > 1 ? "ambiguous" : "error";
+        const QString reason = unique ? QString() : list.isEmpty() ? QStringLiteral("no matching loaded image")
+                             : list.size() > 1 ? QStringLiteral("multiple matching loaded images") : list.first().error;
+        PyObject *status = Py_BuildValue("{s:s}", "state", state);
+        put(status, "reason", reason.isEmpty() ? (Py_INCREF(Py_None), Py_None) : pyStr(reason));
+        put(statuses, label, status);
+    }
+    put(d, "loaded_modules", paths);
+    put(d, "loaded_module_candidates", candidates);
+    put(d, "loaded_module_status", statuses);
+}
+#endif
+
+#ifdef Q_OS_WIN
 QString ownModulePath()
 {
     HMODULE module = nullptr;
@@ -107,6 +244,7 @@ QString ownModulePath()
     const DWORD n = GetModuleFileNameW(module, buffer, DWORD(std::size(buffer)));
     return QString::fromWCharArray(buffer, int(n));
 }
+#endif
 
 // ---------------------------------------------------------------- info
 
@@ -118,9 +256,12 @@ PyObject *runtime_info(PyObject *, PyObject *)
     put(d, "abi", PyLong_FromLong(SRPSS_NATIVE_CORE_ABI));
     put(d, "qt_compiled", PyUnicode_FromString(QT_VERSION_STR));
     put(d, "qt_runtime", PyUnicode_FromString(qVersion()));
+#ifdef Q_OS_WIN
     put(d, "msc_full_ver", PyLong_FromLong(_MSC_FULL_VER));
+#endif
     put(d, "py_limited_api", PyLong_FromLong(Py_LIMITED_API));
     put(d, "with_quick", PyBool_FromLong(1));
+#ifdef Q_OS_WIN
     put(d, "module_path", pyStr(ownModulePath()));
     PyObject *paths = PyDict_New();
     const wchar_t *names[] = { L"Qt6Core.dll",     L"Qt6Gui.dll",       L"Qt6Qml.dll",
@@ -133,6 +274,9 @@ PyObject *runtime_info(PyObject *, PyObject *)
         put(paths, key.constData(), path.isEmpty() ? (Py_INCREF(Py_None), Py_None) : pyStr(path));
     }
     put(d, "loaded_modules", paths);
+#else
+    linuxRuntimeInfo(d);
+#endif
     return d;
 }
 

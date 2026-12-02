@@ -129,6 +129,10 @@ target_compile_definitions(_srpss_native_core PRIVATE
     SRPSS_NATIVE_CORE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(_srpss_native_core PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Qml Qt6::Quick
                       Qt6::QuickPrivate)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_definitions(_srpss_native_core PRIVATE _GNU_SOURCE)
+    target_link_libraries(_srpss_native_core PRIVATE ${CMAKE_DL_LIBS})
+endif()
 if(MSVC)
     target_compile_options(_srpss_native_core PRIVATE /W4 /permissive- /Zc:__cplusplus /utf-8)
     # No FH4 exception handler (compile /d2FH4-, link /d2:-FH4-): the module then imports nothing from

@@ -1055,7 +1055,10 @@ def round_steady(core, engine, app, api: str, packs: dict) -> dict:
                         scene.draw(1)
                         drawn += 1
                         if drawn % 2000 == 0:
-                            private.append(round(core.process_counters().get("private_mib", 0.0), 2))
+                            if sys.platform == "linux":
+                                private.append(core.process_counters())
+                            else:
+                                private.append(round(core.process_counters().get("private_mib", 0.0), 2))
                     seconds = time.perf_counter() - started
                     last, counters_last = core.composite_live(), core.process_counters()
                     if control:
@@ -1079,6 +1082,12 @@ def round_steady(core, engine, app, api: str, packs: dict) -> dict:
                                     "private_mib": [counters_first.get("private_mib"),
                                                     counters_last.get("private_mib")],
                                     "handles": [counters_first.get("handles"), counters_last.get("handles")]}
+                    if sys.platform == "linux":
+                        for field in ("private_mib_samples", "private_mib", "handles"):
+                            facts[label].pop(field)
+                        measurements = host_check.process_measurements([counters_first, *private, counters_last])
+                        facts[label]["process_measurements"] = measurements
+                        checks[f"{label}_process_measurements_available"] = measurements["valid"]
                     if control:
                         checks[f"{label}_streams_made_again_grow_the_count"] = created >= drawn // 2
                     else:

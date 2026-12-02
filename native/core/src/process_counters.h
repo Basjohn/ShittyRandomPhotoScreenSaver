@@ -6,7 +6,9 @@
 
 namespace srpss_core {
 
-// One JSON object: handles, gdi_objects, user_objects, threads, private_mib, working_set_mib.
+// Windows: handles, gdi_objects, user_objects, threads, private_mib, working_set_mib (unchanged).
+// Linux: platform plus metrics, each with state/value/unit/source and an error/unsupported reason.
+// private_resident_mib is Private_Clean + Private_Dirty + Private_Hugetlb; it is not Windows private commit.
 QByteArray processCountersJson();
 
 } // namespace srpss_core

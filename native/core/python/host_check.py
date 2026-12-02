@@ -45,6 +45,7 @@ from __future__ import annotations
 import argparse
 import gc
 import json
+import math
 import os
 import subprocess
 import sys
@@ -842,6 +843,92 @@ def qt_alone_cycle_ok(steps: dict) -> bool:
             and steps.get("frames") == QT_ALONE_FRAMES)
 
 
+LINUX_PROCESS_METRICS = {
+    "fds": ("count", "/proc/self/fd"), "threads": ("count", "/proc/self/status:Threads"),
+    "rss_mib": ("MiB", "/proc/self/smaps_rollup:Rss"),
+    "private_resident_mib": ("MiB", "/proc/self/smaps_rollup:Private_Clean+Private_Dirty+Private_Hugetlb"),
+}
+
+
+def _finite_number(value) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def measurement_series(readings: list[dict], specifications: dict[str, tuple[str, str]]) -> dict:
+    """Validate explicit counter capabilities before deriving any numeric lifecycle summary."""
+    errors, values = [], {name: [] for name in specifications}
+    if len(readings) < 2 or not specifications:
+        errors.append("at least two readings and a nonempty metric specification are required")
+    for index, reading in enumerate(readings):
+        metrics = reading.get("metrics") if isinstance(reading, dict) else None
+        for name, (unit, source) in specifications.items():
+            entry = metrics.get(name) if isinstance(metrics, dict) else None
+            value = entry.get("value") if isinstance(entry, dict) else None
+            if (not isinstance(entry, dict) or entry.get("state") != "available" or entry.get("unit") != unit
+                    or entry.get("source") != source or not _finite_number(value)
+                    or value < 0 or unit == "count" and value != int(value)):
+                reason = entry.get("reason", "missing/invalid value, state, unit or source") if isinstance(entry, dict) else "missing metric"
+                errors.append(f"reading {index} {name}: {reason}")
+            else:
+                values[name].append(value)
+    result = {"valid": not errors, "errors": errors, "samples": len(readings),
+              "specifications": dict(specifications), "metrics": {}}
+    if errors:
+        return result
+    half = len(readings) // 2
+    for name, numbers in values.items():
+        result["metrics"][name] = {"slope": _slope(numbers), "delta": numbers[-1] - numbers[0],
+                                   "trough_growth": min(numbers[half:]) - min(numbers[:half]),
+                                   "range": max(numbers) - min(numbers), "first": numbers[0], "last": numbers[-1]}
+    return result
+
+
+def compare_measurements(ours: dict, control: dict, *, count: str, threads: str, memory: str) -> dict:
+    """Matched-control falsifiers; invalid or incompatible measurements cannot become a successful comparison."""
+    result = {"measurements_valid": False, count: False, threads: False, memory: False,
+              "policy": "matched_control_provisional", "reason": "invalid or incompatible measurement series"}
+    required = {count: ("slope",), threads: ("delta",), memory: ("trough_growth", "range")}
+    if not isinstance(ours, dict) or not isinstance(control, dict):
+        return result
+    for series in (ours, control):
+        samples, specifications = series.get("samples"), series.get("specifications")
+        if (series.get("valid") is not True or isinstance(samples, bool) or not isinstance(samples, int) or samples < 2
+                or not isinstance(specifications, dict) or not all(name in specifications for name in required)
+                or not isinstance(series.get("metrics"), dict)):
+            return result
+    if ours["samples"] != control["samples"] or ours["specifications"] != control["specifications"]:
+        return result
+    for series in (ours, control):
+        for name, fields in required.items():
+            entry = series["metrics"].get(name)
+            if not isinstance(entry, dict) or any(not _finite_number(entry.get(field)) for field in fields):
+                return result
+        if series["metrics"][memory]["range"] < 0:
+            return result
+    a, b = ours["metrics"], control["metrics"]
+    result.update(measurements_valid=True, reason=None)
+    result[count] = a[count]["slope"] <= max(b[count]["slope"], 0.)
+    result[threads] = a[threads]["delta"] <= max(b[threads]["delta"], 0.)
+    result[memory] = a[memory]["trough_growth"] <= max(b[memory]["trough_growth"], 0.) + b[memory]["range"]
+    result["memory_tolerance_mib"] = b[memory]["range"]
+    return result
+
+
+def process_measurements(readings: list[dict]) -> dict:
+    """The admitted Linux process metrics, with raw error/capability records retained for the receipt."""
+    result = measurement_series(readings, LINUX_PROCESS_METRICS)
+    if any(not isinstance(reading, dict) or reading.get("platform") != "linux" for reading in readings):
+        result.update(valid=False, metrics={})
+        result["errors"].append("process counter platform is not linux")
+    result["readings"] = readings
+    return result
+
+
 def _series(core, app, run, cycles: int) -> dict:
     for _ in range(LIFECYCLE_WARMUP_CYCLES):
         run()
@@ -851,6 +938,8 @@ def _series(core, app, run, cycles: int) -> dict:
         oks.append(run())
         _flush_deletes(app)
         readings.append(core.process_counters())
+    if sys.platform == "linux":
+        return dict(process_measurements(readings), cycles_ok=oks)
     handles = [r["handles"] for r in readings]
     users = [r["user_objects"] for r in readings]
     private = [r.get("private_mib", 0.0) for r in readings]
@@ -870,6 +959,8 @@ def _series(core, app, run, cycles: int) -> dict:
 
 def _against(ours: dict, control: dict) -> dict:
     """Our kind against its control: the core may add nothing Qt alone does not show on this API."""
+    if sys.platform == "linux":
+        return compare_measurements(ours, control, count="fds", threads="threads", memory="private_resident_mib")
     tolerance = max(PRIVATE_PLATEAU_TOLERANCE_MIB, control["private_range_mib"])
     return {
         "handles": (ours["handle_slope_per_cycle"] is not None and control["handle_slope_per_cycle"] is not None
@@ -911,11 +1002,15 @@ def round_lifecycle(core, engine, app, api: str, cycles: int) -> dict:
     comparisons: dict = {}
     for kind, s in series.items():
         checks[f"{kind}_every_cycle_ok"] = all(s["cycles_ok"])
-        checks[f"{kind}_threads_flat"] = abs(s["threads_last_minus_first"]) <= THREAD_TOLERANCE
+        if sys.platform == "linux":
+            checks[f"{kind}_measurements_valid"] = s["valid"] and bool(s["cycles_ok"])
+        else:
+            checks[f"{kind}_threads_flat"] = abs(s["threads_last_minus_first"]) <= THREAD_TOLERANCE
     for control, ours in pairs:
         result = _against(series[ours], series[control])
         comparisons[ours] = dict(result, control=control)
-        for measure in ("handles", "user_objects", "private_bytes"):
+        measures = ("measurements_valid", "fds", "threads", "private_resident_mib") if sys.platform == "linux" else ("handles", "user_objects", "private_bytes")
+        for measure in measures:
             checks[f"{ours}_{measure}_no_more_than_{control}"] = result[measure]
     return {"cycles": cycles, "warmup": LIFECYCLE_WARMUP_CYCLES, "series": series, "comparisons": comparisons,
             "checks": checks, "pass": all(checks.values()), "live_hosts_after": core.live_hosts()}
