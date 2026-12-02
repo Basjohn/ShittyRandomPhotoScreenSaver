@@ -91,6 +91,17 @@ def test_bad_file_is_refused_before_any_candidate_import(tmp_path, monkeypatch):
         loader.load(tmp_path)
 
 
+def test_missing_dependency_is_refused_before_candidate_execution(tmp_path, monkeypatch):
+    from tests.test_native_core_elf_check import _image
+    path = tmp_path / f'{loader.MODULE_NAME}.abi3.so'
+    path.write_bytes(_image().replace(b'libc.so.6', b'lost.so.6'))
+    monkeypatch.delitem(sys.modules, loader.MODULE_NAME, raising=False)
+    monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, 'create_module',
+                        lambda *_: pytest.fail('candidate executed before missing dependency was refused'))
+    with pytest.raises(loader.NativeCoreUnavailable, match='lost.so.6: expected one already-mapped image'):
+        loader.load(tmp_path)
+
+
 def test_ambiguous_native_module_files_refuse_before_import(tmp_path, monkeypatch):
     for suffix in ('.abi3.so', '.so'):
         (tmp_path / f'{loader.MODULE_NAME}{suffix}').write_bytes(b'not loaded')
