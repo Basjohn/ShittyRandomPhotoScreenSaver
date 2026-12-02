@@ -53,8 +53,8 @@ def anchors(knots, phase):
     return x[i]+phase*(x[i+1]-x[i]),x[j-1]+phase*(x[j]-x[j-1])
 
 
-def _spline_jet(knots, xs):
-    """Value, d/dx and d2/dx2 of the exact cloth fields at axial x (inside the history)."""
+def _prepare_jet(knots, xs):
+    """Gather each query's four axial/field controls from one chronological history."""
     knots=np.asarray(knots,float);xs=np.atleast_1d(np.asarray(xs,float))
     lo=np.clip(np.searchsorted(knots[:,0,0],xs,side='right')-1,0,len(knots)-2)
     controls=knots[np.clip(lo[:,None]+np.arange(-1,3),0,len(knots)-1)].copy()
@@ -64,7 +64,11 @@ def _spline_jet(knots, xs):
     values[first,0,:2]=controls[first,0,0,1:3]
     controls[last,3,0,:3]=2*controls[last,2,0,:3]-controls[last,1,0,:3]
     values[last,3,:2]=controls[last,3,0,1:3]
-    axial=controls[:,:,0,0]
+    return controls[:,:,0,0], values, xs
+
+
+def _jet_arithmetic(axial, values, xs):
+    """Evaluate independent prepared rows as value, d/dx and d2/dx2 cloth fields."""
     u=np.clip((xs-axial[:,1])/(axial[:,2]-axial[:,1]),0,1)
     def weights(u):
         cube=u**3
@@ -77,6 +81,11 @@ def _spline_jet(knots, xs):
     dx,ddx=(dw*axial).sum(1),(ddw*axial).sum(1)
     du,ddu=(dw[:,:,None]*values).sum(1),(ddw[:,:,None]*values).sum(1)
     return (w[:,:,None]*values).sum(1),du/dx[:,None],(ddu*dx[:,None]-du*ddx[:,None])/dx[:,None]**3
+
+
+def _spline_jet(knots, xs):
+    """Value, d/dx and d2/dx2 of the exact cloth fields at axial x (inside the history)."""
+    return _jet_arithmetic(*_prepare_jet(knots, xs))
 
 
 def anchored_values(knots, xs, phase, before):
@@ -145,20 +154,30 @@ def continuation_bounds(packet, translation, camber):
             else np.zeros((0,1,4),np.float32))
     origin = np.asarray(packet.world_origin)+translation
     low, high = np.array((0.,0.)), np.array((0.,0.))
+    paths, batches = [], []
     for path in rows:
         count,start,capacity = int(path[0,0]),int(path[1,1]),int(path[1,2])
         if count<3 or min(path[2,3],path[3,3])<=0.0:continue
         history=path[4:].reshape(-1,5,4)[(start+np.arange(count))%capacity]
+        index = None
+        if count>=2*ANCHOR_INSET+2:
+            index = 2*len(batches)
+            batches.append(_prepare_jet(history, anchors(history,path[1,3])))
+        paths.append((path,count,start,capacity,history,index))
+    # Each path gathers from its own history; all anchored endpoints share one arithmetic batch.
+    all_jets = (_jet_arithmetic(*(np.concatenate([batch[k] for batch in batches], axis=0)
+                                 for k in range(3))) if batches else None)
+    for path,count,start,capacity,history,index in paths:
         radius=float(history[:,0,3].max())*np.sqrt(1.+camber*camber)
         centre=history[:,0,1:3]+origin[1:]
         low=np.minimum(low,centre.min(axis=0)-radius);high=np.maximum(high,centre.max(axis=0)+radius)
         indices=(start+np.array((0,1,2,count-3,count-2,count-1)))%capacity
         controls=path[4:].reshape(-1,5,4)[indices]
         anchored=count>=2*ANCHOR_INSET+2
-        anchored_jets = _spline_jet(history, anchors(history,path[1,3])) if anchored else None
+        anchored_jets = tuple(value[index:index+2] for value in all_jets) if anchored else None
         for endpoint,(before,knots) in enumerate(((True,controls[:3]),(False,controls[3:]))):
             if anchored:
-                # Both endpoints use the same local history; evaluate the vectorized jet once.
+                # Recover this path's tail/head rows without changing the bounds reduction order.
                 v,d,dd=(value[endpoint] for value in anchored_jets)
                 i=ANCHOR_INSET if before else count-2-ANCHOR_INSET
                 reach=abs(float(history[i+1,0,0]-history[i,0,0]))

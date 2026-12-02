@@ -88,30 +88,50 @@ def test_ring_wrap_culling_uses_original_station_indices():
     assert body[0]%(8*6*8)==0 and body[1]%(8*6*8)==0
 
 
-@pytest.mark.parametrize('steps', (0, 3, 5, 32, 100))
-@pytest.mark.parametrize('camber', (0., .7))
-def test_bounds_batch_independent_and_endpoint_work_once_per_path(monkeypatch, steps, camber):
+def _mixed_bounds_packet(layout, phase):
+    """Test-owned chronological paths placed at distinct physical ring starts."""
+    from core.ribbon_packet import RibbonPacket
+    capacity=20;rows=[]
+    for j,(count,start,visible) in enumerate(layout):
+        path=np.zeros((4+capacity*5,4),np.float32)
+        path[0,0]=count;path[1,1:4]=(start,capacity,phase)
+        path[2,3]=1.;path[3,3]=float(visible)
+        history=np.zeros((count,5,4),np.float32)
+        x=np.cumsum(.25+.03*np.arange(count))
+        history[:,0,0]=x;history[:,0,1]=1.+np.sin(x+j)
+        history[:,0,2]=.4*j+.3*np.cos(x);history[:,0,3]=.4+.03*j
+        history[:,1,1]=.15*np.sin(x*.4)
+        path[4:].reshape(-1,5,4)[(start+np.arange(count))%capacity]=history
+        rows.append(path)
+    return RibbonPacket(b''.join(row.tobytes() for row in rows),len(rows),0,(1.2,-.1,.3))
+
+
+@pytest.mark.parametrize('layout', (
+    (), ((2,0,True),(3,19,True),(5,7,True),(9,17,False)),
+    ((3,19,True),(6,0,True),(9,17,True),(5,7,True),(17,11,True),(8,18,False)),
+))
+@pytest.mark.parametrize('phase', (0.,1.))
+def test_bounds_batch_matches_independent_paths_and_scalar_rows(monkeypatch, layout, phase):
     from core import ribbon_continuation as bounds
-    ring=RibbonRing(3,capacity=32)
-    for i in range(steps):
-        ring.append(i/6,[(i*.25,2.+np.sin(i*.3+j),.4*j) for j in range(3)],
-                    [.4,.6,.8],twists=.1*i)
-    packet=ring.packet();shift=np.array((1.25,-.2,.4))
-    jet,anchor=bounds._spline_jet,bounds.anchors
-    batches=[];anchor_calls=[]
-    def observed_jet(history, xs):
-        batches.append(len(xs));return jet(history,xs)
-    def observed_anchor(*args):
-        anchor_calls.append(1);return anchor(*args)
-    monkeypatch.setattr(bounds,'_spline_jet',observed_jet)
-    monkeypatch.setattr(bounds,'anchors',observed_anchor)
+    from core.ribbon_packet import RibbonPacket
+    packet=_mixed_bounds_packet(layout,phase);shift=np.array((1.25,-.2,.4));camber=.7
+    rows=(np.frombuffer(packet.payload,np.float32).reshape(packet.instances,-1,4) if packet.instances else [])
+    expected=((0.,.5),(0.,0.))
+    for row in rows:
+        single=RibbonPacket(row.tobytes(),1,0,packet.world_origin)
+        y,z=bounds.continuation_bounds(single,shift,camber)
+        expected=((0.,max(expected[0][1],y[1])),(min(expected[1][0],z[0]),max(expected[1][1],z[1])))
+    arithmetic=bounds._jet_arithmetic;batches=[]
+    def observed_arithmetic(axial, values, xs):
+        batches.append(len(xs));return arithmetic(axial,values,xs)
+    monkeypatch.setattr(bounds,'_jet_arithmetic',observed_arithmetic)
     actual=bounds.continuation_bounds(packet,shift,camber)
     assert np.isfinite(actual).all()
-    anchored=steps>=2*bounds.ANCHOR_INSET+2
-    assert len(anchor_calls)==(packet.instances if anchored else 0)
-    assert batches==([2]*packet.instances if anchored else [])
-    def scalar_jets(history, xs):
-        pieces=[jet(history,[x]) for x in xs]
+    assert np.asarray(actual).tobytes()==np.asarray(expected).tobytes()
+    anchored=sum(count>=2*bounds.ANCHOR_INSET+2 and visible for count,_,visible in layout)
+    assert batches==([2*anchored] if anchored else [])
+    def scalar_rows(axial, values, xs):
+        pieces=[arithmetic(axial[i:i+1],values[i:i+1],xs[i:i+1]) for i in range(len(xs))]
         return tuple(np.concatenate([p[k] for p in pieces]) for k in range(3))
-    monkeypatch.setattr(bounds,'_spline_jet',scalar_jets)
-    assert bounds.continuation_bounds(packet,shift,camber)==actual
+    monkeypatch.setattr(bounds,'_jet_arithmetic',scalar_rows)
+    assert np.asarray(bounds.continuation_bounds(packet,shift,camber)).tobytes()==np.asarray(actual).tobytes()

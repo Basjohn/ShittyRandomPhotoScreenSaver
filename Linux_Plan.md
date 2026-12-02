@@ -1,8 +1,7 @@
 # SRPSS | Linux Plan
 
 Live, ordered Linux work. [`Current_Plan.md` §1 / 8.20](Current_Plan.md#1-order-of-work-strict) is the sole global
-sequence: Waveform fixes/optimisation, **8.20 Linux**,
-then Settings persistence (retaining its Studio prerequisite and L0-L7 contract). Spectrum and the admitted
+remaining sequence: **8.20 Linux**, then Settings persistence (retaining its Studio prerequisite and L0-L7 contract). Spectrum and the admitted
 reactivity reference sets are accepted; do not reopen them. No other Linux backlog displaces that sequence.
 `[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated). Not a changelog.
 Durable rules: [`Docs/Guardrails/Linux_Compatibility.md`](Docs/Guardrails/Linux_Compatibility.md); how-to:
@@ -49,7 +48,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 
 ## 2. Ordered checklist
 
-### 8.20: admitted native-core compatibility, Debian testing and packaging (after Waveform, before Settings)
+### 8.20: admitted native-core compatibility, Debian testing and packaging (first, before Settings)
 
 Run A → B → C → D → E. Independent read-only packaging research may use an otherwise free slot, but must not
 interrupt Waveform or the port, and no frozen format is admitted as functional until the native payload is proved.

@@ -4,7 +4,7 @@ Live, ordered work only. `[ ]` work remains; `[~]` a candidate exists but is una
 implicit pass). Remove completed work; retain only extremely brief, useful native-core reference boxes. Durable contracts live in
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
-**Operator sequencing (2 Dec, latest):** Waveform fixes/optimisation (8.5), bounded best-effort Linux native-core
+**Operator sequencing (2 Dec, latest):** bounded best-effort Linux native-core
 compatibility (8.20), then Settings persistence in proportion to the change (step 7 / item 6, retaining its Studio
 prerequisite and L0-L7 contract). Keep that sequence contiguous before resuming the older optimisation queue.
 Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec). Existing live/visible/load holds for
@@ -37,7 +37,7 @@ product builds/installers still need a request. Visual work is judged on rendere
 its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim of "fixed" needs the failure reproduced first.
 
 **Linux compatibility:** [`Linux_Plan.md`](Linux_Plan.md#2-ordered-checklist) owns the admitted 8.20 native-core
-port, Debian WSL2 testing and Linux distribution packaging, immediately after Waveform and before Settings
+port, Debian WSL2 testing and Linux distribution packaging, now first, before Settings
 (operator, 1 Dec). The Linux plan owns the internal order; its unrelated backlog does not reorder this plan.
 **Windows continuity at every merged checkpoint, including an interrupted task**, is binding
 (`Docs/Guardrails/Linux_Compatibility.md` §1, §5, §9). The operator's installed Debian WSL2 is now available
@@ -66,11 +66,9 @@ optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proo
 tools are named in each mode's own guide.
 
 **Order (updated 1 Dec; the only global order in this plan; each step says why it sits there).**
-The latest operator order is **8.5 Waveform
-fixes/optimisation → 8.20 bounded best-effort Linux native-core compatibility → step 7 Settings persistence**.
-Keep the Waveform → Linux → Settings flow contiguous. The
-intermittent cursor report is on the Watchlist after its automated fix (operator, 2 Dec). Waveform is promoted because the operator reports it is currently the slowest mode. Its fixes must use the
-accepted reactivity reference sets for affected-case comparisons. Step 7 retains its Studio prerequisite. The older step 6/8 parallel queue
+The remaining promoted order is **8.20 bounded best-effort Linux native-core compatibility → step 7 Settings persistence**.
+Keep this flow contiguous. The intermittent cursor report is on the Watchlist after its automated fix (operator, 2 Dec).
+Further mode fixes use the accepted reactivity reference sets for affected-case comparisons. Step 7 retains its Studio prerequisite. The older step 6/8 parallel queue
 resumes after this promoted sequence; their live checklists and proof budgets are below. Operator, 29 Nov:
 "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now are fixes that are
 needed ... and the optimizations because they are significantly needed. 90% Gpu usage is not a shippable screensaver,
@@ -84,7 +82,7 @@ put off because other load is running: a take under load is the real-life case, 
 5. Done: the flip (Vulkan the default, OpenGL selectable; the backend setting landed 29 Nov).
 
 The Qt 6.12.1 wheels are published; the operator directs the coordinated runtime/SDK bump and deferred Vulkan
-verification now (N0.6 below), without interrupting Waveform's remaining floor investigation.
+verification now (N0.6 below), with the remaining desktop validation kept at N0.6.
 
 6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed
    (ABI 53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits:
@@ -136,7 +134,7 @@ Manager reads utilisation at the current clock (light modes run at 400-800 MHz, 
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
-runs. The latest operator sequence puts Waveform 8.5 first, then Linux core compatibility 8.20 and step 7 Settings persistence; the remaining boxes then follow reward:
+runs. The remaining operator sequence puts Linux core compatibility 8.20 first, then step 7 Settings persistence; the remaining boxes then follow reward:
 - [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
   Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
@@ -198,7 +196,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30
   Nov): at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before
-  any optimisation. After the promoted Waveform 8.5, Linux core 8.20 and step 7 Settings passes, ahead of 8.3 round 2 in the remaining GPU queue.
+  any optimisation. After the promoted Linux core 8.20 and step 7 Settings passes, ahead of 8.3 round 2 in the remaining GPU queue.
   - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds
     a 4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
     saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
@@ -209,22 +207,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
-- [ ] **8.5 Waveform — FIRST OPTIMISATION PRIORITY** (operator, 30 Nov: currently the slowest mode).
-  Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
-  Findings, hypotheses and resumable commands: `Docs/Future_Work/Waveform_Performance_Investigation.md`.
-  Accepted exact CPU and floor-shader slices pass their affected proof gates without replacing reference
-  bytes. The investigation document owns findings, measurements and receipts.
-  - [ ] **Deeper Waveform investigation remains first** (operator, 2 Dec): G01's exact floor shader saving is a
-    slice, not the end of optimisation. Native warmed churn and the GUI request boundary are investigated.
-    The quiet G02c/B05 slice passes complete L/P. Next follow B06: scratch-batch endpoint jet math across
-    ribbon paths; require bitwise bounds/records, useful paired bounds and whole-owner savings before editing.
-    Reject it if gather/stack allocations erase the gain; no cache or reduced iteration count.
-    Keep production delivery gaps, hidden GPU costs and CPU recording costs distinct; no cache/transport rewrite
-    without measured cause. Record each falsifiable experiment before implementation; no fidelity/resolution/
-    cadence concession. Linux does not displace this investigation.
-    Tell the operator explicitly before moving to Linux or Settings. The eventual Waveform report must distinguish
-    mode-specific savings from any proved shared Vulkan/Core/Pipeline gains; do not count diagnostics as runtime gains.
-- [ ] **8.20 Linux native-core compatibility — AFTER WAVEFORM, BEFORE SETTINGS** (operator, 30 Nov;
+- [ ] **8.20 Linux native-core compatibility — FIRST, BEFORE SETTINGS** (operator, 30 Nov;
   scope expanded 1 Dec): [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist) is the sole detailed dispatch
   checklist: establish isolated Debian WSL2 execution; port and verify the existing native core/worker and
   build/staging path; generate DEB and AppImage from the same per-profile frozen Linux payload, retaining the
@@ -261,8 +244,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
-- [ ] Resume in the latest order: Waveform 8.5,
-  Linux core 8.20, then step 7 Settings persistence; their checklists above own next actions. Reuse accepted
+- [ ] Resume in the latest order: Linux core 8.20, then step 7 Settings persistence; their checklists above own next actions. Reuse accepted
   reference sets and proof tooling for affected changes only. The lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
@@ -270,7 +252,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into
   main and document remaining work at 95% used (latest operator instruction). Recording/replay wall time is separate
   from model allowance; do not stop a useful capture merely because it takes time. Check allowance before each dispatch.
-- [ ] After the promoted Waveform 8.5, Linux core 8.20 and step 7 Settings passes, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
+- [ ] After the promoted Linux core 8.20 and step 7 Settings passes, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
   E rankings: nvidia-smi shows no material cross-API window overhead; PDH under-reports OpenGL. Bubble is landed.
   Remaining: EB visible/hidden attribution and fused near-lens fade (8.4), switch GUI/resource gaps (step 6), then
   Neon Lake's reflected-sky work (8.3 round 2). Retakes requiring real displays retain the existing operator hold.
@@ -332,7 +314,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Open work by slot**
 
-The latest sequence above owns dispatch: Waveform 8.5 → Linux core 8.20 → step 7 Settings persistence.
+The latest sequence above owns dispatch: Linux core 8.20 → step 7 Settings persistence.
 Use the operator's Codex roster in Resume here;
 the lead audits every slice, with Terra 6.1 High only where critical risk justifies an independent audit.
 
@@ -668,8 +650,8 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
   - [~] The P1 desktop window's alpha, DPI and sleep/wake behaviour, validated by the lead on Display 1 (hidden-host
     results do not close it).
   - [~] **Qt 6.12.1 bump (operator, 1 Dec: bump now).** All four wheels are published. Upgrade the coordinated
-    runtime pins and repo venv, rebuild the matching native module and run the deferred validation below; keep
-    Waveform 8.5 and its open floor investigation intact. The existing dashboard must exit before wheel replacement
+    runtime pins and repo venv, rebuild the matching native module and run the deferred validation below; preserve
+    the accepted mode references and their affected-layer proof contracts. The existing dashboard must exit before wheel replacement
     because its worker holds the Qt and Shiboken DLLs.
     Previous gate: keep runtime and SDK on 6.12.0 until all
     four matching Python wheels (PySide6, PySide6_Addons, PySide6_Essentials, shiboken6) are on PyPI. The 6.12.1 SDK

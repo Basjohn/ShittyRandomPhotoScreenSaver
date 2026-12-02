@@ -1,7 +1,7 @@
 # Waveform performance investigation
 
-Current_Plan.md 8.5 owns sequencing. This document owns findings, rejected explanations and bounded experiments;
-it is not acceptance of a rendering or reactivity change. The initial protected High/Vulkan L/P reference milestone
+Current_Plan.md owns sequencing. This document owns findings, rejected explanations, bounded experiments and
+explicit slice acceptance below; a proposed experiment alone is not acceptance. The initial protected High/Vulkan L/P reference milestone
 is complete (Fast_Reactivity_Baselines.md 18.7 owns Waveform). Timing/source-emission/live/physical gates stay separate.
 
 ## Constraints and starting evidence
@@ -650,7 +650,7 @@ B05's one-line validator and G02c's shader change can share the next affected L/
 cases and the two P cases. Do not replay other modes or replace any reference. No C++/ABI build is needed for the
 shader packs; use the already verified maintained QSB bake outputs bound to exact generated source and Qt 6.12.1.
 
-### B06: batch endpoint jet math across ribbon paths (next bounded scratch investigation)
+### B06: batch endpoint jet math across ribbon paths
 
 Terra High source assessment finds a feasible but uncertain larger CPU lead: bounds currently call `_spline_jet`
 for each admitted anchored ribbon (about 2.1 calls/record in C06), each doing the same row-wise NumPy setup for two
@@ -675,3 +675,62 @@ B05 now has actual record-byte proof beyond the earlier dictionary equality. Acc
 reference replacement, schema/ABI changes, target/resolution changes or scheduling changes. Gains remain
 Waveform-specific; no shared Vulkan/Core/Pipeline runtime gain is established. B06 is the next scratch lead,
 not an accepted optimisation or reason to replay other modes.
+
+B06 scratch passes 120 bitwise synthetic bounds cases, including empty/short/mixed/anchored paths, wrapped starts,
+phase limits and skipped paths. Nineteen deliberately degenerate cases preserve NaN bits as parity controls,
+not admission evidence. Both actual-owner runs complete 660 inputs / 597 drawn / 63 priming, 597 paired calls,
+597 publications, no refusal/route/resource failures. Bounds outputs are bitwise equal; whole encoded records
+are byte-identical (`20261202_b06/summary.json`, separate bounds/encode receipts).
+
+After 60 warm calls, bounds baseline/candidate medians are 0.8229/0.5495 ms, paired median saving 0.2887 ms.
+Whole encoding medians are 2.8879/2.6212 ms, paired median saving 0.2878 ms (about 10% of baseline median).
+The paired mean saving is 0.3024 ms. Execution order matters, but both order groups improve (baseline-first
+0.3734 ms and candidate-first 0.1781 ms paired median saving); this is a single-host owner diagnostic, not live FPS.
+Actual two-path/256-knot history retention is 40,960 rather than 20,480 bytes during the call, plus about 3,104
+prepared / 672 combined-input / 384 output bytes; eight such paths retain 163,840 bytes rather than 20,480.
+These transient arrays are freed with the call; no persistent cache/state is added. The measured owner gain
+includes gathering/stacking allocations. Terra High finds no source blocker and requests mixed-path functional
+parity plus one populated batch calculation per call.
+
+Admit a narrow B06 production candidate at the existing continuation owner: extract the shared jet preparation/
+arithmetic helpers, batch only admitted anchored endpoint rows, retain the small-count endpoint policy and exact
+sequential bounds reductions. Keep helper docstrings accurate and update the old per-path call-count guard to
+functional scalar/batch parity and one-batch work removal. Run focused continuation/culling tests, then the five
+affected stored L cases. Reuse G02c/B05's just-completed P proof only while all record bytes and shader pack hashes
+remain identical; do not rerender unrelated modes or unchanged shader pixels.
+
+
+### B06 acceptance and close of the promoted Waveform pass (2 Dec)
+
+The production helpers match the audited scratch executable AST. Thirteen focused continuation/culling tests pass
+(six Qt cases excluded); mixed short/anchored/skipped/wrapped histories preserve independent-path and scalar-row
+results bitwise and prove one populated arithmetic batch. The complete five-case L comparison passes in 162.9 s.
+
+The expanded P owner has separate coverage: canonical 5,455 inputs / 5,392 drawn / 63 priming compares all 5,392
+bounds calls and 728 standalone spline-jet calls against isolated pre-B06 functions, bitwise; the stage prefix
+372 / 309 drawn / 63 priming compares 309 bounds and 36 jets. Both have zero refusal/route/resource failures.
+Baseline function ASTs match accepted commit `29958d292`. Recording, seed, fixture, settings, presentation,
+module and all shader packs are bound; all other production owners/resources and the harness remain unchanged.
+The changed helpers have no persistent state or input mutations. Exact outputs on every actual expanded call,
+with these deterministic input/owner bindings, preserve the full delivery sequence by induction.
+
+This composes with the actual G02c/B05 full Vulkan P proof; it is not a direct comparison against the pruned old
+raw delivery files. Terra High audited this composition. No GPU rerender or unrelated-mode replay was needed.
+All 16 durable reference files remain byte-identical. Reproduce/check the composition with
+`.artifacts/scratch/reactivity_resume/b06_compose.py`; its receipt is
+`.artifacts/evidence/native_core/waveform_performance/20261202_b06_compare/slice_receipt.json`.
+The expanded paired runner and per-case receipts are retained under `20261202_b06_expanded_identity`.
+
+The promoted investigation/optimisation pass is complete. CPU bounds batching, flattening/validation and duplicate
+expression removal, plus exact floor shader work, are accepted without visual/reactivity retuning, reduced
+iterations, resolution or cadence. Measurements from different instruments/slices are not additive. Representative
+whole-owner diagnostics: the original bounds slice reduced encoding 3.575 → 2.9483 ms; B06's later paired encoding
+medians are 2.8879 → 2.6212 ms. G01's hidden GPU whole-render saving is about 0.454 ms; the later quiet G02c test
+saves 0.05185 ms. These are Waveform-specific gains, not a paired end-to-end production FPS result.
+
+No shared Vulkan/Core/Pipeline runtime improvement is proved. General diagnostic gains are the existing native
+resource-churn attribution, CPU recording/stream-write boundaries, preserved production delivery-phase analysis
+and scoped proof tooling. Warmed native allocation/rebinding churn was falsified; the production GUI request and
+swap-gap observations remain diagnostic follow-up in Current_Plan's existing step 6 / Vulkan audit queue. They do
+not justify a transport rewrite, changed pacer or speculative cache. Reopen Waveform for a concrete measured lead;
+Linux native-core compatibility is next, then Settings, as directed by the operator.

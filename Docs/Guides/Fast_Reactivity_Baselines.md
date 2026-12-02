@@ -657,6 +657,16 @@ run. Add a second hard guard for very large plans: an agent must not start an es
 >30 minute multi-mode/milestone proof without an explicit lead/operator milestone decision. The tool prints the
 components responsible so the waste can be removed instead of normalised.
 
+A completed affected-layer receipt can be composed with later CPU-only exact work when the lead proves the
+complete rendering input sequence is unchanged. Bind the accepted implementation and actual P receipt, recording,
+fixture/settings/seed/presentation, module, program and resources. Compare every changed calculation at the actual
+P owner over its full canonical/challenge prefixes, with exact output equality and unchanged deterministic state
+owners. Ordinary-view L identity alone does not establish expanded-view P inputs. State whether equivalence is
+proved by complete sequence comparison or by audited stateless-function equivalence and deterministic-owner
+composition. Retain counts and hashes in a composite receipt; do not claim a fresh pixel replay or direct comparison
+to deleted streams. If any premise is missing or a rendering input changes, run the affected P cases normally.
+This reuse never establishes T or C and never replaces the durable reference bytes.
+
 ### 14.3 Global/milestone sweeps
 
 All-mode proof is reserved for a change with genuinely broad authority, such as:

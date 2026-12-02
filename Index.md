@@ -119,7 +119,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | Shared lab context/target, production-host input experiments, bounded capture and retirement | `Docs/Guides/Visualizer_Labs.md`; `tools/labs/render_target.py` |
 | Shared ribbon history/width frames, oriented GPU prototype and open admission gates | `Docs/Reference/Ribbon_Path.md`; `core/ribbon_geometry.py` |
 | Shared planar reflection ownership, mirrored camera and rough receiver filtering | `Docs/Reference/Scene3D_Resources.md` → Planar reflections; `rendering/quick/scene3d/reflection.py` |
-| Waveform native performance findings, ranked theories and bounded experiments | `Docs/Future_Work/Waveform_Performance_Investigation.md`; `Current_Plan.md` 8.5 |
+| Waveform native performance findings, ranked theories and bounded experiments | `Docs/Future_Work/Waveform_Performance_Investigation.md` (accepted slices, cost limits and follow-up evidence) |
 | Waveform Ribbon lab, current visual gaps (§0B), preferred checkpoint, mock custody and generated floor maps | `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`; `tools/labs/waveform_ribbon_targets.py`; `Docs/Future_Work/Waveform_Ribbon.md` |
 | Waveform Ribbon rejected mist image, failure analysis and full-scene night-fog replacement proposals | `Docs/Reference/Waveform_Ribbon_Mist_Failure_and_Replacement.md` |
 | Waveform Ribbon latest Preset 3/four-ribbon, paired peak range and unified mist/floor targets | `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` section 1.1; `references/Preset3Goal1.png`; `references/Preset3ReactivityGoalExample.png`; `references/Mist Goal.png` |
