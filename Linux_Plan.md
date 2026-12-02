@@ -1,6 +1,6 @@
 # SRPSS | Linux Plan
 
-Live, ordered Linux work. [`Current_Plan.md` §1 / 8.20](Current_Plan.md#1-order-of-work-strict) is the sole global
+Live, ordered Linux work. [`Current_Plan.md` §1 / 8.20](Current_Plan.md#1-order-of-work-strict) owns the global
 remaining sequence: **8.20 Linux**, then Settings persistence (retaining its Studio prerequisite and L0-L7 contract). Spectrum and the admitted
 reactivity reference sets are accepted; do not reopen them. No other Linux backlog displaces that sequence.
 `[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated). Not a changelog.
@@ -50,8 +50,10 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 
 ### 8.20: admitted native-core compatibility, Debian testing and packaging (first, before Settings)
 
+Source findings and environment limits: [`Linux_Native_Core_Investigation.md`](Docs/Future_Work/Linux_Native_Core_Investigation.md).
+
 Run A → B → C → D → E. Independent read-only packaging research may use an otherwise free slot, but must not
-interrupt Waveform or the port, and no frozen format is admitted as functional until the native payload is proved.
+interrupt the port, and no frozen format is admitted as functional until the native payload is proved.
 The lead owns checkpoints and evidence; actual local agent access and backend capability must be probed, not
 assumed. Existing live/visible/load holds and GitHub native-module standing authorization apply. A frozen product
 build, installer or release publication still needs the operator's explicit request; stage and validate scripts
@@ -60,13 +62,10 @@ not permission to ship a silently degraded renderer or skip Linux tests that the
 
 #### A. Establish isolated Debian WSL2 verification and Windows continuity
 
-- [ ] Lead: from the existing Windows agent environment, prove `wsl.exe -d Debian -- ...` works, inventory the
-  actual distro/version, architecture, glibc, Python, available disk, WSLg, `glxinfo -B` and `vulkaninfo --summary`
-  (if available), D-Bus/Pulse/PipeWire and `/dev/dxg` capabilities. Record the real results and exact permission
-  or tool failures. Do not switch agent defaults, enable features, change WSL settings or install another distro.
-  Give the smallest necessary execution approval if the local Codex/Claude sandbox blocks WSL; a cloud agent
-  cannot reach the operator's Debian. See the guide's WSL section for the command shapes.
-- [ ] Lead: establish one isolated Linux staging/checkout layout on Debian's native filesystem (not `/mnt/f`
+- [ ] Finish the isolated Linux environment bootstrap (Terra Medium): exact committed source is staged and Windows
+  interpreter/Qt/module continuity is recorded in the investigation receipt; install task-local Python 3.14,
+  `.venv-linux` and pinned requirements, regenerate Linux RCC and check imports/pip. Keep the staging layout on
+  Debian's native filesystem (not `/mnt/f`
   or the Windows worktree); stage the exact committed task revision and explicit test resources, with commit,
   dirty-diff hash if any, Qt/ABI and artifact identity recorded. Do not copy credentials, real Settings, authored
   presets or the Windows `.venv`, and do not write back to Windows source/build trees from Linux. Keep Linux
@@ -86,16 +85,9 @@ not permission to ship a silently degraded renderer or skip Linux tests that the
 Expected reuse, subject to source/build verification: shaders and QSB packs, QRhi targets, compute passes,
 mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remain one shared implementation.
 
-- [ ] Audit the actual exclusion and platform couplings in the current tree, with a bounded owner/file inventory.
-  Confirmed starting points in the 1 Dec snapshot: `rendering/native/loader.py` rejects non-Windows and searches
-  `.pyd`; `native/core/src/packet_reader.cpp` uses Win32 mappings, MSVC fence/intrinsics and architecture guards;
-  `geometry_arena.cpp` has Win32 mapping ownership; `vulkan_context.cpp` loads `vulkan-1.dll`, enables the Win32
-  surface extension and queries Win32 presentation; `module.cpp` and `process_counters.cpp` depend on Windows
-  DLL/runtime/diagnostic APIs. `tools/native_sdk_fetch.py` and `.github/workflows/native-module.yml` are
-  Windows/MSVC-specific. Identify dependencies, CMake/private Qt, shader ABI, platform policy and callers
-  before changing them; do not blanket-disable required functionality. Verify current source paths and other
-  couplings rather than treating this list as exhaustive.
-- [ ] Port native frame/geometry transport through existing mailbox/arena/session owners with POSIX primitives
+- [ ] First bounded candidate (Sol High, root-reviewed): port PacketReader RW mapping and amd64 ordering; preserve
+  existing POSIX geometry mapping and enforce its architecture assumption. Keep Linux loader disabled until all
+  module/build/runtime gates are met. Port remaining frame/geometry gaps through existing mailbox/arena/session owners with POSIX primitives
   (e.g. `shm_open`/`mmap`/`munmap`, where compatible with Python `SharedMemory` names, permissions and ownership).
   Keep packet/arena ABI, atomic publication and seqlock acquire/release semantics, bounds and overflow checks,
   generation fencing, wake/stop semantics, and cleanup; review cross-process atomic/compiler guarantees rather

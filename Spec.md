@@ -47,7 +47,8 @@ The native core also requires best-effort Linux compatibility through bounded pl
 renderer. Windows remains independently buildable and runnable at every merged checkpoint, including interrupted
 Linux work; environment/artifact isolation and regression gates are binding in the Linux guardrail.
 `Linux_Plan.md` owns the detailed port, Debian WSL2 verification and Linux package-format work;
-`Current_Plan.md` owns its priority. The per-profile Linux payload is the shared distribution source, not
+`Current_Plan.md` owns its priority; bounded source findings and environment limits live in
+`Docs/Future_Work/Linux_Native_Core_Investigation.md`. The per-profile Linux payload is the shared distribution source, not
 another renderer. Compile, runtime and physical-desktop evidence remain distinct.
 
 ## Accepted runtime presentation
