@@ -454,5 +454,12 @@ across the Core/Gui/Qml/Quick public/private and transitive QmlModels/QmlMeta/Ne
 third-party configuration is WrapAtomic, WrapOpenGL, XKB and optional WrapVulkanHeaders. The SDK's
 `Qt6/3rdparty/kwin/FindXKB.cmake` specifically requests `xkbcommon/xkbcommon.h`, `libxkbcommon` and its pkg-config
 version. Add only `libxkbcommon-dev` to the measured workflow prerequisites; do not copy Qt's full source-build list.
+
+The third run [46868955975](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46868955975),
+source `578574d70117651789ffa9d9649f705cbd6c1a57`, token `20261202_131247_515453`, completed CMake configuration and
+entered shader generation. PySide's qsb could not start because `libEGL.so.1` was absent; no native C++ source compiled.
+Add the measured runtime package `libegl1` to the disposable runner and a GPU-free Qt import/qsb-version preflight
+before compilation. This makes repeat runs expose missing tool/runtime dependencies directly instead of reporting
+the same loader error once per shader. Keep actual compile/import/dependency acceptance unchanged.
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.
