@@ -116,3 +116,39 @@ mapped-word ordering, UTF-8 names and explicit non-ENOENT failures. Geometry ret
 refuses misaligned sequence strides on Linux before reading. The existing geometry proof has a Linux malformed-header
 control queued for actual execution. These are accepted source changes with Windows runtime proof, not a Linux
 compile/runtime pass: the other native platform owners and build/loader gates remain open.
+
+## Admitted platform services slice
+
+The existing `runtime_info()` owner will guard its unchanged Windows metadata/origin path and add Linux
+compiler/header metadata plus canonical mapped-image origins (`dladdr` / `dl_iterate_phdr`). Ambiguous or
+unresolvable origins remain explicit errors; the inventory does not replace later ELF dependency/version validation.
+Only Linux links `${CMAKE_DL_LIBS}`. Exact Qt and native/stable ABI contracts stay in place; the Linux loader stays
+disabled until the complete preflight/build gates pass.
+
+Process diagnostics use Linux-specific fd, thread, RSS and private-resident metrics with explicit
+available/error/unsupported states. Private resident means Private_Clean + Private_Dirty + Private_Hugetlb;
+it is separate from Windows private commit. Preserve the Windows counter schema and executable branches.
+Update existing host/mesh/post-stage consumers together so absent/error metrics cannot become passing zeroes.
+Linux lifecycle comparisons initially use the matched Qt-only control: fd slope no greater than its nonnegative
+control slope; private-resident trough growth no greater than nonnegative control growth plus its observed range;
+thread growth compared against control. These are provisional falsifiers to evaluate with actual Linux controls,
+not measured Linux lifecycle acceptance. Do not relax failures without investigation. RSS is descriptive.
+
+Detailed source/design review: `.artifacts/handover/waveform_batch/LINUX_PLATFORM_SERVICES_DESIGN.md`.
+Focused negative tests cover malformed/missing/nonfinite measurements and invalid comparisons. Windows source
+equivalence, a GitHub native-module build and affected GPU-free checks gate the checkpoint; actual Linux origin,
+counter-direction and lifecycle proof waits for the legitimate Linux module/build/loader.
+
+## Actual Linux Python transport proof
+
+`tests/test_linux_visualizer_posix_transport.py` passes both normal and abrupt-producer-exit cases in Debian
+through `tools/linux_pytest.py --display :97 -- -q tests/test_linux_visualizer_posix_transport.py` (2 passed, 0.84 s).
+A real forkserver child attaches the production named FIFO and frame mapping, publishes a framed wake and packet,
+and observes the parent's acknowledgement in the normal case. The abrupt case exits before graceful cleanup;
+the parent reads the retained packet after child exit. Both observe wake EOF, enforce FIFO/directory 0600/0700,
+and remove the FIFO directory and shared-memory name. Setup/failure cleanup is guarded and bounded.
+
+The stage/check-out test hash is `9b3550193f261686e89d2b544554d7fb62f898a07453a7839a16faaac6a6a7fa`.
+Receipt/log: `posix_transport_receipt.json` and `posix_transport_lifetime_test.log` beside the environment receipts.
+This crosses the real Linux Python transport boundary; it does not prove the complete engine worker, native C++
+mapping, producer restart/generation recovery, Pulse capture or GUI rendering. Those remain in the live checklist.

@@ -211,8 +211,10 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   scope expanded 1 Dec): [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist) is the sole detailed dispatch
   checklist: establish isolated Debian WSL2 execution; port and verify the existing native core/worker and
   build/staging path; generate DEB and AppImage from the same per-profile frozen Linux payload, retaining the
-  tarball; make a bounded Flatpak feasibility/permissions and packaging pass with explicit disposition. Do
-  not wait for physical Linux hardware, a Flathub publication or an unauthorized frozen/visible/load run.
+  tarball; make a bounded Flatpak feasibility/permissions and packaging pass with explicit disposition. Include
+  the admitted Build Runner UX/task ordering, paced batch-dispatch investigation and build dependency/payload
+  audit at that integration point (`Linux_Plan.md` §2D, operator 2 Dec), including the remaining PyOpenGL pin.
+  Do not wait for physical Linux hardware, a Flathub publication or an unauthorized frozen/visible/load run.
   Reuse Qt/QRhi rendering, shaders/QSB, compute, buffers and visualizer arithmetic; audit actual platform
   couplings before changing them. Port transport, Vulkan/platform loading/presentation, diagnostics and module
   validation behind existing owners. No renderer rewrite, restored legacy renderer or silent fallback.

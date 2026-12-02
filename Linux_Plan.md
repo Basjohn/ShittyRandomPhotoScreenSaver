@@ -112,8 +112,6 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 #### C. Prove runtime in Debian and CI, not just a successful import
 
-- [ ] Exercise a bounded test-owned forkserver child using the actual POSIX named wake and frame-packet shared mapping, including acknowledgement and cleanup; retain full worker and native proof separately.
-
 - [ ] Execute the existing POSIX worker and platform probes/tests in Debian (see Phase 4 below): actual FIFO
   and framed wake delivery, forkserver, shared mapping/seqlock, resource-tracker behaviour, close/stop and
   parent/worker failure recovery, generation changes, no lingering descriptor/process or duplicated capture.
@@ -141,6 +139,20 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
 
+- [ ] **Build Runner integration and UX** (operator, 2 Dec): when extending `tools/build_runner.py` for Linux,
+  improve spacing, grouping and task order, including the existing short-work-area sizing issue in
+  `Current_Plan.md`. Trace the internal batch dispatch and reproduce the reported GitHub failures when an
+  entire batch starts together; use bounded, observable sequencing/pacing through the existing dispatch owner,
+  preserving exact commit/token, cancellation, recovery, independent-job failure reporting and Windows defaults.
+  Focused orchestration tests should falsify simultaneous-start races without real bulk dispatches. Verify the
+  layout offscreen; document actual launch order and timing rather than adding unexplained sleeps.
+- [ ] **Build payload/dependency audit** (operator, 2 Dec): trace current import and dynamic-load consumers before
+  changing requirements or freeze declarations. Remove unused build payloads, specifically verify whether
+  PyOpenGL is still needed after the native port (it remains pinned today), and include every useful required
+  runtime/feature dependency. Share the dependency inventory with the ELF/package audit below so DEB dependency
+  declarations and AppImage bundling cover Qt plugins, sidecars and optional features as appropriate. Validate
+  deliberate missing-dependency controls and installed/frozen boundaries within existing authorization;
+  avoid speculative dependency removal or bundling host graphics drivers/libc.
 - [ ] Establish one Linux package/staging inventory from `tools/linux_build.py` and its profile declaration:
   compile each profile once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
   AppImage. Do not compile separate copies for each format; keep one renderer, settings/runtime/data-path
