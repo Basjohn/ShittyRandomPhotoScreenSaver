@@ -214,6 +214,14 @@ same-SONAME image, so invalid competitors cannot disappear from the uniqueness c
 executable is an explicit non-dependency provider; its ABI remains validated by the canonical interpreter/module
 contract. These process-map facts still do not prove ELF symbol interposition/binding.
 
+The corrected diagnostic is accepted after Terra High source audit, 23 shared ELF/dependency controls on Windows
+and eleven focused dependency controls in Debian (0.57 s). The actual `--loaded-pyside` QtQuick file check passes
+with 64 inspected mapped images, all four expected PySide Qt origins and the data-only ICU dependency present.
+First-failure evidence is retained beside the successful R2 logs, file/source hashes and
+`elf_dependency_wheel_r2.json` under `.artifacts/evidence/native_core/linux_compatibility/20261202_elf_dependency/`.
+This is a pre-import foundation only: the Linux module loader remains disabled, and actual module/compiler/ABI,
+post-import native origins and frozen-layout admission remain live gates.
+
 ## Admitted Linux Vulkan implementation
 
 Use the existing Vulkan/host/bootstrap owners and the exact-Qt design at

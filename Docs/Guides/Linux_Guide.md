@@ -125,6 +125,11 @@ The receipt includes hashes, direct dependencies, search paths and parsed GNU ve
 The optional floor rejects higher or non-release GLIBC requirements in the named files. It does not resolve the
 dependency closure, validate loaded origins, or prove a complete package's release floor or renderer behavior.
 
+On Linux, add `--loaded-pyside` to bind QtCore/Gui/Qml/Quick without a GUI application and check each named file's
+NEEDED/version closure against the process's mapped libraries and source/venv PySide Qt origins. It records the
+mapped image paths/hashes and refuses missing, ambiguous, changed or uninspectable providers. This observes one
+process-map snapshot; it does not import the candidate or prove symbol binding or a frozen layout.
+
 ## 7. Build the Linux product
 
 On a Linux build runner (or the operator's explicitly authorized local build; agents do not locally compile
