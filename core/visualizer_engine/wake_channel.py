@@ -21,9 +21,10 @@ configure's reply and at ``close``. So a worker that dies before decoding its co
 exactly what the link's own ``close`` releases: two descriptors and one name, per link, with no service, handshake or
 timer involved.
 
-POSIX status: source-level only. It is covered by unit tests of the ordering and the rollback (the system calls
-injected) and has never run on Linux; forkserver, the FIFO's open and end-of-file behaviour and the listener are
-unverified there (``Linux_Plan.md``, Phase 4).
+POSIX proof: unit controls cover ordering and rollback with injected system calls. The Linux-only
+``test_linux_visualizer_posix_transport.py`` also crosses real forkserver/FIFO/shared-memory boundaries, including
+framed delivery, acknowledgement, producer exit, EOF and cleanup. The complete worker/listener lifecycle remains
+separate from that focused transport proof (``Linux_Plan.md``, Phase 4).
 """
 from __future__ import annotations
 
