@@ -91,8 +91,28 @@ trees and 136 valid symlinks; PySide's qsb is present. `sdk_probe.log` and `sdk_
 A simple SDK/wheel QtCore ELF string scan sees GLIBC_2.34 / GLIBCXX_3.4.29 / CXXABI_1.3.13 in both; this is not
 parsed version-needed evidence or proof of the final module's release floor.
 
-Admit the mechanical fetch CLI extension next: explicit `--target linux-x86_64`, Windows the unchanged default,
-Linux 6.12.1 pins only, existing archive verification/extraction/layout owner. Reuse archives in the fingerprint to
-keep platform cache identities distinct, refuse cross-platform reuse of an already stamped prefix, and validate
-Linux's private headers plus ELF library layout. Preserve Windows pins, stamp/layout/default command behavior.
-No build workflow, renderer, loader or staging enablement belongs to that slice.
+The mechanical fetch CLI extension is accepted: explicit `--target linux-x86_64`, Windows the unchanged default,
+Linux 6.12.1 pins only, existing archive verification/extraction/layout owner. Archive fingerprints and target stamps
+keep caches distinct; cross-target stamped prefixes refuse before mutation. Linux validates private CMake packages,
+versioned private headers and Qt Core ELF magic. Windows pins, stamp shape, layout/default commands and corrupt-stamp
+recovery are retained. Terra High's final source audit found no actionable blocker; 26 focused fetcher tests pass.
+The actual CLI freshly downloaded/extracted into `tooling/sdk-linux-cli-fresh` in the isolated stage, then passed its
+repeat cache-hit check. Evidence: `sdk_cli_fresh.log`, `sdk_cli_cache.log` and `sdk_cli_receipt.json` beside the environment
+receipts. No build workflow, renderer, loader or staging enablement is claimed by this slice.
+
+
+## First transport source checkpoint
+
+Commit `c83f1d7e3` is accepted on main after Terra High audit, 17 focused source/reference controls and the successful
+[Windows native GitHub run 46850571713](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46850571713).
+The staged Windows module SHA-256 is `36830ad87bfb7a36c0a0b8ccdae5de4bcd2f25bb9eb275224d22ae8b63ab129a`;
+native ABI remains 57, Qt 6.12.1. All nine actual GPU-free packet-reader tests pass in 5.53 s: schema/refusal,
+adversarial/torn copy, own-view lifetime, retirement/drop/acknowledgement, close/read race and record parity.
+Thirteen source equivalence checks preserve the supported Windows paths and common ABI/reader logic.
+Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_transport/slice_receipt.json`.
+
+The Linux branch now has a validated-size read-write POSIX view, fd cleanup and last-pin munmap, lock-free amd64
+mapped-word ordering, UTF-8 names and explicit non-ENOENT failures. Geometry retains its existing POSIX mapping and
+refuses misaligned sequence strides on Linux before reading. The existing geometry proof has a Linux malformed-header
+control queued for actual execution. These are accepted source changes with Windows runtime proof, not a Linux
+compile/runtime pass: the other native platform owners and build/loader gates remain open.

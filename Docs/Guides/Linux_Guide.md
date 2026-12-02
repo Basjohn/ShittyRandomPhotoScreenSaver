@@ -98,6 +98,23 @@ Linux-native checkout/stage (§10), not a shared Windows checkout. Requirements 
 and `--build` install distro packages using apt/sudo; in the operator's Debian use only approved provisioning.
 These are development setup commands, not a future packaged end-user dependency checklist.
 
+### Native SDK download
+
+The fetcher supports an explicit Linux target. Use a separate tool venv with
+`native/tool_requirements.txt` and a Linux-only SDK prefix outside the checkout:
+
+```bash
+python3.14 -m venv /absolute/task/tool-venv
+/absolute/task/tool-venv/bin/python -m pip install -r native/tool_requirements.txt
+/absolute/task/tool-venv/bin/python tools/native_sdk_fetch.py --target linux-x86_64 --prefix /absolute/task/sdk-linux
+```
+
+This downloads and verifies the pinned Qt archives and Vulkan headers, checks the public/private CMake and
+header layout plus Qt Core ELF identity, and reuses a valid matching cache. A prefix stamped for another target
+is refused before mutation. Omitted `--target` retains the Windows SDK behavior; keep the platform prefixes
+separate. This is SDK preparation only. Linux native compilation, loading and renderer acceptance remain in
+`Linux_Plan.md` §2; agents use the authorized GitHub build route when it is implemented.
+
 ## 7. Build the Linux product
 
 On a Linux build runner (or the operator's explicitly authorized local build; agents do not locally compile

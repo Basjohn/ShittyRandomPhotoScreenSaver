@@ -240,3 +240,106 @@ def test_no_consumer_restates_the_qt_version():
     assert sdk.VULKAN_INCLUDE_RELATIVE in build_cmd and f"%SPIKE%\\{sdk.QT_DIR}" in build_cmd
     source = Path(sdk.__file__).read_text(encoding="utf-8")
     assert not re.search(r"^QT_VERSION\s*=", source, re.MULTILINE)          # versions only as QT_SDKS keys
+
+
+def test_linux_sdk_selection_layout_and_cached_target(tmp_path):
+    archives = sdk.archives_for(QT, target=sdk.LINUX_TARGET)
+    assert all('linux' in item.url.lower() for item in archives if item.kind == '7z')
+    assert archives[-1] == sdk.vulkan_headers_archive(sdk.LINUX_QT_SDKS[QT].vulkan_headers)
+    fixture = Fixture()
+    original_extract = fixture.extract_7z
+
+    def linux_extract(archive, destination):
+        original_extract(archive, destination)
+        for name in ('Core', 'Gui', 'Qml', 'Quick'):
+            config = destination / 'lib' / 'cmake' / f'Qt6{name}' / f'Qt6{name}Config.cmake'
+            config.parent.mkdir(parents=True, exist_ok=True)
+            config.write_text('config')
+            private_config = destination / 'lib' / 'cmake' / f'Qt6{name}Private' / f'Qt6{name}PrivateConfig.cmake'
+            private_config.parent.mkdir(parents=True, exist_ok=True)
+            private_config.write_text('config')
+            private = destination / 'include' / f'Qt{name}' / QT / f'Qt{name}' / 'private'
+            private.mkdir(parents=True, exist_ok=True)
+            (private / 'test_p.h').write_text('header')
+        (destination / 'lib' / f'libQt6Core.so.{QT}').write_bytes(b'\x7fELF test')
+
+    fixture.extract_7z = linux_extract
+    prefix = tmp_path / 'sdk'
+    assert fixture.fetch(prefix, target=sdk.LINUX_TARGET).fetched
+    assert json.loads((prefix / sdk.STAMP_NAME).read_text())['target'] == sdk.LINUX_TARGET
+    fixture.calls.clear()
+    assert not fixture.fetch(prefix, target=sdk.LINUX_TARGET).fetched and not fixture.calls
+    (prefix / 'qt' / 'include' / 'QtGui' / QT / 'QtGui' / 'private' / 'test_p.h').unlink()
+    assert 'private headers' in sdk.layout_problem(prefix, QT, target=sdk.LINUX_TARGET)
+    assert fixture.fetch(prefix, target=sdk.LINUX_TARGET).fetched
+    (prefix / 'qt' / 'lib' / f'libQt6Core.so.{QT}').write_bytes(b'not elf')
+    assert 'not ELF' in sdk.layout_problem(prefix, QT, target=sdk.LINUX_TARGET)
+
+
+@pytest.mark.parametrize('existing,requested', [(sdk.WINDOWS_TARGET, sdk.LINUX_TARGET),
+                                                (sdk.LINUX_TARGET, sdk.WINDOWS_TARGET)])
+def test_cross_target_stamp_refuses_before_any_mutation(tmp_path, existing, requested):
+    prefix = tmp_path / 'sdk'
+    prefix.mkdir()
+    stamp = {'schema': 1, 'pins': 'old'}
+    if existing == sdk.LINUX_TARGET:
+        stamp['target'] = existing
+    path = prefix / sdk.STAMP_NAME
+    path.write_text(json.dumps(stamp))
+    before = path.read_bytes()
+    fixture = Fixture()
+    with pytest.raises(sdk.SdkFetchError, match='target'):
+        fixture.fetch(prefix, target=requested)
+    assert path.read_bytes() == before and fixture.calls == [] and list(prefix.iterdir()) == [path]
+
+
+def test_unknown_target_and_unpinned_linux_version_refused():
+    with pytest.raises(sdk.SdkFetchError, match='target'):
+        sdk.archives_for(QT, target='other')
+    with pytest.raises(sdk.SdkFetchError, match='no SDK is pinned'):
+        sdk.archives_for('0.0.1', target=sdk.LINUX_TARGET)
+
+
+def test_cli_forwards_explicit_target(tmp_path, monkeypatch, capsys):
+    seen = {}
+    def fake(prefix, **kwargs):
+        seen.update(kwargs)
+        return sdk.SdkLayout(str(prefix), 'qt', 'vulkan', QT, False)
+    monkeypatch.setattr(sdk, 'fetch_sdk', fake)
+    assert sdk.main(['--prefix', str(tmp_path), '--target', sdk.LINUX_TARGET]) == 0
+    assert seen['target'] == sdk.LINUX_TARGET
+
+
+@pytest.mark.parametrize('bad_stamp', ['not json', '[]'])
+def test_corrupt_windows_stamp_refetches_but_linux_refuses(tmp_path, bad_stamp):
+    prefix = tmp_path / 'sdk'
+    prefix.mkdir()
+    stamp = prefix / sdk.STAMP_NAME
+    stamp.write_text(bad_stamp)
+    fixture = Fixture()
+    with pytest.raises(sdk.SdkFetchError, match='cannot determine'):
+        fixture.fetch(prefix, target=sdk.LINUX_TARGET)
+    assert stamp.read_text() == bad_stamp and not fixture.calls
+    assert fixture.fetch(prefix).fetched and fixture.calls
+
+
+def test_linux_private_cmake_package_is_required(tmp_path):
+    prefix = tmp_path / 'sdk'
+    qt = prefix / 'qt'
+    for name in ('Core', 'Gui', 'Qml', 'Quick'):
+        for suffix in ('', 'Private'):
+            config = qt / 'lib' / 'cmake' / f'Qt6{name}{suffix}' / f'Qt6{name}{suffix}Config.cmake'
+            config.parent.mkdir(parents=True, exist_ok=True)
+            config.write_text('config')
+        private = qt / 'include' / f'Qt{name}' / QT / f'Qt{name}' / 'private'
+        private.mkdir(parents=True)
+        (private / 'test_p.h').write_text('header')
+    (qt / 'lib' / 'cmake' / 'Qt6').mkdir()
+    (qt / 'lib' / 'cmake' / 'Qt6' / 'Qt6ConfigVersionImpl.cmake').write_text(f'set(PACKAGE_VERSION "{QT}")')
+    (qt / 'lib' / f'libQt6Core.so.{QT}').write_bytes(b'\x7fELF')
+    header = prefix / 'vulkan_headers' / 'include' / 'vulkan' / 'vulkan.h'
+    header.parent.mkdir(parents=True)
+    header.write_text('header')
+    assert sdk.layout_problem(prefix, QT, target=sdk.LINUX_TARGET) is None
+    (qt / 'lib' / 'cmake' / 'Qt6QmlPrivate' / 'Qt6QmlPrivateConfig.cmake').unlink()
+    assert 'Qml' in sdk.layout_problem(prefix, QT, target=sdk.LINUX_TARGET)

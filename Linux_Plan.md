@@ -74,9 +74,9 @@ not permission to ship a silently degraded renderer or skip Linux tests that the
 Expected reuse, subject to source/build verification: shaders and QSB packs, QRhi targets, compute passes,
 mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remain one shared implementation.
 
-- [ ] First bounded candidate (Sol High, root-reviewed): port PacketReader RW mapping and amd64 ordering; preserve
-  existing POSIX geometry mapping and enforce its architecture assumption. Keep Linux loader disabled until all
-  module/build/runtime gates are met. Port remaining frame/geometry gaps through existing mailbox/arena/session owners with POSIX primitives
+- [ ] Verify the landed PacketReader/geometry transport in the actual Linux module once build/loading is admitted,
+  including RW acknowledgement, malformed-bank refusal and last-pin lifetime; the investigation owns Windows
+  checkpoint evidence. Keep Linux loader disabled until its validation gates are met. Port remaining frame/geometry gaps through existing mailbox/arena/session owners with POSIX primitives
   (e.g. `shm_open`/`mmap`/`munmap`, where compatible with Python `SharedMemory` names, permissions and ownership).
   Keep packet/arena ABI, atomic publication and seqlock acquire/release semantics, bounds and overflow checks,
   generation fencing, wake/stop semantics, and cleanup; review cross-process atomic/compiler guarantees rather
@@ -94,10 +94,8 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   compatibility, build identity and refusal-before-use validation. Verify loader/Qt library origins and missing
   dependency diagnostics; do not weaken Windows's existing MSVC contract. Process/thread/memory counters have
   Linux equivalents where meaningful; unavailable data is explicit, never fabricated zero/success.
-- [ ] Mechanical SDK candidate first (Terra Medium): explicit Linux target, verified Linux Qt6.12.1 archives and
-  private-header layout, platform-separated cache/prefix; preserve all Windows defaults/pins/stamps. Actual download
-  and layout are proved in the investigation receipts; source/tooling tests and maintained CLI remain to land.
-  Extend the existing CMake/SDK/build/staging owners and GitHub native workflow(s) with Linux targets using
+- [ ] Extend the existing CMake/build/staging owners and GitHub native workflow(s) using the landed SDK fetcher's
+  explicit Linux target and separate prefix (Linux Guide §6), with
   the exact Qt/PySide6 pin and matching private headers, CPython stable ABI contract where applicable, compatible
   Linux compiler/libstdc++/glibc baseline and Vulkan headers. Pin and verify platform-specific SDK inputs;
   include the `.so`, QSB pack and per-file hashes/compiler/Qt/ABI/commit metadata. Build on the authorized
@@ -113,6 +111,8 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   that needs source plus a replacement Windows artifact is one admitted checkpoint, not two broken merges.
 
 #### C. Prove runtime in Debian and CI, not just a successful import
+
+- [ ] Exercise a bounded test-owned forkserver child using the actual POSIX named wake and frame-packet shared mapping, including acknowledgement and cleanup; retain full worker and native proof separately.
 
 - [ ] Execute the existing POSIX worker and platform probes/tests in Debian (see Phase 4 below): actual FIFO
   and framed wake delivery, forkserver, shared mapping/seqlock, resource-tracker behaviour, close/stop and

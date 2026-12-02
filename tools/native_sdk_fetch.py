@@ -1,4 +1,4 @@
-"""Fetch the pinned SDK the native module compiles against: PySide6's Qt (msvc2022_64 qtbase + qtdeclarative) and
+"""Fetch the pinned SDK the native module compiles against: PySide6's Qt (qtbase + qtdeclarative) and
 Vulkan-Headers, each checked against its sha256 before anything is extracted.
 
 The one owner of the SDK pins (decision D11: the Qt is PySide6's exact Qt, upgraded only between stages through this
@@ -8,7 +8,7 @@ it locally only to *download* (builds happen only through GitHub workflows, oper
 The Qt version is one value: the ``PySide6==x.y.z`` pin in ``requirements.txt`` (``pinned_qt_version``). The
 workflow reads it from here (``--print-qt-version``), ``native/spike_p1/CMakeLists.txt`` reads the same pin for its
 guard, and the build manifest is checked against it. Each Qt version's archive names, sizes and sha256 values, and
-the Vulkan-Headers release it is built with, are one entry of ``QT_SDKS``; a pin with no entry is refused. A Qt
+the Vulkan-Headers release it is built with, are one entry in the target's SDK table; a pin with no entry is refused. A Qt
 upgrade (the lead's, between stages) is: add the version's entry, change the PySide6 pins in ``requirements.txt``.
 
 Layout under ``--prefix`` (the one ``native/spike_p1/build.cmd`` reads; no version in any path):
@@ -96,7 +96,7 @@ VULKAN_HEADERS: dict[str, VulkanHeaders] = {
 
 @dataclass(frozen=True)
 class QtSdk:
-    """One Qt version's msvc2022_64 archives in Qt's online repository (where they are and what they must hash to;
+    """One target and Qt version's archives in Qt's online repository (where they are and what they must hash to;
     ``None``: only Qt's published ``.sha256`` is checked) and the Vulkan-Headers release it is built with."""
 
     repository: str
@@ -144,6 +144,21 @@ QT_SDKS: dict[str, QtSdk] = {
 }
 
 
+WINDOWS_TARGET = "windows-x86_64"
+LINUX_TARGET = "linux-x86_64"
+TARGETS = (WINDOWS_TARGET, LINUX_TARGET)
+LINUX_QT_SDKS = {
+    "6.12.1": QtSdk(
+        "https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64",
+        "6.12.1-0-202611180427", "-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z", "1.4.341",
+        qtbase_sha256="4d788ab11c38af56f0d6fead23cf6e133e5fb9c8c31ffe41bfc1df2a21c1dc39",
+        qtbase_size=23_837_142,
+        qtdeclarative_sha256="f1099a9debf5c610ea4d59504dda85b62536febc62e68f47e47cb65c870f08d5",
+        qtdeclarative_size=153_992_494,
+    ),
+}
+
+
 @dataclass(frozen=True)
 class SdkArchive:
     """One pinned download. ``sha256`` and ``size`` are pinned in this file where known; ``published_sha256_url``
@@ -172,17 +187,20 @@ def vulkan_headers_archive(version: str) -> SdkArchive:
     )
 
 
-def sdk_for(qt_version: str) -> QtSdk:
-    sdk = QT_SDKS.get(qt_version)
+def sdk_for(qt_version: str, *, target: str = WINDOWS_TARGET) -> QtSdk:
+    if target not in TARGETS:
+        raise SdkFetchError(f"unsupported SDK target {target!r}")
+    table = QT_SDKS if target == WINDOWS_TARGET else LINUX_QT_SDKS
+    sdk = table.get(qt_version)
     if sdk is None:
         raise SdkFetchError(f"no SDK is pinned for Qt {qt_version}: add its archives to QT_SDKS in {Path(__file__).name}"
-                            f" (pinned: {', '.join(sorted(QT_SDKS))})")
+                            f" (pinned: {', '.join(sorted(table))}; target: {target})")
     return sdk
 
 
-def archives_for(qt_version: str) -> tuple[SdkArchive, ...]:
-    """Every download for ``qt_version``: its two Qt archives and its Vulkan-Headers (from ``QT_SDKS``)."""
-    sdk = sdk_for(qt_version)
+def archives_for(qt_version: str, *, target: str = WINDOWS_TARGET) -> tuple[SdkArchive, ...]:
+    """Every download for ``qt_version``: its two Qt archives and its Vulkan-Headers for the selected target."""
+    sdk = sdk_for(qt_version, target=target)
 
     def qt_archive(module: str, sha256: str | None, size: int | None) -> SdkArchive:
         url = f"{sdk.repository}/{sdk.stamp}{module}{sdk.tail}"
@@ -315,8 +333,10 @@ def qt_version_in(qt_prefix: Path) -> str | None:
     return None
 
 
-def layout_problem(prefix: Path, qt_version: str) -> str | None:
+def layout_problem(prefix: Path, qt_version: str, *, target: str = WINDOWS_TARGET) -> str | None:
     """Why ``prefix`` does not hold the whole SDK for ``qt_version`` (None: it does)."""
+    if target not in TARGETS:
+        return f"unsupported SDK target {target!r}"
     qt_prefix = prefix / QT_DIR
     version = qt_version_in(qt_prefix)
     if version is None:
@@ -327,6 +347,20 @@ def layout_problem(prefix: Path, qt_version: str) -> str | None:
         return f"no Qt Quick CMake package under {qt_prefix} (qtdeclarative)"
     if not (prefix / Path(VULKAN_INCLUDE_RELATIVE.replace("\\", "/")) / "vulkan" / "vulkan.h").is_file():
         return f"no vulkan/vulkan.h under {prefix / VULKAN_DIR}"
+    if target == LINUX_TARGET:
+        for name in ("Core", "Gui", "Qml", "Quick"):
+            cmake = qt_prefix / "lib" / "cmake" / f"Qt6{name}" / f"Qt6{name}Config.cmake"
+            private_config = qt_prefix / "lib" / "cmake" / f"Qt6{name}Private" / f"Qt6{name}PrivateConfig.cmake"
+            private = qt_prefix / "include" / f"Qt{name}" / qt_version / f"Qt{name}" / "private"
+            if not cmake.is_file() or not private_config.is_file() or not private.is_dir() or not any(private.glob("*.h")):
+                return f"missing Qt {name} CMake package or private headers under {qt_prefix}"
+        core = qt_prefix / "lib" / f"libQt6Core.so.{qt_version}"
+        try:
+            with core.open("rb") as handle:
+                if handle.read(4) != b"\x7fELF":
+                    return f"Qt Core is not ELF: {core}"
+        except OSError:
+            return f"missing Qt Core ELF: {core}"
     return None
 
 
@@ -353,15 +387,31 @@ def fetch_sdk(
     extract_7z: Extractor = py7zr_extract,
     log: Log = print,
     keep_downloads: bool = False,
+    target: str = WINDOWS_TARGET,
 ) -> SdkLayout:
     """Make ``prefix`` hold exactly the SDK for ``qt_version`` (default: the pinned one); verify everything before
     extracting anything."""
 
     qt_version = qt_version or pinned_qt_version()
-    archives = tuple(archives) if archives is not None else archives_for(qt_version)
+    if target not in TARGETS:
+        raise SdkFetchError(f"unsupported SDK target {target!r}")
+    archives = tuple(archives) if archives is not None else archives_for(qt_version, target=target)
     prefix = Path(prefix).resolve()
+    stamp_path = prefix / STAMP_NAME
+    stamp_readable = True
+    if stamp_path.exists():
+        try:
+            existing_stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
+            existing_target = existing_stamp.get("target", WINDOWS_TARGET)
+        except (OSError, ValueError, AttributeError) as exc:
+            if target != WINDOWS_TARGET:
+                raise SdkFetchError(f"cannot determine existing SDK target in {stamp_path}") from exc
+            stamp_readable = False
+        else:
+            if existing_target != target:
+                raise SdkFetchError(f"SDK prefix target {existing_target!r} differs from requested {target!r}: {prefix}")
     fingerprint = pins_fingerprint(archives, qt_version)
-    if _stamp_matches(prefix, fingerprint, qt_version) and layout_problem(prefix, qt_version) is None:
+    if stamp_readable and _stamp_matches(prefix, fingerprint, qt_version) and layout_problem(prefix, qt_version, target=target) is None:
         log(f"[NATIVE-SDK] {prefix} already holds the SDK pinned for Qt {qt_version}")
         return _layout(prefix, qt_version, fetched=False)
 
@@ -401,11 +451,13 @@ def fetch_sdk(
         if not keep_downloads:
             shutil.rmtree(downloads, ignore_errors=True)
 
-    problem = layout_problem(prefix, qt_version)
+    problem = layout_problem(prefix, qt_version, target=target)
     if problem is not None:
         raise SdkFetchError(f"the extracted SDK is not whole: {problem}")
     stamp = {"schema": STAMP_SCHEMA, "qt_version": qt_version, "pins": fingerprint,
              "archives": {item.name: item.url for item in archives}, "sha256": verified}
+    if target != WINDOWS_TARGET:
+        stamp["target"] = target
     (prefix / STAMP_NAME).write_text(json.dumps(stamp, indent=2) + "\n", encoding="utf-8")
     return _layout(prefix, qt_version, fetched=True)
 
@@ -418,12 +470,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     action.add_argument("--print-qt-version", action="store_true",
                         help="print the Qt version requirements.txt pins (PySide6==x.y.z) and exit")
     parser.add_argument("--keep-downloads", action="store_true", help="keep the verified archives in downloads/")
+    parser.add_argument("--target", choices=TARGETS, default=WINDOWS_TARGET, help="SDK platform (default: Windows)")
     args = parser.parse_args(argv)
     try:
         if args.print_qt_version:
             print(pinned_qt_version())
             return 0
-        layout = fetch_sdk(args.prefix, keep_downloads=args.keep_downloads)
+        layout = fetch_sdk(args.prefix, keep_downloads=args.keep_downloads, target=args.target)
     except SdkFetchError as exc:
         print(f"[NATIVE-SDK] REFUSED: {exc}", file=sys.stderr)
         return 1
