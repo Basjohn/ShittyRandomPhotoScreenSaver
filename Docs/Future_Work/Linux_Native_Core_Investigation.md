@@ -329,3 +329,17 @@ and dependency owners for the resolved provider closure rather than another reso
 prerequisite gate records actual runner tools/dependencies and concrete configure/import errors; add only packages
 shown needed on GitHub, without a speculative Qt-source-build dependency list. Product packaging and general
 Build Runner UX/batch repair stay separate admitted tasks, not claims made by this module-target slice.
+
+The prior accepted services artifact was downloaded to a separate scratch directory and validated by the existing
+artifact owner (48 hashed files, exact source/Qt/token). Its hidden loss/retry fixture fails the same nonblack
+baseline checks, so the failure predates the Vulkan port. A bounded instrumented current-module run records
+`draws=0`, explicit `last_reason=warming`, zero pending units and black RGB on the immediate first read; advancing
+one existing host frame without publishing another input yields `draws=1` and RGB max 254. Recovery's immediate
+read has the same warm-up timing issue. Evidence: `20261202_vulkan/warmup_current/warmup_probe.json`; the prior
+control is `n3_6/20261202_20261202_linux_port_prior_services_control/summary.json`.
+
+Repair only the maintained loss fixture: advance existing host frames while the native state explicitly reports
+pipeline warming, bounded by its reported build-unit count, recording each observation. Keep black/non-drawing
+non-warming output as failure; require a nonblack draw after loss as well as before and retain exact image equality.
+No new input publication, sleep, product warm-up/pacer change or reference replacement. Prove on current and prior
+artifacts, with focused synthetic helper controls, before closing the continuity gate.
