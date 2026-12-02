@@ -106,6 +106,16 @@ put off because other load is running: a take under load is the real-life case, 
     recreation guard. A failed native release can nevertheless leave cleanup pending while Edit admission proceeds;
     the archive contains no such failure. Test that conditional handover separately from the incident reproduction.
     Next bounded gate: hidden ES/Sphere gesture/handover/deactivation checks, no live window or GPU sweep, under 3 min.
+    Reproduced (2 Dec, hidden actual freeform capabilities): Alt-left orbit held across Custom admission, released
+    during Edit, then Edit cancellation leaves `_view_orbit_drag` active in both ES and Sphere. Plain held-left
+    controls retire correctly. The reused framed fixture must disable scene transforms for these descriptor routes;
+    its earlier apparent Alt-left pass was invalid. Complete the no-button-motion and adjustment controls, then
+    retire pointer gesture state at the existing input/handover owner; retain the separate native-release failure
+    case and the physical confinement validation limit.
+    Candidate boundary: finish existing pointer orbit/pan/adjustment state at Custom admission and window lifecycle
+    cancellation, with a refusal if native capture cleanup remains pending. Do not broaden every plain-orbit cancel:
+    wheel events call it too and must preserve one adjustment gesture until its existing finish edge. Focused
+    regression controls must cover ordinary plain orbit, freeform Alt gestures and wheel settlement once.
   - [ ] Fix at the existing input/capture/geometry owners: ownership handover and retirement must release the
     appropriate grab/confinement and end the drag on ordinary release, cancel, focus loss and overlay/window
     retirement, including a release suppressed for ordinary input routing. Preserve intentional orbit confinement,
