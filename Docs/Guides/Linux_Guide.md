@@ -115,6 +115,16 @@ is refused before mutation. Omitted `--target` retains the Windows SDK behavior;
 separate. This is SDK preparation only. Linux native compilation, loading and renderer acceptance remain in
 `Linux_Plan.md` §2; agents use the authorized GitHub build route when it is implemented.
 
+Inspect explicit Linux ELF files without loading them:
+
+```bash
+.venv-linux/bin/python tools/linux_native_inventory.py --max-glibc 2.35 --json /absolute/task/elf.json /absolute/task/library.so
+```
+
+The receipt includes hashes, direct dependencies, search paths and parsed GNU version requirements/definitions.
+The optional floor rejects higher or non-release GLIBC requirements in the named files. It does not resolve the
+dependency closure, validate loaded origins, or prove a complete package's release floor or renderer behavior.
+
 ## 7. Build the Linux product
 
 On a Linux build runner (or the operator's explicitly authorized local build; agents do not locally compile

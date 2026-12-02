@@ -152,3 +152,35 @@ The stage/check-out test hash is `9b3550193f261686e89d2b544554d7fb62f898a07453a7
 Receipt/log: `posix_transport_receipt.json` and `posix_transport_lifetime_test.log` beside the environment receipts.
 This crosses the real Linux Python transport boundary; it does not prove the complete engine worker, native C++
 mapping, producer restart/generation recovery, Pulse capture or GUI rendering. Those remain in the live checklist.
+
+## Admitted ELF preflight foundation
+
+Add a bounded standard-library ELF64 little-endian amd64 reader for file inventory, shared with the later
+existing runtime-check boundary before Linux loader enablement. Read dynamic dependencies, SONAME/search paths and GNU version-needed/definition
+tables through validated program-header file ranges, including stripped images; reject malformed/truncated or
+unsupported images loudly. This is file inspection only: no `ldd`, subprocess dependency execution or `dlopen`.
+The same facts will support Linux dependency/version preflight and the linked-payload glibc-floor receipt.
+Preserve the Windows PE checks. Linux enablement still requires unique already-mapped dependency origins,
+PySide Qt origin checks and exact Qt/native ABI/CPython validation; parsing alone does not establish symbol binding,
+successful import, renderer function or release-floor acceptance for the whole frozen payload.
+
+The file-inventory foundation is accepted after root review and Terra High audit. Fourteen focused format/floor
+controls pass on Windows and Debian (0.22 s in the private Linux launcher). Malformed program/string ranges,
+truncated/overlapping GNU chains, numeric-version bounds and a hash/facts single-read control refuse rather than
+producing a successful empty receipt. Actual SDK and PySide wheel Core/Gui/Qml/Quick images (eight files) match
+independent pyelftools 0.32 inventories for hashes, NEEDED/SONAME/search paths and GNU requirement/definition sets.
+All eight pass the explicit numeric GLIBC 2.35 file check. This improves the earlier string-scan evidence, while
+the linked native module and complete package dependency closure remain unproved.
+
+Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_elf/` (`oracle_comparison.json`,
+`elf_probe_receipt.json`, `elf_qt_inventory.json`, `parser_tests.log`, pinned oracle script/commands).
+
+## Build dependency inventory input
+
+The source-only packaging audit is retained in `.artifacts/handover/reactivity_windows/BUILD_DEPENDENCY_AUDIT.md`.
+PyOpenGL remains required today: non-worker `main.py` invokes `gl_error_policy` before backend selection,
+explicit OpenGL context validation uses `OpenGL.GL`, and portable Nuitka declarations include the package.
+Trace remaining runtime consumers before removal; tests/tools and shipped payload needs can differ. This is not
+permission to drop the supported OpenGL backend. Qt platform/multimedia/QML plugins, RCC/QSB/assets, Pulse utilities,
+D-Bus services and host driver/loader dependencies need actual frozen inventory and missing-dependency controls
+before deriving DEB Depends/Recommends and AppImage bundled libraries. `Linux_Plan.md` §2D owns the live tasks.
