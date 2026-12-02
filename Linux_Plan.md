@@ -62,17 +62,6 @@ not permission to ship a silently degraded renderer or skip Linux tests that the
 
 #### A. Establish isolated Debian WSL2 verification and Windows continuity
 
-- [ ] Finish the isolated Linux environment bootstrap (Terra Medium): exact committed source is staged and Windows
-  interpreter/Qt/module continuity is recorded in the investigation receipt; install task-local Python 3.14,
-  `.venv-linux` and pinned requirements, regenerate Linux RCC and check imports/pip. Keep the staging layout on
-  Debian's native filesystem (not `/mnt/f`
-  or the Windows worktree); stage the exact committed task revision and explicit test resources, with commit,
-  dirty-diff hash if any, Qt/ABI and artifact identity recorded. Do not copy credentials, real Settings, authored
-  presets or the Windows `.venv`, and do not write back to Windows source/build trees from Linux. Keep Linux
-  environment `.venv-linux`, generated RCC/QSB, SDK/download/cache, logs and build/install roots separate and
-  synthetic test profiles isolated. Retain only needed evidence through the lead's existing evidence owner.
-  Verify Windows root, interpreter, module/artifact identity and normal Runner/Foundry/script contracts before
-  the first shared slice; each merge repeats only affected checks (§4).
 - [ ] Reuse `scripts/linux/setup.sh` and `tools/linux_pytest.py`/`linux_headless.py`; identify missing distro
   packages and obtain operator approval for privileged provisioning rather than silently changing the machine.
   Lead coordinates private Xvfb displays/IPC and a bounded single Debian testing lane initially; agents do not
@@ -105,7 +94,10 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   compatibility, build identity and refusal-before-use validation. Verify loader/Qt library origins and missing
   dependency diagnostics; do not weaken Windows's existing MSVC contract. Process/thread/memory counters have
   Linux equivalents where meaningful; unavailable data is explicit, never fabricated zero/success.
-- [ ] Extend the existing CMake/SDK/build/staging owners and GitHub native workflow(s) with Linux targets using
+- [ ] Mechanical SDK candidate first (Terra Medium): explicit Linux target, verified Linux Qt6.12.1 archives and
+  private-header layout, platform-separated cache/prefix; preserve all Windows defaults/pins/stamps. Actual download
+  and layout are proved in the investigation receipts; source/tooling tests and maintained CLI remain to land.
+  Extend the existing CMake/SDK/build/staging owners and GitHub native workflow(s) with Linux targets using
   the exact Qt/PySide6 pin and matching private headers, CPython stable ABI contract where applicable, compatible
   Linux compiler/libstdc++/glibc baseline and Vulkan headers. Pin and verify platform-specific SDK inputs;
   include the `.so`, QSB pack and per-file hashes/compiler/Qt/ABI/commit metadata. Build on the authorized

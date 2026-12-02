@@ -10,7 +10,7 @@ both queried graphics APIs expose Mesa llvmpipe 25.0.7: Vulkan 1.4.305 device AP
 This is a software correctness environment, not native desktop/GPU performance evidence or the glibc 2.35
 release baseline. No driver/API fallback is admitted. D-Bus and Pulse sidecars are present. Python/uv/git/compiler
 and Xvfb were absent. The operator explicitly approved `xvfb` and `libnss3`; APT installed 20 new packages with
-no upgrades/removals. Userland Python and caches are being staged separately; no other privileged action is approved.
+no upgrades/removals. Task-local Python and caches are staged separately; no other privileged action is approved.
 
 The exact committed source export excludes Windows venv/SDK/release, credentials, real Settings, authored presets
 and working audio corpus. Stage/archive/uv checksum and Windows module identity are held in
@@ -47,3 +47,52 @@ Existing focused adversarial/lifetime contracts in `tests/test_native_core_packe
 through `tools/linux_pytest.py`; keep Windows selection/source controls portable. Native compilation is GitHub only.
 Before a source checkpoint, build the Windows module and run affected GPU-free packet/lifetime controls; this
 slice alone cannot establish a full Linux compile because the other native owners still block it.
+
+
+## Environment bootstrap acceptance
+
+Terra Medium completed task-local CPython 3.14.10 (64-bit standard GIL), `.venv-linux`, unchanged pinned requirements
+and Qt/PySide6 6.12.1. `pip check` and QtCore/QtWidgets/QtQuick imports pass with no QApplication; maintained resource
+regeneration/check reports two current RCC packs and 239 assets. The first wheel-only attempt refused sgmllib3k;
+the normal pinned source-distribution packaging of sgmllib3k and Nuitka succeeded. This is dependency installation,
+not a native-core or frozen product build. Commands/logs are bound by `environment_setup_receipt.json` beside the
+stage receipt. No native renderer, application, audio, GPU or Linux test suite is claimed by this gate.
+
+Transport review requires a Linux malformed-bank alignment refusal before atomic sequence access and distinguishes
+missing POSIX names (retired) from permission/resource failures (loud refusal). Actual native tests remain a separate
+build gate. The existing Windows mapping and executable ordering paths are preserved.
+
+## Linux SDK / presentation evidence limits
+
+Qt's actual [6.12.1 Linux repository](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/)
+offers RHEL 9.6 x86-64 qtbase/qtdeclarative archives. The primary mirror metadata publishes exact sizes and SHA-256
+pins: [qtbase](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/6.12.1-0-202611180427qtbase-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z.mirrorlist)
+and [qtdeclarative](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.linux_gcc_64/6.12.1-0-202611180427qtdeclarative-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z.mirrorlist).
+Probe actual extraction, private Core/Gui/Qml/Quick headers and runtime linkage before extending the fetch CLI.
+Distro/tool documentation alone does not establish the final linked glibc/libstdc++ floor.
+
+Terra High's presentation audit is retained in `.artifacts/handover/reactivity_audit/LINUX_VULKAN_PRESENTATION.md`.
+[QVulkanInstance](https://doc.qt.io/qt-6.12/qvulkaninstance.html) provides the platform present-support seam, but an
+adopted instance needs the active QPA's WSI extension. A real window's instance/surface setup belongs on the GUI
+thread before device selection. The [RenderControl hidden host](https://doc.qt.io/qt-6/qquickrendercontrol.html)
+has no native platform window and needs offscreen graphics admission, not presentation. Device-loss replacement
+runs on the render thread: do not add GUI window creation/query there or a blocking GUI round trip. Establish the
+exact Qt platform requirements and lifetime-bound facts first. Exact Qt 6.12.1 QPA source access was unavailable in
+the bounded audit; no unverified internal thread-safety guarantee is claimed.
+
+
+The Windows normal/venv/GitHub Build Runner smoke routes all pass preflight; GitHub correctly warns that uncommitted
+candidate inputs are excluded until checkpoint. No product/installer/helper build was executed. Module/interpreter
+identity and results are retained in `windows_continuity.json` beside the environment receipts.
+
+The actual Linux SDK fetch now verifies the pinned sizes and both supplied/published SHA-256, plus the current
+Vulkan-Headers 1.4.341 pin, through the existing fetch owner. Extraction has all four required CMake/private-header
+trees and 136 valid symlinks; PySide's qsb is present. `sdk_probe.log` and `sdk_inventory.json` retain the result.
+A simple SDK/wheel QtCore ELF string scan sees GLIBC_2.34 / GLIBCXX_3.4.29 / CXXABI_1.3.13 in both; this is not
+parsed version-needed evidence or proof of the final module's release floor.
+
+Admit the mechanical fetch CLI extension next: explicit `--target linux-x86_64`, Windows the unchanged default,
+Linux 6.12.1 pins only, existing archive verification/extraction/layout owner. Reuse archives in the fingerprint to
+keep platform cache identities distinct, refuse cross-platform reuse of an already stamped prefix, and validate
+Linux's private headers plus ELF library layout. Preserve Windows pins, stamp/layout/default command behavior.
+No build workflow, renderer, loader or staging enablement belongs to that slice.
