@@ -28,6 +28,23 @@ MODULE_DIR = ROOT / "release" / "native_module"
 BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
 
 
+@pytest.mark.parametrize("windows", [True, False])
+def test_shader_baker_uses_selected_toolchain_layout(tmp_path, monkeypatch, windows):
+    from types import SimpleNamespace
+
+    package = tmp_path / "PySide6"
+    rcc = package / ("rcc.exe" if windows else "Qt/libexec/rcc")
+    qsb = package / ("qsb.exe" if windows else "qsb")
+    rcc.parent.mkdir(parents=True, exist_ok=True)
+    rcc.touch()
+    monkeypatch.setattr(regen_qrc, "_selected_toolchain_identity",
+                        lambda python, run: SimpleNamespace(rcc_executable=rcc))
+    with pytest.raises(regen_qrc.QrcRegenerationError, match="qsb executable is missing"):
+        regen_qrc.quick_shader_baker("selected-python")
+    qsb.touch()
+    assert regen_qrc.quick_shader_baker("selected-python") == qsb
+
+
 def _qsb() -> Path:
     try:
         return regen_qrc.quick_shader_baker(sys.executable)

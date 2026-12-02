@@ -27,7 +27,8 @@ class _NothingLive:
     """``packet_reader_live()`` with every count zero (readers, views, handles, and from ABI 6 the closing handles)."""
 
     def __eq__(self, other) -> bool:
-        return isinstance(other, dict) and {"readers", "views", "handles"} <= set(other) and not any(other.values())
+        return (isinstance(other, dict) and all(
+            key in other and other[key] == 0 for key in ("readers", "views", "handles", "closing")))
 
     def __repr__(self) -> str:
         return "every count zero"

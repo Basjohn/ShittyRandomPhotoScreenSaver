@@ -606,9 +606,10 @@ def quick_shader_baker(
     python_executable: Path | str,
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
 ) -> Path:
-    """The ``qsb`` of the selected (pinned) PySide6 toolchain, beside its ``rcc``."""
+    """The ``qsb`` from the selected (pinned) PySide6 toolchain."""
     toolchain = _selected_toolchain_identity(Path(python_executable), run)
-    qsb = toolchain.rcc_executable.with_name("qsb" + toolchain.rcc_executable.suffix)
+    rcc = toolchain.rcc_executable
+    qsb = rcc.with_name("qsb.exe") if rcc.suffix == ".exe" else rcc.parents[2] / "qsb"
     if not qsb.is_file():
         raise QrcRegenerationError(f"Selected PySide6 qsb executable is missing: {qsb}")
     return qsb

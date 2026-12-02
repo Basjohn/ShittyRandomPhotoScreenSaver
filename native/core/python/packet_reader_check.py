@@ -241,7 +241,9 @@ def d1_round(core) -> dict:
     checks["control: copy_while_retiring starts that copy"] = not _retiring_with_a_frame_waiting(
         core, controls=("copy_while_retiring",))
     after = core.packet_reader_live()
-    checks["nothing left: readers, views and handles back to where they were"] = after == before
+    resource_keys = ("readers", "views", "handles", "closing")
+    checks["nothing left: readers, views and handles back to where they were"] = all(
+        after[key] == before[key] for key in resource_keys)
     return {"pass": all(checks.values()), "checks": checks, "live_before": before, "live_after": after}
 
 

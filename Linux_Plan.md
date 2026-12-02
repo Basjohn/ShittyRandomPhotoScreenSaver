@@ -96,11 +96,10 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   compatibility, build identity and refusal-before-use validation. Verify loader/Qt library origins and missing
   dependency diagnostics; do not weaken Windows's existing MSVC contract. Process/thread/memory counters have
   Linux equivalents where meaningful; unavailable data is explicit, never fabricated zero/success.
-- [~] Finish actual Linux artifact admission: workflow/exact-discovery integration is implemented, and GitHub
-  compilation plus canonical import pass. Correct the observed Ubuntu system-component private-link provenance
-  refusal, rerun the native build and prove the ELF floor/manifest/download gates. The optional target, strict
-  import/ELF/manifest validator, source payload selection and nested publication rollback are implemented;
-  no Linux compiled artifact is accepted yet. Use the existing
+- [x] Linux artifact admission: run `46872168542`, source `ccffcb62c`, passes compilation, canonical import,
+  Ubuntu22.04/glibc2.35 dependency floor, manifest, download validation and separate publication. The optional target,
+  exact-discovery integration, strict import/ELF/manifest validator, source payload selection and nested publication
+  rollback are implemented. Continue runtime and bundle integration below. Use the existing
   CMake/build/staging owners and the landed SDK fetcher's
   explicit Linux target and separate prefix (Linux Guide §6), with
   the exact Qt/PySide6 pin and matching private headers, CPython stable ABI contract where applicable, compatible
@@ -125,7 +124,10 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   Test Pulse monitor capture with a test-owned sink/session where available; MPRIS against a session-bus test
   player, never the operator's desktop/session data. The bounded in-process **engine** fallback remains a
   separate, logged diagnostic/recovery contract; it must not hide a broken default during acceptance.
-- [ ] Check the native module's loading and exact version/ABI/Qt identity in Debian with the GitHub-built module;
+- [~] Finish runtime breadth after the accepted GitHub module's Debian import, packet table/D1/D2, hidden Vulkan
+  drawing and lost/retry recovery passed (focused investigation holds receipts). Next run the remaining negative
+  runtime controls and product-route/background/transition/lifecycle checks below; do not repeat completed rounds
+  without a changed boundary. Check the native module's exact version/ABI/Qt identity with the GitHub-built module;
   run positive and negative controls (absent/wrong module, missing/incompatible dependency, missing shader,
   unsupported backend). Exercise a native frame/geometry record in hidden hosts on the available API(s).
   Prove actual native route, visualizer output and background/transition drawing, plus Settings and lifecycle/

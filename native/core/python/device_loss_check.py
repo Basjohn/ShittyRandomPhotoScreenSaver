@@ -154,6 +154,19 @@ def job_stop_record(steps) -> dict | None:
     return None
 
 
+def queue_count(state: dict) -> int | None:
+    value = (state.get("device") or {}).get("queues")
+    return value if type(value) is int and value in (1, 2) else None
+
+
+def resent_in_frame(services: dict, counts: dict, after: dict, count: int) -> bool:
+    """Prove the no-service path actually uploaded the resent images in the frame."""
+    end = after.get("in_frame_uploads")
+    return (services.get("services") == [] and counts.get("job_services") == 0
+            and type(end) in (int, float) and end >= count and after.get("route") == "in_frame"
+            and after.get("pending") == 0)
+
+
 def judge_loss(loss: dict, state: dict, *, vulkan: bool, swap: bool, reason: str = "forced") -> dict:
     """One loss record (``state["device_losses"][-1]``) and the host's state after its rebuild, judged. GPU-free (the
     tests hold every check against a record with that one fact changed). ``reason``: "forced" (the harness's forced
@@ -174,6 +187,8 @@ def judge_loss(loss: dict, state: dict, *, vulkan: bool, swap: bool, reason: str
     if not vulkan:
         checks["no_device_of_ours"] = "device_swapped" not in loss and not state.get("device_alive")
         return checks
+    queues = queue_count(state)
+    checks["valid_queue_count"] = queues is not None
     if reason == "lost":
         # The fault detail of the lost device, read once (a replacement retried later meets the same device again).
         fault = loss.get("fault") or {}
@@ -187,7 +202,8 @@ def judge_loss(loss: dict, state: dict, *, vulkan: bool, swap: bool, reason: str
         told = stop is not None and stop.get("told_device_lost") is really and stop.get("device_lost") is really
         if told and really and "pipeline_cache_save" in stop:
             told = str((stop["pipeline_cache_save"] or {}).get("save", "")).startswith("skipped")
-        checks["job_service_told_whether_the_device_was_lost"] = told
+        checks["job_service_told_whether_the_device_was_lost"] = (
+            stop is None if queues == 1 else told if queues == 2 else False)
     old, new = loss.get("old_device"), loss.get("new_device")
     before, after = loss.get("qrhi_device_before"), loss.get("qrhi_device")
     checks["one_device_live"] = state.get("vulkan_live_devices") == 1 and state.get("device_alive") is True
@@ -318,7 +334,9 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
         scene.mode.on_textures_lost(lost)
         published = scene.stream.step
         for index in range(LOSSES):
-            driver_before = host.state().get("driver") or {}
+            state_before = host.state()
+            jobs_before = dict(scene.mode.state().get("texture_jobs") or {})
+            driver_before = state_before.get("driver") or {}
             edges_before = int(driver_before.get("edges", 0))
             met = take_lost_path(core, host, mode, swap)
             lost_frame = scene.read()               # the lost path at this frame's start; nothing is published
@@ -360,11 +378,15 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
             jobs_after = dict(scene.mode.state().get("texture_jobs") or {})
             services = core.job_services_state() if vulkan else {}
             if vulkan:
-                checks[prefix + "one_job_service"] = core.job_counts().get("job_services") == 1
-                checks[prefix + "resent_through_the_devices_jobs"] = resent_through_jobs(
-                    services, loss.get("qrhi_device"), len(images))
+                queues = queue_count(state)
+                counts = core.job_counts()
+                checks[prefix + "queue_count_preserved"] = queues is not None and queue_count(state_before) == queues
+                checks[prefix + "one_job_service"] = counts.get("job_services") == (1 if queues == 2 else 0 if queues == 1 else -1)
+                checks[prefix + "resent_through_the_devices_jobs"] = (
+                    resent_through_jobs(services, loss.get("qrhi_device"), len(images)) if queues == 2 else
+                    resent_in_frame(services, counts, jobs_after, len(images)) if queues == 1 else False)
             facts["losses"].append({"loss": loss, "comparison": comparison, "draw": draw_observations,
-                                    "texture_jobs": jobs_after, "met": met,
+                                    "texture_jobs_before": jobs_before, "texture_jobs": jobs_after, "met": met,
                                     "injection": core.device_create_failures() if vulkan else None,
                                     "driver": {k: driver.get(k) for k in ("released", "error", "edges",
                                                                           "frames_recorded", "detach_requested")},

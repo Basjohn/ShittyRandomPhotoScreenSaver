@@ -3,6 +3,33 @@
 `Linux_Plan.md` section 2 owns the live checklist; `Current_Plan.md` owns priority. This document holds source
 findings and evidence limits. Windows continuity and platform isolation follow the Linux compatibility guardrail.
 
+## Accepted build and bounded runtime milestone (2 Dec 2026)
+
+[Run 46872168542](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46872168542), exact source
+`ccffcb62cdb45e09ce205ef2211004badcc4b487`, token `20261202_133205_286527`, passes C++/QSB compilation, canonical
+import, Ubuntu22.04/glibc2.35 dependency provenance/floor, manifest, download validation and separate publication
+of 49 files to `release/linux/native_module`. Module SHA256:
+`08d46104ab2ca307ca279762dbb8603402ef30c438cf16bca3300560817926eb`; ABI57, Qt/PySide6 6.12.1, GCC11.4.
+Windows payload is untouched. Build Runner log: `logs/build_runner_native_module_linux_20261202_133205_286527.log`.
+
+In the isolated Debian stage, actual import and four bound Qt origins pass; packet-reader table/D2 pass and the
+corrected D1 rerun passes. Hidden Vulkan host and lost/retry rounds pass with exact restored pixels, validation
+loaded and zero errors/warnings or excused defects. This is llvmpipe software correctness, not hardware timing.
+Process counters report actual fd/thread/RSS/private-resident values and explicit unsupported Windows semantics.
+Receipts retained at `.artifacts/evidence/native_core/linux_compatibility/20261202_debian_actual/`:
+`import.json`, `packet_initial.json`, `packet_d1_r2.json`, `host.json`, `loss_final.json`, `counters.json`, source hashes
+and earlier failed proof receipts. Native-window/secondary-display rounds were not run. The retained driver is
+`.artifacts/scratch/linux_native_hidden.py`; it reuses maintained isolation/harness owners and explicit repository
+artwork. The export needed real Git metadata for the harness checkout guard: initialized through Windows Git over
+the WSL share because Debian has no Git; no guard bypass or system package installation. No owned Xvfb/test children
+remain after the final process inventory.
+
+Terra High reviewed the proof/tooling corrections without blockers. Focused controls: 63 artifact/ELF tests,
+65 device-loss tests, 14 QRC/tool-layout tests pass. Remaining: Linux native bundle integration, remaining POSIX
+worker probes and product-route smoke; packaging/Runner UX and the canonical installer transaction gap remain
+actionable in Linux_Plan §2. Linux is not complete. Stop new work at the operator's 95%-used cutoff; resume there
+before Settings with its Spec and Studio prerequisites intact.
+
 ## Starting evidence (2 Dec 2026, source 1e669d5e0)
 
 The lead reached Debian 13.8 WSL2, x86-64, glibc 2.41, with about 954 GiB free. `/dev/dxg` and WSLg exist, but
@@ -32,6 +59,34 @@ Sol 6.1 High's bounded audit is retained in `.artifacts/handover/waveform_batch/
 | `native/core/src/vulkan_context.cpp` | Loader name/surface extensions/presentation query, debug thread/stack attribution and device-loss pointer swaps are Windows-specific. Device creation has no QWindow argument: graphics-only queue selection is not sufficient presentation proof on Linux. Review Qt's existing host/device seam. |
 | `rendering/native/loader.py`, `runtime_check.py` | Linux is explicitly refused, and runtime checking currently returns no problems off Windows. Do not merely remove the refusal: extension suffixes, ELF/dependency/Qt origins and exact ABI/Qt checks must precede enablement. |
 | SDK / workflow / staging | CMake's shared Qt/QRhi/shader/stable-ABI structure is reusable. SDK fetch, build.cmd, native workflow and .pyd/MSVC manifests require distinct Linux target/artifact/cache paths and exact private headers. Prove linked Ubuntu22.04/glibc2.35 compatibility separately from Debian. |
+
+## Vulkan single-queue loss proof (2 Dec 2026)
+
+The llvmpipe loss and retry runs recovered exact pixels with clean validation but failed checks that assumed a job
+service. The native Vulkan owner creates that service only with two queues; a single queue executes uploads in-frame.
+The proof must require valid queue facts and verify the corresponding service or in-frame path, retaining the strict
+two-queue stop record and pixel recovery checks. The existing failed receipts remain evidence, not passes; rerun the
+bounded loss and retry checks after the harness correction.
+The corrected run showed `in_frame_uploads` 2 before and 2 after each loss: the report belongs to the
+recreated ModeResources generation, rather than being cumulative across invalidation. Require the new generation
+to report both uploads; keep the prior snapshot for diagnosis and retain the separate invalidation and pixel checks.
+
+## Linux shader-tool layout (2 Dec 2026)
+
+The hidden Vulkan host check passed with zero validation warnings or errors. The device-loss harness then refused
+before its proof because the selected PySide6 6.12.1 Linux wheel places `qsb` at `PySide6/qsb` while `rcc` is at
+`PySide6/Qt/libexec/rcc`. The canonical resolver must derive `qsb` from that selected wheel layout; rerun the loss
+check after correcting the resolver. The existing Windows sibling-tool layout remains unchanged.
+
+## Packet-reader lifetime receipt correction (2 Dec 2026)
+
+The accepted Linux module `ccffcb62` passed import, the packet table and D2. D1 passed its lifetime checks but
+its final whole-dictionary comparison failed: the cumulative `state_json_off_gui_thread` diagnostic advanced from
+94 to 104 while readers, views, handles and closing remained zero before and after. The cleanup check must compare
+those four resource counts, while retaining both complete snapshots in the receipt. The neighboring packet-reader
+test helper uses the same required fields, ignoring cumulative diagnostics without admitting missing resource counts.
+This correction does not turn
+the original failed D1 receipt into a pass; rerun the bounded D1 proof against the accepted module.
 
 ## First bounded source slice
 

@@ -87,7 +87,7 @@ def _vulkan_swap():
             "invalidated_on_gui_thread": False, "old_device": OLD, "new_device": NEW, "device_swapped": True,
             "qrhi_device_before": OLD, "qrhi_device": NEW, "rebuilt_on_new_device": True,
             "lost_device_teardown": list(TEARDOWN), **WRAPPERS}
-    state = {"lost_device_alive": False, "vulkan_live_devices": 1, "device_alive": True, "device": {"vk_device": NEW}}
+    state = {"lost_device_alive": False, "vulkan_live_devices": 1, "device_alive": True, "device": {"vk_device": NEW, "queues": 2}}
     return loss, state
 
 
@@ -104,7 +104,7 @@ def _vulkan_control():
     loss = {"reason": "forced", "qrhi_recreated": True, "invalidated_on_render_thread": True,
             "invalidated_on_gui_thread": False, "device_swapped": False, "qrhi_device_before": OLD,
             "qrhi_device": OLD, "rebuilt_on_new_device": False, **WRAPPERS}
-    state = {"lost_device_alive": False, "vulkan_live_devices": 1, "device_alive": True, "device": {"vk_device": OLD}}
+    state = {"lost_device_alive": False, "vulkan_live_devices": 1, "device_alive": True, "device": {"vk_device": OLD, "queues": 2}}
     return loss, state
 
 
@@ -682,3 +682,22 @@ def test_the_round_is_abi_50_and_every_injected_phase_is_excused_by_exact_name()
     assert set(vk_validation.HARNESS_ARTEFACT_PHASES["E"]) == injecting
     assert set(dlc.ROUNDS) >= {"mesh", "window_lost", "window_retry"}
     assert set(dlc.VULKAN_ONLY) >= {"mesh", "window_lost", "window_retry"}
+
+
+def test_single_queue_loss_requires_in_frame_recovery_and_valid_queue_facts():
+    loss, state = _vulkan_swap()
+    loss["lost_device_teardown"] = TEARDOWN[1:]
+    state["device"]["queues"] = 1
+    assert all(dlc.judge_loss(loss, state, vulkan=True, swap=True).values())
+    after = {"in_frame_uploads": 2, "route": "in_frame", "pending": 0}
+    services, counts = {"services": []}, {"job_services": 0}
+    assert dlc.resent_in_frame(services, counts, after, 2)
+    assert not dlc.resent_in_frame(services, counts, dict(after, in_frame_uploads=1), 2)
+    assert not dlc.resent_in_frame(services, {"job_services": 1}, after, 2)
+    assert not dlc.resent_in_frame({}, counts, after, 2)
+    for invalid in (None, 0, 3, True, "1"):
+        state["device"]["queues"] = invalid
+        assert not dlc.judge_loss(loss, state, vulkan=True, swap=True)["valid_queue_count"]
+    state["device"]["queues"] = 1
+    loss["lost_device_teardown"] = TEARDOWN
+    assert not dlc.judge_loss(loss, state, vulkan=True, swap=True)["job_service_told_whether_the_device_was_lost"]
