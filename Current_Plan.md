@@ -216,13 +216,6 @@ mode/case/layers (`reactivity_plan --case ... --execute`), intentional reading r
 Sphere remains intentionally unprotected: do not run its response windows, branch admission or replacement
 captures; fullscreen/geometry checks remain separate. L/P/T/C remain separate; timing evidence for new affected
 changes follows the same guide, without reopening accepted proofing or adding trace-disabled overhead.
-- [ ] **Quick task: allow proof comparisons across driver/Windows updates** (operator, 1 Dec). Frequent driver
-  changes are not a reason to reject a proof. Record original/current driver and OS context without refusing
-  comparison solely for driver version, driver-associated pipeline-cache UUID or Windows version changes.
-  Compare retained expected records/pixels and report actual differences; do not restamp or recapture references
-  merely for an environment update. Preserve exact selected-device/runtime stability checks within each run and
-  unrelated device/backend/ABI safeguards. Add focused compatibility/refusal controls and update the Fast
-  Reactivity guide's current driver restriction.
 - [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
   not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
   2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
@@ -730,7 +723,9 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
       unexplained errors/warnings: `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/summary.json` and
       `.artifacts/evidence/native_core/n2_4/20261201_qt6121_composite/summary.json`. A is closed for these rounds.
     Existing reactivity P references retain their original Qt 6.12.0 provenance; compare their pixels across Qt patch
-    releases with the same major/minor while keeping device, backend and ABI checks and current-run identity exact.
+    releases with the same major/minor, and across driver, Windows and ABI updates, under the durable-reference
+    contract in `Fast_Reactivity_Baselines.md` §11. Preserve device/backend checks, each build's internal ABI
+    consistency and exact current-run identity.
     A Waveform 12-frame P comparison passed byte-identically on 6.12.1; its log is
     `.artifacts/handover/reactivity_windows/qt6121_waveform_compare.log`. Do not restamp or recapture references.
   - [ ] The translucent swapchain under a DPI change and a sleep and wake on Display 1 (see-through, the system

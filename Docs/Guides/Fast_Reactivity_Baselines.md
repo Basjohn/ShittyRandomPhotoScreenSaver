@@ -449,9 +449,14 @@ A compare refuses before the first frame if:
 - a requested render branch is not actually judged by that set.
 
 Qt patch releases within the same major/minor version do not invalidate P's expected pixels: compare them and report
-actual changes, retaining the reference's original runtime metadata. Device, driver, backend and ABI identity remain
-checked; the current run's runtime must also remain exact before and after rendering. Other incompatible runtime changes
-require a decision. L remains meaningful because it is not a driver render result.
+actual changes, retaining the reference's original runtime metadata. Driver version, its pipeline-cache UUID and Vulkan
+API version, Windows version, and module ABI changes also permit comparison. These are durable behavioral references:
+compare actual records and pixels, preserving original metadata separately from current context. Physical device,
+backend, Qt major/minor and unknown identity fields remain checked. Each reference's module and runtime ABI must agree;
+the current module and probe ABI must agree, and the current runtime must remain exact before and after rendering. The
+comparison receipt records original and current runtime and OS context. New captures record OS context separately;
+historical OS context may be unknown.
+Other incompatible runtime changes require a decision. L remains meaningful because it is not a driver render result.
 
 A re-baseline is explicit (`capture` + reason), never the automatic response to a mismatch.
 

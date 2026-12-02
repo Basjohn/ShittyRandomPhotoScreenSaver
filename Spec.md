@@ -10,8 +10,8 @@ owner without shutting down the process-wide backend.
 
 Operator music capture and replay format are documented in `Docs/Reference/Harness_Index.md`;
 `Docs/Guides/Fast_Reactivity_Baselines.md` owns the Vulkan reactivity fingerprint method, local recording-corpus
-protection, warm-window proof budgets and native timing identity/coverage limits; `Current_Plan.md` 8.11 owns its
-remaining implementation and captures.
+protection, durable reference compatibility across driver, Windows and ABI updates, warm-window proof budgets and
+native timing identity/coverage limits; `Current_Plan.md` owns any remaining proof work.
 Native performance admission and Vulkan upscaling eligibility are owned by
 `Docs/Guardrails/Performance_Optimization_Contract.md`; investigate waste and churn before upscaling.
 Spectrum's display-filter ownership, physical motion-span transport and retained family behavior are documented in

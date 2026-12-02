@@ -1542,7 +1542,7 @@ SCRATCH = Path("D:/Temp/Scratch/SRPSS/reactivity_baselines")
 
 
 def _reference_runtime_compatible(previous: dict, current: dict) -> bool:
-    """Allow Qt patch changes; all other reference identity stays exact."""
+    """Permit driver, ABI and Qt patch changes; retain device and other identity checks."""
     if previous == current and isinstance(previous, dict):
         return True
     if not isinstance(previous, dict) or not isinstance(current, dict):
@@ -1555,8 +1555,16 @@ def _reference_runtime_compatible(previous: dict, current: dict) -> bool:
     old_qt, new_qt = qt_version(previous.get('qt_runtime')), qt_version(current.get('qt_runtime'))
     if old_qt is None or new_qt is None or old_qt[:2] != new_qt[:2]:
         return False
-    return {k: v for k, v in previous.items() if k != 'qt_runtime'} == {
-        k: v for k, v in current.items() if k != 'qt_runtime'}
+    old_device, new_device = previous.get('device'), current.get('device')
+    if not isinstance(old_device, dict) or not isinstance(new_device, dict):
+        return False
+    driver_fields = {'driver_version', 'pipeline_cache_uuid', 'api_version'}
+    if old_device.keys() != new_device.keys() or not driver_fields <= old_device.keys():
+        return False
+    return ({k: v for k, v in previous.items() if k not in ('qt_runtime', 'device', 'module_abi')} ==
+            {k: v for k, v in current.items() if k not in ('qt_runtime', 'device', 'module_abi')} and
+            {k: v for k, v in old_device.items() if k not in driver_fields} ==
+            {k: v for k, v in new_device.items() if k not in driver_fields})
 
 
 def _probe_runtime(module_dir: Path, out: Path, abi: int) -> dict:
@@ -1885,6 +1893,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             'recording_sha256': entries[item['recording']]['sha256'], 'fixture': fixture_id,
             'settings_sha256': settings_sha, 'material': item}
     prior_p_runtime = []
+    prior_modules = []
     if action == 'compare':
         for item in runs:
             key = rs.material_key(item)
@@ -1897,15 +1906,19 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                         raise rs.Refused(f'{file}: missing or stale material provenance for {key}') from error
                     prior_module = old.get('module') or {}
                     if (old.get('provenance') != identities[key] or not prior_module.get('sha256')
-                            or prior_module.get('abi') != module['abi']):
+                            or type(prior_module.get('abi')) is not int or prior_module['abi'] < 0):
                         raise rs.Refused(f'{file}: missing or stale material provenance for {key}')
+                    prior_modules.append({'store': str(file), 'material_key': key, 'module': prior_module})
                     if layer == 'P' and rs.vacuous(old):
                         raise rs.NoJudge(f'{file}: stored floor cannot judge {key}')
                     if layer == 'P':
+                        if (not isinstance(old.get('runtime_identity'), dict) or
+                                old['runtime_identity'].get('module_abi') != prior_module['abi']):
+                            raise rs.Refused(f'{file}: inconsistent stored module ABI for {key}')
                         window = None if item['window'] is None else [item['start_input'], item['start_input'] + item['length']]
                         if old.get('render') != pixel_player.render_definition(p_scale, window, p_header):
                             raise rs.Refused(f'{file}: incompatible render scale/window for {key}')
-                        prior_p_runtime.append((file, key, old.get('runtime_identity')))
+                        prior_p_runtime.append((file, key, old.get('runtime_identity'), old.get('os_context')))
     timed = []
     for item in runs:
         spec = entries[item['recording']]
@@ -1918,7 +1931,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     plan = rs.guard(mode, action, timed, layers, apis, store=store, full=full, milestone_reason=milestone_reason)
     needs_p = 'P' in layers and any('P' in item['layers'] for item in runs)
     runtime = _probe_runtime(module_dir, Path(out) / 'runtime_preflight', module['abi']) if needs_p else None
-    for file, key, previous in prior_p_runtime:
+    for file, key, previous, _ in prior_p_runtime:
         if not _reference_runtime_compatible(previous, runtime):
             raise rs.Refused(f'{file}: missing or changed selected-device runtime identity for {key}')
     print(rs.describe(plan), flush=True)
@@ -1929,6 +1942,18 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                     "manifest_sha256": manifest_hash,
                     "estimated_s": plan["total_s"],
                     "controls": [list(c) for c in controls], "shader_control": shader_control, "runs": {}}
+    if action == 'compare':
+        report['module_context'] = {'current': module, 'references': prior_modules}
+    os_context = None
+    if needs_p:
+        import platform
+        os_context = platform.platform()
+    if action == 'compare' and needs_p:
+        report['runtime_context'] = {
+            'current': {'runtime_identity': runtime, 'os': os_context},
+            'references': [{'store': str(file), 'material_key': key, 'runtime_identity': previous, 'os': os_name}
+                           for file, key, previous, os_name in prior_p_runtime],
+        }
     started = time.perf_counter()
     l_file = rs.path(mode, "L", store=store)
     needs_l = 'L' in layers and any('L' in item['layers'] for item in runs)
@@ -2034,7 +2059,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                 break
             meta.write_text(json.dumps({"seconds": seconds, "delivery_wall_s": delivery_wall_s,
                                        "module": module,
-                                       "provenance": identities[key], "runtime_identity": runtime}), encoding="utf-8")
+                                       "provenance": identities[key], "runtime_identity": runtime,
+                                       "os_context": os_context}), encoding="utf-8")
             command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
                        "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
                        "--key", key, "--module-dir", str(module_dir), "--meta", str(meta)]

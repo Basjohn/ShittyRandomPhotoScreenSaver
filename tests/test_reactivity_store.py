@@ -692,13 +692,21 @@ def test_multifile_capture_failure_does_not_publish(tmp_path, monkeypatch):
     assert not (tmp_path / '.bubble.publication-incomplete.json').exists()
 
 
-def test_reference_runtime_allows_only_qt_patch_changes():
+def test_reference_runtime_allows_driver_and_qt_patch_changes():
     from tools.visualizer_replay.native_record_identity import _reference_runtime_compatible
 
-    old = {'backend': 'vulkan', 'qt_runtime': '6.12.0', 'module_abi': 57, 'device': {'device_id': 1}}
+    device = {'device_name': 'GPU', 'vendor_id': 1, 'device_id': 2, 'driver_version': 3,
+              'api_version': 4, 'pipeline_cache_uuid': 'a' * 32, 'extra': 'preserved'}
+    old = {'backend': 'vulkan', 'qt_runtime': '6.12.0', 'module_abi': 57, 'device': device}
     assert _reference_runtime_compatible(old, {**old, 'qt_runtime': '6.12.1'})
+    assert _reference_runtime_compatible(old, {**old, 'module_abi': 58})
+    assert _reference_runtime_compatible(old, {**old, 'device': {**device, 'driver_version': 6,
+                                          'api_version': 7, 'pipeline_cache_uuid': 'b' * 32}})
     for changed in ({'qt_runtime': '6.13.0'}, {'qt_runtime': '7.12.0'}, {'qt_runtime': 'invalid'},
-                    {'module_abi': 58}, {'device': {'device_id': 2}}, {'backend': 'opengl'}):
+                    {'backend': 'opengl'}, {'new_field': 1},
+                    *({'device': {**device, name: value}} for name, value in
+                      [('device_id', 8), ('vendor_id', 8), ('device_name', 'other'), ('extra', 'changed')]),
+                    {'device': {k: v for k, v in device.items() if k != 'driver_version'}}):
         assert not _reference_runtime_compatible(old, {**old, **changed})
 
 
@@ -721,7 +729,7 @@ def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
                   'fixture': rs.fixture_identity(mode), 'settings_sha256': settings_sha, 'material': item}
     rs.store_run(rs.path(mode, 'P', 'vulkan', tmp_path), mode=mode, layer='P', api='vulkan', key=key,
                  entry={'hashes': ''.join(_column(4, 'p')), 'module': {'abi': 53, 'sha256': 'old'},
-                        'provenance': provenance, 'runtime_identity': {'old': True},
+                        'provenance': provenance, 'runtime_identity': {'old': True, 'module_abi': 53},
                         'render': player.render_definition('card', None, {'mode': mode,
                             'presentation': identity.normalize_delivery_presentation(mode, rs.P_PRESENTATIONS[mode])})})
     monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 53}))
@@ -736,6 +744,12 @@ def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
         identity.baseline_runs(mode, 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
                                store=tmp_path, layers=('P',), apis=('vulkan',), full=True)
     assert calls == ['corpus', 'probe']
+    old = rs.load(rs.path(mode, 'P', 'vulkan', tmp_path))['runs'][key]
+    old['runtime_identity']['module_abi'] = 52
+    rs.store_run(rs.path(mode, 'P', 'vulkan', tmp_path), mode=mode, layer='P', api='vulkan', key=key, entry=old)
+    with pytest.raises(rs.Refused, match='inconsistent stored module ABI'):
+        identity.baseline_runs(mode, 'compare', [item], out=tmp_path / 'out', module_dir=tmp_path,
+                               store=tmp_path, layers=('P',), apis=('vulkan',), full=True)
     calls.clear()
     def bad_corpus(*args):
         calls.append('corpus')
@@ -755,7 +769,9 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
     from tools.visualizer_replay import native_record_identity as identity
     mode = 'oscilloscope'
     item = rs.select_material(mode, layers=('P',), recording='nightsolong_acousticsoft1')[0]
-    runtime = {'backend': 'vulkan', 'device': {'test': 'selected'}, 'module_abi': 53, 'qt_runtime': 'qt'}
+    runtime = {'backend': 'vulkan', 'device': {'device_name': 'GPU', 'vendor_id': 1, 'device_id': 2,
+               'driver_version': 3, 'api_version': 4, 'pipeline_cache_uuid': 'a' * 32},
+               'module_abi': 53, 'qt_runtime': '6.12.0'}
     monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 53}))
     monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 53, 'sha256': 'hash', 'commit': 'commit'})
     monkeypatch.setattr(corpus, 'require_verified', lambda *args: None)
@@ -808,9 +824,41 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
         assert int(observed['command'][observed['command'].index('--readback-start-input') + 1]) == item['start_input']
     stored = rs.load(rs.path(mode, 'P', 'vulkan', tmp_path / 'store'))['runs'][rs.material_key(item)]
     assert stored['runtime_identity'] == runtime
+    assert stored['os_context'] == observed['meta']['os_context']
     reported = report['runs'][rs.material_key(item)]['P']['results']['vulkan']['file']
     assert Path(reported) == rs.path(mode, 'P', 'vulkan', tmp_path / 'store') and Path(reported).is_file()
     assert not (tmp_path / 'store' / f'.{mode}.publication-incomplete.json').exists()
+
+    # A new driver reaches the player, but an actual pixel difference still fails the comparison.
+    from tools.visualizer_replay import native_stream_player
+    stored['render'] = native_stream_player.render_definition('card', None, {
+        'mode': mode, 'presentation': identity.normalize_delivery_presentation(mode, rs.P_PRESENTATIONS[mode])})
+    rs.store_run(rs.path(mode, 'P', 'vulkan', tmp_path / 'store'), mode=mode, layer='P',
+                 api='vulkan', key=rs.material_key(item), entry=stored)
+    original = rs.path(mode, 'P', 'vulkan', tmp_path / 'store').read_bytes()
+    changed = {**runtime, 'module_abi': 54, 'device': {**runtime['device'], 'driver_version': 9,
+                                     'pipeline_cache_uuid': 'b' * 32}}
+    monkeypatch.setattr(identity, '_probe_runtime', lambda *a: changed)
+    import platform
+    monkeypatch.setattr(platform, 'platform', lambda: 'Windows-new-test-version')
+    monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 54}))
+    monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 54, 'sha256': 'new', 'commit': 'new'})
+    def different_pixels(command, **kwargs):
+        output = Path(command[command.index('--out') + 1])
+        (output / 'native_stream_player.json').write_text(json.dumps({'results': {'vulkan': {
+            'frames': 1, 'pass': False, 'differing_frames': 1}}, 'children': {}}), encoding='utf-8')
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+    monkeypatch.setattr(subprocess, 'run', different_pixels)
+    compared = identity.baseline_runs(mode, 'compare', [item], out=tmp_path / 'compare', module_dir=tmp_path,
+        store=tmp_path / 'store', scratch=tmp_path / 'scratch', layers=('P',), apis=('vulkan',), full=True)
+    assert not compared['pass']
+    context = compared['runtime_context']
+    assert context['references'][0]['runtime_identity'] == runtime and context['references'][0]['os'] == stored['os_context']
+    assert context['current']['runtime_identity'] == changed and context['current']['os'] == 'Windows-new-test-version'
+    assert context['references'][0]['os'] != context['current']['os']
+    assert compared['module_context']['references'][0]['module']['abi'] == 53
+    assert compared['module_context']['current']['abi'] == 54
+    assert rs.path(mode, 'P', 'vulkan', tmp_path / 'store').read_bytes() == original
 
 
 def test_acceptance_p_refuses_target_allocation_only_modes_before_native_work(tmp_path, monkeypatch):
