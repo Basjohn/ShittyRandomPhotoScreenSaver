@@ -251,3 +251,29 @@ compilation), without exported module/test ABI or a copied Python algorithm. Sco
 source checks cannot claim unexecuted native failures. Windows source-equivalence, built-module and affected loss/
 retry proof gate merge. Actual Linux hidden/window startup, surface recreation, terminal refusal, loss/retry,
 teardown and complete loader/build validation remain required before functional Linux acceptance.
+
+The first in-progress source audit caught two Linux-only defects before build: a missing graphics-only admission
+argument on the hidden retry, and a window loss during surface destruction that could later re-admit a lost
+device. The bounded correction uses the existing once-only queued terminal error path for real-window replacement
+failure, invalidating admission under the record lock and queuing after unlock. Hidden retry and Windows policy
+remain unchanged. These findings remain unaccepted until the corrected source audit and build gates pass.
+Seven focused Python consumer controls passed in Debian through the private Xvfb launcher (0.91 s), with no native
+module calls: validation attribution/phase limits and pre-attach bootstrap error routing. They do not establish
+native presentation, surface recreation or loss recovery. Review artifacts remain under
+`.artifacts/handover/reactivity_audit/LINUX_VULKAN_CANDIDATE_REVIEW.md`.
+
+## Next loader/build integration boundary
+
+Extend the canonical `rendering.native.loader` for Linux amd64 source/venv use, using the accepted ELF and mapped
+dependency owner before import, then the existing exact Qt/native ABI/CPython checks and native-reported origin
+facts after import. No guessed dependency loads, changed Windows PE/MSVC checks or alternate importer. Refuse
+ambiguous module candidates and wrong own-module/Qt origins. Linux compiler/header metadata must be explicit;
+actual GNU symbol-version compatibility comes from mapped ELF facts, not a guessed compiler-version threshold.
+Frozen PySide layouts stay unadmitted until the packaging inventory establishes their paths.
+
+The separate Linux native target will use `release/linux/native_module`, an Ubuntu 22.04 GitHub runner, the pinned
+Linux SDK and existing shader staging/manifest/retrieval owner. Keep Windows keys, payload, cache and manifest
+contract intact. The Linux build entry uses explicit SDK/venv/build CLI paths and disables absolute SDK build
+RPATH. Import/ABI/origin and actual linked ELF GLIBC 2.35 checks gate publishing the Linux module; compilation is
+GitHub-only through Build Runner. A downloaded module is still not functional renderer acceptance: the bounded
+Debian native transport, hidden rendering, surface/loss/lifecycle controls remain separate gates.
