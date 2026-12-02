@@ -76,21 +76,22 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 - [ ] Verify the landed PacketReader/geometry transport in the actual Linux module once build/loading is admitted,
   including RW acknowledgement, malformed-bank refusal and last-pin lifetime; the investigation owns Windows
-  checkpoint evidence. Keep Linux loader disabled until its validation gates are met. Port remaining frame/geometry gaps through existing mailbox/arena/session owners with POSIX primitives
+  checkpoint evidence. Source/venv loading now has ELF/origin refusal gates; actual native Linux runtime acceptance
+  remains held until the built-module controls below pass. Port remaining frame/geometry gaps through existing mailbox/arena/session owners with POSIX primitives
   (e.g. `shm_open`/`mmap`/`munmap`, where compatible with Python `SharedMemory` names, permissions and ownership).
   Keep packet/arena ABI, atomic publication and seqlock acquire/release semantics, bounds and overflow checks,
   generation fencing, wake/stop semantics, and cleanup; review cross-process atomic/compiler guarantees rather
   than replacing a Win32 call with a nominal POSIX equivalent. Reuse the existing POSIX worker path; check
   read/write permissions, single unlink owner, mapping sizes, attach races, stale names, resource tracking and
   producer death. No duplicate engine, clock, mailbox or renderer.
-- [ ] Port Vulkan library/device and presentation integration through the existing owner: Linux loader discovery,
+- [~] Prove the Vulkan library/device and presentation candidate through the existing owner: Linux loader discovery,
   follow the admitted exact-Qt WindowRecord surface/recovery design in the native-core investigation,
   correct Qt/QRhi platform surface and queue capabilities (X11/XWayland and Wayland as applicable), resource
   lifetime and device-loss teardown. Preserve Windows Win32 path, API selection and capability checks. Vulkan
   stays default; explicitly selected OpenGL 4.6 Core remains supported. Missing GPU/features refuse loudly;
   no implicit API switch, photo-only/hard-cut degradation masquerading as native success, or restored Python
   renderer. Separate a WSLg/driver limit from a product defect.
-- [ ] Port module discovery and diagnostics: platform extension suffixes and dependencies, ELF/Linux compiler and
+- [~] Prove the module discovery/diagnostics candidate with the actual GitHub Linux module: platform extension suffixes and dependencies, ELF/Linux compiler and
   runtime metadata instead of PE/MSVC-only checks; retain exact CPython ABI, native ABI, Qt/PySide6/private-header
   compatibility, build identity and refusal-before-use validation. Verify loader/Qt library origins and missing
   dependency diagnostics; do not weaken Windows's existing MSVC contract. Process/thread/memory counters have

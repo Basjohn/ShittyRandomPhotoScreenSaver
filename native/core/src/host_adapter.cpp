@@ -32,6 +32,12 @@
 #include <cmath>
 #include <cstring>
 #include <utility>
+#ifdef Q_OS_LINUX
+#include <QtCore/QEvent>
+#include <QtCore/qscopeguard.h>
+#include <QtGui/QPlatformSurfaceEvent>
+#include <limits>
+#endif
 
 namespace srpss_core {
 
@@ -215,9 +221,133 @@ struct WindowHost::WindowRecord
     QJsonObject qtPipelineCache;    // N3.6 defect (22 Nov): Qt Quick's own cache file named for the window (applyTo)
     QStringList deviceTeardown;
     QJsonArray deviceLosses;        // one record per loss the window met
+#ifdef Q_OS_LINUX
+    LinuxVulkanAdmission admission;
+    quint64 surfaceGeneration = 0;
+    bool initialAdmission = true;
+    bool surfaceTerminal = false;
+    bool surfaceErrorQueued = false;
+    QString surfaceError;
+    std::unique_ptr<QObject> surfaceObserver; // GUI lifetime; weak record in the observer avoids an ownership cycle
+#endif
 };
 
 namespace {
+
+#ifdef Q_OS_LINUX
+// Called on GUI or during the render-thread invalidation. Record the terminal state first, then queue exactly one
+// GUI signal without consulting a window/observer on the render thread. External direct slots may delete the window.
+void queueLinuxSurfaceFailure(const std::shared_ptr<WindowHost::WindowRecord> &record, const QString &reason)
+{
+    {
+        QMutexLocker lock(&record->mutex);
+        record->admission.valid = false;
+        record->surfaceTerminal = true;
+        if (record->surfaceErrorQueued)
+            return;
+        record->surfaceError = reason;
+        record->surfaceErrorQueued = true;
+    }
+    qCritical("[PLATFORM] Linux Vulkan surface/device admission failed: %s", qPrintable(reason));
+    const std::weak_ptr<WindowHost::WindowRecord> weak(record);
+    const bool queued = QMetaObject::invokeMethod(QCoreApplication::instance(), [weak]() {
+        const auto r = weak.lock();
+        if (!r)
+            return;
+        QString error;
+        QQuickWindow *target = nullptr;
+        {
+            QMutexLocker lock(&r->mutex);
+            if (r->destroyed || !r->window || !r->surfaceTerminal)
+                return;
+            target = r->window;
+            error = r->surfaceError;
+        }
+        const QPointer<QQuickWindow> window(target); // GUI only; no event dispatch occurred since the guarded read
+        if (!window)
+            return;
+        window->sceneGraphError(QQuickWindow::ContextNotAvailable, error);
+        // No window/record access after the signal: a direct receiver can have destroyed either owner.
+    }, Qt::QueuedConnection);
+    if (!queued)
+        qCritical("[PLATFORM] Linux Vulkan surface error could not be queued during application teardown");
+}
+
+// Application filters precede Qt's later window filter, which waits for render-thread swapchain teardown. Only
+// this record owns the observer. Other GUI events pay one pointer comparison, never a surface/driver query.
+class LinuxSurfaceObserver final : public QObject
+{
+public:
+    explicit LinuxSurfaceObserver(const std::shared_ptr<WindowHost::WindowRecord> &record)
+        : m_record(record), m_window(record->window), m_application(QCoreApplication::instance())
+    {
+        m_application->installEventFilter(this);
+    }
+    ~LinuxSurfaceObserver() override
+    {
+        if (m_application)
+            m_application->removeEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched != m_window)
+            return false;
+        const auto kind = event->type();
+        if (kind != QEvent::PlatformSurface && kind != QEvent::Expose && kind != QEvent::UpdateRequest)
+            return false;
+        const auto record = m_record.lock();
+        if (!record)
+            return false;
+        if (kind != QEvent::PlatformSurface) {
+            // Negative exposure must reach Qt's obscurity path. No render-thread Qt/window query is involved.
+            if (kind == QEvent::Expose && !m_window->isExposed())
+                return false;
+            QMutexLocker lock(&record->mutex);
+            return !record->admission.valid;
+        }
+        const auto surfaceKind = static_cast<QPlatformSurfaceEvent *>(event)->surfaceEventType();
+        if (surfaceKind == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
+            QMutexLocker lock(&record->mutex);
+            record->admission.valid = false;
+            return false; // unlock before Qt's object filter waits; its invalidation slot needs the same mutex
+        }
+        LinuxVulkanAdmission expected;
+        quint64 generation = 0;
+        bool overflow = false;
+        {
+            QMutexLocker lock(&record->mutex);
+            record->admission.valid = false;
+            if (record->destroyed || record->surfaceTerminal)
+                return false;
+            overflow = record->surfaceGeneration == std::numeric_limits<quint64>::max();
+            if (!overflow)
+                generation = ++record->surfaceGeneration;
+            if (record->initialAdmission)
+                return false; // the outer initial create admits once platform creation returned
+            expected = record->admission;
+        }
+        LinuxVulkanAdmission admitted;
+        QString error;
+        if (overflow || !admitLinuxVulkanWindow(m_window, generation, &expected, &admitted, &error)) {
+            queueLinuxSurfaceFailure(record, overflow ? QStringLiteral("Linux Vulkan surface generation exhausted") : error);
+            return false;
+        }
+        {
+            QMutexLocker lock(&record->mutex);
+            if (!record->destroyed && !record->surfaceTerminal && record->surfaceGeneration == generation)
+                record->admission = admitted;
+        }
+        return false;
+    }
+
+private:
+    std::weak_ptr<WindowHost::WindowRecord> m_record;
+    QQuickWindow *m_window; // comparison only on unrelated events; registry/GUI destruction owns its lifetime
+    QPointer<QCoreApplication> m_application;
+};
+#endif
 
 QHash<QQuickWindow *, std::shared_ptr<WindowHost::WindowRecord>> &windowRecords()
 {
@@ -264,7 +394,11 @@ void replaceLast(QJsonArray *list, const QJsonObject &entry)
 // lost one), its next frame meets the loss again (a lost device stays lost) and this runs again from that invalidation;
 // the hidden host never hands Qt a device it could not replace and retries at its next frame (HiddenHost::State::recover).
 bool replaceDevice(QQuickWindow *window, bool reallyLost, std::unique_ptr<VulkanDevice> *device,
-                   std::unique_ptr<VulkanDevice> *lostDevice, QJsonObject *loss)
+                   std::unique_ptr<VulkanDevice> *lostDevice, QJsonObject *loss
+#ifdef Q_OS_LINUX
+                   , const LinuxVulkanAdmission &admission
+#endif
+                   )
 {
     if (!*device)
         return false;
@@ -287,7 +421,15 @@ bool replaceDevice(QQuickWindow *window, bool reallyLost, std::unique_ptr<Vulkan
     }
     loss->insert(QStringLiteral("replacement_attempts"), loss->value(QStringLiteral("replacement_attempts")).toInt() + 1);
     QString error;
+#ifdef Q_OS_LINUX
+    std::unique_ptr<VulkanDevice> fresh;
+    if (admission.valid)
+        fresh = VulkanDevice::create(admission, &error);
+    else
+        error = QStringLiteral("Linux Vulkan surface admission was revoked; replacement waits for a current surface");
+#else
     std::unique_ptr<VulkanDevice> fresh = VulkanDevice::create(&error);
+#endif
     if (!fresh) {
         QJsonArray failures = loss->value(QStringLiteral("replacement_failures")).toArray();
         failures.append(error);
@@ -315,6 +457,22 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
         return {};
     }
     std::shared_ptr<WindowRecord> record = windowRecords().value(window);
+#ifdef Q_OS_LINUX
+    bool rollbackHandle = false;
+    // Declared after record: cleanup runs while its observer/device and the adopted instance are still alive.
+    auto initialSurfaceCleanup = qScopeGuard([target = QPointer<QQuickWindow>(window),
+                                              originalInstance = window->vulkanInstance(),
+                                              originalSurfaceType = window->surfaceType(), &rollbackHandle]() {
+        if (!rollbackHandle || !target)
+            return;
+        if (target->handle())
+            target->destroy(); // only this attempt's native handle; no QObject deletion or record lock
+        if (target) {
+            target->setVulkanInstance(originalInstance); // do not leave a failed attempt's adopting instance borrowed
+            target->setSurfaceType(originalSurfaceType);
+        }
+    });
+#endif
     if (!record) {
         record = std::make_shared<WindowRecord>();
         record->window = window;
@@ -326,7 +484,33 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
                                         "a device that is not the module's (D6)");
                 return {};
             }
+#ifdef Q_OS_LINUX
+            // Initial admission creates a native resource before a device. A pre-existing handle has another
+            // cleanup owner; reject it before mutation instead of borrowing it into an unowned failed attempt.
+            if (window->handle()) {
+                *error = QStringLiteral("Linux Vulkan hosts are attached before platform-handle creation");
+                return {};
+            }
+            rollbackHandle = true;
+            record->surfaceObserver.reset(new LinuxSurfaceObserver(record));
+            if (!prepareLinuxVulkanWindow(window, error))
+                return {};
+            if (!record->surfaceGeneration) {
+                *error = QStringLiteral("Linux platform creation delivered no observed SurfaceCreated generation");
+                return {};
+            }
+            LinuxVulkanAdmission admitted;
+            if (!admitLinuxVulkanWindow(window, record->surfaceGeneration, nullptr, &admitted, error))
+                return {};
+            {
+                QMutexLocker lock(&record->mutex);
+                record->admission = admitted;
+                record->initialAdmission = false;
+            }
+            record->device = VulkanDevice::create(record->admission, error);
+#else
             record->device = VulkanDevice::create(error);
+#endif
             if (!record->device)
                 return {};
             record->qtPipelineCache = record->device->applyTo(window);
@@ -340,6 +524,13 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
             const std::shared_ptr<WindowRecord> r = weak.lock(); // before the registry lets go of it
             windowRecords().remove(window);
             if (r) {
+#ifdef Q_OS_LINUX
+                {
+                    QMutexLocker lock(&r->mutex);
+                    r->admission.valid = false;
+                }
+                r->surfaceObserver.reset(); // GUI; uninstall outside the record lock
+#endif
                 QMutexLocker lock(&r->mutex);
                 r->destroyed = true;
                 r->window = nullptr;
@@ -368,10 +559,36 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
             loss.insert(QStringLiteral("backend"), QString::fromLatin1(rhi->backendName()));
             loss.insert(QStringLiteral("invalidated_thread"), QString::number(currentThreadNumber()));
             loss.insert(QStringLiteral("invalidated_on_gui_thread"), onGuiThread());
+#ifdef Q_OS_LINUX
+            QString surfaceFailure;
+            {
+#endif
             QMutexLocker lock(&r->mutex);
+#ifdef Q_OS_LINUX
+            if (rhi->backend() == QRhi::Vulkan) {
+                if (replaceDevice(window, true, &r->device, &r->lostDevice, &loss, r->admission)) {
+                    r->deviceFacts = deviceFactsJson(*r->device);
+                } else {
+                    // Never re-expose a recreated surface on the lost device after revoked/failed replacement.
+                    surfaceFailure = loss.value(QStringLiteral("error")).toString();
+                    if (surfaceFailure.isEmpty())
+                        surfaceFailure = QStringLiteral("Linux Vulkan lost window has no replacement device");
+                    r->admission.valid = false;
+                    r->surfaceTerminal = true;
+                    if (r->surfaceError.isEmpty())
+                        r->surfaceError = surfaceFailure;
+                }
+            }
+#else
             if (rhi->backend() == QRhi::Vulkan && replaceDevice(window, true, &r->device, &r->lostDevice, &loss))
                 r->deviceFacts = deviceFactsJson(*r->device);
+#endif
             r->deviceLosses.append(loss);
+#ifdef Q_OS_LINUX
+            }
+            if (!surfaceFailure.isEmpty())
+                queueLinuxSurfaceFailure(r, surfaceFailure);
+#endif
         }, Qt::DirectConnection);
         QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window, [weak, window]() {
             const std::shared_ptr<WindowRecord> r = weak.lock();
@@ -394,6 +611,9 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
     std::unique_ptr<WindowHost> host(new WindowHost(record));
     if (!host->attach(error))
         return {};
+#ifdef Q_OS_LINUX
+    initialSurfaceCleanup.dismiss(); // record registry/destruction connections and the attached host now own lifetime
+#endif
     return host;
 }
 
@@ -455,6 +675,18 @@ QJsonObject WindowHost::stateJson() const
         o.insert(QStringLiteral("device_teardown"), stringsJson(m_record->deviceTeardown));
         o.insert(QStringLiteral("device_losses"), m_record->deviceLosses);
         o.insert(QStringLiteral("device_lost_marked"), m_record->device ? m_record->device->lost() : false);
+#ifdef Q_OS_LINUX
+        if (m_record->admission.instance) {
+            const auto &a = m_record->admission;
+            o.insert(QStringLiteral("linux_surface"), QJsonObject {
+                {QStringLiteral("kind"), QStringLiteral("window_surface")}, {QStringLiteral("valid"), a.valid},
+                {QStringLiteral("generation"), QString::number(m_record->surfaceGeneration)},
+                {QStringLiteral("admitted_generation"), QString::number(a.generation)}, {QStringLiteral("qpa"), a.qpa},
+                {QStringLiteral("instance"), QString::number(a.instance)}, {QStringLiteral("physical_device"), QString::number(a.physicalDevice)},
+                {QStringLiteral("family"), qint64(a.family)}, {QStringLiteral("surface"), QString::number(a.surface)},
+                {QStringLiteral("terminal"), m_record->surfaceTerminal}, {QStringLiteral("error"), m_record->surfaceError} });
+        }
+#endif
     }
     o.insert(QStringLiteral("vulkan_live_devices"), vulkanLiveDevices()); // ABI 50: the window loss rounds' reading
     if (!m_record->destroyed && m_record->window)
@@ -542,6 +774,9 @@ struct HiddenHost::State
     std::unique_ptr<RenderThread> thread;
     std::shared_ptr<const HostFrameSource> source;
     std::unique_ptr<VulkanDevice> device;
+#ifdef Q_OS_LINUX
+    LinuxVulkanAdmission admission; // graphics-only: never acquires a platform window or surface
+#endif
     ColorTarget target; // Qt Quick's own target (render thread)
     QPointer<QQuickItem> content;
     bool initialized = false;
@@ -590,7 +825,11 @@ struct HiddenHost::State
             loss.insert(QStringLiteral("device_swapped"), false);
             return;
         }
+#ifdef Q_OS_LINUX
+        if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss, admission))
+#else
         if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss))
+#endif
             deviceFacts = deviceFactsJson(*device);
         else
             replacementPending = true; // M2: retried at the next frame
@@ -641,7 +880,11 @@ struct HiddenHost::State
             // before Qt's QRhi is made again (the frame Qt would retry its QRhi at).
             replacementPending = false;
             loss.insert(QStringLiteral("retried_at_frame"), frames);
+#ifdef Q_OS_LINUX
+            if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss, admission))
+#else
             if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss))
+#endif
                 deviceFacts = deviceFactsJson(*device);
             else
                 replacementPending = true;
@@ -739,7 +982,15 @@ std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threa
         s.window->setGraphicsConfiguration(config);
     }
     if (onVulkan()) {
+#ifdef Q_OS_LINUX
+        if (!admitLinuxVulkanGraphics(&s.admission, error)) {
+            host->close();
+            return {};
+        }
+        s.device = VulkanDevice::create(s.admission, error);
+#else
         s.device = VulkanDevice::create(error);
+#endif
         if (!s.device) {
             host->close();
             return {};
@@ -1118,6 +1369,17 @@ QJsonObject HiddenHost::stateJson() const
     o.insert(QStringLiteral("loss_forced_pending"), s.forceLoss);
     o.insert(QStringLiteral("replacement_pending"), s.replacementPending);
     o.insert(QStringLiteral("device_lost_marked"), s.device ? s.device->lost() : false);
+#ifdef Q_OS_LINUX
+    if (s.admission.instance) {
+        o.insert(QStringLiteral("linux_admission"), QJsonObject {
+            {QStringLiteral("kind"), QStringLiteral("graphics_only")}, {QStringLiteral("valid"), s.admission.valid},
+            {QStringLiteral("instance"), QString::number(s.admission.instance)},
+            {QStringLiteral("physical_device"), QString::number(s.admission.physicalDevice)},
+            {QStringLiteral("family"), qint64(s.admission.family)}, {QStringLiteral("qpa"), s.admission.qpa},
+            {QStringLiteral("surface"), QString::number(s.admission.surface)},
+            {QStringLiteral("generation"), QString::number(s.admission.generation)} });
+    }
+#endif
     o.insert(QStringLiteral("vulkan_live_devices"), vulkanLiveDevices());
     o.insert(QStringLiteral("core_wrappers_live"), (s.control && s.control->rhi()) ? rhiOwnedLive(s.control->rhi()) : 0);
     o.insert(QStringLiteral("has_content"), !s.content.isNull());

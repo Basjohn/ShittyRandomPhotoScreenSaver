@@ -296,3 +296,13 @@ Initial review caught the package-path ambiguity bypass and missing independent 
 controls. Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_loader/tests_r2.log` and
 `.artifacts/handover/reactivity_audit/LINUX_LOADER_CANDIDATE_REVIEW.md`. Actual built-module import, linked baseline,
 native counters/transport/rendering and frozen layouts remain unaccepted, with no automatic API fallback.
+
+The corrected Vulkan candidate passed final bounded Terra High source review and 19 Windows source/AST/ABI
+projections against the prior accepted owner, with final file hashes verified by root. Sixty-eight exact GPU-free
+controls pass. Initial Linux attachment now requires ownership before native-handle creation: otherwise a failed
+attempt could leave a caller-owned surface alive while the zero-device process instance retired. The scope guard
+destroys only the attempt-created native handle and restores instance/surface configuration while record/observer
+owners remain alive; the QQuickWindow QObject survives. Product bootstrap already attaches before creation/show.
+This narrows the earlier compatible-precreated-handle proposal for a concrete lifetime reason. Source is admitted
+for the Windows GitHub native-module gate; actual Linux compile/runtime and Windows replacement-artifact checks
+remain open. Source receipt: `20261202_vulkan/source_review.json` in the Linux compatibility evidence directory.

@@ -42,6 +42,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import threading
 from typing import Any
 import weakref
@@ -847,6 +848,23 @@ DISPLAY_WINDOW_DEGRADED = ("its photos show through Qt's own image node with har
                            "other window stays native")
 
 
+def _connect_linux_vulkan_failure(window: Any) -> None:
+    """The Linux native surface error arrives after platform creation; keep shutdown with the existing quit owner."""
+    from PySide6.QtCore import QObject, Slot
+    from PySide6.QtQuick import QQuickWindow
+
+    class _LinuxVulkanFailure(QObject):
+        @Slot(QQuickWindow.SceneGraphError, str)
+        def failed(self, _error, message: str) -> None:
+            from engine.runtime_destruction import request_application_quit
+
+            _logger().critical("[QUICK_BACKEND] Linux Vulkan scene graph failed: %s", message)
+            request_application_quit("quick_backend_vulkan_scene_graph_error")
+
+    receiver = _LinuxVulkanFailure(window)
+    window.sceneGraphError.connect(receiver.failed)
+
+
 def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -> Any:
     """Hand ``window`` (a product ``QQuickWindow``, before its first show) to the native core on either API (N5.2h:
     the core's frame driver records the background layer at the window's edge); returns its
@@ -872,6 +890,8 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         window.destroyed.connect(partial(_close_window_host, host.handle))
         _admit_gpu_pass_timing(window, host)
         return host
+    if sys.platform == "linux":
+        _connect_linux_vulkan_failure(window)
     try:
         if core is None:
             raise RuntimeError("no native core: start_quick_backend() runs after the application and before any "

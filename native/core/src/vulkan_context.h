@@ -40,6 +40,29 @@ namespace srpss_core {
 
 class JobService;
 
+#ifdef Q_OS_LINUX
+// GUI-admitted input to Linux device creation. Window records revoke this value before Qt tears down a surface;
+// render-thread replacement consumes it under that record's mutex and never queries a GUI window.
+struct LinuxVulkanAdmission
+{
+    enum class Kind { WindowSurface, GraphicsOnly };
+    Kind kind = Kind::WindowSurface;
+    bool valid = false;
+    quint64 instance = 0;
+    quint64 physicalDevice = 0;
+    quint32 family = 0;
+    quint64 surface = 0;
+    quint64 generation = 0;
+    QString qpa;
+};
+// Before platform-handle creation: the initial host attempt must own cleanup if later admission/device creation fails.
+bool prepareLinuxVulkanWindow(QQuickWindow *window, QString *error);
+// expected is null for initial selection; recreation must admit that same physical device and family.
+bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const LinuxVulkanAdmission *expected,
+                            LinuxVulkanAdmission *out, QString *error);
+bool admitLinuxVulkanGraphics(LinuxVulkanAdmission *out, QString *error);
+#endif
+
 // Creates the process instance. validation: enable the Khronos layer and synchronisation validation when installed
 // (the JSON says whether it loaded; a harness that requires it fails closed on that). shaderAccesses (harness only, with
 // validation): also turn on the layer's shader-access hazard checks (syncval_shader_accesses_heuristic, off by default
@@ -124,7 +147,11 @@ class VulkanDevice
 {
 public:
     // Null with `error` when there is no process instance or the device cannot be created.
+#ifdef Q_OS_LINUX
+    static std::unique_ptr<VulkanDevice> create(const LinuxVulkanAdmission &admission, QString *error);
+#else
     static std::unique_ptr<VulkanDevice> create(QString *error);
+#endif
     ~VulkanDevice();
     VulkanDevice(const VulkanDevice &) = delete;
     VulkanDevice &operator=(const VulkanDevice &) = delete;

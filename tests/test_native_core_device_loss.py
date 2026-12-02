@@ -284,9 +284,9 @@ def test_the_window_record_replaces_only_a_lost_device_and_destroys_it_after_qts
     assert window_slot_problems(source) == []
     unguarded = source.replace("if (!r || !rhi || !rhi->isDeviceLost())", "if (!r || !rhi)", 1)
     assert unguarded != source and window_slot_problems(unguarded)
-    early = source.replace("            QMutexLocker lock(&r->mutex);\n            if (rhi->backend() == QRhi::Vulkan",
-                           "            QMutexLocker lock(&r->mutex);\n            r->device->destroy();\n"
-                           "            if (rhi->backend() == QRhi::Vulkan", 1)
+    slot = source.index("QObject::connect(window, &QQuickWindow::sceneGraphInvalidated")
+    locked = source.index("            QMutexLocker lock(&r->mutex);\n", slot) + len("            QMutexLocker lock(&r->mutex);\n")
+    early = source[:locked] + "            r->device->destroy();\n" + source[locked:]
     assert early != source and window_slot_problems(early)
 
 
@@ -315,8 +315,9 @@ def test_a_failed_replacement_is_retried_and_the_lost_device_never_handed_to_qt_
         "the next frame tries again\")\n                         .arg(reason, loss.value(QStringLiteral(\"error\"))"
         ".toString());\n            return false;", "the next frame tries again\");", 1)
     assert stays != body and pending_problems(stays)
-    no_retry = body.replace("if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss))\n                "
-                            "deviceFacts", "if (false)\n                deviceFacts", 1)
+    # Both platform arms describe this same retry; remove the call from each without pinning guard placement.
+    no_retry = body.replace("replaceDevice(window, reallyLost, &device, &lostDevice, &loss",
+                            "retryDisabled(window, reallyLost, &device, &lostDevice, &loss")
     assert no_retry != body and pending_problems(no_retry)
 
 

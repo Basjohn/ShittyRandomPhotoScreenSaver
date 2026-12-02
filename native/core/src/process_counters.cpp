@@ -68,7 +68,7 @@ QJsonObject unavailable(const char *source, const char *unit, const QString &rea
 bool procFields(const char *path, const QList<QByteArray> &wanted, const QByteArray &unit,
                 QHash<QByteArray, quint64> *values, QString *error)
 {
-    QFile file(QString::fromLatin1(path));
+    QFile file{QString::fromLatin1(path)};
     if (!file.open(QIODevice::ReadOnly)) {
         *error = file.errorString();
         return false;

@@ -14,6 +14,7 @@ Also the environment rule: no variable that changes what Qt or the Vulkan loader
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 VALIDATION_LAYER = "VK_LAYER_KHRONOS_validation"
@@ -61,6 +62,28 @@ HARNESS_ARTEFACT_PHASES = {"E": ("n36 lost", "n36 retry", "n36 mesh", "n36 windo
 _NOT_CALLER = ("VkLayer_", "vulkan-1.dll")
 
 
+def _linux_library_name(name: str, soname: str) -> bool:
+    """Match a complete SONAME or numeric real-file suffix, never a similarly prefixed foreign image."""
+    return name == soname or (name.startswith(soname + ".") and
+                             all(part and part.isascii() and part.isdecimal() for part in name[len(soname) + 1:].split(".")))
+
+
+def _linux_not_caller(frame: str) -> bool:
+    module = frame.split("+0x", 1)[0]
+    return ((module.startswith("libVkLayer_") and module.endswith(".so"))
+            or _linux_library_name(module, "libvulkan.so.1"))
+
+
+def _linux_caller_role(module: str) -> str:
+    """Reuse the existing defect rules' tokens locally; recorded stacks/chains retain their actual Linux origins."""
+    for soname, role in (("libQt6Gui.so.6", "Qt6Gui.dll"), ("libQt6Quick.so.6", "Qt6Quick.dll")):
+        if _linux_library_name(module, soname):
+            return role
+    if module == "_srpss_native_core.abi3.so":
+        return "_srpss_native_core.pyd"
+    return module
+
+
 def use_layer_path(path: Path | None, allowed: set[str]) -> None:
     """--layer-path: VK_ADD_LAYER_PATH for this process and its children, before anything loads the Vulkan loader."""
     if path is None:
@@ -80,6 +103,8 @@ def classify_group(g: dict) -> str | None:
     """Which recorded Qt 6.12.0 defect (``QT_DEFECTS``) or harness artefact (``HARNESS_ARTEFACTS``) a message group
     is, by its id, text and caller; None when it is none."""
     gid, msg, callers = g.get("id") or "", g.get("message") or "", g.get("caller_modules") or []
+    if sys.platform == "linux":
+        callers = [_linux_caller_role(module) for module in callers]
     qt_call = "Qt6Gui.dll" in callers[:2]
     if gid == "VUID-vkGetDeviceFaultInfoEXT-device-07336" and callers[:1] == ["_srpss_native_core.pyd"]:
         return "E"
@@ -116,7 +141,10 @@ def message_groups(messages: dict) -> list[dict]:
         if e.get("qt_known_false_positive"):
             continue  # counted apart by the module (Qt's own debug filter hides the same two)
         stack = e.get("stack", [])
-        last_layer = max((i for i, f in enumerate(stack) if f.startswith(_NOT_CALLER)), default=-1)
+        if sys.platform == "linux":
+            last_layer = max((i for i, f in enumerate(stack) if _linux_not_caller(f)), default=-1)
+        else:
+            last_layer = max((i for i, f in enumerate(stack) if f.startswith(_NOT_CALLER)), default=-1)
         chain: list = []
         for frame in stack[last_layer + 1:]:
             module = frame.split("+0x")[0]

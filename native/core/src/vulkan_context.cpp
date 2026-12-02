@@ -34,6 +34,7 @@
 // copy is shiboken6's older one (rendering/native/runtime_check.py refuses a module that imports it). Qt's instead.
 #include <cstring>
 
+#ifdef Q_OS_WIN
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -41,6 +42,21 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#elif defined(Q_OS_LINUX)
+#include <QtCore/QCoreApplication>
+#include <QtCore/QFileInfo>
+#include <QtCore/QThread>
+#include <QtGui/QGuiApplication>
+#include <dlfcn.h>
+#include <execinfo.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#if (!defined(__GNUC__) && !defined(__clang__)) || !defined(__x86_64__)
+#error "Linux Vulkan table exchange requires GCC/Clang amd64"
+#endif
+static_assert(sizeof(void *) == 8 && __atomic_always_lock_free(sizeof(PFN_vkVoidFunction), nullptr),
+              "Linux Vulkan function-pointer exchange must be lock-free");
+#endif
 
 namespace srpss_core {
 
@@ -50,11 +66,17 @@ const char kValidationLayer[] = "VK_LAYER_KHRONOS_validation";
 
 // vkGetPhysicalDeviceWin32PresentationSupportKHR without the platform header (VK_KHR_win32_surface); it "can be
 // called prior to creating a surface".
+#ifdef Q_OS_WIN
 typedef VkBool32(VKAPI_PTR *PfnWin32PresentationSupport)(VkPhysicalDevice, uint32_t);
+#endif
 
 struct Loader
 {
+#ifdef Q_OS_WIN
     HMODULE library = nullptr;
+#else
+    void *library = nullptr;
+#endif
     PFN_vkGetInstanceProcAddr getInstanceProcAddr = nullptr;
 
     Loader() = default;
@@ -63,11 +85,16 @@ struct Loader
     ~Loader()
     {
         if (library)
+#ifdef Q_OS_WIN
             FreeLibrary(library); // balances LoadLibraryW (Qt holds its own reference)
+#else
+            dlclose(library);
+#endif
     }
 
     bool load(QString *error)
     {
+#ifdef Q_OS_WIN
         library = LoadLibraryW(L"vulkan-1.dll"); // the loader the driver installed; Qt loads the same one
         if (!library) {
             *error = QStringLiteral("vulkan-1.dll could not be loaded (Win32 error %1)").arg(GetLastError());
@@ -79,6 +106,21 @@ struct Loader
             *error = QStringLiteral("vulkan-1.dll exports no vkGetInstanceProcAddr");
             return false;
         }
+#else
+        library = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+        if (!library) {
+            *error = QStringLiteral("libvulkan.so.1 could not be loaded: %1").arg(QString::fromLocal8Bit(dlerror()));
+            return false;
+        }
+        dlerror();
+        getInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(library, "vkGetInstanceProcAddr"));
+        const char *failure = dlerror();
+        if (failure || !getInstanceProcAddr) {
+            *error = QStringLiteral("libvulkan.so.1 exports no usable vkGetInstanceProcAddr: %1")
+                         .arg(failure ? QString::fromLocal8Bit(failure) : QStringLiteral("null symbol"));
+            return false;
+        }
+#endif
         return true;
     }
 
@@ -162,6 +204,7 @@ struct MessageStats
 // The calling thread's description (Qt names its QThreads with SetThreadDescription) and id.
 QString threadLabel()
 {
+#ifdef Q_OS_WIN
     using GetDescription = HRESULT(WINAPI *)(HANDLE, PWSTR *);
     static const auto getDescription = reinterpret_cast<GetDescription>(
         reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription")));
@@ -175,12 +218,18 @@ QString threadLabel()
     }
     return QStringLiteral("%1 (tid %2)").arg(name.isEmpty() ? QStringLiteral("unnamed") : name)
         .arg(qulonglong(GetCurrentThreadId()));
+#else
+    const QString name = QThread::currentThread()->objectName();
+    return QStringLiteral("%1 (tid %2)").arg(name.isEmpty() ? QStringLiteral("unnamed") : name)
+        .arg(qlonglong(syscall(SYS_gettid)));
+#endif
 }
 
 // The caller's stack as module+offset (unwind data only, no symbols): who called the Vulkan entry point the layer
 // reports on (this module, Qt6Gui.dll's QRhi, Qt6Quick.dll, the driver) is the first non-layer, non-loader frame.
 QJsonArray callerStack()
 {
+#ifdef Q_OS_WIN
     void *frames[48];
     const USHORT n = CaptureStackBackTrace(2, 48, frames, nullptr);
     QJsonArray out;
@@ -200,7 +249,48 @@ QJsonArray callerStack()
         out.append(QStringLiteral("%1+0x%2").arg(name).arg(qulonglong(offset), 0, 16));
     }
     return out;
+#else
+    void *frames[50]; // the same 48-frame bound, excluding this helper and the messenger callback
+    const int n = backtrace(frames, int(sizeof(frames) / sizeof(frames[0])));
+    QJsonArray out;
+    for (int i = 2; i < n; ++i) {
+        Dl_info info = {};
+        if (dladdr(frames[i], &info) && info.dli_fname && info.dli_fbase) {
+            const QString name = QFileInfo(QString::fromLocal8Bit(info.dli_fname)).fileName();
+            const quintptr offset = quintptr(frames[i]) - reinterpret_cast<quintptr>(info.dli_fbase);
+            out.append(QStringLiteral("%1+0x%2").arg(name).arg(qulonglong(offset), 0, 16));
+        } else {
+            out.append(QStringLiteral("unresolved@0x%1").arg(qulonglong(quintptr(frames[i])), 0, 16));
+        }
+    }
+    if (out.isEmpty())
+        out.append(QStringLiteral("stack unavailable: no caller frames"));
+    return out;
+#endif
 }
+
+#ifdef Q_OS_LINUX
+bool linuxNotCallerFrame(const QString &frame)
+{
+    const QString module = frame.section(QStringLiteral("+0x"), 0, 0);
+    if (module.startsWith(QStringLiteral("libVkLayer_")) && module.endsWith(QStringLiteral(".so")))
+        return true;
+    const QString soname = QStringLiteral("libvulkan.so.1");
+    if (module == soname)
+        return true;
+    if (!module.startsWith(soname + QLatin1Char('.')))
+        return false;
+    for (const QString &part : module.mid(soname.size() + 1).split(QLatin1Char('.'))) {
+        if (part.isEmpty())
+            return false;
+        for (QChar c : part) {
+            if (c < QLatin1Char('0') || c > QLatin1Char('9'))
+                return false;
+        }
+    }
+    return true;
+}
+#endif
 
 VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
                                              VkDebugUtilsMessageTypeFlagsEXT types,
@@ -237,7 +327,11 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(VkDebugUtilsMessageSeverityFlagBits
     QString caller;
     for (qsizetype i = 0; i < stack.size(); ++i) {
         const QString text = stack.at(i).toString();
+#ifdef Q_OS_LINUX
+        if (!linuxNotCallerFrame(text)) {
+#else
         if (!text.startsWith(QStringLiteral("VkLayer_")) && !text.startsWith(QStringLiteral("vulkan-1.dll"))) {
+#endif
             caller = text.section(QStringLiteral("+0x"), 0, 0);
             break;
         }
@@ -294,6 +388,9 @@ struct Instance
     std::unique_ptr<QVulkanInstance> adopted; // adopts `instance` (QRhi and Qt Quick see this one)
     MessageStats stats;                       // outlives the messenger (deleted with the instance)
     bool validationLoaded = false;
+#ifdef Q_OS_LINUX
+    QString qpa; // immutable actual platform identity, read without GUI queries during device replacement
+#endif
     QAtomicInt liveDevices { 0 };
 };
 
@@ -330,11 +427,27 @@ QByteArrayList availableInstanceExtensions(const Loader &loader, const char *lay
     if (!enumerate)
         return names;
     uint32_t n = 0;
+#ifdef Q_OS_LINUX
+    VkResult result = enumerate(layer, &n, nullptr);
+    if (result != VK_SUCCESS) {
+        qWarning("[PLATFORM] Linux Vulkan instance-extension count failed: %d", int(result));
+        return names;
+    }
+#else
     enumerate(layer, &n, nullptr);
+#endif
     QList<VkExtensionProperties> props; // sized by resize: `props(qsizetype(n))` would declare a function
     props.resize(qsizetype(n));
     if (n)
+#ifdef Q_OS_LINUX
+        result = enumerate(layer, &n, props.data());
+    if (result != VK_SUCCESS) {
+        qWarning("[PLATFORM] Linux Vulkan instance-extension list failed: %d", int(result));
+        return names;
+    }
+#else
         enumerate(layer, &n, props.data());
+#endif
     for (uint32_t i = 0; i < n; ++i)
         names.append(QByteArray(props[i].extensionName));
     return names;
@@ -377,7 +490,26 @@ bool createVkInstance(Instance *inst, bool wantValidation, bool wantShaderAccess
         return false;
     }
     const QByteArrayList available = availableInstanceExtensions(inst->loader, nullptr);
+#ifdef Q_OS_LINUX
+    inst->qpa = QGuiApplication::platformName();
+    QByteArray wsi;
+    if (inst->qpa == QStringLiteral("xcb"))
+        wsi = QByteArrayLiteral("VK_KHR_xcb_surface");
+    else if (inst->qpa == QStringLiteral("wayland") || inst->qpa == QStringLiteral("wayland-egl"))
+        wsi = QByteArrayLiteral("VK_KHR_wayland_surface");
+    else {
+        o->insert(QStringLiteral("error"), QStringLiteral("unsupported Linux Vulkan QPA: %1").arg(inst->qpa));
+        return false;
+    }
+    if (!available.contains(QByteArrayLiteral("VK_KHR_surface")) || !available.contains(wsi)) {
+        o->insert(QStringLiteral("error"), QStringLiteral("required Linux Vulkan surface extensions missing: VK_KHR_surface / %1")
+                                               .arg(QString::fromLatin1(wsi)));
+        return false;
+    }
+    QByteArrayList wanted = { QByteArrayLiteral("VK_KHR_surface"), wsi };
+#else
     QByteArrayList wanted = { QByteArrayLiteral("VK_KHR_surface"), QByteArrayLiteral("VK_KHR_win32_surface") };
+#endif
     wanted += QRhiVulkanInitParams::preferredInstanceExtensions();
     wanted.append(QByteArrayLiteral("VK_EXT_debug_utils"));
     QByteArrayList extensions;
@@ -634,7 +766,198 @@ int vulkanLiveDevices()
     return g_instance ? g_instance->liveDevices.loadRelaxed() : 0;
 }
 
+#ifdef Q_OS_LINUX
+namespace {
+
+bool linuxAdmissionThread(QString *error)
+{
+    if (!QCoreApplication::instance() || QThread::currentThread() != QCoreApplication::instance()->thread()) {
+        *error = QStringLiteral("Linux Vulkan surface admission runs on the GUI thread");
+        return false;
+    }
+    if (!g_instance || !g_instance->adopted) {
+        *error = QStringLiteral("no Vulkan process instance for Linux admission");
+        return false;
+    }
+    return true;
+}
+
+bool linuxQueueFamilies(VkPhysicalDevice physical, QList<VkQueueFamilyProperties> *families, QString *error)
+{
+    auto query = g_instance->loader.get<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
+        g_instance->instance, "vkGetPhysicalDeviceQueueFamilyProperties");
+    if (!query) {
+        *error = QStringLiteral("vkGetPhysicalDeviceQueueFamilyProperties is missing");
+        return false;
+    }
+    uint32_t n = 0;
+    query(physical, &n, nullptr);
+    families->resize(qsizetype(n));
+    if (n)
+        query(physical, &n, families->data());
+    families->resize(qsizetype(n));
+    return true;
+}
+
+bool linuxSelectPhysical(VkPhysicalDevice *physical, QString *error)
+{
+    auto enumerate = g_instance->loader.get<PFN_vkEnumeratePhysicalDevices>(g_instance->instance, "vkEnumeratePhysicalDevices");
+    auto properties = g_instance->loader.get<PFN_vkGetPhysicalDeviceProperties>(g_instance->instance, "vkGetPhysicalDeviceProperties");
+    if (!enumerate || !properties) {
+        *error = QStringLiteral("Linux physical-device query entry point is missing");
+        return false;
+    }
+    uint32_t n = 0;
+    VkResult result = enumerate(g_instance->instance, &n, nullptr);
+    if (result != VK_SUCCESS || !n) {
+        *error = QStringLiteral("Linux physical-device count: %1, count %2").arg(vkResultName(result)).arg(n);
+        return false;
+    }
+    QList<VkPhysicalDevice> devices;
+    devices.resize(qsizetype(n));
+    result = enumerate(g_instance->instance, &n, devices.data());
+    if (result != VK_SUCCESS || !n) {
+        *error = QStringLiteral("Linux physical-device list: %1, count %2").arg(vkResultName(result)).arg(n);
+        return false;
+    }
+    devices.resize(qsizetype(n));
+    *physical = devices.first();
+    for (VkPhysicalDevice device : devices) {
+        VkPhysicalDeviceProperties p = {};
+        properties(device, &p);
+        if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+            *physical = device;
+            break;
+        }
+    }
+    return true;
+}
+
+LinuxVulkanAdmission linuxAdmission(VkPhysicalDevice physical, quint32 family, LinuxVulkanAdmission::Kind kind)
+{
+    LinuxVulkanAdmission value;
+    value.kind = kind;
+    value.instance = quint64(reinterpret_cast<quintptr>(g_instance->instance));
+    value.physicalDevice = quint64(reinterpret_cast<quintptr>(physical));
+    value.family = family;
+    value.qpa = g_instance->qpa;
+    return value;
+}
+
+} // namespace
+
+bool prepareLinuxVulkanWindow(QQuickWindow *window, QString *error)
+{
+    if (!linuxAdmissionThread(error))
+        return false;
+    if (!window || window->handle() || window->isSceneGraphInitialized() || window->rhi() || window->isVisible()) {
+        *error = QStringLiteral("Linux Vulkan window is admitted before platform creation, first show or scene graph");
+        return false;
+    }
+    if (window->vulkanInstance() && window->vulkanInstance() != g_instance->adopted.get()) {
+        *error = QStringLiteral("Linux Vulkan window already uses another instance");
+        return false;
+    }
+    window->setSurfaceType(QSurface::VulkanSurface);
+    window->setVulkanInstance(g_instance->adopted.get());
+    window->create();
+    if (!window->handle()) {
+        *error = QStringLiteral("Linux Vulkan platform window creation produced no handle");
+        return false;
+    }
+    return true;
+}
+
+bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const LinuxVulkanAdmission *expected,
+                            LinuxVulkanAdmission *out, QString *error)
+{
+    *out = {};
+    if (!linuxAdmissionThread(error))
+        return false;
+    if (!window || !generation || !window->handle() || window->surfaceType() != QSurface::VulkanSurface
+        || window->vulkanInstance() != g_instance->adopted.get() || QGuiApplication::platformName() != g_instance->qpa) {
+        *error = QStringLiteral("Linux Vulkan admission requires this instance, QPA and an actual Vulkan platform window");
+        return false;
+    }
+    const VkInstance instance = g_instance->instance;
+    const bool xcb = g_instance->qpa == QStringLiteral("xcb");
+    const char *platformPresent = xcb ? "vkGetPhysicalDeviceXcbPresentationSupportKHR"
+                                      : "vkGetPhysicalDeviceWaylandPresentationSupportKHR";
+    const char *platformCreate = xcb ? "vkCreateXcbSurfaceKHR" : "vkCreateWaylandSurfaceKHR";
+    auto support = g_instance->loader.get<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(instance, "vkGetPhysicalDeviceSurfaceSupportKHR");
+    if (!support || !g_instance->loader.get<PFN_vkVoidFunction>(instance, platformPresent)
+        || !g_instance->loader.get<PFN_vkVoidFunction>(instance, platformCreate)) {
+        *error = QStringLiteral("required Linux generic/platform Vulkan surface entry point is missing");
+        return false;
+    }
+    const VkSurfaceKHR surface = QVulkanInstance::surfaceForWindow(window);
+    if (surface == VK_NULL_HANDLE) {
+        *error = QStringLiteral("Qt produced no actual Linux Vulkan surface");
+        return false;
+    }
+    VkPhysicalDevice physical = VK_NULL_HANDLE;
+    if (expected) {
+        if (expected->kind != LinuxVulkanAdmission::Kind::WindowSurface || !expected->physicalDevice
+            || expected->instance != quint64(reinterpret_cast<quintptr>(instance)) || expected->qpa != g_instance->qpa
+            || generation <= expected->generation) {
+            *error = QStringLiteral("Linux Vulkan recreation has stale instance, QPA or surface generation");
+            return false;
+        }
+        physical = reinterpret_cast<VkPhysicalDevice>(quintptr(expected->physicalDevice));
+    } else if (!linuxSelectPhysical(&physical, error)) {
+        return false;
+    }
+    QList<VkQueueFamilyProperties> families;
+    if (!linuxQueueFamilies(physical, &families, error))
+        return false;
+    for (qsizetype f = 0; f < families.size(); ++f) {
+        if (expected && quint32(f) != expected->family)
+            continue;
+        if (!(families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT) || !families[f].queueCount)
+            continue;
+        VkBool32 supported = VK_FALSE;
+        const VkResult result = support(physical, uint32_t(f), surface, &supported);
+        if (result != VK_SUCCESS) {
+            *error = QStringLiteral("vkGetPhysicalDeviceSurfaceSupportKHR: %1").arg(vkResultName(result));
+            return false;
+        }
+        // Qt 6.12.1 alone accepts missing functions and ignores the generic result: both are checked above.
+        if (supported != VK_TRUE || !g_instance->adopted->supportsPresent(physical, uint32_t(f), window))
+            continue;
+        *out = linuxAdmission(physical, quint32(f), LinuxVulkanAdmission::Kind::WindowSurface);
+        out->surface = quint64(reinterpret_cast<quintptr>(surface));
+        out->generation = generation;
+        out->valid = true;
+        return true;
+    }
+    *error = QStringLiteral("no admitted nonempty Linux graphics+present family on the selected device/surface");
+    return false;
+}
+
+bool admitLinuxVulkanGraphics(LinuxVulkanAdmission *out, QString *error)
+{
+    *out = {};
+    if (!linuxAdmissionThread(error))
+        return false;
+    VkPhysicalDevice physical = VK_NULL_HANDLE;
+    QList<VkQueueFamilyProperties> families;
+    if (!linuxSelectPhysical(&physical, error) || !linuxQueueFamilies(physical, &families, error))
+        return false;
+    for (qsizetype f = 0; f < families.size(); ++f) {
+        if ((families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT) && families[f].queueCount) {
+            *out = linuxAdmission(physical, quint32(f), LinuxVulkanAdmission::Kind::GraphicsOnly);
+            out->valid = true;
+            return true;
+        }
+    }
+    *error = QStringLiteral("no nonempty Linux graphics family for the offscreen host");
+    return false;
+}
+
+std::unique_ptr<VulkanDevice> VulkanDevice::create(const LinuxVulkanAdmission &admission, QString *error)
+#else
 std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
+#endif
 {
     if (!g_instance || !g_instance->adopted) {
         *error = QStringLiteral("no Vulkan process instance: create it before a Vulkan host (D6 point 1)");
@@ -649,15 +972,22 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     auto getFeatures2 = inst->loader.get<PFN_vkGetPhysicalDeviceFeatures2>(vk, "vkGetPhysicalDeviceFeatures2");
     auto enumerateDeviceExtensions = inst->loader.get<PFN_vkEnumerateDeviceExtensionProperties>(
         vk, "vkEnumerateDeviceExtensionProperties");
+#ifdef Q_OS_WIN
     auto win32Present = inst->loader.get<PfnWin32PresentationSupport>(
         vk, "vkGetPhysicalDeviceWin32PresentationSupportKHR");
+#endif
     auto createDevice = inst->loader.get<PFN_vkCreateDevice>(vk, "vkCreateDevice");
     if (!enumerateDevices || !getProperties || !getQueueFamilies || !getFeatures2 || !enumerateDeviceExtensions
+#ifdef Q_OS_WIN
         || !win32Present || !createDevice) {
+#else
+        || !createDevice) {
+#endif
         *error = QStringLiteral("an instance entry point is missing");
         return {};
     }
 
+#ifdef Q_OS_WIN
     uint32_t count = 0;
     enumerateDevices(vk, &count, nullptr);
     QList<VkPhysicalDevice> devices;
@@ -678,6 +1008,16 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         }
     }
     const VkPhysicalDevice physDev = devices[chosen];
+#else
+    if (!admission.valid || !admission.physicalDevice || admission.qpa != inst->qpa
+        || admission.instance != quint64(reinterpret_cast<quintptr>(vk))
+        || (admission.kind == LinuxVulkanAdmission::Kind::WindowSurface && (!admission.surface || !admission.generation))
+        || (admission.kind == LinuxVulkanAdmission::Kind::GraphicsOnly && (admission.surface || admission.generation))) {
+        *error = QStringLiteral("Linux device creation requires a current admission on this process instance");
+        return {};
+    }
+    const VkPhysicalDevice physDev = reinterpret_cast<VkPhysicalDevice>(quintptr(admission.physicalDevice));
+#endif
     VkPhysicalDeviceProperties props = {};
     getProperties(physDev, &props);
 
@@ -687,6 +1027,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     families.resize(qsizetype(familyCount));
     if (familyCount)
         getQueueFamilies(physDev, &familyCount, families.data());
+#ifdef Q_OS_WIN
     uint32_t family = 0;
     bool found = false;
     for (uint32_t f = 0; f < familyCount; ++f) {
@@ -700,16 +1041,47 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         *error = QStringLiteral("no queue family with graphics and Win32 present");
         return {};
     }
+#else
+    const uint32_t family = admission.family;
+    if (family >= familyCount || !families[family].queueCount || !(families[family].queueFlags & VK_QUEUE_GRAPHICS_BIT)
+        || props.apiVersion < VK_API_VERSION_1_2) {
+        *error = QStringLiteral("Linux admitted device/family no longer meets the Vulkan 1.2 graphics requirement");
+        return {};
+    }
+#endif
 
     uint32_t extCount = 0;
+#ifdef Q_OS_LINUX
+    VkResult extensionResult = enumerateDeviceExtensions(physDev, nullptr, &extCount, nullptr);
+    if (extensionResult != VK_SUCCESS) {
+        *error = QStringLiteral("Linux device-extension count: %1").arg(vkResultName(extensionResult));
+        return {};
+    }
+#else
     enumerateDeviceExtensions(physDev, nullptr, &extCount, nullptr);
+#endif
     QList<VkExtensionProperties> extProps;
     extProps.resize(qsizetype(extCount));
     if (extCount)
+#ifdef Q_OS_LINUX
+        extensionResult = enumerateDeviceExtensions(physDev, nullptr, &extCount, extProps.data());
+    if (extensionResult != VK_SUCCESS) {
+        *error = QStringLiteral("Linux device-extension list: %1").arg(vkResultName(extensionResult));
+        return {};
+    }
+#else
         enumerateDeviceExtensions(physDev, nullptr, &extCount, extProps.data());
+#endif
     QByteArrayList available;
     for (uint32_t e = 0; e < extCount; ++e)
         available.append(QByteArray(extProps[e].extensionName));
+#ifdef Q_OS_LINUX
+    // Qt's imported-device contract requests this extension even for the graphics-only render control.
+    if (!available.contains(QByteArrayLiteral("VK_KHR_swapchain"))) {
+        *error = QStringLiteral("Linux imported Vulkan device lacks VK_KHR_swapchain");
+        return {};
+    }
+#endif
     QByteArrayList wanted = QRhiVulkanInitParams::preferredExtensionsForImportedDevice();
     if (!wanted.contains(QByteArrayLiteral("VK_KHR_swapchain")))
         wanted.append(QByteArrayLiteral("VK_KHR_swapchain"));
@@ -1200,8 +1572,12 @@ VKAPI_ATTR VkResult VKAPI_CALL lossQueueSubmit(VkQueue queue, uint32_t submitCou
 void restoreLossSlotLocked()
 {
     if (g_lossSlot && g_lossOriginal) {
+#ifdef Q_OS_LINUX
+        __atomic_exchange_n(g_lossSlot, reinterpret_cast<PFN_vkVoidFunction>(g_lossOriginal), __ATOMIC_SEQ_CST);
+#else
         InterlockedExchangePointer(reinterpret_cast<PVOID volatile *>(g_lossSlot),
                                    reinterpret_cast<PVOID>(g_lossOriginal));
+#endif
     }
     g_lossArmed.storeRelease(0);
     g_lossQueue.storeRelease(0);
@@ -1261,12 +1637,27 @@ bool injectSubmitLoss(quint64 device, quint32 family, bool sticky, QString *erro
         }
         VkQueue queue = VK_NULL_HANDLE;
         df->vkGetDeviceQueue(dev, family, 0, &queue);
+#ifdef Q_OS_LINUX
+        auto waitIdle = reinterpret_cast<PFN_vkQueueWaitIdle>(f->vkGetDeviceProcAddr(dev, "vkQueueWaitIdle"));
+        if (reinterpret_cast<quintptr>(slot) % alignof(PFN_vkVoidFunction) || !queue || !waitIdle) {
+            *error = QStringLiteral("Linux loss injection needs an aligned table slot, actual queue and vkQueueWaitIdle");
+            return false;
+        }
+#endif
         g_lossOriginal = reinterpret_cast<PFN_vkQueueSubmit>(real);
+#ifdef Q_OS_LINUX
+        g_lossWaitIdle = waitIdle;
+#else
         g_lossWaitIdle = reinterpret_cast<PFN_vkQueueWaitIdle>(f->vkGetDeviceProcAddr(dev, "vkQueueWaitIdle"));
+#endif
         g_lossQueue.storeRelease(reinterpret_cast<quintptr>(queue));
         g_lossSlot = slot;
         g_lossDevice = device;
+#ifdef Q_OS_LINUX
+        __atomic_exchange_n(slot, reinterpret_cast<PFN_vkVoidFunction>(&lossQueueSubmit), __ATOMIC_SEQ_CST);
+#else
         InterlockedExchangePointer(reinterpret_cast<PVOID volatile *>(slot), reinterpret_cast<PVOID>(&lossQueueSubmit));
+#endif
     }
     g_lossSticky.storeRelease(sticky ? 1 : 0);
     g_lossArmed.storeRelease(sticky ? 2 : 1);

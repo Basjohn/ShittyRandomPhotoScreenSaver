@@ -314,6 +314,27 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
 
 # ------------------------------------------------------------------------------------------ the real process, subprocesses
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows keeps its existing Vulkan error routing")
+def test_windows_vulkan_host_does_not_install_the_linux_surface_failure_receiver(monkeypatch, qt_app):
+    from PySide6.QtQuick import QQuickWindow
+    from types import SimpleNamespace
+    import shiboken6
+
+    def unexpected(window):
+        raise AssertionError("Linux surface failure receiver constructed on Windows")
+
+    host = SimpleNamespace(handle=31, close=lambda: None)
+    bootstrap._owner.backend = bootstrap.QuickBackend("vulkan", "vulkan")
+    bootstrap._owner.core = SimpleNamespace(attach_host=lambda window: host)
+    monkeypatch.setattr(bootstrap, "_connect_linux_vulkan_failure", unexpected)
+    monkeypatch.setattr(bootstrap, "_admit_gpu_pass_timing", lambda *args: None)
+    window = QQuickWindow()  # no native handle, module or rendered frame
+    try:
+        assert bootstrap.host_quick_window(window) is host
+        assert bootstrap._owner.window_hosts[host.handle] is host
+    finally:
+        shiboken6.delete(window)
+
 _PRELUDE = r'''
 import json
 import os
