@@ -433,10 +433,17 @@ by absolute path for the existing `--layer-path` control; original package files
 with no system install or native-core/device execution. Receipt:
 `20261202_remote_artifact/debian_validation_tool.json` (package/library/manifest hashes and exact paths).
 
-First Linux native run is in progress: [46867871594](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46867871594),
+First Linux native run failed at Qt CMake dependency configuration: [46867871594](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46867871594),
 exact source `9ff6d39998fa83ad413da593da7e903a3e693eb3`, token `20261202_130618_625924`.
-Build Runner verified its exact identity at normal discovery; follow the existing session/log rather than
-redispatch. Log: `logs/build_runner_native_module_linux_20261202_130618_625924.log`.
-Next gate is downloaded manifest/ELF admission, then isolated Debian native import/transport/counters/drawing/loss.
+Build Runner verified its exact identity at normal discovery and reported the terminal failure without publication.
+Log: `logs/build_runner_native_module_linux_20261202_130618_625924.log`; failure artifact retained under
+`.artifacts/evidence/native_core/linux_compatibility/20261202_github_first/`.
+GNU 11.4 and the exact SDK were found, but Qt6Gui's `WrapOpenGL` requires missing OpenGL/GLX link libraries and GL
+headers. No C++ compilation/import/ELF gate ran. The next correction is the concrete Ubuntu development prerequisite
+pair `libgl-dev` (including its GLX dependency) and `libopengl-dev`, confined to this GitHub workflow. Then repeat the
+native build; downloaded manifest/ELF admission and isolated Debian import/transport/counters/drawing/loss remain.
+Ubuntu's [libgl-dev dependency record](https://packages.ubuntu.com/jammy/libgl-dev) and
+[libopengl-dev file inventory](https://packages.ubuntu.com/jammy/amd64/libopengl-dev/filelist) support this narrow
+package mapping. These are development inputs for the disposable runner, not a product runtime/package dependency list.
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.
