@@ -74,6 +74,7 @@ def compute_quick_bubble_layout(
     viewport_extent: Sequence[object],
     baseline_viewport_size: Sequence[object],
     world_scale: float = 1.0,
+    expanded_display: bool = False,
 ) -> QuickBubbleLayout:
     """Project Bubble's canonical-card units onto this card.
 
@@ -119,7 +120,10 @@ def compute_quick_bubble_layout(
         visual_scale=scale,
         # Wake rings are authored in canonical content heights.
         trail_radial_scale=zoom * canonical_height / content[3],
-        viewport_stroke_extra_half_px=bubble_stroke_extra_half_px(zoom),
+        # Expanded presentation enlarges the drawn card without necessarily increasing the world zoom. Use the
+        # resulting drawn-size scale for the same bounded firming rule; ordinary viewport behavior stays unchanged.
+        viewport_stroke_extra_half_px=bubble_stroke_extra_half_px(
+            max(zoom, response_height / baseline[1]) if expanded_display else zoom),
         specular_reference_aspect=reference_width / reference_height,
         response_radius_scale=response_height / content[3],
         effect_scale=response_height / baseline[1],
@@ -180,6 +184,7 @@ def bubble_presentation_layout(presentation, logical_content_rect: Sequence[obje
         viewport_extent=presentation.logical_viewport_extent,
         baseline_viewport_size=presentation.baseline_viewport_size,
         world_scale=world_scale,
+        expanded_display=presentation.expanded_display,
     )
 
 

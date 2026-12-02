@@ -600,6 +600,38 @@ def test_bubble_layout_scales_uniformly_and_keeps_circle_radii_isotropic() -> No
     assert "stroke - 0.5 / inner_h" not in shader
 
 
+def test_fullscreen_bubble_outline_firms_with_drawn_scale_without_changing_card_rule():
+    from dataclasses import replace
+    from widgets.spotify_visualizer.presentation_geometry import resolve_expanded_visualizer_presentation
+    from widgets.spotify_visualizer.bubble_viewport_profile import resolve_bubble_world, bubble_stroke_extra_half_px
+    from rendering.quick.visualizer.implementations.bubble import bubble_presentation_layout, bubble_settings_values
+
+    ordinary = _presentation()
+    adjusted = _presentation(extent=(1260., 840.))
+    fullscreen = resolve_expanded_visualizer_presentation(ordinary, display_size=(1920., 1080.))
+    def layout(presentation):
+        world = resolve_bubble_world(presentation.logical_viewport_extent, authored_population=24,
+                                     display_wide=presentation.expanded_display)
+        return world, bubble_presentation_layout(presentation, presentation.content_rect, world.world_scale)
+    ordinary_world, ordinary_layout = layout(ordinary)
+    adjusted_world, adjusted_layout = layout(adjusted)
+    full_world, full_layout = layout(fullscreen)
+    assert ordinary_layout.viewport_stroke_extra_half_px == bubble_stroke_extra_half_px(ordinary_world.world_scale)
+    assert adjusted_layout.viewport_stroke_extra_half_px == bubble_stroke_extra_half_px(adjusted_world.world_scale)
+    logical = _logical()
+    parameters = dict(logical.mode_state.parameters)
+    parameters.update(bubble_big_border_width=1.0, bubble_small_border_width=1.0, bubble_border_scaling=1.0)
+    logical = replace(logical, mode_state=replace(logical.mode_state, parameters=freeze_render_fields(parameters)))
+    for presentation, world, actual in ((ordinary, ordinary_world, ordinary_layout),
+                                         (adjusted, adjusted_world, adjusted_layout)):
+        previous = replace(actual, viewport_stroke_extra_half_px=bubble_stroke_extra_half_px(world.world_scale))
+        assert bubble_settings_values(logical, actual, presentation.dpr) == bubble_settings_values(
+            logical, previous, presentation.dpr)
+    assert full_layout.effect_scale > full_world.world_scale
+    assert full_layout.viewport_stroke_extra_half_px > bubble_stroke_extra_half_px(full_world.world_scale)
+    assert full_layout.viewport_stroke_extra_half_px == bubble_stroke_extra_half_px(full_layout.effect_scale)
+
+
 def test_bubble_zero_big_count_is_valid_authored_state() -> None:
     host = SimpleNamespace()
     apply_logical_vis_mode_kwargs(host, {"bubble_big_count": 0})

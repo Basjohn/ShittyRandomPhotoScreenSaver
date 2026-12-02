@@ -41,6 +41,10 @@ currently implemented full-stop Settings lifecycle until accepted.
 pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup
 has failed and remains pending; the retained cleanup may be retried. Ordinary wheel events retain their gesture lifetime.
 
+**Bubble fullscreen outline:** Bubble's fullscreen presentation must firm its authored hero outlines with the
+drawn size, using the existing bounded stroke rule and ceiling. Ordinary and adjusted viewport rules and authored
+border controls remain unchanged.
+
 **Native cursor retirement:** `QuickAuxiliaryController.close()` withdraws cursor admission before
 `QuickCursorController.close()` runs. Loss of admission and controller retirement must restore
 `ArrowCursor` on the still-live Quick window, stop the Halo fade timer, and fence late auxiliary

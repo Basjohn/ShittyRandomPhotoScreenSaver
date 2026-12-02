@@ -91,6 +91,14 @@ put off because other load is running: a take under load is the real-life case, 
   Terra implementation; root reviews source and pixels. Start with the existing geometry/value tests and at most
   three scoped hidden captures (ordinary, adjusted viewport, fullscreen); no all-mode or timing sweep. Reuse fixed
   inputs/settings and existing native capture tooling; retain receipts and test the failure before correcting it.
+  The fullscreen projection correction and focused controls pass; ordinary/adjusted complete settings maps and the
+  Border Scaling=0 pixel control are unchanged. Fresh owner P comparison reaches its first intended visual change at
+  input 2 (`.artifacts/evidence/native_core/fast_proof/20261202_bubble_border/old_reference_compare/`).
+  - [ ] After root pixel review, validate the intentional fullscreen-only correction against Bubble's retained P
+    canonical (`human_heavy1`): compare until first difference, preserve the old file/provenance, then replace only
+    that affected P reading with an explicit reason and compare once. Budget about 15–20 min total, serialized GPU,
+    because Vulkan capture repeats the complete take for determinism. This is a single-mode visual-change admission,
+    not an environment restamp; L, recordings, windows, fixtures and other modes' references stay unchanged.
 
 5. Done: the flip (Vulkan the default, OpenGL selectable; the backend setting landed 29 Nov).
 
@@ -3422,6 +3430,11 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
   - [ ] Side defect (C++): the core refusing a still for "no card" draws black silently and `content_status`
     reports no failure, so the layer's fade-out on failure would not trigger; report it and fail closed.
 ### Test-failure triage (19 Nov)
+
+- [ ] Migrate `tests/test_visualizer_viewport_scaling_contracts.py::RetainedPresentationCoherenceTests::test_geometry_mismatch_keeps_last_valid_visualizer_pixels`
+  from retired `item.py` source-string assumptions to the actual `native_route.sync`/bridge behavior. It fails on
+  the pre-existing native migration, not Bubble's outline projection. Evidence:
+  `.artifacts/handover/reactivity_windows/bubble_border_tests.log`. Do not restore dead item code to satisfy it.
 
 - [ ] **Combined Qt test cleanup/isolation** (2 Dec): the exit-pointer test saw 27 other test-created windows when
   combined with Visualizer fixtures (`.artifacts/handover/reactivity_windows/freeform_pointer_gate.log`). Attribute
