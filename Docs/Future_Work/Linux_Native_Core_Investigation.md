@@ -406,5 +406,31 @@ Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_startup_
 The initial Debian run failed in the fixture before product code because a patched application instance lacked
 pytest-qt event processing; the test now uses the existing isolated `qt_app` fixture. The original log is retained.
 These are production-boundary refusal controls, not actual Linux renderer acceptance.
+
+### Ubuntu native workflow and exact run identity (2 Dec)
+
+The separate `native-module-linux.yml` uses Ubuntu 22.04/CPython 3.14 standard GIL, isolated source/tool venvs and SDK
+cache, the canonical Linux build/import/inventory owners and complete staged shaders. It retains setup/build/import/
+ELF/tool metadata and failed CMake logs. No speculative APT list, display, audio, ICD or SDK linker-search override is
+introduced. Terra High source review and official actionlint 1.7.12 YAML/expression validation are clear (shellcheck/
+pyflakes unavailable). Syntax receipt: `20261202_remote_artifact/workflow_syntax.json` under the Linux evidence root.
+
+Normal Linux dispatch, uncertain responses, cancellation and recovery use exact workflow/event/SHA/title/token
+identity and refuse ambiguity without redispatch. Existing Windows targets retain their relative order and dispatch
+before the Linux target. Mixed discovery consumes one common visibility budget, including list/API/startup-failure
+queries and waits, preserving existing Windows-only behavior. Terra High caught an initially unbounded shared
+startup-failure lookup; the corrected budget and cancellation paths have focused fake-clock/transport controls.
+Final dispatch/recovery regressions pass (132, 39.24 s), including 34 focused dispatch/recovery controls and
+14 Windows specialization/source-preservation checks. Evidence:
+`.artifacts/evidence/native_core/linux_compatibility/20261202_linux_dispatch/`.
+The first actual native GitHub run remains the compiler/dependency/import/floor gate; source and synthetic checks
+do not close it.
+
+Debian Khronos validation tooling is prepared without privileged provisioning: package
+`vulkan-validationlayers=1.4.309.0-1` was downloaded and checked against the APT repository SHA256, then extracted
+under the isolated stage's `tooling/validation-layers-debian-1.4.309`. A separate manifest names the extracted binary
+by absolute path for the existing `--layer-path` control; original package files are retained. The library loads,
+with no system install or native-core/device execution. Receipt:
+`20261202_remote_artifact/debian_validation_tool.json` (package/library/manifest hashes and exact paths).
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.

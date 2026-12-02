@@ -122,8 +122,9 @@ python3.14 -m venv /absolute/task/tool-venv
 This downloads and verifies the pinned Qt archives and Vulkan headers, checks the public/private CMake and
 header layout plus Qt Core ELF identity, and reuses a valid matching cache. A prefix stamped for another target
 is refused before mutation. Omitted `--target` retains the Windows SDK behavior; keep the platform prefixes
-separate. This is SDK preparation only. Linux native compilation, loading and renderer acceptance remain in
-`Linux_Plan.md` §2; agents use the authorized GitHub build route when it is implemented.
+separate. This is SDK preparation only; authorized native compilation uses the separate GitHub module job
+documented in [Remote builds](GitHub_Remote_Build.md#linux-native-core-module). Loading and renderer acceptance
+remain separate gates in `Linux_Plan.md` §2.
 
 Inspect explicit Linux ELF files without loading them:
 
@@ -137,8 +138,12 @@ dependency closure, validate loaded origins, or prove a complete package's relea
 
 On Linux, add `--loaded-pyside` to bind QtCore/Gui/Qml/Quick without a GUI application and check each named file's
 NEEDED/version closure against the process's mapped libraries and source/venv PySide Qt origins. It records the
-mapped image paths/hashes and refuses missing, ambiguous, changed or uninspectable providers. This observes one
-process-map snapshot; it does not import the candidate or prove symbol binding or a frozen layout.
+mapped image paths/hashes and refuses missing, ambiguous, changed or uninspectable providers. With `--max-glibc`,
+the floor also covers the resolved providers. The system libc/loader internal private-version pair requires
+explicit matching Ubuntu 22.04 package-byte provenance; distributed native files receive no private-version
+exception. This observes one process-map snapshot; it does not import the candidate or prove symbol binding or a
+frozen layout. The module workflow separately runs the canonical import check and binds its mapped-image hash to
+the inventory and staged bytes.
 
 ## 7. Build the Linux product
 

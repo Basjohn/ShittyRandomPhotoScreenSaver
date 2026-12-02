@@ -7,7 +7,7 @@ the result, validates it, puts it into `release\` exactly where a local build wo
 installers locally. Nothing is virtualised or compiled locally for the remote products: no WSL, Docker or Hyper-V.
 
 Local Debian WSL2 is a separate, on-demand Linux verification lane, not a dependency of Remote builds.
-`Linux_Plan.md` §2 owns the planned Linux-native artifact and packaging extensions; the
+`Linux_Plan.md` §2 owns Linux-native runtime acceptance and packaging extensions; the
 [Linux guide](Linux_Guide.md) §10 and [guardrail](../Guardrails/Linux_Compatibility.md) own WSL isolation
 and Windows continuity. Existing Windows jobs, defaults, paths and artifact validation must stay unchanged.
 
@@ -234,6 +234,42 @@ the PySide6 pins in `requirements.txt`. Nothing else names the version: the work
 check all read the pin, and a pin with no entry is refused (`tests/test_native_sdk_fetch.py` holds this). The cache key
 changes with the version, so the next run fetches the new SDK. Older entries stay in the table as history.
 
+## Linux native core module
+
+The optional `native_module_linux` job uses `.github/workflows/native-module-linux.yml` on Ubuntu 22.04, with
+CPython 3.14 standard GIL and the same requirements/Qt pin as Windows. It compiles only the native core:
+
+```
+python tools/build_runner.py --mode github --run --select native_module_linux
+```
+
+Its source and SDK tool venvs, SDK cache and CMake tree are Linux-specific. `native/core/build_linux.py` receives
+explicit build/venv/SDK paths and disables build RPATH. No display, audio, Vulkan ICD or local WSL installation is
+needed for this job. Missing runner prerequisites fail with retained logs rather than search-path overrides.
+
+In a mixed remote batch, existing Windows targets dispatch first in their original relative order, then the Linux
+native target. Builds execute concurrently. Linux normal discovery and cancellation verify the exact workflow,
+event, commit and canonical title/token through the same identity owner as recovery. Mixed discovery uses one
+bounded visibility phase, including remaining-time CLI calls; it does not add a second Linux timeout to Windows
+discovery. If dispatch was possibly accepted but its exact run remains invisible, use the logged recovery command
+with `--target native_module_linux`, original commit and token. A timeout is not permission to dispatch a duplicate.
+This new target's admission does not implement the separate Linux product wrappers' broader batch/UX audit.
+
+The workflow runs the canonical GPU-free import report, then inventories the candidate and its resolved mapped
+dependency closure with the GLIBC 2.35 floor. Before publication, the client validates the exact built commit's
+Qt/PySide/native ABI/stable ABI contracts, compiler/runtime metadata, verified Actions run/attempt and report hashes.
+It reparses the downloaded ELF on Windows and requires the imported mapped-image hash, inventory and staged bytes
+to agree, with no RPATH/RUNPATH and complete dependency/version/floor facts. The system libc/loader private-version
+exception requires the explicit Ubuntu package-byte provenance described in [Linux guide](Linux_Guide.md#native-sdk-download).
+
+The payload lands only in `release/linux/native_module/` (`_srpss_native_core.abi3.so`, shaders and manifest).
+Replacement/rollback affects that directory alone, including partial-copy failures; Windows modules and other Linux
+products remain independent. Reports are `logs/native_module_linux_{build,import,elf}_<token>.*`; failure logs and
+CMake configure files remain in the run's `srpss-native_module_linux-failure-logs` artifact.
+
+Compilation and GPU-free import establish the source/venv linked baseline. They do not establish native drawing,
+Linux desktop behavior, frozen product support or package installation; `Linux_Plan.md` §2 owns those gates.
+
 ## Limitations
 
 - GitHub builds pushed commits only. Uncommitted work needs a commit and push first (the operator's local build covers it; the lead never builds locally).
@@ -241,8 +277,8 @@ changes with the version, so the next run fetches the new SDK. Older entries sta
   `actions/setup-python`, not this machine's Build Tools; the requirement pins and Nuitka version are identical.
 - The Linux Dashboard artifact uses `srpss-linux-dashboard` and publishes `SRPSS-<version>-linux-dashboard-x86_64.tar.gz`;
   Linux Screensaver uses `srpss-linux-screensaver` and `SRPSS-<version>-linux-screensaver-x86_64.tar.gz`. Both are smoke-tested in Xvfb;
-  the existing smoke does not yet establish native route identity. Linux-native artifacts and DEB/AppImage
-  packaging plus bounded Flatpak assessment are planned in `Linux_Plan.md` §2, not shipped. Future
+  the existing smoke does not yet establish native route identity. Carrying the separate Linux native module into
+  frozen products and DEB/AppImage packaging plus bounded Flatpak assessment remain in `Linux_Plan.md` §2. Future
   authorized frozen checks and physical Linux acceptance remain separate from current WSL/CI verification.
 - The repository is public: its Actions minutes on standard runners are free, and run logs and artifacts are
   visible to signed-in GitHub users until they expire (3 days; failure logs 7).

@@ -1,0 +1,155 @@
+# GPU-free Linux native core compile and source/venv import validation.
+name: Native module Linux
+run-name: SRPSS native native/core (native_module_linux-${{ inputs.token }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full pushed commit SHA
+        type: string
+        required: true
+      token:
+        description: Build Runner token yyyyMMdd_HHmmss_ffffff
+        type: string
+        required: true
+      source:
+        description: Native source folder
+        type: string
+        default: native/core
+        required: false
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+      token:
+        type: string
+        required: true
+      source:
+        type: string
+        default: native/core
+        required: false
+
+permissions:
+  contents: read
+concurrency:
+  group: native-module-linux-${{ github.run_id }}-${{ inputs.source }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ inputs.commit }}
+      RUN_TOKEN: ${{ inputs.token }}
+      NATIVE_SOURCE: ${{ inputs.source }}
+    steps:
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid full commit SHA' >&2; exit 1; }
+          [[ "$RUN_TOKEN" =~ ^[0-9]{8}_[0-9]{6}_[0-9]{6}$ ]] || { echo 'Invalid run token' >&2; exit 1; }
+          [[ "$NATIVE_SOURCE" == native/core ]] || { echo 'Invalid native source' >&2; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - name: Verify checkout
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$COMMIT" ]] || { echo 'Checkout SHA mismatch' >&2; exit 1; }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          architecture: x64
+      - name: Resolve target and Qt pin
+        id: pins
+        run: |
+          set -euo pipefail
+          python -c 'import struct,sys; assert sys.version_info[:2] == (3,14) and struct.calcsize("P") == 8 and sys._is_gil_enabled()'
+          target="$(python tools/github_remote_build.py native-target --source "$NATIVE_SOURCE" --platform linux-x86_64)"
+          [[ "$target" == native_module_linux ]] || { echo 'Unexpected native target' >&2; exit 1; }
+          qt="$(python tools/native_sdk_fetch.py --print-qt-version)"
+          [[ "$qt" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid Qt pin' >&2; exit 1; }
+          printf 'target=%s\nqt=%s\n' "$target" "$qt" >> "$GITHUB_OUTPUT"
+      - name: Create isolated source and SDK tool environments
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          { python -m venv .venv-linux-native
+            .venv-linux-native/bin/python -m pip install --disable-pip-version-check -r requirements.txt
+            python -m venv "$RUNNER_TEMP/native_sdk_linux/venv"
+            "$RUNNER_TEMP/native_sdk_linux/venv/bin/python" -m pip install --disable-pip-version-check -r native/tool_requirements.txt
+          } 2>&1 | tee "logs/native_module_linux_setup_${RUN_TOKEN}.log"
+      - name: Cache Linux SDK only
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/native_sdk_linux/qt
+            ${{ runner.temp }}/native_sdk_linux/vulkan_headers
+            ${{ runner.temp }}/native_sdk_linux/native_sdk.json
+          key: native-sdk-linux-x86_64-qt${{ steps.pins.outputs.qt }}-${{ hashFiles('tools/native_sdk_fetch.py') }}
+      - name: Verify or fetch Linux SDK
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/native_sdk_linux/venv/bin/python" -I tools/native_sdk_fetch.py --target linux-x86_64 --prefix "$RUNNER_TEMP/native_sdk_linux" \
+            2>&1 | tee "logs/native_module_linux_sdk_${RUN_TOKEN}.log"
+      - name: Record runner tools
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          { cat /etc/os-release; uname -m; command -v c++; c++ --version; cmake --version; \
+            "$RUNNER_TEMP/native_sdk_linux/venv/bin/ninja" --version; .venv-linux-native/bin/python --version; \
+            getconf GNU_LIBC_VERSION; dpkg-query -W libc6 libstdc++6; } 2>&1 | tee "logs/native_module_linux_tools_${RUN_TOKEN}.log"
+      - name: Configure and build
+        run: |
+          set -euo pipefail
+          .venv-linux-native/bin/python native/core/build_linux.py --build-dir "$GITHUB_WORKSPACE/build/native_module_linux" \
+            --venv "$GITHUB_WORKSPACE/.venv-linux-native" --sdk-root "$RUNNER_TEMP/native_sdk_linux" \
+            2>&1 | tee "logs/native_module_linux_build_${RUN_TOKEN}.log"
+      - name: Check canonical import
+        run: |
+          set -euo pipefail
+          .venv-linux-native/bin/python native/core/python/import_check.py --module-dir build/native_module_linux \
+            --expect-qt '${{ steps.pins.outputs.qt }}' --json "logs/native_module_linux_import_${RUN_TOKEN}.json" \
+            2>&1 | tee "logs/native_module_linux_import_${RUN_TOKEN}.log"
+      - name: Verify ELF dependencies and glibc floor
+        run: |
+          set -euo pipefail
+          .venv-linux-native/bin/python tools/linux_native_inventory.py --max-glibc 2.35 --loaded-pyside \
+            --json "logs/native_module_linux_elf_${RUN_TOKEN}.json" \
+            build/native_module_linux/_srpss_native_core.abi3.so \
+            2>&1 | tee "logs/native_module_linux_elf_${RUN_TOKEN}.log"
+      - name: Stage and record manifest
+        run: |
+          set -euo pipefail
+          .venv-linux-native/bin/python tools/github_remote_build.py stage-native --target native_module_linux --build-dir build/native_module_linux
+          .venv-linux-native/bin/python tools/github_remote_build.py manifest --target native_module_linux --commit "$COMMIT" \
+            --token "$RUN_TOKEN" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --out remote_build_manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: srpss-native_module_linux
+          path: |
+            remote_build_manifest.json
+            release/linux/native_module/
+            logs/*_${{ inputs.token }}.*
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: srpss-native_module_linux-failure-logs
+          path: |
+            logs/
+            build/native_module_linux/CMakeCache.txt
+            build/native_module_linux/CMakeFiles/CMakeConfigureLog.yaml
+            build/native_module_linux/CMakeFiles/CMakeError.log
+            build/native_module_linux/CMakeFiles/CMakeOutput.log
+          if-no-files-found: ignore
+          retention-days: 7

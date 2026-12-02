@@ -885,10 +885,15 @@ class GitHubCli:
         return ("the repository allows only its own actions; enable 'Allow actions created by GitHub' "
                 "(Settings > Actions > General)")
 
-    def startup_failure(self, since: datetime, sha: str, workflow: str = WORKFLOW_FILE) -> str | None:
+    def startup_failure(self, since: datetime, sha: str, workflow: str = WORKFLOW_FILE, *,
+                        timeout: float | None = None) -> str | None:
         """The URL of a run of ``workflow`` that GitHub refused to start after ``since`` (its custom name is never
         applied, so the request id cannot find it)."""
-        listed = json.loads(self._call(
+        call = self._call
+        if timeout is not None:
+            def call(*args: str) -> str:
+                return self._call(*args, timeout=timeout)
+        listed = json.loads(call(
             "run", "list", "--workflow", workflow, "--event", "workflow_dispatch", "--limit", "30",
             "--json", "conclusion,createdAt,headSha,url",
         ) or "[]")
@@ -908,7 +913,7 @@ class GitHubCli:
         self._call("workflow", "run", target.workflow, "--ref", branch, *fields)
 
     def find_run(self, request_id: str, *, after_stop: bool = False,
-                 workflow: str = WORKFLOW_FILE) -> tuple[int, str] | None:
+                 workflow: str = WORKFLOW_FILE, timeout: float | None = None) -> tuple[int, str] | None:
         args = ["gh", "run", "list", "--workflow", workflow, "--event", "workflow_dispatch", "--limit", "30",
                 "--json", "databaseId,displayTitle,url"]
         if after_stop:      # the operator stopped: look it up anyway, so the run can be cancelled on GitHub
@@ -920,7 +925,7 @@ class GitHubCli:
                 return None
             output = completed.stdout
         else:
-            output = self._call(*args[1:])
+            output = self._call(*args[1:]) if timeout is None else self._call(*args[1:], timeout=timeout)
         listed = json.loads(output or "[]")
         for run in listed:
             if request_id in str(run.get("displayTitle", "")):
@@ -936,13 +941,31 @@ class GitHubCli:
                     step = str(candidate.get("name", ""))
         return RunState(str(data.get("status", "")), str(data.get("conclusion") or ""), str(data.get("url", "")), step)
 
-    def recover_run(self, key: str, sha: str, token: str, run_id: int | None = None) -> tuple[int, str] | None:
+    def recover_run(self, key: str, sha: str, token: str, run_id: int | None = None, *,
+                    after_stop: bool = False,
+                    remaining_seconds: Callable[[], float] | None = None) -> tuple[int, str] | None:
         """One bounded discovery, then verify the existing run's identity. Never dispatch or infer from recency."""
         target = ALL_TARGETS[key]
+        call = self._call
+        if remaining_seconds is not None:
+            def call(*args: str) -> str:
+                remaining = remaining_seconds()
+                if remaining <= 0:
+                    raise RemoteBuildError("Run visibility budget exhausted before identity query")
+                return self._call(*args, timeout=remaining)
+        if after_stop:
+            def call(*args: str) -> str:
+                try:
+                    completed = self._cancel_runner(['gh', *args], 60.0)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    raise RemoteBuildError(f"Stopped-run identity query failed: {exc}") from exc
+                if completed.returncode:
+                    raise RemoteBuildError("Stopped-run identity query failed; the accepted run may still exist")
+                return completed.stdout or ""
         title = (f"SRPSS native {target.source} ({key}-{token})" if target.module
                  else f"SRPSS {key} ({key}-{token})")
         if run_id is None:
-            listed = json.loads(self._call("run", "list", "--workflow", target.workflow, "--event",
+            listed = json.loads(call("run", "list", "--workflow", target.workflow, "--event",
                                           "workflow_dispatch", "--commit", sha, "--limit", "100",
                                           "--json", "databaseId,displayTitle") or "[]")
             matches = [entry for entry in listed if entry.get("displayTitle") == title]
@@ -953,7 +976,7 @@ class GitHubCli:
             run_id = int(matches[0]["databaseId"])
         if run_id <= 0:
             raise RemoteBuildError("Recovery run id must be positive")
-        data = json.loads(self._call("api", f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}") or "{}")
+        data = json.loads(call("api", f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}") or "{}")
         expected = {"id": run_id, "path": f".github/workflows/{target.workflow}", "event": "workflow_dispatch",
                     "head_sha": sha, "display_title": title}
         mismatched = [field for field, value in expected.items() if data.get(field) != value]
@@ -1031,7 +1054,11 @@ def run_remote_builds(
     recover: bool = False,
     recovery_run_id: int | None = None,
 ) -> dict[str, RemoteResult]:
-    """Dispatch every selected product at once, follow the runs, then retrieve, validate and publish each success.
+    """Dispatch products, follow runs, then retrieve, validate and publish each success.
+
+    Normal admission keeps existing Windows targets in their order before Linux
+    native targets. Linux waits for its exact run before a later Linux admission;
+    Windows builds execute concurrently and are never blocked by Linux discovery.
 
     ``between`` runs local work (the Reddit Helper) while GitHub builds. ``cancelled`` is polled throughout; once it
     is set, every run still active on GitHub is cancelled there, not merely abandoned.
@@ -1100,11 +1127,91 @@ def run_remote_builds(
 
     runs: dict[str, tuple[int, str]] = {}
     pending: list[str] = []
+    linux_admission_blocked = False
+    # Mixed batches share the existing visibility phase rather than stacking
+    # Linux discovery and a second full Windows visibility timeout.
+    visibility_deadline = (clock() + appear_seconds if not recover and any(
+        ALL_TARGETS[key].platform == "linux-x86_64" for key in keys) else None)
+
+    def lookup_existing(key: str) -> None:
+        try:
+            if visibility_deadline is None:
+                found = cli.find_run(f"{key}-{token}", workflow=workflow(key))
+            else:
+                remaining = visibility_deadline - clock()
+                if remaining <= 0:
+                    return
+                found = cli.find_run(f"{key}-{token}", workflow=workflow(key), timeout=remaining)
+        except (RemoteBuildError, RemoteCancelled) as exc:
+            logs[key].write(f"Run lookup failed: {exc}")
+            found = None
+        if found is not None:
+            runs[key] = found
+            logs[key].write(f"GitHub run {found[0]}: {found[1]}")
+            emit("link", key, found[1])
+            emit("status", key, "Queued")
+
+    def discover_linux(key: str, *, interrupted: bool = False) -> bool:
+        """Bounded exact lookup for one accepted/possibly accepted request, never a redispatch."""
+        deadline = visibility_deadline
+        while not interrupted and not cancelled() and clock() < deadline:
+            for existing in pending:
+                if existing not in runs and ALL_TARGETS[existing].platform != "linux-x86_64":
+                    lookup_existing(existing)
+            if cancelled():
+                break
+            try:
+                found = cli.recover_run(key, commit.sha, token,
+                                        remaining_seconds=lambda: deadline - clock())
+            except RemoteCancelled:
+                interrupted = True
+                break
+            except (RemoteBuildError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                pending.remove(key)
+                finish(key, 1, f"Linux run identity refused: {exc}. " + _pending_visibility(key, commit.sha, token))
+                return False
+            if found is not None:
+                runs[key] = found
+                logs[key].write(f"Verified exact GitHub run {found[0]}: {found[1]}")
+                emit("link", key, found[1])
+                emit("status", key, "Queued")
+                return True
+            _wait(min(4.0, max(0.0, deadline - clock())), cancelled, sleep)
+        if interrupted or cancelled():
+            # The normal process owner is stopped; query the exact identity through
+            # its cancellation-capable runner before deciding whether a run is known.
+            try:
+                found = cli.recover_run(key, commit.sha, token, after_stop=True)
+            except (RemoteBuildError, RemoteCancelled, ValueError, TypeError, KeyError, AttributeError) as exc:
+                logs[key].write(f"Stopped-run identity refused/unavailable: {exc}")
+                found = None
+            pending.remove(key)
+            if found is not None:
+                logs[key].write(f"Verified exact stopped GitHub run {found[0]}: {found[1]}")
+                emit("link", key, found[1])
+                stopped = cli.cancel(found[0])
+                finish(key, 130, "Aborted by operator; GitHub run cancelled" if stopped else
+                       f"Aborted locally, but cancelling the verified GitHub run failed: {found[1]}",
+                       aborted=True, url=found[1])
+            else:
+                finish(key, 130, "Aborted by operator; accepted run not uniquely visible to cancel. " +
+                       _pending_visibility(key, commit.sha, token), aborted=True)
+            return False
+        pending.remove(key)
+        finish(key, 1, _pending_visibility(key, commit.sha, token))
+        return False
+
     dispatched_at = datetime.now(timezone.utc) - timedelta(seconds=30)
-    for key in keys:
+    dispatch_keys = keys if recover else (
+        *(key for key in keys if ALL_TARGETS[key].platform != "linux-x86_64"),
+        *(key for key in keys if ALL_TARGETS[key].platform == "linux-x86_64"))
+    for key in dispatch_keys:
         if cancelled():
             finish(key, 130, "Aborted by operator before recovery" if recover else "Aborted by operator before dispatch",
                    aborted=True)
+            continue
+        if linux_admission_blocked:
+            finish(key, 1, "Not dispatched: the preceding Linux native request has no verified unique run")
             continue
         if recover:
             emit("status", key, "Recovering existing run (no dispatch)")
@@ -1127,33 +1234,45 @@ def run_remote_builds(
                            "push it first; GitHub builds only pushed commits")
             continue
         emit("status", key, "Dispatching")
+        linux = ALL_TARGETS[key].platform == "linux-x86_64"
+        if linux:
+            logs[key].write("Request identity: " + json.dumps({
+                "target": key, "commit": commit.sha, "token": token, "source": ALL_TARGETS[key].source,
+                "workflow": f".github/workflows/{workflow(key)}", "event": "workflow_dispatch"}, sort_keys=True))
+        dispatch_interrupted = False
         try:
             cli.dispatch(key, commit.branch, commit.sha, token)
             logs[key].write(f"Dispatched {workflow(key)} on {commit.branch} for {commit.sha} ({version})")
             pending.append(key)
         except (RemoteBuildError, RemoteCancelled) as exc:
-            finish(key, 1, f"Dispatch failed: {exc}", aborted=isinstance(exc, RemoteCancelled))
+            if linux:
+                # A failed/interrupted response does not establish whether GitHub
+                # accepted the request. Discover it; never send a second dispatch.
+                logs[key].write(f"Linux dispatch outcome uncertain: {exc}")
+                pending.append(key)
+                dispatch_interrupted = isinstance(exc, RemoteCancelled)
+            else:
+                finish(key, 1, f"Dispatch failed: {exc}", aborted=isinstance(exc, RemoteCancelled))
+        if linux:
+            linux_admission_blocked = not discover_linux(key, interrupted=dispatch_interrupted)
 
-    deadline = clock() + appear_seconds
+    deadline = clock() + appear_seconds if visibility_deadline is None else visibility_deadline
     while pending and len(runs) < len(pending) and not cancelled() and clock() < deadline:
         for key in pending:
             if key in runs:
                 continue
-            try:
-                found = cli.find_run(f"{key}-{token}", workflow=workflow(key))
-            except (RemoteBuildError, RemoteCancelled) as exc:
-                logs[key].write(f"Run lookup failed: {exc}")
-                found = None
-            if found is not None:
-                runs[key] = found
-                logs[key].write(f"GitHub run {found[0]}: {found[1]}")
-                emit("link", key, found[1])
-                emit("status", key, "Queued")
+            lookup_existing(key)
         if len(runs) < len(pending):
             any_refused = False
             for name in dict.fromkeys(workflow(key) for key in pending if key not in runs):
                 try:
-                    refused = cli.startup_failure(dispatched_at, commit.sha, workflow=name)
+                    if visibility_deadline is None:
+                        refused = cli.startup_failure(dispatched_at, commit.sha, workflow=name)
+                    else:
+                        remaining = visibility_deadline - clock()
+                        if remaining <= 0:
+                            break
+                        refused = cli.startup_failure(dispatched_at, commit.sha, workflow=name, timeout=remaining)
                 except (RemoteBuildError, RemoteCancelled, ValueError):
                     refused = None
                 if refused:
@@ -1164,7 +1283,8 @@ def run_remote_builds(
                                        f"policy or workflow file): {refused}", url=refused)
             if any_refused:
                 continue
-            _wait(4.0, cancelled, sleep)
+            _wait(4.0 if visibility_deadline is None else
+                  min(4.0, max(0.0, visibility_deadline - clock())), cancelled, sleep)
     for key in [key for key in pending if key not in runs]:
         if cancelled():
             found = cli.find_run(f"{key}-{token}", after_stop=True, workflow=workflow(key))
