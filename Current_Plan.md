@@ -410,10 +410,6 @@ Contract: `Docs/Guides/Visualizer_Reactivity_Authoring.md` (§2B, §2C, §13D). 
 Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md`
 (§0.6 capable modes, cycling and inset; §G overlays; M3c Fullscreen Edit). Next: M2b, then M3 and M3b/M3c follow-ups.
 
-- [~] **Awaiting Validation:** Sphere/Extruded Spectrum fullscreen composition is implemented and hidden native
-  entry, requested sizing/grounding, wallpaper resource replacement and ordinary restore are proved (expanded plan §0.6 owns
-  evidence). Check actual covered-wallpaper Crossfade and full-shell composition when the existing live-run hold
-  is lifted. Keep orbit and fixed fullscreen placement through the existing input/takeover owners.
 - [ ] M2b, Spectrum's width-scaled bar count (operator, 8 Nov: "20% more if fullscreen and horizontal"): the display
   rule is built (`widgets/spotify_visualizer/spectrum_display_bar_count.py`, round(1.2 x) bars, cap 64, resampled
   by the renderer); the width-ratio DSP recompute of plan 01 M2b stays open and needs the hidden activation
@@ -2504,6 +2500,14 @@ changes. Details: `Docs/Reference/Extruded_Bubble/Investigation.md` sections 72-
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
 
 Live checklist: every box is an observation or a fix owed on evidence; delete an item when its evidence closes it.
+
+**Freeform fullscreen shell composition (Sphere / Extruded Spectrum)**
+
+Implementation and automated native sizing/grounding, orbit/placement contracts, wallpaper resource replacement,
+display-transfer return and ordinary restore checks are complete (expanded plan §0.6 owns the evidence). Actual
+covered-wallpaper Crossfade and full-shell appearance have no reported failure and are observations during normal
+use, not active Awaiting Validation debt. Reopen only on a concrete recurrence or failing automated control; do not
+request an operator run or bypass the existing live-run hold merely to close this completed slice.
 
 
 **Intermittent freeform cursor/Visualizer trapping (operator, 1–2 Dec; ES / Sphere)**

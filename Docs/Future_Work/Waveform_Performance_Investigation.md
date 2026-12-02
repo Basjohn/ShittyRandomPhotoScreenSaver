@@ -240,3 +240,35 @@ Next investigation after this slice: examine the GPU floor/pre-pass source again
 and remaining per-frame projection work against the accepted CPU records. Require a concrete owner/work-removal
 hypothesis and an exact bounded experiment before another change. Keep original physical frustum/conservative
 bounds, floor geometry/reflections and temporal behaviour; no quality shortcut or cadence/pacer change.
+
+## G01: floor material-read placement investigation (2 Dec)
+
+Source inspection after C01 identifies a small exact candidate, not a measured saving. The canonical shared text is
+`rendering/gl_programs/waveform_ribbon.py:FLOOR_FRAGMENT`; generated fragments include it through
+`rendering/gl_programs/waveform_shader_files.py`. Before the `uSpecMode` branch it evaluates two albedo map reads,
+the albedo mean and roughness. Mode 1 returns specular alone, so the first three values do not contribute there.
+Mode 2 reads the pre-pass specular texture, so roughness does not contribute there. Broad slope and its derivatives
+remain shared and must not be removed. The compiler/driver may already remove or defer those unused reads; source
+placement alone does not establish GPU waste.
+
+Proposed bounded experiment, before a product edit:
+
+1. Inspect the current packed shader if practical. Windows `qsb --help` stalled; both agent-owned help processes and
+   their wrapper tree were terminated and checked absent. Do not repeat help probes or change global configuration.
+   One bounded `qsb -d` on the existing prepass pack succeeds in 0.51 s. The retained GLSL 430 translation still
+   places these reads before the runtime branch; the dump identifies an 81,232-byte SPIR-V binary but does not
+   disassemble it. Evidence: `20261202_floor_source/prepass_dump.txt`. This does not prove Vulkan driver execution.
+2. Preserve current floor packs and create a scratch-only candidate moving the albedo/mean calculation below the
+   mode-1 return and roughness inside the non-mode-2 branch. Keep all derivatives before the miss discard (R-210),
+   existing sampling coordinates/gradients, equations, targets and pass order. Film sampling still needs albedo in
+   the specular path; it stays there. Use the maintained shader composer/baker. These packs are loaded by
+   `native_route._shader_pack` from the product shader folder; this candidate needs no C++/ABI/native-module build.
+3. After the serialized Bubble P replacement finishes, compare baseline/candidate hidden native pixels on the same
+   retained expanded inputs, plus controls for inline mode 0, prepass mode 1 and main-read mode 2, give/fog on and off.
+   Preserve all original packs and hashes; refuse unexplained differences. Do not replace durable Waveform readings.
+4. Only if pixels remain exact, measure baseline and candidate with the same C01 60-warm/240-sample procedure on
+   current Qt 6.12.1, alternating order and retaining GPU state, module/pack identity and clean teardown. C01 on
+   Qt 6.12.0 is attribution, not the comparison baseline. Reject the candidate if no reliable saving survives.
+
+No shader change or new GPU experiment is admitted as a result merely of this investigation. The root reviews the
+scratch evidence before a narrow production edit; the existing Waveform proof workflow remains the acceptance gate.

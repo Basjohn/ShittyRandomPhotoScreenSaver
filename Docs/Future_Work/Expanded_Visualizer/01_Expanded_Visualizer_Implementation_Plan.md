@@ -172,7 +172,8 @@ not a different renderer.
   ordinary return. Focused geometry/return checks pass (17 selected tests). The hidden ABI57 4K probe passes
   13 checks per mode, observes wallpaper-resource replacement and restores the ordinary rectangle; the lead
   inspected both new native images. Evidence: `.artifacts/handover/reactivity_windows/fullscreen_resize_20261201_4k/`.
-  This is static native sizing/resource/restore evidence; actual Crossfade and full-shell acceptance remain held.
+  This is static native sizing/resource/restore evidence. Actual Crossfade/full-shell appearance is an observation
+  on the Current_Plan Watchlist, not an active validation blocker (operator, 2 Dec); reopen on concrete failing evidence.
   The focused two-mode display-hop regression also passes: D1 fullscreen -> D0 fullscreen -> D1 fullscreen ->
   collapse restores D1's ordinary rect/extent and preserves both displays' active mode-specific layout records,
   saved slot and orbit pose. It exercises the retained-home fix from `47e28de83` through two unshown production
