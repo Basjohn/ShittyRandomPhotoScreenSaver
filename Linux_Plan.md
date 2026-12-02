@@ -14,6 +14,11 @@ The admitted work includes conventional dependency-aware DEB and portable AppIma
 profiles from their existing frozen payloads, retaining the tarball, plus bounded Flatpak assessment/implementation
 where justified. No publication, new product, unrelated Linux backlog or SMP implementation is admitted by this.
 
+**Operator, 2 Dec:** once the application is built, agents may install and uninstall it in Debian WSL for
+application testing without further permission. Use test-owned installation/profile data and preserve unrelated
+operator installations and settings. This authorizes installation testing, not additional privileged dependency
+provisioning, release publication or a change to the existing product-build/visible-run holds.
+
 **Non-negotiable:** Windows remains the reference product, buildable and runnable at every merged checkpoint even
 if all agent usage stops at that instant. The guardrail owns the full continuity and isolation rules. No local
 Windows/native product rebuild to accommodate Linux, no second renderer, no shared-artifact overwrite, no
