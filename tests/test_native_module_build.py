@@ -95,6 +95,8 @@ def test_the_workflow_fetches_the_checked_sdk_and_compiles_with_the_sources_one_
     assert remote.NATIVE_IMPORT_REPORT.format(key="$($env:NATIVE_KEY)").replace(
         "{token}", "$($env:RUN_TOKEN)") in text
     for target in remote.MODULE_TARGETS.values():                       # every source has what the workflow calls
+        if target.workflow != remote.NATIVE_WORKFLOW_FILE:
+            continue
         for part in ("build.cmd", "CMakeLists.txt", "python/import_check.py"):
             assert (ROOT / target.source / part).is_file(), (target.key, part)
         assert target.reports == (target.build_log, target.import_report)
@@ -664,7 +666,7 @@ def _preflight_with(monkeypatch, commit, *, registered=True):
     monkeypatch.setattr(remote.GitHubCli, "signed_in", lambda self: True)
     monkeypatch.setattr(remote.GitHubCli, "actions_policy_problem", lambda self: None)
     monkeypatch.setattr(remote.GitHubCli, "workflow_registered", lambda self, workflow=remote.WORKFLOW_FILE: (
-        registered or workflow != remote.NATIVE_WORKFLOW_FILE))
+        registered or workflow not in {target.workflow for target in remote.MODULE_TARGETS.values()}))
     result = build_runner.PreflightResult()
     build_runner._github_preflight(result, build_runner.jobs_for_mode("github"), build_runner.REPO_ROOT)
     return result

@@ -438,7 +438,7 @@ def test_the_github_tab_offers_the_remote_products_and_local_steps(tmp_path):
     # optional native modules, the product's core and the P1 harness (their own contract:
     # tests/test_native_module_build.py).
     assert list(github) == ["screensaver", "dashboard", "reddit_helper", "screensaver_installer", "dashboard_installer",
-                            "linux_screensaver", "linux_dashboard", "native_module"]
+                            "linux_screensaver", "linux_dashboard", *remote.MODULE_TARGETS]
     assert github["linux_screensaver"] == venv["linux_screensaver"] and not github["linux_screensaver"].default_selected     # the other tabs' own job
     assert "linux_dashboard" not in venv and not github["linux_dashboard"].default_selected
     assert github["linux_dashboard"].kind == github["linux_screensaver"].kind and github["linux_dashboard"].script == github["linux_screensaver"].script

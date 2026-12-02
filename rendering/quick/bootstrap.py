@@ -689,7 +689,7 @@ def _forget_at_normal_exit() -> None:
 
 def _native_module_dir() -> Path | None:
     """Where the native core is loaded from: the package (the product build and a frozen build carry it there), else
-    a source checkout's ``release/native_module`` (where a GitHub build of the module lands)."""
+    a source checkout's platform-specific GitHub module payload."""
     import importlib.util
 
     try:
@@ -697,7 +697,8 @@ def _native_module_dir() -> Path | None:
             return None
     except (ImportError, ValueError):
         pass
-    candidate = Path(__file__).resolve().parents[2] / "release" / "native_module"
+    release = Path(__file__).resolve().parents[2] / "release"
+    candidate = release / "linux" / "native_module" if sys.platform == "linux" else release / "native_module"
     return candidate if candidate.is_dir() else None
 
 

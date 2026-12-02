@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -47,7 +48,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -102,6 +103,8 @@ class RemoteTarget:
     # A product: the module target whose build it carries in its release tree (its payload dirs include that
     # target's), compiled by the same run through the native workflow and checked by a frozen probe.
     native: str = ""
+    platform: str = "windows-x86_64"
+    import_name: str = ""
 
     @property
     def artifact(self) -> str:
@@ -115,7 +118,7 @@ class RemoteTarget:
     @property
     def module_name(self) -> str:
         """A native module's import name (the ``.pyd``'s stem)."""
-        return Path(self.primary).stem
+        return self.import_name or Path(self.primary).stem
 
     @property
     def import_report(self) -> str:
@@ -149,6 +152,11 @@ def _module_target(key: str, payload: str, module: str, source: str) -> RemoteTa
 # P1 source remains historical evidence and is no longer a build target.
 MODULE_TARGETS: dict[str, RemoteTarget] = {
     "native_module": _module_target("native_module", "native_module", "_srpss_native_core", "native/core"),
+    "native_module_linux": RemoteTarget(
+        "native_module_linux", ("linux/native_module",), "linux/native_module/_srpss_native_core.abi3.so",
+        workflow="native-module-linux.yml", module=True, source="native/core", platform="linux-x86_64",
+        import_name="_srpss_native_core", reports=("native_module_linux_build_{token}.log",
+        "native_module_linux_import_{token}.json", "native_module_linux_elf_{token}.json")),
 }
 DEFAULT_NATIVE_TARGET = "native_module"
 # The products carry the native core (N2.1): windows-build.yml calls the native workflow, places its validated module
@@ -226,14 +234,27 @@ def qt_version_at_commit(repo_root: Path, sha: str) -> str:
         raise RemoteBuildError(str(exc)) from exc
 
 
-def module_target_for_source(source: str) -> RemoteTarget:
+def linux_contract_at_commit(root: Path, sha: str) -> dict[str, Any]:
+    """Read the requested source's ABI/API and exact distribution pin, never the mutable checkout."""
+    requirements = _git(root, "show", f"{sha}:requirements.txt")
+    pin = re.search(r"^PySide6==([0-9]+(?:\.[0-9]+){2,3})\s*(?:#.*)?$", requirements, re.MULTILINE)
+    abi = re.search(r"^#define SRPSS_NATIVE_CORE_ABI (\d+)$",
+                    _git(root, "show", f"{sha}:native/core/src/abi.h"), re.MULTILINE)
+    api = re.search(r"\bUSE_SABI (\d+)\.(\d+)\b", _git(root, "show", f"{sha}:native/core/CMakeLists.txt"))
+    if pin is None or abi is None or api is None:
+        raise RemoteBuildError("the built commit has no exact Linux native ABI/API/PySide contract")
+    return {"native_abi": int(abi[1]), "limited_api": (int(api[1]) << 24) | (int(api[2]) << 16),
+            "pyside6_pin": pin[1]}
+
+
+def module_target_for_source(source: str, platform: str = "windows-x86_64") -> RemoteTarget:
     """The module target the native workflow builds from ``source`` (refused when no target has that folder)."""
     normalized = source.replace("\\", "/").strip("/")
     for target in MODULE_TARGETS.values():
-        if target.source == normalized:
+        if target.source == normalized and target.platform == platform:
             return target
     known = ", ".join(target.source for target in MODULE_TARGETS.values())
-    raise RemoteBuildError(f"no native module is built from {source!r} (the sources are {known})")
+    raise RemoteBuildError(f"no native module is built from {source!r} for {platform!r} (the sources are {known})")
 
 
 def expected_shaders(names: Sequence[str]) -> tuple[str, ...]:
@@ -349,6 +370,15 @@ def _module_fields(root: Path, target: RemoteTarget, token: str, pyside6_version
         from importlib.metadata import version as distribution_version
 
         pyside6_version = distribution_version("PySide6")
+    if target.platform == "linux-x86_64":
+        elf_report = _read_report(root / REPORTS_DIR / f"{target.key}_elf_{token}.json")
+        return {"native_source": target.source, "qt_version": compiled, "qt_runtime": running,
+                "pyside6_version": pyside6_version, "with_quick": runtime.get("with_quick"),
+                "platform": runtime.get("platform"), "architecture": runtime.get("architecture"),
+                "module_name": runtime.get("module"), "module_filename": Path(target.primary).name,
+                "native_abi": runtime.get("abi"), "py_limited_api": runtime.get("py_limited_api"),
+                "compiler": runtime.get("compiler"), "stdlib_compiled": runtime.get("stdlib_compiled"),
+                "linux_build": elf_report.get("system")}
     return {
         "native_source": target.source,
         "qt_version": compiled,
@@ -403,6 +433,9 @@ def build_manifest(
     }
     if target.module:
         manifest.update(_module_fields(root, target, token, pyside6_version))
+        if target.platform == "linux-x86_64":
+            _validate_linux_module(root, manifest, target, token, **linux_contract_at_commit(root, commit),
+                                   expected_run_id=run_id, expected_run_attempt=run_attempt)
     return manifest
 
 
@@ -452,6 +485,8 @@ def _safe_relative(relative: str, target: RemoteTarget) -> None:
 def validate_staging(
     staging: Path, target_key: str, *, commit: str, version: str, token: str, qt_version: str | None = None,
     shaders: Sequence[str] | None = None,
+    linux_contract: dict[str, Any] | None = None, expected_run_id: str | None = None,
+    expected_run_attempt: str | None = None,
 ) -> dict[str, Any]:
     """Refuse a downloaded artifact unless it is exactly the requested commit's build, whole and unaltered (and, for
     a native module, built from its source against ``qt_version``, the commit's pinned Qt, and the PySide6 that ships
@@ -499,6 +534,11 @@ def validate_staging(
                 raise RemoteBuildError(f"release/{companion} is not the same binary as release/{target.primary}")
     if target.module:
         _validate_module(manifest, target, str(qt_version), tuple(shaders or ()))
+        if target.platform == "linux-x86_64":
+            if linux_contract is None:
+                raise RemoteBuildError("Linux validation requires the built commit's native contract")
+            _validate_linux_module(staging, manifest, target, token, **linux_contract,
+                                   expected_run_id=expected_run_id, expected_run_attempt=expected_run_attempt)
     if target.native:
         _validate_carried_module(staging, manifest, target, commit=commit, version=version, token=token,
                                  qt_version=str(qt_version), shaders=tuple(shaders or ()))
@@ -520,13 +560,151 @@ def _validate_module(manifest: dict[str, Any], target: RemoteTarget, qt_version:
     pyside6 = str(manifest.get("pyside6_version") or "")
     if pyside6.split(".")[:3] != qt_version.split("."):
         raise RemoteBuildError(f"manifest pyside6_version is {pyside6!r}, expected PySide6 {qt_version}")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", str(manifest.get("msvc_version") or "")):
+    if target.platform == "windows-x86_64" and not re.fullmatch(r"\d+\.\d+\.\d+", str(manifest.get("msvc_version") or "")):
         raise RemoteBuildError(f"manifest msvc_version is {manifest.get('msvc_version')!r}")
     folder = f"release/{target.payload_dirs[0]}/{SHADERS_DIR}/"
     published = tuple(sorted(name[len(folder):] for name in manifest["files"] if name.startswith(folder)))
     if published != tuple(sorted(shaders)):
         raise RemoteBuildError(f"the build published the shaders {list(published)} under {folder}; its shader "
                                f"sources make {sorted(shaders)}")
+
+
+def _read_report(path: Path) -> dict:
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RemoteBuildError(f"no readable report {path.name}: {exc}") from exc
+    if not isinstance(report, dict):
+        raise RemoteBuildError(f"report {path.name} is not an object")
+    return report
+
+
+def _linux_path(value: object) -> str:
+    """Check a runner-origin spelling without resolving it on the downloading Windows machine."""
+    if (not isinstance(value, str) or not PurePosixPath(value).is_absolute() or "\\" in value
+            or ".." in PurePosixPath(value).parts or "\0" in value):
+        raise RemoteBuildError("Linux receipt origin must be an absolute POSIX path")
+    return value
+
+
+def _validate_linux_module(root: Path, manifest: dict, target: RemoteTarget, token: str, *, native_abi: int,
+                           limited_api: int, pyside6_pin: str, expected_run_id: str | None,
+                           expected_run_attempt: str | None) -> None:
+    """Validate runtime evidence and reparse downloaded bytes before any publication.
+
+    Runner provider origins are receipt facts; only the candidate is a local file.
+    Dependency resolution/version checks reuse the canonical mapped-provider traversal.
+    """
+    from rendering.native.elf_check import ElfFormatError, parse_elf
+    from rendering.native.linux_runtime import MappedLibrary, dependency_closure
+    from tools.linux_native_inventory import facts_record, facts_from_record, glibc_problems
+
+    try:
+        for report_name in target.reports:
+            if f"{REPORTS_PREFIX}{report_name.format(token=token)}" not in manifest["files"]:
+                raise RemoteBuildError("Linux required report is not covered by the manifest hashes")
+        for key, expected in {"platform": "linux", "architecture": "x86_64", "module_name": target.module_name,
+                              "module_filename": Path(target.primary).name, "native_abi": native_abi,
+                              "py_limited_api": limited_api, "pyside6_version": pyside6_pin,
+                              "qt_runtime": manifest["qt_version"], "with_quick": True}.items():
+            if manifest.get(key) != expected or type(manifest.get(key)) is not type(expected):
+                raise RemoteBuildError(f"Linux manifest {key} differs from the built contract")
+        for key, expected in (("github_run_id", expected_run_id), ("github_run_attempt", expected_run_attempt)):
+            if (not isinstance(expected, str) or not expected.isascii() or not expected.isdecimal()
+                    or int(expected) <= 0 or manifest.get(key) != expected):
+                raise RemoteBuildError(f"Linux manifest {key} is not the verified Actions identity")
+        report = _read_report(root / REPORTS_DIR / target.import_report.format(token=token))
+        checks, runtime = report.get("checks"), report.get("runtime_info")
+        required_checks = {"import": "ok", "qt_compiled": True, "qt_runtime": True, "with_quick": True,
+                           "platform": True, "architecture": True, "own mapped image": True,
+                           **{f"libQt6{name}.so.6 from PySide6": True for name in ('Core', 'Gui', 'Qml', 'Quick')}}
+        if (report.get("ok") is not True or not isinstance(checks, dict) or not isinstance(runtime, dict)
+                or any(checks.get(key) != value or type(checks.get(key)) is not type(value)
+                       for key, value in required_checks.items())):
+            raise RemoteBuildError("Linux canonical import report lacks required passing checks")
+        for runtime_key, manifest_key in (("module", "module_name"), ("abi", "native_abi"),
+                ("py_limited_api", "py_limited_api"), ("qt_compiled", "qt_version"), ("qt_runtime", "qt_runtime"),
+                ("with_quick", "with_quick"), ("platform", "platform"), ("architecture", "architecture"),
+                ("compiler", "compiler"), ("stdlib_compiled", "stdlib_compiled")):
+            if runtime.get(runtime_key) != manifest.get(manifest_key):
+                raise RemoteBuildError(f"Linux import/manifest {runtime_key} mismatch")
+        compiler, stdlib = manifest.get('compiler'), manifest.get('stdlib_compiled')
+        if (not isinstance(compiler, dict) or compiler.get('id') not in ('gcc', 'clang')
+                or not isinstance(compiler.get('version'), str) or not compiler['version'].strip()
+                or any(type(compiler.get(key)) is not int or compiler[key] < (1 if key == 'major' else 0)
+                       for key in ('major', 'minor', 'patch'))
+                or not isinstance(stdlib, dict) or stdlib.get('id') != 'libstdc++'
+                or any(type(stdlib.get(key)) is not int or stdlib[key] <= 0
+                       for key in ('headers_release', 'headers_date'))
+                or type(stdlib.get('cxx11_abi')) is not int or stdlib['cxx11_abi'] not in (0, 1)):
+            raise RemoteBuildError("Linux compiler/C++ header metadata is invalid")
+
+        receipt = _read_report(root / REPORTS_DIR / f"{target.key}_elf_{token}.json")
+        system = receipt.get('system')
+        if (receipt.get('schema') != 1 or receipt.get('kind') != 'elf-file-inventory'
+                or receipt.get('ok') is not True or receipt.get('loaded_pyside') is not True
+                or receipt.get('max_glibc') != [2, 35]
+                or not isinstance(system, dict) or system != manifest.get('linux_build')
+                or any(system.get(key) != value for key, value in {
+                    'distribution': 'ubuntu', 'release': '22.04', 'architecture': 'x86_64',
+                    'libc': 'glibc', 'libc_version': '2.35'}.items())):
+            raise RemoteBuildError("Linux ELF receipt does not prove the Ubuntu22.04/glibc2.35 baseline")
+        files = receipt.get('files')
+        if not isinstance(files, list) or len(files) != 1 or not isinstance(files[0], dict):
+            raise RemoteBuildError("Linux receipt must describe exactly the candidate module")
+        item = files[0]
+        data = (root / 'release' / target.primary).read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        facts = parse_elf(data)
+        if (facts_record(facts) != facts_record(facts_from_record(item)) or item.get('problems') != []
+                or item.get('sha256') != digest or report.get('module_sha256') != digest
+                or facts.rpath is not None or facts.runpath is not None or glibc_problems(facts, (2, 35))):
+            raise RemoteBuildError("Linux candidate ELF/floor/RPATH/hash differs from its receipt")
+        candidate_origin = _linux_path(item.get('path'))
+        if (runtime.get('module_path_error') or _linux_path(runtime.get('module_path')) != candidate_origin
+                or report.get('module_path') != candidate_origin
+                or PurePosixPath(candidate_origin).name != Path(target.primary).name):
+            raise RemoteBuildError("Linux module origin differs between import and ELF receipts")
+        providers = item.get('providers')
+        if not isinstance(providers, list) or not providers:
+            raise RemoteBuildError("Linux receipt has no resolved NEEDED providers")
+        images = []
+        for entry in providers:
+            if not isinstance(entry, dict):
+                raise RemoteBuildError("Linux provider receipt is malformed")
+            origin = _linux_path(entry.get('path'))
+            provider = facts_from_record(entry)
+            if (not re.fullmatch(r'[0-9a-f]{64}', str(entry.get('sha256', '')))
+                    or entry.get('problems') != [] or glibc_problems(provider, (2, 35), entry.get('provenance'))):
+                raise RemoteBuildError("Linux provider lacks valid hash/floor/provenance")
+            provenance = entry.get('provenance')
+            if provenance is not None and (not isinstance(provenance, dict)
+                    or any(provenance.get(key) != system[key] for key in system)
+                    or not origin.startswith(('/lib/x86_64-linux-gnu/', '/usr/lib/x86_64-linux-gnu/'))):
+                raise RemoteBuildError("Linux system provider provenance is inconsistent")
+            images.append(MappedLibrary(Path(origin), "receipt", provider, sha256=entry['sha256']))
+        expected = receipt.get('expected_qt_origins')
+        qt_names = {f'libQt6{name}.so.6' for name in ('Core', 'Gui', 'Qml', 'Quick')}
+        if not isinstance(expected, dict) or set(expected) != qt_names:
+            raise RemoteBuildError("Linux receipt lacks the four bound PySide Qt origins")
+        expected_paths = {name: Path(_linux_path(origin)) for name, origin in expected.items()}
+        closure, problems = dependency_closure(facts, tuple(images), expected_paths, verify_paths=False)
+        if problems or len(closure) != len(images):
+            raise RemoteBuildError(f"Linux resolved provider closure refused: {problems or 'unneeded providers'}")
+        origins = {image.facts.soname: image.path.as_posix() for image in closure}
+        loaded, statuses, candidates = (runtime.get(key) for key in (
+            'loaded_modules', 'loaded_module_status', 'loaded_module_candidates'))
+        if not all(isinstance(value, dict) for value in (loaded, statuses, candidates)):
+            raise RemoteBuildError("Linux canonical native origin records are missing")
+        for name in (*sorted(qt_names), 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6'):
+            entries, state = candidates.get(name), statuses.get(name)
+            if (name not in origins or loaded.get(name) != origins[name] or not isinstance(state, dict)
+                    or state.get('state') != 'available' or not isinstance(entries, list) or len(entries) != 1
+                    or not isinstance(entries[0], dict) or entries[0].get('error')
+                    or entries[0].get('path') != origins[name]):
+                raise RemoteBuildError(f"Linux canonical native origin is not unique/matching: {name}")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, ElfFormatError) as exc:
+        raise RemoteBuildError(f"Linux native evidence is malformed: {exc}") from exc
 
 
 def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: RemoteTarget, *, commit: str,
@@ -605,9 +783,10 @@ def publish_payload(staging: Path, release_dir: Path, target_key: str) -> tuple[
     try:
         for directory in target.payload_dirs:
             final, staged = release_dir / directory, staging / "release" / directory
+            final.parent.mkdir(parents=True, exist_ok=True)
             backup = None
             if final.exists():
-                backup = release_dir / f".remote_previous_{directory}_{tag}"
+                backup = final.parent / f".remote_previous_{final.name}_{tag}"
                 final.rename(backup)
             step = [final, staged, backup, False]
             steps.append(step)
@@ -619,6 +798,10 @@ def publish_payload(staging: Path, release_dir: Path, target_key: str) -> tuple[
             try:
                 if placed:
                     shutil.move(str(final), str(staged))
+                elif final.exists():
+                    # A cross-volume move can create a partial destination before copying fails.
+                    # The prior payload is already in this step's sibling backup.
+                    shutil.rmtree(final)
                 if backup is not None:
                     backup.rename(final)
             except OSError as restore_exc:
@@ -1066,14 +1249,27 @@ def _retrieve(repo_root, cli, key, run_id, url, commit, version, token, log_dir,
         native = target if target.module else MODULE_TARGETS.get(target.native)
         qt_version = qt_version_at_commit(repo_root, commit.sha) if native else None
         shaders = shaders_at_commit(repo_root, commit.sha, native.source) if native else None
+        linux_checks = {}
+        if target.platform == "linux-x86_64":
+            # This target is new: never publish through the older substring discovery contract.
+            cli.recover_run(key, commit.sha, token, run_id)
+            identity = json.loads(cli._call("api", f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}") or "{}")
+            if identity.get("id") != run_id or type(identity.get("run_attempt")) is not int:
+                raise RemoteBuildError("Linux Actions attempt identity is missing")
+            linux_checks = {"linux_contract": linux_contract_at_commit(repo_root, commit.sha),
+                            "expected_run_id": str(run_id), "expected_run_attempt": str(identity["run_attempt"])}
         manifest = validate_staging(staging, key, commit=commit.sha, version=version, token=token,
-                                    qt_version=qt_version, shaders=shaders)
+                                    qt_version=qt_version, shaders=shaders, **linux_checks)
         log.write(f"Validated {len(manifest['files'])} files against the manifest (commit {commit.sha}, {version})")
         if target.module:
             # A module keeps its validated manifest beside it: what it was built from and against (Qt, MSVC).
             shutil.copy2(staging / MANIFEST_NAME, staging / "release" / target.payload_dirs[0] / MANIFEST_NAME)
-            log.write(f"Built from {manifest['native_source']} against Qt {manifest['qt_version']}, PySide6 "
-                      f"{manifest['pyside6_version']}, MSVC {manifest['msvc_version']}")
+            if target.platform == "linux-x86_64":
+                log.write(f"Built from {manifest['native_source']} against Qt {manifest['qt_version']}, PySide6 "
+                          f"{manifest['pyside6_version']}, {manifest['compiler']['id']} {manifest['compiler']['version']}")
+            else:
+                log.write(f"Built from {manifest['native_source']} against Qt {manifest['qt_version']}, PySide6 "
+                          f"{manifest['pyside6_version']}, MSVC {manifest['msvc_version']}")
         emit("status", key, "Publishing")
         published = publish_payload(staging, release_dir, key)
         for relative in manifest["files"]:
@@ -1173,7 +1369,7 @@ def _place_native_command(args: argparse.Namespace) -> int:
 
 
 def _native_target_command(args: argparse.Namespace) -> int:
-    print(module_target_for_source(args.source).key)
+    print(module_target_for_source(args.source, args.platform).key)
     return 0
 
 
@@ -1197,6 +1393,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     place.add_argument("--token", required=True)
     native_target = sub.add_parser("native-target", help="(workflow step) print the module target a source builds")
     native_target.add_argument("--source", required=True)
+    native_target.add_argument("--platform", choices=("windows-x86_64", "linux-x86_64"), default="windows-x86_64")
     run = sub.add_parser("run", help="build products on GitHub and publish them into release/")
     run.add_argument("--target", choices=sorted(ALL_TARGETS), action="append", required=True)
     run.add_argument("--branch", default=None)

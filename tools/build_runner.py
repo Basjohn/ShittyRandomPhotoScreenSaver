@@ -889,13 +889,14 @@ def _github_jobs(repo_root: Path) -> tuple[Job, ...]:
 
     by_key = {job.key: job for job in jobs_for_mode("venv", repo_root)}
     workflow = repo_root / ".github" / "workflows" / "windows-build.yml"
-    names = {"native_module": "Native Core Module (GitHub)"}
+    names = {"native_module": "Native Core Module (GitHub)",
+             "native_module_linux": "Linux Native Core Module (GitHub)"}
     native_jobs = tuple(
         Job(
             target.key,
             names[target.key],
             "github",
-            repo_root / remote.NATIVE_WORKFLOW_PATH,
+            repo_root / ".github" / "workflows" / target.workflow,
             repo_root / "release" / target.payload_dirs[0],
             repo_root / "release" / target.primary,
             default_selected=False,
@@ -1057,11 +1058,13 @@ def _github_preflight(result: PreflightResult, jobs: Sequence[Job], repo_root: P
         elif problem := cli.actions_policy_problem():
             result.errors.append(f"GitHub Remote: GitHub would refuse to start the workflow: {problem}")
             result.unavailable_jobs.update(remote_jobs)
-        elif native_keys and not cli.workflow_registered(remote.NATIVE_WORKFLOW_FILE):
-            # Optional and never pre-selected: only its own row is unavailable.
-            result.warnings.append(f"Native Module: GitHub does not list {remote.NATIVE_WORKFLOW_FILE} yet; it must "
-                                   "be on the default branch")
-            result.unavailable_jobs.update(native_keys)
+        else:
+            for workflow in dict.fromkeys(remote.MODULE_TARGETS[key].workflow for key in native_keys):
+                if not cli.workflow_registered(workflow):
+                    result.warnings.append(f"Native Module: GitHub does not list {workflow} yet; it must "
+                                           "be on the default branch")
+                    result.unavailable_jobs.update(key for key in native_keys
+                                                   if remote.MODULE_TARGETS[key].workflow == workflow)
     try:
         commit = remote.resolve_pushed_commit(repo_root)
     except remote.RemoteBuildError as exc:

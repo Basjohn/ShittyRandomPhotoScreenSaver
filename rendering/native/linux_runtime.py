@@ -71,12 +71,15 @@ def mapped_libraries(maps_file: Path = Path('/proc/self/maps')) -> tuple[MappedL
     return tuple(result)
 
 
-def dependency_problems(candidate: ElfFacts, loaded: tuple[MappedLibrary, ...],
-                        expected_qt: dict[str, Path]) -> list[str]:
+def dependency_closure(candidate: ElfFacts, loaded: tuple[MappedLibrary, ...],
+                       expected_qt: dict[str, Path], *, verify_paths: bool = True
+                       ) -> tuple[tuple[MappedLibrary, ...], list[str]]:
     """Validate the transitive NEEDED/version closure solely against unique mapped SONAMEs.
 
     Qt's expected origins come from the already-bound PySide package, not from
     the candidate's search paths. A missing library is refused before dlopen.
+    Return only resolved NEEDED providers. Receipt validation compares recorded
+    paths lexically with verify_paths=False; runtime admission resolves real files.
     """
     problems = [f'uninspectable mapped image {image.path}: {image.error}' for image in loaded if image.error]
     selected: dict[str, MappedLibrary] = {}
@@ -106,7 +109,10 @@ def dependency_problems(candidate: ElfFacts, loaded: tuple[MappedLibrary, ...],
     for name, expected in expected_qt.items():
         image = resolve(name)
         try:
-            if image is not None and image.path.resolve(strict=True) != expected.resolve(strict=True):
+            matches_path = (image is None or
+                            (image.path.resolve(strict=True) == expected.resolve(strict=True) if verify_paths else
+                             image.path.as_posix() == expected.as_posix()))
+            if not matches_path:
                 problems.append(f'{name}: loaded from {image.path}, expected bound PySide library {expected}')
         except OSError as exc:
             problems.append(f'{name}: origin cannot be checked: {exc}')
@@ -125,7 +131,13 @@ def dependency_problems(candidate: ElfFacts, loaded: tuple[MappedLibrary, ...],
             if name not in visited:
                 visited.add(name)
                 pending.append(image.facts)
-    return list(dict.fromkeys(problems))
+    return tuple(selected[name] for name in sorted(visited)), list(dict.fromkeys(problems))
+
+
+def dependency_problems(candidate: ElfFacts, loaded: tuple[MappedLibrary, ...],
+                        expected_qt: dict[str, Path]) -> list[str]:
+    """The canonical pre-import refusal list, using the same resolved closure as build receipts."""
+    return dependency_closure(candidate, loaded, expected_qt)[1]
 
 
 def bound_pyside_origins() -> dict[str, Path]:

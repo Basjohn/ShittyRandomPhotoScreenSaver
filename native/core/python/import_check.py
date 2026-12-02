@@ -46,11 +46,22 @@ def check(module_dir: Path, expect_qt: str) -> dict:
     checks["with_quick"] = bool(info.get("with_quick"))
     loaded = info.get("loaded_modules") or {}
     if sys.platform == "linux":
-        from rendering.native.linux_runtime import bound_pyside_origins
+        from rendering.native.linux_runtime import bound_pyside_origins, mapped_libraries
 
         report["module_path"] = info.get("module_path")
         checks["platform"] = info.get("platform") == "linux"
         checks["architecture"] = info.get("architecture") == "x86_64"
+        report["module_sha256"] = None
+        checks["own mapped image"] = False
+        try:
+            own = Path(info["module_path"]).resolve(strict=True)
+            images = [image for image in mapped_libraries() if image.path == own]
+            if (len(images) == 1 and not images[0].error and images[0].facts is not None
+                    and isinstance(images[0].sha256, str) and len(images[0].sha256) == 64):
+                report["module_sha256"] = images[0].sha256
+                checks["own mapped image"] = True
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            report["own_image_error"] = f"{type(exc).__name__}: {exc}"
         for name, expected in bound_pyside_origins().items():
             path = loaded.get(name)
             checks[f"{name} from PySide6"] = (

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from rendering.native.elf_check import ElfFacts
 
 import pytest
 
@@ -20,6 +21,10 @@ def synthetic(tmp_path, monkeypatch):
             'qt_runtime': 'test-qt', 'with_quick': True, 'module_path': str(tmp_path / 'module.so'),
             'loaded_modules': {name: str(path) for name, path in expected.items()},
             'compiler': {'id': 'gcc'}, 'py_limited_api': 123, 'abi': 53}
+    own = Path(info['module_path'])
+    own.touch()
+    mapped = linux_runtime.MappedLibrary(own, 'fixture', ElfFacts((), None, None, None, {}, frozenset()), sha256='a' * 64)
+    monkeypatch.setattr(linux_runtime, 'mapped_libraries', lambda: (mapped,))
     calls = []
     def load(path):
         calls.append(path)
@@ -33,6 +38,7 @@ def test_linux_report_uses_canonical_loader_and_native_info(tmp_path, synthetic)
     report = import_check.check(tmp_path, 'test-qt')
     assert report['ok'] and calls == [tmp_path]
     assert report['module_path'] == info['module_path'] and report['runtime_info'] == info
+    assert report['module_sha256'] == 'a' * 64 and report['checks']['own mapped image'] is True
     assert report['runtime_info']['compiler'] == {'id': 'gcc'}
     assert report['runtime_info']['py_limited_api'] == 123 and report['runtime_info']['abi'] == 53
 

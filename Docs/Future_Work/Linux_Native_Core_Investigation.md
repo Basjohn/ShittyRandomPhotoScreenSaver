@@ -366,5 +366,28 @@ ten migration shell controls passed after the final legacy-launcher/failing-copy
 profile orders, conflict/incomplete payload, physical-path aliases, peer uninstall and Settings/cache bytes on
 temporary homes only. Initial two stale test-fixture assumptions were corrected without changing product policy.
 Evidence: `.artifacts/evidence/builds/linux_dashboard_identity/20261202/{tests_r2,migration_final}.log`.
+
+### Linux remote artifact gate foundation (2 Dec)
+
+The optional `native_module_linux` target now owns a separate `release/linux/native_module` payload and its own
+workflow registration check. Windows job defaults, target identities and manifest shape are preserved. Linux
+manifests require the built commit's exact Qt/PySide, native/stable ABI and compiler/runtime contracts, verified
+Actions run/attempt, and hashed import and resolved-provider ELF receipts. The downloaded `.so` is independently
+parsed before publication: its hash/facts must agree with the independently mapped import-time image and inventory,
+with no RPATH/RUNPATH and a complete resolved dependency/version/floor check. Only the Ubuntu 22.04 libc/loader
+internal `GLIBC_PRIVATE` pair can use explicit matching package-byte provenance; there is no blanket private-symbol
+exception. Source bootstrap selects the Linux payload while packaged-module priority and the Windows path remain.
+
+Terra High caught and re-reviewed two corrections: import-time mapped-image hash binding, and cleanup of a partially
+copied destination before restoring the prior payload. Nested backups affect only the selected module directory;
+Windows payloads and Linux sibling products are protected by injected partial-copy controls. Portable focused
+regressions pass (172 passed, 8 Linux-only skipped, 42.23 s), with 24/24 source/target preservation checks. Root's
+Debian import/ELF controls pass (22, 0.32 s) and pure bootstrap selection controls pass (3, 0.36 s). Evidence:
+`.artifacts/evidence/native_core/linux_compatibility/20261202_remote_artifact/`, source review at
+`.artifacts/handover/reactivity_audit/LINUX_REMOTE_ARTIFACT_REVIEW.md`.
+
+This is artifact admission machinery, not a Linux compile or renderer pass. Next: finish the Ubuntu workflow and
+exact normal-dispatch/cancellation identity, run the authorized GitHub native build, then execute the downloaded
+module in Debian. Product packaging, general Runner UX/batch pacing and dependency removal remain separate items.
 The existing canonical-install copy transaction gap is explicitly queued in `Linux_Plan.md` §2D, separate from this
 bounded legacy migration; no operator installation or frozen build ran.
