@@ -5,6 +5,8 @@ and on any machine with a built module. Everything goes through ``rendering.nati
 importer): the MSVC runtime origin check from the module file before the import, then the exact-Qt guard, the Qt and
 ABI checks and the runtime check again with the compiler version the module reports. On top it records where the
 Qt DLLs were loaded from (PySide6's own folder, one copy each). No QGuiApplication, no window.
+Linux source/venv uses the same canonical loader's ELF/origin gate and records Linux/compiler/ABI metadata plus
+the four exact bound PySide Qt library origins; the Windows report contract remains unchanged.
 
     python native/core/python/import_check.py --module-dir <build dir> --expect-qt 6.12.0 --json <file>
 
@@ -39,14 +41,26 @@ def check(module_dir: Path, expect_qt: str) -> dict:
 
     info = dict(core.info)
     report["runtime_info"] = info
-    pyside_dir = Path(PySide6.__file__).resolve().parent
     checks["qt_compiled"] = info.get("qt_compiled") == expect_qt
     checks["qt_runtime"] = info.get("qt_runtime") == expect_qt
     checks["with_quick"] = bool(info.get("with_quick"))
     loaded = info.get("loaded_modules") or {}
-    for dll in QT_DLLS:
-        path = loaded.get(dll)
-        checks[f"{dll} from PySide6"] = bool(path) and Path(path).resolve().parent == pyside_dir
+    if sys.platform == "linux":
+        from rendering.native.linux_runtime import bound_pyside_origins
+
+        report["module_path"] = info.get("module_path")
+        checks["platform"] = info.get("platform") == "linux"
+        checks["architecture"] = info.get("architecture") == "x86_64"
+        for name, expected in bound_pyside_origins().items():
+            path = loaded.get(name)
+            checks[f"{name} from PySide6"] = (
+                isinstance(path, str) and bool(path) and Path(path).resolve() == Path(expected).resolve()
+            )
+    else:
+        pyside_dir = Path(PySide6.__file__).resolve().parent
+        for dll in QT_DLLS:
+            path = loaded.get(dll)
+            checks[f"{dll} from PySide6"] = bool(path) and Path(path).resolve().parent == pyside_dir
     report["ok"] = all(value is True or value == "ok" for value in checks.values())
     return report
 

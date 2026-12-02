@@ -306,3 +306,9 @@ owners remain alive; the QQuickWindow QObject survives. Product bootstrap alread
 This narrows the earlier compatible-precreated-handle proposal for a concrete lifetime reason. Source is admitted
 for the Windows GitHub native-module gate; actual Linux compile/runtime and Windows replacement-artifact checks
 remain open. Source receipt: `20261202_vulkan/source_review.json` in the Linux compatibility evidence directory.
+
+The existing GPU-free `native/core/python/import_check.py` now reports Linux source/venv identity through the
+canonical importer, retaining full native runtime/compiler/ABI metadata and checking the four bound PySide Qt
+origins. Eight synthetic report/refusal controls pass in Debian (0.21 s), and two existing Windows import-report
+controls pass unchanged. This validates the report consumer, not a compiled Linux module. Receipt:
+`20261202_loader/import_report_tests.log` under the Linux compatibility evidence directory.
