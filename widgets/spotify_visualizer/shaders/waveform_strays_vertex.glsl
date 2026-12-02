@@ -126,8 +126,22 @@ float floorGiveDepth(vec2 xz) {
 // d depth / d (x, z): central differences, one field column along x.
 vec2 floorGiveGradient(vec2 xz) {
     vec2 e=vec2(uFloorGive.w,0.05);
+    vec2 above=xz+vec2(0.0,e.y), below=xz-vec2(0.0,e.y);
+    float u=(above.x-uFloorGive.x)*uFloorGive.y;
+    float zDifference=0.0;
+    if(!(u<=0.0 || u>=1.0)) {
+        vec4 depth=textureLod(uFloorGiveField,vec2(u,0.5/3.0),0.0);
+        vec4 centre=textureLod(uFloorGiveField,vec2(u,1.5/3.0),0.0);
+        vec4 inverse=textureLod(uFloorGiveField,vec2(u,2.5/3.0),0.0);
+        vec4 dAbove=above.y-centre, dBelow=below.y-centre;
+        float totalAbove=dot(depth,exp(-dAbove*dAbove*inverse));
+        float totalBelow=dot(depth,exp(-dBelow*dBelow*inverse));
+        float depthAbove=uFloorGive.z*(1.0-exp(-totalAbove/uFloorGive.z));
+        float depthBelow=uFloorGive.z*(1.0-exp(-totalBelow/uFloorGive.z));
+        zDifference=depthAbove-depthBelow;
+    }
     return vec2(floorGiveDepth(xz+vec2(e.x,0.0))-floorGiveDepth(xz-vec2(e.x,0.0)),
-                floorGiveDepth(xz+vec2(0.0,e.y))-floorGiveDepth(xz-vec2(0.0,e.y)))/(2.0*e);
+                zDifference)/(2.0*e);
 }
 
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share

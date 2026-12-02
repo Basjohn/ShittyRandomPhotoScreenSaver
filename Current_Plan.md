@@ -212,22 +212,18 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 - [ ] **8.5 Waveform — FIRST OPTIMISATION PRIORITY** (operator, 30 Nov: currently the slowest mode).
   Historical attribution: floor 1.66 and floor_prepass 0.94 ms, ribbon_resolve 0.63; a 63 fps CPU-bound draw take.
   Findings, hypotheses and resumable commands: `Docs/Future_Work/Waveform_Performance_Investigation.md`.
-  The exact CPU bounds slice and G01 floor shader slice pass their affected proof gates without replacing
-  reference bytes. The investigation document owns findings, measurements and receipts.
+  Accepted exact CPU and floor-shader slices pass their affected proof gates without replacing reference
+  bytes. The investigation document owns findings, measurements and receipts.
   - [ ] **Deeper Waveform investigation remains first** (operator, 2 Dec): G01's exact floor shader saving is a
-    slice, not the end of optimisation. B02's field flattening and D01's stable warmed native CPU/churn
-    investigation are complete; detailed receipts live in the investigation document. Next analyse the preserved
-    2 Dec production trace request boundary. B03/B04's exact CPU reuses pass complete mode L/P.
-    Next finish B05's finite-validator slice and use the offered quiet window for G02c's bounded cost check;
-    G02c remains scratch-only until stable benefit is shown. D02 attribution is complete.
+    slice, not the end of optimisation. Native warmed churn and the GUI request boundary are investigated.
+    The quiet G02c/B05 slice passes complete L/P. Next follow B06: scratch-batch endpoint jet math across
+    ribbon paths; require bitwise bounds/records, useful paired bounds and whole-owner savings before editing.
+    Reject it if gather/stack allocations erase the gain; no cache or reduced iteration count.
     Keep production delivery gaps, hidden GPU costs and CPU recording costs distinct; no cache/transport rewrite
     without measured cause. Record each falsifiable experiment before implementation; no fidelity/resolution/
     cadence concession. Linux does not displace this investigation.
     Tell the operator explicitly before moving to Linux or Settings. The eventual Waveform report must distinguish
     mode-specific savings from any proved shared Vulkan/Core/Pipeline gains; do not count diagnostics as runtime gains.
-  - [ ] At the end of any further Waveform optimisation pass, run its complete admitted reactivity comparison once.
-    Exact changes retain identity; intentional response/lossy visual changes follow Fast guide 11.1.
-    Do not replay unrelated modes or build a separate proof workflow.
 - [ ] **8.20 Linux native-core compatibility — AFTER WAVEFORM, BEFORE SETTINGS** (operator, 30 Nov;
   scope expanded 1 Dec): [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist) is the sole detailed dispatch
   checklist: establish isolated Debian WSL2 execution; port and verify the existing native core/worker and

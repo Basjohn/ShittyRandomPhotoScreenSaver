@@ -623,3 +623,55 @@ five L cases identical (canonical 5,455 inputs; three 540-input challenges; 12-i
 5,455 input entries and stage P 12/12 exact with clean native teardown. All 16 reference file hashes remain
 unchanged. The two local CPU reuses are accepted; no shader, target, schema, ABI, reactivity or cadence change.
 B05 is still scratch-only until its own L proof. The newly offered quiet G02c cost run is separate from this proof.
+
+### G02c quiet cost result and production admission
+
+The GPU was observed idle (0%, 210/405 MHz, P8) before the retest, without waiting for a separate operator readiness
+reply. No agent capture/timing ran concurrently. `20261202_g02c_cost_quiet/summary.json` completes in 15.2 s;
+all four ABBA runs pass six checks, exact six-pack injection, 60 actual warm draws, 240 unit/240 whole samples
+and clean teardown. Per-run median floor/prepass/whole ms:
+
+| Run | Floor | Prepass | Whole |
+| --- | --- | --- | --- |
+| Current 1 | 1.6297 | 0.5786 | 3.5509 |
+| Candidate 1 | 1.5867 | 0.5673 | 3.5029 |
+| Candidate 2 | 1.5862 | 0.5683 | 3.5046 |
+| Current 2 | 1.6333 | 0.5796 | 3.5603 |
+
+Averages of per-run medians save 0.05635 ms across floor/prepass and 0.05185 ms whole (about 1.5% whole).
+Repeated ends are stable enough for this bounded admission; clocks are not pinned and the snapshots are not a
+per-frame load guarantee. The quiet result supports external activity as a likely confound in the earlier takes,
+not a proved causal diagnosis. This is a modest Waveform-specific hidden GPU gain, not a live FPS claim.
+
+Admit the single shared `floorGiveGradient` equation change, preserving G02b's original rejection form. Root
+reviewed the full-caller scratch generator, six source packs and actual use; Terra High prefers one shared owner
+to a duplicated floor-only formula. Promote only source/text/packs that match the reviewed scratch hashes.
+B05's one-line validator and G02c's shader change can share the next affected L/P validation: all five admitted L
+cases and the two P cases. Do not replay other modes or replace any reference. No C++/ABI build is needed for the
+shader packs; use the already verified maintained QSB bake outputs bound to exact generated source and Qt 6.12.1.
+
+### B06: batch endpoint jet math across ribbon paths (next bounded scratch investigation)
+
+Terra High source assessment finds a feasible but uncertain larger CPU lead: bounds currently call `_spline_jet`
+for each admitted anchored ribbon (about 2.1 calls/record in C06), each doing the same row-wise NumPy setup for two
+endpoints. Gather each ribbon's original two anchors/four controls with its own variable-length unwrapped history,
+`searchsorted(side='right')` and clipping semantics; evaluate the existing jet equations in one combined batch.
+Keep one shared arithmetic helper, the small-count endpoint path, original reach/endpoint order and sequential
+low/high reduction. No cache, persistent state, alternate runtime fallback or reduced Newton iterations.
+
+This is not a speedup claim: gathering/stacking may cost more than it removes. A scratch candidate must first
+compare bounds bitwise on mixed counts, phase 0/1, nonzero ring start/wrap and boundary/duplicate x positions,
+then pair actual owner calls and measure full-owner encoding before any production edit. Preserve failures and
+reject if equality or useful savings do not hold. The current G02c/B05 L/P source remains fixed during proof.
+
+### G02c/B05 acceptance
+
+The complete admitted mode comparison passes in 490.7 s (`20261202_g02c_b05_compare/slice_receipt.json`): all five
+L cases identical, canonical P 5,455 input entries and stage P 12/12 exact, clean teardown, all 16 reference files
+unchanged. The 20 focused schema/shader-generation tests pass (one Qt compile test excluded; maintained all-backend
+QSB bakes and native Vulkan readbacks cover the changed packs). Actual source and all six affected packs match
+the reviewed scratch identities; two strays packs remain byte-identical, so only four pack binaries changed.
+B05 now has actual record-byte proof beyond the earlier dictionary equality. Accept G02c/B05 together without
+reference replacement, schema/ABI changes, target/resolution changes or scheduling changes. Gains remain
+Waveform-specific; no shared Vulkan/Core/Pipeline runtime gain is established. B06 is the next scratch lead,
+not an accepted optimisation or reason to replay other modes.

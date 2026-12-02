@@ -185,7 +185,7 @@ def project(frame: Any) -> dict[str, object]:
         value = filled.get(name)
         expected = 4 * count if kind == "f64x4" else count
         numbers = (0.0,) * expected if value is None else flat_numbers(value)
-        if len(numbers) != expected or not all(math.isfinite(v) for v in numbers):
+        if len(numbers) != expected or not all(map(math.isfinite, numbers)):
             raise NativeSchemaError(f"{name} is not {expected} finite numbers")
         if kind == "u32":
             if not all(0 <= v <= INT_LIMIT and v == int(v) for v in numbers):
