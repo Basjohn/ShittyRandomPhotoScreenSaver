@@ -115,10 +115,15 @@ one-way migration and quality/cost measurements live in `Docs/Reference/Image_Qu
 
 ## Build control and products
 
-**Build execution owner:** Agents may edit/review build source and inspect reports, but **must not run any Nuitka, Build Runner, helper, installer or other frozen product build**. These are time-consuming **operator-executed gates**; the operator supplies logs, reports and physical acceptance. **Exception (operator, 8 Nov 2026):** the lead may run the **GitHub Remote** Screensaver and Dashboard builds (`python tools/github_remote_build.py run ...`, or Build Runner's GitHub Remote tab), which compile on GitHub-hosted runners and put no build load on the operator's machine; local Nuitka, helper (Reddit Helper) and installer builds stay the operator's own to run (12 Nov 2026: the operator locally, or the lead through GitHub workflows only; the lead never builds on this machine), and subagents never start builds of either kind. Do not auto-request a full four-chunk test suite alongside source corrections. `Docs/Guides/Python314_Cutover.md` owns current interpreter/toolchain details.
+**Build execution owner:** Agents may edit/review build source and inspect reports. The lead has standing
+authorization for **GitHub native-module builds** through `tools/build_runner.py --mode github --run --select <jobs>`;
+native compilation never runs locally. Frozen product/helper/installer builds, publication and live/load runs follow
+the current operator authorization in `Current_Plan.md`; the standing native-module authorization does not authorize
+those gates. Subagents do not dispatch builds. Use focused checks in proportion to a change rather than automatically
+requesting a full suite. `Docs/Guides/Python314_Cutover.md` owns current interpreter/toolchain details.
 
 
-`tools/build_runner.py` owns sequential build execution. One active process owner places the Windows build root
+`tools/build_runner.py` owns build execution and dispatch. One active process owner places the Windows build root
 in a kill-on-close Job Object before resuming it; Emergency Stop and runner shutdown cancel that tree and prevent
 queued jobs from starting. Operator abort is distinct from compiler failure. A new run creates a fresh owner.
 The Screensaver job compiles once and publishes the same binary twice: `release/screensaver/SRPSS_Screensaver.scr` and
