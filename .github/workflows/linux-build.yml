@@ -72,8 +72,9 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Nuitka/ccache cache
-        uses: actions/cache@v4
+      - name: Restore Nuitka/ccache cache
+        id: nuitka_cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cache/Nuitka
@@ -140,6 +141,50 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Identify failed compiled payload for diagnosis
+        if: failure()
+        env:
+          NATIVE_RUN_ID: ${{ inputs.native_run_id }}
+        run: |
+          python - "$BUILD_PROFILE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$NATIVE_RUN_ID" <<'PY'
+          import json, pathlib, subprocess, sys
+          profile, run_id, attempt, native_run = sys.argv[1:]
+          payloads = list(pathlib.Path('release/linux').glob(f'SRPSS-*-linux-{profile}-x86_64'))
+          if payloads:
+              target = pathlib.Path('build/linux-product-quarantine.json')
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_text(json.dumps({
+                  'schema_version': 1, 'accepted': False, 'eligible_for_product_publication': False,
+                  'purpose': 'failed compiled payload for diagnosis only', 'profile': profile,
+                  'product_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+                  'run_id': run_id, 'run_attempt': attempt, 'native_run_id': native_run,
+                  'payloads': [str(path) for path in payloads],
+              }, indent=2) + '\n')
+          PY
+
+      - name: Retain unaccepted compiled payload separately
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ env.BUILD_PROFILE }}-quarantine-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            release/linux/SRPSS-*-linux-${{ env.BUILD_PROFILE }}-x86_64/
+            build/linux-product-quarantine.json
+            build/native-run-identity.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Save compilation cache even after proof failure
+        if: always() && steps.nuitka_cache.outputs.cache-primary-key != '' && steps.nuitka_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cache/Nuitka
+            ~/.cache/ccache
+          key: ${{ steps.nuitka_cache.outputs.cache-primary-key }}
 
       - uses: actions/upload-artifact@v4
         with:

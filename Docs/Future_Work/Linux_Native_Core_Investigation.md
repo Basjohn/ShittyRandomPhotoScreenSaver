@@ -670,11 +670,28 @@ The notification default returns a relative bundled resource when no installed s
 resolver already checks the bundled root before CWD. This is not yet a proved runtime defect: trace the actual
 playback caller before changing selection precedence. Derive host dependencies from the actual frozen executable,
 module and plugins; build-machine APT inputs are not a runtime dependency declaration.
+
+## Linux Spotify integration (3 Dec)
+
+Corrected the media Settings owner to describe Linux MPRIS and PulseAudio/PipeWire, retain Windows GSMTC/Core
+Audio descriptions, and hide the Windows-only MusicBee plugin action on Linux. Provider IDs and selection owners
+are unchanged. Constructed platform UI, provider registry and loader continuity checks pass on Windows and Debian.
+A real private D-Bus daemon with a simulated Spotify MPRIS service passed production metadata/timeline queries,
+PlayPause, SetPosition and PropertiesChanged delivery; its listener and daemon retired cleanly. This establishes
+the adapter transport, not the identity, artwork permissions or audio behavior of a real DEB/Snap/Flatpak client.
+No speculative process aliases were added. Real-player and physical audio evidence remain best effort.
+
 ## QtMultimedia runtime dependency (3 Dec)
 
 The isolated Debian Settings test could not import `PySide6.QtMultimedia` because
 `libva-drm.so.2` was absent. Debian's `libva-drm2` supplies that library; the
 Linux setup runtime package list omitted it. Add it to that list and recheck
-the selected tests on Debian. This setup correction does not establish the
-complete frozen-package dependency closure.
+the selected tests on Debian. Actual QtMultimedia import succeeds after privately extracting `libva2` and
+`libva-drm2` and preloading their libraries in the test child; no system package was installed. The latter package's
+APT dependency brings `libva2`. This setup correction does not establish the complete frozen-package dependency closure.
 
+The workflow now restores and explicitly saves its compilation cache even after a required product proof fails.
+Failed compiled payloads are retained for seven days under a distinct quarantine artifact with an ineligible
+receipt; they never satisfy the success-only product upload. Four executed temporary-filesystem controls cover
+both profiles with and without compiled output, and the extracted cache condition covers misses, exact hits and
+missing keys. Fourteen focused build declaration tests and actionlint pass; Terra High source review is clear.

@@ -6,12 +6,19 @@ every declaration from the Linux build, presets included, and nothing on Windows
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 import pytest
 
 from tools import linux_build
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_setup_runtime_includes_qtmultimedia_drm_dependency() -> None:
+    setup = (ROOT / 'scripts/linux/setup.sh').read_text(encoding='utf-8')
+    runtime = re.search(r'APT_RUNTIME=\(([^)]*)\)', setup, re.DOTALL)
+    assert runtime is not None and 'libva-drm2' in runtime.group(1).split()
 
 
 def test_portable_windows_declarations_reach_linux_without_windows_payload() -> None:
@@ -141,3 +148,83 @@ def test_linux_frozen_smoke_opens_the_installed_product(profile, tmp_path, monke
 
     with pytest.raises(ReachedDisplayProbe):
         linux_smoke_dist.main([str(product)])
+
+
+def _workflow_steps():
+    """Read bounded step blocks without adding a YAML parser dependency to the build test lane."""
+    workflow = (ROOT / ".github/workflows/linux-build.yml").read_text(encoding="utf-8")
+    return ["      - " + block for block in workflow.split("      - ")[1:]]
+
+
+@pytest.mark.parametrize("profile", tuple(linux_build.PROFILES))
+@pytest.mark.parametrize("compiled", [False, True])
+def test_failed_compiled_payload_quarantine_is_selected_profile_and_never_accepted(tmp_path, monkeypatch, profile, compiled):
+    import json
+    import subprocess
+    import sys
+    import textwrap
+    steps = _workflow_steps()
+    identify = next(step for step in steps if "linux-product-quarantine.json" in step and "run: |" in step)
+    assert "        if: failure()\n" in identify
+    inline = identify.split("<<'PY'\n", 1)[1].rsplit("\n          PY", 1)[0]
+    peer = next(value for value in linux_build.PROFILES if value != profile)
+    peer_payload = tmp_path / f"release/linux/SRPSS-fixture-linux-{peer}-x86_64"
+    peer_payload.mkdir(parents=True)
+    (peer_payload / "peer").write_bytes(b"peer retained")
+    selected = tmp_path / f"release/linux/SRPSS-fixture-linux-{profile}-x86_64"
+    if compiled:
+        selected.mkdir()
+        (selected / "compiled").write_bytes(b"failed-proof compiled bytes")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["-", profile, "123", "2", "456"])
+    def git(args, **kwargs):
+        assert args == ["git", "rev-parse", "HEAD"] and kwargs == {"text": True}
+        return "c" * 40 + "\n"
+    monkeypatch.setattr(subprocess, "check_output", git)
+    exec(compile(textwrap.dedent(inline), "workflow-quarantine", "exec"), {})
+    receipt_path = tmp_path / "build/linux-product-quarantine.json"
+    assert receipt_path.exists() == compiled
+    if compiled:
+        receipt = json.loads(receipt_path.read_text())
+        assert receipt["accepted"] is False and receipt["eligible_for_product_publication"] is False
+        assert receipt["profile"] == profile and receipt["product_commit"] == "c" * 40
+        assert (receipt["run_id"], receipt["run_attempt"], receipt["native_run_id"]) == ("123", "2", "456")
+        assert [Path(value).resolve() for value in receipt["payloads"]] == [selected]
+        assert (selected / "compiled").read_bytes() == b"failed-proof compiled bytes"
+    assert (peer_payload / "peer").read_bytes() == b"peer retained"
+    assert not list(tmp_path.rglob("*.tar.gz")), "quarantine must not manufacture accepted product archives"
+    retained = next(step for step in steps if "uses: actions/upload-artifact@" in step and "quarantine-" in step)
+    assert "        if: failure()\n" in retained
+    assert "-quarantine-" in retained and "x86_64.tar.gz" not in retained
+    accepted = next(step for step in steps if "uses: actions/upload-artifact@" in step and "x86_64.tar.gz" in step)
+    # With no status override the runner's default success() guard skips publication after failed proof.
+    assert "        if:" not in accepted or "        if: success()\n" in accepted
+    proof_steps = [step for step in steps if "tools/linux_build.py" in step or "tools/linux_smoke_dist.py" in step]
+    assert len(proof_steps) == 2
+    for step in proof_steps:
+        assert "continue-on-error: true" not in step, "proof failure must remain a job failure"
+
+
+def test_compilation_cache_reuses_restore_key_and_saves_after_proof_failure():
+    import re
+    steps = _workflow_steps()
+    restore = next(step for step in steps if "uses: actions/cache/restore@" in step)
+    save = next(step for step in steps if "uses: actions/cache/save@" in step)
+    restore_id = re.search(r"(?m)^        id: (.+)$", restore).group(1)
+    condition = re.search(r"(?m)^        if: (.+)$", save).group(1)
+    assert "always()" in condition and "success()" not in condition
+    assert steps.index(restore) < min(index for index, step in enumerate(steps) if "tools/linux_build.py" in step)
+    assert steps.index(save) > max(index for index, step in enumerate(steps)
+                                  if "tools/linux_build.py" in step or "tools/linux_smoke_dist.py" in step)
+    assert f"key: ${{{{ steps.{restore_id}.outputs.cache-primary-key }}}}" in save
+    assert "        continue-on-error: true\n" in save  # cache service failure must not mask the original proof result
+    def paths(step):
+        return step.split("          path: |\n", 1)[1].split("          key:", 1)[0].splitlines()
+    assert paths(restore) == paths(save)
+    for primary, hit, expected in (("resolved-primary", "false", True), ("resolved-primary", "", True),
+                                   ("resolved-primary", "true", False), ("", "false", False)):
+        expression = condition.replace("always()", "True").replace("&&", " and ")
+        expression = expression.replace(f"steps.{restore_id}.outputs.cache-primary-key", repr(primary))
+        expression = expression.replace(f"steps.{restore_id}.outputs.cache-hit", repr(hit))
+        # Evaluate only the extracted boolean condition; there is no success-status input to override a proof failure.
+        assert bool(eval(expression, {"__builtins__": {}}, {})) is expected

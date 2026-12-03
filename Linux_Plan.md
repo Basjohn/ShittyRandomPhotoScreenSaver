@@ -108,7 +108,12 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 - [~] Finish platform-service probes in Debian after the sparse worker checks passed (focused investigation,
   3 Dec): FIFO/shared mapping, abrupt child/parent death, Qt-free activation, cross-process wakes and first-owner/
-  last-owner lifetime. Next finish any uncovered worker recovery boundaries. Actual Pulse/MPRIS integration is capability-bound: Debian lacks the Pulse and D-Bus executables (investigation, 3 Dec); retain an explicit unsupported receipt rather than block on privileged provisioning or use the operator session.
+  last-owner lifetime. Next finish any uncovered worker recovery boundaries. Recheck actual service capabilities
+  before declaring a skip: the latest Debian probe finds `dbus-daemon`, `dbus-run-session` and `pactl`, but no
+  `pulseaudio` daemon. Private-bus MPRIS metadata, commands, signal delivery and listener retirement now pass;
+  Pulse integration still needs a test-owned server/sink. Linux media Settings descriptions are corrected.
+  Retain explicit unsupported receipts where unavailable rather than block on privileged provisioning or use
+  the operator session.
   Use the existing probes/tests (see Phase 4 below): actual FIFO
   and framed wake delivery, forkserver, shared mapping/seqlock, resource-tracker behaviour, close/stop and
   parent/worker failure recovery, generation changes, no lingering descriptor/process or duplicated capture.
@@ -137,6 +142,12 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   operator's desktop remain visible runs and need existing authorization.
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
+
+- [~] Rebuild the authorized profiles with the verified explicit-file Linux loader correction. Both initial
+  products compiled, then failed the packaged native probe; no archive was admitted. Source-runtime checks pass
+  for both explicit and packaged module paths, but actual frozen execution remains required. The workflow now
+  saves compilation caches after proof failure and retains failed compiled payloads separately as quarantine.
+  Inspect the exact probe receipt before retrying; never admit a quarantined payload as a product.
 
 - [ ] **Freeze validated runtime/tool versions after both platforms clear** (operator, 3 Dec): inventory Python,
   Qt/PySide/Shiboken and wheel/build-tool version authorities and workflow selectors. Pin the validated versions
