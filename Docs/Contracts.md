@@ -223,11 +223,18 @@ source/dev:       <repo-root>\themes
 
 Path resolution belongs to startup/build authority. Catalogues receive the resolved directory; they do not encode install
 paths into theme identity. Source/dev reads `<repo-root>/themes`; frozen/installed runtime reads only
-`%ProgramData%\SRPSS\themes`, with Widget Themes under its `widgets/` child. The normal and Dashboard installers own
+`%ProgramData%\SRPSS\themes` on Windows, with Widget Themes under its `widgets/` child. The normal and Dashboard installers own
 seeding/clean-replacing that curated ProgramData tree, just as they do the shared visualizer preset tree. Do not merge
 ProgramData and repository/onefile/app-local theme roots into one live catalogue or add a runtime bootstrap fallback.
 ProgramData theme files are catalogue assets, not the persistence location for automatic Custom state; `Custom` belongs
 to Settings persistence.
+
+On Linux the same shared-data authority resolves to the user's XDG data home, `SRPSS/themes`, with `widgets/`
+below it. Immutable DEB/AppImage launchers must deploy missing curated assets through the Linux packaging owner
+before starting the product: absence-only publication, serialized across profiles, without replacing or merging an
+existing catalogue. This is a deployment step, not a catalogue fallback; a failed deployment refuses launch loudly.
+Package installation must not seed root's home or write settings, and removing one profile must preserve peer/user
+data. The Linux plan owns implementation and per-format acceptance; this contract alone does not establish shipping.
 
 The retained Context Menu follows the selected Widget Theme palette because it lives in the Quick display scene; it never consumes the Settings QWidget theme/AccentPolicy backdrop directly. Its palette is projected once per display generation (alongside its global Card-shadow snapshot), not read on menu-open or per frame. Default Dark's context roles deliberately reproduce the accepted retained QML pixels before semantic replacement; optional indicator/arrow roles may inherit when sparser themes omit them.
 

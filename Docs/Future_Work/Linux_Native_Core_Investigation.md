@@ -612,3 +612,25 @@ The Dashboard OpenGL attempt refused the declared 4.6 Core context because PyOpe
 The corrected Dashboard fixture explicitly sets Media's canonical monitor owner to the only Xvfb display and disables random transition selection for the sparse Crossfade fixture. The actual Dashboard/OpenGL source take then passed: 20-second normal exit, 1,549 matched native presentation cycles, one accepted transition window, clean trace. Receipt: `.artifacts/evidence/native_core/linux_compatibility/20261203_dashboard_gl_r3/`. The preceding r2 verified Qt capability admission/background but lacked a Visualizer because the fixture left Dashboard's Media owner on display 2; it is not a full smoke pass.
 
 Qt capability-query correction is accepted at source/runtime boundary: the exact production validator passes on a hidden real Windows NVIDIA context (GL4.6 Core, GLSL4.60 NVIDIA, all required groups) and actual Debian Dashboard native OpenGL source rendering. Windows receipt `.artifacts/evidence/native_core/qt_context/20261203_windows/probe.json`; 29 affected unit controls pass, Terra High source audit clear. This does not remove the remaining PyOpenGL wheel consumers or establish a new frozen product's contents.
+
+The maintained Windows hidden native-host check also passes both OpenGL and Vulkan with the accepted Windows
+module (`.artifacts/evidence/native_core/n2_2/20261203_20261203_windows_bootstrap/summary.json`). Vulkan validation
+layers were not loaded, so zero reported errors/warnings is functional evidence only. The bounded normal Windows
+startup source audit found no additional concrete bootstrap defect. Neither result establishes a frozen Windows
+product or closes the existing physical-desktop/device-loss gate.
+
+## Immutable package deployment boundary (3 Dec 2026)
+
+The current tar installer owns shared themes and sounds; frozen theme discovery deliberately reads only that shared
+root. AppImage has no install step, so simply wrapping the executable would lose the curated catalogue on a fresh
+user profile. Preserve the catalogue contract by extending the Linux deployment owner with explicit absence-only
+seeding before package launch, rather than adding filesystem fallbacks to catalogue discovery. Existing frozen
+visualizer preset bootstrap already owns its shared root and must not gain a competing runtime initializer.
+Deployment must serialize both profiles, preserve existing authored files, and never write root's home from DEB
+maintainer scripts. Keep failed deployment loud. Package wrappers remain unimplemented until their live plan boxes
+are proved; do not infer acceptance from this design.
+
+The notification default returns a relative bundled resource when no installed sound exists, and its existing
+resolver already checks the bundled root before CWD. This is not yet a proved runtime defect: trace the actual
+playback caller before changing selection precedence. Derive host dependencies from the actual frozen executable,
+module and plugins; build-machine APT inputs are not a runtime dependency declaration.

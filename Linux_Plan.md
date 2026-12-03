@@ -19,6 +19,10 @@ application testing without further permission. Use test-owned installation/prof
 operator installations and settings. This authorizes installation testing, not additional privileged dependency
 provisioning, release publication or a change to the existing product-build/visible-run holds.
 
+**Operator, 3 Dec:** both Linux frozen product builds are authorized, including their packaged native probes and
+invisible Debian smoke. Keep exact run/source receipts and check the long-running builds sparingly while doing
+independent packaging work. Other product-build/visible/load holds remain.
+
 **Non-negotiable:** Windows remains the reference product, buildable and runnable at every merged checkpoint even
 if all agent usage stops at that instant. The guardrail owns the full continuity and isolation rules. No local
 Windows/native product rebuild to accommodate Linux, no second renderer, no shared-artifact overwrite, no
@@ -134,16 +138,11 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
 
-- [ ] **Build Runner integration and UX** (operator, 2 Dec): when extending `tools/build_runner.py` for Linux,
-  Windows installer executable names must include `Win-x64` (operator, 3 Dec), so fresh users can distinguish
-  platform/architecture at download. Change the canonical installer output owner and its artifact/retrieval/recovery
-  consumers together, preserving Screensaver/Dashboard identities and version naming; no independent renaming pass.
-  Improve spacing, grouping and task order, including the existing short-work-area sizing issue in
-  `Current_Plan.md`. Trace the internal batch dispatch and reproduce the reported GitHub failures when an
-  entire batch starts together; use bounded, observable sequencing/pacing through the existing dispatch owner,
-  preserving exact commit/token, cancellation, recovery, independent-job failure reporting and Windows defaults.
-  Focused orchestration tests should falsify simultaneous-start races without real bulk dispatches. Verify the
-  layout offscreen; document actual launch order and timing rather than adding unexplained sleeps.
+- [ ] **Linux dispatch admission timing:** remove the coordinator deadline measured from worker spawn, which
+  competes with the PowerShell owner's later run-visibility budget. Preserve exact receipt matching, loud uncertain
+  dispatch refusal, cancellation and independent failure reporting. Reproduce a delayed valid receipt in a focused
+  test and make headless CLI events immediately observable through pipes. The first authorized batch has only a
+  Screensaver run so far; the timer hazard is proved in source, its attribution to that live session is unproved.
 - [ ] **Freeze validated runtime/tool versions after both platforms clear** (operator, 3 Dec): inventory Python,
   Qt/PySide/Shiboken and wheel/build-tool version authorities and workflow selectors. Pin the validated versions
   consistently, including explicit platform-specific Python patch versions where necessary; preserve the one
@@ -187,6 +186,12 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   `/s` and `/c`, upgrade, both install orders, uninstall one while retaining the other, user Settings preservation,
   migration/coexistence with the old per-user install and launcher resolution. Document optional idle activation
   for the Screensaver; no new lock screen or unauthorized desktop autostart.
+- [ ] **Package first-launch assets:** extend the existing Linux deployment owner with an explicit seed-missing
+  operation for immutable packages, invoked by their launchers before the product. Seed only absent per-user XDG
+  curated trees/sounds, never replace or merge existing authored catalogues on launch; serialize concurrent profile
+  starts and fail loudly on damaged payloads or deployment failure. Keep theme catalogue resolution read-only and
+  Windows installer ownership unchanged. Reuse this operation across DEB/AppImage, without installing application
+  files or launchers into the user's home. Check coexistence with tar install/uninstall and preserve peer assets.
 - [ ] **AppImage second:** generate an AppDir per profile from the same payload, with relocatable AppRun,
   desktop entry/icon and pinned packaging tools. Bundle portable runtime dependencies without overriding the
   host graphics stack. Resolve all writes, logs, settings and curated-data initialization outside the read-only
