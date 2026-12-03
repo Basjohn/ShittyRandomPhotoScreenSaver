@@ -131,6 +131,14 @@ still belongs to Build Runner.
 
 ## Installers (local)
 
+The stock `windows-2025` runner [software inventory](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md)
+was checked on 3 Dec 2026: it lists Inno Setup **6.7.1**, below the scripts' **6.7.2** minimum.
+Keep compilation local until the hosted compiler meets that minimum; do not weaken the `.iss` guard or assume
+the runner has the latest upstream release. A future migration must validate the compiler before the expensive
+product build, carry installer hashes/provenance through the remote manifest, and compile only after the
+matching payload/native probe and Screensaver helper are available. Reuse the existing workers and admission
+owner; do not create another dispatcher or an unpinned automatic compiler upgrade.
+
 The installers are local jobs, exactly the venv tab's own: the same Inno Setup path (`ISCC.exe` from the Inno Setup 7
 then 6 install folders, else PATH; `--iscc <path>` on `tools/build_runner.py` is the only override, no environment
 variable) and version stamping, compiling

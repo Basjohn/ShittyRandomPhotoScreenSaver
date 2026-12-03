@@ -331,6 +331,13 @@ Both product entrypoints accept `--native-core-probe /absolute/path/report.json 
 
 ### Package staging and DEB assembly
 
+Compile each needed profile once, then reuse that verified payload for tarball, DEB and AppImage. Ordinary
+Windows-only edits do not require a Linux build or format replay unless they affect shared runtime inputs,
+translated build declarations, deployment or packaging. Shared payload changes require selected native/import
+and dependency checks; launcher/data-path changes additionally require installed first-launch/coexistence checks.
+Run the expensive clean-baseline/format matrix when those boundaries change, not for every small product edit.
+Never treat a reused receipt as current if its bound source, stage inventory or runtime-input bytes changed.
+
 `python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-screensaver-x86_64 --profile screensaver --layout deb --output /absolute/new-stage` stages an existing compiled payload. Use `--profile dashboard` with its matching canonical payload directory, or `--layout appdir` to add `AppRun` and root desktop/icon files. The command requires the packaged native probe and ELF inventory (`readelf`); `--readelf /absolute/private-wrapper` selects inspection tooling without changing PATH or environment configuration. There is no skip-proof option and the destination must not exist.
 
 On the target Debian baseline, `python tools/linux_deb_dependencies.py --stage /absolute/new-stage --output /absolute/dependencies.json` audits linked dependencies without modifying that DEB-layout stage. `--dpkg-shlibdeps /absolute/tool` selects Debian's inspection owner explicitly. The tool verifies the manifest against current bytes, supplies every retained ELF (including plugins), and attributes bundled SONAMEs to the same profile package; Debian's installed symbols/shlibs metadata supplies host package names and minimum versions. Missing libraries/metadata, unresolved private Qt and ambiguous providers refuse. Debian searches ELF RPATH before `-l`: stale ORIGIN-relative entries resolving to absent external directories are logged and recorded as warnings, without adding them to `-l`; existing external directories and unknown expansions refuse. Those conditions are checked again after analysis. Metadata alone does not prove an external load. The receipt retains diagnostics and source identity outside the runtime tree. This is a linked-dependency input to future control metadata, not a DEB build or installed runtime proof; optional feature tools, arbitrary runtime loading and device availability require their separate checks.

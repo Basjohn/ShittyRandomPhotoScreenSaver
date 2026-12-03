@@ -34,7 +34,9 @@ CLI/sidecars, never environment-variable configuration. Smallest meaningful focu
 balanced, two-worker chunked suite only at milestones; file-isolated execution is opt-in diagnosis,
 not a routine agent gate; GitHub native-module builds have standing operator authorization (30 Nov), while frozen
 product builds/installers still need a request. The operator explicitly authorized both Linux frozen product builds
-on 3 Dec; this exception does not authorize Windows frozen builds or other visible/load runs. Visual work is judged on rendered pixels against
+on 3 Dec, and subsequently requested a full background GitHub Windows build plus Linux products changed since
+their previous build. This authorizes that batch and its existing installer pipeline; it does not authorize
+visible/load runs or publication. Visual work is judged on rendered pixels against
 its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim of "fixed" needs the failure reproduced first.
 
 **Linux compatibility:** [`Linux_Plan.md`](Linux_Plan.md#2-ordered-checklist) owns the admitted 8.20 native-core
