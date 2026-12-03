@@ -9,8 +9,9 @@ A missing or wrong module fails here, in one place, with one reason (``NativeCor
 - the CPython stable ABI it was built for is newer than this interpreter;
 - its MSVC runtime arrangement is unsupported (``runtime_check``): read from the file before the import, so such a
   module never runs code here, and checked again after it with the compiler version the module reports.
-- on Linux amd64, its ELF dependency/version closure or source/venv PySide/native mapped origins are unsupported
-  (``linux_runtime``); Linux uses these pre/post-import checks instead of MSVC. Frozen Linux layouts remain unadmitted.
+- on Linux amd64, its ELF dependency/version closure or explicitly selected PySide/native mapped origins are
+  unsupported (``linux_runtime``); Linux uses these pre/post-import checks instead of MSVC. Source/venv wheels and
+  the measured Nuitka layout each retain exact expected origins; a product probe must prove its actual bundle.
 
 Where it is loaded from: by default the package itself (``rendering/native/_srpss_native_core.pyd``, where the product
 build places it and where a frozen build carries it); tools and tests name a folder instead (``module_dir``, for

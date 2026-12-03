@@ -1,12 +1,13 @@
 """Linux pre-import dependency facts: inspect already mapped files, never load a candidate.
 
 This supports the canonical runtime-check boundary. Qt-origin admission covers
-source/venv packages; actual built-module and frozen-layout proof remain separate.
+explicit wheel and Nuitka layouts; actual frozen execution remains a separate gate.
 """
 from __future__ import annotations
 
 import os
 import hashlib
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -141,16 +142,24 @@ def dependency_problems(candidate: ElfFacts, loaded: tuple[MappedLibrary, ...],
 
 
 def bound_pyside_origins() -> dict[str, Path]:
-    """Bind the existing four Qt components without a GUI application, then name source/venv Qt files."""
+    """Bind four Qt components and name their explicit wheel or Nuitka distribution layout."""
     import PySide6
     from PySide6 import QtCore, QtGui, QtQml, QtQuick  # noqa: F401
 
-    prefix = Path(PySide6.__file__).resolve().parent / 'Qt' / 'lib'
+    package = Path(PySide6.__file__).resolve().parent
+    if '__compiled__' in globals():
+        distribution = Path(__file__).resolve().parents[2]
+        if (Path(sys.executable).resolve().parent != distribution
+                or package != distribution / 'PySide6'):
+            raise ElfFormatError('frozen Qt roots disagree with the native package and executable')
+        prefix = distribution
+    else:
+        prefix = package / 'Qt' / 'lib'
     return {f'libQt6{name}.so.6': prefix / f'libQt6{name}.so.6' for name in ('Core', 'Gui', 'Qml', 'Quick')}
 
 
 def check_file(path: Path) -> list[str]:
-    """Canonical pre-import check for a Linux source/venv candidate, without executing it."""
+    """Canonical pre-import check for a Linux candidate, without executing it."""
     from .elf_check import read_elf
 
     expected = bound_pyside_origins()

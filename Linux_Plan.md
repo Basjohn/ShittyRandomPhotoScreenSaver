@@ -104,7 +104,7 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 - [~] Finish platform-service probes in Debian after the sparse worker checks passed (focused investigation,
   3 Dec): FIFO/shared mapping, abrupt child/parent death, Qt-free activation, cross-process wakes and first-owner/
-  last-owner lifetime. Next exercise test-owned Pulse/MPRIS services and any uncovered worker recovery boundaries.
+  last-owner lifetime. Next finish any uncovered worker recovery boundaries. Actual Pulse/MPRIS integration is capability-bound: Debian lacks the Pulse and D-Bus executables (investigation, 3 Dec); retain an explicit unsupported receipt rather than block on privileged provisioning or use the operator session.
   Use the existing probes/tests (see Phase 4 below): actual FIFO
   and framed wake delivery, forkserver, shared mapping/seqlock, resource-tracker behaviour, close/stop and
   parent/worker failure recovery, generation changes, no lingering descriptor/process or duplicated capture.

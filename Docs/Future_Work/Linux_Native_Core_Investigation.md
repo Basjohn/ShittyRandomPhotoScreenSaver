@@ -590,3 +590,11 @@ and other distributed images gain no exception. Repeat artifact-floor/publicatio
 root-owned; successful compilation/import alone is not renderer acceptance.
 Terra High's bounded source review is clear. Root's focused artifact/ELF controls pass: 63 tests in 1.53s,
 including package-byte/provenance refusals and the numeric floor. Actual CI remains required.
+
+## Service capability and PyOpenGL inventory (3 Dec 2026)
+
+Debian read-only `command -v pulseaudio pactl parec paplay dbus-daemon dbus-run-session` found none of the required executables. Current Pulse and MPRIS tests replace subprocess/bus transport; actual service integration is capability-bound, not passed. A future real probe needs a private Pulse socket/null sink with explicit server arguments and generated silence, and a private D-Bus session with a test-owned MPRIS player. Do not use the operator's session/default sink or imply that fake transport proves actual services. No additional provisioning was performed.
+
+PyOpenGL remains product-reachable: `main.py` eagerly invokes `rendering.gl_error_policy`; `rendering/quick/bootstrap.py::validate_current_opengl_context` queries actual GL/GLSL/vendor/renderer and required entry points. Native Waveform value generation still imports GL-owning `scene3d` modules, including floor/fog/ribbon/bursts/waveform; native Extruded Bubble uses `scene3d/defocus.py` and `probe.py`. Native route also reads `ribbon_bursts.BURST_QUAD`. These are migration seams, not grounds for deleting the dependency immediately. Move context validation to existing Qt/native ownership while preserving explicit GL capability refusal, then extract shared pure values from GL renderer modules with affected-mode parity/import-blocker checks. Independent GL reference tools remain valid development consumers. Only exclude the frozen dependency after both profiles/backends pass without it.
+
+The shared diagnostic passes source execution with the actual Windows and Debian accepted modules, including unshown host attach. Reports: `.artifacts/evidence/native_core/frozen_probe/20261203/{windows_source,linux_source}.json`. Windows focused loader/entrypoint checks: 23 passed; Debian explicit wheel/frozen-layout origin controls: 6 passed. Terra High source review is clear. These checks deliberately do not establish actual frozen import or GPU drawing.

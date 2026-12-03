@@ -918,6 +918,10 @@ STUDIO_CLIP_WORKER_FLAG = "--studio-clip-worker"      # ui.studio.waveform_recor
 
 def main(*, entrypoint: str = "main"):
     """Main entry point for the screensaver application."""
+    if len(sys.argv) > 1 and sys.argv[1] == "--native-core-probe":
+        from rendering.native.probe import main as native_probe_main
+
+        return native_probe_main(["--out", *sys.argv[2:]])
     # A frozen build is its own Visualizer Studio clip-analysis worker (no ``python -m`` there): the Studio
     # starts this executable with the worker flag, and nothing else in this function runs for it. Ordinary
     # launches never import the Studio here.

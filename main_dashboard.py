@@ -41,6 +41,8 @@ def _inject_run_mode_arg() -> None:
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--native-core-probe":
+        return core_main(entrypoint="main_dashboard")
     _inject_run_mode_arg()
     parse_screensaver_args()
 
