@@ -120,14 +120,26 @@ jobs:
 
       - name: Smoke test (Xvfb, Settings + saver)
         run: |
-          sudo apt-get install -y -q xvfb mesa-utils libgl1-mesa-dri
+          sudo apt-get install -y -q xvfb mesa-utils libgl1-mesa-dri mesa-vulkan-drivers
           if [[ "$BUILD_PROFILE" == "dashboard" ]]; then
             products=(release/linux/SRPSS-*-linux-dashboard-x86_64)
           else
             products=(release/linux/SRPSS-*-linux-screensaver-x86_64)
           fi
           [[ ${#products[@]} == 1 && -d "${products[0]}" ]] || { echo "Expected one $BUILD_PROFILE product"; exit 1; }
-          .venv-linux/bin/python tools/linux_smoke_dist.py "${products[0]}"
+          .venv-linux/bin/python tools/linux_smoke_dist.py "${products[0]}" --profile "$BUILD_PROFILE" --backend vulkan
+
+      - name: Retain native and installed smoke receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ env.BUILD_PROFILE }}-proofs-${{ inputs.token || github.run_id }}
+          path: |
+            .artifacts/evidence/build/linux_product_native/
+            .artifacts/evidence/display/linux_smoke_dist/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:

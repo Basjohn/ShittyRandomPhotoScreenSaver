@@ -1,15 +1,18 @@
 """Smoke-test an installed frozen Linux screensaver or Dashboard build without enabling release logging.
 
-Runs the actual installed binary on isolated Xvfb, verifies that Mesa exposes the
-required GL 4.6 Core context, and proves that a materially detailed scene appears
-in the framebuffer. The executable must exit cleanly via --exit-after, while /c
-must remain open. Qt/QML and child output are printed when a test fails.
+Runs the actual installed binary on isolated Xvfb, checks its native module and
+Qt origins against the carried manifest, and requires native draw/swap cycles
+across a completed transition in a clean frame trace. Framebuffer detail, /s
+clean exit and /c liveness remain separate checks. Vulkan is default; explicitly
+selected OpenGL additionally requires a GL 4.6 Core capability probe.
 
 No logging configuration is written beside the frozen executable. Production
 logging remains disabled, as authored.
 """
 from __future__ import annotations
 
+import argparse
+import json
 import subprocess
 import sys
 import time
@@ -23,10 +26,44 @@ import linux_headless as lh  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools import artifact_paths, evidence_media  # noqa: E402
 from tools.linux_build import PROFILES  # noqa: E402
+from tools.linux_product_proof import run_probe  # noqa: E402
 
 # Dedicated Xvfb with one virtual display. Enough time for first-use Qt/QML
 # initialization, without relying on the production logger's startup messages.
 SHOT_SECONDS = (6, 11, 16)
+
+
+def _native_draw_proof(trace: Path) -> dict:
+    """Require a clean trace, real native draw/swap cycles and a completed transition."""
+    from tools.frame_trace_report import HEADER, RECORD, _read_trace_capture
+    from core.performance.frame_trace import FrameTraceEvent as E
+
+    raw, _segments, health = _read_trace_capture(trace)
+    if health["status"] != "clean":
+        raise ValueError(f"native draw trace is not complete: {health}")
+    records = list(RECORD.iter_unpack(raw[HEADER.size:]))
+    draws = {(screen, cycle, generation): stamp for stamp, event, screen, cycle, _logical, generation in records
+             if event == E.NATIVE_VISUALIZER_DRAW}
+    swaps = {(screen, cycle, generation): stamp for stamp, event, screen, cycle, _logical, generation in records
+             if event == E.NATIVE_VISUALIZER_SWAP}
+    presented = [draws[key] for key in draws.keys() & swaps]
+    runs = {}
+    for stamp, event, screen, _revision, _logical, run in records:
+        if event in (E.NATIVE_TRANSITION_TICK, E.NATIVE_TRANSITION_END,
+                     E.NATIVE_TRANSITION_DRAW, E.NATIVE_TRANSITION_OUTCOME):
+            runs.setdefault((screen, run), []).append((stamp, event, _revision))
+    completed = [key for key, events in runs.items()
+                 if sum(event == E.NATIVE_TRANSITION_TICK for _, event, _ in events) >= 2
+                 and len({draws for _, event, draws in events if event == E.NATIVE_TRANSITION_DRAW}) >= 2
+                 and any(event == E.NATIVE_TRANSITION_END for _, event, _ in events)
+                 and events[-1][1:] == (E.NATIVE_TRANSITION_OUTCOME, 1)
+                 and any(screen == key[0] and events[0][0] <= stamp <= swaps[(screen, cycle, generation)] <= events[-1][0]
+                         for (screen, cycle, generation), stamp in draws.items()
+                         if (screen, cycle, generation) in swaps)]
+    if len(presented) < 2 or not completed:
+        raise ValueError("trace lacks repeated native draw/swap cycles across a completed transition")
+    return {"capture_health": health, "native_presented_cycles": len(presented),
+            "completed_transition_runs": [list(key) for key in completed]}
 
 
 def _has_rendered_scene(blank: Path, shot: Path) -> tuple[bool, str]:
@@ -88,10 +125,14 @@ def _fail(message: str, log: Path | None = None, *, stdout: bytes = b"") -> int:
 
 def main(argv: list[str]) -> int:
     lh.require_linux()
-    if len(argv) != 1:
-        raise SystemExit(__doc__)
-    product = Path(argv[0]).resolve()
-    profile_name = "dashboard" if "-linux-dashboard-" in product.name else "screensaver"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("product", type=Path)
+    parser.add_argument("--profile", choices=tuple(PROFILES))
+    parser.add_argument("--backend", choices=("vulkan", "opengl"), default="vulkan")
+    parser.add_argument("--display", default=":95")
+    args = parser.parse_args(argv)
+    product = args.product.resolve()
+    profile_name = args.profile or ("dashboard" if "-linux-dashboard-" in product.name else "screensaver")
     _, binary, install_id = PROFILES[profile_name]
     app_profile = profile_name.title()
     if not (product / binary).is_file() or not (product / "install.sh").is_file():
@@ -107,7 +148,7 @@ def main(argv: list[str]) -> int:
     work.mkdir(parents=True)
     home, profile, logs = work / "home", work / "profile", out / "logs"
     home.mkdir()
-    display = ":95"
+    display = args.display
     env = lh.child_env(display, profile, logs)
     env["HOME"] = str(home)
     subprocess.run([str(product / "install.sh")], env=env, check=True)
@@ -123,10 +164,13 @@ def main(argv: list[str]) -> int:
     frozen_output = out / "frozen_stdout.txt"
     try:
         lh.copy_repo_images(work / "images")
-        lh.seed_profile(env, work / "images", 4, application=app_profile)
-        gl_ok, gl_fact = _xvfb_gl46_available(env)
-        if not gl_ok:
-            return _fail(f"Xvfb lacks required GL 4.6 Core support: {gl_fact}", log)
+        identity = run_probe(installed, out / "native_probe.json", env=env)
+        lh.seed_profile(env, work / "images", 4, application=app_profile, native_smoke=True)
+        gl_fact = "not requested (Vulkan)"
+        if args.backend == "opengl":
+            gl_ok, gl_fact = _xvfb_gl46_available(env)
+            if not gl_ok:
+                return _fail(f"Xvfb lacks required GL 4.6 Core support: {gl_fact}", log)
 
         # Xvfb is a dedicated, otherwise empty display. Capture it before
         # starting the frozen application, so a drawn scene is unmistakable.
@@ -138,7 +182,8 @@ def main(argv: list[str]) -> int:
         rendered_scene = False
         with frozen_output.open("wb") as stdout_file:
             child = subprocess.Popen(
-                [str(installed), "/s", "--exit-after", "20", lh.log_dir_arg(logs)],
+                [str(installed), "/s", "--exit-after", "20", lh.log_dir_arg(logs),
+                 "--frame-trace", f"--graphics-backend={args.backend}", "-platform", "xcb"],
                 env=env, stdout=stdout_file, stderr=subprocess.STDOUT,
             )
             started = time.monotonic()
@@ -165,9 +210,15 @@ def main(argv: list[str]) -> int:
         if not rendered_scene:
             return _fail("/s never produced a detailed Xvfb framebuffer; " + "; ".join(diagnostics),
                          log, stdout=stdout)
+        try:
+            drawn = _native_draw_proof(logs / "screensaver_frame_trace.bin")
+        except (OSError, ValueError, SystemExit) as exc:
+            return _fail(f"native drawing acceptance failed: {exc}", log, stdout=stdout)
+        (out / "native_acceptance.json").write_text(json.dumps(
+            {"profile": profile_name, "requested_backend": args.backend, "identity": identity, **drawn}, indent=2), encoding="utf-8")
         print(f"[SMOKE] /s rendered: {'; '.join(diagnostics)}; Xvfb GL: {gl_fact.splitlines()[0]}")
 
-        settings = subprocess.Popen([str(installed), "/c", lh.log_dir_arg(logs)],
+        settings = subprocess.Popen([str(installed), "/c", lh.log_dir_arg(logs), "-platform", "xcb"],
                                     env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
         try:
             time.sleep(12)
@@ -187,7 +238,8 @@ def main(argv: list[str]) -> int:
             child.kill()
             child.wait()
         xvfb.terminate()
-    print(f"[SMOKE] OK: installed {binary} rendered /s and opened /c without frozen logging")
+        xvfb.wait(timeout=5)
+    print(f"[SMOKE] OK: installed {binary} passed native identity, draw/swap + transition, /s pixels and /c ({args.backend})")
     return 0
 
 

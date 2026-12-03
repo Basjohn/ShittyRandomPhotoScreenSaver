@@ -76,6 +76,7 @@ SCENE_SOURCE_ENVIRONMENT = "environment_source"   # N5.2f: the old picture's env
 #: them equal).
 _TRACE_TICK, _TRACE_END = 81, 82
 _TRACE_WAITING_KEPT = 83                 # FrameTraceEvent.NATIVE_TRANSITION_WAITING_KEPT (ABI 39's waiting_kept)
+_TRACE_DRAW, _TRACE_OUTCOME = 89, 90
 
 
 def _other_slot(slot: str) -> str:
@@ -570,6 +571,7 @@ class NativeBackgroundLayer:
         self._trace = current_frame_trace()
         screen = getattr(item, "_screen_index", -1)
         self._trace_screen = int(screen) if isinstance(screen, int) else -1
+        self._trace_draws_seen = 0
 
     # ---------------------------------------------------------------------------------------------------- the layer
 
@@ -669,7 +671,7 @@ class NativeBackgroundLayer:
             logger.error("[BACKGROUND][NATIVE] The transition could not be drawn natively; it ends as a cut",
                          exc_info=exc)
             try:
-                self._end_run()
+                self._end_run(failed=True)
             except Exception:
                 logger.debug("[BACKGROUND][NATIVE] ending the failed transition failed", exc_info=True)
 
@@ -699,6 +701,7 @@ class NativeBackgroundLayer:
         mode.texture(other, destination.rgba8, destination.pixel_size)
         self.sent += 1
         self._run, self._renderer, self._next_image = run, renderer, destination
+        self._trace_draws_seen = 0
         self._clock_offset_ns = 0
         if scene_run:
             self._start_scene(mode, run, renderer)
@@ -758,7 +761,7 @@ class NativeBackgroundLayer:
         except Exception as exc:
             logger.error("[BACKGROUND][NATIVE] The transition's effect could not start; it ends as a cut",
                          exc_info=exc)
-            self._end_run()
+            self._end_run(failed=True)
 
     def _start_scene(self, mode: Any, run: Any, renderer: Any) -> None:
         """N5.2c: a scene run (``NativeScenePasses``): its meshes sent once, then its first frame. The layer draws the
@@ -837,10 +840,17 @@ class NativeBackgroundLayer:
             self._mode.update()
             self.ticks += 1
             self._trace_run(_TRACE_TICK, self._run)
+            if self._trace is not None:
+                try:
+                    # Observe the previous render's counter on this existing GUI
+                    # clock edge. Do not create another queued Qt receiver lifetime.
+                    self._trace_transition_draw(self._mode.composite.content_status())
+                except Exception:
+                    pass
         except Exception as exc:
             logger.error("[BACKGROUND][NATIVE] The transition's frame could not be given; it ends as a cut",
                          exc_info=exc)
-            self._end_run()
+            self._end_run(failed=True)
 
     def _trace_run(self, event: int, run: Any) -> None:
         """One record of the run's window in the frame trace (``--frame-trace`` only); never raises."""
@@ -875,9 +885,17 @@ class NativeBackgroundLayer:
         except Exception:
             pass
 
-    def _end_run(self) -> None:
+    def _end_run(self, *, failed: bool = False) -> None:
         run, self._run = self._run, None
         self._trace_run(_TRACE_END, run)
+        if self._trace is not None and run is not None:
+            try:
+                complete = (not failed and self._failure is None
+                            and run.sample(self._clock_ns() - self._clock_offset_ns).complete)
+                self._trace.record(_TRACE_OUTCOME, screen_index=self._trace_screen,
+                                   revision=int(complete), auxiliary=int(run.run_id))
+            except Exception:
+                pass
         self._trace_waiting_kept(run)
         self._disconnect_clock()
         self._renderer = None
@@ -1057,6 +1075,24 @@ class NativeBackgroundLayer:
                 self._sync(force=True)
         self._settle_recovery()
 
+    def _trace_transition_draw(self, status: Any) -> None:
+        """Observe existing native counters only with a trace; missing evidence cannot alter rendering."""
+        if self._trace is None or self._run is None:
+            return
+        try:
+            if (status.failing or self._fields_pending
+                    or int(status.draws) <= self._trace_draws_seen):
+                return
+            self._trace_draws_seen = int(status.draws)
+            sample = self._run.sample(self._clock_ns() - self._clock_offset_ns)
+            from rendering.quick.transitions.native_scene import SHOW_EFFECT
+            if (0.05 < sample.linear_progress < 0.95
+                    and (self._scene is None or self._show == SHOW_EFFECT)):
+                self._trace.record(_TRACE_DRAW, screen_index=self._trace_screen,
+                                   revision=int(status.draws), auxiliary=int(self._run.run_id))
+        except Exception:
+            pass
+
     def _settle_recovery(self) -> None:
         """A layer fading back in over the degraded photo: the frame edge repeats (the fade renders frames, so it fires)
         until the fade has ended, then the item is told once that the layer is opaque."""
@@ -1114,7 +1150,7 @@ class NativeBackgroundLayer:
         except Exception as exc:
             logger.error("[BACKGROUND][NATIVE] The transition's meshes could not be sent again; it ends as a cut",
                          exc_info=exc)
-            self._end_run()
+            self._end_run(failed=True)
 
     # ---------------------------------------------------------------------------------------------------- the edges
 

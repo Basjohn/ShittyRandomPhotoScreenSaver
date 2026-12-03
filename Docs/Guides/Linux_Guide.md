@@ -266,7 +266,7 @@ The existing tarball from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\rele
 readable at `/mnt/f/Programming/Apps/ShittyRandomPhotoScreenSaver/release/linux`. Copy a selected
 authorized artifact into the Linux test stage and verify its commit/profile/hash before extraction.
 Use `tools/linux_smoke_dist.py` on the extracted product (private HOME/XDG profile); the native-aware
-smoke upgrade is planned, so current detailed-wallpaper success alone is not native acceptance.
+smoke now verifies carried native identity/Qt origins and runtime bytes, native visualizer draw/swap plus interior native background observations and a nonfailed completed transition outcome in a clean trace, detailed wallpaper and Settings liveness. It uses explicit xcb on private Xvfb, not a WSLg window. Choose `--profile` and `--backend vulkan|opengl` to run only the needed case. Cumulative background observations are smoke evidence, not exact transition pixel parity; actual frozen execution remains unproved until a product is built and this check passes.
 Do not run a destructive install/uninstall on the operator's real Debian home. DEB package-manager
 tests belong in a disposable clean runner/container or specifically approved isolated instance.
 AppImage's [FUSE fallback](https://docs.appimage.org/user-guide/troubleshooting/fuse.html) is extraction,

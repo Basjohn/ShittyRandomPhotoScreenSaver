@@ -166,6 +166,12 @@ class FrameTraceEvent(IntEnum):
     # Writer-only metadata, timestamp=0: signed nonce halves in revision/logical_timestamp_ns, segment ordinal in aux.
     # Readers validate these bytes for receipt association and exclude the marker from timing/cadence metrics.
     TRACE_SEGMENT_RUN = 88
+    # Diagnostic-only background observation: revision = native content draws,
+    # auxiliary = run id, at an interior effect sample after rendering.
+    NATIVE_TRANSITION_DRAW = 89
+    # Distinct from END (which also retires failed/cut runs): revision = 1 only
+    # for a nonfailed run whose clock completed, otherwise 0; auxiliary = run id.
+    NATIVE_TRANSITION_OUTCOME = 90
 
 
 _MAGIC: Final[bytes] = b"SRPSSFT1"

@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[1]
 PROFILE_SCRIPT = r"""
 import sys
 from PySide6.QtWidgets import QApplication
-app = QApplication([])
+app = QApplication(["seed", "-platform", "xcb"])
 from core.settings import SettingsManager
 settings = SettingsManager(application=sys.argv[4])
 settings.set("sources.folders", [sys.argv[1]])
@@ -43,6 +43,16 @@ settings.set("timing.interval", int(sys.argv[2]))
 settings.set("display.show_on_monitors", "ALL")
 for widget in sys.argv[3].split(",") if sys.argv[3] else ():
     settings.set(f"widgets.{widget}.enabled", False)
+if len(sys.argv) > 5 and sys.argv[5] == "native-smoke":
+    settings.set("transitions.type", "Crossfade")
+    settings.set("transitions.random_always", False)
+    settings.set("transitions.activation.Crossfade", True)
+    settings.set("transitions.duration_ms", 800)
+    settings.set("widgets.spotify_visualizer.enabled", True)
+    settings.set("widgets.spotify_visualizer.mode", "spectrum")
+    settings.set("widgets.spotify_visualizer.monitor", "1")
+    settings.set("widgets.spotify_visualizer.position", "Bottom Center")
+    settings.set("widgets.media.monitor", "1")  # Visualizer shares Media's display owner.
 """
 
 # Lets Mesa llvmpipe create the production OpenGL 4.6 Core context (see module docstring).
@@ -145,7 +155,7 @@ def generate_images(folder: Path, count: int) -> None:
 
 def seed_profile(env: dict[str, str], images: Path, interval: int,
                  disabled_widgets: tuple[str, ...] = DEFAULT_DISABLED_WIDGETS,
-                 application: str = "Screensaver") -> None:
+                 application: str = "Screensaver", *, native_smoke: bool = False) -> None:
     """Write the isolated profile's folder source, interval and disabled widgets.
 
     Runs on the harness's own (already started) display: saving Settings records
@@ -155,7 +165,8 @@ def seed_profile(env: dict[str, str], images: Path, interval: int,
     """
 
     subprocess.run(
-        [sys.executable, "-c", PROFILE_SCRIPT, str(images), str(interval), ",".join(disabled_widgets), application],
+        [sys.executable, "-c", PROFILE_SCRIPT, str(images), str(interval), ",".join(disabled_widgets), application,
+         "native-smoke" if native_smoke else "ordinary"],
         cwd=REPO,
         env=env,
         capture_output=True,

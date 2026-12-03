@@ -436,6 +436,12 @@ def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", 
     shutil.copy2(native_artifact / "remote_build_manifest.json", native_dest)
     (native_dest / "product_native_identity.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
     _write_payload_extras(dist, profile)
+    # Test this executable's actual Nuitka import/origin layout before publishing
+    # any format. The unshown probe does not open a GPU or alter a user profile.
+    from tools.linux_product_proof import run_probe
+    from tools import artifact_paths
+    proof = artifact_paths.evidence_dir("build", "linux_product_native", artifact_paths.run_label(profile))
+    run_probe(dist / binary, proof / "native.json")
     archive = dist.with_name(dist.name + ".tar.gz")
     with tarfile.open(archive, "w:gz") as tar:
         tar.add(dist, arcname=dist.name)

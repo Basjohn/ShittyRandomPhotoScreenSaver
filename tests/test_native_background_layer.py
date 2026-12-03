@@ -361,7 +361,7 @@ def test_a_run_writes_its_window_to_the_frame_trace_only_when_a_trace_is_admitte
     window.afterAnimating.slots[0]()
     window.afterAnimating.slots[0]()
     made.transition(None)
-    assert records == [(nb._TRACE_TICK, 7)] * 3 + [(nb._TRACE_END, 7)]
+    assert records == [(nb._TRACE_TICK, 7)] * 3 + [(nb._TRACE_END, 7), (nb._TRACE_OUTCOME, 7)]
     # Control: without an admitted trace (the product's default) nothing is recorded and the run is drawn the same.
     made._trace = None
     made.present(destination)
@@ -369,7 +369,63 @@ def test_a_run_writes_its_window_to_the_frame_trace_only_when_a_trace_is_admitte
     made.transition(second)
     window.afterAnimating.slots[0]()
     made.transition(None)
-    assert len(records) == 4 and made.runs == 2
+    assert len(records) == 5 and made.runs == 2
+
+
+@pytest.mark.parametrize("blocked", [None, "unchanged", "pending", "endpoint", "failed"])
+def test_transition_draw_observer_requires_new_interior_native_draw(clocked_layer, blocked):
+    from rendering.quick.render import native_background as nb
+
+    made, mode, _calls, _window, now = clocked_layer
+    records = []
+    made._trace = SimpleNamespace(record=lambda event, **kw: records.append((event, kw)))
+    source, destination = _image("a"), _image("b")
+    made.present(source)
+    run = _run("crossfade", source, destination)
+    made.transition(run)
+    now["ns"] = run.end_ns if blocked == "endpoint" else (run.start_ns + run.end_ns) // 2
+    mode.composite.content_status = lambda: SimpleNamespace(draws=2, failing=blocked == "failed", failures=1)
+    if blocked == "unchanged":
+        made._trace_draws_seen = 2
+    if blocked == "pending":
+        made._fields_pending.add("field")
+    made.tick()
+    assert any(event == nb._TRACE_DRAW for event, _ in records) is (blocked is None)
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_transition_outcome_distinguishes_clock_complete_from_failed_cut(clocked_layer, failed):
+    from rendering.quick.render import native_background as nb
+
+    made, _mode, _calls, _window, now = clocked_layer
+    records = []
+    made._trace = SimpleNamespace(record=lambda event, **kw: records.append((event, kw)))
+    source, destination = _image("a"), _image("b")
+    made.present(source)
+    run = _run("crossfade", source, destination)
+    made.transition(run)
+    now["ns"] = run.end_ns
+    made._end_run(failed=failed)
+    outcome = [fields for event, fields in records if event == nb._TRACE_OUTCOME]
+    assert outcome[0]["revision"] == int(not failed)
+
+
+def test_mesh_resend_failure_cannot_report_completed_transition(clocked_layer, monkeypatch):
+    from rendering.quick.render import native_background as nb
+
+    made, _mode, _calls, _window, now = clocked_layer
+    records = []
+    made._trace = SimpleNamespace(record=lambda event, **kw: records.append((event, kw)))
+    source, destination = _image("a"), _image("b")
+    made.present(source)
+    run = _run("crossfade", source, destination)
+    made.transition(run)
+    made._scene = SimpleNamespace(meshes=[SimpleNamespace(name="lost")])
+    made._meshes = ["lost"]
+    monkeypatch.setattr(nb, "scene_mesh", lambda _: (_ for _ in ()).throw(ValueError("resend failed")))
+    now["ns"] = run.end_ns
+    made._meshes_lost(["lost"])
+    assert next(fields["revision"] for event, fields in records if event == nb._TRACE_OUTCOME) == 0
 
 
 @pytest.mark.parametrize("transition_id", ["edge_bloom", "capillary_bloom"])

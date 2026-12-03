@@ -14,6 +14,8 @@ MAGIC = b"SRPSSFT1"
 HEADER = struct.Struct("<8sHHI")
 RECORD = struct.Struct("<QHhqqq")
 EVENT_NAMES = {
+    89: "native_transition_draw",
+    90: "native_transition_outcome",
     1: "logical_publish",
     2: "gui_wake_deliver",
     3: "gui_snapshot_publish",

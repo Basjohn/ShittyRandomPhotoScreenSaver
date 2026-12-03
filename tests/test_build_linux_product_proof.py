@@ -1,0 +1,130 @@
+import copy
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from tools.linux_product_proof import validate_probe
+
+
+@pytest.fixture
+def packaged_probe(tmp_path):
+    binary = tmp_path / "srpss-dashboard"
+    binary.touch()
+    native = tmp_path / "rendering/native"
+    native.mkdir(parents=True)
+    module = native / "_srpss_native_core.abi3.so"
+    module.write_bytes(b"module")
+    shader = native / "shaders/proof.qsb"
+    shader.parent.mkdir()
+    shader.write_bytes(b"shader")
+    identity = {"native_commit": "a" * 40, "product_commit": "b" * 40,
+                "native_run_id": "123", "native_run_attempt": "1"}
+    manifest = {"target": "native_module_linux", "commit": identity["native_commit"],
+                "github_run_id": "123", "github_run_attempt": "1", "native_abi": 900,
+                "qt_version": "6.99.0", "qt_runtime": "6.99.0", "py_limited_api": 123,
+                "files": {"release/linux/native_module/" + p.relative_to(native).as_posix():
+                          {"bytes": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                          for p in (module, shader)}}
+    (native / "remote_build_manifest.json").write_text(json.dumps(manifest))
+    (native / "product_native_identity.json").write_text(json.dumps(identity))
+    runtime = {"abi": 900, "qt_compiled": "6.99.0", "qt_runtime": "6.99.0", "py_limited_api": 123,
+               "platform": "linux", "with_quick": True, "loaded_modules": {
+                   f"libQt6{part}.so.6": str(tmp_path / f"libQt6{part}.so.6")
+                   for part in ("Core", "Gui", "Qml", "Quick")}}
+    report = {"ok": True, "frozen": True, "executable": str(binary), "module_path": str(module),
+              "module_sha256": hashlib.sha256(module.read_bytes()).hexdigest(), "runtime_info": runtime}
+    return binary, report
+
+
+def test_accepts_matching_packaged_identity(packaged_probe):
+    binary, report = packaged_probe
+    assert validate_probe(binary, report)["module_sha256"] == report["module_sha256"]
+
+
+@pytest.mark.parametrize("change", ["source", "failed", "executable", "module", "abi", "qt_origin", "shader", "missing_core"])
+def test_refuses_degraded_or_unrelated_proof(packaged_probe, change):
+    binary, report = packaged_probe
+    report = copy.deepcopy(report)
+    native = binary.parent / "rendering/native"
+    if change == "source":
+        report["frozen"] = False
+    elif change == "failed":
+        report["ok"] = False
+    elif change == "executable":
+        report["executable"] = str(binary.parent / "other")
+    elif change == "module":
+        report["module_path"] = str(binary.parent / "other.so")
+    elif change == "abi":
+        report["runtime_info"]["abi"] += 1
+    elif change == "qt_origin":
+        report["runtime_info"]["loaded_modules"]["libQt6Core.so.6"] = "/other/libQt6Core.so.6"
+    elif change == "shader":
+        (native / "shaders/proof.qsb").write_bytes(b"broken")
+    else:
+        (native / "_srpss_native_core.abi3.so").unlink()
+    with pytest.raises((ValueError, FileNotFoundError)):
+        validate_probe(binary, report)
+
+
+@pytest.mark.parametrize("defect", [None, "photo_only", "no_swap", "partial_transition", "other_screen", "unclean",
+                                   "cut", "late_swap", "no_background_draw"])
+def test_smoke_requires_real_native_presentation_and_transition(tmp_path, defect):
+    from core.performance.frame_trace import FrameTraceEvent as E, FrameTraceSink
+    from tools.linux_smoke_dist import _native_draw_proof
+
+    path = tmp_path / "trace.bin"
+    sink = FrameTraceSink(path, capacity=512)
+    sink.record(E.NATIVE_TRANSITION_TICK, screen_index=0, auxiliary=1, timestamp_ns=100)
+    sink.record(E.NATIVE_TRANSITION_TICK, screen_index=0, auxiliary=1, timestamp_ns=200)
+    if defect != "photo_only":
+        for cycle, stamp in ((1, 150), (2, 250)):
+            screen = 1 if defect == "other_screen" else 0
+            sink.record(E.NATIVE_VISUALIZER_DRAW, screen_index=screen, revision=cycle,
+                        auxiliary=2, timestamp_ns=stamp)
+            if defect != "no_swap":
+                sink.record(E.NATIVE_VISUALIZER_SWAP, screen_index=screen, revision=cycle,
+                            auxiliary=2, timestamp_ns=400 if defect == "late_swap" else stamp + 1)
+            if defect != "no_background_draw":
+                sink.record(E.NATIVE_TRANSITION_DRAW, screen_index=0, revision=cycle,
+                            auxiliary=1, timestamp_ns=stamp)
+    if defect != "partial_transition":
+        sink.record(E.NATIVE_TRANSITION_END, screen_index=0, auxiliary=1, timestamp_ns=300)
+        sink.record(E.NATIVE_TRANSITION_OUTCOME, screen_index=0, auxiliary=1,
+                    revision=0 if defect == "cut" else 1, timestamp_ns=300)
+    sink.close()
+    if defect == "unclean":
+        path.with_name(path.name + ".health.json").unlink()
+    if defect is None:
+        assert _native_draw_proof(path)["native_presented_cycles"] == 2
+    else:
+        with pytest.raises(ValueError):
+            _native_draw_proof(path)
+
+
+def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch):
+    from tools import github_remote_build, linux_build, linux_product_proof
+
+    output = tmp_path / "output"
+    artifact = tmp_path / "native_artifact"
+    payload = artifact / "release/linux/native_module"
+    (payload / "shaders").mkdir(parents=True)
+    (payload / "_srpss_native_core.abi3.so").write_bytes(b"module")
+    (artifact / "remote_build_manifest.json").write_text("{}")
+    monkeypatch.setattr(linux_build, "_app_version", lambda: "0.0.0")
+    monkeypatch.setattr(linux_build, "nuitka_arguments", lambda *args: ["fake-compile"])
+    monkeypatch.setattr(linux_build, "_write_payload_extras", lambda *args: None)
+    monkeypatch.setattr(github_remote_build, "validate_linux_product_native", lambda *args: {})
+
+    def compile_stub(*args, **kwargs):
+        dist = output / "build/screensaver/main.dist"
+        dist.mkdir(parents=True, exist_ok=True)
+        (dist / "srpss-screensaver").touch()
+
+    monkeypatch.setattr(linux_build.subprocess, "run", compile_stub)
+    monkeypatch.setattr(linux_product_proof, "run_probe",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("frozen refusal")))
+    with pytest.raises(ValueError, match="frozen refusal"):
+        linux_build.build(output, 1, False, native_artifact=artifact, native_run_receipt=tmp_path / "run.json")
+    assert not list(output.glob("*.tar.gz"))

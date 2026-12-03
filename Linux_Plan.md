@@ -120,13 +120,12 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   Prove actual native route, visualizer output and background/transition drawing, plus Settings and lifecycle/
   retirement; use synthetic settings/inputs and the accepted affected L/P proof stores as appropriate. No
   all-mode replay or full suite by default. Record unsupported capabilities and genuine residuals separately.
-- [ ] Repair the Linux product smoke contract at `tools/linux_smoke_dist.py`: current Xvfb check establishes
-  a detailed framebuffer, `/s` exit and `/c` liveness, not that the native renderer/selected API really loaded.
-  Add observable native identity/route and meaningful drawn visualizer + transition checks, with deliberate
-  missing-core/degraded-path negative controls. Keep existing installation, framebuffer and Settings checks.
-  Use a private profile and the existing diagnostic/receipt owner; do not enable persistent release logging
-  or infer renderer success from `glxinfo` alone. Admit both profiles on each supported API/test environment
-  where possible, and label any capability-bound skip honestly. Preserve production fail-loud policy.
+- [~] Execute `tools/linux_smoke_dist.py` on the requested frozen products: the strengthened source gate checks
+  native module/Qt origins and carried identity/hashes, clean native draw/swap plus interior background draw
+  observations and a nonfailed clock-complete outcome, framebuffer and Settings. Focused missing-core/degraded/
+  cut/late-swap refusal controls pass; actual frozen execution remains unaccepted. Select only the needed profile/API,
+  use private Xvfb/profile and retain receipts. Background counters establish smoke activity, not pixel parity.
+  Admit both profiles and supported APIs where possible; label capability-bound skips honestly.
 - [ ] Record per take the commit, module hash, exact backend/device/driver (including Mesa/WSLg/llvmpipe),
   environment, commands, stdout/stderr/log paths, exit status and what actually drew. WSLg can supply additional
   accelerated execution evidence if admitted, but never substitute it for native-desktop, monitor/DPI, real
@@ -136,12 +135,21 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
 
 - [ ] **Build Runner integration and UX** (operator, 2 Dec): when extending `tools/build_runner.py` for Linux,
-  improve spacing, grouping and task order, including the existing short-work-area sizing issue in
+  Windows installer executable names must include `Win-x64` (operator, 3 Dec), so fresh users can distinguish
+  platform/architecture at download. Change the canonical installer output owner and its artifact/retrieval/recovery
+  consumers together, preserving Screensaver/Dashboard identities and version naming; no independent renaming pass.
+  Improve spacing, grouping and task order, including the existing short-work-area sizing issue in
   `Current_Plan.md`. Trace the internal batch dispatch and reproduce the reported GitHub failures when an
   entire batch starts together; use bounded, observable sequencing/pacing through the existing dispatch owner,
   preserving exact commit/token, cancellation, recovery, independent-job failure reporting and Windows defaults.
   Focused orchestration tests should falsify simultaneous-start races without real bulk dispatches. Verify the
   layout offscreen; document actual launch order and timing rather than adding unexplained sleeps.
+- [ ] **Freeze validated runtime/tool versions after both platforms clear** (operator, 3 Dec): inventory Python,
+  Qt/PySide/Shiboken and wheel/build-tool version authorities and workflow selectors. Pin the validated versions
+  consistently, including explicit platform-specific Python patch versions where necessary; preserve the one
+  requirements authority and matching native SDK. Admit a later bump only for a documented bug needing an external
+  correction, with affected-platform proof. Do not freeze an unverified combination or treat source checks as
+  frozen-product acceptance.
 - [ ] **Build payload/dependency audit** (operator, 2 Dec): trace current import and dynamic-load consumers before
   changing requirements or freeze declarations. Remove unused build payloads, specifically verify whether
   PyOpenGL is still needed after the native port (it remains pinned today), and include every useful required
