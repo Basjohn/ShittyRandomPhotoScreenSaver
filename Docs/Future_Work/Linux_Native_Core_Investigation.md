@@ -679,7 +679,31 @@ are unchanged. Constructed platform UI, provider registry and loader continuity 
 A real private D-Bus daemon with a simulated Spotify MPRIS service passed production metadata/timeline queries,
 PlayPause, SetPosition and PropertiesChanged delivery; its listener and daemon retired cleanly. This establishes
 the adapter transport, not the identity, artwork permissions or audio behavior of a real DEB/Snap/Flatpak client.
-No speculative process aliases were added. Real-player and physical audio evidence remain best effort.
+No speculative process aliases were added.
+
+The operator subsequently authorized installing and opening the official Debian Spotify client and signed in.
+Version `1:1.3.4.258.gc60b10b0946a` exports `org.mpris.MediaPlayer2.spotify`, root identity `Spotify`, desktop
+entry `spotify`, and an actual Pulse sink input with `application.process.binary=spotify`. The production
+controller and volume adapter passed real title/artist/duration/artwork decoding, pause/resume, advancing position,
+seek, next/previous, and app-volume change/readback. The probe restored the original track, position, playing
+state and volume. Receipts: `.artifacts/evidence/native_core/linux_media_services/20261203/spotify_deb/`.
+This verifies the Debian client under WSLg; Snap/Flatpak and physical-desktop behavior are separate evidence.
+The installed Spotify application and its login data are operator-owned and must remain available for future
+checks (explicit direction, 3 Dec). Do not remove or reset them during test cleanup.
+
+Actual production monitor capture and analysis received the playing music from `RDPSink.monitor`: 396 feature
+frames, 319 distinct analysis commits in eight seconds, peak PCM 0.570, final callback age 3.49 ms. Pausing Spotify
+produced zero PCM and zero feature energy during a separate three-second capture; resuming restored nonzero PCM
+(peak 0.429) and changing feature energy. Both capture owners drained. These establish live audio-to-feature
+delivery and its pause/resume attribution, not a physical Linux desktop.
+
+The corrected standalone recorder captured four seconds of that real music: 365 frames, 25 typed events, 32
+musical onsets and an 11.8 ms longest frame gap. Replaying two seconds through the maintained Spectrum snapshot
+and hidden native Vulkan renderer produced 20 distinct frames; 19 are nonempty and all 19 consecutive pairs change.
+The initial frame is blank. The original scratch diagnostic required every frame to be nonblank and returned
+false; retained `native_spectrum/review.json` explicitly accepts output/motion while preserving that original
+receipt and excluding first-frame timing/full reactivity parity. The lead visually inspected the rendered bars.
+No reference baseline was changed and no other mode was replayed.
 
 ## QtMultimedia runtime dependency (3 Dec)
 
@@ -689,6 +713,11 @@ Linux setup runtime package list omitted it. Add it to that list and recheck
 the selected tests on Debian. Actual QtMultimedia import succeeds after privately extracting `libva2` and
 `libva-drm2` and preloading their libraries in the test child; no system package was installed. The latter package's
 APT dependency brings `libva2`. This setup correction does not establish the complete frozen-package dependency closure.
+
+The standalone recorder's Linux monitor failed because its helper ThreadManager was not available to the
+Pulse sidecar reader. Preserve an existing application manager when embedded, and arrange standalone reader
+ownership for the helper lifecycle. A refused reader start must also reap the already-started `parec` child
+and close its pipes; validate both paths before repeating the live monitor proof.
 
 The workflow now restores and explicitly saves its compilation cache even after a required product proof fails.
 Failed compiled payloads are retained for seven days under a distinct quarantine artifact with an ineligible

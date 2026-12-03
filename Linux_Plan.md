@@ -111,7 +111,11 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   last-owner lifetime. Next finish any uncovered worker recovery boundaries. Recheck actual service capabilities
   before declaring a skip: the latest Debian probe finds `dbus-daemon`, `dbus-run-session` and `pactl`, but no
   `pulseaudio` daemon. Private-bus MPRIS metadata, commands, signal delivery and listener retirement now pass;
-  Pulse integration still needs a test-owned server/sink. Linux media Settings descriptions are corrected.
+  Private Pulse app-volume/default-sink/mute checks and real signed-in Debian Spotify transport, artwork and
+  app volume now pass. Actual monitor capture produces changing visualizer feature frames, silence when Spotify
+  pauses, and renewed data when it resumes. Next finish any uncovered recovery boundary; keep native pixels
+  separate from audio-to-feature evidence. The maintained `tools/linux_media_service_proof.py` selects one
+  synthetic service per invocation. Preserve the installed Spotify application and its login data.
   Retain explicit unsupported receipts where unavailable rather than block on privileged provisioning or use
   the operator session.
   Use the existing probes/tests (see Phase 4 below): actual FIFO

@@ -216,6 +216,10 @@ For FEEDS source/artwork identity investigations, add `--feeds`. This opts into 
 
 ## 1B. Tooling authority
 
+For Linux media service seams, `tools/linux_media_service_proof.py --mode mpris|pulse --output DIR`
+uses a private synthetic bus/player or silent null sink. It is not real Spotify, operator audio,
+or desktop integration evidence; see Linux_Guide.md §8 for its runtime requirements.
+
 Use `Docs/Reference/Harness_Index.md` plus `Docs/TestSuite.md` before preserving an old script; absent retired tooling belongs to source history, not a recreated audit file. Production code must never import operator analysis tools (`R-72`). Built-in PERF/usage/QML telemetry is the primary application-health evidence; retain external parsers only for a narrow demonstrated cross-event question.
 
 ### Bounded self-terminating RUN sessions

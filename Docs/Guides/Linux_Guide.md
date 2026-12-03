@@ -38,6 +38,17 @@ is unrelated to this application-directory correction. Uninstalling one profile 
 its peer remains installed, including a recognized legacy Dashboard location. These are generated installer
 contracts; updated native-capable frozen products remain subject to the open validation gates below.
 
+On Debian, the generated tar uninstaller also checks system-package peer ownership before deleting shared
+curated data. The canonical peer launcher, deployment script and payload executable must belong to one package
+whose `dpkg-query` state is `installed`; paths come from the same layout owner as package staging, not guessed
+package names or leftover files. Each query is bounded. Unowned paths and removed packages do not establish a
+peer; failed queries, partial/mixed ownership or an uncertain package state refuse uninstall before destructive
+changes, including a status query that loses the owner found by the path queries. Hosts without `dpkg-query`
+log that ownership cannot be established and preserve shared data while allowing removal of the tar-installed
+application; this preservation is not proof of an installed peer. This is coexistence policy, not proof that a
+DEB package has passed installation or format acceptance. Settings and shared-data deployment retain their
+existing owners; no extra data registry is introduced.
+
 Release builds write no log by default. For the existing writable tarball installation, to enable the main log,
 create `srpss-screensaver.logging.cfg` containing `1` next to the installed `srpss-screensaver` binary;
 logs then go to `~/.local/opt/srpss/logs`.
@@ -201,6 +212,11 @@ the locally accepted native manifest. The workflow verifies the original run and
 before packaging. The frozen loading and installed-product checks remain separate validation gates.
 
 ## 8. Develop and test on Linux
+
+Private service diagnostics use `tools/linux_media_service_proof.py --mode mpris|pulse --output DIR`
+to exercise a synthetic player or silent null sink in an isolated temporary session. Pulse can use an
+explicit `--pulse-root DIR` extracted runtime; otherwise an installed daemon is required. These checks
+do not prove a real Spotify client, operator audio session, desktop integration or physical output.
 
 ```bash
 .venv-linux/bin/python tools/linux_run_headless.py --shots 8,15     # Xvfb run with real artwork, screenshots
