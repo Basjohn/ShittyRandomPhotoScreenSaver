@@ -54,6 +54,14 @@ items promoted to run soon are in §3. Nothing else in it is admitted until it a
 
 ## 1. Order of work (strict)
 
+- [ ] **Parallel Reddit restoration and setup** (operator, 3 Dec; Sol 6.1 Medium): verify Arctic Shift's actual
+  search/API contract, add it as a provider and the default, and extract title/link/age through the existing
+  provider/feed owners. Section Reddit 1 and Reddit 2 under one Reddit header, following Custom Feeds' hierarchy.
+  Prove guided setup works for both Reddit widgets; implement or record an actionable guided-setup step for enabled
+  feed widgets to choose sources/add a custom feed with examples of grid and other presentation types. Keep
+  canonical Settings, Spec and onboarding ownership; focused offscreen checks and bounded live provider proof.
+  This explicit side quest runs alongside Linux and does not displace the Linux → Settings sequence.
+
 Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]`
 validation steps and open side defects. **Load runs:** game60 at most 10 minutes in total, started by the lead only
 after the operator's yes on a question card; agents never start load (invisible checks without load, at most 3 min); the operator's own running load is not a load run and is measured under (`Agent_Worktree_Rules.md`).
