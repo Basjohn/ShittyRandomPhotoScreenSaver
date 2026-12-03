@@ -562,6 +562,28 @@ bool spectrum_in_border_band(float local, float extent, float scale) {
     return local < band || local >= extent - band;
 }
 
+// The outer corner is already clipped by its circle. Its stroke is the ring
+// outside the concentric inset circle, including where neither straight band reaches.
+bool spectrum_corner_stroke(float dx, float dy, float radius, float stroke) {
+    precise float inner = max(radius - stroke, 0.0);
+    precise float d2 = dx * dx + dy * dy;
+    precise float r2 = inner * inner;
+    return d2 >= r2;
+}
+
+bool spectrum_rounded_stroke(float x, float y, float width, float height, float radius,
+                             float stroke, bool round_bottom) {
+    float dx = (x < radius) ? radius - x : x - (width - radius);
+    if (x >= radius && x <= width - radius) return false;
+    if (y > height - radius) {
+        return spectrum_corner_stroke(dx, y - (height - radius), radius, stroke);
+    }
+    if (round_bottom && y < radius) {
+        return spectrum_corner_stroke(dx, radius - y, radius, stroke);
+    }
+    return false;
+}
+
 vec4 blend_spectrum_rim_glow(vec4 base_color, float rim_alpha) {
     if (rim_alpha <= 0.001) return base_color;
     vec3 glow_rgb = u_spectrum_glow_color.rgb;
@@ -851,6 +873,10 @@ void main() {
 
         float bw_px = floor(bar_width);
         bool in_side_band = spectrum_in_border_band(bar_local_x, bar_width, authored_scale);
+        float br_bar_stroke = min(br_max, active_height * 0.5);
+        bool rounded_bar_stroke = br_bar_stroke > 0.5 * authored_scale
+            && spectrum_rounded_stroke(bar_local_x, y_rel, bar_width, active_height,
+                                       br_bar_stroke, max(authored_scale, 1.0), false);
 
         vec4 sp_color;
         bool sp_is_border = false;
@@ -860,7 +886,7 @@ void main() {
         float band_ghost = 0.0;
         if (is_bar && corner_ghost <= 0.0 && fill_ghost_above && bw_px > 2.0 * authored_scale
                 && !in_side_band && y_rel >= authored_scale
-                && y_rel >= active_height - max(authored_scale, 1.0)) {
+                && (y_rel >= active_height - max(authored_scale, 1.0) || rounded_bar_stroke)) {
             band_ghost = fill_k * lift;
         }
         if (is_ghost || band_ghost > 0.0 || corner_ghost > 0.0) {
@@ -906,7 +932,7 @@ void main() {
                 float top_stroke = max(authored_scale, 1.0);
                 bool on_top = (y_rel >= active_height - top_stroke);
                 bool on_bottom = (y_rel < authored_scale);
-                on_border = on_side || on_top || on_bottom;
+                on_border = on_side || on_top || on_bottom || rounded_bar_stroke;
             }
             sp_is_border = on_border;
             sp_color = on_border ? border : fill;
@@ -1037,7 +1063,10 @@ void main() {
             on_border = true;
         } else {
             if (spectrum_in_border_band(bar_local_x, bar_width, authored_scale)
-                    || spectrum_in_border_band(seg_local_y, seg_height, authored_scale)) {
+                    || spectrum_in_border_band(seg_local_y, seg_height, authored_scale)
+                    || (br_seg > 0.5 * authored_scale && spectrum_rounded_stroke(
+                        bar_local_x, seg_local_y, bar_width, seg_height, br_seg,
+                        max(authored_scale, 1.0), true))) {
                 on_border = true;
             }
         }

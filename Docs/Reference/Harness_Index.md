@@ -757,6 +757,16 @@ no waiting read outside the control, the trace and its report, the Python face).
 
 ### Native Spectrum (N2.5)
 
+For the reported curved bar-stroke gap, use the selected pixel diagnostic rather than a mode sweep:
+`python tools/spectrum_corner_probe.py --module-dir <accepted module directory> --shader <old-or-candidate.frag> --output .artifacts/evidence/visualizers/spectrum/corners/YYYYMMDD_<take> --api vulkan --expect defect|fixed`.
+Run each source in a separate process/fresh output directory. It bakes a scratch runtime QSB with the canonical
+baker and uses the existing Spectrum native stream/scene seam; no C++ rebuild, baseline update or audio occurs.
+Record style/flags and settings are authored consistently. Sample positions use the actual reflected native block
+(including the native level gain); retained bind settings and draw state distinguish fixture failure from shader evidence.
+Radius-2 fractional-height, radius-4 and all four segmented corner samples must differ from the old rectangular
+stroke classification; radius-zero and straight-border/fill/exterior controls remain intact. The report and PNGs
+establish only those controlled pixels, not full reactivity, ghost-junction parity or visual acceptance.
+
 ```powershell
 # The native Spectrum item, an OpenGL child then a Vulkan child, on the product route's own records (delivered_records:
 # Spectrum's span of the parity script on the shipped clip, GPU-free, the deliveries native_record_identity.py writes;
