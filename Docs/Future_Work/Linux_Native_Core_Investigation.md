@@ -975,3 +975,22 @@ package version remains 5.1.5, and installed product identity must match before 
 coordinator `.artifacts/handover/linux_packaging/install_dashboard_986727674.py` waits for the downloaded
 archive, refuses a different source, and reuses common staging/dependency/DEB/AppImage tools; it does not install
 anything itself or poll GitHub. Root owns the explicitly authorized install and sequential visible launches.
+
+That selected build completed successfully. The coordinator verified the archive source, packaged native probe,
+ELF inventory and real Debian dependency closure, then assembled the DEB and AppImage from one compiled payload.
+The reviewed finish owner `.artifacts/handover/linux_packaging/finish_visible_dashboard.py` explicitly reinstalled
+the same-version DEB through APT and checked the installed product identity before opening it. Normal-profile
+visible DEB and AppImage runs both draw on screen index 1 without binding loss and exit 0. AppImage used its
+actual pinned runtime's `--appimage-extract-and-run`, not a separately extracted AppRun or FUSE mount; its visible
+wallpaper, Bubble, clock and widget cards were also inspected with a Computer Use window capture. This does not
+accept FUSE mounting or every widget's network/authentication state (Gmail remains unconnected in this profile).
+
+Final proof: `.artifacts/evidence/build/linux_products/20261203_final/installed_dashboard_986727674/live-proof.json`
+and sibling install console, profile logs, dependency/native identity and AppImage assembly receipts. Installed
+source is `986727674944c76fe072e6d573872637f29082af`; native source is
+`fbf174328f08e0443acf5175c047a18cf40c4fa1`, run `47189246096`, attempt 1. The successful files replace the old
+canonical `release/linux/deb-debian13/srpss-dashboard_5.1.5_amd64.deb` and
+`release/linux/appimage/SRPSS-5.1.5-linux-dashboard-x86_64.AppImage`; previous bytes are retained only alongside
+the private proof receipts. The installed Dashboard is now corrected; no operator reinstall is required.
+Screensaver frozen files were not rebuilt by this selected Dashboard run. Other Linux release/baseline work and
+physical GPU performance remain separately scoped in `Linux_Plan.md`.

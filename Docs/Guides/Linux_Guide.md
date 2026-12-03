@@ -71,6 +71,14 @@ For an intentionally rebuilt DEB with the same package version, use
 place. Verify `/usr/lib/srpss-dashboard/payload/rendering/native/product_native_identity.json` (or the Screensaver
 equivalent) against the intended compiled source, rather than treating the version string as build identity.
 
+The local Dashboard DEB is `release/linux/deb-debian13/srpss-dashboard_5.1.5_amd64.deb`; after installation run
+`srpss-dashboard` (or `/usr/bin/srpss-dashboard`). The local Dashboard AppImage is
+`release/linux/appimage/SRPSS-5.1.5-linux-dashboard-x86_64.AppImage`. Its explicitly verified WSLg launch mode is
+`./SRPSS-5.1.5-linux-dashboard-x86_64.AppImage --appimage-extract-and-run` after `chmod +x` if needed. The actual
+AppImage runtime temporarily extracts, runs its own application and removes that temporary tree on exit; this
+does not require FUSE. Plain FUSE mounting remains a separate acceptance item. Both launchers forward `/c` for
+Settings or `/s` for run mode and share the profile's user-owned Settings/data rather than writing the payload.
+
 ## 3. Use it as a screensaver
 
 Linux has no common screensaver API, so an idle daemon starts the saver after a timeout, and SRPSS exits on
