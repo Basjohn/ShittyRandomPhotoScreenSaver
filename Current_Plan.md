@@ -11,13 +11,11 @@ Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec). Exist
 other work and the 95% usage checkpoint remain.
 
 **Reopened Linux startup defect (3 Dec, operator diagnostic):**
-- [ ] Reproduce second-monitor WSLg startup with the installed Dashboard. The 20:13:11 run has 69 queued
-  images, skips screen 0 by selection, then fails screen 1 with `cannot show a topology-displaced Quick display
-  window` (`rendering/quick/window.py:529`). Trace the earlier `screenChanged` event and expected/observed
-  binding through native hosting/initial placement; do not disable the live-generation displacement guard.
-- [ ] Fix the established platform/placement owner and verify selected second-monitor startup plus genuine
-  post-show screen-loss handling. Existing single-screen Xvfb smoke does not cover this boundary. Null desktop
-  capture is separately logged as an explicit no-seed path; missing Gmail credentials are not this fatal error.
+- [ ] Prove the Linux pre-host placement candidate against second-monitor WSLg startup. Initial geometry now
+  precedes native hosting; the displacement guard remains active. Windows and Debian focused controls pass,
+  but the live WSLg session currently exposes one monitor, so do not claim the reported case fixed. Use the
+  new binding-loss identity/visibility log to trace any remaining early displacement, without disabling the guard.
+  Details/evidence limits: `Docs/Future_Work/Linux_Native_Core_Investigation.md`, second-monitor startup.
 **Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
 reconsidering SMP**. SMP is

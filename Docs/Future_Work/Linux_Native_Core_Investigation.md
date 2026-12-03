@@ -915,3 +915,30 @@ performance evidence. Normal FUSE, version-changing replacement, clean host prer
 remain distinct bounded tasks. The new background GitHub batch was started separately for pushed source
 `f1b2bb839ca9366f4853655404e13e049de635ae`; it is deliberately not polled at the operator's request and does not
 include later stand-alone format-tool changes. Those tools consume its compiled payload without rebuilding it.
+
+### Second-monitor startup failure and placement candidate (3 Dec)
+
+The operator's installed Dashboard debug run at 20:13:11 has 69 queued images, two detected monitors and only
+screen index 1 selected. It aborts with `cannot show a topology-displaced Quick display window`, then enters
+Settings. This establishes a pre-show binding loss, not missing sources. Null desktop capture explicitly takes
+the no-seed path; the Gmail credentials error is separate. The supplied trace does not contain the earlier
+expected/observed screen-change identities, so it cannot establish why the binding changed.
+
+Source trace: `QuickDisplayWindow` selects/binds the screen, attaches the native host, and applies geometry
+only in `show_on_screen`. Linux Vulkan's `prepareLinuxVulkanWindow` calls `window->create()` during hosting,
+before that geometry is applied. The candidate places Linux windows before hosting; Windows retains its
+existing order. No native change, guard relaxation, retry, platform substitution or per-frame work is added.
+The existing binding-loss owner now logs expected/observed identities, geometry and visible/requested-visible
+state before retiring the binding. This is a placement-order correction, not accepted proof of the reported fix.
+
+Focused `tests/test_qtquick_window.py` controls pass on Windows and Debian (11 each), with the native host
+stubbed: geometry is supplied before Linux host admission, Windows order stays unchanged, and binding loss
+still emits and prevents show. Command: `python -m pytest tests/test_qtquick_window.py -q
+--display-disruptive -o addopts=`. The explicit test switch admits the guard's rejected show call; these tests
+do not show windows. They do not establish actual two-monitor Vulkan presentation.
+
+A bounded hidden QWindow creation probe in `.artifacts/handover/linux_packaging/screen_creation_probe.py`
+found the current WSLg session exposes only one settled monitor (`rdp-0`, 3840x2160). It also observed a transient
+640x480 placeholder screen before event-loop settlement. That does not prove this placeholder caused the
+operator's already two-screen failure. Keep exact two-monitor startup as the remaining gate; do not request
+operator intervention merely to close it or mark the candidate accepted from single-monitor controls.

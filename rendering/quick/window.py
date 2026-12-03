@@ -120,6 +120,12 @@ class QuickDisplayWindow(QQuickWindow):
         self.screenChanged.connect(self._on_window_screen_changed)
         self.visibleChanged.connect(self._on_window_visibility_changed)
         self.activeChanged.connect(self._cancel_orbit_on_deactivation)
+        if sys.platform == "linux":
+            # Linux Vulkan admission creates the platform window immediately.
+            # Give that creation the selected monitor's geometry, rather than
+            # the default origin on another monitor. Keep displacement fencing
+            # active throughout; a real screen change still retires this binding.
+            self._apply_screen_geometry(screen)
         if active_quick_backend().api == "vulkan":
             # The rehearsal path (D10): the native core's device, given to the
             # window before its first show (D6); a failure quits, as the OpenGL
@@ -907,6 +913,13 @@ class QuickDisplayWindow(QQuickWindow):
             expected_screen_key=self.display_identity.screen_key,
             observed_screen_key=observed_screen_key,
             observed_screen_name=observed_screen_name,
+        )
+        logger.error(
+            "[QUICK_SCREEN_BINDING_LOST] screen=%d generation=%s visible=%s "
+            "desired_visible=%s geometry=%s expected=%s observed=%s",
+            self._screen_index, self._runtime_generation, self.isVisible(),
+            self._desired_visible, self.geometry().getRect(),
+            loss.expected_screen_key, loss.observed_screen_key,
         )
         self._binding_loss = loss
         self._disconnect_screen_signals()

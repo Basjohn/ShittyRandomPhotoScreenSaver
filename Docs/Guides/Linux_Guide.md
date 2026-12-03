@@ -327,6 +327,12 @@ On interruption the next lead checks the journal and cleans up only the task's r
 
 ### Packaged native diagnostic
 
+The normal packaged products also support startup logging; a separate diagnostic build is unnecessary.
+For example, `mkdir -p /home/Basjohn/srpss-diagnostics` followed by
+`/usr/bin/srpss-dashboard /s --debug --log-dir=/home/Basjohn/srpss-diagnostics` retains the startup trace.
+Use your own absolute writable directory. A return to Settings after the ten-second failure dialog does not
+establish missing sources: inspect the first initialization/display error before the Settings handoff.
+
 Both product entrypoints accept `--native-core-probe /absolute/path/report.json --platform offscreen` as the first argument. This diagnostic uses the canonical loader, records the native module hash and loaded Qt origins, and attaches an unshown host without opening a GPU device or changing Settings. Compiled probes must load the packaged module; source checks may pass `--module-dir` explicitly. The old `native/core/python/frozen_probe.py --out ...` build entry delegates to the same implementation. A source report is not frozen-product acceptance; actual Nuitka discovery and packaged origins must pass in the built executable.
 
 ### Package staging and DEB assembly

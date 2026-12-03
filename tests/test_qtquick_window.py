@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+from types import SimpleNamespace
+
+import pytest
 
 import ast
 from pathlib import Path
@@ -20,6 +23,48 @@ from rendering.quick.window import QuickDisplayWindow
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("platform", ["linux", "win32"])
+def test_linux_places_window_before_native_host_without_weakening_screen_loss(
+    qt_app, monkeypatch, platform,
+):
+    import rendering.quick.window as owner
+
+    screen = qt_app.primaryScreen()
+    calls = []
+    monkeypatch.setattr(owner, "sys", SimpleNamespace(platform=platform))
+    monkeypatch.setattr(owner, "active_quick_backend", lambda: SimpleNamespace(api="vulkan"))
+    apply_geometry = QuickDisplayWindow._apply_screen_geometry
+
+    def place(window, selected):
+        calls.append("place")
+        apply_geometry(window, selected)
+
+    def host(window, **kwargs):
+        calls.append("host")
+        assert calls == (["place", "host"] if platform == "linux" else ["host"])
+        if platform == "linux":
+            assert window.geometry() == window._fullscreen_compat_geometry(
+                screen.geometry(), screen.virtualGeometry(),
+            )
+        assert window.binding_loss is None
+
+    monkeypatch.setattr(QuickDisplayWindow, "_apply_screen_geometry", place)
+    monkeypatch.setattr(owner, "host_or_quit_quick_window", host)
+    window = QuickDisplayWindow(
+        screen_index=0, runtime_generation=1, screen=screen, policy=QuickWindowPolicy(),
+    )
+    try:
+        losses = []
+        window.binding_lost.connect(losses.append)
+        window._on_window_screen_changed(None)
+        assert len(losses) == 1
+        assert window.binding_loss is losses[0]
+        with pytest.raises(RuntimeError, match="topology-displaced"):
+            window.show_on_screen()
+    finally:
+        window.deleteLater()
 
 
 class _FakeScreen:
