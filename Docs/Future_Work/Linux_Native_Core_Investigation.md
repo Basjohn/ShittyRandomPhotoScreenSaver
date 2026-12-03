@@ -30,7 +30,24 @@ worker probes and product-route smoke; packaging/Runner UX and the canonical ins
 actionable in Linux_Plan §2. Linux is not complete. Stop new work at the operator's 95%-used cutoff; resume there
 before Settings with its Spec and Studio prerequisites intact.
 
+## Per-user installer upgrade rollback (3 Dec 2026)
+
+The existing installer removes the canonical profile directory before copying the replacement, then mutates
+launchers and shared catalogues. A copy or later catalogue/launcher failure can therefore leave an existing
+installation unusable. Prepare replacement files first and retain the prior application and affected paths until
+the full transaction succeeds; exercise failure recovery in temporary homes for both profiles. This is an
+landed installer source correction, not installed-product validation. Eighteen temporary-home Debian shell cases pass, covering both profiles, successful cleanup, publication rollback and failed-rollback backup retention; Terra High source re-review is clear. Receipt: `.artifacts/evidence/builds/linux_installer_transaction/20261203/hardened_and_origins.log`.
+
 ## Frozen product integration boundary (3 Dec 2026)
+
+Read-only inventory of the operator's existing `~/.local/opt/srpss-mc` confirms the Nuitka layout: Qt SONAME files
+at the distribution root and Qt extension modules under `PySide6/`. The canonical Linux checker must select that
+layout explicitly in a compiled module, bind it to the executable and PySide package roots, and retain unique
+mapped-image/inode/hash/version closure checks. No failed venv-path fallback or reported-origin trust is admitted.
+Expose the existing native frozen probe through a diagnostic-only product CLI, moving its implementation to the
+runtime package and retaining the old build entry as a delegate. This permits checking the actual packaged binary
+without compiling a separate probe or enabling persistent logging. A product build remains held until requested;
+source/path controls alone do not close frozen runtime acceptance.
 
 At this slice's start, the product workflow checked out a clean commit and acquired no Linux native artifact. `linux_build.py`
 therefore cannot assume the locally accepted `release/linux/native_module` is present in Actions. The accepted

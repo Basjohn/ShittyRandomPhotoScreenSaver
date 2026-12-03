@@ -38,7 +38,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | Import graph | all app modules import (only a deliberately Windows-only utility refuses) |
 | Settings (`/c`), Guided Setup, themes | renders; Glass/Acrylic use the opaque theme material underlay |
 | Saver (`/s`): sources, transitions, widgets, visualizer | Historical GL route was checked; this does not validate the current native renderer on Linux |
-| Current native core | Loader explicitly rejects non-Windows; admitted port in §2; Linux runtime unverified |
+| Current native core | GitHub Linux module admitted; Debian import, transport, hidden Vulkan drawing and loss/retry pass. Frozen product route remains unverified (§2). |
 | Monitor hotplug (RandR add/remove) | generations reveal (churn harness) |
 | Media widget (now playing + transport + seek + artwork) | MPRIS controller (jeepney) |
 | Visualizer audio | default-sink monitor via `parec` sidecar |
@@ -79,16 +79,6 @@ not permission to ship a silently degraded renderer or skip Linux tests that the
 Expected reuse, subject to source/build verification: shaders and QSB packs, QRhi targets, compute passes,
 mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remain one shared implementation.
 
-- [ ] Verify the landed PacketReader/geometry transport in the actual Linux module once build/loading is admitted,
-  including RW acknowledgement, malformed-bank refusal and last-pin lifetime; the investigation owns Windows
-  checkpoint evidence. Source/venv loading now has ELF/origin refusal gates; actual native Linux runtime acceptance
-  remains held until the built-module controls below pass. Port remaining frame/geometry gaps through existing mailbox/arena/session owners with POSIX primitives
-  (e.g. `shm_open`/`mmap`/`munmap`, where compatible with Python `SharedMemory` names, permissions and ownership).
-  Keep packet/arena ABI, atomic publication and seqlock acquire/release semantics, bounds and overflow checks,
-  generation fencing, wake/stop semantics, and cleanup; review cross-process atomic/compiler guarantees rather
-  than replacing a Win32 call with a nominal POSIX equivalent. Reuse the existing POSIX worker path; check
-  read/write permissions, single unlink owner, mapping sizes, attach races, stale names, resource tracking and
-  producer death. No duplicate engine, clock, mailbox or renderer.
 - [~] Prove the Vulkan library/device and presentation candidate through the existing owner: Linux loader discovery,
   follow the admitted exact-Qt WindowRecord surface/recovery design in the native-core investigation,
   correct Qt/QRhi platform surface and queue capabilities (X11/XWayland and Wayland as applicable), resource
@@ -96,24 +86,11 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   stays default; explicitly selected OpenGL 4.6 Core remains supported. Missing GPU/features refuse loudly;
   no implicit API switch, photo-only/hard-cut degradation masquerading as native success, or restored Python
   renderer. Separate a WSLg/driver limit from a product defect.
-- [~] Prove the module discovery/diagnostics candidate with the actual GitHub Linux module: platform extension suffixes and dependencies, ELF/Linux compiler and
+- [~] Finish frozen module discovery/diagnostics after source/venv acceptance of the actual GitHub Linux module: platform extension suffixes and dependencies, ELF/Linux compiler and
   runtime metadata instead of PE/MSVC-only checks; retain exact CPython ABI, native ABI, Qt/PySide6/private-header
   compatibility, build identity and refusal-before-use validation. Verify loader/Qt library origins and missing
   dependency diagnostics; do not weaken Windows's existing MSVC contract. Process/thread/memory counters have
   Linux equivalents where meaningful; unavailable data is explicit, never fabricated zero/success.
-- [x] Linux artifact admission: run `46872168542`, source `ccffcb62c`, passes compilation, canonical import,
-  Ubuntu22.04/glibc2.35 dependency floor, manifest, download validation and separate publication. The optional target,
-  exact-discovery integration, strict import/ELF/manifest validator, source payload selection and nested publication
-  rollback are implemented. Continue runtime and bundle integration below. Use the existing
-  CMake/build/staging owners and the landed SDK fetcher's
-  explicit Linux target and separate prefix (Linux Guide §6), with
-  the exact Qt/PySide6 pin and matching private headers, CPython stable ABI contract where applicable, compatible
-  Linux compiler/libstdc++/glibc baseline and Vulkan headers. Pin and verify platform-specific SDK inputs;
-  include the `.so`, QSB pack and per-file hashes/compiler/Qt/ABI/commit metadata. Build on the authorized
-  GitHub runner, download/validate to a Linux-specific staging path, and preserve the Windows `.pyd`, shaders,
-  manifest, job keys and cache. No incompatible module or partial shader set may replace an accepted one.
-  Prove the minimum Ubuntu 22.04/glibc 2.35 release baseline from the actual linked payload; Debian WSL alone
-  is not that baseline. No ad hoc local native compilation by agents.
 - [~] Prove the Linux native product integration candidate: explicit native-run acquisition, compiled-input
   compatibility, original manifest and per-profile packaging are implemented and source-audited. Next admit the
   measured Nuitka frozen Qt/module layout and execute frozen import/product smoke before accepting bundles.
@@ -157,11 +134,6 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   operator's desktop remain visible runs and need existing authorization.
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
-
-- [ ] Make existing canonical tarball upgrades preserve/restore the prior application payload when copying or
-  later catalogue/launcher installation fails. The current installer still removes that canonical payload before
-  copying; the bounded Dashboard legacy-ID migration retains its old directory on failure, but does not solve
-  this existing all-profile upgrade transaction gap. Prove failure/rollback on temporary homes before package smoke.
 
 - [ ] **Build Runner integration and UX** (operator, 2 Dec): when extending `tools/build_runner.py` for Linux,
   improve spacing, grouping and task order, including the existing short-work-area sizing issue in

@@ -174,12 +174,83 @@ def test_failed_copy_retains_legacy_and_removes_partial_target(install, tmp_path
     fakebin = tmp_path / 'fakebin'
     fakebin.mkdir()
     cp = fakebin / 'cp'
-    cp.write_text('#!/bin/sh\nmkdir -p "$3"\nprintf partial > "$3/partial"\nexit 1\n')
+    cp.write_text('#!/bin/sh\nexit 1\n')
     cp.chmod(0o755)
     monkeypatch.setenv('PATH', str(fakebin) + os.pathsep + os.environ['PATH'])
     run.env['PATH'] = str(fakebin) + os.pathsep + os.environ['PATH']
     result = run(source)
-    assert result.returncode != 0 and 'incomplete target removed' in result.stderr
-    assert 'legacy Dashboard retained' in result.stderr
+    assert result.returncode != 0 and 'prior installation restored' in result.stderr
     assert (old / 'srpss-dashboard').read_text() == 'old'
     assert not (home / '.local/opt/srpss-dashboard').exists()
+
+
+@pytest.mark.parametrize('profile', ['screensaver', 'dashboard'])
+@pytest.mark.parametrize('failure', ['catalogue', 'publish'])
+def test_upgrade_failure_restores_prior_profile_and_shared_data(install, tmp_path, profile, failure):
+    home, data, payload, run = install
+    source = payload(profile)
+    assert run(source).returncode == 0
+    binary, install_id = linux_build.PROFILES[profile][1:]
+    target = home / '.local/opt' / install_id
+    (target / binary).write_text('old binary')
+    (data / 'SRPSS/themes/a').write_text('old theme')
+    (data / 'SRPSS/presets/visualizer_modes/a').write_text('old preset')
+    (source / binary).write_text('new binary')
+    (source / 'themes/a').write_text('new theme')
+    (source / 'presets/visualizer_modes/a').write_text('new preset')
+    link = home / '.local/bin' / binary
+    desktop = data / 'applications' / (binary + '.desktop')
+    previous_desktop = desktop.read_bytes()
+    fakebin = tmp_path / 'fakebin'
+    fakebin.mkdir()
+    tool = fakebin / ('cp' if failure == 'catalogue' else 'mv')
+    if failure == 'catalogue':
+        tool.write_text('#!/bin/sh\ncase "$*" in *presets/visualizer_modes*) exit 41;; esac\nexec /usr/bin/cp "$@"\n')
+    else:
+        tool.write_text('#!/bin/sh\ncase "$*" in *"/new "*"/themes") exit 42;; esac\nexec /usr/bin/mv "$@"\n')
+    tool.chmod(0o755)
+    run.env['PATH'] = str(fakebin) + os.pathsep + os.environ['PATH']
+    result = run(source)
+    assert result.returncode != 0, result.stdout
+    assert (target / binary).read_text() == 'old binary'
+    assert (data / 'SRPSS/themes/a').read_text() == 'old theme'
+    assert (data / 'SRPSS/presets/visualizer_modes/a').read_text() == 'old preset'
+    assert link.resolve() == target / binary and desktop.read_bytes() == previous_desktop
+    assert not list(home.rglob('.srpss-install.*'))
+
+
+@pytest.mark.parametrize('profile', ['screensaver', 'dashboard'])
+def test_successful_upgrade_removes_transaction_stages(install, profile):
+    home, _, payload, run = install
+    source = payload(profile)
+    assert run(source).returncode == 0
+    assert run(source).returncode == 0
+    assert not list(home.rglob('.srpss-install.*'))
+
+
+@pytest.mark.parametrize('profile', ['screensaver', 'dashboard'])
+def test_rollback_remove_failure_retains_backup_and_restores_earlier_targets(install, tmp_path, profile):
+    home, data, payload, run = install
+    source = payload(profile)
+    assert run(source).returncode == 0
+    binary, install_id = linux_build.PROFILES[profile][1:]
+    target = home / '.local/opt' / install_id
+    (target / binary).write_text('old binary')
+    (data / 'SRPSS/presets/visualizer_modes/a').write_text('old preset')
+    (source / binary).write_text('new binary')
+    (source / 'presets/visualizer_modes/a').write_text('new preset')
+    fakebin = tmp_path / 'fakebin'
+    fakebin.mkdir()
+    mv = fakebin / 'mv'
+    mv.write_text('#!/bin/sh\ncase "$*" in *"/new "*"/themes") exit 42;; esac\nexec /usr/bin/mv "$@"\n')
+    mv.chmod(0o755)
+    rm = fakebin / 'rm'
+    rm.write_text('#!/bin/sh\ncase "$*" in *"/presets/visualizer_modes") exit 43;; esac\nexec /usr/bin/rm "$@"\n')
+    rm.chmod(0o755)
+    run.env['PATH'] = str(fakebin) + os.pathsep + os.environ['PATH']
+    result = run(source)
+    assert result.returncode != 0 and 'backup retained at' in result.stderr
+    assert (target / binary).read_text() == 'old binary'
+    backups = list((data / 'SRPSS/presets').glob('.srpss-install.*/old/a'))
+    assert len(backups) == 1 and backups[0].read_text() == 'old preset'
+    assert (data / 'SRPSS/presets/visualizer_modes/a').read_text() == 'new preset'

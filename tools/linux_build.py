@@ -278,35 +278,64 @@ if [[ "$HERE" == "$PHYSICAL_PREFIX" || "$HERE" == "$PHYSICAL_PREFIX/"* ]]; then
   exit 2
 fi
 mkdir -p "$(dirname "$PREFIX")" "$BIN" "$APPS" "$DATA/SRPSS/presets" "$DATA/SRPSS/sounds"
-rm -rf "$PREFIX"
-if ! cp -a "$HERE" "$PREFIX"; then
-  rm -rf "$PREFIX"
-  echo '[INSTALL] Copy failed; incomplete target removed' >&2
-  if [[ "$APP" == "srpss-dashboard" && -d "$LEGACY_DASHBOARD" ]]; then
-    echo '[INSTALL] Existing legacy Dashboard retained' >&2
+# Each prepared replacement and backup is beside its target, so moves stay on that filesystem.
+declare -a TX_TARGETS=() TX_STAGES=() TX_APPLIED=() TX_HAD_OLD=() TX_DELETE=()
+COMMITTED=0
+rollback_install() {
+  local status=$? i
+  trap - EXIT
+  if (( ! COMMITTED )); then
+    for ((i=${#TX_TARGETS[@]}-1; i>=0; --i)); do
+      if [[ "${TX_APPLIED[i]}" == 1 ]]; then
+        if ! rm -rf -- "${TX_TARGETS[i]}"; then
+          echo "[INSTALL] Rollback could not remove ${TX_TARGETS[i]}; backup retained at ${TX_STAGES[i]}/old" >&2
+          continue
+        fi
+        if [[ "${TX_HAD_OLD[i]}" == 1 ]]; then
+          mv -- "${TX_STAGES[i]}/old" "${TX_TARGETS[i]}" || echo "[INSTALL] Rollback failed: ${TX_TARGETS[i]} (backup ${TX_STAGES[i]}/old)" >&2
+        fi
+      fi
+    done
+    echo '[INSTALL] Installation failed; prior installation restored where possible' >&2
   fi
-  exit 1
-fi
-remove_launchers "$INSTALL_ID"
-ln -sf "$PREFIX/$APP" "$BIN/$APP"
+  for ((i=0; i<${#TX_STAGES[@]}; ++i)); do
+    # On success old backups are obsolete; on failure never discard an unrestored backup.
+    if (( COMMITTED )) || [[ ! -e "${TX_STAGES[i]}/old" && ! -L "${TX_STAGES[i]}/old" ]]; then
+      if ! rm -rf -- "${TX_STAGES[i]}"; then
+        echo "[INSTALL] Transaction cleanup failed; remove ${TX_STAGES[i]} after inspection" >&2
+        status=1
+      fi
+    fi
+  done
+  exit "$status"
+}
+trap rollback_install EXIT
+prepare_target() {
+  local target="$1" stage
+  stage="$(mktemp -d -- "$(dirname "$target")/.srpss-install.XXXXXXXX")"
+  TX_TARGETS+=("$target") TX_STAGES+=("$stage") TX_APPLIED+=(0) TX_HAD_OLD+=(0) TX_DELETE+=(0)
+  PREPARED="$stage/new"
+}
+prepare_target "$PREFIX"
+cp -a -- "$HERE" "$PREPARED"
+prepare_target "$BIN/$APP"
+ln -s -- "$PREFIX/$APP" "$PREPARED"
 if (( REPLACE_PRESETS )); then
-  rm -rf "$DATA/SRPSS/presets/visualizer_modes"
-  cp -a "$HERE/presets/visualizer_modes" "$DATA/SRPSS/presets/visualizer_modes"
-  echo '[INSTALL] Visualizer presets replaced.'
-else
-  echo '[INSTALL] Visualizer presets preserved.'
+  prepare_target "$DATA/SRPSS/presets/visualizer_modes"
+  cp -a -- "$HERE/presets/visualizer_modes" "$PREPARED"
 fi
 if (( REPLACE_THEMES )); then
-  rm -rf "$DATA/SRPSS/themes"
-  cp -a "$HERE/themes" "$DATA/SRPSS/themes"
-  echo '[INSTALL] Themes replaced.'
-else
-  echo '[INSTALL] Themes preserved.'
+  prepare_target "$DATA/SRPSS/themes"
+  cp -a -- "$HERE/themes" "$PREPARED"
 fi
-cp -a "$HERE/resources/tutuogg.ogg" "$HERE/resources/jedimodeyall.mp3" "$DATA/SRPSS/sounds/"
+for sound in tutuogg.ogg jedimodeyall.mp3; do
+  prepare_target "$DATA/SRPSS/sounds/$sound"
+  cp -a -- "$HERE/resources/$sound" "$PREPARED"
+done
 for entry in "$APP:$APP_LABEL:/s" "$APP-settings:$APP_LABEL Settings:/c"; do
   IFS=: read -r id name mode <<<"$entry"
-  cat >"$APPS/$id.desktop" <<EOF
+  prepare_target "$APPS/$id.desktop"
+  cat >"$PREPARED" <<EOF
 [Desktop Entry]
 Type=Application
 Name=$name
@@ -316,9 +345,37 @@ Categories=Graphics;Settings;
 Terminal=false
 EOF
 done
+# Remove obsolete install-ID launchers transactionally; never remove the newly prepared canonical launchers.
+if [[ "$INSTALL_ID" != "$APP" ]]; then
+  for stale in "$BIN/$INSTALL_ID" "$APPS/$INSTALL_ID.desktop" "$APPS/$INSTALL_ID-settings.desktop"; do
+    prepare_target "$stale"
+    TX_DELETE[${#TX_DELETE[@]}-1]=1
+  done
+fi
 if [[ "$APP" == "srpss-dashboard" && -d "$LEGACY_DASHBOARD" ]]; then
-  rm -rf "$LEGACY_DASHBOARD"
-  remove_launchers "srpss-mc"
+  for stale in "$BIN/srpss-mc" "$APPS/srpss-mc.desktop" "$APPS/srpss-mc-settings.desktop"; do
+    prepare_target "$stale"
+    TX_DELETE[${#TX_DELETE[@]}-1]=1
+  done
+fi
+# Only after every copy and launcher is prepared, publish each replacement. EXIT restores all prior paths on failure.
+for ((i=0; i<${#TX_TARGETS[@]}; ++i)); do
+  target="${TX_TARGETS[i]}" stage="${TX_STAGES[i]}"
+  if [[ -e "$target" || -L "$target" ]]; then
+    mv -- "$target" "$stage/old"
+    TX_HAD_OLD[i]=1
+  fi
+  TX_APPLIED[i]=1
+  if [[ "${TX_DELETE[i]}" == 0 ]]; then
+    mv -- "$stage/new" "$target"
+  fi
+done
+COMMITTED=1
+if [[ "$APP" == "srpss-dashboard" && -d "$LEGACY_DASHBOARD" ]]; then
+  if ! rm -rf "$LEGACY_DASHBOARD"; then
+    echo "[INSTALL] New $APP is installed, but legacy cleanup is needed: $LEGACY_DASHBOARD" >&2
+    exit 1
+  fi
 fi
 echo "[INSTALL] Installed $APP to $PREFIX; run '$APP /c' for Settings or '$APP /s' for the main window."
 if [[ "$APP" == "srpss-screensaver" ]]; then
