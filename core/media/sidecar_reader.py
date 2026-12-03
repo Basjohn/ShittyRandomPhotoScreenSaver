@@ -11,12 +11,13 @@ from __future__ import annotations
 from typing import Any, Callable
 
 
-def start_reader(worker: str, lane_id: str, reader: Callable[[], None]) -> Any:
+def start_reader(worker: str, lane_id: str, reader: Callable[[], None], *, manager: Any = None) -> Any:
     """Run *reader* on the named ThreadManager worker; return its lane handle."""
 
     from core.threading.manager import ThreadManager
 
-    manager = ThreadManager.get_app_shared()
+    if manager is None:
+        manager = ThreadManager.get_app_shared()
     if manager is None:
         raise RuntimeError(f"no app-shared ThreadManager for sidecar reader {worker}")
     lane = manager.create_affinity_lane(lane_id=lane_id, category="sidecar_reader", worker=worker)

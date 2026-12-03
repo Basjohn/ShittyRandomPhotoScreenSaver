@@ -91,6 +91,17 @@ def _configured_engine():
         apply_controller_technical_config(controller, resolve_technical_config(controller.technical_config_cache, "sphere"),
                                           reason="replay_recording")
         engine = controller.ensure_engine()
+        from core import platform_paths
+        if platform_paths.IS_LINUX:
+            def capture_factory(config):
+                from widgets.spotify_visualizer import audio_worker
+                from utils.audio_capture_pulse import PulseMonitorBackend
+
+                backend = audio_worker.create_audio_capture(config)
+                if isinstance(backend, PulseMonitorBackend):
+                    backend.set_reader_manager(thread_manager)
+                return backend
+            engine.set_capture_backend_factory(capture_factory)
         apply_engine_vis_mode_kwargs(engine, resolve_mode_source_config("sphere", asdict(model)))
         engine.set_waveform_history_demand(True)
         engine.get_pre_agc_analysis_spectrum()  # Request publication before the first analysis.

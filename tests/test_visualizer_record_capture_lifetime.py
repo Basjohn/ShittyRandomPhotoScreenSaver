@@ -86,6 +86,33 @@ def test_configured_recorder_injects_private_manager_before_live_capture(configu
     assert manager._shutdown is True
 
 
+def test_linux_recorder_binds_private_pulse_reader_without_replacing_shared_manager(monkeypatch, qt_app):
+    from core import platform_paths
+    from utils.audio_capture_pulse import PulseMonitorBackend
+
+    monkeypatch.setattr(platform_paths, 'IS_LINUX', True)
+    monkeypatch.setattr('core.settings.settings_manager.SettingsManager', lambda: SimpleNamespace(
+        get=lambda _: frozen_visualizer_settings('sphere')))
+    shared = ThreadManager.create_helper_manager()
+    previous = ThreadManager.get_app_shared()
+    ThreadManager.set_app_shared(shared)
+    controller = engine = None
+    try:
+        controller, engine = record._configured_engine()
+        monkeypatch.setattr('widgets.spotify_visualizer.audio_worker.create_audio_capture',
+                            lambda config: PulseMonitorBackend(config))
+        backend = engine._audio_worker._capture_factory()(None)
+        assert backend._reader_manager is controller.thread_manager
+        assert ThreadManager.get_app_shared() is shared
+        record._close_configured_engine(controller, engine)
+        assert ThreadManager.get_app_shared() is shared and not shared._shutdown
+    finally:
+        if controller is not None and not controller.thread_manager._shutdown:
+            record._close_configured_engine(controller, engine)
+        ThreadManager.set_app_shared(previous)
+        shared.shutdown(wait=True, timeout=5.0)
+
+
 def test_recorder_terminal_cleanup_fences_blocked_open_and_joins_owner(configured, monkeypatch):
     controller, engine = configured
     manager = controller.thread_manager

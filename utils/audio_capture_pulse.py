@@ -41,8 +41,9 @@ def default_monitor_source() -> str:
 class PulseMonitorBackend(AudioCaptureBackend):
     """Default-sink monitor capture through a ``parec`` child process."""
 
-    def __init__(self, config: AudioCaptureConfig | None = None):
+    def __init__(self, config: AudioCaptureConfig | None = None, *, reader_manager=None):
         self._config = config or AudioCaptureConfig()
+        self._reader_manager = reader_manager
         self._sample_rate = int(self._config.sample_rate)
         self._channels = int(self._config.channels)
         self._process: subprocess.Popen | None = None
@@ -50,6 +51,12 @@ class PulseMonitorBackend(AudioCaptureBackend):
         self._running = False
         self._callback: Optional[Callable[[Any], None]] = None
         self._source = ""
+
+    def set_reader_manager(self, manager) -> None:
+        """Bind a private recorder's sidecar lane before capture starts."""
+        if self._process is not None:
+            raise RuntimeError('cannot change reader manager while capture is active')
+        self._reader_manager = manager
 
     def start(self, callback: Callable[[Any], None]) -> bool:
         self._check_native_release_failure()
@@ -111,12 +118,11 @@ class PulseMonitorBackend(AudioCaptureBackend):
                 self._note_capture_failed()
 
         try:
-            self._reader = start_reader("parec_capture", f"parec_capture_{id(self):x}", _read)
+            self._reader = start_reader("parec_capture", f"parec_capture_{id(self):x}", _read,
+                                        manager=self._reader_manager)
         except RuntimeError:
             logger.exception("[AUDIO] parec reader could not start; capture start rejected")
-            self._running = False
-            process.terminate()
-            self._process = None
+            self.stop()
             return False
         logger.info(
             "[AUDIO] Linux monitor capture started (source=%s, block=%d, rate=%dHz, channels=%d)",
