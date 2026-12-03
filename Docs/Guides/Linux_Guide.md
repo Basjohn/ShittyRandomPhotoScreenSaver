@@ -132,6 +132,8 @@ Inspect explicit Linux ELF files without loading them:
 .venv-linux/bin/python tools/linux_native_inventory.py --max-glibc 2.35 --json /absolute/task/elf.json /absolute/task/library.so
 ```
 
+For a built standalone payload, `python tools/linux_payload_inventory.py --payload /absolute/payload --profile screensaver --output /absolute/task/payload.json` inspects every ELF using `readelf` and the shared parser. Its bundled-provider candidates and external requirements are audit inputs, not proof of loader resolution or a publication gate; the selected profile binary and native module must exist. `--readelf /absolute/inspection-wrapper` supports private extracted tooling without changing environment variables or installing system packages. Inspection requires GNU binutils; it is a packaging-tool dependency, not an application runtime dependency.
+
 The receipt includes hashes, direct dependencies, search paths and parsed GNU version requirements/definitions.
 The optional floor rejects higher or non-release GLIBC requirements in the named files. It does not resolve the
 dependency closure, validate loaded origins, or prove a complete package's release floor or renderer behavior.

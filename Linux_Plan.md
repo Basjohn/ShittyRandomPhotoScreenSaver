@@ -175,6 +175,8 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   declarations, not a copy of the development apt list. Preserve redistribution notices/licenses; avoid
   bundling a conflicting libc, host graphics driver or second incompatible Qt. Test missing-library negative
   controls on a clean minimal baseline, not just the already provisioned Debian.
+  Use `tools/linux_payload_inventory.py` on each finished payload; its recursive ELF/name/version receipt is an
+  audit input, not loaded-origin or dependency-closure acceptance.
 - [ ] **DEB first:** package both profiles using the existing staged payload and deterministic metadata
   (`amd64`, valid Debian version, unique package/desktop IDs, accurate Depends/Recommends, checksums). APT
   installation (`sudo apt install ./<package>.deb`) resolves dependencies; no user-facing prerequisite list
