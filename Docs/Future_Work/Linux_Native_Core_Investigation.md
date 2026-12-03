@@ -726,11 +726,35 @@ image cases retain strict admission. Nine other recovery/audio controls had alre
 WSLg/Debian evidence, not physical desktop, PipeWire or Firefox proof.
 
 GitHub product runs `47118087014` (Screensaver) and `47118131214` (Dashboard) succeeded for compiled source
-`d7c8942c7706fbbdb325872e27298209a5f66463`. Their receipts are being retrieved; local frozen execution and review
-remain open. These immutable builds predate the recorder and mapped-header corrections.
+`d7c8942c7706fbbdb325872e27298209a5f66463`, carrying native module
+`08d46104ab2ca307ca279762dbb8603402ef30c438cf16bca3300560817926eb` (ABI 57, Qt 6.12.1). Private invisible
+installed Vulkan smoke passed for both profiles: Screensaver presented 761 cycles and Dashboard 757, each with
+one completed transition and a clean retained chain. The `native_acceptance.json` receipts are in
+`.artifacts/evidence/build/linux_products/20261203/{screensaver,dashboard}-local-smoke/`. These are activity and
+transition observations, not proof of source emission, freshness or physical GPU timing. Both recursive payload
+inventories contain 228 ELFs and both common DEB staging layouts passed; the profile stage manifests are in the
+same evidence root. No actual DEB was built by that stage. Actual `libQt6Multimedia` declares a needed
+QtConcurrent library that must be included in the final candidate; these immutable products also predate the
+recorder and mapped-header corrections.
 
 The workflow now restores and explicitly saves its compilation cache even after a required product proof fails.
 Failed compiled payloads are retained for seven days under a distinct quarantine artifact with an ineligible
 receipt; they never satisfy the success-only product upload. Four executed temporary-filesystem controls cover
 both profiles with and without compiled output, and the extracted cache condition covers misses, exact hits and
 missing keys. Fourteen focused build declaration tests and actionlint pass; Terra High source review is clear.
+
+## Selected 3D Spotify captures and capture preparation (3 Dec)
+
+Extruded Spectrum and Sphere each rendered 20 hidden Vulkan frames from the same real Spotify recording used
+above. Both produced changing output; the lead inspected ES bars/reflections and Sphere cube geometry. ES's first
+two snapshots were blank, while all Sphere snapshots contained output. These are selected output/motion checks,
+not live startup timing, full reactivity or durable reference acceptance. Sphere remains a weak-reactivity placeholder.
+Receipts and final images: `.artifacts/evidence/native_core/linux_media_services/20261203/spotify_deb/native_3d/`.
+
+The first ordinary single-snapshot take stalled with one accepted record, zero admission refusals and no generic
+content draws: pipelines were waiting for subsequent warm records. Explicit existing diagnostic preparation
+completed both cases. The maintained default capture route now enables that policy after its first successful
+generic publication, once per bound identity, and resets on unbind. Enabling it at content creation was too early:
+the subsequent binding retired that source and its policy; that failed candidate was not committed. The corrected
+maintained route passed both actual 20-frame cases without a monkeypatch, with pixels matching the diagnostic
+control. Live and Studio routes retain their scheduling. No extra target readback or material advancement is added.

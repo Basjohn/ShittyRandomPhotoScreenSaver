@@ -15,6 +15,11 @@ Visualizer motion uses four seconds. Transitions add a 100 ms before/after endpo
 duration and included in the manifest's total animation duration. No window, microphone/loopback device, product run, environment override, timer or realtime
 cadence starts. The existing deterministic replay clock owns recorded-feature timing.
 
+The default native Visualizer capture route enables the core's existing diagnostic preparation policy after
+binding generic content. A single offered snapshot can then complete pipeline/resource preparation without
+waiting for the live stream's next record. This adds no material advancement or target-texture readback;
+Spectrum uses its dedicated route. Captured output does not measure live startup or pipeline-warming timing.
+
 Transition identities come from `rendering.transition_registry`; unavailable identities are excluded. Frames go through
 `tools.native_transition_capture.NativeTransitionCapture` (the native core's frame, as the product draws it) and production request parameter resolution.
 The same authored seed and deterministic fixture images are reused; lossless endpoint captures must exactly match those

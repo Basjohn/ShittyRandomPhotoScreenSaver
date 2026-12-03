@@ -176,18 +176,17 @@ def qt_prune_arguments(script: Path = WINDOWS_LAYOUT_SCRIPT) -> list[str]:
 
 def assert_qml_import_contract(repo: Path = REPO, script: Path = WINDOWS_LAYOUT_SCRIPT) -> None:
     """Apply the shared authored-QML allowlist without requiring PowerShell on Linux."""
-    text = _strip_ps1_comments(script.read_text(encoding="utf-8"))
-    allowed = set(_ps1_quoted(_ps1_array(text, "$allowedImports = @(")))
-    seen = set()
-    for relative in ("rendering/quick/qml", "ui/studio/qml"):
-        root = repo / relative
+    from tools.qml_import_contract import allowed_imports, qt_imports
+
+    allowed = allowed_imports(script)
+    roots = tuple(repo / relative for relative in ("rendering/quick/qml", "ui/studio/qml"))
+    for root in roots:
         if not root.is_dir():
             raise ValueError(f"QML source root missing: {root}")
-        for path in root.rglob("*.qml"):
-            for name in re.findall(r"^\s*import\s+(Qt[A-Za-z0-9_.]+)(?:\s|$)", path.read_text(encoding="utf-8"), re.MULTILINE):
-                if name not in allowed:
-                    raise ValueError(f"QML import outside shared packaging contract: {path}: {name}")
-                seen.add(name)
+    found = qt_imports(roots)
+    for name in found.keys() - allowed:
+        raise ValueError(f"QML import outside shared packaging contract: {found[name]}: {name}")
+    seen = set(found)
     if seen != allowed:
         raise ValueError(f"shared QML packaging contract no longer used: {sorted(allowed - seen)}")
 

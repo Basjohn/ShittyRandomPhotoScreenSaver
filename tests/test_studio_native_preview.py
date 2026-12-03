@@ -66,6 +66,49 @@ def test_a_late_first_frame_fades_in_on_the_screensaver_and_never_in_the_studio_
     assert issubclass(capture_route_type(), NativeVisualizerRoute)
 
 
+def test_default_capture_prepares_after_publication_and_rebinding(monkeypatch):
+    from rendering.quick.visualizer import native_route
+    from rendering.quick.visualizer.native_capture import capture_route_type
+
+    calls = []
+    item = SimpleNamespace(warm=False)
+    def prepare(enabled):
+        item.warm = enabled
+        calls.append(enabled)
+    item.diagnostic_warm_all = prepare
+
+    def sync(route, *, identity, published, rebind=False):
+        if rebind:
+            item.warm = False  # binding retires the previous source and its policy
+        route._identity = identity
+        route._content = SimpleNamespace(item=item)
+        return published
+
+    def unbind(route):
+        route._identity = None
+
+    monkeypatch.setattr(native_route.NativeVisualizerRoute, "sync", sync)
+    monkeypatch.setattr(native_route.NativeVisualizerRoute, "unbind", unbind)
+    capture = object.__new__(capture_route_type())
+    generic = SimpleNamespace(mode_id="extruded_spectrum")
+    assert not capture.sync(identity=generic, published=False, rebind=True)
+    assert not calls
+    assert capture.sync(identity=generic, published=True, rebind=True)
+    assert item.warm and calls == [True]
+    capture.sync(identity=generic, published=True)
+    assert calls == [True]
+    capture.unbind()
+    capture.sync(identity=generic, published=True, rebind=True)
+    assert item.warm and calls == [True, True]
+    capture.sync(identity=SimpleNamespace(mode_id="sphere"), published=True, rebind=True)
+    assert item.warm and calls == [True, True, True]
+    capture.sync(identity=SimpleNamespace(mode_id="spectrum"), published=True, rebind=True)
+    assert not item.warm and calls == [True, True, True]
+    live = object.__new__(native_route.NativeVisualizerRoute)
+    live.sync(identity=generic, published=True, rebind=True)
+    assert not item.warm and calls == [True, True, True]
+
+
 def test_a_mode_frame_alone_is_carried_as_one_present_instant():
     from ui.studio.native_viewport import studio_presentation, studio_snapshot
     from widgets.spotify_visualizer.render_state import OscilloscopeFrame, VisualizerLogicalFrame

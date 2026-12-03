@@ -2,7 +2,8 @@
 
 Live, ordered Linux work. [`Current_Plan.md` §1 / 8.20](Current_Plan.md#1-order-of-work-strict) owns the global
 remaining sequence: **8.20 Linux**, then Settings persistence (retaining its Studio prerequisite and L0-L7 contract). Spectrum and the admitted
-reactivity reference sets are accepted; do not reopen them. No other Linux backlog displaces that sequence.
+reactivity reference sets are accepted, subject to the reported Spectrum corner defect in §2C. No other Linux
+backlog displaces that sequence.
 `[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated). Not a changelog.
 Durable rules: [`Docs/Guardrails/Linux_Compatibility.md`](Docs/Guardrails/Linux_Compatibility.md); how-to:
 [`Docs/Guides/Linux_Guide.md`](Docs/Guides/Linux_Guide.md).
@@ -90,19 +91,9 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   stays default; explicitly selected OpenGL 4.6 Core remains supported. Missing GPU/features refuse loudly;
   no implicit API switch, photo-only/hard-cut degradation masquerading as native success, or restored Python
   renderer. Separate a WSLg/driver limit from a product defect.
-- [~] Finish frozen module discovery/diagnostics after source/venv acceptance of the actual GitHub Linux module: platform extension suffixes and dependencies, ELF/Linux compiler and
-  runtime metadata instead of PE/MSVC-only checks; retain exact CPython ABI, native ABI, Qt/PySide6/private-header
-  compatibility, build identity and refusal-before-use validation. Verify loader/Qt library origins and missing
-  dependency diagnostics; do not weaken Windows's existing MSVC contract. Process/thread/memory counters have
-  Linux equivalents where meaningful; unavailable data is explicit, never fabricated zero/success.
-- [~] Prove the Linux native product integration candidate: explicit native-run acquisition, compiled-input
-  compatibility, original manifest and per-profile packaging are implemented and source-audited. Next admit the
-  measured Nuitka frozen Qt/module layout and execute frozen import/product smoke before accepting bundles.
-  Keep the established build declarations and one requirements authority, version/commit and profile identity.
-  Explicitly fail incomplete/wrong-ABI/wrong-Qt/missing-shader native payloads before publication. On Windows,
-  every shared slice passes focused §4 controls and the native-module build when C++/ABI/SDK changes require it;
-  preserve compatibility with the accepted Windows artifact until a validated replacement is staged. A change
-  that needs source plus a replacement Windows artifact is one admitted checkpoint, not two broken merges.
+Frozen Linux module discovery, origin validation and per-profile native integration have now been exercised in
+the products described in §2C. Retain exact ABI, Qt, shader and build identity checks, the original native
+manifest and the existing Windows contract; unavailable process measurements remain explicit.
 
 #### C. Prove runtime in Debian and CI, not just a successful import
 
@@ -110,30 +101,28 @@ The mapped-header correction and real suspended/killed-worker recovery controls 
 `Docs/Future_Work/Linux_Native_Core_Investigation.md`. Preserve data-only ELF providers and strict image provenance.
 Source Debian import, packet table/D1/D2, hidden Vulkan drawing, lost/retry recovery and the selected product-route,
 background/transition and lifecycle checks have retained receipts in the focused investigation. Do not repeat them
-without a changed boundary; the remaining runtime boundary is the actual frozen product below. Use only selected
-profile/API cases, with explicit capability limits; no all-mode replay or full suite by default.
-- [~] Execute `tools/linux_smoke_dist.py` on the requested frozen products: the strengthened source gate checks
-  native module/Qt origins and carried identity/hashes, clean native draw/swap plus interior background draw
-  observations and a nonfailed clock-complete outcome, framebuffer and Settings. Focused missing-core/degraded/
-  cut/late-swap refusal controls pass; actual frozen execution remains unaccepted. Select only the needed profile/API,
-  use private Xvfb/profile and retain receipts. Background counters establish smoke activity, not pixel parity.
-  Admit both profiles and supported APIs where possible; label capability-bound skips honestly.
-  Both GitHub builds succeeded for source `d7c8942c7706fbbdb325872e27298209a5f66463` (Screensaver
-  `47118087014`, Dashboard `47118131214`); receipts are being retrieved and local frozen execution remains open.
-  Those immutable builds do not include the later recorder and mapped-header fixes.
-- [ ] Record per take the commit, module hash, exact backend/device/driver (including Mesa/WSLg/llvmpipe),
-  environment, commands, stdout/stderr/log paths, exit status and what actually drew. WSLg can supply additional
-  accelerated execution evidence if admitted, but never substitute it for native-desktop, monitor/DPI, real
-  hardware audio, power/idle or native GPU/pacing proof. Use private invisible runs; real WSLg windows on the
-  operator's desktop remain visible runs and need existing authorization.
+without a changed boundary. Both frozen products from source `d7c8942c7706fbbdb325872e27298209a5f66463`
+passed private invisible installed Vulkan smoke: Screensaver presented 761 cycles, Dashboard 757, and each
+completed one transition with a clean retained chain. Receipts are under
+`.artifacts/evidence/build/linux_products/20261203/{screensaver,dashboard}-local-smoke/native_acceptance.json`.
+These observations do not establish source emission or freshness, physical desktop behavior, hardware audio,
+power/idle, or native GPU pacing. The builds predate the recorder and mapped-header corrections; the final
+candidate rebuild remains in §2D. Use selected profile/API cases with explicit capability limits.
+- [ ] Investigate the reported cut top corners on Spectrum bars themselves, rather than viewport clipping. Reproduce
+  through the owning source and a focused native image, starting with
+  `.artifacts/evidence/native_core/linux_media_services/20261203/spotify_deb/native_spectrum/000019.png`;
+  correct the owning shader if the cause is proven and verify the result before considering any reference update.
+  Source geometry confirms outer circular clipping followed by rectangular-only border bands can colour a
+  curved-outline pixel as fill (radius 2, fractional height). Add inset-circle ring classification at the existing
+  shader owner, retaining authored radius, dimensions, straight stroke minima and ghost junction semantics.
+  Next run a bounded native old/candidate QSB pixel probe for radius-2 fractional, radius-4, segmented and
+  radius-zero controls; no reference update or C++ rebuild is implied by the runtime shader-pack route.
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
 
-- [~] Rebuild the authorized profiles with the verified explicit-file Linux loader correction. Both initial
-  products compiled, then failed the packaged native probe; no archive was admitted. Source-runtime checks pass
-  for both explicit and packaged module paths, but actual frozen execution remains required. The workflow now
-  saves compilation caches after proof failure and retains failed compiled payloads separately as quarantine.
-  Inspect the exact probe receipt before retrying; never admit a quarantined payload as a product.
+- [ ] Rebuild both final candidate profiles after the QtConcurrent dependency correction and the recorder and
+  mapped-header fixes, then run the focused frozen checks against those exact artifacts. Preserve the native
+  manifest and source identities; never admit a quarantined payload as a product.
 
 - [ ] **Freeze validated runtime/tool versions after both platforms clear** (operator, 3 Dec): inventory Python,
   Qt/PySide/Shiboken and wheel/build-tool version authorities and workflow selectors. Pin the validated versions
@@ -154,8 +143,10 @@ profile/API cases, with explicit capability limits; no all-mode replay or full s
   do not remove supported native OpenGL. Remove unconditional Vulkan-start GL policy/import work, audit reachable
   legacy GL helpers, then prove both profiles/backends with PyOpenGL absent before excluding it from shipped
   bundles. Retain independent diagnostic/reference-tool needs explicitly in the development/tooling contract.
-- [~] Prove the implemented common `tools/linux_package_stage.py` layout on each finished frozen payload, then
-  wire the format builders to its selected runtime entries and retain its audit-only receipts separately.
+- [ ] Wire the format builders to the selected runtime entries in the proven common
+  `tools/linux_package_stage.py` layout and retain its audit-only receipts separately. Both current frozen
+  payloads passed staging and each contained 228 inventoried ELFs; the retained manifests are under
+  `.artifacts/evidence/build/linux_products/20261203/`. This is not yet a built DEB or AppImage.
   Compile each profile once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
   AppImage. Do not compile separate copies for each format; keep one renderer, settings/runtime/data-path
   authority and version/commit identity. Both Screensaver (`srpss-screensaver`) and Dashboard
@@ -170,6 +161,16 @@ profile/API cases, with explicit capability limits; no all-mode replay or full s
   controls on a clean minimal baseline, not just the already provisioned Debian.
   Use `tools/linux_payload_inventory.py` on each finished payload; its recursive ELF/name/version receipt is an
   audit input, not loaded-origin or dependency-closure acceptance.
+  - [ ] Correct the observed Linux-only private Qt dependency gap before DEB Depends generation: the actual
+    Screensaver inventory contains 228 ELF images, including retained QtMultimedia needing missing
+    `libQt6Concurrent.so.6`. Keep the Windows prune policy (its Multimedia imports no Concurrent), but stop
+    translating that exclusion to Linux. Translate the existing qpdf plugin exclusion consistently. Then verify
+    a future authorized payload/repack has the exact matching wheel provider and closure, with an explicit source/
+    byte receipt; current immutable products stay unchanged. The source candidate also prunes the directly
+    evidenced unused QML families/orphan server-style frameworks through the shared owner, checks authored
+    imports against that owner's allowlist and refuses unresolved private Qt SONAMEs before publication.
+    Preserve Wayland client plugins and validate the resulting actual payload. Findings:
+    `.artifacts/handover/linux_packaging/actual_payload_audit.md`.
 - [ ] **DEB first:** package both profiles using the existing staged payload and deterministic metadata
   (`amd64`, valid Debian version, unique package/desktop IDs, accurate Depends/Recommends, checksums). APT
   installation (`sudo apt install ./<package>.deb`) resolves dependencies; no user-facing prerequisite list

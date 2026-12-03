@@ -278,12 +278,26 @@ _CAPTURE_ROUTE: list = []
 
 def capture_route_type() -> type:
     """The screensaver's route as a capture draws it: a captured frame is shown as it is, never faded in because the
-    hidden window's framebuffer came after it (``late_first_frame_fades``)."""
+    hidden window's framebuffer came after it (``late_first_frame_fades``). After binding, generic content warms its
+    pipeline in one diagnostic record, since a capture waits for one snapshot rather than a live stream."""
     if not _CAPTURE_ROUTE:
         from rendering.quick.visualizer.native_route import NativeVisualizerRoute
 
         class CaptureRoute(NativeVisualizerRoute):
             late_first_frame_fades = False
+
+            def unbind(self) -> None:
+                self._capture_prepared_identity = None
+                super().unbind()
+
+            def sync(self, **kwargs: Any) -> bool:
+                published = super().sync(**kwargs)
+                identity = self._identity
+                if (published and identity is not None and identity.mode_id != "spectrum"
+                        and getattr(self, "_capture_prepared_identity", None) != identity):
+                    self._content.item.diagnostic_warm_all(True)
+                    self._capture_prepared_identity = identity
+                return published
 
         _CAPTURE_ROUTE.append(CaptureRoute)
     return _CAPTURE_ROUTE[0]
