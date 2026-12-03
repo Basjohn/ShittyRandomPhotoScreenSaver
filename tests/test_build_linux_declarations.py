@@ -100,7 +100,7 @@ def test_build_entry_points_and_workflow_reference_existing_files() -> None:
     workflow = (ROOT / ".github" / "workflows" / "linux-build.yml").read_text(encoding="utf-8")
     for path in ("scripts/linux/setup.sh", "tools/linux_build.py", "tools/linux_smoke_dist.py"):
         assert path in workflow and (ROOT / path).is_file()
-    assert "linux-build/*" in workflow and "workflow_dispatch" in workflow
+    assert "workflow_dispatch" in workflow and "native_run_id" in workflow
     windows = (ROOT / "scripts" / "linux" / "build_from_windows.ps1").read_text(encoding="utf-8")
     assert "linux-build.yml" in windows and "srpss-linux" in workflow and "srpss-linux" in windows
 

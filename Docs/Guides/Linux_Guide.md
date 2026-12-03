@@ -166,8 +166,8 @@ From Windows (no WSL, Hyper-V or Docker; needs only the GitHub CLI, `winget inst
 `gh auth login`): the GitHub Remote tab's optional **Linux Screensaver (GitHub runner)** and **Linux Dashboard (GitHub runner)** jobs, or directly
 
 ```powershell
-.\scripts\linux\build_from_windows.ps1                 # default screensaver
-.\scripts\linux\build_from_windows.ps1 -Profile dashboard     # interactive Dashboard
+.\scripts\linux\build_from_windows.ps1 -NativeRunId <accepted-run-id>
+.\scripts\linux\build_from_windows.ps1 -NativeRunId <accepted-run-id> -Profile dashboard
 ```
 
 Both run `.github/workflows/linux-build.yml` on a GitHub Ubuntu 22.04 runner (build, smoke test) and download
@@ -176,9 +176,9 @@ the distinct tarballs into `release\linux` (`SRPSS-<version>-linux-screensaver-x
 the remote build path requires no local Linux compiler or running WSL. WSL is a separate testing lane (§10). On Linux the Dashboard installer uses `~/.local/opt/srpss-mc` and
 `~/.local/bin/srpss-dashboard` with its own desktop entries, leaving the screensaver install intact. The `srpss` and `srpss-mc` installation directories retain the earlier product identities so upgrades replace the existing installations; the executable, CLI links, and menu entries use the new product names.
 Both profiles share curated presets/themes but keep separate settings (`SRPSS` versus `SRPSS_Dashboard`).
-The branch must be pushed; GitHub builds the pushed commit (`-Commit <sha>` pins
-one and is the only dispatch that sends the workflow's `commit`/`token` inputs, so a branch whose workflow predates
-them still dispatches without it; the Build Runner's GitHub Remote tab passes the commit its pre-flight fixed).
+The branch must be pushed. Dispatch requires the exact accepted Linux native run ID; Build Runner reads it from
+the locally accepted native manifest. The workflow verifies the original run and compiled-input compatibility
+before packaging. The frozen loading and installed-product checks remain separate validation gates.
 
 ## 8. Develop and test on Linux
 

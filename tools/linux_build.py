@@ -25,6 +25,7 @@ glibc compatibility follows the build machine: a binary built on glibc 2.39 need
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -34,6 +35,9 @@ import tarfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
 WINDOWS_BUILD_SCRIPT = REPO / "scripts" / "venv" / "build_nuitka.ps1"
 WINDOWS_LAYOUT_SCRIPT = REPO / "tools" / "build_layout.ps1"
 # The third field is the established install-directory name used for in-place upgrades.
@@ -342,7 +346,9 @@ def _write_payload_extras(dist: Path, profile: str = "screensaver") -> None:
         icon.save(dist / "srpss.png")
 
 
-def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver") -> Path:
+def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", *,
+          native_artifact: Path | None = None, native_run_id: str = "", native_run_attempt: str = "", native_run_receipt: Path | None = None,
+          product_commit: str = "") -> Path:
     _entrypoint, binary, _install_id = PROFILES[profile]
     version = _app_version()
     build_dir = output / "build" / profile
@@ -351,6 +357,10 @@ def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver") 
     print("[LINUX-BUILD] " + " ".join([sys.executable, *args]), flush=True)
     if dry_run:
         return dist
+    if native_artifact is None or native_run_receipt is None:
+        raise SystemExit("[LINUX-BUILD] Explicit validated native artifact is required")
+    from tools.github_remote_build import validate_linux_product_native
+    identity = validate_linux_product_native(REPO, native_artifact, product_commit, native_run_id, native_run_attempt, native_run_receipt)
     subprocess.run([sys.executable, str(REPO / "tools" / "regen_qrc.py"), "--python", sys.executable], cwd=REPO, check=True)
     subprocess.run([sys.executable, *args], cwd=REPO, check=True)
     # Nuitka's standalone folder follows the source entrypoint (main/main_dashboard), not necessarily --output-filename.
@@ -361,6 +371,13 @@ def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver") 
     if dist.exists():
         shutil.rmtree(dist)
     produced.rename(dist)
+    native_dest = dist / "rendering" / "native"
+    native_dest.mkdir(parents=True, exist_ok=True)
+    payload = native_artifact / "release" / "linux" / "native_module"
+    shutil.copy2(payload / "_srpss_native_core.abi3.so", native_dest)
+    shutil.copytree(payload / "shaders", native_dest / "shaders", dirs_exist_ok=True)
+    shutil.copy2(native_artifact / "remote_build_manifest.json", native_dest)
+    (native_dest / "product_native_identity.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
     _write_payload_extras(dist, profile)
     archive = dist.with_name(dist.name + ".tar.gz")
     with tarfile.open(archive, "w:gz") as tar:
@@ -378,8 +395,15 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="print the Nuitka command only")
     parser.add_argument("--profile", choices=tuple(PROFILES), default="screensaver",
                         help="screensaver (default) or interactive Dashboard")
+    parser.add_argument("--native-artifact", type=Path, help="downloaded exact native run artifact")
+    parser.add_argument("--native-run-id", default="", help="explicit GitHub native workflow run ID")
+    parser.add_argument("--native-run-attempt", default="", help="verified GitHub native run attempt")
+    parser.add_argument("--native-run-receipt", type=Path, help="GitHub API run identity receipt")
+    parser.add_argument("--product-commit", default="", help="full product source commit")
     args = parser.parse_args()
-    build(args.output.resolve(), args.jobs, args.dry_run, args.profile)
+    build(args.output.resolve(), args.jobs, args.dry_run, args.profile, native_artifact=args.native_artifact,
+          native_run_id=args.native_run_id, native_run_attempt=args.native_run_attempt,
+          native_run_receipt=args.native_run_receipt, product_commit=args.product_commit)
     return 0
 
 

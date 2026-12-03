@@ -32,13 +32,19 @@ before Settings with its Spec and Studio prerequisites intact.
 
 ## Frozen product integration boundary (3 Dec 2026)
 
-The product workflow checks out a clean commit and currently acquires no Linux native artifact. `linux_build.py`
+At this slice's start, the product workflow checked out a clean commit and acquired no Linux native artifact. `linux_build.py`
 therefore cannot assume the locally accepted `release/linux/native_module` is present in Actions. The accepted
 artifact is from source `ccffcb62`; its provenance must stay intact when a later product commit uses unchanged
 native source. Existing `github_remote_build.validate_staging` validates the original artifact and reports before
 publication; the frozen product must additionally check compatibility with its own native source, ABI, Qt pin and
 required shader set, and carry the module, shaders and original manifest into both profiles. Product builds remain
 on hold until this acquisition and frozen-runtime path are validated.
+The acquisition candidate now passes Terra High source review, actionlint and 24 focused controls. It binds GitHub
+API identity/event/title/source/attempt to the original manifest through the same validator as run recovery;
+compiled-input equality allows proof/doc-only changes. Linux dispatch is explicit and tokened; dead tag fallback
+is removed. Missing native selection marks only Linux jobs unavailable. This is source acceptance, not frozen
+runtime acceptance: the installed prior Nuitka product has Qt libraries at the dist root and PySide extensions
+under `PySide6/`, while the current Linux runtime checker only names source/venv Qt files.
 
 ## Starting evidence (2 Dec 2026, source 1e669d5e0)
 

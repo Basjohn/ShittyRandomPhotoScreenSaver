@@ -742,6 +742,68 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
         raise RemoteBuildError(f"the frozen probe did not load the native core: {report.get('checks')}")
 
 
+# Inputs actually compiled or used to bake the Linux native artifact; proof harnesses are excluded.
+LINUX_NATIVE_INPUTS = (
+    "native/core/CMakeLists.txt", "native/core/src", "native/core/shaders", "native/core/cmake",
+    "native/core/build_linux.py", "widgets/spotify_visualizer/shaders/spectrum.frag",
+    "native/tool_requirements.txt", "tools/native_sdk_fetch.py", ".github/workflows/native-module-linux.yml",
+)
+
+
+def _validate_run_identity(data: dict, target: RemoteTarget, sha: str, token: str, run_id: int) -> None:
+    title = f"SRPSS native {target.source} ({target.key}-{token})" if target.module else f"SRPSS {target.key} ({target.key}-{token})"
+    expected = {"id": run_id, "path": f".github/workflows/{target.workflow}", "event": "workflow_dispatch",
+                "head_sha": sha, "display_title": title}
+    mismatched = [field for field, value in expected.items() if data.get(field) != value]
+    if mismatched:
+        raise RemoteBuildError(f"Recovery run {run_id} identity mismatch: {', '.join(mismatched)}")
+
+
+def validate_linux_product_native(root: Path, artifact: Path, product_commit: str, run_id: str, run_attempt: str, run_receipt: Path) -> dict:
+    """Admit one explicit native run against its own evidence and the product's compiled inputs."""
+    if not re.fullmatch(r"[1-9][0-9]*", str(run_id)) or not re.fullmatch(r"[0-9a-f]{40}", product_commit):
+        raise RemoteBuildError("explicit native run ID and product commit are required")
+    if _git(root, "rev-parse", "HEAD").strip() != product_commit:
+        raise RemoteBuildError("product commit is not the current checkout")
+    work_inputs = (*LINUX_NATIVE_INPUTS, "requirements.txt")
+    if (_git(root, "diff", "--name-only", "HEAD", "--", *work_inputs).strip()
+            or _git(root, "ls-files", "--others", "--exclude-standard", "--", *work_inputs).strip()):
+        raise RemoteBuildError("uncommitted native build inputs cannot be admitted")
+    manifest = _read_report(artifact / MANIFEST_NAME)
+    native_commit = manifest.get("commit")
+    token = manifest.get("token")
+    if not isinstance(native_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", native_commit):
+        raise RemoteBuildError("native artifact has no valid source commit")
+    if not isinstance(token, str) or not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9]{6}", token):
+        raise RemoteBuildError("native artifact has no valid token")
+    if (not re.fullmatch(r"[1-9][0-9]*", str(run_attempt))
+            or manifest.get("github_run_attempt") != str(run_attempt)):
+        raise RemoteBuildError("native artifact run attempt does not match requested run")
+    if manifest.get("github_run_id") != str(run_id):
+        raise RemoteBuildError("native artifact run ID does not match requested run")
+    run = _read_report(run_receipt)
+    _validate_run_identity(run, ALL_TARGETS["native_module_linux"], native_commit, token, int(run_id))
+    if (run.get("status") != "completed" or run.get("conclusion") != "success"
+            or type(run.get("run_attempt")) is not int or str(run["run_attempt"]) != str(run_attempt)):
+        raise RemoteBuildError("native workflow run is not the verified successful attempt")
+    for path in LINUX_NATIVE_INPUTS:
+        for commit in (native_commit, product_commit):
+            _git(root, "cat-file", "-e", f"{commit}:{path}")
+    changed = _git(root, "diff", "--name-only", native_commit, product_commit, "--", *LINUX_NATIVE_INPUTS)
+    if changed.strip():
+        raise RemoteBuildError(f"native compiled inputs changed: {changed.strip()}")
+    native_contract = linux_contract_at_commit(root, native_commit)
+    if native_contract != linux_contract_at_commit(root, product_commit):
+        raise RemoteBuildError("native ABI, stable API or PySide pin differs from product")
+    qt = qt_version_at_commit(root, native_commit)
+    validate_staging(artifact, "native_module_linux", commit=native_commit,
+                     version=version_at_commit(root, native_commit), token=token, qt_version=qt,
+                     shaders=shaders_at_commit(root, native_commit, "native/core"),
+                     linux_contract=native_contract, expected_run_id=str(run_id),
+                     expected_run_attempt=str(run_attempt))
+    return {"native_commit": native_commit, "product_commit": product_commit, "native_run_id": str(run_id), "native_run_attempt": str(run_attempt)}
+
+
 def place_native_module(root: Path, artifact_dir: Path, commit: str, token: str) -> tuple[Path, ...]:
     """(Runner, product build) Validate the native workflow's artifact of this run against the checkout (the built
     commit: its version, pinned Qt and shader sources) and place it in ``release/<module payload>`` with its manifest
@@ -977,11 +1039,7 @@ class GitHubCli:
         if run_id <= 0:
             raise RemoteBuildError("Recovery run id must be positive")
         data = json.loads(call("api", f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}") or "{}")
-        expected = {"id": run_id, "path": f".github/workflows/{target.workflow}", "event": "workflow_dispatch",
-                    "head_sha": sha, "display_title": title}
-        mismatched = [field for field, value in expected.items() if data.get(field) != value]
-        if mismatched:
-            raise RemoteBuildError(f"Recovery run {run_id} identity mismatch: {', '.join(mismatched)}")
+        _validate_run_identity(data, target, sha, token, run_id)
         return run_id, str(data.get("html_url", ""))
 
     def cancel(self, run_id: int) -> bool:

@@ -114,7 +114,9 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   manifest, job keys and cache. No incompatible module or partial shader set may replace an accepted one.
   Prove the minimum Ubuntu 22.04/glibc 2.35 release baseline from the actual linked payload; Debian WSL alone
   is not that baseline. No ad hoc local native compilation by agents.
-- [ ] Integrate Linux native payload into `tools/linux_build.py`, the product workflow and both profile bundles.
+- [~] Prove the Linux native product integration candidate: explicit native-run acquisition, compiled-input
+  compatibility, original manifest and per-profile packaging are implemented and source-audited. Next admit the
+  measured Nuitka frozen Qt/module layout and execute frozen import/product smoke before accepting bundles.
   Keep the established build declarations and one requirements authority, version/commit and profile identity.
   Explicitly fail incomplete/wrong-ABI/wrong-Qt/missing-shader native payloads before publication. On Windows,
   every shared slice passes focused §4 controls and the native-module build when C++/ABI/SDK changes require it;
@@ -123,7 +125,10 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 #### C. Prove runtime in Debian and CI, not just a successful import
 
-- [ ] Execute the existing POSIX worker and platform probes/tests in Debian (see Phase 4 below): actual FIFO
+- [~] Finish platform-service probes in Debian after the sparse worker checks passed (focused investigation,
+  3 Dec): FIFO/shared mapping, abrupt child/parent death, Qt-free activation, cross-process wakes and first-owner/
+  last-owner lifetime. Next exercise test-owned Pulse/MPRIS services and any uncovered worker recovery boundaries.
+  Use the existing probes/tests (see Phase 4 below): actual FIFO
   and framed wake delivery, forkserver, shared mapping/seqlock, resource-tracker behaviour, close/stop and
   parent/worker failure recovery, generation changes, no lingering descriptor/process or duplicated capture.
   Test Pulse monitor capture with a test-owned sink/session where available; MPRIS against a session-bus test

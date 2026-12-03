@@ -542,11 +542,37 @@ def test_the_linux_build_runs_on_the_pinned_commit_while_github_builds(monkeypat
     by_key = {job.key: job for job in jobs}
     commit = remote.PushedCommit("main", "c" * 40, "x", "c" * 40)
     preflight = build_runner.PreflightResult(remote_commit=commit)
-    # The pre-flight's commit reaches the Linux worker; the other tabs' Linux job (no pinned commit) and other jobs
-    # take nothing.
-    assert build_runner._job_arguments(by_key["linux_screensaver"], preflight) == ["-Branch", "main", "-Commit", "c" * 40]
-    assert build_runner._job_arguments(by_key["linux_screensaver"], build_runner.PreflightResult()) == []
+    monkeypatch.setattr(build_runner, "REPO_ROOT", tmp_path)
+    manifest = tmp_path / "release/linux/native_module/remote_build_manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text('{"github_run_id":"123"}')
+    assert build_runner._job_arguments(by_key["linux_screensaver"], preflight) == ["-NativeRunId", "123", "-Branch", "main", "-Commit", "c" * 40]
+    assert build_runner._job_arguments(by_key["linux_screensaver"], build_runner.PreflightResult()) == ["-NativeRunId", "123"]
+    manifest.unlink()
+    with pytest.raises(ValueError, match="manifest"):
+        build_runner._job_arguments(by_key["linux_screensaver"], preflight)
+    manifest.write_text('{"github_run_id":"invalid"}')
+    with pytest.raises(ValueError, match="run ID"):
+        build_runner._job_arguments(by_key["linux_screensaver"], preflight)
     assert build_runner._job_arguments(by_key["reddit_helper"], preflight) == []
+
+
+
+def test_missing_or_malformed_native_manifest_marks_only_linux_jobs_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setattr(build_runner.shutil, "which", lambda name: "fake-gh" if name == "gh" else None)
+    manifest = tmp_path / "release/linux/native_module/remote_build_manifest.json"
+    manifest.parent.mkdir(parents=True)
+    for content in (None, "{}", '{"github_run_id":"bad"}'):
+        if content is None:
+            manifest.unlink(missing_ok=True)
+        else:
+            manifest.write_text(content)
+        result = build_runner.run_preflight("normal", tmp_path)
+        assert "linux_screensaver" in result.unavailable_jobs
+        assert any("native run" in warning for warning in result.warnings)
+    manifest.write_text('{"github_run_id":"123"}')
+    result = build_runner.run_preflight("normal", tmp_path)
+    assert not any("native run" in warning for warning in result.warnings)
 
 
 def _drain(app) -> list:
@@ -787,41 +813,12 @@ def test_a_linux_job_stopped_before_it_followed_its_run_still_cancels_it(monkeyp
     assert "GitHub run 6 cancelled" in note and "deleted" in note
 
 
-def test_the_linux_dispatch_sends_inputs_only_for_a_pinned_commit():
-    # Checkpoint audit 11, A11-L3: GitHub refuses a dispatch with inputs the ref's linux-build.yml does not declare
-    # (HTTP 422), so only the Remote tab's -Commit dispatch sends commit/token (and finds its run by the token); the
-    # other tabs' dispatch sends none and finds its run by commit and start time, as before fa62ef14. Since the Linux
-    # MC builds (3aef59d1/f94120a6) the dispatch is one call whose argument list grows: the commit/token inputs only
-    # inside ``if ($Commit)``, the MC profile input only for the MC profile. Negative control (the fa62ef14 script):
-    # the inputs always sent.
+def test_the_linux_dispatch_requires_explicit_native_run_and_unique_token():
     text = (ROOT / "scripts" / "linux" / "build_from_windows.ps1").read_text(encoding="utf-8")
-    dispatch = text[text.index("if ($Mode -eq 'Dispatch') {"):text.index("$runEvent = 'workflow_dispatch'")]
-
-    def block(source: str, opener: str) -> tuple[str, str]:
-        """The braced body that follows ``opener`` and the source with it removed."""
-        start = source.index(opener) + len(opener)
-        depth, index = 1, start
-        while depth:
-            depth += {"{": 1, "}": -1}.get(source[index], 0)
-            index += 1
-        return source[start:index - 1], source[:source.index(opener)] + source[index:]
-
-    pinned, rest = block(dispatch, "if ($Commit) {")
-    assert "commit=$remoteSha" in pinned and "token=$token" in pinned and "$token = " in pinned
-    # Outside the pinned branch no commit or token input is ever added; the base call carries no input at all.
-    assert "commit=" not in rest and "token=" not in rest
-    base = re.search(r"\$dispatchArgs = @\(([^)]*)\)", rest)
-    assert base and "'workflow', 'run', $Workflow, '--ref', $Branch" in base.group(1) and "-f" not in base.group(1)
-    profile_inputs = re.findall(r"if \(\$Profile -eq 'dashboard'\) \{ \$dispatchArgs \+= @\(([^)]*)\) \}", rest)
-    assert len(profile_inputs) == 1 and "profile=dashboard" in profile_inputs[0]
-    assert "-f" not in rest.replace(profile_inputs[0], "")
-    # One dispatch, of the built argument list.
-    assert re.findall(r"Invoke-Checked gh \S+", dispatch) == ["Invoke-Checked gh $dispatchArgs"]
-    assert text.count("$token = 'srpss-") == 1
-    lookup = text[text.index("for ($attempt"):text.index("if (-not $runId)")]
-    by_token, separator, by_time = lookup.partition("} else {")
-    assert separator and "if ($token)" in by_token and "displayTitle" in by_token
-    assert "'--commit', $remoteSha" in by_time and "createdAt" in by_time
+    assert "native_run_id=$NativeRunId" in text
+    assert "commit=$remoteSha" in text and "token=$token" in text and "profile=$Profile" in text
+    assert "workflow_dispatch" in text and "displayTitle" in text
+    assert "refs/tags/" not in text and "-Mode Tag" not in text
 
 
 def test_preflight_names_the_pushed_commit_and_warns_about_local_differences(monkeypatch):

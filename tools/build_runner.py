@@ -923,11 +923,24 @@ def _github_jobs(repo_root: Path) -> tuple[Job, ...]:
     )
 
 
+def _linux_native_run_id(repo_root: Path) -> str:
+    manifest_path = repo_root / "release" / "linux" / "native_module" / "remote_build_manifest.json"
+    try:
+        native_id = json.loads(manifest_path.read_text(encoding="utf-8"))["github_run_id"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"Linux build requires an accepted native run manifest: {exc}") from exc
+    if not isinstance(native_id, str) or not re.fullmatch(r"[1-9][0-9]*", native_id):
+        raise ValueError("Linux build requires a valid explicit native run ID")
+    return native_id
+
+
 def _job_arguments(job: Job, preflight: PreflightResult) -> list[str]:
     """Worker arguments a job takes from the pre-flight: the Linux build on GitHub Remote builds the pinned commit."""
     commit = preflight.remote_commit
     if job.key in {"linux_screensaver", "linux_dashboard"}:
         arguments = ["-Profile", "dashboard"] if job.key == "linux_dashboard" else []
+        native_id = _linux_native_run_id(REPO_ROOT)
+        arguments += ["-NativeRunId", native_id]
         if commit is not None:
             arguments += ["-Branch", str(commit.branch), "-Commit", str(commit.sha)]
         return arguments
@@ -1221,6 +1234,12 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
         _github_preflight(result, jobs, repo_root)
 
     linux_jobs = {job.key for job in jobs if job.key in {"linux_screensaver", "linux_dashboard"}}
+    if linux_jobs:
+        try:
+            _linux_native_run_id(repo_root)
+        except ValueError as exc:
+            result.unavailable_jobs.update(linux_jobs)
+            result.warnings.append(str(exc))
     if linux_jobs and shutil.which("gh") is None:
         result.unavailable_jobs.update(linux_jobs)
         result.warnings.append("Linux GitHub builds: GitHub CLI (gh) not found; winget install GitHub.cli")
@@ -1679,6 +1698,10 @@ def run_job(
         if preflight.pwsh is None:
             return JobResult(1, "PowerShell 7 unavailable", log_path, job.output_dir)
         try:
+            job_arguments = _job_arguments(job, preflight)
+        except ValueError as exc:
+            return JobResult(1, str(exc), log_path, job.output_dir)
+        try:
             _clear_previous_product_output(job)
         except OSError as exc:
             detail = f"Previous published payload is locked or cannot be cleared: {exc}"
@@ -1701,7 +1724,7 @@ def run_job(
             "Bypass",
             "-File",
             str(job.script),
-            *_job_arguments(job, preflight),
+            *job_arguments,
         ]
     else:
         if preflight.iscc is None:
