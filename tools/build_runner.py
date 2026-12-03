@@ -278,6 +278,25 @@ class Job:
         return (self.expected_artifact, *self.companion_artifacts)
 
 
+def grouped_jobs(jobs: Sequence[Job]) -> tuple[tuple[str, tuple[Job, ...]], ...]:
+    """Presentation groups; retain the same job objects, selections and workers."""
+    groups: dict[str, list[Job]] = {}
+    for job in jobs:
+        if job.key.startswith("linux_") or job.key.endswith("_linux"):
+            label = "Optional Linux builds"
+        elif job.kind == "github":
+            label = "Windows builds on GitHub"
+        elif job.kind == "inno":
+            label = "Local installers"
+        else:
+            label = "Local Windows builds"
+        groups.setdefault(label, []).append(job)
+    for label, members in groups.items():
+        if label == "Optional Linux builds":
+            members.sort(key=lambda job: not job.key.startswith("native_module"))
+    return tuple((label, tuple(members)) for label, members in groups.items())
+
+
 @dataclass
 class PreflightResult:
     errors: list[str] = field(default_factory=list)
@@ -953,6 +972,49 @@ _LINUX_TOKEN = re.compile(r"\(run token (srpss-[0-9A-Za-z-]+)\)")
 _LINUX_DISPATCH = re.compile(r"\[LINUX-BUILD\] Dispatching \S+ on \S+ at ([0-9a-f]{40})")
 _LINUX_STARTED = re.compile(r"^Started: (\S+)$", re.MULTILINE)
 _LINUX_WORKFLOW = "linux-build.yml"
+LINUX_ADMISSION_SECONDS = 120.0  # the existing PowerShell run-visibility phase, not build completion
+
+
+class LinuxDispatchAdmission:
+    """One subprocess's canonical dispatch identity and visibility acknowledgement."""
+
+    def __init__(self, commit: str, profile: str) -> None:
+        self.commit = commit
+        self.profile = profile
+        self.ready = threading.Event()
+        self.dispatched = False
+        self.run_id: str | None = None
+        self.token = ""
+        self.error = ""
+        self.result: JobResult | None = None
+
+    def observe(self, line: str) -> None:
+        dispatch = _LINUX_DISPATCH.search(line)
+        if "[LINUX-BUILD] Dispatching " in line:
+            self.dispatched = True
+            token = _LINUX_TOKEN.search(line)
+            if (dispatch is None or dispatch.group(1) != self.commit or token is None or not re.fullmatch(
+                    rf"srpss-\d{{8}}-\d{{6}}-\d{{3}}-{self.profile}", token.group(1))):
+                self.error = "Linux dispatch receipt does not match the pinned commit/profile/token"
+                self.ready.set()
+            else:
+                self.token = token.group(1)
+        following = _LINUX_RUN_ID.search(line)
+        if following:
+            if not self.dispatched or not self.token or self.error or int(following.group(1)) <= 0:
+                self.error = "Linux run acknowledgement has no matching dispatch identity"
+            else:
+                self.run_id = following.group(1)
+            self.ready.set()
+
+    def finish(self, result: JobResult | None) -> None:
+        self.result = result
+        self.ready.set()
+
+    def permits_next(self) -> bool:
+        # A failure before the script logged any dispatch cannot have accepted a run.
+        return bool(not self.error and (self.run_id or (
+            not self.dispatched and self.result is not None and self.result.returncode != 0)))
 
 
 def _job_started_utc(text: str) -> datetime | None:
@@ -1682,6 +1744,7 @@ def run_job(
     log_dir: Path = LOG_DIR,
     *,
     process_owner: BuildProcessOwner | None = None,
+    on_output: Callable[[str], None] | None = None,
 ) -> JobResult:
     log_dir.mkdir(parents=True, exist_ok=True)
     # Leave room for the log about to be created, yielding ten retained logs
@@ -1760,11 +1823,22 @@ def run_job(
             process = owner.start(
                 command,
                 cwd=str(REPO_ROOT),
-                stdout=log_handle,
+                stdout=subprocess.PIPE if on_output is not None else log_handle,
                 stderr=subprocess.STDOUT,
                 env={**os.environ, "SRPSS_BUILD_RUN_ID": timestamp},
                 **_windows_subprocess_kwargs(),
             )
+            if on_output is not None:
+                try:
+                    for line in iter(process.stdout.readline, b""):
+                        log_handle.write(line)
+                        log_handle.flush()
+                        on_output(line.decode("utf-8", errors="replace"))
+                except Exception:
+                    owner.cancel()
+                    raise
+                finally:
+                    process.stdout.close()
             completed_returncode = process.wait()
             aborted = owner.retire(process)
             process = None
@@ -2359,8 +2433,9 @@ class BuildRunnerApp:
         self._root.update_idletasks()
         left, top, right, bottom = self._work_area()
         margin = self._dip(WINDOW_WORKAREA_MARGIN_DIP)
-        work_width = max(1, right - left - 2 * margin)
-        work_height = max(1, bottom - top - 2 * margin)
+        frame_width, frame_height = self._native_frame_extent()
+        work_width = max(1, right - left - 2 * margin - frame_width)
+        work_height = max(1, bottom - top - 2 * margin - frame_height)
         content_height = (self._body_content.winfo_reqheight()
                           + self._footer.winfo_reqheight()
                           + self._titlebar.winfo_reqheight()
@@ -2377,11 +2452,26 @@ class BuildRunnerApp:
                            min(self._dip(BASE_MINIMUM_SIZE[1]), work_height))
         # Preserve Tk's selected screen position when it fits, otherwise clamp
         # it to the selected monitor. Do not center against the primary display.
-        x = max(left + margin, min(self._root.winfo_x(), right - margin - width))
-        y = max(top + margin, min(self._root.winfo_y(), bottom - margin - height))
+        x = max(left + margin, min(self._root.winfo_x(), right - margin - width - frame_width))
+        y = max(top + margin, min(self._root.winfo_y(), bottom - margin - height - frame_height))
         self._root.geometry(f"{width}x{height}+{x}+{y}")
         self._root.update_idletasks()
         self._sync_body_scrollregion()
+
+    def _native_frame_extent(self) -> tuple[int, int]:
+        """Measure the current native outer size beyond Tk's client geometry."""
+        hwnd = self._native_toplevel_hwnd()
+        if hwnd is None:
+            return 0, 0
+        try:
+            from ctypes import wintypes
+            rect = wintypes.RECT()
+            if ctypes.windll.user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect)):
+                return (max(0, rect.right - rect.left - self._root.winfo_width()),
+                        max(0, rect.bottom - rect.top - self._root.winfo_height()))
+        except (AttributeError, OSError, TypeError, ValueError, tk.TclError):
+            pass
+        return 0, 0
 
     def _sync_body_scrollregion(self, _event: tk.Event | None = None) -> None:
         canvas = self._body_canvas
@@ -2449,11 +2539,16 @@ class BuildRunnerApp:
             self._apply_windows_window_styles()
             self._root.attributes("-alpha", 1.0)
             self._root.lift()
-            self._root.after(WINDOW_STYLE_REFRESH_MS, self._apply_windows_window_styles)
+            self._root.after(WINDOW_STYLE_REFRESH_MS, self._settle_initial_native_frame)
         except tk.TclError:
             self._root.deiconify()
         finally:
             self._initial_show_complete = True
+
+    def _settle_initial_native_frame(self) -> None:
+        """Reuse the startup frame refresh after Windows has applied the map geometry."""
+        self._apply_windows_window_styles()
+        self._fit_initial_window(preserve_current_size=True)
 
     def _on_window_mapped(self, _event: tk.Event | None = None) -> None:
         if sys.platform == "win32":
@@ -3090,8 +3185,13 @@ class BuildRunnerApp:
         self._job_shown_text.clear()
 
         helper_status = helper_build_status(mode)
-        for index, job in enumerate(self._jobs, start=1):
-            self._create_job_row(index, job, helper_status)
+        index = 0
+        for label, members in grouped_jobs(self._jobs):
+            tk.Label(self._jobs_panel, text=label.upper(), bg=COLORS["panel_alt"], fg=COLORS["faint"],
+                     font=("Segoe UI", 8, "bold"), anchor="w", padx=12, pady=4).pack(fill="x")
+            for job in members:
+                index += 1
+                self._create_job_row(index, job, helper_status)
 
         self._helper_badge.configure(
             text=f"REDDIT HELPER · {helper_status.reason} · {helper_status.input_count} fingerprinted inputs",
@@ -3361,7 +3461,7 @@ class BuildRunnerApp:
         preflight: PreflightResult,
         process_owner: BuildProcessOwner,
     ) -> None:
-        """GitHub Remote: dispatch the selected products together, build the Reddit Helper locally while GitHub
+        """GitHub Remote: acknowledge each selected dispatch, build the Reddit Helper locally while GitHub
         works, retrieve and validate each download, then compile the opted-in installers for validated builds.
 
         Each selected Linux profile has its own GitHub run and dependent process owner; both may run alongside the
@@ -3386,9 +3486,11 @@ class BuildRunnerApp:
             helper_status = helper_build_status("github")
 
             def run_local(job: Job, owner: BuildProcessOwner = process_owner,
-                          results: dict[str, JobResult] = local_results) -> None:
+                          results: dict[str, JobResult] = local_results,
+                          on_output: Callable[[str], None] | None = None) -> None:
                 self._events.put(("job_running", job.key))
-                result = run_job(job, preflight, process_owner=owner)
+                result = run_job(job, preflight, process_owner=owner,
+                                 **({"on_output": on_output} if on_output is not None else {}))
                 if result.returncode == 0 and job.key == "reddit_helper":
                     if not record_helper_build(
                         "github", helper_status.fingerprint, artifact=job.expected_artifact, state_path=HELPER_STATE_PATH,
@@ -3400,25 +3502,56 @@ class BuildRunnerApp:
                 results[job.key] = result
                 self._events.put(("job_done", job.key, result))
 
-            for linux_key in ("linux_screensaver", "linux_dashboard"):
-                if linux_key not in selected or linux_key not in by_key:
-                    continue
-                linux_owner = process_owner.dependent()
-                linux_job = by_key[linux_key]
+            linux_started = False
 
-                def run_linux(job: Job = linux_job, owner: BuildProcessOwner = linux_owner) -> None:
-                    try:
-                        run_local(job, owner, linux_results)
-                    except Exception as exc:  # every selected row reaches a terminal state
-                        result = JobResult(1, f"Linux job failed: {exc}", LOG_DIR, job.output_dir)
-                        linux_results[job.key] = result
-                        self._events.put(("job_done", job.key, result))
-                    finally:
-                        owner.shutdown()
+            def start_linux_products() -> None:
+                nonlocal linux_started
+                if (linux_started or process_owner.cancellation_requested or not any(
+                        key in selected and key in by_key for key in ("linux_screensaver", "linux_dashboard"))):
+                    return
+                linux_started = True
 
-                thread = threading.Thread(target=run_linux, name=f"foundry-{linux_key}-build", daemon=True)
-                linux_threads.append(thread)
-                thread.start()
+                def coordinate() -> None:
+                    blocked = ""
+                    for linux_key in ("linux_screensaver", "linux_dashboard"):
+                        if linux_key not in selected or linux_key not in by_key:
+                            continue
+                        job = by_key[linux_key]
+                        if blocked or process_owner.cancellation_requested:
+                            aborted = process_owner.cancellation_requested
+                            result = JobResult(130 if aborted else 1, "Aborted before dispatch" if aborted else blocked,
+                                               LOG_DIR, job.output_dir, aborted=aborted)
+                            linux_results[job.key] = result
+                            self._events.put(("job_done", job.key, result))
+                            continue
+                        owner = process_owner.dependent()
+                        admission = LinuxDispatchAdmission(commit.sha, "dashboard" if linux_key == "linux_dashboard" else "screensaver")
+
+                        def run_linux(job: Job = job, owner: BuildProcessOwner = owner,
+                                      admission: LinuxDispatchAdmission = admission) -> None:
+                            try:
+                                run_local(job, owner, linux_results, admission.observe)
+                            except Exception as exc:
+                                result = JobResult(1, f"Linux job failed: {exc}", LOG_DIR, job.output_dir)
+                                linux_results[job.key] = result
+                                self._events.put(("job_done", job.key, result))
+                            finally:
+                                admission.finish(linux_results.get(job.key))
+                                owner.shutdown()
+
+                        worker = threading.Thread(target=run_linux, name=f"foundry-{linux_key}-build", daemon=True)
+                        linux_threads.append(worker)
+                        worker.start()
+                        # Only this coordinator waits for admission. Windows retrieval and local jobs continue.
+                        visible = admission.ready.wait(LINUX_ADMISSION_SECONDS)
+                        if not visible or not admission.permits_next():
+                            blocked = (f"Not dispatched: preceding {linux_key} has no verified run acknowledgement; "
+                                       f"inspect its log before retrying (commit {commit.sha}, token {admission.token or 'not observed'}). "
+                                       + admission.error)
+
+                coordinator = threading.Thread(target=coordinate, name="foundry-linux-admission", daemon=True)
+                linux_threads.append(coordinator)
+                coordinator.start()
 
             def local_helper() -> None:
                 # While the Windows runs build on GitHub: the Reddit Helper locally.
@@ -3445,7 +3578,23 @@ class BuildRunnerApp:
                     cancelled=lambda: process_owner.cancellation_requested,
                     emit=emit,
                     between=local_helper,
+                    on_admitted=start_linux_products,
                 )
+            else:
+                start_linux_products()
+            if not linux_started:
+                # The shared owner withheld admission (or Stop arrived): finish every selected Linux row too.
+                reason = next((result.detail for result in remote_results.values() if not result.ok),
+                              "preceding GitHub request has no verified run acknowledgement")
+                for key in ("linux_screensaver", "linux_dashboard"):
+                    if key not in selected or key not in by_key:
+                        continue
+                    aborted = process_owner.cancellation_requested
+                    result = JobResult(130 if aborted else 1,
+                                       "Aborted before dispatch" if aborted else f"Not dispatched: {reason}",
+                                       LOG_DIR, by_key[key].output_dir, aborted=aborted)
+                    linux_results[key] = result
+                    self._events.put(("job_done", key, result))
             local_helper()
             for key in ("screensaver_installer", "dashboard_installer"):
                 if key not in selected:

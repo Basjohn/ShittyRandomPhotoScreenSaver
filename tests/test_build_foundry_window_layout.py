@@ -172,10 +172,6 @@ def test_a_short_work_area_scrolls_the_jobs_and_keeps_the_actions(open_foundry):
                 if not problem.startswith(("job ", "window "))]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "tools/build_runner.py _fit_initial_window clamps Tk's client height to the work area, but the native frame "
-    "(and the caption removal, which grows the client) is not counted: on a work area shorter than its content the "
-    "window's bottom passes the work area's by about a caption height. Reported to the lead (1D.10)."))
 def test_a_short_work_area_keeps_the_whole_window_inside_it(open_foundry):
     root, app, work_area = _open_short(open_foundry)
     assert not [problem for problem in _unreachable(app, root, work_area) if problem.startswith("window ")]

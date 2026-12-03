@@ -282,14 +282,14 @@ class FakeCli:
         self.dispatched.append((key, branch, sha, token))
         self.ids[f"{key}-{token}"] = 100 + len(self.ids)
 
-    def find_run(self, request_id, *, after_stop=False, workflow=remote.WORKFLOW_FILE):
+    def find_run(self, request_id, *, after_stop=False, workflow=remote.WORKFLOW_FILE, timeout=None):
         self.lookups = getattr(self, "lookups", []) + [(request_id, workflow)]
         if not self.appear and not after_stop:
             return None
         run_id = self.ids.get(request_id)
         return None if run_id is None else (run_id, f"https://github.invalid/runs/{run_id}")
 
-    def startup_failure(self, since, sha, workflow=remote.WORKFLOW_FILE):
+    def startup_failure(self, since, sha, workflow=remote.WORKFLOW_FILE, timeout=None):
         return self.refused
 
     def _key(self, run_id):
@@ -317,7 +317,7 @@ SUCCESS = remote.RunState("completed", "success", "u")
 FAILURE = remote.RunState("completed", "failure", "u")
 
 
-def _orchestrate(tmp_path, monkeypatch, cli, keys, *, cancelled=lambda: False, moved=False, between=None):
+def _orchestrate(tmp_path, monkeypatch, cli, keys, *, cancelled=lambda: False, moved=False, between=None, **timing):
     root = tmp_path / "repo"
     sha = _git(root, "rev-parse", "HEAD")
     commit = remote.PushedCommit("main", sha, "fixture", sha)
@@ -328,7 +328,7 @@ def _orchestrate(tmp_path, monkeypatch, cli, keys, *, cancelled=lambda: False, m
     results = remote.run_remote_builds(
         root, cli, keys, commit, TOKEN, log_dir=tmp_path / "logs", release_dir=release, cancelled=cancelled,
         emit=lambda kind, key, payload: events.append((kind, key, payload)), between=between,
-        poll_seconds=0.0, sleep=lambda _s: None,
+        poll_seconds=0.0, sleep=lambda _s: None, **timing,
     )
     return results, events, release
 
@@ -360,6 +360,39 @@ def test_both_products_build_in_parallel_and_publish_after_validation(tmp_path, 
     assert ("link", "screensaver", "https://github.invalid/runs/100") in events
     assert any(kind == "status" and payload.startswith("Building") for kind, _key, payload in events)
     assert not (tmp_path / "repo" / remote.STAGING_DIR / TOKEN).exists()             # staging cleaned up
+
+
+def test_batch_admits_next_request_after_run_visibility_without_waiting_for_completion(tmp_path, monkeypatch):
+    """Model a service refusing a burst before the preceding accepted run is visible."""
+    artifacts = _artifacts(tmp_path)
+    class AdmissionCli(FakeCli):
+        unresolved = None
+        order = []
+        def dispatch(self, key, branch, sha, token):
+            if self.unresolved is not None:
+                raise remote.RemoteBuildError(f"preceding request {self.unresolved} still unacknowledged")
+            self.order.append(("dispatch", key))
+            self.unresolved = key
+            super().dispatch(key, branch, sha, token)
+
+        def find_run(self, request_id, **kwargs):
+            found = super().find_run(request_id, **kwargs)
+            if found:
+                self.order.append(("visible", self._key(found[0])))
+                self.unresolved = None
+            return found
+
+        def run_state(self, run_id):
+            self.order.append(("poll", self._key(run_id)))
+            return super().run_state(run_id)
+
+    cli = AdmissionCli(artifacts, {"screensaver": [RUNNING, SUCCESS], "dashboard": [RUNNING, SUCCESS]})
+    results, _, _ = _orchestrate(tmp_path, monkeypatch, cli, ["screensaver", "dashboard"])
+    assert all(result.ok for result in results.values())
+    assert cli.order[:4] == [("dispatch", "screensaver"), ("visible", "screensaver"),
+                             ("dispatch", "dashboard"), ("visible", "dashboard")]
+    assert {item[2] for item in cli.dispatched} == {_git(tmp_path / "repo", "rev-parse", "HEAD")}
+    assert {item[3] for item in cli.dispatched} == {TOKEN}
 
 
 def test_a_failed_run_keeps_the_previous_payload_and_logs_the_failure(tmp_path, monkeypatch):
@@ -410,13 +443,16 @@ def test_a_run_seen_only_after_the_stop_is_still_cancelled(tmp_path, monkeypatch
     assert cli.cancelled == [100] and results["screensaver"].aborted
 
 
-def test_a_run_github_refuses_to_start_is_reported_not_waited_for(tmp_path, monkeypatch):
+def test_unattributed_startup_failure_is_diagnostic_and_retains_exact_recovery(tmp_path, monkeypatch):
     # A refused run never gets its custom name (8 Nov: the repository allowed only local actions).
     artifacts = _artifacts(tmp_path)
     cli = FakeCli(artifacts, {"screensaver": [RUNNING]}, appear=False, refused="https://github.invalid/runs/9")
-    results, _events, release = _orchestrate(tmp_path, monkeypatch, cli, ["screensaver"])
-    assert not results["screensaver"].ok and "could not start the workflow" in results["screensaver"].detail
-    assert results["screensaver"].run_url == "https://github.invalid/runs/9"
+    results, _events, release = _orchestrate(tmp_path, monkeypatch, cli, ["screensaver"], appear_seconds=0.01)
+    assert not results["screensaver"].ok and "visibility pending" in results["screensaver"].detail.lower()
+    assert results["screensaver"].run_url is None
+    log = results["screensaver"].log_path.read_text()
+    assert log.count("Unattributed startup failure") == 1 and "https://github.invalid/runs/9" in log
+    assert f"--token {TOKEN}" in results["screensaver"].detail
     assert (release / "screensaver" / "previous.txt").is_file()
 
 
@@ -476,6 +512,7 @@ def test_the_pipeline_runs_the_helper_while_github_builds_and_installers_after(m
 
     def run_remote(_root, _cli, keys, _commit, _token, *, emit, between, **_kwargs):
         order.append(("dispatch", tuple(keys)))
+        _kwargs.get("on_admitted", lambda: None)()
         between()
         results = {"screensaver": remote.RemoteResult("screensaver", 1, "failed", Path("l"), Path("o")),
                    "dashboard": _ok("dashboard")}
@@ -483,7 +520,7 @@ def test_the_pipeline_runs_the_helper_while_github_builds_and_installers_after(m
             emit("done", key, results[key])
         return results
 
-    def run_job(job, _preflight, *, process_owner):
+    def run_job(job, _preflight, *, process_owner, on_output=None):
         order.append(("local", job.key))
         return build_runner.JobResult(0, "Completed", Path("log"), job.output_dir)
 
@@ -518,7 +555,7 @@ def test_installers_alone_on_the_github_tab_compile_locally_like_the_venv_tab(mo
     def run_remote(*_a, **_k):
         raise AssertionError("no GitHub product was selected")
 
-    def run_job(job, _preflight, *, process_owner):
+    def run_job(job, _preflight, *, process_owner, on_output=None):
         order.append(job.key)
         return build_runner.JobResult(0, "Completed", Path("log"), job.output_dir)
 
@@ -591,8 +628,8 @@ def _local_pipeline_fakes(monkeypatch, run_remote, run_job):
 
 
 def test_the_linux_build_runs_beside_the_windows_runs_and_never_holds_their_retrieval(monkeypatch, tmp_path):
-    # Checkpoint audit 11, A11-L2: the Linux job follows its own GitHub run for 30-60 min. It starts first, on its
-    # own thread and process owner (dispatched before the Reddit Helper's local build), and the Windows runs are
+    # Checkpoint audit 11, A11-L2: the Linux job follows its own GitHub run for 30-60 min. After Windows admission it uses its
+    # own thread and process owner (before the Reddit Helper's local build), and the Windows runs are
     # retrieved, validated and published and their installer compiled while it still runs; the pipeline reports done
     # only after it. Negative control (the job inside ``between``): it starts after the helper and holds the
     # retrieval until it ends.
@@ -609,13 +646,14 @@ def test_the_linux_build_runs_beside_the_windows_runs_and_never_holds_their_retr
 
     def run_remote(_root, _cli, keys, _commit, _token, *, emit, between, **_kwargs):
         note(("dispatch", tuple(keys)))
+        _kwargs.get("on_admitted", lambda: None)()
         between()
         for key in keys:
             emit("done", key, _ok(key))            # retrieved, validated and published
         note(("published", tuple(keys)))
         return {key: _ok(key) for key in keys}
 
-    def run_job(job, _preflight, *, process_owner):
+    def run_job(job, _preflight, *, process_owner, on_output=None):
         owners[job.key] = process_owner
         if job.key == "linux_screensaver":
             note(("linux_screensaver", "running"))
@@ -699,9 +737,10 @@ def test_a_stop_ends_the_linux_build_and_the_windows_runs_and_compiles_no_instal
 
     def run_remote(_root, _cli, keys, _commit, _token, *, emit, between, cancelled, **_kwargs):
         note(("dispatch", tuple(keys)))
+        _kwargs.get("on_admitted", lambda: None)()
+        between()                                   # Windows admission precedes Linux product launches.
         assert linux_running.wait(5.0)
         owner.cancel()                               # the operator's Emergency Stop (the window's thread)
-        between()
         assert cancelled()
         note(("windows runs cancelled on GitHub", tuple(keys)))
         results = {key: remote.RemoteResult(key, 130, "Aborted", Path("l"), Path("o"), aborted=True) for key in keys}
@@ -709,7 +748,7 @@ def test_a_stop_ends_the_linux_build_and_the_windows_runs_and_compiles_no_instal
             emit("done", key, results[key])
         return results
 
-    def run_job(job, _preflight, *, process_owner):
+    def run_job(job, _preflight, *, process_owner, on_output=None):
         if job.key != "linux_screensaver":
             note(("local", job.key))
             return build_runner.JobResult(0, "Completed", Path("log"), job.output_dir)
@@ -726,7 +765,7 @@ def test_a_stop_ends_the_linux_build_and_the_windows_runs_and_compiles_no_instal
     build_runner.BuildRunnerApp._github_pipeline_worker(
         app, jobs, {"screensaver", "reddit_helper", "screensaver_installer", "linux_screensaver"}, preflight, owner)
     assert sorted(order) == sorted([("dispatch", ("screensaver",)), ("windows runs cancelled on GitHub", ("screensaver",)),
-                                    ("linux_screensaver", "ended by the stop")])
+                                    ("local", "reddit_helper"), ("linux_screensaver", "ended by the stop")])
     events = _drain(app)
     assert ("job_cancelled", "screensaver_installer") in events
     linux_done = [index for index, event in enumerate(events) if event[:2] == ("job_done", "linux_screensaver")]

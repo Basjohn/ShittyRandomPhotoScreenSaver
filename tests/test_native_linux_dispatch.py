@@ -255,7 +255,9 @@ def test_mixed_batch_has_one_visibility_budget_including_dispatch_time(tmp_path,
     results, retrieved, _ = run(tmp_path, monkeypatch, service, keys=(LINUX, 'screensaver'), appear=3)
     assert service.now == 3 and results['screensaver'].ok and not results[LINUX].ok
     assert [key for _, key, _ in retrieved] == ['screensaver']
-    assert max(service.query_timeouts) <= 2  # The two dispatch calls consumed one second of the shared budget.
+    # Windows is acknowledged after its own dispatch, before the Linux request.
+    assert service.query_timeouts[0] <= 2.5
+    assert max(service.query_timeouts[1:]) <= 2
 
 
 def test_list_and_full_identity_queries_share_remaining_budget(tmp_path, monkeypatch):
@@ -276,8 +278,81 @@ def test_mixed_shared_startup_query_and_wait_cannot_extend_visibility_budget(tmp
     service.windows_visible = False
     service.startup_seconds = query_seconds
     results, retrieved, _ = run(tmp_path, monkeypatch, service, keys=(LINUX, 'screensaver'), appear=3)
-    assert service.now == 3 and results[LINUX].ok and not results['screensaver'].ok
-    assert [key for _, key, _ in retrieved] == [LINUX]
+    assert service.now == 3 and not results[LINUX].ok and not results['screensaver'].ok
+    assert 'Not dispatched: preceding screensaver request remains unacknowledged' in results[LINUX].detail
+    assert retrieved == []
     startup = [args for _, _, args in service.calls if '--json' in args and
                args[args.index('--json') + 1].startswith('conclusion,')]
     assert len(startup) == 1 and startup[0][startup[0].index('--workflow') + 1] == remote.WORKFLOW_FILE
+
+
+def test_delayed_windows_visibility_gates_next_request_without_waiting_for_completion(tmp_path, monkeypatch):
+    class DelayedWindows(Service):
+        def sleep(self, seconds):
+            super().sleep(seconds)
+            self.windows_visible = self.now >= 4
+    service = DelayedWindows()
+    service.windows_visible = False
+    results, retrieved, _ = run(tmp_path, monkeypatch, service, keys=('screensaver', 'dashboard'), appear=10)
+    assert service.dispatched == [(0, 'screensaver'), (4, 'dashboard')]
+    assert all(result.ok for result in results.values())
+    assert all(when == 4 for when, *_ in retrieved)
+    calls = [args[1:3] for _, _, args in service.calls]
+    assert calls.index(['run', 'view']) > max(i for i, item in enumerate(calls) if item == ['workflow', 'run'])
+
+
+def test_interrupted_windows_dispatch_response_still_discovers_and_cancels_accepted_run(tmp_path, monkeypatch):
+    service = Service()
+    service.dispatch_error = 'cancel'
+    results, retrieved, _ = run(tmp_path, monkeypatch, service, keys=('screensaver', 'dashboard'))
+    assert service.dispatched == [(0, 'screensaver')]
+    assert service.cancelled == [100] and not retrieved
+    assert all(result.aborted for result in results.values())
+
+
+@pytest.mark.parametrize('delay', [4, 999])
+def test_accepted_windows_request_with_nonzero_cli_response_must_be_discovered_before_next(tmp_path, monkeypatch, delay):
+    class AcceptedError(Service):
+        def sleep(self, seconds):
+            super().sleep(seconds)
+            self.windows_visible = self.now >= delay
+    service = AcceptedError()
+    service.dispatch_error = 'error'  # fake server records the request before the CLI reports failure
+    service.windows_visible = False
+    results, retrieved, _ = run(tmp_path, monkeypatch, service, keys=('screensaver', 'dashboard'), appear=10)
+    assert 'Dispatch outcome uncertain' in results['screensaver'].log_path.read_text()
+    if delay == 4:
+        assert service.dispatched == [(0, 'screensaver'), (4, 'dashboard')]
+        assert all(result.ok for result in results.values()) and len(retrieved) == 2
+    else:
+        assert service.now == 10 and service.dispatched == [(0, 'screensaver')] and not retrieved
+        assert 'unacknowledged' in results['dashboard'].detail
+        assert f'--commit {SHA} --token {TOKEN}' in results['screensaver'].detail
+
+
+@pytest.mark.parametrize('delay', [4, 999])
+def test_older_startup_failure_cannot_acknowledge_new_accepted_windows_request(tmp_path, monkeypatch, delay):
+    from datetime import datetime, timedelta, timezone
+    class OlderFailure(Service):
+        def sleep(self, seconds):
+            super().sleep(seconds)
+            self.windows_visible = self.now >= delay
+        def call(self, args, timeout, *, after_stop=False):
+            completed = super().call(args, timeout, after_stop=after_stop)
+            if '--json' in args and args[args.index('--json') + 1].startswith('conclusion,'):
+                completed.stdout = json.dumps([dict(conclusion='startup_failure', headSha=SHA,
+                    createdAt=(datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat(), url='url/old-failure')])
+            return completed
+    service = OlderFailure()
+    service.windows_visible = False
+    results, retrieved, _ = run(tmp_path, monkeypatch, service, keys=('screensaver', 'dashboard'), appear=10)
+    log = results['screensaver'].log_path.read_text()
+    assert log.count('Unattributed startup failure') == 1 and 'url/old-failure' in log
+    if delay == 4:
+        assert service.dispatched == [(0, 'screensaver'), (4, 'dashboard')]
+        assert all(result.ok for result in results.values()) and len(retrieved) == 2
+        assert results['screensaver'].run_url == 'url/100'
+    else:
+        assert service.now == 10 and service.dispatched == [(0, 'screensaver')] and not retrieved
+        assert results['screensaver'].run_url is None and 'unacknowledged' in results['dashboard'].detail
+        assert f'--commit {SHA} --token {TOKEN}' in results['screensaver'].detail

@@ -38,6 +38,8 @@ def test_job_modes_share_canonical_installers_but_select_distinct_workers(tmp_pa
 
     assert normal[0].script == tmp_path / "scripts" / "build_nuitka.ps1"
     assert venv[0].script == tmp_path / "scripts" / "venv" / "build_nuitka.ps1"
+
+
     assert normal[2].script == tmp_path / "scripts" / "build_reddit_helper.ps1"
     assert venv[2].script == tmp_path / "scripts" / "venv" / "build_reddit_helper.ps1"
     assert normal[3].script == venv[3].script == tmp_path / "scripts" / "SRPSS_Screensaver_Installer.iss"
@@ -55,6 +57,19 @@ def test_job_modes_share_canonical_installers_but_select_distinct_workers(tmp_pa
         tmp_path / "release" / "installers",
         tmp_path / "release" / "linux",
     ]
+
+
+@pytest.mark.parametrize("mode", ["normal", "venv", "github"])
+def test_job_groups_retain_every_original_job_and_separate_optional_linux(mode, tmp_path):
+    jobs = build_runner.jobs_for_mode(mode, tmp_path)
+    groups = build_runner.grouped_jobs(jobs)
+    flattened = [job for _label, members in groups for job in members]
+    assert len(flattened) == len(jobs)
+    assert {id(job) for job in flattened} == {id(job) for job in jobs}
+    linux = dict(groups)["Optional Linux builds"]
+    assert all(job.key.startswith("linux_") or job.key.endswith("_linux") for job in linux)
+    if any(job.key == "native_module_linux" for job in linux):
+        assert linux[0].key == "native_module_linux"
 
 
 def test_linux_job_is_optional_runs_the_github_runner_script_and_needs_gh(tmp_path, monkeypatch):

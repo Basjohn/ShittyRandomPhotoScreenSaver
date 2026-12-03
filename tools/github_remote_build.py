@@ -950,7 +950,7 @@ class GitHubCli:
     def startup_failure(self, since: datetime, sha: str, workflow: str = WORKFLOW_FILE, *,
                         timeout: float | None = None) -> str | None:
         """The URL of a run of ``workflow`` that GitHub refused to start after ``since`` (its custom name is never
-        applied, so the request id cannot find it)."""
+        applied, so the request id cannot find it). This is a diagnostic, not attribution to a dispatch."""
         call = self._call
         if timeout is not None:
             def call(*args: str) -> str:
@@ -1105,6 +1105,7 @@ def run_remote_builds(
     cancelled: Callable[[], bool],
     emit: Emit,
     between: Callable[[], None] | None = None,
+    on_admitted: Callable[[], None] | None = None,
     poll_seconds: float = POLL_SECONDS,
     appear_seconds: float = RUN_APPEAR_SECONDS,
     sleep: Callable[[float], None] = time.sleep,
@@ -1114,9 +1115,9 @@ def run_remote_builds(
 ) -> dict[str, RemoteResult]:
     """Dispatch products, follow runs, then retrieve, validate and publish each success.
 
-    Normal admission keeps existing Windows targets in their order before Linux
-    native targets. Linux waits for its exact run before a later Linux admission;
-    Windows builds execute concurrently and are never blocked by Linux discovery.
+    Normal admission keeps Windows targets before Linux native targets. Each
+    accepted request waits for run visibility before the next request is sent;
+    visible queued/building runs execute concurrently, without completion waits.
 
     ``between`` runs local work (the Reddit Helper) while GitHub builds. ``cancelled`` is polled throughout; once it
     is set, every run still active on GitHub is cancelled there, not merely abandoned.
@@ -1185,11 +1186,10 @@ def run_remote_builds(
 
     runs: dict[str, tuple[int, str]] = {}
     pending: list[str] = []
-    linux_admission_blocked = False
+    admission_blocked = ""
     # Mixed batches share the existing visibility phase rather than stacking
     # Linux discovery and a second full Windows visibility timeout.
-    visibility_deadline = (clock() + appear_seconds if not recover and any(
-        ALL_TARGETS[key].platform == "linux-x86_64" for key in keys) else None)
+    visibility_deadline = clock() + appear_seconds if not recover else None
 
     def lookup_existing(key: str) -> None:
         try:
@@ -1260,6 +1260,40 @@ def run_remote_builds(
         return False
 
     dispatched_at = datetime.now(timezone.utc) - timedelta(seconds=30)
+    startup_diagnostics: set[tuple[str, str]] = set()
+
+    def note_startup_failure(key: str, url: str) -> None:
+        identity = (key, url)
+        if identity not in startup_diagnostics:
+            startup_diagnostics.add(identity)
+            logs[key].write(f"Unattributed startup failure for this workflow/commit: {url}; "
+                            "no request token, so continuing this request's visibility lookup")
+
+    def discover_windows(key: str) -> bool:
+        """Acknowledge one accepted request before another; never wait for its build."""
+        started = clock()
+        logs[key].write("Admission: waiting for this request's run visibility before the next dispatch")
+        emit("status", key, "Waiting for GitHub run visibility")
+        while not cancelled() and clock() < visibility_deadline:
+            lookup_existing(key)
+            if key in runs:
+                logs[key].write(f"Admission acknowledged after {clock() - started:.3f}s; next request may start")
+                return True
+            if cancelled():
+                break
+            try:
+                refused = cli.startup_failure(dispatched_at, commit.sha, workflow=workflow(key),
+                                              timeout=max(0.0, visibility_deadline - clock()))
+            except (RemoteBuildError, RemoteCancelled, ValueError):
+                refused = None
+            if refused:
+                note_startup_failure(key, refused)
+            _wait(min(4.0, max(0.0, visibility_deadline - clock())), cancelled, sleep)
+        if not cancelled():
+            pending.remove(key)
+            finish(key, 1, _pending_visibility(key, commit.sha, token))
+        return False
+
     dispatch_keys = keys if recover else (
         *(key for key in keys if ALL_TARGETS[key].platform != "linux-x86_64"),
         *(key for key in keys if ALL_TARGETS[key].platform == "linux-x86_64"))
@@ -1268,8 +1302,8 @@ def run_remote_builds(
             finish(key, 130, "Aborted by operator before recovery" if recover else "Aborted by operator before dispatch",
                    aborted=True)
             continue
-        if linux_admission_blocked:
-            finish(key, 1, "Not dispatched: the preceding Linux native request has no verified unique run")
+        if admission_blocked:
+            finish(key, 1, admission_blocked)
             continue
         if recover:
             emit("status", key, "Recovering existing run (no dispatch)")
@@ -1303,16 +1337,18 @@ def run_remote_builds(
             logs[key].write(f"Dispatched {workflow(key)} on {commit.branch} for {commit.sha} ({version})")
             pending.append(key)
         except (RemoteBuildError, RemoteCancelled) as exc:
-            if linux:
-                # A failed/interrupted response does not establish whether GitHub
-                # accepted the request. Discover it; never send a second dispatch.
-                logs[key].write(f"Linux dispatch outcome uncertain: {exc}")
-                pending.append(key)
-                dispatch_interrupted = isinstance(exc, RemoteCancelled)
-            else:
-                finish(key, 1, f"Dispatch failed: {exc}", aborted=isinstance(exc, RemoteCancelled))
+            # No CLI error proves a predispatch rejection: GitHub may have accepted
+            # the request before its response failed. Discover it; never redispatch.
+            logs[key].write(f"Dispatch outcome uncertain: {exc}")
+            pending.append(key)
+            dispatch_interrupted = isinstance(exc, RemoteCancelled)
         if linux:
-            linux_admission_blocked = not discover_linux(key, interrupted=dispatch_interrupted)
+            if not discover_linux(key, interrupted=dispatch_interrupted):
+                admission_blocked = ("Not dispatched: the preceding Linux native request has no verified unique run. "
+                                     + _pending_visibility(key, commit.sha, token))
+        elif key in pending and not discover_windows(key):
+            admission_blocked = (f"Not dispatched: preceding {key} request remains unacknowledged. "
+                                 + _pending_visibility(key, commit.sha, token))
 
     deadline = clock() + appear_seconds if visibility_deadline is None else visibility_deadline
     while pending and len(runs) < len(pending) and not cancelled() and clock() < deadline:
@@ -1321,7 +1357,6 @@ def run_remote_builds(
                 continue
             lookup_existing(key)
         if len(runs) < len(pending):
-            any_refused = False
             for name in dict.fromkeys(workflow(key) for key in pending if key not in runs):
                 try:
                     if visibility_deadline is None:
@@ -1334,13 +1369,8 @@ def run_remote_builds(
                 except (RemoteBuildError, RemoteCancelled, ValueError):
                     refused = None
                 if refused:
-                    any_refused = True
                     for key in [key for key in pending if key not in runs and workflow(key) == name]:
-                        pending.remove(key)
-                        finish(key, 1, f"GitHub could not start the workflow (startup failure: repository Actions "
-                                       f"policy or workflow file): {refused}", url=refused)
-            if any_refused:
-                continue
+                        note_startup_failure(key, refused)
             _wait(4.0 if visibility_deadline is None else
                   min(4.0, max(0.0, visibility_deadline - clock())), cancelled, sleep)
     for key in [key for key in pending if key not in runs]:
@@ -1356,6 +1386,8 @@ def run_remote_builds(
             pending.remove(key)
             finish(key, 1, _pending_visibility(key, commit.sha, token))
 
+    if on_admitted is not None and not admission_blocked and not cancelled():
+        on_admitted()
     if between is not None and pending and not cancelled():
         between()
 

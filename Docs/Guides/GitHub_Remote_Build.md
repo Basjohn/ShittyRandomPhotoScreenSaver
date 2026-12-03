@@ -26,7 +26,7 @@ native core and the P1 harness) have their own workflow on the same contract (se
    Settings → Actions → General → Actions permissions → "Allow Basjohn, and select non-Basjohn, actions and reusable
    workflows" with **Allow actions created by GitHub** ticked. With "local actions only" every run ends at once in
    `startup_failure` (the first attempt, 8 Nov 2026); pre-flight now names this setting before dispatching, and a run
-   GitHub refuses to start is reported with its link. The Linux workflow needs the same setting.
+   GitHub refuses to start is logged with its link as an unattributed diagnostic unless it is bound to the exact request. Only exact-token run discovery acknowledges a dispatch. The Linux workflow needs the same setting.
 
 ## Running a remote build
 
@@ -39,7 +39,7 @@ native core and the P1 harness) have their own workflow on the same contract (se
 4. Tick **Screensaver + Diagnostic (GitHub)**, **Dashboard (GitHub)** or both. **Reddit Helper (local)** is
    pre-selected when its fingerprint says it is stale, and the two installers are pre-selected as on the venv tab;
    optionally tick **Linux Screensaver (GitHub runner)**, **Linux Dashboard (GitHub runner)**, or both.
-5. **Start Selected.** Both selected products are dispatched at once and build in parallel on separate runners. Each
+5. **Start Selected.** Each dispatch is acknowledged by exact run visibility before the next request starts; queued/building products then execute in parallel on separate runners. Each
    row shows `Queued`, `Building`, `Downloading`, `Validating`, `Publishing`; the progress line shows the runner's
    current step, and a **GitHub run** link opens the run in your browser. Each selected Linux profile also starts
    a separate Ubuntu run on the same pinned commit and downloads its separately named tarball into `release\linux`
@@ -291,3 +291,9 @@ Linux desktop behavior, frozen product support or package installation; `Linux_P
   there. On this tab a branch whose `linux-build.yml` predates the inputs fails its Linux dispatch (one cut before
   8 Nov has no Windows workflow either).
 - Physical acceptance (installing and running the products) is still the operator's.
+
+### Admission, layout and uncertain requests
+
+Build Foundry groups Windows GitHub builds, local workers, local installers and optional Linux jobs, retaining their existing defaults. Its short-work-area sizing includes the native frame so footer actions remain reachable.
+
+The shared remote owner acknowledges each request before sending the next; it does not wait for build completion. Optional Linux product subprocesses begin after common admission and admit the next profile only after their pinned SHA/profile/token/run-ID receipt. The existing visibility budget bounds admission, with no unexplained pacing sleeps. A CLI/network error can follow server acceptance: it retains the possibly accepted request for exact-token discovery, then blocks later admissions on unresolved uncertainty and prints recovery identity. An unbound startup failure cannot acknowledge or assign a run to the request. Cancellation still discovers/cancels accepted work; independent results are retained. Modeled fake-transport regressions establish client admission behavior, not GitHub's underlying service cause.
