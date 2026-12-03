@@ -621,6 +621,18 @@ product or closes the existing physical-desktop/device-loss gate.
 
 ## Immutable package deployment boundary (3 Dec 2026)
 
+The first authorized two-profile product batch exposed an output-ownership defect: generic Runner cleanup removed
+the entire shared `release/linux` directory after the first worker had read its native run ID. This erased
+`native_module/remote_build_manifest.json`; the second profile then refused before creating its worker log. A
+subsequent Dashboard-only preflight confirmed the missing input. The original Screensaver GitHub run remains
+unaffected. Scope Linux cleanup to the selected profile's expected archive, preserving accepted native inputs,
+peer archives and other shared data. Reproduce with real temporary filesystem sentinels before accepting the fix.
+The competing admission deadline was a separate proved source hazard, not the established cause of this batch.
+Both profile filesystem regressions fail against the previous implementation by deleting the manifest, and pass
+against selected-archive cleanup. Windows old-output and locked-output controls also pass (four focused cases).
+The accepted native input was restored from the isolated Debian copy, retaining module SHA-256
+`08d46104ab2ca307ca279762dbb8603402ef30c438cf16bca3300560817926eb` and run `46872168542`.
+
 The current tar installer owns shared themes and sounds; frozen theme discovery deliberately reads only that shared
 root. AppImage has no install step, so simply wrapping the executable would lose the curated catalogue on a fresh
 user profile. Preserve the catalogue contract by extending the Linux deployment owner with explicit absence-only

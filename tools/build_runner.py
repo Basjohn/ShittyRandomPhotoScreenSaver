@@ -1710,6 +1710,11 @@ def _clear_previous_product_output(
     runner-side guard also prevents a stale artifact from satisfying the footer.
     """
 
+    if job.key in {"linux_screensaver", "linux_dashboard"}:
+        # Linux products share this directory with accepted native inputs and peer outputs.
+        # The remote worker publishes just this profile's archive; it does not own the parent.
+        job.expected_artifact.unlink(missing_ok=True)
+        return
     targets = dict.fromkeys((job.output_dir, *(artifact.parent for artifact in job.companion_artifacts)))
     for target in targets:
         _clear_output_directory(target, attempts=attempts, delay_seconds=delay_seconds)

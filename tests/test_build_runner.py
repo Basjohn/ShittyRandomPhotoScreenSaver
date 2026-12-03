@@ -511,6 +511,30 @@ def test_helper_state_record_is_bounded_metadata(tmp_path):
     assert state.stat().st_size < 4096
 
 
+@pytest.mark.parametrize("key", ["linux_screensaver", "linux_dashboard"])
+def test_linux_cleanup_preserves_native_inputs_and_peer_products(tmp_path, key):
+    jobs = {job.key: job for job in build_runner.jobs_for_mode("github", tmp_path)}
+    job = jobs[key]
+    peer = jobs["linux_dashboard" if key == "linux_screensaver" else "linux_screensaver"]
+    manifest = job.output_dir / "native_module" / "remote_build_manifest.json"
+    manifest.parent.mkdir(parents=True)
+    native_identity = b'{"github_run_id": "46872168542"}'
+    manifest.write_bytes(native_identity)
+    peer.expected_artifact.write_bytes(b"accepted peer archive")
+    job.expected_artifact.write_bytes(b"stale selected profile")
+    unpacked = job.output_dir / "previously_unpacked_product"
+    unpacked.mkdir()
+    (unpacked / "sentinel").write_bytes(b"not owned by this dispatch")
+
+    build_runner._clear_previous_product_output(job)
+
+    assert not job.expected_artifact.exists()
+    assert manifest.read_bytes() == native_identity
+    assert build_runner._linux_native_run_id(tmp_path) == "46872168542"
+    assert peer.expected_artifact.read_bytes() == b"accepted peer archive"
+    assert (unpacked / "sentinel").read_bytes() == b"not owned by this dispatch"
+
+
 def test_run_job_clears_previous_product_output_before_expensive_worker(monkeypatch, tmp_path):
     script = tmp_path / "scripts" / "build.ps1"
     script.parent.mkdir()
