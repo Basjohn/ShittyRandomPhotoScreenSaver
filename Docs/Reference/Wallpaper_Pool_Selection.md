@@ -52,6 +52,13 @@ preview use the same pure bridge. The old fixed-list replacement action is remov
 
 ## Bounded acquisition and cache identity
 
+First-use Settings gap (3 Dec investigation): configuration readiness already counts custom RSS and enabled
+pools independently of cached files, but network acquisition starts only in the saver runtime. Settings should
+seed a small cache through the existing coordinator, capped at five accepted images across the selected sources,
+using its shared feed transport/backoff, host spacing and real-pixel dimension admission. This is a bounded
+first-use opportunity, not the normal runtime pool target or a second scheduler. Uncommitted Guided Setup drafts
+must not cause downloads. Retire/drain Settings cache work before a replacement runtime can write the same cache.
+
 Each real pass admits at most **two document opportunities** before image acquisition. Custom URLs/ordinary pools
 cost one; NASA costs two (search plus at most ONE selected manifest). Sources share a finite fair cursor, so many
 checked themes do not become an all-source request burst. Identical endpoint URLs are deduplicated per pass. A full

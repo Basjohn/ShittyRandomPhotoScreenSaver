@@ -19,6 +19,13 @@ milestone, not SMP work. Preserve SMP-compatible architecture without allocating
 
 ## 0. Scope and rules
 
+- [ ] First-use online wallpaper readiness (operator, 3 Dec): Settings currently performs no RSS/pool
+  acquisition; reuse the existing coordinator to gently seed at most five cached images while Settings is open
+  and after committed source enablement. Keep its network pacing/backoff/pixel admission and one cache writer;
+  retire Settings work before saver admission, without recurring polling or downloads for uncommitted drafts.
+  Separately reproduce the reported repeated no-source popup: configuration readiness already counts custom
+  RSS and enabled pools, so cache absence must not be used to hide a configuration/persistence failure.
+
 **If you are the lead (orchestrator):** read `Docs/Guides/Orchestrator_Handbook.md` before anything else, and run `tools/agent_handover.py` to see every agent worktree, its journal and its unmerged work. Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
 **Accepted baseline (not live work):** original Bubble, Extruded Bubble, Neon Lake (`shockwave_grid`),
