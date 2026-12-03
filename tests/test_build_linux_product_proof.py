@@ -43,6 +43,35 @@ def test_accepts_matching_packaged_identity(packaged_probe):
     assert validate_probe(binary, report)["module_sha256"] == report["module_sha256"]
 
 
+def test_launcher_runs_probe_but_payload_identity_remains_authoritative(packaged_probe, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools import linux_product_proof as proof
+
+    binary, report = packaged_probe
+    launcher = tmp_path / "launcher"
+    launcher.touch()
+    calls = []
+    def run(command, **_kwargs):
+        calls.append(command)
+        Path(command[2]).write_text(json.dumps(report))
+        return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+    monkeypatch.setattr(proof.subprocess, "run", run)
+    result = proof.run_probe(binary, tmp_path / "report.json", launch_path=launcher)
+    assert calls[0][0] == str(launcher.resolve()) and result["module_sha256"] == report["module_sha256"]
+    report["executable"] = str(launcher)
+    with pytest.raises(ValueError):
+        proof.run_probe(binary, tmp_path / "report.json", launch_path=launcher)
+
+
+def test_package_launcher_requires_explicit_profile(monkeypatch, capsys):
+    from tools import linux_smoke_dist
+    monkeypatch.setattr(linux_smoke_dist.lh, "require_linux", lambda: None)
+    with pytest.raises(SystemExit) as exc:
+        linux_smoke_dist.main(["payload", "--launcher", "launcher"])
+    assert exc.value.code == 2
+    assert "--launcher requires --profile" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("change", ["source", "failed", "executable", "module", "abi", "qt_origin", "shader", "missing_core"])
 def test_refuses_degraded_or_unrelated_proof(packaged_probe, change):
     binary, report = packaged_probe
@@ -116,6 +145,7 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, ref
     monkeypatch.setattr(linux_build, "_app_version", lambda: "0.0.0")
     monkeypatch.setattr(linux_build, "nuitka_arguments", lambda *args: ["fake-compile"])
     monkeypatch.setattr(linux_build, "_write_payload_extras", lambda *args: None)
+    monkeypatch.setattr(linux_build, "bundle_bzip_runtime", lambda *args: {})
     def payload_check(*args):
         if refusal == 'payload':
             raise ValueError('payload refusal')

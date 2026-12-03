@@ -329,7 +329,7 @@ On interruption the next lead checks the journal and cleans up only the task's r
 
 Both product entrypoints accept `--native-core-probe /absolute/path/report.json --platform offscreen` as the first argument. This diagnostic uses the canonical loader, records the native module hash and loaded Qt origins, and attaches an unshown host without opening a GPU device or changing Settings. Compiled probes must load the packaged module; source checks may pass `--module-dir` explicitly. The old `native/core/python/frozen_probe.py --out ...` build entry delegates to the same implementation. A source report is not frozen-product acceptance; actual Nuitka discovery and packaged origins must pass in the built executable.
 
-### Package layout staging (stage only)
+### Package staging and DEB assembly
 
 `python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-screensaver-x86_64 --profile screensaver --layout deb --output /absolute/new-stage` stages an existing compiled payload. Use `--profile dashboard` with its matching canonical payload directory, or `--layout appdir` to add `AppRun` and root desktop/icon files. The command requires the packaged native probe and ELF inventory (`readelf`); `--readelf /absolute/private-wrapper` selects inspection tooling without changing PATH or environment configuration. There is no skip-proof option and the destination must not exist.
 
@@ -338,3 +338,30 @@ On the target Debian baseline, `python tools/linux_deb_dependencies.py --stage /
 Both layouts preserve the complete payload under `usr/lib/<canonical-binary>/payload`. A sibling deployment script reuses the install/seed owner; `usr/bin/<canonical-binary>` resolves its relocated location, seeds only missing shared data and forwards every argument (default `/s`). Profile-specific Settings desktop entries use `/c`. `stage_manifest.json` records source identity, basename-derived version, ELF audit inputs, and complete file-hash/link inventories; it does not claim the probe reported product version or profile. Probe reports sit outside the immutable payload. The command builds in an owned temporary directory and atomically publishes without replacing an existing destination.
 
 These outputs are package-layout inputs, not shippable-format acceptance: the `deb` layout creates no `DEBIAN/control`, guesses no dependencies and invokes no `.deb` tool; the `appdir` layout creates no AppImage. The receipt's `runtime_entries` names the format-builder inputs; `audit_only_entries` (`proof/` and `stage_manifest.json`) must remain outside the eventual runtime package/AppDir. A format builder must select those explicit runtime roots rather than bundle the entire evidence-bearing stage. The original native identity remains in the immutable payload. Installation, loader closure and format-specific validation remain separate gates.
+
+On a Debian packaging host with `dpkg-dev` and `binutils`, assemble a DEB explicitly:
+`python tools/linux_deb_package.py --stage /absolute/new-stage --dependencies /absolute/dependencies.json --output /absolute/new-package.deb --maintainer 'Name <address>'`.
+The destination must be new. The builder verifies the unchanged stage and matching dependency receipt, checks
+Depends against dpkg's retained machine-readable substitutions, and packages only the declared runtime roots.
+It writes control metadata/checksums, invokes `dpkg-deb --root-owner-group` and publishes without replacing an
+existing file. It adds no maintainer scripts or second data initializer. The explicit maintainer is package
+metadata, not a guessed project contact. Tiny real-tool fixture tests do not establish SRPSS installed acceptance;
+actual product dependency closure, installation/coexistence, first launch and removal remain required.
+
+The DEB control also requires `pulseaudio-utils`, the owner of the `parec` capture and `pactl` control
+sidecars. MPRIS uses the bundled Python Jeepney client; it does not require a `gdbus` executable.
+Build dependency receipts on the intended distribution baseline: Debian metadata can contain package
+names which differ from Ubuntu. A successful Debian install does not establish Ubuntu compatibility.
+
+For an already installed package, check its real launcher without installing a tarball:
+`python tools/linux_smoke_dist.py /usr/lib/srpss-dashboard/payload --profile dashboard --launcher /usr/bin/srpss-dashboard --backend vulkan`.
+Select Screensaver's corresponding paths and profile separately. The harness seeds an isolated HOME/XDG
+profile through the launcher, verifies the actual payload/native identity, and checks hidden `/s` drawing,
+transition completion and `/c` liveness. It does not alter the operator's profile or prove GPU performance.
+
+The Linux build explicitly bundles a package-owned, licensed bzip2 provider under both the canonical
+`libbz2.so.1.0` and Qt FFmpeg's requested `libbz2.so.1` filenames. Its runtime-input receipt records source
+distribution/package/version, original and replacement hashes, license and ABI inspection. A deliberate
+refresh is logged; unrelated conflicts refuse. This shares the GLIBC 2.35 build floor and does not bundle
+libc or host graphics drivers. Repacking an earlier compiled payload must retain separate provenance;
+do not describe it as a new compilation or overwrite its original archive.

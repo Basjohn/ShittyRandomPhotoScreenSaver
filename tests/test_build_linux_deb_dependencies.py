@@ -65,7 +65,9 @@ class DebianOwner:
         assert any(arg.startswith("-l") and "PySide6" in arg for arg in command)
         if self.failure:
             raise subprocess.CalledProcessError(2, command, output="", stderr="no dependency information found for libhost.so.1")
-        return SimpleNamespace(stdout="shlibs:Depends=libc6 (>= 2.35), libstdc++6 (>= 12)\n", stderr="fixture diagnostics\n")
+        Path(next(arg[2:] for arg in command if arg.startswith("-O"))).write_text(
+            "shlibs:Depends=libc6 (>= 2.35), libstdc++6 (>= 12)\n")
+        return SimpleNamespace(stdout="verbose diagnostics\n", stderr="fixture diagnostics\n")
 
 
 def test_all_elf_inputs_private_self_attribution_and_external_owner(tmp_path, monkeypatch):
@@ -76,6 +78,8 @@ def test_all_elf_inputs_private_self_attribution_and_external_owner(tmp_path, mo
     receipt = deb.dependencies(stage, output, runner=owner, dpkg_shlibdeps="/private/dpkg-shlibdeps")
     assert receipt["depends"] == "libc6 (>= 2.35), libstdc++6 (>= 12)"
     assert receipt["stderr"] == "fixture diagnostics\n"
+    assert receipt["stdout"] == "verbose diagnostics\n"
+    assert receipt["substitution_output"].startswith("shlibs:Depends=")
     assert "libopenblas.so" in receipt["bundled_sonames"]
     assert "openblas" not in receipt["local_shlibs"]  # no invented ABI version for an unversioned private SONAME
     assert receipt["stage_manifest_sha256"] == hashlib.sha256((stage / "stage_manifest.json").read_bytes()).hexdigest()
@@ -138,11 +142,11 @@ def test_success_output_cannot_hide_host_qt_or_mutation(tmp_path, monkeypatch, c
     owner = DebianOwner()
     def runner(command, **kwargs):
         result = owner(command, **kwargs)
-        if "-O" in command:
+        if any(arg.startswith("-O") for arg in command):
             if case == "host_qt":
-                result.stdout = "shlibs:Depends=libqt6core6 (>= 6.8)\n"
+                Path(next(arg[2:] for arg in command if arg.startswith("-O"))).write_text("shlibs:Depends=libqt6core6 (>= 6.8)\n")
             elif case == "malformed":
-                result.stdout = "unexpected analysis output\n"
+                Path(next(arg[2:] for arg in command if arg.startswith("-O"))).write_text("unexpected analysis output\n")
             elif case == "timeout":
                 raise subprocess.TimeoutExpired(command, kwargs["timeout"])
             else:
@@ -151,6 +155,30 @@ def test_success_output_cannot_hide_host_qt_or_mutation(tmp_path, monkeypatch, c
     with pytest.raises((ValueError, subprocess.TimeoutExpired)):
         deb.dependencies(stage, tmp_path / "depends.json", runner=runner)
     assert not (tmp_path / "depends.json").exists()
+
+
+def test_failed_analysis_retains_full_output_but_reports_bounded_tail(tmp_path, monkeypatch):
+    stage = fixture_stage(tmp_path, monkeypatch)
+    owner = DebianOwner()
+    stdout = "verbose " * 20000
+    stderr = "early diagnostic\n" + "long error " * 2000 + "final error"
+    def runner(command, **kwargs):
+        if command[-1] == "--version":
+            return owner(command, **kwargs)
+        raise subprocess.CalledProcessError(7, command, output=stdout, stderr=stderr)
+    output = tmp_path / "depends.json"
+    with pytest.raises(RuntimeError) as caught:
+        deb.dependencies(stage, output, runner=runner)
+    failure_path = tmp_path / "depends.json.failure.json"
+    failure = json.loads(failure_path.read_text())
+    assert failure["kind"] == "linux_deb_dependency_failure" and failure["returncode"] == 7
+    assert failure["stdout"] == stdout and failure["stderr"] == stderr
+    assert failure["stage_manifest_sha256"] == hashlib.sha256((stage / "stage_manifest.json").read_bytes()).hexdigest()
+    assert str(failure_path) in str(caught.value) and "final error" in str(caught.value)
+    assert len(str(caught.value)) < 4500 and "verbose verbose" not in str(caught.value)
+    assert not output.exists()
+    with pytest.raises(FileExistsError, match="failure receipt"):
+        deb.dependencies(stage, output, runner=lambda *a, **k: pytest.fail("command ran"))
 
 
 @pytest.mark.parametrize("context", ["absent", "existing", "appeared"])
@@ -177,7 +205,7 @@ def test_reported_nuitka_wheel_stale_origin_path_has_bounded_warning(tmp_path, m
     owner = DebianOwner()
     def runner(command, **kwargs):
         result = owner(command, **kwargs)
-        if context == "appeared" and "-O" in command:
+        if context == "appeared" and any(arg.startswith("-O") for arg in command):
             outside.mkdir()
             # Outside the complete stage, so only the provider-context recheck
             # can catch it; immutable payload/stage hashes remain identical.

@@ -25,13 +25,16 @@ glibc compatibility follows the build machine: a binary built on glibc 2.39 need
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 from pathlib import Path, PurePosixPath
 
 REPO = Path(__file__).resolve().parents[1]
@@ -597,6 +600,144 @@ def _write_payload_extras(dist: Path, profile: str = "screensaver") -> None:
         icon.save(dist / "srpss.png")
 
 
+def bundle_bzip_runtime(dist: Path, *, runner=subprocess.run,
+                        distribution_reader=platform.freedesktop_os_release,
+                        checksum_root: Path = Path("/")) -> dict:
+    """Bundle the explicit package-owned BZip provider, alias and owned license.
+
+    This runtime input is independently attributed; compiled/native product
+    identities remain untouched. No host lookup fallback or dependency guess.
+    """
+    from rendering.native.elf_check import parse_elf
+    from tools.linux_native_inventory import facts_record, glibc_problems
+
+    distribution = distribution_reader()
+    if not distribution.get("ID") or not distribution.get("VERSION_ID"):
+        raise ValueError("BZip runtime source requires explicit distribution/version context")
+    package = "libbz2-1.0:amd64"
+    commands = []
+
+    def query(*arguments):
+        command = ["dpkg-query", *arguments]
+        commands.append(command)
+        return runner(command, check=True, capture_output=True, text=True, timeout=30).stdout
+
+    fields = query("-W", "-f=${binary:Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\t${db:Status-Status}", package).strip().split("\t")
+    if (len(fields) != 6 or fields[0].split(":")[0] != "libbz2-1.0" or fields[2] != "amd64"
+            or fields[3] != "bzip2" or fields[5] != "installed" or not fields[1] or not fields[4]):
+        raise ValueError("BZip input requires installed amd64 libbz2-1.0 with source package/version metadata")
+    listing = [Path(line) for line in query("-L", package).splitlines() if Path(line).is_absolute()]
+    candidates = {path.resolve(strict=True) for path in listing
+                  if re.fullmatch(r"libbz2\.so\.[0-9.]+", path.name) and path.is_file()}
+    licenses = [path for path in listing if path.name == "copyright" and path.is_file()]
+    if len(candidates) != 1 or len(licenses) != 1:
+        raise ValueError("BZip package must provide one unique library and one copyright file")
+    library = candidates.pop()
+    # Query registered lexical paths; merged-/usr canonicalization must not
+    # turn a package-owned alias into an unregistered guessed filename.
+    registered = next(path for path in listing if path.is_file() and path.resolve() == library)
+    copyright_path = licenses[0]
+    for path in (registered, copyright_path):
+        owners = query("-S", str(path)).strip().splitlines()
+        if len(owners) != 1 or owners[0].split(": ", 1) != [fields[0], str(path)]:
+            raise ValueError(f"BZip package ownership is ambiguous: {path}")
+    sums = []
+    for line in query("--control-show", package, "md5sums").splitlines():
+        digest, separator, relative = line.partition("  ")
+        if not separator or not re.fullmatch(r"[0-9a-f]{32}", digest) or Path(relative).is_absolute() or ".." in Path(relative).parts:
+            raise ValueError("malformed BZip package checksum metadata")
+        sums.append((digest, checksum_root / relative))
+
+    def verified_bytes(path):
+        data = path.read_bytes()
+        checksums = [digest for digest, registered_path in sums if registered_path.resolve() == path.resolve()]
+        if len(checksums) != 1 or hashlib.md5(data, usedforsecurity=False).hexdigest() != checksums[0]:
+            raise ValueError(f"BZip installed bytes differ from package checksums: {path}")
+        return data
+
+    data, copyright_bytes = verified_bytes(library), verified_bytes(copyright_path)
+    if not copyright_bytes.strip():
+        raise ValueError("BZip package copyright/license is empty")
+    def checked_facts(content):
+        facts = parse_elf(content)  # Enforces ELF64 little-endian amd64.
+        problems = glibc_problems(facts, (2, 35))
+        if facts.soname != "libbz2.so.1.0" or set(facts.needed) - {"libc.so.6"} or problems:
+            raise ValueError(f"unsupported BZip ELF input: SONAME={facts.soname}; needed={facts.needed}; {problems}")
+        return facts
+
+    facts = checked_facts(data)
+    dist = dist.resolve(strict=True)
+    canonical = dist / "libbz2.so.1.0"
+    if canonical.is_symlink() or (canonical.exists() and not canonical.is_file()):
+        raise ValueError(f"refusing nonregular BZip canonical output: {canonical}")
+    previous = canonical.read_bytes() if canonical.exists() else None
+    refresh = previous is not None and previous != data
+    if refresh:
+        checked_facts(previous)  # Deliberate refresh only of a valid canonical BZip image.
+    digest = hashlib.sha256(data).hexdigest()
+    receipt = {"schema_version": 1, "kind": "linux_runtime_input", "runtime": "bzip2",
+               "distribution": {"id": distribution["ID"], "version": distribution["VERSION_ID"]},
+               "binary_package": fields[0], "binary_version": fields[1], "architecture": fields[2],
+               "source_package": fields[3], "source_version": fields[4],
+               "source_library": str(library), "sha256": digest, "package_md5_verified": True,
+               "previous_canonical_sha256": hashlib.sha256(previous).hexdigest() if refresh else None,
+               "elf": facts_record(facts), "maximum_glibc": "2.35",
+               "bundled_files": {name: digest for name in ("libbz2.so.1.0", "libbz2.so.1")},
+               "copyright_source": str(copyright_path),
+               "copyright_sha256": hashlib.sha256(copyright_bytes).hexdigest(), "commands": commands}
+    outputs = {dist / name: data for name in receipt["bundled_files"]}
+    outputs[dist / "runtime_inputs/bzip2/copyright"] = copyright_bytes
+    outputs[dist / "runtime_inputs/bzip2/receipt.json"] = (json.dumps(receipt, indent=2) + "\n").encode()
+    for path, content in outputs.items():
+        if path == canonical and refresh:
+            continue
+        if (not path.resolve().is_relative_to(dist) or path.is_symlink()
+                or (path.exists() and (not path.is_file() or path.read_bytes() != content))):
+            raise ValueError(f"refusing conflicting BZip payload output: {path}")
+    created = []
+    created_directories = []
+    replacement = None
+    try:
+        for path, content in outputs.items():
+            if path == canonical and refresh:
+                continue  # Replace last, after every other output was written successfully.
+            if path.exists():
+                continue  # Exact same package-attributed bytes already present.
+            missing = []
+            parent = path.parent
+            while not parent.exists():
+                missing.append(parent)
+                parent = parent.parent
+            for directory in reversed(missing):
+                directory.mkdir()
+                created_directories.append(directory)
+            with path.open("xb") as stream:
+                created.append(path)
+                stream.write(content)
+            path.chmod(0o644)
+        if refresh:
+            with tempfile.NamedTemporaryFile(prefix=".libbz2-refresh-", dir=dist, delete=False) as stream:
+                replacement = Path(stream.name)
+                stream.write(data)
+            replacement.chmod(0o644)
+            if canonical.is_symlink() or canonical.read_bytes() != previous:
+                raise ValueError("BZip canonical bytes changed during runtime refresh")
+            os.replace(replacement, canonical)
+            replacement = None
+    except (OSError, ValueError):
+        if replacement is not None:
+            replacement.unlink(missing_ok=True)
+        for path in reversed(created):
+            path.unlink()
+        for directory in reversed(created_directories):
+            directory.rmdir()
+        raise
+    if refresh:
+        print(f"[LINUX-BUILD] refreshed unpublished BZip canonical: previous sha256={receipt['previous_canonical_sha256']}; verified package sha256={digest}", flush=True)
+    print(f"[LINUX-BUILD] bundled BZip {fields[1]} ({fields[2]}), sha256={digest}; license and runtime input receipt retained", flush=True)
+    return receipt
+
+
 def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", *,
           native_artifact: Path | None = None, native_run_id: str = "", native_run_attempt: str = "", native_run_receipt: Path | None = None,
           product_commit: str = "") -> Path:
@@ -630,6 +771,7 @@ def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", 
     shutil.copy2(native_artifact / "remote_build_manifest.json", native_dest)
     (native_dest / "product_native_identity.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
     _write_payload_extras(dist, profile)
+    bundle_bzip_runtime(dist)
     # Test this executable's actual Nuitka import/origin layout before publishing
     # any format. The unshown probe does not open a GPU or alter a user profile.
     from tools.linux_product_proof import run_probe

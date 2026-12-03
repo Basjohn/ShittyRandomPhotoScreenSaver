@@ -119,6 +119,25 @@ def _private_inputs(payload: Path, files: list[dict], package: str) -> tuple[str
         matches = [item for item in files if Path(item["path"]).name == soname]
         if not matches or any(item["sha256"] != provider["sha256"] for item in matches):
             raise ValueError(f"bundled SONAME lacks an unambiguous matching loader filename: {soname}")
+    # Some portable consumers request a loader alias different from the
+    # provider's DT_SONAME (Qt FFmpeg libbz2.so.1 vs Ubuntu's libbz2.so.1.0).
+    # Attribute only a real, needed, bundled filename with identical ELF bytes;
+    # never create an alias from a host package or SONAME spelling alone.
+    for alias in sorted({name for entry in files for name in entry["needed"]} - providers.keys()):
+        matches = [item for item in files if Path(item["path"]).name == alias]
+        if not matches:
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9_.+\-]+", alias):
+            raise ValueError(f"unsafe bundled loader alias: {alias!r}")
+        declared = {item.get("soname") for item in matches}
+        if declared == {None}:
+            continue  # Ordinary extension/plugin filenames have no public ABI metadata.
+        if len(declared) != 1:
+            raise ValueError(f"ambiguous bundled loader alias: {alias}")
+        canonical = providers.get(next(iter(declared)))
+        if canonical is None or any(item["sha256"] != canonical["sha256"] for item in matches):
+            raise ValueError(f"bundled loader alias differs from canonical provider: {alias}")
+        providers[alias] = matches[0]
     missing_qt = sorted({name for item in files for name in item["needed"]
                          if name.startswith("libQt6") and name not in names})
     if missing_qt:
@@ -136,6 +155,21 @@ def _private_inputs(payload: Path, files: list[dict], package: str) -> tuple[str
     return "\n".join(lines) + ("\n" if lines else ""), directories, providers, warnings
 
 
+def parse_depends(stdout: str) -> str:
+    """Validate dpkg-shlibdeps substitution output and return its linked dependencies."""
+    if not isinstance(stdout, str):
+        raise ValueError("missing dpkg-shlibdeps substitution output")
+    lines = stdout.strip().splitlines()
+    if len(lines) != 1 or not lines[0].startswith("shlibs:Depends="):
+        raise ValueError(f"unexpected dpkg-shlibdeps substitution output: {stdout!r}")
+    depends = lines[0].split("=", 1)[1].strip()
+    if not depends:
+        raise ValueError("empty linked Depends for the compiled SRPSS payload")
+    if re.search(r"(?:^|[,|])\s*(?:libqt6|qt6-)", depends, re.IGNORECASE):
+        raise ValueError(f"unexpected host Qt dependency: {depends}")
+    return depends
+
+
 def dependencies(stage: Path, output: Path, *, dpkg_shlibdeps: str = "dpkg-shlibdeps",
                  runner=subprocess.run) -> dict:
     stage = stage.resolve(strict=True)
@@ -143,6 +177,9 @@ def dependencies(stage: Path, output: Path, *, dpkg_shlibdeps: str = "dpkg-shlib
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"dependency receipt already exists: {output}")
     output = output.resolve()
+    failure_output = output.with_name(output.name + ".failure.json")
+    if failure_output.exists() or failure_output.is_symlink():
+        raise FileExistsError(f"dependency failure receipt already exists: {failure_output}")
     if output.is_relative_to(stage):
         raise ValueError("dependency receipt must be outside the immutable stage")
     manifest, manifest_bytes, payload, files = _verified_stage(stage)
@@ -164,22 +201,26 @@ def dependencies(stage: Path, output: Path, *, dpkg_shlibdeps: str = "dpkg-shlib
             encoding="utf-8")
         local = work / "debian/shlibs.local"
         local.write_text(local_shlibs, encoding="utf-8")
-        command = [dpkg_shlibdeps, "-O", "-v", f"-L{local}", f"-x{package}"]
+        substitution = work / "substvars"
+        command = [dpkg_shlibdeps, f"-O{substitution}", "-v", f"-L{local}", f"-x{package}"]
         command.extend(f"-l{directory}" for directory in directories)
         command.extend(f"-e{payload / item['path']}" for item in files)
         try:
             result = runner(command, cwd=work, check=True, capture_output=True, text=True, timeout=120)
         except subprocess.CalledProcessError as exc:
-            raise RuntimeError(f"dpkg-shlibdeps refused dependency closure:\n{exc.stderr}\n{exc.stdout}") from exc
-    lines = result.stdout.strip().splitlines()
-    if len(lines) != 1 or not lines[0].startswith("shlibs:Depends="):
-        raise ValueError(f"unexpected dpkg-shlibdeps substitution output: {result.stdout!r}")
-    depends = lines[0].split("=", 1)[1].strip()
-    if not depends:
-        raise ValueError("empty linked Depends for the compiled SRPSS payload")
-    # External Qt must never be made acceptable by host package metadata.
-    if re.search(r"(?:^|[,|])\s*(?:libqt6|qt6-)", depends, re.IGNORECASE):
-        raise ValueError(f"unexpected host Qt dependency: {depends}")
+            failure = {"schema_version": 1, "kind": "linux_deb_dependency_failure", "profile": manifest["profile"],
+                       "source_identity": manifest["source_identity"],
+                       "stage_manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                       "command": command, "returncode": exc.returncode,
+                       "stdout": exc.stdout or "", "stderr": exc.stderr or ""}
+            failure_output.parent.mkdir(parents=True, exist_ok=True)
+            with failure_output.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(json.dumps(failure, indent=2) + "\n")
+            tail = "\n".join((exc.stderr or "").splitlines()[-20:])[-4000:]
+            raise RuntimeError(f"dpkg-shlibdeps refused dependency closure (exit {exc.returncode}); "
+                               f"full diagnostics: {failure_output}\n{tail}") from None
+        substitution_output = substitution.read_text(encoding="utf-8")
+    depends = parse_depends(substitution_output)
     after, after_bytes, _, after_files = _verified_stage(stage)
     if after_bytes != manifest_bytes or after != manifest:
         raise ValueError("stage changed during dependency analysis")
@@ -190,9 +231,11 @@ def dependencies(stage: Path, output: Path, *, dpkg_shlibdeps: str = "dpkg-shlib
                "source_identity": manifest["source_identity"], "version": manifest["version"],
                "depends": depends, "dpkg_shlibdeps_version": version.stdout.strip(),
                "command": command, "stdout": result.stdout, "stderr": result.stderr,
+               "substitution_output": substitution_output,
                "warnings": warnings,
                "local_shlibs": local_shlibs,
-               "bundled_sonames": {name: {"path": item["path"], "sha256": item["sha256"]}
+               "bundled_sonames": {name: {"path": item["path"], "sha256": item["sha256"],
+                                          "declared_soname": item.get("soname")}
                                    for name, item in sorted(providers.items())},
                "elf_files": [{"path": item["path"], "sha256": item["sha256"]} for item in files],
                "format_acceptance": False,

@@ -66,11 +66,12 @@ def validate_probe(binary: Path, report: dict) -> dict:
             "abi": runtime["abi"], "qt": runtime["qt_runtime"]}
 
 
-def run_probe(binary: Path, report_path: Path, *, env: dict | None = None) -> dict:
+def run_probe(binary: Path, report_path: Path, *, env: dict | None = None,
+              launch_path: Path | None = None) -> dict:
     report_path = report_path.resolve()
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.unlink(missing_ok=True)  # A failed child must never accept an older receipt.
-    result = subprocess.run([str(binary.resolve()), "--native-core-probe", str(report_path),
+    result = subprocess.run([str((launch_path or binary).resolve()), "--native-core-probe", str(report_path),
                              "--platform", "offscreen"], env=env, capture_output=True, timeout=45)
     report_path.with_suffix(".stdout.txt").write_bytes(result.stdout + result.stderr)
     if result.returncode:

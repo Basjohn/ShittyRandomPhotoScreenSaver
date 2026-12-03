@@ -128,9 +128,12 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("product", type=Path)
     parser.add_argument("--profile", choices=tuple(PROFILES))
+    parser.add_argument("--launcher", type=Path, help="installed package launcher; product is its payload directory")
     parser.add_argument("--backend", choices=("vulkan", "opengl"), default="vulkan")
     parser.add_argument("--display", default=":95")
     args = parser.parse_args(argv)
+    if args.launcher is not None and args.profile is None:
+        parser.error("--launcher requires --profile")
     product = args.product.resolve()
     profile_name = args.profile or ("dashboard" if "-linux-dashboard-" in product.name else "screensaver")
     _, binary, install_id = PROFILES[profile_name]
@@ -151,12 +154,16 @@ def main(argv: list[str]) -> int:
     display = args.display
     env = lh.child_env(display, profile, logs)
     env["HOME"] = str(home)
-    subprocess.run([str(product / "install.sh")], env=env, check=True)
-    installed = home / ".local" / "opt" / install_id / binary
+    if args.launcher is None:
+        subprocess.run([str(product / "install.sh")], env=env, check=True)
+        installed = home / ".local" / "opt" / install_id / binary
+        launch = installed
+    else:
+        installed = product / binary
+        launch = args.launcher.resolve(strict=True)
+        if not launch.is_file():
+            return _fail(f"package launcher is not a file: {launch}")
     data = profile / "data" / "SRPSS"
-    for required in (installed, data / "themes", data / "presets" / "visualizer_modes", data / "sounds"):
-        if not required.exists():
-            return _fail(f"install.sh did not produce {required}")
 
     xvfb = lh.start_xvfb(display)
     child = None
@@ -164,7 +171,10 @@ def main(argv: list[str]) -> int:
     frozen_output = out / "frozen_stdout.txt"
     try:
         lh.copy_repo_images(work / "images")
-        identity = run_probe(installed, out / "native_probe.json", env=env)
+        identity = run_probe(installed, out / "native_probe.json", env=env, launch_path=launch)
+        for required in (installed, data / "themes", data / "presets" / "visualizer_modes", data / "sounds"):
+            if not required.exists():
+                return _fail(f"deployment did not produce {required}")
         lh.seed_profile(env, work / "images", 4, application=app_profile, native_smoke=True)
         gl_fact = "not requested (Vulkan)"
         if args.backend == "opengl":
@@ -182,7 +192,7 @@ def main(argv: list[str]) -> int:
         rendered_scene = False
         with frozen_output.open("wb") as stdout_file:
             child = subprocess.Popen(
-                [str(installed), "/s", "--exit-after", "20", lh.log_dir_arg(logs),
+                [str(launch), "/s", "--exit-after", "20", lh.log_dir_arg(logs),
                  "--frame-trace", f"--graphics-backend={args.backend}", "-platform", "xcb"],
                 env=env, stdout=stdout_file, stderr=subprocess.STDOUT,
             )
@@ -218,7 +228,7 @@ def main(argv: list[str]) -> int:
             {"profile": profile_name, "requested_backend": args.backend, "identity": identity, **drawn}, indent=2), encoding="utf-8")
         print(f"[SMOKE] /s rendered: {'; '.join(diagnostics)}; Xvfb GL: {gl_fact.splitlines()[0]}")
 
-        settings = subprocess.Popen([str(installed), "/c", lh.log_dir_arg(logs), "-platform", "xcb"],
+        settings = subprocess.Popen([str(launch), "/c", lh.log_dir_arg(logs), "-platform", "xcb"],
                                     env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
         try:
             time.sleep(12)

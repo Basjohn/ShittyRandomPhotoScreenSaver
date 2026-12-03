@@ -815,3 +815,59 @@ Nineteen focused controls passed; Terra High source review is clear. A positive 
 against the final rebuilt stage remains open. This tool creates no DEB, mutates no stage and establishes no runtime
 loader origin or optional-feature availability. Debian tool packages downloaded privately for investigation were
 not installed globally and are not themselves a dependency-closure proof.
+
+The operator subsequently approved installing `dpkg-dev` and `binutils`: 19 new Debian packages, no upgrades or
+removals. Real Debian controls confirmed same-package private-library attribution and exposed that verbose dpkg
+debug output shares stdout with `-O`; the owner now uses its documented dedicated substitution output file and
+retains verbose diagnostics separately. Twenty-six focused Debian checks passed, including a real tiny DEB
+build/inspection/extraction with a deliberately stubbed stage verifier, not a product acceptance claim.
+Failed owner analysis now retains complete diagnostics in an ineligible failure receipt and prints a bounded
+summary, preventing megabytes of verbose output from flooding the operator/agent context.
+
+Final Dashboard product run `47136858279` succeeded for compiled source `274fa12e11d9b567632ebe643d639174b08e5fe1`.
+Its local common stage passed the actual packaged native probe and contains 215 ELF files; matching private
+QtConcurrent is present and the earlier unresolved private Qt closure is gone. The full Debian dependency
+audit then failed on a distinct real alias: retained Qt FFmpeg `libavformat.so.63` needs `libbz2.so.1`, while
+Debian's package-owned filename resolves to `libbz2.so.1.0` and its shlibs metadata declares only ABI `1.0`.
+Do not infer a host dependency or ignore missing metadata. The admitted next slice is an explicit licensed
+portable bzip2 runtime from the Ubuntu build baseline, verified private filename attribution and real loader
+selection proof. A repack must preserve original compiled/native identity and separately record added bytes.
+This small runtime is neither libc nor a graphics driver. Product DEB assembly remains unaccepted until that
+dependency boundary and the later install/coexistence gates pass.
+
+The Screensaver final run `47136801008` also passed. Both exact final products contain 215 ELF images and passed
+the required private Qt closure and packaged native probes. Their CI invisible installed Vulkan checks retained
+243 Screensaver and 358 Dashboard native presented cycles, with a completed transition in each; this is activity
+evidence, not hardware timing. Receipts: `.artifacts/evidence/build/linux_products/20261203_final/`.
+The bzip2 failure was narrowed further: the canonical library is already bundled, while its requested `.so.1`
+alias is absent. An explicit runtime refresh/alias/license step must account for Nuitka-transformed preexisting
+library bytes rather than falsely calling them identical to an installed source package. Keep that refresh
+separate from the unchanged compiled executable/native identity and preserve the original archives.
+
+## Actual DEB acceptance slice (3 Dec)
+
+The bzip2 boundary is corrected at the Linux build input. The explicit repack preserves both original compiled
+archives and executable/native identities, recording every changed/added file separately. Debian's installed
+`libbz2-1.0` 1.0.8-6 supplies the canonical and requested alias bytes, SHA-256
+`c630f057efedc12f848710d71f40283895591e5b4608539f387895c64e0553da`. Ownership, package metadata,
+license, ELF SONAME and GLIBC requirements were verified; actual requirements are below the 2.35 floor.
+A fresh-process Qt `libavformat.so.63` load mapped the verified private alias; both complete dependency analyses
+and packaged native probes then passed. This is tested loader selection, not a promise about arbitrary preloads.
+
+Both final DEBs were assembled from these stages, with linked host requirements from real Debian metadata and
+mandatory `pulseaudio-utils` for parec/pactl. APT installed only the two test applications; same-version reinstall
+passed. Actual system launchers passed hidden Vulkan `/s` drawing/transition and `/c` liveness in separate isolated
+profiles. Both installation orders and both peer-removal orders passed native identity and full payload inventory
+checks. Three authored Settings/preset/theme markers survived all operations. Tar install with the documented
+`--keep-themes --keep-presets` flags and tar uninstall retained shared data while system peers existed. Default
+tar replacement policy is unchanged. Both test DEBs were removed afterward; operator Spotify/login was untouched.
+
+These are Debian 13 candidates, not Ubuntu acceptance or a published release. Dependency names include the
+packaging host's ABI naming. Version-changing upgrade, clean baseline and release automation remain open.
+AppImage is still a separate format gate; no new compilation is needed. Windows focused package/build controls:
+96 passed, one Linux-only skip. Debian focused builder/dependency/runtime/probe controls: 69 passed, including
+a tiny real dpkg-deb build/extraction (that fixture alone is not product proof).
+
+Receipts and installed smoke: `.artifacts/evidence/build/linux_products/20261203_final/`, including
+`deb-coexistence/`, `dashboard-deb-smoke/`, `screensaver-deb-smoke/` and `deb-packaging/`.
+The original runtime archives remain under `release/linux/`; explicit repacked DEBs are retained separately.

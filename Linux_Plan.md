@@ -43,7 +43,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | Import graph | all app modules import (only a deliberately Windows-only utility refuses) |
 | Settings (`/c`), Guided Setup, themes | renders; Glass/Acrylic use the opaque theme material underlay |
 | Saver (`/s`): sources, transitions, widgets, visualizer | Historical GL route was checked; this does not validate the current native renderer on Linux |
-| Current native core | GitHub Linux module admitted; Debian import, transport, hidden Vulkan drawing and loss/retry pass. Frozen product route remains unverified (§2). |
+| Current native core | GitHub Linux module admitted; Debian import, transport, hidden Vulkan drawing and loss/retry pass. Both frozen products pass hidden installed Vulkan smoke (§2). |
 | Monitor hotplug (RandR add/remove) | generations reveal (churn harness) |
 | Media widget (now playing + transport + seek + artwork) | MPRIS controller (jeepney) |
 | Visualizer audio | default-sink monitor via `parec` sidecar |
@@ -52,9 +52,9 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | Held-left orbit | Qt mouse grab (no cursor confinement) |
 | Credentials | IMAP password `plain::` 0600; OAuth tokens and Steam not persisted (see §2) |
 | `/p` preview, `.scr`, Reddit secure-desktop helper, Inno installer | Windows-only by nature |
-| Product build | Historical standalone Screensaver smoke; Dashboard 5.1.4 tarball installed/run in Debian WSL2 by operator, exposing absent native core; updated native-capable products and package smoke unverified |
+| Product build | Both final 5.1.5 native-capable products built; tar and actual installed DEB hidden smoke pass in Debian WSL2 |
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
-| Distribution | Existing tarball and per-user installer only; DEB / AppImage and Flatpak assessment admitted below, not shipped |
+| Distribution | Tarball retained; both DEBs assembled and install/coexist/remove checked in Debian; AppImage and bounded Flatpak work remain; no release publication |
 
 ## 2. Ordered checklist
 
@@ -101,19 +101,14 @@ The mapped-header correction and real suspended/killed-worker recovery controls 
 `Docs/Future_Work/Linux_Native_Core_Investigation.md`. Preserve data-only ELF providers and strict image provenance.
 Source Debian import, packet table/D1/D2, hidden Vulkan drawing, lost/retry recovery and the selected product-route,
 background/transition and lifecycle checks have retained receipts in the focused investigation. Do not repeat them
-without a changed boundary. Both frozen products from source `d7c8942c7706fbbdb325872e27298209a5f66463`
-passed private invisible installed Vulkan smoke: Screensaver presented 761 cycles, Dashboard 757, and each
-completed one transition with a clean retained chain. Receipts are under
-`.artifacts/evidence/build/linux_products/20261203/{screensaver,dashboard}-local-smoke/native_acceptance.json`.
-These observations do not establish source emission or freshness, physical desktop behavior, hardware audio,
-power/idle, or native GPU pacing. The builds predate the recorder and mapped-header corrections; the final
-candidate rebuild remains in §2D. Use selected profile/API cases with explicit capability limits.
+without a changed boundary. Use the accepted final compiled products from source
+`274fa12e11d9b567632ebe643d639174b08e5fe1` for the remaining format work; both passed native identity, private Qt
+closure and invisible installed Vulkan CI checks. Retain the receipts under
+`.artifacts/evidence/build/linux_products/20261203_final/` and the focused investigation. These observations do not
+establish source emission or freshness, physical desktop behavior, hardware audio, power/idle or native GPU pacing.
+Use selected profile/API cases with explicit capability limits and separately attribute runtime repack additions.
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
-
-- [ ] Rebuild both final candidate profiles after the QtConcurrent dependency correction and the recorder and
-  mapped-header fixes, then run the focused frozen checks against those exact artifacts. Preserve the native
-  manifest and source identities; never admit a quarantined payload as a product.
 
 - [ ] **Freeze validated runtime/tool versions after both platforms clear** (operator, 3 Dec): inventory Python,
   Qt/PySide/Shiboken and wheel/build-tool version authorities and workflow selectors. Pin the validated versions
@@ -136,8 +131,9 @@ candidate rebuild remains in §2D. Use selected profile/API cases with explicit 
   bundles. Retain independent diagnostic/reference-tool needs explicitly in the development/tooling contract.
 - [ ] Wire the format builders to the selected runtime entries in the proven common
   `tools/linux_package_stage.py` layout and retain its audit-only receipts separately. Both current frozen
-  payloads passed staging and each contained 228 inventoried ELFs; the retained manifests are under
-  `.artifacts/evidence/build/linux_products/20261203/`. This is not yet a built DEB or AppImage.
+  payloads passed staging with 215 inventoried ELFs each; actual DEBs also passed installed smoke and
+  coexistence/removal. Receipts: `.artifacts/evidence/build/linux_products/20261203_final/`.
+  Wire the remaining AppImage and release automation; do not repeat the completed local DEB path.
   Compile each profile once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
   AppImage. Do not compile separate copies for each format; keep one renderer, settings/runtime/data-path
   authority and version/commit identity. Both Screensaver (`srpss-screensaver`) and Dashboard
@@ -153,37 +149,21 @@ candidate rebuild remains in §2D. Use selected profile/API cases with explicit 
   Use `tools/linux_payload_inventory.py` on each finished payload; its recursive ELF/name/version receipt is an
   audit input, not loaded-origin or dependency-closure acceptance.
   Use `tools/linux_deb_dependencies.py --stage <verified-deb-stage> --output <new-receipt.json>` on the
-  target Debian baseline for versioned linked Depends. Its source/negative controls pass; the actual old payload
-  correctly refuses its 13 unresolved private Qt SONAMEs. Run the positive owner check on the final rebuilt stage
-  before using its receipt for DEB control metadata. Debian `dpkg-shlibdeps`/binutils must be available explicitly;
+  target Debian baseline for versioned linked Depends. Both final stages passed real owner analysis after
+  the licensed bzip2 alias/provider correction; the original incomplete payload remains a negative control. Debian `dpkg-shlibdeps`/binutils must be available explicitly;
   private package downloads alone do not establish a working toolchain or dependency closure.
-  - [ ] Correct the observed Linux-only private Qt dependency gap before DEB Depends generation: the actual
-    Screensaver inventory contains 228 ELF images, including retained QtMultimedia needing missing
-    `libQt6Concurrent.so.6`. Keep the Windows prune policy (its Multimedia imports no Concurrent), but stop
-    translating that exclusion to Linux. Translate the existing qpdf plugin exclusion consistently. Then verify
-    a future authorized payload/repack has the exact matching wheel provider and closure, with an explicit source/
-    byte receipt; current immutable products stay unchanged. The source candidate also prunes the directly
-    evidenced unused QML families/orphan server-style frameworks through the shared owner, checks authored
-    imports against that owner's allowlist and refuses unresolved private Qt SONAMEs before publication.
-    Preserve Wayland client plugins and validate the resulting actual payload. Findings:
-    `.artifacts/handover/linux_packaging/actual_payload_audit.md`.
-- [ ] **DEB first:** package both profiles using the existing staged payload and deterministic metadata
-  (`amd64`, valid Debian version, unique package/desktop IDs, accurate Depends/Recommends, checksums). APT
-  installation (`sudo apt install ./<package>.deb`) resolves dependencies; no user-facing prerequisite list
-  of Qt libraries. Install immutable package files and desktop entries/icons in package-owned system paths,
-  not a root copy of the user's home. Reconcile shared curated assets through one owner (shared package or
-  equivalent non-conflicting design); user data remains XDG-owned, initialized per user through the product's
-  existing curated-data policy. Never run the tarball's per-user installer as root; no root writes to home,
-  destructive overwrite of authored presets/themes or peer profile removal. Verify clean install, launch
-  `/s` and `/c`, upgrade, both install orders, uninstall one while retaining the other, user Settings preservation,
-  migration/coexistence with the old per-user install and launcher resolution. Document optional idle activation
-  for the Screensaver; no new lock screen or unauthorized desktop autostart.
-- [ ] **Prove package first launch and peer preservation:** common staging already emits DEB/AppImage launchers
-  invoking the single deployment owner's `--seed-missing-data` operation before startup. Its shared XDG lock
-  preserves existing catalogues; tar uninstall already verifies system peers through canonical `dpkg-query`
-  ownership. Exercise these implemented boundaries in actual DEB/AppImage installs, both profile orders,
-  tar coexistence, removal of one profile and malformed/partial peer ownership. Keep immutable payloads separate
-  from per-user data; no application installation into the user's home and no second initializer.
+- [ ] **Finish DEB release integration:** local assembly, actual installed launchers (`/s` native Vulkan
+  drawing/transition and `/c`), same-version reinstall, both installation/removal orders, tar coexistence with
+  explicit keep-data flags and three authored-data preservation markers passed for both profiles in Debian 13.
+  Completed evidence belongs in `Linux_Native_Core_Investigation.md`, not another replay checklist.
+  Exercise a version-changing upgrade and clean supported-baseline dependency install in release automation;
+  Debian 13 dependency names do not establish Ubuntu support. Bind the package to its dependency/runtime-input
+  receipts and expose both profiles through Build Runner without another compilation. No publication is implied.
+  Use `tools/linux_deb_package.py`; the guide owns its CLI. Do not rerun the tar installer as root or replace
+  authored data. Optional Screensaver idle activation stays user-controlled; no lock-screen/autostart feature.
+- [ ] **AppImage first launch and peer preservation:** reuse the deployment owner already validated for DEB;
+  check the remaining format's read-only/relocation boundary and profile coexistence. Existing malformed/partial
+  dpkg peer ownership controls remain the regression bar; do not invent another initializer.
 - [ ] **AppImage second:** generate an AppDir per profile from the same payload, with relocatable AppRun,
   desktop entry/icon and pinned packaging tools. Bundle portable runtime dependencies without overriding the
   host graphics stack. Resolve all writes, logs, settings and curated-data initialization outside the read-only
@@ -389,3 +369,10 @@ resurrect a parallel long-lived branch, reset main or rewrite history.
 - `tests/test_build_runner.py::test_preflight_passes_a_complete_release_tree`: missing Waveform floor textures.
 - Reddit cards display raw `requests` exception text (proxy/connection errors) to the user.
 - Headless churn: main-process RSS ~490 → 780 MB over three hotplug generations under llvmpipe; not investigated.
+
+## Bounded packaging follow-ups
+
+- [ ] Classify Qt FFmpeg optional PipeWire symbol warnings observed during the isolated direct loader probe;
+  retain diagnostics and test the intended optional-feature policy. Proven Pulse/parec behavior is separate.
+- [ ] Investigate the nonfatal GitHub Screensaver cache-save failure on run `47136801008` at the next Runner
+  maintenance slice; the product build and smoke succeeded. Do not rebuild solely for this annotation.
