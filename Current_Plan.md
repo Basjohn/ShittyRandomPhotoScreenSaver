@@ -426,13 +426,18 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   1 Dec: immediately after Linux 8.20 in the promoted sequence).** Every
   write re-serialises the whole `settings_v2.json` (795 KB, a 711-key Visualizer section): the writer's `json.dumps`
   holds the GIL about 6 ms per write and grows with the file. The store is one encapsulated owner
-  (`core/settings/json_store.py`: keys to values, one writer thread), so the change stays inside it: split the file by owner and rewrite only the
+  (`core/settings/json_store.py`: keys to values, one writer thread). Keep that authority and its ordered writer;
+  establish the manager/store change-set boundary before splitting persistence by owner and rewriting only the
   part that changed. The Visualizer gets its own file (operator, 29 Nov): its section lives under the `widgets` root, so a
   per-root split alone would not isolate it, and its section and Custom cache are written together, so one file keeps that
   write atomic. Per-mode files only if the measurement asks for them. Carry: the one-file migration both ways, atomicity of a
   write that spans roots, backups and restore, and the readers of the file itself (`storage_paths.py`,
   `tools/visualizer_live_check.py`, `tools/settings_window_probe.py`, 16 tests). Measure before and after on a
   real-sized copy.
+  - [ ] Start with the source inventory and scoped Studio-prerequisite reconciliation, then follow the ordered
+    design/proof slices in [the storage change boundary](Docs/Architecture/Settings_Bucket_Persistence_Contract.md#storage-change-boundary).
+    `set_many` is not currently a single transaction; splitting files alone does not provide a recoverable
+    cross-owner commit. Keep one manager/store/writer authority and preserve the active Studio editing contract.
   - [ ] Preserve and maintain `Spec.md` and its linked visualizer/transition contracts throughout the Settings
     changes (operator, 2 Dec). Keep canonical keys, units, authoring semantics, capability/schema ownership and
     implementation guidance coherent with the final store; update affected documentation in the same slice.

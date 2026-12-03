@@ -61,6 +61,42 @@ projection round trip per tab, profile gating, remembered tab, CONFIG helper man
 `tests/test_visualizer_studio_owned_values_real_dialog.py` (no hidden value owners; every body and technical value
 round-trips through the cache), both on the real dialog.
 
+## Storage change boundary
+
+The planned proportional-persistence work in `Current_Plan.md` item 6 changes the storage implementation, not this
+editing-path policy. `SettingsManager` remains the semantic and notification owner; `JsonSettingsStore` owns the
+shared in-memory state and revision, and `OrderedSettingsPersistence` owns ordered, coalesced durable writes and
+flush acknowledgements. The Visualizer section is nested in `widgets`; its Custom preset state must remain atomic
+with that section. The store's unchanged `setValue` already avoids a revision, but `SettingsManager.set_many`
+currently calls `set` separately (apart from its display grouping), and bulk/metadata operations have their own
+revision behavior. They do not yet implement the planned one-revision, exact-key change-set contract.
+
+Before choosing a split-file format, establish a recoverable commit boundary across all changed owner files: a crash,
+partial write or failed flush must never expose a mixed revision. Preserve the existing writer's ordering,
+coalescing, load fence, error acknowledgement and profile isolation; include migration in both directions, backup
+and restore, and direct file readers. Tests must exercise real manager/store operations and fault boundaries, not
+only independent file replacement. The existing Studio value-cache and active-path projection remain authoritative;
+the later L0–L7 live-session work is not implemented by this storage change.
+
+The planned implementation and proof proceed in these bounded slices:
+
+1. **Admission and baseline:** reconcile the accepted native Studio route and its prerequisite with the scoped N5.8
+   residuals before implementation, without treating every residual as an automatic blocker. Inventory actual direct
+   file readers, profile paths, import/reset and backup owners; measure current single-key and Visualizer writes on a
+   synthetic real-sized copy.
+2. **Commit and migration design:** specify owner partitions, one recoverable commit point, partial-write recovery,
+   backups and both directions of one-file migration. Define cross-process and profile behavior from actual callers;
+   exercise fault boundaries without introducing another writer or settings authority.
+3. **Logical change set:** provide one revision and exact canonical changed-key notifications for a committed set,
+   including derived display bindings and Visualizer-plus-Custom changes. Prove unchanged and mixed changes, metadata,
+   shared managers, writer coalescing and in-flight acknowledgements through the real manager/store seam.
+4. **Owner-scoped persistence:** implement the admitted storage design and adapt direct readers, reset and restore.
+   Fault-injection tests must prove each cross-owner result is all-old or all-new, untouched owner bytes stay unchanged,
+   errors remain visible, and profiles and migrations remain isolated.
+5. **Acceptance:** run proportional focused persistence, structural-sharing, Visualizer, bucket and real-dialog tests;
+   compare the same real-sized workload before and after and run the planned invisible saver check. A compiled run is
+   only made when the operator calls one. Update the affected `Spec.md` and focused contracts with the landed design.
+
 ## Coverage
 
 Focused regression coverage lives in `tests/test_settings_active_bucket_path.py`,
