@@ -960,3 +960,18 @@ The bounded launch script is `.artifacts/handover/linux_packaging/wslg_second_di
 under `/home/Basjohn/SRPSS-testing/wslg-second-display-20261203-fullscreen-exact/`. The earlier single-output
 640x480 placeholder observation was not the cause proved by this two-output reproduction. WSLg source/native
 success is not physical Linux hardware, all-widget acceptance or proof the installed frozen package is updated.
+
+The operator subsequently requested visible script -> DEB -> AppImage proofs and replacement of the installed
+Dashboard. The normal, unmodified source entrypoint (no loader monkeypatch or isolated Settings) completed a
+45-second monitor-2 run against the operator's 69-image profile, native Vulkan renderer and default visualizer
+worker. The operator confirmed the visible launch. It exits normally; logs are
+`/home/Basjohn/srpss-diagnostics/source-live-986727674/`. `vulkaninfo --summary` retained there reports only
+CPU Vulkan `llvmpipe (LLVM 19.1.7, 256 bits)`, Mesa 25.0.7-2+deb13u1; this explains a substantial software-rendering
+penalty and prevents treating this 4K WSLg proof as physical GPU performance evidence.
+
+Selected frozen Dashboard run `47194922967` is pinned to `986727674944c76fe072e6d573872637f29082af`, using the
+already accepted native artifact (no extra native build). APT replacement must use `--reinstall` because the
+package version remains 5.1.5, and installed product identity must match before visible acceptance. The owned
+coordinator `.artifacts/handover/linux_packaging/install_dashboard_986727674.py` waits for the downloaded
+archive, refuses a different source, and reuses common staging/dependency/DEB/AppImage tools; it does not install
+anything itself or poll GitHub. Root owns the explicitly authorized install and sequential visible launches.

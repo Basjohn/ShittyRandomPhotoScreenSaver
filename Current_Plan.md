@@ -11,11 +11,14 @@ Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec). Exist
 other work and the 95% usage checkpoint remain.
 
 **Reopened Linux startup defect (3 Dec, operator diagnostic):**
-- [ ] Carry the source-proved Wayland startup corrections into the next selected Linux Dashboard frozen payload
-  and repeat installed second-monitor launch. The installed package is still source `274fa12e`, predating both
-  corrections. Source/native WSLg on monitor 2 now draws both images and exits 0 without binding loss; detailed
-  receipts and rejected intermediate take live in `Docs/Future_Work/Linux_Native_Core_Investigation.md`,
-  second-monitor startup. No new native-module build is needed for these Python-only changes.
+- [ ] Finish the explicitly authorized script -> installed DEB -> AppImage visible WSLg proofs and replace the
+  installed Dashboard, preserving operator data. The normal source script with the operator's actual profile
+  now passes a 45-second visible monitor-2 run; Linux Dashboard run `47194922967` builds pinned source
+  `986727674944c76fe072e6d573872637f29082af`. The owned packaging coordinator waits for that archive and refuses
+  any other source identity: `.artifacts/handover/linux_packaging/install_dashboard_986727674.py`.
+  Use APT `--reinstall` for the intentionally unchanged 5.1.5 version, then verify installed identity before
+  launching. AppImage must run visibly too; no new native-module build is needed. Detailed receipts and failed
+  intermediates live in `Docs/Future_Work/Linux_Native_Core_Investigation.md`, second-monitor startup.
 **Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
 reconsidering SMP**. SMP is

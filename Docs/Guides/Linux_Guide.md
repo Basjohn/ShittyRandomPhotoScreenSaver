@@ -66,6 +66,11 @@ with exact artifact names, actual install/upgrade/removal commands, any supporte
 rules and prerequisites when those stages land. Immutable package locations require user-owned log/state
 paths rather than sidecar writes next to the binary.
 
+For an intentionally rebuilt DEB with the same package version, use
+`sudo apt install --reinstall ./<package>.deb`; an ordinary install can leave the already installed version in
+place. Verify `/usr/lib/srpss-dashboard/payload/rendering/native/product_native_identity.json` (or the Screensaver
+equivalent) against the intended compiled source, rather than treating the version string as build identity.
+
 ## 3. Use it as a screensaver
 
 Linux has no common screensaver API, so an idle daemon starts the saver after a timeout, and SRPSS exits on
