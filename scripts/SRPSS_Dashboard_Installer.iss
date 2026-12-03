@@ -12,6 +12,8 @@
 
 ; Remove yesterday's installer before compiler-version/style validation.
 ; A failed compile must never leave stale Setup_*.exe looking current.
+#expr DeleteFileNow(AddBackslash(SourcePath) + '..\release\installers\Setup_SRPSS_Dashboard_Win-x64.exe')
+; Migrate only this product's former installer output; no compatibility alias is produced.
 #expr DeleteFileNow(AddBackslash(SourcePath) + '..\release\installers\Setup_SRPSS_Dashboard.exe')
 
 ; Installer styling/background directives require Inno Setup 6.7.2+; 7.x remains supported.
@@ -36,7 +38,7 @@ PrivilegesRequired=admin
 DisableDirPage=no
 DisableProgramGroupPage=yes
 OutputDir=..\release\installers
-OutputBaseFilename=Setup_SRPSS_Dashboard
+OutputBaseFilename=Setup_SRPSS_Dashboard_Win-x64
 Compression=lzma
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64os

@@ -46,15 +46,30 @@ def test_transparent_png_is_compile_time_wizard_brand_asset() -> None:
         assert "noencryption" not in icon_line
 
 
-def test_installer_compile_cannot_leave_stale_success_artifact() -> None:
-    for path, expected_output in (
-        (STANDARD, "Setup_SRPSS_Screensaver.exe"),
-        (MEDIA_CENTER, "Setup_SRPSS_Dashboard.exe"),
+def test_installer_names_cleanup_and_runner_expectations_share_canonical_outputs() -> None:
+    from tools import build_runner
+
+    for path, key, profile in (
+        (STANDARD, "screensaver_installer", "Screensaver"),
+        (MEDIA_CENTER, "dashboard_installer", "Dashboard"),
     ):
         source = _text(path)
-        assert "DeleteFileNow" in source
-        assert expected_output in source
-        assert source.index("DeleteFileNow") < source.index("#if Ver < EncodeVer(6, 7, 2)")
+        output_base = re.search(r"(?m)^OutputBaseFilename=(.+)$", source).group(1)
+        assert output_base == f"Setup_SRPSS_{profile}_Win-x64"
+        assert re.search(r"(?m)^OutputDir=(.+)$", source).group(1) == r"..\release\installers"
+        cleanup = re.findall(r"(?m)^#expr DeleteFileNow\(AddBackslash\(SourcePath\) \+ '([^']+)'\)$", source)
+        assert set(cleanup) == {
+            rf"..\release\installers\{output_base}.exe",
+            rf"..\release\installers\Setup_SRPSS_{profile}.exe",
+        }
+        # Both the current output and only its old name are removed even if validation stops compilation.
+        version_gate = source.index("#if Ver < EncodeVer(6, 7, 2)")
+        assert all(source.index(target) < version_gate for target in cleanup)
+        for mode in ("normal", "venv", "github"):
+            job = next(job for job in build_runner.jobs_for_mode(mode, ROOT) if job.key == key)
+            assert job.script == path
+            assert job.expected_artifact == ROOT / "release" / "installers" / f"{output_base}.exe"
+            assert job.output_dir == job.expected_artifact.parent
 
 
 def test_screensaver_installer_does_not_resurrect_qrc_owned_provider_images() -> None:

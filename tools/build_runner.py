@@ -869,7 +869,7 @@ def jobs_for_mode(mode: ModeName, repo_root: Path = REPO_ROOT) -> tuple[Job, ...
             "inno",
             scripts_dir / "SRPSS_Screensaver_Installer.iss",
             installers_dir,
-            installers_dir / "Setup_SRPSS_Screensaver.exe",
+            installers_dir / "Setup_SRPSS_Screensaver_Win-x64.exe",
         ),
         Job(
             "dashboard_installer",
@@ -877,7 +877,7 @@ def jobs_for_mode(mode: ModeName, repo_root: Path = REPO_ROOT) -> tuple[Job, ...
             "inno",
             scripts_dir / "SRPSS_Dashboard_Installer.iss",
             installers_dir,
-            installers_dir / "Setup_SRPSS_Dashboard.exe",
+            installers_dir / "Setup_SRPSS_Dashboard_Win-x64.exe",
         ),
         # Optional: builds on a GitHub Ubuntu runner through the GitHub CLI (no WSL,
         # Hyper-V or Docker) and downloads the tarball (Docs/Guides/Linux_Guide.md §7).

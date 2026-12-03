@@ -6,10 +6,12 @@
 ; Usage (dev side):
 ; 1) Run tools/build_runner.py and build Screensaver.
 ; 2) Compile this .iss file in Inno Setup (or select Screensaver Installer).
-; 3) Distribute release\installers\Setup_SRPSS_Screensaver.exe to end users.
+; 3) Distribute release\installers\Setup_SRPSS_Screensaver_Win-x64.exe to end users.
 
 ; Remove yesterday's installer before compiler-version/style validation.
 ; A failed compile must never leave stale Setup_*.exe looking current.
+#expr DeleteFileNow(AddBackslash(SourcePath) + '..\release\installers\Setup_SRPSS_Screensaver_Win-x64.exe')
+; Migrate only this product's former installer output; no compatibility alias is produced.
 #expr DeleteFileNow(AddBackslash(SourcePath) + '..\release\installers\Setup_SRPSS_Screensaver.exe')
 
 ; Installer styling/background directives require Inno Setup 6.7.2+; 7.x remains supported.
@@ -28,7 +30,7 @@ PrivilegesRequired=admin
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 OutputDir=..\release\installers
-OutputBaseFilename=Setup_SRPSS_Screensaver
+OutputBaseFilename=Setup_SRPSS_Screensaver_Win-x64
 Compression=lzma
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64os

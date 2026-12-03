@@ -123,7 +123,7 @@ still belongs to Build Runner.
 | Screensaver + Diagnostic | `release\screensaver\SRPSS_Screensaver.scr`, `release\diagnostic\SRPSS_Screensaver_Diagnostic.scr` |
 | Dashboard | `release\dashboard\` (onedir, `SRPSS_Dashboard.exe`) |
 | The native core either product carries | `release\native_module\` (`_srpss_native_core.pyd` and its `remote_build_manifest.json`); the frozen probe's report `logs\native_core_frozen_probe_<token>.json` |
-| Installers (local) | `release\installers\Setup_SRPSS_Screensaver.exe`, `release\installers\Setup_SRPSS_Dashboard.exe` |
+| Installers (local) | `release\installers\Setup_SRPSS_Screensaver_Win-x64.exe`, `release\installers\Setup_SRPSS_Dashboard_Win-x64.exe` |
 | Runner log per product | `logs\build_runner_<product>_<token>.log` (Log link: dispatch, run URL, status, validation; the failed steps' log tail on failure) |
 | Worker reports from the runner | `logs\build_nuitka[_dashboard_onedir]_{,report_,footprint_,frozen_audit_}<token>.*` |
 | Evidence bundle | `logs\build_evidence_<product>_*.zip` (Evidence ZIP link; same bundle as a local build) |
