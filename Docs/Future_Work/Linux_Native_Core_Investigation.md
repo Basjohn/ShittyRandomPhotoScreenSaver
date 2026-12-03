@@ -621,6 +621,30 @@ product or closes the existing physical-desktop/device-loss gate.
 
 ## Immutable package deployment boundary (3 Dec 2026)
 
+The first frozen Screensaver run `47107542618` compiled successfully on Python 3.14.10/Nuitka 4.2, then failed
+the required packaged native probe with `no Linux extension in .../rendering/native`. No product archive was
+published. The native payload had been copied immediately before this probe; the two loader refusal sites use
+the same text, so the retained receipt does not distinguish candidate-suffix discovery from a missing default
+import spec. Preserve this evidence limit. Receipt: `.artifacts/evidence/build/linux_product_native/20261203_screensaver_47107542618/`.
+
+Candidate correction: use the existing explicit `ExtensionFileLoader` path for the unique packaged Linux
+candidate too, rather than depending on a frozen importer's default spec. Admit the canonical stable-ABI filename
+explicitly alongside interpreter suffixes, while preserving ELF/hash, ABI, exact Qt, loaded-origin and single-image
+alias checks. Windows import routing stays unchanged. Reproduce both missing-suffix and missing-spec seams before
+accepting source changes; a new actual frozen run remains required. Add precise discovery diagnostics and retain
+failed compiled payloads under a separate quarantine identity so later failures do not require a full rebuild just
+to inspect them. Quarantine must never satisfy product publication or native admission.
+
+The corresponding Dashboard run `47112550111` also compiled successfully and failed its packaged native probe;
+no accepted archive was published. The explicit-file loader correction passes 52 focused Debian checks (one
+platform skip) and 46 Windows continuity checks, including the platform-specific media UI checks. Both the explicit
+module-directory and default packaged-directory routes import the actual accepted Linux module and attach an
+unshown host. The packaged-route receipt is
+`.artifacts/evidence/native_core/frozen_probe/20261203_loader_candidate/linux_packaged_branch.json`;
+its module SHA remains `08d46104ab2ca307ca279762dbb8603402ef30c438cf16bca3300560817926eb`, ABI 57, Qt 6.12.1.
+Terra High source review found no blocking defect. These are source-runtime checks; actual frozen reruns remain
+required, including confirmation that the frozen package directory resolves to the copied native image.
+
 The first authorized two-profile product batch exposed an output-ownership defect: generic Runner cleanup removed
 the entire shared `release/linux` directory after the first worker had read its native run ID. This erased
 `native_module/remote_build_manifest.json`; the second profile then refused before creating its worker log. A
@@ -646,3 +670,11 @@ The notification default returns a relative bundled resource when no installed s
 resolver already checks the bundled root before CWD. This is not yet a proved runtime defect: trace the actual
 playback caller before changing selection precedence. Derive host dependencies from the actual frozen executable,
 module and plugins; build-machine APT inputs are not a runtime dependency declaration.
+## QtMultimedia runtime dependency (3 Dec)
+
+The isolated Debian Settings test could not import `PySide6.QtMultimedia` because
+`libva-drm.so.2` was absent. Debian's `libva-drm2` supplies that library; the
+Linux setup runtime package list omitted it. Add it to that list and recheck
+the selected tests on Debian. This setup correction does not establish the
+complete frozen-package dependency closure.
+

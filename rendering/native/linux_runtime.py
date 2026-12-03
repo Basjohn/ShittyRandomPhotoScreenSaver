@@ -194,12 +194,11 @@ def module_problems(info: dict, imported_path: Path) -> list[str]:
 
     expected_qt = bound_pyside_origins()
     loaded = mapped_libraries()
-    from importlib.machinery import EXTENSION_SUFFIXES
-    from .loader import MODULE_NAME
+    from .loader import linux_module_filenames
     data = imported_path.read_bytes()
     facts = parse_elf(data)
     own_images = [image for image in loaded if image.path.resolve() == imported_path.resolve()]
-    if (imported_path.name not in {MODULE_NAME + suffix for suffix in EXTENSION_SUFFIXES}
+    if (imported_path.name not in linux_module_filenames()
             or imported_path.resolve() in {path.resolve() for path in expected_qt.values()}
             or len(own_images) != 1 or own_images[0].error or own_images[0].facts != facts
             or own_images[0].sha256 != hashlib.sha256(data).hexdigest()):

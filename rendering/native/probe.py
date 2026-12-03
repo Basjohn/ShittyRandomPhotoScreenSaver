@@ -11,11 +11,34 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.machinery
+import importlib.util
 import json
 import sys
 from pathlib import Path
 
 QT_DLLS = ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Qml.dll", "Qt6Quick.dll")
+
+
+def _loading_diagnostics(module_dir: Path | None = None) -> dict:
+    """Discovery observations only: never execute a candidate or try an alternate import."""
+    from rendering.native import loader
+
+    packaged = Path(loader.__file__).resolve().parent
+    result = {"packaged_directory": str(packaged), "requested_module_directory": str(module_dir) if module_dir else None,
+              "runtime_extension_suffixes": list(importlib.machinery.EXTENSION_SUFFIXES),
+              "accepted_linux_module_filenames": sorted(loader.linux_module_filenames())}
+    try:
+        result["packaged_candidate_files"] = sorted(path.name for path in packaged.glob(f"{loader.MODULE_NAME}*")
+                                                     if path.is_file())
+    except OSError as exc:
+        result["packaged_candidate_error"] = f"{type(exc).__name__}: {exc}"
+    try:
+        spec = importlib.util.find_spec(loader.PACKAGE_MODULE)
+        result["default_spec_origin"] = getattr(spec, "origin", None)
+    except Exception as exc:
+        result["default_spec_error"] = f"{type(exc).__name__}: {exc}"
+    return result
 
 
 def probe(module_dir: Path | None = None, *, platform: str | None = None) -> dict:
@@ -30,6 +53,7 @@ def probe(module_dir: Path | None = None, *, platform: str | None = None) -> dic
         core = load(module_dir)
     except NativeCoreUnavailable as exc:
         checks["load"] = f"FAILED: {exc.reason}"
+        report["module_discovery"] = _loading_diagnostics(module_dir)
         report["ok"] = False
         return report
     checks["load"] = "ok"
@@ -77,6 +101,10 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:                           # the probe itself broke: say so in the report
         report = {"frozen": "__compiled__" in globals(), "ok": False,
                   "checks": {"probe": f"FAILED: {type(exc).__name__}: {exc}"}}
+        try:
+            report["module_discovery"] = _loading_diagnostics(args.module_dir)
+        except Exception as diagnostic_error:
+            report["module_discovery_error"] = f"{type(diagnostic_error).__name__}: {diagnostic_error}"
     text = json.dumps(report, indent=2)
     print(text)
     args.out.parent.mkdir(parents=True, exist_ok=True)

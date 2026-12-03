@@ -403,10 +403,15 @@ def _bind_pyside6_qt() -> str:
     return QtCore.qVersion()
 
 
+def linux_module_filenames() -> frozenset[str]:
+    """Interpreter suffixes plus the Linux stable-ABI filename emitted by our native build."""
+    return frozenset(MODULE_NAME + suffix for suffix in (*importlib.machinery.EXTENSION_SUFFIXES, ".abi3.so"))
+
+
 def _module_candidates(folder: Path) -> list[Path]:
     if os.name == "nt":
         return sorted(folder.glob(f"{MODULE_NAME}*.pyd")) if folder.is_dir() else []
-    names = {f"{MODULE_NAME}{suffix}" for suffix in importlib.machinery.EXTENSION_SUFFIXES}
+    names = linux_module_filenames()
     candidates = sorted(path for path in folder.iterdir() if path.is_file() and path.name in names) if folder.is_dir() else []
     if len(candidates) > 1:
         raise NativeCoreUnavailable(f"ambiguous native core modules in {folder}: "
@@ -415,39 +420,29 @@ def _module_candidates(folder: Path) -> list[Path]:
 
 
 def _module_file(module_dir: Path | None) -> Path | None:
-    """The file the import will load, found without importing it; None when the module is already in this process
-    (there is nothing left to refuse before its import)."""
+    """Find the import file without executing it. Linux packaged candidates are always checked explicitly;
+    other routes return None when the module is already cached in this process."""
     if module_dir is None:
-        packaged = None
         if sys.platform == "linux":
-            candidates = _module_candidates(Path(__file__).resolve().parent)
+            folder = Path(__file__).resolve().parent
+            candidates = _module_candidates(folder)
             if not candidates:
-                raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: no Linux extension in "
-                                            f"{Path(__file__).resolve().parent}")
-            packaged = candidates[0]
+                raise NativeCoreUnavailable(f"{MODULE_NAME}: packaged Linux candidate discovery found no accepted "
+                                            f"extension in {folder}")
+            _loaded_linux_alias(candidates[0])
+            return candidates[0]
         if PACKAGE_MODULE in sys.modules:
-            if packaged is not None:
-                _loaded_linux_alias(packaged)
             return None
         try:
             spec = importlib.util.find_spec(PACKAGE_MODULE)
         except (ImportError, ValueError) as exc:
             raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: {exc}") from exc
         if spec is None:
-            if sys.platform == "linux":
-                raise NativeCoreUnavailable(
-                    f"{MODULE_NAME} cannot be imported: no Linux extension in {Path(__file__).resolve().parent}")
             raise NativeCoreUnavailable(
                 f"{MODULE_NAME} cannot be imported: no {MODULE_NAME}.pyd in {Path(__file__).resolve().parent}")
         if not spec.origin or not Path(spec.origin).is_file():
-            if sys.platform == "linux":
-                raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: no file origin for ELF preflight "
-                                            f"({spec.origin!r})")
             raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: the import system names no file for it "
                                         f"({spec.origin!r}), so its MSVC runtime cannot be checked first")
-        if packaged is not None and Path(spec.origin).resolve() != packaged.resolve():
-            raise NativeCoreUnavailable(f"{MODULE_NAME}: import origin {spec.origin} differs from package candidate "
-                                        f"{packaged}")
         return Path(spec.origin)
     folder = Path(module_dir)
     candidates = _module_candidates(folder)
@@ -504,23 +499,19 @@ def _loaded_linux_alias(path: Path) -> ModuleType | None:
 
 
 def _import_module(module_dir: Path | None) -> ModuleType:
+    name = MODULE_NAME
     if module_dir is None:
-        if sys.platform == "linux":
-            expected = _module_file(None)
-            if expected is None:
-                origin = getattr(sys.modules[PACKAGE_MODULE], "__file__", None)
-                if not origin:
-                    raise NativeCoreUnavailable(f"{MODULE_NAME} is cached without a file origin")
-                expected = Path(origin)
-            reused = _loaded_linux_alias(expected)
-            if reused is not None:
-                return reused
-        return importlib.import_module(PACKAGE_MODULE)
-    folder = Path(module_dir)
-    candidates = _module_candidates(folder)
-    if not candidates:
-        suffix = ".pyd" if os.name == "nt" else ".abi3.so"
-        raise NativeCoreUnavailable(f"the native core is not built: no {MODULE_NAME}{suffix} in {folder}")
+        if sys.platform != "linux":
+            return importlib.import_module(PACKAGE_MODULE)
+        # Frozen finders need not advertise manually carried abi3 extensions. Use the unique checked file.
+        candidates = [_module_file(None)]
+        name = PACKAGE_MODULE
+    else:
+        folder = Path(module_dir)
+        candidates = _module_candidates(folder)
+        if not candidates:
+            suffix = ".pyd" if os.name == "nt" else ".abi3.so"
+            raise NativeCoreUnavailable(f"the native core is not built: no {MODULE_NAME}{suffix} in {folder}")
     if sys.platform == "linux":
         reused = _loaded_linux_alias(candidates[0])
         if reused is not None:
@@ -532,13 +523,16 @@ def _import_module(module_dir: Path | None) -> ModuleType:
                 f"{MODULE_NAME} is already loaded from {loaded.__file__}; a process holds one copy of the module")
         return loaded
     spec = importlib.util.spec_from_file_location(
-        MODULE_NAME, candidates[0], loader=importlib.machinery.ExtensionFileLoader(MODULE_NAME, str(candidates[0])))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[MODULE_NAME] = module
+        name, candidates[0], loader=importlib.machinery.ExtensionFileLoader(name, str(candidates[0])))
     try:
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
         spec.loader.exec_module(module)
     except BaseException:
-        sys.modules.pop(MODULE_NAME, None)
+        sys.modules.pop(name, None)
+        if sys.platform == "linux":
+            # Both aliases were absent above; a failed initializer must not leave either partially loaded.
+            sys.modules.pop(MODULE_NAME if name == PACKAGE_MODULE else PACKAGE_MODULE, None)
         raise
     return module
 
@@ -586,6 +580,8 @@ def load(module_dir: Path | None = None) -> NativeCore:
     except NativeCoreUnavailable:
         raise
     except ImportError as exc:                          # a DLL that does not load, the exact-Qt guard
+        if sys.platform == "linux":
+            raise NativeCoreUnavailable(f"{MODULE_NAME}: explicit Linux extension import refused for {path}: {exc}") from exc
         raise NativeCoreUnavailable(f"{MODULE_NAME} cannot be imported: {exc}") from exc
     imported = getattr(module, "__file__", None)
     if path is not None and imported and os.path.normcase(Path(imported).resolve()) != os.path.normcase(path.resolve()):

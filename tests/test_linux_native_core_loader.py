@@ -126,6 +126,7 @@ def test_package_and_directory_aliases_cannot_load_two_images(tmp_path, monkeypa
 
 @pytest.mark.parametrize('cached', [False, True])
 def test_default_package_path_also_refuses_multiple_candidates(tmp_path, monkeypatch, cached):
+    monkeypatch.setattr(importlib.machinery, 'EXTENSION_SUFFIXES', ['.so'])
     monkeypatch.setattr(loader, '__file__', str(tmp_path / 'loader.py'))
     for suffix in ('.abi3.so', '.so'):
         (tmp_path / f'{loader.MODULE_NAME}{suffix}').write_bytes(b'not loaded')
@@ -135,3 +136,98 @@ def test_default_package_path_also_refuses_multiple_candidates(tmp_path, monkeyp
                             SimpleNamespace(__file__=str(tmp_path / f'{loader.MODULE_NAME}.abi3.so')))
     with pytest.raises(loader.NativeCoreUnavailable, match='ambiguous native core modules'):
         loader._module_file(None)
+
+
+@pytest.mark.parametrize('default_origin', [None, '/wrong/default.so'])
+def test_packaged_abi3_uses_explicit_file_when_frozen_finder_cannot_select_it(tmp_path, monkeypatch, default_origin):
+    from types import ModuleType
+    path = tmp_path / f'{loader.MODULE_NAME}.abi3.so'
+    path.write_bytes(b'fake extension, never executed')
+    monkeypatch.setattr(loader, '__file__', str(tmp_path / 'loader.py'))
+    monkeypatch.setattr(importlib.machinery, 'EXTENSION_SUFFIXES', ['.so'])
+    for name in (loader.MODULE_NAME, loader.PACKAGE_MODULE):
+        monkeypatch.setitem(sys.modules, name, None)
+        monkeypatch.delitem(sys.modules, name)
+    finder_calls, order = [], []
+    def finder(name):
+        finder_calls.append(name)
+        return None if default_origin is None else SimpleNamespace(origin=default_origin)
+    monkeypatch.setattr(importlib.util, 'find_spec', finder)
+    monkeypatch.setattr(loader, '_bind_pyside6_qt', lambda: 'fixture Qt')
+    monkeypatch.setattr(runtime, 'check_file', lambda candidate: order.append(('preflight', candidate)) or [])
+    def create(self, spec):
+        order.append(('create', spec.name))
+        assert order[0] == ('preflight', path)
+        assert spec.name == loader.PACKAGE_MODULE and Path(spec.origin) == path
+        return ModuleType(spec.name)
+    monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, 'create_module', create)
+    monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, 'exec_module',
+                        lambda self, module: order.append(('execute', module.__name__)))
+    def checked(module, qt, **kwargs):
+        order.append(('ABI/Qt', qt))
+        return SimpleNamespace(module=module, info={})
+    monkeypatch.setattr(loader, 'checked', checked)
+    monkeypatch.setattr(runtime, 'module_problems', lambda info, imported: order.append(('origins', imported)) or [])
+    core = loader.load()
+    assert core.module is sys.modules[loader.PACKAGE_MODULE]
+    assert finder_calls == [] and [entry[0] for entry in order] == ['preflight', 'create', 'execute', 'ABI/Qt', 'origins']
+
+
+def test_packaged_bad_elf_is_refused_before_create_with_frozen_suffixes(tmp_path, monkeypatch):
+    (tmp_path / f'{loader.MODULE_NAME}.abi3.so').write_bytes(b'not ELF')
+    monkeypatch.setattr(loader, '__file__', str(tmp_path / 'loader.py'))
+    monkeypatch.setattr(importlib.machinery, 'EXTENSION_SUFFIXES', ['.so'])
+    for name in (loader.MODULE_NAME, loader.PACKAGE_MODULE):
+        monkeypatch.setitem(sys.modules, name, None)
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, 'create_module',
+                        lambda *_: pytest.fail('packaged image executed before ELF refusal'))
+    with pytest.raises(loader.NativeCoreUnavailable, match='Linux runtime: file/dependency inspection failed'):
+        loader.load()
+
+
+@pytest.mark.parametrize('alias', [loader.MODULE_NAME, loader.PACKAGE_MODULE])
+def test_packaged_path_validates_both_cached_aliases_before_import(tmp_path, monkeypatch, alias):
+    path = tmp_path / f'{loader.MODULE_NAME}.abi3.so'
+    path.write_bytes(b'not executed')
+    monkeypatch.setattr(loader, '__file__', str(tmp_path / 'loader.py'))
+    for name in (loader.MODULE_NAME, loader.PACKAGE_MODULE):
+        monkeypatch.setitem(sys.modules, name, None)
+        monkeypatch.delitem(sys.modules, name)
+    cached = SimpleNamespace(__file__=str(tmp_path / 'other.abi3.so'))
+    monkeypatch.setitem(sys.modules, alias, cached)
+    with pytest.raises(loader.NativeCoreUnavailable, match='one copy of the module'):
+        loader._module_file(None)
+    cached.__file__ = str(path)
+    assert loader._module_file(None) == path and loader._import_module(None) is cached
+
+
+@pytest.mark.parametrize('phase', ['create', 'execute'])
+def test_failed_packaged_initializer_leaves_neither_alias(tmp_path, monkeypatch, phase):
+    from types import ModuleType
+    path = tmp_path / f'{loader.MODULE_NAME}.abi3.so'
+    path.write_bytes(b'not executed')
+    monkeypatch.setattr(loader, '__file__', str(tmp_path / 'loader.py'))
+    for name in (loader.MODULE_NAME, loader.PACKAGE_MODULE):
+        monkeypatch.setitem(sys.modules, name, None)
+        monkeypatch.delitem(sys.modules, name)
+    def create(self, spec):
+        module = ModuleType(spec.name)
+        if phase == 'create':
+            sys.modules[loader.MODULE_NAME] = module
+            raise ImportError('fixture create refusal')
+        return module
+    def execute(self, module):
+        sys.modules[loader.MODULE_NAME] = module
+        raise ImportError('fixture execute refusal')
+    monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, 'create_module', create)
+    monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, 'exec_module', execute)
+    with pytest.raises(ImportError, match='fixture'):
+        loader._import_module(None)
+    assert loader.MODULE_NAME not in sys.modules and loader.PACKAGE_MODULE not in sys.modules
+
+
+def test_own_image_accepts_canonical_abi3_name_when_frozen_suffixes_omit_it(identity, monkeypatch):
+    own, info = identity
+    monkeypatch.setattr(importlib.machinery, 'EXTENSION_SUFFIXES', ['.so'])
+    assert not any('independently mapped native extension' in problem for problem in runtime.module_problems(info, own))
