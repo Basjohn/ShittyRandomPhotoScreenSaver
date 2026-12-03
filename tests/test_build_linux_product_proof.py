@@ -103,7 +103,8 @@ def test_smoke_requires_real_native_presentation_and_transition(tmp_path, defect
             _native_draw_proof(path)
 
 
-def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch):
+@pytest.mark.parametrize('refusal', ['frozen', 'payload'])
+def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, refusal):
     from tools import github_remote_build, linux_build, linux_product_proof
 
     output = tmp_path / "output"
@@ -115,6 +116,10 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch):
     monkeypatch.setattr(linux_build, "_app_version", lambda: "0.0.0")
     monkeypatch.setattr(linux_build, "nuitka_arguments", lambda *args: ["fake-compile"])
     monkeypatch.setattr(linux_build, "_write_payload_extras", lambda *args: None)
+    def payload_check(*args):
+        if refusal == 'payload':
+            raise ValueError('payload refusal')
+    monkeypatch.setattr(linux_build, "assert_payload_contract", payload_check)
     monkeypatch.setattr(github_remote_build, "validate_linux_product_native", lambda *args: {})
 
     def compile_stub(*args, **kwargs):
@@ -125,6 +130,6 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch):
     monkeypatch.setattr(linux_build.subprocess, "run", compile_stub)
     monkeypatch.setattr(linux_product_proof, "run_probe",
                         lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("frozen refusal")))
-    with pytest.raises(ValueError, match="frozen refusal"):
+    with pytest.raises(ValueError, match=f"{refusal} refusal"):
         linux_build.build(output, 1, False, native_artifact=artifact, native_run_receipt=tmp_path / "run.json")
     assert not list(output.glob("*.tar.gz"))

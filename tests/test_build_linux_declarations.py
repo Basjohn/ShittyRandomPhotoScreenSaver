@@ -103,6 +103,35 @@ def test_qt_size_exclusions_translate_to_shared_objects() -> None:
     assert not any(value.endswith(".dll") for value in arguments)
 
 
+def test_linux_retains_multimedia_private_dependency_and_translates_literal_plugin_exclusion(tmp_path):
+    # Exercise the same translation owner for array and literal exclusions, not the
+    # current authorable QML-family list. Linux Multimedia's observed ELF edge needs
+    # Concurrent; the Windows source declaration must remain untouched.
+    shared = tmp_path / 'layout.ps1'
+    declaration = '''function Get-SRPSSNuitkaQmlPruneArguments {
+    $unusedQmlFamilies = @('UnusedFixture')
+    foreach ($dllPattern in @('*Qt6Concurrent.dll', '*UnusedFixture.dll')) {}
+    $arguments.Add('--noinclude-dlls=*qpdf.dll')
+    $arguments.Add('--nofollow-import-to=fixture')
+}
+function Next-Function {}
+'''
+    shared.write_text(declaration, encoding='utf-8')
+    arguments = linux_build.qt_prune_arguments(shared)
+    assert '--noinclude-dlls=*Qt6Concurrent.so*' not in arguments
+    assert '--noinclude-dlls=*UnusedFixture.so*' in arguments
+    assert '--noinclude-dlls=*qpdf.so*' in arguments
+    assert '--nofollow-import-to=fixture' in arguments
+    assert shared.read_text(encoding='utf-8') == declaration
+    # The retained binding/plugin still admits Nuitka's dependency scanner to
+    # QtMultimedia; no exclusion may veto that ELF's required provider.
+    actual = linux_build.nuitka_arguments(tmp_path / 'output', 1)
+    assert '--include-module=PySide6.QtMultimedia' in actual
+    assert '--include-qt-plugins=multimedia' in actual
+    assert '--noinclude-dlls=*Qt6Concurrent.so*' not in actual
+    assert '--noinclude-dlls=*qpdf.so*' in actual
+
+
 def test_build_entry_points_and_workflow_reference_existing_files() -> None:
     workflow = (ROOT / ".github" / "workflows" / "linux-build.yml").read_text(encoding="utf-8")
     for path in ("scripts/linux/setup.sh", "tools/linux_build.py", "tools/linux_smoke_dist.py"):
@@ -110,6 +139,53 @@ def test_build_entry_points_and_workflow_reference_existing_files() -> None:
     assert "workflow_dispatch" in workflow and "native_run_id" in workflow
     windows = (ROOT / "scripts" / "linux" / "build_from_windows.ps1").read_text(encoding="utf-8")
     assert "linux-build.yml" in windows and "srpss-linux" in workflow and "srpss-linux" in windows
+
+
+def test_qml_preflight_uses_shared_allowlist_and_rejects_new_family(tmp_path):
+    script = tmp_path / 'layout.ps1'
+    script.write_text("$allowedImports = @('QtQuick', 'QtFixture.Allowed')", encoding='utf-8')
+    first = tmp_path / 'rendering/quick/qml'
+    second = tmp_path / 'ui/studio/qml'
+    first.mkdir(parents=True)
+    second.mkdir(parents=True)
+    (first / 'Scene.qml').write_text('import QtQuick\nItem {}')
+    scene = second / 'Studio.qml'
+    scene.write_text('import QtFixture.Allowed as F\nItem {}')
+    linux_build.assert_qml_import_contract(tmp_path, script)
+    scene.write_text('import QtFixture.Unreviewed\nItem {}')
+    with pytest.raises(ValueError, match='QtFixture.Unreviewed'):
+        linux_build.assert_qml_import_contract(tmp_path, script)
+
+
+@pytest.mark.parametrize('missing', [[], ['libc.so.6'], ['libQt6Concurrent.so.6']])
+def test_payload_private_qt_must_be_bundled_and_receipt_is_retained(tmp_path, monkeypatch, missing):
+    from tools import linux_payload_inventory
+    dist = tmp_path / 'dist'
+    dist.mkdir()
+    (dist / 'libQt6Concurrent.so.6').touch()  # Linux retained provider is not forbidden debris.
+    receipt = {'external_soname_requirements': missing}
+    monkeypatch.setattr(linux_payload_inventory, 'inventory', lambda *args: receipt)
+    proof = tmp_path / 'proof/inventory.json'
+    if any(name.startswith('libQt6') for name in missing):
+        with pytest.raises(ValueError, match='unresolved private Qt'):
+            linux_build.assert_payload_contract(dist, 'screensaver', proof)
+    else:
+        linux_build.assert_payload_contract(dist, 'screensaver', proof)
+    assert proof.is_file()
+
+
+@pytest.mark.parametrize('relative', [
+    'PySide6/qml/QtQuick/Scene2D/plugin.so', 'PySide6/qml/QtQuick/Scene3D/plugin.so',
+    'PySide6/qml/QtGraphs2D/impl/plugin.so', 'PySide6/qml/QtQuick/Controls/Native/plugin.so',
+    'PySide6/qml/QtWayland/Compositor/plugin.so', 'libQt6WaylandCompositor.so.6',
+    'libQt6QuickControls2Native.so.6',
+])
+def test_shared_forbidden_payload_paths_are_refused_on_linux(tmp_path, relative):
+    target = tmp_path / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.touch()
+    with pytest.raises(ValueError, match='Unused frozen payload'):
+        linux_build.assert_payload_contract(tmp_path, 'screensaver', tmp_path / 'proof.json')
 
 
 @pytest.mark.parametrize("profile", tuple(linux_build.PROFILES))

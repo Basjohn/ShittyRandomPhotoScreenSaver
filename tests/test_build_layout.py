@@ -442,11 +442,20 @@ def test_dashboard_workers_fail_if_forbidden_frozen_payload_survives() -> None:
 
 
 
-def test_forbidden_frozen_payload_assertion_rejects_pytz_tree(tmp_path):
+@pytest.mark.parametrize('relative', [
+    'pytz/zoneinfo/Africa/Johannesburg',
+    'PySide6/qml/QtQuick/Scene2D/plugin.dll',
+    'PySide6/qml/QtQuick/Scene3D/plugin.dll',
+    'PySide6/qml/QtGraphs2D/impl/plugin.dll',
+    'PySide6/qml/QtQuick/Controls/Native/plugin.dll',
+    'PySide6/qml/QtWayland/Compositor/plugin.dll',
+    'Qt6WaylandCompositor.dll', 'Qt6QuickControls2Native.dll',
+])
+def test_forbidden_frozen_payload_assertion_rejects_pytz_tree(tmp_path, relative):
     dist_root = tmp_path / "dist"
-    zoneinfo = dist_root / "pytz" / "zoneinfo" / "Africa"
-    zoneinfo.mkdir(parents=True)
-    (zoneinfo / "Johannesburg").write_bytes(b"tz")
+    entry = dist_root / relative
+    entry.parent.mkdir(parents=True)
+    entry.write_bytes(b"fixture")
 
     result = _run_layout_command(
         """
@@ -458,7 +467,7 @@ Assert-SRPSSForbiddenFrozenPayloadAbsent -DistributionRoot $env:SRPSS_DIST_ROOT 
 
     assert result.returncode != 0
     output = (result.stdout + result.stderr).casefold()
-    assert "pytz" in output
+    assert relative.lower() in output.replace('\\', '/')
     assert "unused frozen payload" in output
 
 def test_qml_import_contract_rejects_new_external_qt_family_until_packaging_is_reviewed(tmp_path):

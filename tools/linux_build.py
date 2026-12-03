@@ -162,14 +162,57 @@ def qt_prune_arguments(script: Path = WINDOWS_LAYOUT_SCRIPT) -> list[str]:
         arguments += [f"--noinclude-data-files=PySide6/qml/{family}/**", f"--noinclude-dlls=PySide6/qml/{family}/**"]
     for pattern in dll_patterns:
         if pattern.endswith(".dll"):
-            arguments.append(f"--noinclude-dlls={pattern[:-4]}.so*")
+            # The Linux wheel's retained QtMultimedia directly needs Concurrent;
+            # Windows QtMultimedia does not. Let Nuitka collect that private provider.
+            if pattern != "*Qt6Concurrent.dll":
+                arguments.append(f"--noinclude-dlls={pattern[:-4]}.so*")
     for literal in re.findall(r"\$arguments\.Add\('([^']+)'\)", function):
-        if not literal.endswith(".dll"):
+        if literal.startswith("--noinclude-dlls=") and literal.endswith(".dll"):
+            arguments.append(literal[:-4] + ".so*")
+        elif not literal.endswith(".dll"):
             arguments.append(literal)
     return arguments
 
 
+def assert_qml_import_contract(repo: Path = REPO, script: Path = WINDOWS_LAYOUT_SCRIPT) -> None:
+    """Apply the shared authored-QML allowlist without requiring PowerShell on Linux."""
+    text = _strip_ps1_comments(script.read_text(encoding="utf-8"))
+    allowed = set(_ps1_quoted(_ps1_array(text, "$allowedImports = @(")))
+    seen = set()
+    for relative in ("rendering/quick/qml", "ui/studio/qml"):
+        root = repo / relative
+        if not root.is_dir():
+            raise ValueError(f"QML source root missing: {root}")
+        for path in root.rglob("*.qml"):
+            for name in re.findall(r"^\s*import\s+(Qt[A-Za-z0-9_.]+)(?:\s|$)", path.read_text(encoding="utf-8"), re.MULTILINE):
+                if name not in allowed:
+                    raise ValueError(f"QML import outside shared packaging contract: {path}: {name}")
+                seen.add(name)
+    if seen != allowed:
+        raise ValueError(f"shared QML packaging contract no longer used: {sorted(allowed - seen)}")
+
+
+def assert_payload_contract(dist: Path, profile: str, proof: Path) -> None:
+    """Refuse shared forbidden debris and unresolved private Qt before probe/archive."""
+    text = _strip_ps1_comments(WINDOWS_LAYOUT_SCRIPT.read_text(encoding="utf-8"))
+    tokens = _ps1_quoted(_ps1_array(text, "$forbiddenTokens = @("))
+    # Windows excludes Concurrent; the Linux wheel's retained Multimedia needs it.
+    tokens = [token for token in tokens if token != "qt6concurrent"]
+    for path in dist.rglob("*"):
+        relative = path.relative_to(dist).as_posix().lower()
+        if any(token in relative for token in tokens):
+            raise ValueError(f"Unused frozen payload survived packaging: {relative}")
+    from tools.linux_payload_inventory import inventory
+    receipt = inventory(dist, profile)
+    proof.parent.mkdir(parents=True, exist_ok=True)
+    proof.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    missing = [name for name in receipt["external_soname_requirements"] if name.startswith("libQt6")]
+    if missing:
+        raise ValueError(f"unresolved private Qt dependencies in frozen payload: {', '.join(missing)}")
+
+
 def nuitka_arguments(output_dir: Path, jobs: int, profile: str = "screensaver") -> list[str]:
+    assert_qml_import_contract()
     entrypoint, binary, _install_id = PROFILES[profile]
     return [
         "-m", "nuitka",
@@ -593,6 +636,7 @@ def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", 
     from tools.linux_product_proof import run_probe
     from tools import artifact_paths
     proof = artifact_paths.evidence_dir("build", "linux_product_native", artifact_paths.run_label(profile))
+    assert_payload_contract(dist, profile, proof / "payload_inventory.json")
     run_probe(dist / binary, proof / "native.json")
     archive = dist.with_name(dist.name + ".tar.gz")
     with tarfile.open(archive, "w:gz") as tar:

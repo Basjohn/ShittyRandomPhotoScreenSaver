@@ -275,6 +275,7 @@ function Get-SRPSSNuitkaQmlPruneArguments {
         'QtCharts',
         'QtDataVisualization',
         'QtGraphs',
+        'QtGraphs2D',
         'QtLocation',
         'QtMultimedia',
         'QtNetwork',
@@ -287,6 +288,7 @@ function Get-SRPSSNuitkaQmlPruneArguments {
         'QtQuick/Controls/Fusion',
         'QtQuick/Controls/Imagine',
         'QtQuick/Controls/Material',
+        'QtQuick/Controls/Native',
         'QtQuick/Controls/Universal',
         'QtQuick/Controls/Windows',
         'QtQuick/Dialogs',
@@ -294,6 +296,8 @@ function Get-SRPSSNuitkaQmlPruneArguments {
         'QtQuick/LocalStorage',
         'QtQuick/NativeStyle',
         'QtQuick/Particles',
+        'QtQuick/Scene2D',
+        'QtQuick/Scene3D',
         'QtQuick/Pdf',
         'QtQuick/Timeline',
         'QtQuick/VectorImage',
@@ -306,7 +310,8 @@ function Get-SRPSSNuitkaQmlPruneArguments {
         'QtWebChannel',
         'QtWebEngine',
         'QtWebSockets',
-        'QtWebView'
+        'QtWebView',
+        'QtWayland/Compositor'
     )
 
     $arguments = [System.Collections.Generic.List[string]]::new()
@@ -351,6 +356,8 @@ function Get-SRPSSNuitkaQmlPruneArguments {
         '*Qt6QuickControls2Universal*.dll',
         '*Qt6QuickControls2FluentWinUI3*.dll',
         '*Qt6QuickControls2WindowsStyleImpl*.dll',
+        '*Qt6QuickControls2Native*.dll',
+        '*Qt6WaylandCompositor*.dll',
         # QML scan dependency fossils whose source namespaces are explicitly
         # outside the authored QtQuick + QtQuick.Effects contract.
         '*Qt6Labs*.dll',
@@ -422,6 +429,7 @@ function Assert-SRPSSForbiddenFrozenPayloadAbsent {
         'qt3d',
         'qt6charts',
         'qt6graphs',
+        'qtgraphs2d/',
         'datavisualization',
         'qt6location',
         'qt6positioning',
@@ -438,6 +446,12 @@ function Assert-SRPSSForbiddenFrozenPayloadAbsent {
         'qt6quickcontrols2universal',
         'qt6quickcontrols2fluentwinui3',
         'qt6quickcontrols2windowsstyleimpl',
+        'qt6quickcontrols2native',
+        'qt6waylandcompositor',
+        'qtquick/scene2d/',
+        'qtquick/scene3d/',
+        'qtquick/controls/native/',
+        'qtwayland/compositor/',
         'qt6labs',
         'qt6concurrent',
         'qt6multimediaquick',
