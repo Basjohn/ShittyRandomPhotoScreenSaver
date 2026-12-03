@@ -2470,6 +2470,12 @@ changes. Details: `Docs/Reference/Extruded_Bubble/Investigation.md` sections 72-
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
 
+- **Debian diagnostic teardown SIGSEGV (3 Dec):** one source Vulkan take with a rejected per-frame queued
+  background observer crashed in PySide queued signal delivery at shutdown. The retained synchronous observer
+  passes the repeated take; the exact crash owner is unproved. Do not restore the rejected observer or generalize
+  a Qt lifetime fix. Reopen only with a repeat and receiver/lifetime evidence. Receipts and boundaries are in
+  `Docs/Future_Work/Linux_Native_Core_Investigation.md`, product-route proof admission correction.
+
 Live checklist: every box is an observation or a fix owed on evidence; delete an item when its evidence closes it.
 
 **Freeform fullscreen shell composition (Sphere / Extruded Spectrum)**

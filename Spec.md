@@ -182,7 +182,7 @@ the same exclusion authority; the diagnostic file is the Screensaver binary itse
 packaged because notification/Jedi playback uses `QMediaPlayer`/`QAudioOutput`; QtQuick/Qml/Effects, QtGui's OpenGL
 context surface, NumPy/OpenBLAS and other currently owned runtime dependencies are not removed merely for size.
 The PySide6 QtQuick binding has a binding-level dependency on `PySide6.QtOpenGL`, even though SRPSS application
-source obtains `QOpenGLContext`/`QSurfaceFormat` from QtGui and uses PyOpenGL for renderer calls. Therefore
+source obtains `QOpenGLContext`/`QSurfaceFormat` from QtGui and queries the current context through Qt-resolved function addresses. Therefore
 `PySide6.QtOpenGL` and the native `Qt6OpenGL` substrate are mandatory frozen dependencies and must not be pruned by
 source-import reasoning alone. `Qt6OpenGLWidgets` remains outside the runtime contract because the QWidget/QOpenGLWidget
 presentation path is retired. `opengl32sw.dll` is retained unless a frozen-runtime acceptance probe proves that this

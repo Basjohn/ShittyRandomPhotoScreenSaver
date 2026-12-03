@@ -298,6 +298,30 @@ class _FakeGl:
         return self._strings[token]
 
 
+
+def test_qt_context_resolution_validates_and_rejects_missing_entry(monkeypatch):
+    context = _FakeContext()
+    resolved = []
+    missing = set()
+    context.getProcAddress = lambda name: resolved.append(name) or (0 if name in missing else 1)
+    strings = {0x1F02: b"4.6 Mesa", 0x8B8C: b"4.60", 0x1F00: b"Vendor", 0x1F01: b"Renderer"}
+    monkeypatch.setattr(bootstrap, "_qt_gl_string_reader", lambda _context: strings.__getitem__)
+    first = bootstrap.validate_current_opengl_context(reason="qt", context=context)
+    assert first.actual_gl == (4, 6) and all(value for _, value in first.capabilities)
+    assert b"glDispatchCompute" in resolved
+    context.destroyed.emit()
+    missing.add(b"glDispatchCompute")
+    with pytest.raises(RuntimeError, match="compute"):
+        bootstrap.validate_current_opengl_context(reason="qt-missing", context=context)
+
+
+def test_qt_context_requires_get_string_address():
+    context = _FakeContext()
+    context.getProcAddress = lambda name: None
+    with pytest.raises(RuntimeError, match="cannot resolve glGetString"):
+        bootstrap.validate_current_opengl_context(reason="qt-missing-query", context=context)
+
+
 def test_actual_context_validation_logs_capabilities_once_and_revalidates_after_retirement():
     context = _FakeContext()
     gl = _FakeGl()

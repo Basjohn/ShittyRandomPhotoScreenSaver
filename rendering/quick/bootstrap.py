@@ -164,6 +164,17 @@ def _has_resolved_entry_point(gl_api: Any, name: str) -> bool:
         return False
 
 
+def _qt_gl_string_reader(context: Any):
+    """Resolve glGetString from this current Qt context, using the platform GL calling convention."""
+    import ctypes
+
+    address = context.getProcAddress(b"glGetString")
+    if not address:
+        raise RuntimeError("current Qt OpenGL context cannot resolve glGetString")
+    function_type = ctypes.WINFUNCTYPE if sys.platform == "win32" else ctypes.CFUNCTYPE
+    return function_type(ctypes.c_char_p, ctypes.c_uint)(int(address))
+
+
 def _retire_validated_context(
     context_key: int,
     context_ref: weakref.ReferenceType[Any],
@@ -218,12 +229,18 @@ def validate_current_opengl_context(
                     _validated_contexts.pop(context_key, None)
 
     if gl_api is None:
-        from OpenGL import GL as gl_api
-
-    actual_gl_text = _gl_text(gl_api.glGetString(gl_api.GL_VERSION))
-    actual_glsl_text = _gl_text(gl_api.glGetString(gl_api.GL_SHADING_LANGUAGE_VERSION))
-    vendor = _gl_text(gl_api.glGetString(gl_api.GL_VENDOR))
-    renderer = _gl_text(gl_api.glGetString(gl_api.GL_RENDERER))
+        get_string = _qt_gl_string_reader(context)
+        actual_gl_text = _gl_text(get_string(0x1F02))  # GL_VERSION
+        actual_glsl_text = _gl_text(get_string(0x8B8C))  # GL_SHADING_LANGUAGE_VERSION
+        vendor = _gl_text(get_string(0x1F00))  # GL_VENDOR
+        renderer = _gl_text(get_string(0x1F01))  # GL_RENDERER
+        entry_available = lambda name: bool(context.getProcAddress(name.encode("ascii")))
+    else:
+        actual_gl_text = _gl_text(gl_api.glGetString(gl_api.GL_VERSION))
+        actual_glsl_text = _gl_text(gl_api.glGetString(gl_api.GL_SHADING_LANGUAGE_VERSION))
+        vendor = _gl_text(gl_api.glGetString(gl_api.GL_VENDOR))
+        renderer = _gl_text(gl_api.glGetString(gl_api.GL_RENDERER))
+        entry_available = lambda name: _has_resolved_entry_point(gl_api, name)
     actual_gl = _gl_version(actual_gl_text, label="driver")
     actual_glsl = _gl_version(actual_glsl_text, label="shading-language")
 
@@ -231,7 +248,7 @@ def validate_current_opengl_context(
     profile_name = getattr(fmt.profile(), "name", str(fmt.profile()))
     context_version = (int(fmt.majorVersion()), int(fmt.minorVersion()))
     capabilities = tuple(
-        (name, all(_has_resolved_entry_point(gl_api, entry_point) for entry_point in entry_points))
+        (name, all(entry_available(entry_point) for entry_point in entry_points))
         for name, entry_points in _REQUIRED_GL_ENTRY_POINTS.items()
     )
     missing_capabilities = tuple(name for name, present in capabilities if not present)
