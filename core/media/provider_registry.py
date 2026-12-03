@@ -61,7 +61,7 @@ MEDIA_PROVIDER_REGISTRY: dict[str, MediaProviderDescriptor] = {
         provider_id="spotify",
         display_name="Spotify",
         header_name="SPOTIFY",
-        description="Spotify desktop app via Windows GSMTC.",
+        description="Spotify desktop media session.",
         source_app_user_model_ids=frozenset(
             {
                 "spotify.exe",

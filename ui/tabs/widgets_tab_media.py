@@ -17,6 +17,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from core.logging.logger import get_logger, is_perf_metrics_enabled
+from core import platform_paths
 from core.media.provider_registry import (
     iter_media_providers,
     normalize_provider_id,
@@ -151,7 +152,7 @@ def _update_media_provider_controls(tab) -> None:
     raw_provider = combo.currentData()
     provider = normalize_provider_id(raw_provider)
     if btn is not None:
-        btn.setVisible(provider == "musicbee")
+        btn.setVisible(provider == "musicbee" and not platform_paths.IS_LINUX)
 
     browser_note = getattr(tab, '_spotify_browser_provider_note', None)
     if browser_note is not None:
@@ -174,12 +175,18 @@ def _update_media_provider_controls(tab) -> None:
         volume.setEnabled(direct_app_volume or browser_volume_fallback)
         if direct_app_volume:
             volume.setToolTip(
+                ("Show a slim vertical volume slider next to the media card when "
+                 "PulseAudio or PipeWire volume control is available. It affects the "
+                 "selected desktop application's audio session.") if platform_paths.IS_LINUX else
                 "Show a slim vertical volume slider next to the media card when "
                 "Core Audio/pycaw is available. It affects only the selected "
                 "desktop application's audio session."
             )
         elif browser_volume_fallback:
             volume.setToolTip(
+                ("Show the volume slider when MPRIS identifies a browser host. "
+                 "Desktop Spotify is preferred when available; otherwise this adjusts "
+                 "the selected browser's whole audio session, not only its Spotify tab.") if platform_paths.IS_LINUX else
                 "Show the volume slider when Browser GSMTC identifies an exact "
                 "browser host. Desktop Spotify is preferred when available; "
                 "otherwise this adjusts the selected browser's whole audio session, "
@@ -237,6 +244,7 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_enabled = QCheckBox("Enable Media Widget")
     tab.media_enabled.setProperty("circleIndicator", True)
     tab.media_enabled.setToolTip(
+        "Shows current media playback using Linux MPRIS media controls." if platform_paths.IS_LINUX else
         "Shows current media playback using Windows media controls (GSMTC)."
     )
     tab.media_enabled.stateChanged.connect(tab._save_settings)
@@ -295,9 +303,12 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     provider_row = _aligned_row(provider_layout, "Provider:")
     tab.media_provider_combo = StyledComboBox()
     for provider in iter_media_providers():
-        tab.media_provider_combo.addItem(provider.display_name, provider.provider_id)
+        label = "Browser Media (MPRIS)" if platform_paths.IS_LINUX and provider.provider_id == "spotify_browser" else provider.display_name
+        tab.media_provider_combo.addItem(label, provider.provider_id)
     tab.media_provider_combo.setMinimumWidth(150)
     tab.media_provider_combo.setToolTip(
+        ("Select which media player to monitor via MPRIS. Browser Media identifies "
+         "the browser session, not a specific website or tab.") if platform_paths.IS_LINUX else
         "Select which media player to monitor via Windows GSMTC.\n"
         "Browser Media uses the active session exposed by a supported browser; "
         "Windows does not reveal the website or tab origin. "
@@ -327,6 +338,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     provider_row.addStretch()
 
     tab._spotify_browser_provider_note = QLabel(
+        ("Browser MPRIS identifies a browser, not a specific website. The browser's "
+         "active media session is used; browser volume affects its whole audio session.") if platform_paths.IS_LINUX else
         "Browser GSMTC identifies Chrome, Edge, Firefox, Brave, Opera, or "
         "Vivaldi—not a specific website. The browser's active media session is used. "
         "A browser-wide fallback would affect that browser's whole audio session, not "
@@ -704,6 +717,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_spotify_volume_enabled = QCheckBox("Enable App Volume Slider")
     tab.media_spotify_volume_enabled.setProperty("circleIndicator", True)
     tab.media_spotify_volume_enabled.setToolTip(
+        ("Show a slim vertical volume slider when PulseAudio or PipeWire control is available. "
+         "It affects the selected application's audio session and is gated by Interaction Mode / Ctrl-held interaction modes.") if platform_paths.IS_LINUX else
         "Show a slim vertical volume slider next to the media card when Core Audio/pycaw is available. "
         "It affects only the selected desktop application's audio session and is gated by Interaction Mode / Ctrl-held interaction modes."
     )
@@ -716,6 +731,8 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_mute_button_enabled = QCheckBox("Enable System Mute Button")
     tab.media_mute_button_enabled.setProperty("circleIndicator", True)
     tab.media_mute_button_enabled.setToolTip(
+        ("Show a small mute toggle button near the media card. "
+         "Single-click toggles system-wide mute on/off through PulseAudio or PipeWire.") if platform_paths.IS_LINUX else
         "Show a small mute toggle button near the media card. "
         "Single-click toggles system-wide mute on/off (requires pycaw/Core Audio)."
     )

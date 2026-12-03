@@ -56,6 +56,31 @@ def widgets_tab(qt_app, settings_manager):
 class TestWidgetsTab:
     """Tests for Widgets tab UI component."""
 
+    @pytest.mark.parametrize(('linux', 'media_api', 'volume_api'), [
+        (True, 'MPRIS', 'PulseAudio'), (False, 'GSMTC', 'Core Audio'),
+    ])
+    def test_media_settings_describe_selected_platform(self, qt_app, settings_manager, monkeypatch,
+                                                       linux, media_api, volume_api):
+        from core import platform_paths
+
+        monkeypatch.setattr(platform_paths, 'IS_LINUX', linux)
+        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={'subtab_id': 'media'})
+        try:
+            tab.media_provider_combo.setCurrentIndex(tab.media_provider_combo.findData('spotify'))
+            assert tab.media_provider_combo.currentData() == 'spotify'
+            assert media_api in tab.media_provider_combo.toolTip()
+            assert media_api in tab.media_enabled.toolTip()
+            assert volume_api in tab.media_spotify_volume_enabled.toolTip()
+            assert volume_api in tab.media_mute_button_enabled.toolTip()
+            tab.media_provider_combo.setCurrentIndex(tab.media_provider_combo.findData('spotify_browser'))
+            assert tab.media_provider_combo.currentData() == 'spotify_browser'
+            assert media_api in tab.media_provider_combo.currentText()
+            assert media_api in tab._spotify_browser_provider_note.text()
+            assert media_api in tab.media_spotify_volume_enabled.toolTip()
+            tab.media_provider_combo.setCurrentIndex(tab.media_provider_combo.findData('musicbee'))
+            assert tab._musicbee_plugin_btn.isHidden() is linux
+        finally:
+            tab.deleteLater()
 
     @pytest.mark.parametrize(
         "settings_section_id",
