@@ -20,6 +20,12 @@ milestone, not SMP work. Preserve SMP-compatible architecture without allocating
 
 ## 0. Scope and rules
 
+**Windows frozen-product blocker:**
+- [ ] Include the validated native core before Windows compilation, bind its bytes to source/cache identity,
+  and gate the actual Dashboard/Screensaver/Diagnostic executables on packaged native import. The current
+  workflow builds products first and proves only a separate probe; a sibling `release/native_module` is not
+  installed-product inclusion. Review focused regressions, then prove with selected Windows product builds.
+
 **If you are the lead (orchestrator):** read `Docs/Guides/Orchestrator_Handbook.md` before anything else, and run `tools/agent_handover.py` to see every agent worktree, its journal and its unmerged work. Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
 **Accepted baseline (not live work):** original Bubble, Extruded Bubble, Neon Lake (`shockwave_grid`),

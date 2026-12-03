@@ -26,6 +26,7 @@ _SOURCE_SUFFIXES = frozenset({
 })
 _ROOT_SOURCES = ("main.py", "main_dashboard.py", "main_diagnostic.py", "versioning.py", "SRPSS.ico")
 _REQUIRED_MODULES = frozenset({
+    "rendering.native._srpss_native_core",
     "rendering.quick.context_menu",
     "engine.display_manager",
     "engine.screensaver_engine",
@@ -65,6 +66,11 @@ def _tracked_sources(root: Path) -> list[Path]:
             root / "tools" / "nuitka_worker_qt_plugin.py",
         ) if p.is_file()
     )
+    # Required product-build inputs, not arbitrary developer DLL/PYD debris.
+    result.extend(p for p in (
+        root / "release/native_module/_srpss_native_core.pyd",
+        root / "rendering/native/_srpss_native_core.pyd",
+    ) if p.is_file())
     return sorted(set(result), key=lambda p: p.relative_to(root).as_posix())
 
 

@@ -332,6 +332,7 @@ $consoleArg = "--windows-console-mode=disable"
 if ($Console) { $consoleArg = "--windows-console-mode=force" }
 
 $FrozenAudit = Join-Path $Root 'tools\frozen_build_audit.py'
+$NativeCoreArguments = @(Get-SRPSSNativeCoreNuitkaArguments -RepoRoot $Root)
 $SourceFingerprint = (& $VenvPython $FrozenAudit fingerprint --root $Root | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $SourceFingerprint -notmatch '^[a-f0-9]{20}$') {
     throw 'Could not establish frozen source identity before Nuitka compilation.'
@@ -388,6 +389,7 @@ $argsList = @(
 )
 
 $argsList += @(Get-SRPSSNuitkaQmlPruneArguments -RepoRoot $Root)
+$argsList += $NativeCoreArguments
 
 if ($Icon) {
     $argsList += @("--windows-icon-from-ico=$($Icon.FullName)")
@@ -460,7 +462,9 @@ if (-not $Exe) {
 
 $FrozenReceipt = Join-Path $LogDir ("build_nuitka_dashboard_onedir_frozen_audit_{0}.json" -f $Timestamp)
 & $VenvPython $FrozenAudit verify --root $Root --report $NuitkaReportFile --expected $SourceFingerprint --artifact $Exe.FullName --receipt $FrozenReceipt
-if ($LASTEXITCODE -ne 0) { throw 'Frozen module/source audit failed; refusing to publish an incomplete Dashboard build.' }
+if ($LASTEXITCODE -ne 0) { throw 'Frozen Dashboard module/source audit failed; refusing publication.' }
+& $VenvPython (Join-Path $Root 'tools\windows_product_native_probe.py') --root $Root --target dashboard --artifact $Exe.FullName --report (Join-Path $LogDir ("build_nuitka_dashboard_onedir_native_product_{0}.json" -f $Timestamp))
+if ($LASTEXITCODE -ne 0) { throw 'Actual Dashboard native import failed; refusing publication.' }
 
 # Validate the onedir payload against the current source Quick/QML and shader sets.
 try {

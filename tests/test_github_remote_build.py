@@ -91,7 +91,7 @@ def _repo(tmp_path: Path, version: str = "9.8.7") -> Path:
     return root
 
 
-def _carry_native(root: Path) -> None:
+def _carry_native(root: Path, target_key: str) -> None:
     """What the product job's place-native and frozen probe leave: the run's native core with its own manifest in
     release/<module payload>, and the probe's report (tests/test_native_module_build.py runs place-native itself)."""
     module = remote.MODULE_TARGETS[remote.TARGETS["screensaver"].native]
@@ -107,8 +107,20 @@ def _carry_native(root: Path) -> None:
     }
     (pyd.parent / remote.MANIFEST_NAME).write_text(json.dumps(carried), encoding="utf-8")
     (root / "logs").mkdir(exist_ok=True)
+    products = []
+    for definition in (remote.TARGETS[target_key],):
+        if not (root / "release" / definition.primary).exists():
+            continue
+        if definition.key == "dashboard":
+            packaged = root / "release/dashboard/rendering/native/_srpss_native_core.pyd"
+            packaged.parent.mkdir(parents=True, exist_ok=True)
+            packaged.write_bytes(pyd.read_bytes())
+        for relative in (definition.primary, *definition.companions):
+            products.append({"artifact": "release/" + relative,
+                             "artifact_sha256": remote.sha256_file(root / "release" / relative),
+                             "probe": {"ok": True, "frozen": True, "module_sha256": remote.sha256_file(pyd)}})
     (root / "logs" / remote.NATIVE_PROBE_REPORT.format(token=TOKEN)).write_text(
-        json.dumps({"ok": True, "frozen": True, "checks": {"load": "ok"}}), encoding="utf-8")
+        json.dumps({"ok": True, "frozen": True, "products": products}), encoding="utf-8")
 
 
 def _checks(**overrides) -> dict:
@@ -130,7 +142,7 @@ def _publish_built(root: Path, target_key: str, *, payload: bytes = b"binary") -
     stem = "build_nuitka" if target_key == "screensaver" else "build_nuitka_dashboard_onedir"
     (root / "logs" / f"{stem}_{TOKEN}.log").write_text("built", encoding="utf-8")
     if target.native:
-        _carry_native(root)
+        _carry_native(root, target_key)
 
 
 def _artifact(root: Path, target_key: str, into: Path) -> Path:
@@ -162,6 +174,25 @@ def test_a_whole_unaltered_build_of_the_requested_commit_validates(tmp_path, tar
     with pytest.raises(remote.RemoteBuildError, match="pinned Qt"):            # the carried core needs the pin
         remote.validate_staging(staging, target_key, commit=commit, version="9.8.7", token=TOKEN,
                                 **_checks(qt_version=None))
+
+
+@pytest.mark.parametrize("damage", ["separate_probe_only", "wrong_native", "wrong_product"])
+def test_actual_product_native_proof_cannot_be_replaced_by_independent_or_stale_evidence(tmp_path, damage):
+    root = _repo(tmp_path)
+    _publish_built(root, "screensaver")
+    path = root / "logs" / remote.NATIVE_PROBE_REPORT.format(token=TOKEN)
+    report = json.loads(path.read_text())
+    if damage == "separate_probe_only":
+        report.pop("products")
+    elif damage == "wrong_native":
+        report["products"][0]["probe"]["module_sha256"] = "0" * 64
+    else:
+        report["products"][0]["artifact_sha256"] = "0" * 64
+    path.write_text(json.dumps(report))
+    staging = _artifact(root, "screensaver", tmp_path / "staging")
+    with pytest.raises(remote.RemoteBuildError, match="actual.product"):
+        remote.validate_staging(staging, "screensaver", commit=_git(root, "rev-parse", "HEAD"),
+                                version="9.8.7", token=TOKEN, **_checks())
 
 
 def _tamper(staging: Path, case: str) -> dict:

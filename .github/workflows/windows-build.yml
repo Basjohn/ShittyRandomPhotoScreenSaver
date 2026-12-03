@@ -11,8 +11,8 @@
 #
 # Each product also carries the native core (Current_Plan.md item 8b, N2.1): the job "native" runs the reusable
 # native-module.yml for the same commit and token; the build job validates its artifact, places it in
-# release/native_module (published with the product) and runs the separate frozen probe of it
-# (scripts/venv/build_native_core_probe.ps1). Nothing in the product imports the module yet.
+# release/native_module before compilation, embeds it through the canonical workers, and runs the actual
+# product/companion native-import probes. The sibling module alone is not product inclusion evidence.
 #
 # Trigger: manual dispatch only (Build Runner, or `gh workflow run windows-build.yml -f target=... -f commit=...
 # -f token=...`). Ordinary pushes never start a run.
@@ -103,12 +103,6 @@ jobs:
             nuitka-windows-${{ inputs.target }}-${{ hashFiles('requirements.txt') }}-
             nuitka-windows-${{ inputs.target }}-
 
-      - name: Build with the canonical worker
-        run: |
-          $worker = if ($env:TARGET -eq 'screensaver') { 'scripts/venv/build_nuitka.ps1' } else { 'scripts/venv/build_nuitka_dashboard_onedir.ps1' }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File $worker
-          if ($LASTEXITCODE -ne 0) { throw "$worker failed with exit code $LASTEXITCODE" }
-
       # The native job's artifact of this run: validated against this checkout (commit, version, pinned Qt, shader
       # sources) and placed in release/native_module beside the product, with its manifest and reports.
       - uses: actions/download-artifact@v4
@@ -122,13 +116,17 @@ jobs:
             --commit $env:COMMIT --token $env:SRPSS_BUILD_RUN_ID
           if ($LASTEXITCODE -ne 0) { throw 'The native core failed its validation' }
 
-      # A separate frozen build (the product's Qt includes and QML prune) loads the module as the product will; its
-      # report is one of the product's required reports. The product binary is not touched.
-      - name: Frozen probe of the native core
+      - name: Build with the canonical worker
         run: |
-          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/venv/build_native_core_probe.ps1 `
-            -Report "logs\native_core_frozen_probe_$($env:SRPSS_BUILD_RUN_ID).json"
-          if ($LASTEXITCODE -ne 0) { throw 'The frozen probe of the native core failed' }
+          $worker = if ($env:TARGET -eq 'screensaver') { 'scripts/venv/build_nuitka.ps1' } else { 'scripts/venv/build_nuitka_dashboard_onedir.ps1' }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File $worker
+          if ($LASTEXITCODE -ne 0) { throw "$worker failed with exit code $LASTEXITCODE" }
+
+      - name: Prove native import through the actual products
+        run: |
+          .venv\Scripts\python.exe tools\windows_product_native_probe.py --target $env:TARGET `
+            --report "logs\native_core_frozen_probe_$($env:SRPSS_BUILD_RUN_ID).json"
+          if ($LASTEXITCODE -ne 0) { throw 'Actual product native import failed' }
 
       - name: Record the build manifest
         run: |

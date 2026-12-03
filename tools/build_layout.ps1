@@ -974,6 +974,20 @@ function Assert-SRPSSSourceProductAssets {
     }
 }
 
+function Get-SRPSSNativeCoreNuitkaArguments {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+    $source = Join-Path $RepoRoot 'release\native_module\_srpss_native_core.pyd'
+    $destination = Join-Path $RepoRoot 'rendering\native\_srpss_native_core.pyd'
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+        throw "The validated Windows native module is required before product compilation: $source"
+    }
+    # This ignored build-output location makes the dynamic extension discoverable
+    # to Nuitka. Both this input and its release authority enter the fingerprint.
+    Copy-Item -LiteralPath $source -Destination $destination -Force
+    return @('--include-package=rendering.native', '--include-module=rendering.native._srpss_native_core')
+}
+
 function Assert-SRPSSOnefileQuickPayloadContract {
     [CmdletBinding()]
     param(

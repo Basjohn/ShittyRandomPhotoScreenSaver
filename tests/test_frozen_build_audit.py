@@ -12,11 +12,27 @@ from tools.frozen_build_audit import (
 
 
 REQUIRED = {
+    "rendering.native._srpss_native_core",
     "rendering.quick.context_menu", "core.sources.image_bans",
     "engine.display_manager", "engine.screensaver_engine", "engine.image_queue",
     # The engine worker's spawn target, imported by name in the frozen child (native core P2b slice 5.7).
     "core.visualizer_engine.engine_worker",
 }
+
+
+def test_native_bytes_change_cache_identity_without_tracking_arbitrary_binaries(tmp_path):
+    root = _repo(tmp_path)
+    before = source_fingerprint(root)[0]
+    ignored = root / "rendering/developer.pyd"
+    ignored.write_bytes(b"unrelated")
+    assert source_fingerprint(root)[0] == before
+    module = root / "release/native_module/_srpss_native_core.pyd"
+    module.parent.mkdir(parents=True)
+    module.write_bytes(b"native A")
+    first = source_fingerprint(root)[0]
+    assert first != before
+    module.write_bytes(b"native B")
+    assert source_fingerprint(root)[0] != first
 
 
 def _repo(tmp_path: Path) -> Path:

@@ -61,7 +61,10 @@ def probe(module_dir: Path | None = None, *, platform: str | None = None) -> dic
     report["runtime_info"] = info
     report["module_path"] = str(core.path.resolve())
     report["module_sha256"] = hashlib.sha256(core.path.read_bytes()).hexdigest()
-    home = Path(sys.executable).resolve().parent
+    # A onefile launcher lives outside its extracted runtime. The compiled
+    # package's __file__ anchors the actual payload on both onefile and onedir.
+    home = Path(__file__).resolve().parents[2] if frozen else Path(sys.executable).resolve().parent
+    report["runtime_root"] = str(home)
     if frozen:                                         # everything from the frozen build's own folder
         checks["module inside the build"] = home in core.path.resolve().parents
         loaded = info.get("loaded_modules") or {}

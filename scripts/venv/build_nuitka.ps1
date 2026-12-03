@@ -367,6 +367,7 @@ if ($Console) { $consoleArg = "--windows-console-mode=force" }
 # onefile cache roots allowed different snapshots with the same product version
 # to collide; each distinct source payload now owns its extraction directory.
 $FrozenAudit = Join-Path $Root 'tools\frozen_build_audit.py'
+$NativeCoreArguments = @(Get-SRPSSNativeCoreNuitkaArguments -RepoRoot $Root)
 $SourceFingerprint = (& $VenvPython $FrozenAudit fingerprint --root $Root | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $SourceFingerprint -notmatch '^[a-f0-9]{20}$') {
     throw 'Could not establish frozen source identity before Nuitka compilation.'
@@ -425,6 +426,7 @@ $argsList = @(
 )
 
 $argsList += @(Get-SRPSSNuitkaQmlPruneArguments -RepoRoot $Root)
+$argsList += $NativeCoreArguments
 
 if ($Icon) {
     $argsList += @("--windows-icon-from-ico=$($Icon.FullName)")
@@ -500,6 +502,8 @@ if (-not $Exe) {
 $FrozenReceipt = Join-Path $LogDir ("{0}_frozen_audit_{1}.json" -f $LogStem, $Timestamp)
 & $VenvPython $FrozenAudit verify --root $Root --report $NuitkaReportFile --expected $SourceFingerprint --artifact $Exe.FullName --receipt $FrozenReceipt
 if ($LASTEXITCODE -ne 0) { throw 'Frozen module/source audit failed; refusing to publish a potentially incomplete screensaver.' }
+& $VenvPython (Join-Path $Root 'tools\windows_product_native_probe.py') --root $Root --target screensaver --artifact $Exe.FullName --report (Join-Path $LogDir ("{0}_native_product_{1}.json" -f $LogStem, $Timestamp))
+if ($LASTEXITCODE -ne 0) { throw 'Actual screensaver native import failed; refusing publication.' }
 
 # A onefile payload embeds data; validate the source-derived Quick/QML and
 # visualizer declarations instead of looking for an adjacent dist directory

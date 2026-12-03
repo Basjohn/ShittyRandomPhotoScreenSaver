@@ -161,8 +161,7 @@ MODULE_TARGETS: dict[str, RemoteTarget] = {
 DEFAULT_NATIVE_TARGET = "native_module"
 # The products carry the native core (N2.1): windows-build.yml calls the native workflow, places its validated module
 # in release/native_module (``place-native``) and freezes and runs the probe of it (scripts/venv/
-# build_native_core_probe.ps1), whose report is one of the product's required reports. Nothing in the product
-# imports it yet.
+# windows_product_native_probe.py), whose actual-product report is required for publication.
 CARRIED_NATIVE = MODULE_TARGETS[DEFAULT_NATIVE_TARGET]
 NATIVE_PROBE_REPORT = "native_core_frozen_probe_{token}.json"
 
@@ -740,6 +739,23 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
         raise RemoteBuildError(f"the frozen probe report {probe} is unreadable: {exc}") from exc
     if report.get("ok") is not True or report.get("frozen") is not True:
         raise RemoteBuildError(f"the frozen probe did not load the native core: {report.get('checks')}")
+    module_hash = manifest["files"]["release/" + module.primary]["sha256"]
+    products = report.get("products")
+    expected = {"release/" + path for path in (target.primary, *target.companions)}
+    if (not isinstance(products, list) or len(products) != len(expected)
+            or {item.get("artifact") for item in products if isinstance(item, dict)} != expected):
+        raise RemoteBuildError("native proof must cover the actual product and every companion executable")
+    for item in products:
+        evidence = item.get("probe", {})
+        if (item.get("artifact_sha256") != manifest["files"][item["artifact"]]["sha256"]
+                or not isinstance(evidence, dict)
+                or evidence.get("ok") is not True or evidence.get("frozen") is not True
+                or evidence.get("module_sha256") != module_hash):
+            raise RemoteBuildError("actual-product native proof does not match the shipped executable/module bytes")
+    if target.key == "dashboard":
+        packaged = "release/dashboard/rendering/native/_srpss_native_core.pyd"
+        if manifest["files"].get(packaged, {}).get("sha256") != module_hash:
+            raise RemoteBuildError("Dashboard omits the validated native module from its installed payload")
 
 
 # Inputs actually compiled or used to bake the Linux native artifact; proof harnesses are excluded.
