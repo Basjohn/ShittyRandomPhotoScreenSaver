@@ -714,10 +714,20 @@ the selected tests on Debian. Actual QtMultimedia import succeeds after privatel
 `libva-drm2` and preloading their libraries in the test child; no system package was installed. The latter package's
 APT dependency brings `libva2`. This setup correction does not establish the complete frozen-package dependency closure.
 
-The standalone recorder's Linux monitor failed because its helper ThreadManager was not available to the
-Pulse sidecar reader. Preserve an existing application manager when embedded, and arrange standalone reader
-ownership for the helper lifecycle. A refused reader start must also reap the already-started `parec` child
-and close its pipes; validate both paths before repeating the live monitor proof.
+The standalone recorder's Linux monitor initially failed because its helper ThreadManager was not available to
+the Pulse sidecar reader. The corrected recorder binds the reader to its private helper without replacing an
+embedded app-shared manager; rejected reader admission reaps the started `parec` child and closes its pipes.
+Twenty-four focused Debian controls passed, and the real Spotify recorder proof above subsequently completed.
+
+The mapped-header correction was reviewed by Terra High. Debian ran 19 focused mapping, dependency-origin and
+real suspended/killed-worker recovery controls in 15.57 seconds. Ordinary unlinked semaphore mappings no longer
+cause false native admission refusal; data-only ICU remains recognized, and ELF, short/denied and executable
+image cases retain strict admission. Nine other recovery/audio controls had already passed. These are source and
+WSLg/Debian evidence, not physical desktop, PipeWire or Firefox proof.
+
+GitHub product runs `47118087014` (Screensaver) and `47118131214` (Dashboard) succeeded for compiled source
+`d7c8942c7706fbbdb325872e27298209a5f66463`. Their receipts are being retrieved; local frozen execution and review
+remain open. These immutable builds predate the recorder and mapped-header corrections.
 
 The workflow now restores and explicitly saves its compilation cache even after a required product proof fails.
 Failed compiled payloads are retained for seven days under a distinct quarantine artifact with an ineligible

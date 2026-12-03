@@ -106,39 +106,21 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 #### C. Prove runtime in Debian and CI, not just a successful import
 
-- [~] Finish platform-service probes in Debian after the sparse worker checks passed (focused investigation,
-  3 Dec): FIFO/shared mapping, abrupt child/parent death, Qt-free activation, cross-process wakes and first-owner/
-  last-owner lifetime. Next finish any uncovered worker recovery boundaries. Recheck actual service capabilities
-  before declaring a skip: the latest Debian probe finds `dbus-daemon`, `dbus-run-session` and `pactl`, but no
-  `pulseaudio` daemon. Private-bus MPRIS metadata, commands, signal delivery and listener retirement now pass;
-  Private Pulse app-volume/default-sink/mute checks and real signed-in Debian Spotify transport, artwork and
-  app volume now pass. Actual monitor capture produces changing visualizer feature frames, silence when Spotify
-  pauses, and renewed data when it resumes. Next finish any uncovered recovery boundary; keep native pixels
-  separate from audio-to-feature evidence. The maintained `tools/linux_media_service_proof.py` selects one
-  synthetic service per invocation. Preserve the installed Spotify application and its login data.
-  Retain explicit unsupported receipts where unavailable rather than block on privileged provisioning or use
-  the operator session.
-  Use the existing probes/tests (see Phase 4 below): actual FIFO
-  and framed wake delivery, forkserver, shared mapping/seqlock, resource-tracker behaviour, close/stop and
-  parent/worker failure recovery, generation changes, no lingering descriptor/process or duplicated capture.
-  Test Pulse monitor capture with a test-owned sink/session where available; MPRIS against a session-bus test
-  player, never the operator's desktop/session data. The bounded in-process **engine** fallback remains a
-  separate, logged diagnostic/recovery contract; it must not hide a broken default during acceptance.
-- [~] Finish runtime breadth after the accepted GitHub module's Debian import, packet table/D1/D2, hidden Vulkan
-  drawing and lost/retry recovery passed (focused investigation holds receipts). Next run the remaining negative
-  runtime controls and product-route/background/transition/lifecycle checks below; do not repeat completed rounds
-  without a changed boundary. Check the native module's exact version/ABI/Qt identity with the GitHub-built module;
-  run positive and negative controls (absent/wrong module, missing/incompatible dependency, missing shader,
-  unsupported backend). Exercise a native frame/geometry record in hidden hosts on the available API(s).
-  Prove actual native route, visualizer output and background/transition drawing, plus Settings and lifecycle/
-  retirement; use synthetic settings/inputs and the accepted affected L/P proof stores as appropriate. No
-  all-mode replay or full suite by default. Record unsupported capabilities and genuine residuals separately.
+The mapped-header correction and real suspended/killed-worker recovery controls passed; detailed evidence is in
+`Docs/Future_Work/Linux_Native_Core_Investigation.md`. Preserve data-only ELF providers and strict image provenance.
+Source Debian import, packet table/D1/D2, hidden Vulkan drawing, lost/retry recovery and the selected product-route,
+background/transition and lifecycle checks have retained receipts in the focused investigation. Do not repeat them
+without a changed boundary; the remaining runtime boundary is the actual frozen product below. Use only selected
+profile/API cases, with explicit capability limits; no all-mode replay or full suite by default.
 - [~] Execute `tools/linux_smoke_dist.py` on the requested frozen products: the strengthened source gate checks
   native module/Qt origins and carried identity/hashes, clean native draw/swap plus interior background draw
   observations and a nonfailed clock-complete outcome, framebuffer and Settings. Focused missing-core/degraded/
   cut/late-swap refusal controls pass; actual frozen execution remains unaccepted. Select only the needed profile/API,
   use private Xvfb/profile and retain receipts. Background counters establish smoke activity, not pixel parity.
   Admit both profiles and supported APIs where possible; label capability-bound skips honestly.
+  Both GitHub builds succeeded for source `d7c8942c7706fbbdb325872e27298209a5f66463` (Screensaver
+  `47118087014`, Dashboard `47118131214`); receipts are being retrieved and local frozen execution remains open.
+  Those immutable builds do not include the later recorder and mapped-header fixes.
 - [ ] Record per take the commit, module hash, exact backend/device/driver (including Mesa/WSLg/llvmpipe),
   environment, commands, stdout/stderr/log paths, exit status and what actually drew. WSLg can supply additional
   accelerated execution evidence if admitted, but never substitute it for native-desktop, monitor/DPI, real
@@ -290,34 +272,9 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 ### Phase 4: Linux backends
 
 - [x] MPRIS media controller; parec monitor capture; pactl system/app volume.
-- [~] **Visualizer engine worker (native core P2) is the default on Linux too: source landed 11 Nov (H3), Linux
-  runtime UNVERIFIED.** The 8 Nov waiver of Linux proving reflected the then-unavailable environment. Operator,
-  1 Dec: Debian WSL2 is available; §2 C now owns actual POSIX runtime verification. This box supplies the
-  detailed starting facts, not a second dispatch or a physical Linux requirement.
-  `visualizer_engine_worker_platform_default` answers the worker on every platform; `--viz-in-process` chooses
-  the in-process path.
-  - **What the source does on Linux.** The session's wake pipe is the POSIX wake pipe (a named pipe the session
-    opens): the main process makes a FIFO in a private directory, `VIS_CONFIGURE` carries its name, and the worker
-    opens its own writer end (`core/visualizer_engine/wake_channel.py`). Nothing crosses through the
-    multiprocessing resource sharer, so a worker that dies before decoding its configure leaves no descriptor
-    behind. The frame mapping is a `SharedMemory` the main process creates and unlinks and the worker attaches by
-    name; capture in the worker goes through the ordinary Linux backend (`parec`).
-  - **Unverified as of this handoff.** No recorded actual FIFO wake, forkserver spawn of this worker, Pulse
-    capture inside it or Linux worker execution: the recorded worker tests and gates are Windows-only. The POSIX branch of the wake pipe is covered
-    by unit tests of its ordering and rollback with the system calls injected, which is all Windows can run. The
-    attached mapping's resource-tracker behaviour and the non-blocking framed wake write are likewise unexercised.
-  - **Known Linux behaviour to expect, unconfirmed.** The wake listener thread blocks in a read; closing its
-    descriptor does not wake it on Linux, so it ends only when the worker's writer end closes (the session's stop
-    or the worker's exit). It is a daemon thread holding one descriptor until then.
-  - **The safety net.** A wake pipe that cannot be made, a worker that does not start, or a configure the worker
-    refuses or never answers (six seconds) leaves that activation in process, logged at WARNING/ERROR with its
-    reason; a session that fails later is replaced once and then the run stays in process. So a Linux worker path
-    that does not work should show as a logged fallback and a working Visualizer, not as a missing one. That
-    outcome is itself unverified.
-  - **First evidence:** run the affected worker tests through the Debian lane in §2 C
-    (`tests/test_visualizer_owner_production_path.py` is no longer gated to Windows; the owner, link and session
-    tests never were), then inspect the source-run or authorized installed-run log: look for `[ENGINE_WORKER]`
-    lines and any "runs in process" reason. Record the result here before this box is ticked.
+The Visualizer worker is the default on Linux; `--viz-in-process` selects the in-process route. POSIX FIFO,
+shared-memory and worker recovery evidence is recorded in the focused investigation, and §2C owns remaining
+runtime and frozen-product checks. WSLg evidence does not establish physical desktop or PipeWire behavior.
 
 ### Phase 5: build and desktop integration
 

@@ -23,21 +23,37 @@ class MappedLibrary:
     sha256: str | None = None
 
 
-def mapped_libraries(maps_file: Path = Path('/proc/self/maps')) -> tuple[MappedLibrary, ...]:
-    """One observation per offset-zero ELF header mapping, with stale file identity refused.
+def _mapped_header(address: str) -> bytes:
+    """Observe four current mapped bytes in this process, not the vanished backing file."""
+    with open('/proc/self/mem', 'rb', buffering=0) as memory:
+        return os.pread(memory.fileno(), 4, int(address.split('-')[0], 16))
 
-    Include data-only ELF dependencies. Separate header mappings of a SONAME are
-    ambiguous, including multiple namespaces. Ignore positively non-ELF data and
+
+def mapped_libraries(maps_file: Path = Path('/proc/self/maps'), *, mapped_header=None) -> tuple[MappedLibrary, ...]:
+    """One observation per offset-zero ELF header mapping, with stale image identity refused.
+
+    Include data-only ELF dependencies. For an unavailable non-executable group,
+    ignore only a mapped header positively observed as non-ELF. Executable groups
+    remain strict. Separate header mappings remain ambiguous, including namespaces.
+    Ignore positively non-ELF data and
     the running interpreter, which is not a DT_NEEDED provider for our abi3 module.
     """
     result = []
     cache = {}
+    unavailable_groups = set()
+    read_header = _mapped_header if mapped_header is None else mapped_header
     executable = Path('/proc/self/exe').resolve(strict=True)
+    mappings = []
+    executable_groups = set()
     for line in maps_file.read_text(encoding='utf-8').splitlines():
         parts = line.split(maxsplit=5)
         if len(parts) != 6 or not parts[5].startswith('/'):
             continue
-        address, _permissions, _offset, device, inode, reported = parts
+        address, permissions, _offset, device, inode, reported = parts
+        mappings.append(parts)
+        if 'x' in permissions:
+            executable_groups.add((reported, device, inode))
+    for address, _permissions, _offset, device, inode, reported in mappings:
         if int(_offset, 16) != 0:
             continue
         # proc maps escapes newlines as octal. Refuse escaped path spellings rather
@@ -45,8 +61,10 @@ def mapped_libraries(maps_file: Path = Path('/proc/self/maps')) -> tuple[MappedL
         path = Path(reported.removesuffix(' (deleted)'))
         key = (reported, device, inode)
         if key not in cache:
+            unavailable = False
             try:
                 if reported.endswith(' (deleted)') or '\\' in reported:
+                    unavailable = True
                     raise ElfFormatError('deleted or escaped mapped path')
                 major, minor = (int(part, 16) for part in device.split(':'))
                 canonical = path.resolve(strict=True)
@@ -66,7 +84,16 @@ def mapped_libraries(maps_file: Path = Path('/proc/self/maps')) -> tuple[MappedL
                 cache[key] = canonical, facts, None, hashlib.sha256(data).hexdigest() if data else None
             except (OSError, ValueError) as exc:
                 cache[key] = path, None, f'{type(exc).__name__}: {exc}', None
+                if unavailable or isinstance(exc, OSError):
+                    unavailable_groups.add(key)
         canonical, facts, error, digest = cache[key]
+        if error and key in unavailable_groups and key not in executable_groups:
+            try:
+                header = read_header(address)
+                if len(header) == 4 and header != b'\x7fELF':
+                    continue
+            except (OSError, ValueError):
+                pass  # unreadable mapped bytes cannot establish non-ELF data
         if facts is not None or error:
             result.append(MappedLibrary(canonical, address, facts, error, digest))
     return tuple(result)
