@@ -152,6 +152,11 @@ candidate rebuild remains in §2D. Use selected profile/API cases with explicit 
   controls on a clean minimal baseline, not just the already provisioned Debian.
   Use `tools/linux_payload_inventory.py` on each finished payload; its recursive ELF/name/version receipt is an
   audit input, not loaded-origin or dependency-closure acceptance.
+  Use `tools/linux_deb_dependencies.py --stage <verified-deb-stage> --output <new-receipt.json>` on the
+  target Debian baseline for versioned linked Depends. Its source/negative controls pass; the actual old payload
+  correctly refuses its 13 unresolved private Qt SONAMEs. Run the positive owner check on the final rebuilt stage
+  before using its receipt for DEB control metadata. Debian `dpkg-shlibdeps`/binutils must be available explicitly;
+  private package downloads alone do not establish a working toolchain or dependency closure.
   - [ ] Correct the observed Linux-only private Qt dependency gap before DEB Depends generation: the actual
     Screensaver inventory contains 228 ELF images, including retained QtMultimedia needing missing
     `libQt6Concurrent.so.6`. Keep the Windows prune policy (its Multimedia imports no Concurrent), but stop
@@ -173,11 +178,12 @@ candidate rebuild remains in §2D. Use selected profile/API cases with explicit 
   `/s` and `/c`, upgrade, both install orders, uninstall one while retaining the other, user Settings preservation,
   migration/coexistence with the old per-user install and launcher resolution. Document optional idle activation
   for the Screensaver; no new lock screen or unauthorized desktop autostart.
-- [ ] **Package first-launch integration:** invoke the implemented `install.sh --seed-missing-data` deployment
-  operation from DEB/AppImage launchers before product startup. Keep the immutable payload and per-user XDG data
-  separate, with no application installation into the user's home. Check package coexistence with tar
-  install/uninstall and preserve peer assets; the existing tar uninstaller detects only per-user peer directories,
-  so reconcile that boundary when adding system-package ownership.
+- [ ] **Prove package first launch and peer preservation:** common staging already emits DEB/AppImage launchers
+  invoking the single deployment owner's `--seed-missing-data` operation before startup. Its shared XDG lock
+  preserves existing catalogues; tar uninstall already verifies system peers through canonical `dpkg-query`
+  ownership. Exercise these implemented boundaries in actual DEB/AppImage installs, both profile orders,
+  tar coexistence, removal of one profile and malformed/partial peer ownership. Keep immutable payloads separate
+  from per-user data; no application installation into the user's home and no second initializer.
 - [ ] **AppImage second:** generate an AppDir per profile from the same payload, with relocatable AppRun,
   desktop entry/icon and pinned packaging tools. Bundle portable runtime dependencies without overriding the
   host graphics stack. Resolve all writes, logs, settings and curated-data initialization outside the read-only

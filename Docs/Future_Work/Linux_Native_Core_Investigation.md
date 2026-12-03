@@ -801,3 +801,17 @@ frames, with ribbon geometry, bloom and floor/reflection output visually inspect
 A preceding corrected-camera native attempt exceeded its 90-second process budget without a retained frame;
 the subsequent bounded diagnostic completed successfully. This is selected output evidence, not a latency claim.
 Both heavy-mode takes used Mesa llvmpipe software Vulkan in Debian WSL, not a physical GPU performance baseline.
+
+## DEB dependency receipt boundary (3 Dec)
+
+`tools/linux_deb_dependencies.py` verifies the common stage and every retained ELF before and after analysis,
+then asks Debian's `dpkg-shlibdeps` for versioned linked host requirements. Only verified bundled SONAMEs receive
+same-package local-shlibs attribution; missing private Qt, ambiguous filenames/providers, missing host metadata
+and changed bytes refuse. The actual immutable old Screensaver stage correctly refused its 13 missing private
+Qt SONAMEs, including Concurrent. An initial overly strict refusal of an absent external wheel RPATH was narrowed:
+absent ORIGIN-relative directories are recorded as warnings, while existing external paths or unknown expansions
+refuse, because Debian searches RPATH before supplied private directories. Those conditions are rechecked afterward.
+Nineteen focused controls passed; Terra High source review is clear. A positive real Debian dependency-owner run
+against the final rebuilt stage remains open. This tool creates no DEB, mutates no stage and establishes no runtime
+loader origin or optional-feature availability. Debian tool packages downloaded privately for investigation were
+not installed globally and are not themselves a dependency-closure proof.
