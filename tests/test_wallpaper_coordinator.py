@@ -139,6 +139,35 @@ def _fresh_items(count, prefix="n"):
     return tuple(_item(f"{prefix}{i}", (f"https://new.test/{prefix}{i}.jpg", 4000, 3000)) for i in range(count))
 
 
+@pytest.mark.parametrize("cached", [0, 3, 5, 8])
+def test_settings_seed_tops_up_small_total_without_rotating_or_replacing(tmp_path, monkeypatch, cached):
+    _seed_pool(tmp_path, cached, age_hours=24 * 10)
+    items = _fresh_items(20)
+    web = _Web({item.images[0].url: (4000, 3000) for item in items})
+    coordinator = _coordinator(tmp_path, monkeypatch, {FEED_A: FeedDocument("A", "", "rss20", items)}, web, target=5)
+    coordinator.warm_cache()
+    old_paths = coordinator._cache.existing_paths()
+    assert len(coordinator.seed_sync()) == max(0, 5 - cached)
+    assert len(web.calls) == max(0, 5 - cached)
+    assert old_paths <= coordinator._cache.existing_paths()
+    assert not coordinator_module._ROTATED_THIS_PROCESS
+    assert not coordinator.take_retired_paths()
+    if cached >= 5:
+        assert coordinator.fetched_documents == []
+
+
+def test_settings_seed_uses_usable_cache_count_and_finite_offline_opportunities(tmp_path, monkeypatch):
+    from sources.rss.pools import MAX_STARTUP_DOCUMENTS
+    _seed_pool(tmp_path, 8, age_hours=1, size=(512, 512))
+    urls = [f"https://feed{i}.invalid/rss" for i in range(20)]
+    coordinator = _coordinator(tmp_path, monkeypatch,
+                               {url: FeedDocument("empty", "", "rss20", ()) for url in urls}, _Web({}), target=5)
+    assert coordinator.seed_sync() == []
+    assert len(coordinator.fetched_documents) == MAX_STARTUP_DOCUMENTS
+    assert coordinator.cached_count == 8  # failed acquisition never empties old files
+    assert coordinator._pass_deadline is None
+
+
 def test_session_rotation_replaces_a_third_of_a_stale_pool_after_replacements_land(tmp_path, monkeypatch):
     _seed_pool(tmp_path, 30, age_hours=24 * 5)
     items = _fresh_items(15)

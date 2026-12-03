@@ -762,6 +762,9 @@ class SettingsDialog(QDialog):
         # theme callbacks hold weak references and cannot extend dialog life.
         _LIVE_SETTINGS_DIALOGS.add(self)
 
+        from ui.settings_wallpaper_seed import SettingsWallpaperSeed
+        self._wallpaper_seed = SettingsWallpaperSeed(self)
+
         logger.info("Settings dialog created")
 
     def _register_config_helper_threads(self) -> ThreadManager | None:
@@ -1235,7 +1238,7 @@ class SettingsDialog(QDialog):
         continues into RUN. Staying at a close prompt cancels the request.
         """
         self.run_requested = True
-        if not self.close():
+        if not self.close() and not self._wallpaper_seed.close_pending:
             self.run_requested = False
 
     def _resolve_pending_arrange(self) -> bool:
@@ -1269,6 +1272,8 @@ class SettingsDialog(QDialog):
             refresh = getattr(self.__dict__.get(f"{key}_tab"), "refresh", None)
             if callable(refresh):
                 refresh()
+        if _completed:
+            self._wallpaper_seed.schedule()
 
     def _decide_no_sources_after_show(self) -> None:
         if self._closing or not self.isVisible() or self._has_image_sources():
@@ -1785,6 +1790,9 @@ class SettingsDialog(QDialog):
         # Check if user has configured any image sources
         if not self._has_image_sources():
             if not self.isVisible():
+                if self._wallpaper_seed.retire_for_close():
+                    event.ignore()
+                    return
                 event.accept()
                 return
             self._closing = False
@@ -1805,6 +1813,10 @@ class SettingsDialog(QDialog):
         if self.isVisible() and not self._resolve_leaving_widget_page():
             # A widget only a disabled display would show: closing the popup stays.
             self._closing = False
+            event.ignore()
+            return
+
+        if self._wallpaper_seed.retire_for_close():
             event.ignore()
             return
         
@@ -2387,6 +2399,7 @@ class SettingsDialog(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
         _record_diagnostic_stage("settings_show_event_activation_enabled")
         self._start_background_tab_hydration()
+        self._wallpaper_seed.schedule()
         if self._no_sources_decision_pending:
             self._no_sources_decision_pending = False
             self._schedule_runtime_single_shot(0, self._decide_no_sources_after_show)

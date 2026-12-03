@@ -19,13 +19,6 @@ milestone, not SMP work. Preserve SMP-compatible architecture without allocating
 
 ## 0. Scope and rules
 
-- [ ] First-use online wallpaper readiness (operator, 3 Dec): Settings currently performs no RSS/pool
-  acquisition; reuse the existing coordinator to gently seed at most five cached images while Settings is open
-  and after committed source enablement. Keep its network pacing/backoff/pixel admission and one cache writer;
-  retire Settings work before saver admission, without recurring polling or downloads for uncommitted drafts.
-  Separately reproduce the reported repeated no-source popup: configuration readiness already counts custom
-  RSS and enabled pools, so cache absence must not be used to hide a configuration/persistence failure.
-
 **If you are the lead (orchestrator):** read `Docs/Guides/Orchestrator_Handbook.md` before anything else, and run `tools/agent_handover.py` to see every agent worktree, its journal and its unmerged work. Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
 **Accepted baseline (not live work):** original Bubble, Extruded Bubble, Neon Lake (`shockwave_grid`),
@@ -2481,6 +2474,13 @@ changes. Details: `Docs/Reference/Extruded_Bubble/Investigation.md` sections 72-
   `tools/visualizer_replay/pcm_reanalysis.py`.
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
+
+- **Reported Debian ten-second startup warning (3 Dec):** this is the generic initialization/start failure
+  route, not configuration readiness. Real online-only settings survive independent-process reload; the frozen
+  Dashboard also initialized and started with an empty cache, no local folders and an unavailable RSS feed.
+  Settings seeding is a separate improvement, not proof this incident is fixed. Observe the failing startup stage
+  and exact deployed identity if it recurs; do not block the current queue or ask the operator for validation.
+  The initialization popup now describes initialization failure without falsely asserting missing image sources.
 
 - **Debian diagnostic teardown SIGSEGV (3 Dec):** one source Vulkan take with a rejected per-frame queued
   background observer crashed in PySide queued signal delivery at shutdown. The retained synchronous observer

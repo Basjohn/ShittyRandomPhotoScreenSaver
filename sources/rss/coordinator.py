@@ -239,6 +239,13 @@ class RSSCoordinator:
         self.warm_cache()
         return self._run_pass(None, session=True, bootstrap=bootstrap and self._cache.count == 0)
 
+    def seed_sync(self) -> List[ImageMetadata]:
+        """One bounded Settings top-up; never claim rotation or replace cached images."""
+        if not self._alive():
+            return []
+        self.warm_cache()
+        return self._run_pass(None, session=False, bootstrap=True, seed=True)
+
     @property
     def source_count(self) -> int:
         return len(self.feed_urls) + len(self._pool_selection.active_ids)
@@ -279,7 +286,8 @@ class RSSCoordinator:
             return True
         return fills_displays(entry.width, entry.height, self._required)
 
-    def _run_pass(self, feeds: List[str] | None, *, session: bool, bootstrap: bool = False) -> List[ImageMetadata]:
+    def _run_pass(self, feeds: List[str] | None, *, session: bool, bootstrap: bool = False,
+                  seed: bool = False) -> List[ImageMetadata]:
         if not self._pass_lock.acquire(blocking=False):
             logger.debug("[RSS_COORD] A pass is already running; skipped")
             return []
@@ -290,7 +298,8 @@ class RSSCoordinator:
             replace: List[PoolEntry] = []
             if session and _claim_session_rotation(self._cache.cache_dir):
                 replace = self._begin_session_rotation()
-            missing = max(0, self._target_total_images - self._cache.count)
+            cached = sum(self._admissible(entry) for entry in self._cache.entries) if seed else self._cache.count
+            missing = max(0, self._target_total_images - cached)
             wanted = missing + len(replace)
             # Advance only after this pass owns the existing lock and actually
             # needs images. Full/offline caches are never emptied by selection.
@@ -315,9 +324,10 @@ class RSSCoordinator:
                 # opportunity. Keep one shared image-attempt budget across it.
                 if not bootstrap or new_images or attempts[0] >= MAX_IMAGE_ATTEMPTS_PER_PASS:
                     break
-            if bootstrap and not new_images:
+            if bootstrap and wanted and not new_images:
                 logger.warning("[RSS_COORD] Empty startup acquisition exhausted bounded source opportunities")
-            self._cache.cleanup()
+            if not seed:
+                self._cache.cleanup()
             self._set_state(RSSState.LOADED)
         except _PassStopped:
             logger.info("[RSS_COORD] Pass stopped (retirement or startup acquisition deadline)")

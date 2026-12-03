@@ -648,6 +648,11 @@ backoff and fair source rotation. They add no playback shuffle or scheduler. Pro
 migration and the focused verification contract live in `Docs/Reference/Wallpaper_Pool_Selection.md`.
 Settings/runtime replacement retires generation-owned wallpaper jobs before re-admitting a fresh coordinator at
 positive-display admission; unchanged queue/history/cache survive, and pending source edits remain deferred with no live display.
+Settings offers one finite background cache seed for committed online sources on first show/enablement: at most
+five usable cached images in total, through the same coordinator, pacing/backoff and display-size admission.
+Existing sufficient cache causes no listing/image requests. Draft Guided Setup choices do not download, and
+Settings relinquishes its cache writer before closing into a saver runtime. No periodic Settings acquisition or
+separate pool/transport is added. Detailed bounds and lifecycle proof live in `Docs/Reference/Wallpaper_Pool_Selection.md`.
 
 Retained Windows GSMTC event observation has a stricter ownership rule than ordinary burst IO. The manager, selected session and their subscription/remove tokens are created, rebound, detached and released only on one lazy ThreadManager-owned **affinity lane**. The general IO pool is not an apartment authority and the Qt UI thread must never clear retained WinRT wrappers. Native manager callbacks capture only a coarse edge and queue any session rebind back to that lane; session dirty callbacks remain presentation-neutral. Teardown fences the observation generation first, then synchronously executes detach/release on the affinity owner. This lane is Condition-driven and owns no polling cadence.
 

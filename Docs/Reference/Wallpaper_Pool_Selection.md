@@ -52,12 +52,17 @@ preview use the same pure bridge. The old fixed-list replacement action is remov
 
 ## Bounded acquisition and cache identity
 
-First-use Settings gap (3 Dec investigation): configuration readiness already counts custom RSS and enabled
-pools independently of cached files, but network acquisition starts only in the saver runtime. Settings should
-seed a small cache through the existing coordinator, capped at five accepted images across the selected sources,
-using its shared feed transport/backoff, host spacing and real-pixel dimension admission. This is a bounded
-first-use opportunity, not the normal runtime pool target or a second scheduler. Uncommitted Guided Setup drafts
-must not cause downloads. Retire/drain Settings cache work before a replacement runtime can write the same cache.
+Settings reuses `RSSCoordinator.seed_sync()` for one finite first-use opportunity after initial show or a committed
+custom-feed/pool change. Its target is five usable cached images in total, not five per provider. Sufficient cache
+makes no listing/image requests; a partial cache fetches only the shortfall. The pass retains the existing six-
+document, forty-image-attempt and twenty-second cooperative bootstrap bounds and host pacing/backoff. Real pixels
+must satisfy the same physical display dimensions; old images are not rotated or evicted by Settings seeding.
+
+`SettingsWallpaperSeed` uses the dialog's app-shared ThreadManager IO owner. Selection changes stop/drain the old
+opportunity before another starts; A → B → A still admits the final selection after cancelling the earlier A job.
+Guided Setup drafts cause no downloads; Finish commits before admission. A pending seed defers successful close
+through the Qt event loop until the writer/transport pass returns, preserving Finish & Run. This is not GUI
+polling, a private executor or another acquisition cadence. Destruction fences the worker's shutdown predicate.
 
 Each real pass admits at most **two document opportunities** before image acquisition. Custom URLs/ordinary pools
 cost one; NASA costs two (search plus at most ONE selected manifest). Sources share a finite fair cursor, so many
@@ -193,3 +198,20 @@ The same archive's `screensaver_cache.log` lines 160–162 records loaded/saved 
 `SRPSS/cache/reddit/reddit__subredditdrama_posts.json`, including incoming refreshed posts. Earlier and latest
 archives show successful subreddit normalization; latest Games responses are upstream 429/403 with an explicit
 900-second cooldown and retained cache. This closes the old data-root-cache first-run evidence request.
+
+## First-use diagnosis and focused proof (3 Dec)
+
+`has_image_sources` is configuration readiness, independent of cached files. Isolated real settings and independent
+process reload passed both custom-RSS-only and enabled-pool-only configurations without folders. The ten-second
+launcher warning is a broader engine initialization/start failure path. The current frozen Dashboard initialized,
+started and exited normally with no local images, an empty cache and one intentionally unavailable custom feed;
+no image requests were made. This does not identify the cause of the operator's reported failed take. It is on the
+Watchlist, and the generic initialization message no longer claims that sources are missing.
+
+The frozen empty-cache receipt/logs are under
+`.artifacts/evidence/build/linux_products/20261203_final/rss_empty_startup/`. Source regression owners are
+`tests/test_settings_wallpaper_seed.py` (committed RSS/pools, drafts, serial changes and close/drain),
+`tests/test_wallpaper_coordinator.py` (cache shortfall, sufficient-cache no-network, offline budget/no eviction)
+and existing RSS startup/resume and Guided Finish & Run checks. They validate functionality, not mutable defaults
+or live provider availability. The new Settings seeding code is not in earlier frozen artifacts; a future product
+build must carry it before it can affect an installed DEB.

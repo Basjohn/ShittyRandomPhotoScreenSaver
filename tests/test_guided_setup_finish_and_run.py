@@ -71,6 +71,9 @@ def test_settings_keeps_the_run_request_only_when_it_really_closes() -> None:
     class Host:
         run_requested = False
 
+        class _wallpaper_seed:
+            close_pending = False
+
         def __init__(self, closes):
             self._closes = closes
 

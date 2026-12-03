@@ -634,13 +634,14 @@ def run_screensaver(
         engine = ScreensaverEngine()
         if not engine.initialize():
             logger.error("Failed to initialize screensaver engine")
-            logger.warning("Opening settings dialog to configure sources")
+            logger.warning("Opening settings after engine initialization failed")
             MessageBox = _message_box_class()
             msg2 = MessageBox(
                 MessageBox.Icon.Warning,
-                "Configuration Required",
+                "Initialization Failed",
                 "Failed to initialize screensaver.\n\n"
-                "Please configure image sources in the settings dialog.\n\n"
+                "The application could not finish initializing.\n"
+                "Settings will open so you can review the configuration.\n\n"
                 "This dialog will close automatically in 10 seconds.",
             )
             msg2.setWindowFlags(msg2.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)

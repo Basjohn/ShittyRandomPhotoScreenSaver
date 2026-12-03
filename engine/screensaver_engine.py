@@ -896,23 +896,8 @@ class ScreensaverEngine(QObject):
     
     @staticmethod
     def _wallpaper_required_size():
-        """Device pixels an RSS wallpaper must reach to fill every screen (fill mode).
-
-        The largest width and the largest height across connected screens: an
-        image at least that big fills each of them without upscaling.
-        """
-        try:
-            from PySide6.QtGui import QGuiApplication
-
-            sizes = []
-            for screen in QGuiApplication.screens():
-                geometry, dpr = screen.geometry(), float(screen.devicePixelRatio() or 1.0)
-                sizes.append((round(geometry.width() * dpr), round(geometry.height() * dpr)))
-            if sizes:
-                return max(w for w, _ in sizes), max(h for _, h in sizes)
-        except Exception as exc:
-            logger.debug("[ENGINE] Screen size query failed: %s", exc)
-        return None
+        from sources.rss.display_size import wallpaper_required_size
+        return wallpaper_required_size()
 
     def _load_rss_images_async(self) -> None:
         """Delegates to engine.engine_rss."""
