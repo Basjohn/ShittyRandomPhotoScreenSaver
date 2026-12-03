@@ -61,7 +61,11 @@ must satisfy the same physical display dimensions; old images are not rotated or
 `SettingsWallpaperSeed` uses the dialog's app-shared ThreadManager IO owner. Selection changes stop/drain the old
 opportunity before another starts; A → B → A still admits the final selection after cancelling the earlier A job.
 Guided Setup drafts cause no downloads; Finish commits before admission. A pending seed defers successful close
-through the Qt event loop until the writer/transport pass returns, preserving Finish & Run. This is not GUI
+through the Qt event loop until the writer/transport pass returns, preserving Finish & Run. Controls are disabled
+during that cancellation/drain so no further edits enter the closing dialog; the GUI continuation restores their
+enabled state before completing normal close. The worker never writes Settings, and the replacement saver cannot
+start before the modal Settings call returns. This cache-writer handoff does not depend on future Settings
+transactions or substitute for them. This is not GUI
 polling, a private executor or another acquisition cadence. Destruction fences the worker's shutdown predicate.
 
 Each real pass admits at most **two document opportunities** before image acquisition. Custom URLs/ordinary pools

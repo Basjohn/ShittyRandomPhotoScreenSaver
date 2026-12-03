@@ -111,6 +111,7 @@ def test_close_waits_asynchronously_for_writer_and_preserves_finish_run(dialog, 
     instance.finished.connect(lambda _: completed.append(drained.is_set()))
     instance.request_run_after_close()
     assert instance.run_requested and instance._wallpaper_seed.close_pending
+    assert not instance.isEnabled()
     assert not completed and not drained.is_set()
     # UI remains responsive throughout the held network operation.
     loop = QEventLoop()

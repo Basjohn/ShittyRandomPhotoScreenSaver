@@ -99,6 +99,7 @@ class SettingsWallpaperSeed(QObject):
         dialog = self._dialog()
         if self.close_pending and dialog is not None:
             self.close_pending = False
+            dialog.setEnabled(True)
             dialog.close()
         elif not self._retiring:
             self.schedule()
@@ -108,4 +109,8 @@ class SettingsWallpaperSeed(QObject):
         self._retiring = True
         self._stop.set()
         self.close_pending = self._running
+        if self.close_pending:
+            dialog = self._dialog()
+            if dialog is not None:
+                dialog.setEnabled(False)
         return self.close_pending
