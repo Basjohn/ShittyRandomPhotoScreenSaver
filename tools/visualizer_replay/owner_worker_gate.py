@@ -314,6 +314,10 @@ class OwnerRig:
 
         app = QApplication.instance() or QApplication([])
         self.app = app
+        if sys.platform == "linux":
+            from rendering.quick.bootstrap import start_quick_backend
+
+            start_quick_backend()  # Linux requires its native owner before even an unshown Quick window.
         factory = QuickSceneFactory()
         runtime = QuickDisplayRuntime(
             screen_index=0, runtime_generation=GENERATION, screen=app.primaryScreen(), scene_factory=factory,

@@ -30,7 +30,32 @@ worker probes and product-route smoke; packaging/Runner UX and the canonical ins
 actionable in Linux_Plan §2. Linux is not complete. Stop new work at the operator's 95%-used cutoff; resume there
 before Settings with its Spec and Studio prerequisites intact.
 
+## Frozen product integration boundary (3 Dec 2026)
+
+The product workflow checks out a clean commit and currently acquires no Linux native artifact. `linux_build.py`
+therefore cannot assume the locally accepted `release/linux/native_module` is present in Actions. The accepted
+artifact is from source `ccffcb62`; its provenance must stay intact when a later product commit uses unchanged
+native source. Existing `github_remote_build.validate_staging` validates the original artifact and reports before
+publication; the frozen product must additionally check compatibility with its own native source, ABI, Qt pin and
+required shader set, and carry the module, shaders and original manifest into both profiles. Product builds remain
+on hold until this acquisition and frozen-runtime path are validated.
+
 ## Starting evidence (2 Dec 2026, source 1e669d5e0)
+
+### Worker-proof prerequisites found on 3 Dec
+
+The sparse POSIX take passed named FIFO/shared-memory normal and abrupt-child cleanup, parent-death cleanup and
+owned-mapping refusal. Worker activation initially refused missing authored presets because the original isolated
+export excluded them; stage committed presets from Git, preserving dirty operator presets. The Qt-free worker
+activation probe then passed. The wake proof also needs a real view/motion span before evolving Spectrum's display
+filter; the old test sent none. The owner-lifetime rig creates an unshown Quick window but never starts the native
+backend after its QApplication, which Linux correctly refuses. Repair these proof prerequisites at their owners;
+do not weaken Spectrum or Linux startup admission. Initial receipts: `20261203_posix/tests.log` and
+`staged_presets_r2.log` under the Linux compatibility evidence root.
+After those prerequisite corrections, all three selected wake/publication/first-owner-last-owner checks pass in
+Debian (14.62s); both affected wake tests also pass on Windows (10.46s). `view_and_backend_r3.log` retains the Debian
+rerun. The original four sparse passes and subsequent Qt-free worker activation pass remain separate receipts;
+no all-mode render replay or full suite was run.
 
 The lead reached Debian 13.8 WSL2, x86-64, glibc 2.41, with about 954 GiB free. `/dev/dxg` and WSLg exist, but
 both queried graphics APIs expose Mesa llvmpipe 25.0.7: Vulkan 1.4.305 device API and advertised OpenGL 4.5.

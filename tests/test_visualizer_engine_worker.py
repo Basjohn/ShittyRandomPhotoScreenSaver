@@ -218,6 +218,10 @@ def test_the_worker_writer_wakes_the_owner_on_every_publish(qt_app):
     reader = PacketMailbox(role="reader")
     sender = Recorder()
     session = EngineSession(mapping=reader.mapping_name, mode="spectrum", runtime_generation=GENERATION)
+    from core.framed_view import VIEW_MESSAGE_VERSION
+
+    session.set_view(version=VIEW_MESSAGE_VERSION, extent=(400.0, 300.0), rotations={},
+                     display_motion_span_px=300.0)
     session.mailbox._wake_sender = sender                 # the writer end of the owner's wake pipe
     # The recorder stands in for the pipe's non-blocking write (slice 5.5): one byte per publish.
     saved = packet_mailbox.send_wake_byte_without_blocking
@@ -321,6 +325,13 @@ def test_a_worker_frame_wakes_the_owner_across_processes(qt_app):
             timeout_ms=60_000)
         assert configured is not None and configured.success, configured and configured.error
         channel.release_sender()                          # the worker holds its own end now
+        from core.framed_view import VIEW_MESSAGE_VERSION
+
+        viewed = supervisor.send_request_and_await_response(
+            WorkerType.VISUALIZER, MessageType.VIS_SET_VIEW,
+            {"version": VIEW_MESSAGE_VERSION, "extent": (400.0, 300.0), "rotations": {},
+             "display_motion_span_px": 300.0}, timeout_ms=30_000)
+        assert viewed is not None and viewed.success, viewed and viewed.error
         for index in range(3):
             woke.clear()
             response = supervisor.send_request_and_await_response(
