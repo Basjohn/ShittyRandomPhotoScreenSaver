@@ -32,7 +32,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
@@ -316,6 +316,52 @@ fi
 remove_launchers() {
   rm -f "$BIN/$1" "$APPS/$1.desktop" "$APPS/$1-settings.desktop"
 }
+system_peer_needs_shared_data() {
+  # Files left in /usr do not prove installed ownership. Debian's database is authoritative.
+  command -v dpkg-query >/dev/null 2>&1 || {
+    echo '[INSTALL] dpkg-query unavailable; peer ownership is unverified, preserving shared curated data.' >&2
+    return 0
+  }
+  command -v timeout >/dev/null 2>&1 || {
+    echo '[INSTALL] Cannot bound package ownership checks; refusing shared-data cleanup' >&2; return 2;
+  }
+  local path owner='' current result status code missing=0
+  for path in __PEER_SYSTEM_FILES__; do
+    if result="$(timeout --signal=TERM --kill-after=1s 5s dpkg-query --search "$path" 2>&1)"; then
+      current="${result%": $path"}"
+      if [[ "$current" == "$result" || "$current" == *$'\n'* || ! "$current" =~ ^[a-z0-9][a-z0-9+.-]*(:[a-z0-9][a-z0-9-]*)?$ ]]; then
+        echo "[INSTALL] Uncertain package ownership for $path; refusing shared-data cleanup: $result" >&2
+        return 2
+      fi
+      if [[ -n "$owner" && "$current" != "$owner" ]]; then
+        echo '[INSTALL] Peer runtime paths have different package owners; refusing shared-data cleanup' >&2
+        return 2
+      fi
+      owner="$current"
+    else
+      code=$?
+      if (( code == 1 )); then missing=1; continue; fi  # no owner, regardless of stale file presence
+      echo "[INSTALL] Package ownership query failed for $path (exit $code); refusing shared-data cleanup: $result" >&2
+      return 2
+    fi
+  done
+  [[ -n "$owner" ]] || return 1
+  if (( missing )); then
+    echo '[INSTALL] Peer runtime has partial package ownership; refusing shared-data cleanup' >&2
+    return 2
+  fi
+  if status="$(timeout --signal=TERM --kill-after=1s 5s dpkg-query --show --showformat='${db:Status-Status}' "$owner" 2>&1)"; then
+    case "$status" in
+      installed) return 0 ;;
+      not-installed|config-files) return 1 ;;
+      *) echo "[INSTALL] Uncertain peer package state '$status'; refusing shared-data cleanup" >&2; return 2 ;;
+    esac
+  else
+    code=$?
+    echo "[INSTALL] Peer package state query failed (exit $code); refusing shared-data cleanup: $status" >&2
+    return 2
+  fi
+}
 # Both recognised Dashboard installations must have the expected release structure.
 known_dashboard() {
   local dir="$1"
@@ -336,6 +382,15 @@ if [[ "$APP" == "srpss-dashboard" ]]; then
   done
 fi
 if (( UNINSTALL )); then
+  KEEP_SHARED=0
+  if [[ -d "$HOME/.local/opt/$PEER_ID" || ( "$APP" == "srpss-screensaver" && -d "$LEGACY_DASHBOARD" ) ]]; then
+    KEEP_SHARED=1
+  elif system_peer_needs_shared_data; then
+    KEEP_SHARED=1
+  else
+    peer_status=$?
+    (( peer_status == 1 )) || exit 1  # ownership uncertainty precedes every destructive change
+  fi
   rm -rf "$PREFIX"
   if [[ "$APP" == "srpss-dashboard" && -d "$LEGACY_DASHBOARD" ]]; then
     rm -rf "$LEGACY_DASHBOARD"
@@ -343,8 +398,10 @@ if (( UNINSTALL )); then
   fi
   remove_launchers "$APP"
   remove_launchers "$INSTALL_ID"
-  if [[ ! -d "$HOME/.local/opt/$PEER_ID" && !( "$APP" == "srpss-screensaver" && -d "$LEGACY_DASHBOARD" ) ]]; then
+  if (( ! KEEP_SHARED )); then
     rm -rf "$DATA/SRPSS/presets/visualizer_modes" "$DATA/SRPSS/themes" "$DATA/SRPSS/sounds"
+  else
+    echo '[INSTALL] Shared curated data retained.'
   fi
   echo "[INSTALL] $APP removed (user settings kept)."
   exit 0
@@ -467,17 +524,26 @@ fi
 """
 
 
+def package_runtime_paths(profile: str) -> tuple[PurePosixPath, PurePosixPath, PurePosixPath]:
+    """Canonical root-relative launcher, deployment owner and compiled executable for system stages."""
+    binary = PROFILES[profile][1]
+    library = PurePosixPath("usr/lib") / binary
+    return PurePosixPath("usr/bin") / binary, library / "deploy.sh", library / "payload" / binary
+
+
 def install_script(profile: str = "screensaver", payload_relative: str = ".") -> str:
     if payload_relative not in (".", "payload"):
         raise ValueError("payload_relative must be canonical internal . or payload")
     _entrypoint, binary, install_id = PROFILES[profile]
-    peer_id = PROFILES["screensaver" if profile == "dashboard" else "dashboard"][2]
+    peer = "screensaver" if profile == "dashboard" else "dashboard"
+    peer_id = PROFILES[peer][2]
     label = f"SRPSS {profile.title()}"
     return (INSTALL_SH.replace("__PAYLOAD_RELATIVE__", payload_relative)
             .replace("__APP_BINARY__", binary)
             .replace("__APP_LABEL__", label)
             .replace("__INSTALL_ID__", install_id)
-            .replace("__PEER_ID__", peer_id))
+            .replace("__PEER_ID__", peer_id)
+            .replace("__PEER_SYSTEM_FILES__", " ".join(f'"/{path}"' for path in package_runtime_paths(peer))))
 
 
 def _write_payload_extras(dist: Path, profile: str = "screensaver") -> None:

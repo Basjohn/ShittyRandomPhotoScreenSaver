@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.linux_build import PROFILES, install_script
+from tools.linux_build import PROFILES, install_script, package_runtime_paths
 from tools.linux_payload_inventory import inventory
 from tools.linux_product_proof import run_probe
 
@@ -110,6 +110,7 @@ def stage(payload: Path, profile: str, layout: str, output: Path, *,
     if not payload.is_dir() or output.is_relative_to(payload):
         raise ValueError("stage output must be outside the source payload")
     _entrypoint, binary, _install_id = PROFILES[profile]
+    launcher_path, deployment_path, executable_path = package_runtime_paths(profile)
     name = re.fullmatch(rf"SRPSS-([0-9][0-9A-Za-z.+_-]*)-linux-{profile}-x86_64", payload.name)
     if name is None:
         raise ValueError("payload must retain its canonical version/profile directory name")
@@ -136,13 +137,13 @@ def stage(payload: Path, profile: str, layout: str, output: Path, *,
         proof = staged / "proof" / "native.json"
         proof.parent.mkdir()
         identity = validator(payload / binary, proof)
-        destination = staged / "usr" / "lib" / binary / "payload"
+        destination = (staged / executable_path).parent
         destination.parent.mkdir(parents=True)
         shutil.copytree(payload, destination, symlinks=True)
         if before != file_inventory(payload) or before != file_inventory(destination):
             raise ValueError("source payload changed during validation/copy or copied bytes differ")
-        _write(destination.parent / "deploy.sh", install_script(profile, payload_relative="payload"), executable=True)
-        _write(staged / "usr" / "bin" / binary, _launcher(binary), executable=True)
+        _write(staged / deployment_path, install_script(profile, payload_relative="payload"), executable=True)
+        _write(staged / launcher_path, _launcher(binary), executable=True)
         applications = staged / "usr" / "share" / "applications"
         for settings in (False, True):
             _write(applications / f"{binary}{'-settings' if settings else ''}.desktop",
