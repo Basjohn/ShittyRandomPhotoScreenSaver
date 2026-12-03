@@ -134,6 +134,13 @@ Inspect explicit Linux ELF files without loading them:
 
 For a built standalone payload, `python tools/linux_payload_inventory.py --payload /absolute/payload --profile screensaver --output /absolute/task/payload.json` inspects every ELF using `readelf` and the shared parser. Its bundled-provider candidates and external requirements are audit inputs, not proof of loader resolution or a publication gate; the selected profile binary and native module must exist. `--readelf /absolute/inspection-wrapper` supports private extracted tooling without changing environment variables or installing system packages. Inspection requires GNU binutils; it is a packaging-tool dependency, not an application runtime dependency.
 
+The generated Linux `install.sh --seed-missing-data` deploys only absent shared themes, visualizer presets and
+notification sounds to the canonical XDG data tree. It installs no application files or desktop entries. Existing
+catalogues remain intact as whole trees, including authored changes; missing members are not merged on launch.
+This is the deployment operation for immutable package launchers, not a runtime theme-search fallback. It shares
+a bounded deployment lock with normal install/uninstall and refuses unsafe paths or incomplete payloads loudly.
+DEB/AppImage wrapper acceptance remains tracked in `Linux_Plan.md`; this command does not establish those formats.
+
 The receipt includes hashes, direct dependencies, search paths and parsed GNU version requirements/definitions.
 The optional floor rejects higher or non-release GLIBC requirements in the named files. It does not resolve the
 dependency closure, validate loaded origins, or prove a complete package's release floor or renderer behavior.

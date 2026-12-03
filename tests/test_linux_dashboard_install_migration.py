@@ -45,6 +45,142 @@ def _legacy(home):
     return old
 
 
+def test_seed_initializes_once_without_installing_and_preserves_existing(install):
+    home, data, payload, run = install
+    saver, dash = payload('screensaver'), payload('dashboard')
+    shared = data / 'SRPSS'
+    themes = shared / 'themes'
+    themes.mkdir(parents=True)
+    (themes / 'authored').write_text('keep')
+    first = run(saver, '--seed-missing-data')
+    assert first.returncode == 0, first.stderr
+    assert (themes / 'authored').read_text() == 'keep' and not (themes / 'a').exists()
+    assert (shared / 'presets/visualizer_modes/a').read_text() == 'test'
+    assert (shared / 'sounds/tutuogg.ogg').read_text() == 'test'
+    (shared / 'presets/visualizer_modes/a').write_text('authored')
+    second = run(dash, '--seed-missing-data')
+    assert second.returncode == 0, second.stderr
+    assert (shared / 'presets/visualizer_modes/a').read_text() == 'authored'
+    assert not (home / '.local/opt').exists() and not (home / '.local/bin').exists()
+    assert not (data / 'applications').exists()
+
+
+def test_seed_refuses_incomplete_payload_and_wrong_type_without_overwrite(install):
+    _, data, payload, run = install
+    source = payload('screensaver')
+    (source / 'resources/tutuogg.ogg').unlink()
+    assert run(source, '--seed-missing-data').returncode != 0
+    assert not (data / 'SRPSS').exists()
+    (source / 'resources/tutuogg.ogg').write_text('test')
+    shared = data / 'SRPSS'
+    shared.mkdir(parents=True)
+    (shared / 'themes').write_text('not a catalogue')
+    result = run(source, '--seed-missing-data')
+    assert result.returncode != 0 and (shared / 'themes').read_text() == 'not a catalogue'
+    assert not (shared / 'presets').exists()
+
+
+def test_seed_ignores_relative_xdg_data_home(install):
+    home, data, payload, run = install
+    source = payload('screensaver')
+    run.env['XDG_DATA_HOME'] = 'relative-data'
+    result = run(source, '--seed-missing-data')
+    assert result.returncode == 0, result.stderr
+    assert (data / 'SRPSS/themes/a').is_file()
+    assert not (source / 'relative-data').exists()
+
+
+def test_seed_reports_lock_acquisition_failure(install, tmp_path):
+    _, data, payload, run = install
+    source = payload('screensaver')
+    fakebin = tmp_path / 'flock-bin'
+    fakebin.mkdir()
+    flock = fakebin / 'flock'
+    flock.write_text('#!/bin/sh\nexit 1\n')
+    flock.chmod(0o755)
+    run.env['PATH'] = str(fakebin) + os.pathsep + os.environ['PATH']
+    result = run(source, '--seed-missing-data')
+    assert result.returncode != 0 and 'deployment lock within 30 seconds' in result.stderr
+    assert not (data / 'SRPSS/themes').exists()
+
+
+def test_seed_refuses_symlink_lock_without_modifying_target(install, tmp_path):
+    _, data, payload, run = install
+    source = payload('screensaver')
+    shared = data / 'SRPSS'
+    shared.mkdir(parents=True)
+    authored = tmp_path / 'authored'
+    authored.write_text('preserve')
+    (shared / '.deployment.lock').symlink_to(authored)
+    result = run(source, '--seed-missing-data')
+    assert result.returncode != 0 and 'Invalid shared data deployment lock' in result.stderr
+    assert authored.read_text() == 'preserve'
+
+
+def test_seed_refuses_symlink_shared_root(install, tmp_path):
+    _, data, payload, run = install
+    source = payload('screensaver')
+    target = tmp_path / 'authored-data'
+    target.mkdir()
+    (target / 'keep').write_text('preserve')
+    data.mkdir(parents=True)
+    (data / 'SRPSS').symlink_to(target, target_is_directory=True)
+    result = run(source, '--seed-missing-data')
+    assert result.returncode != 0 and 'Invalid shared data root' in result.stderr
+    assert sorted(p.name for p in target.iterdir()) == ['keep']
+    assert (target / 'keep').read_text() == 'preserve'
+
+
+def test_seed_copy_failure_leaves_no_partial_catalogues(install, tmp_path):
+    _, data, payload, run = install
+    source = payload('screensaver')
+    fakebin = tmp_path / 'seed-bin'
+    fakebin.mkdir()
+    cp = fakebin / 'cp'
+    cp.write_text('#!/bin/sh\nexit 1\n')
+    cp.chmod(0o755)
+    run.env['PATH'] = str(fakebin) + os.pathsep + os.environ['PATH']
+    assert run(source, '--seed-missing-data').returncode != 0
+    shared = data / 'SRPSS'
+    assert not (shared / 'themes').exists()
+    assert not (shared / 'presets/visualizer_modes').exists()
+    assert not list(shared.glob('.srpss-seed.*'))
+
+
+def test_seed_publication_failure_rolls_back_new_data(install, tmp_path):
+    _, data, payload, run = install
+    source = payload('screensaver')
+    fakebin = tmp_path / 'mv-bin'
+    fakebin.mkdir()
+    mv = fakebin / 'mv'
+    real_mv = shutil.which('mv')
+    assert real_mv
+    mv.write_text(f'#!/bin/sh\nfor arg do case "$arg" in */sounds/tutuogg.ogg) exit 1;; esac; done\nexec "{real_mv}" "$@"\n')
+    mv.chmod(0o755)
+    run.env['PATH'] = str(fakebin) + os.pathsep + os.environ['PATH']
+    assert run(source, '--seed-missing-data').returncode != 0
+    shared = data / 'SRPSS'
+    assert not (shared / 'themes').exists()
+    assert not (shared / 'presets/visualizer_modes').exists()
+    assert not (shared / 'sounds/tutuogg.ogg').exists()
+    assert not list(shared.glob('.srpss-seed.*'))
+
+
+def test_seed_concurrent_profiles_serialize(install):
+    _, data, payload, run = install
+    folders = [payload('screensaver'), payload('dashboard')]
+    children = [subprocess.Popen([shutil.which('bash'), str(folder / 'install.sh'), '--seed-missing-data'],
+                                 cwd=folder, env=run.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                for folder in folders]
+    for child in children:
+        out, err = child.communicate(timeout=20)
+        assert child.returncode == 0, (out, err)
+    shared = data / 'SRPSS'
+    assert (shared / 'themes/a').is_file()
+    assert (shared / 'presets/visualizer_modes/a').is_file()
+    assert all((shared / 'sounds' / name).is_file() for name in ('tutuogg.ogg', 'jedimodeyall.mp3'))
+
+
 def test_old_install_migrates_from_its_own_directory_without_touching_settings(install):
     home, data, payload, run = install
     old = _legacy(home)

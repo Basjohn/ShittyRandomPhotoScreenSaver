@@ -188,12 +188,11 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   `/s` and `/c`, upgrade, both install orders, uninstall one while retaining the other, user Settings preservation,
   migration/coexistence with the old per-user install and launcher resolution. Document optional idle activation
   for the Screensaver; no new lock screen or unauthorized desktop autostart.
-- [ ] **Package first-launch assets:** extend the existing Linux deployment owner with an explicit seed-missing
-  operation for immutable packages, invoked by their launchers before the product. Seed only absent per-user XDG
-  curated trees/sounds, never replace or merge existing authored catalogues on launch; serialize concurrent profile
-  starts and fail loudly on damaged payloads or deployment failure. Keep theme catalogue resolution read-only and
-  Windows installer ownership unchanged. Reuse this operation across DEB/AppImage, without installing application
-  files or launchers into the user's home. Check coexistence with tar install/uninstall and preserve peer assets.
+- [ ] **Package first-launch integration:** invoke the implemented `install.sh --seed-missing-data` deployment
+  operation from DEB/AppImage launchers before product startup. Keep the immutable payload and per-user XDG data
+  separate, with no application installation into the user's home. Check package coexistence with tar
+  install/uninstall and preserve peer assets; the existing tar uninstaller detects only per-user peer directories,
+  so reconcile that boundary when adding system-package ownership.
 - [ ] **AppImage second:** generate an AppDir per profile from the same payload, with relocatable AppRun,
   desktop entry/icon and pinned packaging tools. Bundle portable runtime dependencies without overriding the
   host graphics stack. Resolve all writes, logs, settings and curated-data initialization outside the read-only

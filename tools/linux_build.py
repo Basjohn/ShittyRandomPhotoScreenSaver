@@ -197,12 +197,16 @@ INSTALL_SH = r"""#!/usr/bin/env bash
 #   ./install.sh --keep-presets      preserve existing presets, replace themes
 #   ./install.sh --keep-themes --keep-presets  preserve both catalogues
 #   ./install.sh --uninstall
+#   ./install.sh --seed-missing-data   initialize missing shared data without installing the app
 # Curated presets/themes/sounds share ~/.local/share/SRPSS across Screensaver/Dashboard.
 # Replacement is the default for both independent catalogues, like Windows' checked
 # installer tasks. Preservation switches opt out without merging the catalogues.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+DATA="${XDG_DATA_HOME:-}"
+DATA="${DATA#"${DATA%%[![:space:]]*}"}"
+DATA="${DATA%"${DATA##*[![:space:]]}"}"
+[[ "$DATA" == /* ]] || DATA="$HOME/.local/share"
 APP="__APP_BINARY__"
 APP_LABEL="__APP_LABEL__"
 INSTALL_ID="__INSTALL_ID__"
@@ -214,21 +218,100 @@ APPS="$DATA/applications"
 REPLACE_THEMES=1
 REPLACE_PRESETS=1
 UNINSTALL=0
+SEED_ONLY=0
 for arg in "$@"; do
   case "$arg" in
     --keep-themes) REPLACE_THEMES=0 ;;
     --keep-presets) REPLACE_PRESETS=0 ;;
     --uninstall) UNINSTALL=1 ;;
+    --seed-missing-data) SEED_ONLY=1 ;;
     --help|-h)
-      echo "Usage: ./install.sh [--keep-themes] [--keep-presets] [--uninstall]"
+      echo "Usage: ./install.sh [--keep-themes] [--keep-presets] [--uninstall] | --seed-missing-data"
       echo "  Default: replace both theme and preset catalogues."
+      echo "  --seed-missing-data: initialize absent shared catalogues and sounds only."
       exit 0 ;;
     *) echo "[INSTALL] Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
+if (( SEED_ONLY && (UNINSTALL || !REPLACE_THEMES || !REPLACE_PRESETS) )); then
+  echo '[INSTALL] --seed-missing-data cannot be combined with install options' >&2
+  exit 2
+fi
 if (( UNINSTALL && (!REPLACE_THEMES || !REPLACE_PRESETS) )); then
   echo '[INSTALL] --uninstall cannot be combined with catalogue preservation switches' >&2
   exit 2
+fi
+# Check the complete input before creating a lock or any user data for seed mode.
+if (( SEED_ONLY )); then
+  [[ -f "$HERE/$APP" && -d "$HERE/themes" && -d "$HERE/presets/visualizer_modes" && -f "$HERE/resources/tutuogg.ogg" && -f "$HERE/resources/jedimodeyall.mp3" ]] || {
+    echo '[INSTALL] Incomplete release payload; cannot seed data' >&2; exit 2;
+  }
+fi
+# One stable lock serializes both profiles and regular installation/removal.
+if [[ -L "$DATA/SRPSS" || ( -e "$DATA/SRPSS" && ! -d "$DATA/SRPSS" ) ]]; then
+  echo "[INSTALL] Invalid shared data root: $DATA/SRPSS" >&2
+  exit 2
+fi
+mkdir -p "$DATA/SRPSS"
+lock="$DATA/SRPSS/.deployment.lock"
+if [[ -L "$lock" || ( -e "$lock" && ! -f "$lock" ) ]]; then
+  echo "[INSTALL] Invalid shared data deployment lock: $lock" >&2
+  exit 2
+fi
+exec 9>>"$lock"
+if ! flock -x -w 30 9; then
+  echo '[INSTALL] Could not acquire shared data deployment lock within 30 seconds' >&2
+  exit 1
+fi
+if (( SEED_ONLY )); then
+  for dir in "$DATA/SRPSS/presets" "$DATA/SRPSS/sounds"; do
+    if [[ -L "$dir" || ( -e "$dir" && ! -d "$dir" ) ]]; then
+      echo "[INSTALL] Invalid shared data directory: $dir" >&2; exit 2
+    fi
+  done
+  for target in "$DATA/SRPSS/themes" "$DATA/SRPSS/presets/visualizer_modes"; do
+    if [[ -L "$target" || ( -e "$target" && ! -d "$target" ) ]]; then
+      echo "[INSTALL] Invalid catalogue: $target" >&2; exit 2
+    fi
+  done
+  for sound in tutuogg.ogg jedimodeyall.mp3; do
+    target="$DATA/SRPSS/sounds/$sound"
+    if [[ -L "$target" || ( -e "$target" && ! -f "$target" ) ]]; then
+      echo "[INSTALL] Invalid sound: $target" >&2; exit 2
+    fi
+  done
+  mkdir -p "$DATA/SRPSS/presets" "$DATA/SRPSS/sounds"
+  stage="$(mktemp -d -- "$DATA/SRPSS/.srpss-seed.XXXXXXXX")"
+  declare -a SEED_TARGETS=() SEED_SOURCES=() SEED_APPLIED=()
+  seed_cleanup() {
+    local status=$? target
+    trap - EXIT
+    if (( status != 0 )); then
+      for target in "${SEED_APPLIED[@]}"; do
+        rm -rf -- "$target" || echo "[INSTALL] Failed to roll back seed: $target" >&2
+      done
+    fi
+    rm -rf -- "$stage" || { echo "[INSTALL] Failed to clean seed stage: $stage" >&2; status=1; }
+    exit "$status"
+  }
+  trap seed_cleanup EXIT
+  for pair in "themes:themes" "presets/visualizer_modes:presets/visualizer_modes" "sounds/tutuogg.ogg:resources/tutuogg.ogg" "sounds/jedimodeyall.mp3:resources/jedimodeyall.mp3"; do
+    target="$DATA/SRPSS/${pair%%:*}"
+    if [[ ! -e "$target" ]]; then
+      index=${#SEED_TARGETS[@]}
+      cp -a -- "$HERE/${pair#*:}" "$stage/$index"
+      SEED_TARGETS+=("$target") SEED_SOURCES+=("$stage/$index")
+    fi
+  done
+  for ((i=0; i<${#SEED_TARGETS[@]}; ++i)); do
+    target="${SEED_TARGETS[i]}"
+    [[ ! -e "$target" && ! -L "$target" ]] || { echo "[INSTALL] Seed target appeared: $target" >&2; exit 1; }
+    mv -T -n -- "${SEED_SOURCES[i]}" "$target"
+    [[ ! -e "${SEED_SOURCES[i]}" && ! -L "${SEED_SOURCES[i]}" ]] || { echo "[INSTALL] Seed target appeared: $target" >&2; exit 1; }
+    SEED_APPLIED+=("$target")
+    echo "[INSTALL] Seeded $target"
+  done
+  exit 0
 fi
 remove_launchers() {
   rm -f "$BIN/$1" "$APPS/$1.desktop" "$APPS/$1-settings.desktop"
