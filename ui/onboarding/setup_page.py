@@ -178,6 +178,7 @@ class SetupPage(Page):
     def _build_subreddit(self, layout, widget_id):
         layout.addWidget(text_label("Choose a subreddit, for example wallpapers, pcgaming or cats. No live lookup is made."))
         field = QLineEdit(str(self.settings.get(f"widgets.{widget_id}.subreddit", "")))
+        field.setObjectName(f"{widget_id}_subreddit")
         field.setPlaceholderText("wallpapers")
         message = text_label("")
         def save():
@@ -192,14 +193,95 @@ class SetupPage(Page):
         layout.addWidget(field); layout.addWidget(message)
 
     def _build_feeds(self, layout):
-        from core.feeds.news import NEWS_CATEGORIES
-        layout.addWidget(text_label("Choose your News cards. Their current publisher selections are kept. Custom feed addresses live in full Settings."))
+        from PySide6.QtWidgets import QGridLayout
+        from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, CustomFeedConfig
+        from core.feeds.news import NEWS_CATEGORIES, NewsFeedConfig, news_providers_for
+        layout.addWidget(text_label("Configure the feed cards you enabled in Widgets. Changes are saved when you finish setup. Editing makes no network requests."))
+        layout.addWidget(text_label("List: image beside headline and age. Grid: image tiles with headlines underneath. Compact: text headlines and ages, without images."))
         for category in NEWS_CATEGORIES:
-            check = checkbox(category.label)
-            key = f"widgets.{category.widget_id}.enabled"
-            check.setChecked(bool(self.settings.get(key)))
-            check.toggled.connect(lambda checked, setting=key: self.settings.set(setting, checked))
-            layout.addWidget(check)
+            widget_id = category.widget_id
+            config = NewsFeedConfig.from_mapping(widget_id, self.settings.get(f"widgets.{widget_id}"))
+            if not config.enabled:
+                continue
+            layout.addWidget(text_label(category.label, emphasis=True))
+            self._build_feed_layout(layout, widget_id, config.view_mode)
+            selected = {provider.provider_id for provider in config.providers}
+            publishers = QGridLayout()
+            for index, provider in enumerate(news_providers_for(widget_id)):
+                check = checkbox(provider.display_name)
+                check.setObjectName(f"{widget_id}_{provider.provider_id}")
+                check.setChecked(provider.provider_id in selected)
+                check.toggled.connect(lambda checked, wid=widget_id, pid=provider.provider_id: self._set_feed_publisher(wid, pid, checked))
+                publishers.addWidget(check, index // 2, index % 2)
+                # Keep complete indicator/label rows when the wizard viewport is short;
+                # its existing scroll area owns overflow instead of compressing hitboxes.
+                check.ensurePolished()
+                publishers.setRowMinimumHeight(index // 2, check.sizeHint().height())
+            layout.addLayout(publishers)
+        for widget_id in CUSTOM_FEED_WIDGET_IDS:
+            config = CustomFeedConfig.from_mapping(widget_id, self.settings.get(f"widgets.{widget_id}"))
+            if not config.enabled:
+                continue
+            from core.settings.widget_family_catalog import get_widget_member_label
+            layout.addWidget(text_label(get_widget_member_label(widget_id), emphasis=True))
+            name_label = text_label("Name")
+            layout.addWidget(name_label)
+            name = QLineEdit(config.name)
+            name_label.setBuddy(name)
+            name.setAccessibleName("Custom feed name")
+            name.setObjectName(f"{widget_id}_name")
+            name.setMaxLength(80)
+            name.setPlaceholderText("Card name")
+            name.editingFinished.connect(lambda wid=widget_id, field=name: self.settings.set(f"widgets.{wid}.name", field.text().strip()))
+            layout.addWidget(name)
+            address_label = text_label("Feed or website address")
+            layout.addWidget(address_label)
+            address = QLineEdit(config.feed_url)
+            address_label.setBuddy(address)
+            address.setAccessibleName("Custom feed or website address")
+            address.setObjectName(f"{widget_id}_feed_url")
+            address.setMaxLength(8192)
+            address.setPlaceholderText("Feed or website address, for example https://example.org/feed.xml")
+            message = text_label("")
+            address.editingFinished.connect(lambda wid=widget_id, field=address, status=message: self._set_custom_feed_address(wid, field, status))
+            layout.addWidget(address)
+            layout.addWidget(message)
+            self._build_feed_layout(layout, widget_id, config.view_mode)
+
+    def _build_feed_layout(self, layout, widget_id, current):
+        from ui.widgets.styled_combo_box import StyledComboBox
+        choice = StyledComboBox()
+        choice.setObjectName(f"{widget_id}_view_mode")
+        for label, mode in (("List — image beside headline", "list"),
+                            ("Grid — image tiles", "grid"),
+                            ("Compact — text only", "compact")):
+            choice.addItem(label, mode)
+        choice.setCurrentIndex(choice.findData(current))
+        choice.currentIndexChanged.connect(lambda _index, wid=widget_id, control=choice: self.settings.set(f"widgets.{wid}.view_mode", control.currentData()))
+        layout.addWidget(choice)
+
+    def _set_feed_publisher(self, widget_id, provider_id, enabled):
+        from core.feeds.news import NewsFeedConfig, news_providers_for
+        config = NewsFeedConfig.from_mapping(widget_id, self.settings.get(f"widgets.{widget_id}"))
+        selected = {provider.provider_id for provider in config.providers}
+        if enabled:
+            selected.add(provider_id)
+        else:
+            selected.discard(provider_id)
+        self.settings.set(f"widgets.{widget_id}.providers", [provider.provider_id for provider in news_providers_for(widget_id) if provider.provider_id in selected])
+
+    def _set_custom_feed_address(self, widget_id, field, status):
+        from core.feeds.transport import normalize_feed_address, validate_feed_url
+        address = normalize_feed_address(field.text())
+        if address:
+            try:
+                address = validate_feed_url(address)
+            except ValueError:
+                status.setText("Enter an HTTP or HTTPS feed or website address.")
+                return
+        self.settings.set(f"widgets.{widget_id}.feed_url", address)
+        field.setText(address)
+        status.setText("Address staged. The feed is fetched when the card runs." if address else "Enter an address to show this card.")
 
     def _build_steam(self, layout):
         """The same two connections, popups and saved-state checks as Settings → Steam."""

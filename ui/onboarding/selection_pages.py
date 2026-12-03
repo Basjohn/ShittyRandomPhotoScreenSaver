@@ -141,15 +141,12 @@ class WidgetsPage(Page):
             requirement = "NEEDS NEWS CATEGORY OR CUSTOM FEED SETUP"
         self.panel_layout.addWidget(text_label(requirement))
         for member in family.member_widget_ids:
-            # Custom feed authoring stays in full Settings; existing selections are visible here.
-            if family.family_id == "feeds" and member.startswith("feeds_custom"):
-                continue
             section, key = _member_setting(member)
             checked = bool(widgets.get(section, {}).get(key))
             control = _check(_member_label(member, family), checked, lambda value, wid=member: self._member(wid, value))
             self.panel_layout.addWidget(control)
         if family.family_id == "feeds":
-            self.panel_layout.addWidget(text_label("Custom feed cards are configured in Widgets → Feeds → Custom."))
+            self.panel_layout.addWidget(text_label("Choose News or Custom cards here, then select publishers, enter custom addresses and choose a layout in Widget Setup."))
         self.panel_layout.addStretch()
 
     def _toggle(self, item):

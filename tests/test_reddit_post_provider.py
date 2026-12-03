@@ -7,6 +7,7 @@ import pytest
 
 from core.reddit_post_provider import (
     FallbackRedditPostProvider,
+    ArcticShiftProvider,
     PullPushProvider,
     RedditFetchRequest,
     RedditHtmlProvider,
@@ -55,12 +56,52 @@ def _isolated_reddit_rate_limiter():
     yield
     RedditRateLimiter.reset()
 
-def test_normalize_reddit_provider_defaults_to_rss() -> None:
-    assert normalize_reddit_provider_id(None) == "rss"
-    assert normalize_reddit_provider_id("unknown") == "rss"
+def test_normalize_reddit_provider_uses_canonical_default() -> None:
+    from core.settings.default_contract import require_canonical_default
+    expected = require_canonical_default("widgets.reddit.provider")
+    assert normalize_reddit_provider_id(None) == expected
+    assert normalize_reddit_provider_id("unknown") == expected
     assert normalize_reddit_provider_id("rss") == "rss"
     assert normalize_reddit_provider_id("html") == "html"
     assert normalize_reddit_provider_id("public_json") == "public_json"
+    assert normalize_reddit_provider_id(" Arctic_Shift ") == "arctic_shift"
+
+
+def test_arctic_shift_uses_documented_api_and_shared_post_shape(monkeypatch):
+    calls = []
+    def get(url, **kwargs):
+        calls.append((url, kwargs))
+        return _StubResponse({"data": [
+            {"title": "Archive headline", "permalink": "/r/Games/comments/abc/story/", "url": "https://publisher.example/story", "created_utc": 1700000000, "score": 8},
+            {"title": "Older headline", "permalink": "/r/Games/comments/def/story/", "created_utc": 1600000000},
+            {"title": "", "permalink": "/removed"},
+        ]})
+    monkeypatch.setattr("core.reddit_post_provider._reddit_get", get)
+    provider = build_reddit_post_provider("arctic_shift")
+    assert isinstance(provider, ArcticShiftProvider)
+    request = RedditFetchRequest(subreddit="Games", sort="hot", limit=500, cache_key="reddit")
+    result = provider.fetch_posts(request)
+    assert calls[0][0] == "https://arctic-shift.photon-reddit.com/api/posts/search"
+    assert calls[0][1]["params"] == {"subreddit": "Games", "limit": 100, "sort": "desc"}
+    assert result.source_id == "arctic_shift"
+    assert result.posts[0] == {"title": "Archive headline", "url": "https://www.reddit.com/r/Games/comments/abc/story/", "created_utc": 1700000000.0, "score": 8}
+    assert len(result.posts) == 2
+
+
+def test_arctic_shift_retirement_and_http_failure_do_not_try_other_sources(monkeypatch):
+    from threading import Event
+    calls = []
+    def get(url, **kwargs):
+        calls.append(url)
+        return _StubResponse(status_code=429)
+    monkeypatch.setattr("core.reddit_post_provider._reddit_get", get)
+    retired = Event(); retired.set()
+    provider = build_reddit_post_provider("arctic_shift")
+    assert provider.fetch_posts(RedditFetchRequest("Games", "new", 25, "reddit", retired)).skip_reason == "shutdown"
+    assert calls == []
+    with pytest.raises(RedditProviderHttpError):
+        provider.fetch_posts(RedditFetchRequest("Games", "new", 25, "reddit"))
+    assert len(calls) == 1
 
 
 def test_build_reddit_post_provider_uses_configured_provider() -> None:

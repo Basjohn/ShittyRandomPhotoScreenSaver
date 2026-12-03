@@ -926,7 +926,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                         'margin': 30,
                         'monitor': 1,
                         'position': 'Bottom Center',
-                        'provider': 'rss',
+                        'provider': 'arctic_shift',
                         'show_background': True,
                         'show_refresh_spiral': True,
                         'show_separators': True,

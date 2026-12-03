@@ -88,7 +88,7 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     def _inline_label(text: str) -> QLabel:
         return create_inline_label(text)
 
-    reddit_group = QGroupBox("Reddit Widget")
+    reddit_group = QGroupBox("Reddit")
     style_group_box(reddit_group)
     reddit_layout = QVBoxLayout(reddit_group)
     reddit_layout.setSpacing(16)
@@ -108,6 +108,9 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     _rc_layout = QVBoxLayout(tab._reddit_controls_container)
     _rc_layout.setContentsMargins(0, 0, 0, 12)
     _rc_layout.setSpacing(12)
+
+    shared_provider_layout = QVBoxLayout()
+    _rc_layout.addLayout(shared_provider_layout)
 
     reddit1_default_expanded = tab.get_widget_bucket_state("reddit", "reddit1")
     reddit1_toggle, reddit1_body, reddit1_layout = build_bucket_toggle(
@@ -163,15 +166,16 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.reddit_exit_on_click.stateChanged.connect(tab._save_settings)
     interaction_layout.addWidget(tab.reddit_exit_on_click)
 
-    provider_row = _aligned_row(reddit1_layout, "Provider:")
+    provider_row = _aligned_row(shared_provider_layout, "Shared Provider:")
     tab.reddit_provider_combo = StyledComboBox()
+    tab.reddit_provider_combo.addItem("Arctic Shift (Archive)", "arctic_shift")
     tab.reddit_provider_combo.addItem("Reddit RSS (Live)", "rss")
     tab.reddit_provider_combo.addItem("Reddit HTML (Direct)", "html")
     tab.reddit_provider_combo.addItem("PullPush (Hosted)", "pullpush")
     tab.reddit_provider_combo.addItem("Reddit Public JSON", "public_json")
     tab.reddit_provider_combo.setMinimumWidth(180)
     tab.reddit_provider_combo.setToolTip(
-        "Shared post source for Reddit 1 and Reddit 2. Reddit RSS is the default live provider; HTML is also used as the designed first fallback when the selected source fails."
+        "Shared post source for Reddit 1 and Reddit 2. Arctic Shift lists newest archived posts; indexing may lag Reddit. Saved provider selections are respected."
     )
     default_provider = tab._default_str('reddit', 'provider').strip().lower()
     if not default_provider:

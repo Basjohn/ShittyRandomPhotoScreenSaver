@@ -6,7 +6,7 @@ from core.settings.models import RedditWidgetSettings
 from rendering.widget_runtime_services import get_runtime_service_spec
 
 
-def test_reddit_defaults_use_rss_provider() -> None:
+def test_reddit_defaults_use_canonical_provider() -> None:
     defaults = get_default_settings()
 
     assert defaults["widgets"]["reddit"]["provider"] == require_canonical_default(
@@ -68,11 +68,39 @@ def test_reddit2_own_provider_overrides_family_inheritance() -> None:
     assert getattr(service, "provider_id", None) == "html"
 
 
-def test_reddit_missing_provider_normalizes_to_rss_recovery_policy() -> None:
+def test_reddit_missing_provider_uses_canonical_default() -> None:
     spec = get_runtime_service_spec("reddit")
     assert spec is not None
     service = spec.build("reddit", {"reddit": {"subreddit": "games"}})
-    # EXACT-VALUE INVARIANT: RSS is the runtime fail-safe when a provider token
-    # is absent/invalid; that resilience policy is independent of today's mutable
-    # product default.
-    assert getattr(service, "provider_id", None) == "rss"
+    assert getattr(service, "provider_id", None) == require_canonical_default("widgets.reddit.provider")
+
+
+def test_arctic_shift_round_trips_and_applies_to_both_members() -> None:
+    setting = RedditWidgetSettings.from_mapping({"provider": "arctic_shift"})
+    assert setting.to_dict()["widgets.reddit.provider"] == "arctic_shift"
+    widgets = {"reddit": {"provider": "arctic_shift"}, "reddit2": {"subreddit": "Games"}}
+    for member in ("reddit", "reddit2"):
+        assert get_runtime_service_spec(member).build(member, widgets).provider_id == "arctic_shift"
+
+
+def test_reddit_settings_shared_source_is_above_both_member_buckets(qt_app, settings_manager):
+    from PySide6.QtWidgets import QToolButton
+    from ui.tabs.widgets_tab import WidgetsTab
+    settings_manager.set("widgets.reddit.provider", "arctic_shift")
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "reddit"})
+    try:
+        assert tab.reddit_provider_combo.currentData() == "arctic_shift"
+        members = [toggle for toggle in tab._reddit_controls_container.findChildren(QToolButton)
+                   if toggle.text() in ("Reddit 1", "Reddit 2")]
+        assert len(members) == 2
+        # The provider is a family sibling, so either collapsed member keeps it available.
+        provider_parent = tab.reddit_provider_combo.parentWidget()
+        assert tab._reddit_controls_container.isAncestorOf(provider_parent)
+        assert tab._reddit_controls_container.layout().itemAt(0).layout().itemAt(0).widget() is provider_parent
+        for toggle in members:
+            assert not toggle._srpss_bucket_body.isAncestorOf(tab.reddit_provider_combo)
+        tab.reddit_provider_combo.setCurrentIndex(tab.reddit_provider_combo.findData("public_json"))
+        from ui.tabs.widgets_tab_reddit import save_reddit_settings
+        assert save_reddit_settings(tab)[0]["provider"] == "public_json"
+    finally:
+        tab.deleteLater()

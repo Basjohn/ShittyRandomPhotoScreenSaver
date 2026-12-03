@@ -103,6 +103,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | Bubble temporal fidelity | `Docs/Guardrails/Bubble_Temporal_Fidelity.md` |
 | Bubble drawn-radius release and remaining judder evidence | `Current_Plan.md` §5; `Docs/Historical_Bugs/R-105_Bubble_Remaining_Small_Radius_Judder.md`; `Docs/Reference/Harness_Index.md` |
 | ordinary widget authoring | `Docs/Guides/10_WIDGET_GUIDELINES.md` |
+| Reddit providers, Arctic Shift default, shared Settings and independent member / feed guided setup | `Docs/Reference/Reddit.md`; `Docs/Reference/Guided_Setup.md`; `core/reddit_post_provider.py` |
 | ordinary CUSTOM geometry, Gmail/Reddit column endpoints/reorder, Edit-only keyboard controls and reset | `Docs/Guides/Custom_Child_Geometry.md` and `Docs/Guides/Custom_Child_Placement_And_Headers.md` |
 | R154 display-owner retirement callback; historical diagnostic preset collision, superseded by R155 unified runtime root | `Docs/Historical_Bugs/R-154_Quick_Display_Terminal_Callback_And_Sphere_Slot_Collision.md` |
 | R156 missing Diagnostic frame-trace evidence; native Windows CLI admission and writer-failure receipts | `Docs/Guides/Qt_QML_Observability.md` |

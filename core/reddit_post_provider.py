@@ -30,11 +30,13 @@ REDDIT_PROVIDER_RSS = "rss"
 REDDIT_PROVIDER_PULLPUSH = "pullpush"
 REDDIT_PROVIDER_PUBLIC_JSON = "public_json"
 REDDIT_PROVIDER_HTML = "html"
+REDDIT_PROVIDER_ARCTIC_SHIFT = "arctic_shift"
 _VALID_PROVIDER_IDS = {
     REDDIT_PROVIDER_RSS,
     REDDIT_PROVIDER_PULLPUSH,
     REDDIT_PROVIDER_PUBLIC_JSON,
     REDDIT_PROVIDER_HTML,
+    REDDIT_PROVIDER_ARCTIC_SHIFT,
 }
 REDDIT_SOURCE_HTML_OLD = "html_old"
 REDDIT_SOURCE_HTML_WWW = "html_www"
@@ -150,7 +152,9 @@ def normalize_reddit_provider_id(raw: object) -> str:
     provider_id = str(raw or "").strip().lower()
     if provider_id in _VALID_PROVIDER_IDS:
         return provider_id
-    return REDDIT_PROVIDER_RSS
+    from core.settings.default_contract import require_canonical_default
+
+    return str(require_canonical_default("widgets.reddit.provider"))
 
 
 def _acquire_widget_reddit_request_slot(
@@ -425,30 +429,48 @@ class PullPushProvider:
         return [row for row in rows if isinstance(row, dict)]
 
     def _normalize_rows(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        normalized_rows: list[dict[str, Any]] = []
-        for row in rows:
-            title = str(row.get("title") or "").strip()
-            if not title:
-                continue
+        return _normalize_archive_rows(rows)
 
-            permalink = str(row.get("permalink") or "").strip()
-            direct_url = str(row.get("url") or "").strip()
-            if permalink:
-                url_str = permalink if permalink.startswith("http") else f"https://www.reddit.com{permalink}"
-            elif direct_url:
-                url_str = direct_url
-            else:
-                continue
 
-            normalized_rows.append(
-                {
-                    "title": title,
-                    "url": url_str,
-                    "score": row.get("score") or 0,
-                    "created_utc": row.get("created_utc") or 0.0,
-                }
-            )
-        return _normalize_posts_from_rows(normalized_rows)
+def _normalize_archive_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Archive APIs share Reddit discussion links and creation timestamps."""
+    normalized_rows: list[dict[str, Any]] = []
+    for row in rows:
+        permalink = str(row.get("permalink") or "").strip()
+        direct_url = str(row.get("url") or "").strip()
+        url = urljoin("https://www.reddit.com", permalink) if permalink else direct_url
+        normalized_rows.append({
+            "title": row.get("title"), "url": url,
+            "score": row.get("score"), "created_utc": row.get("created_utc"),
+        })
+    return _normalize_posts_from_rows(normalized_rows)
+
+
+class ArcticShiftProvider:
+    """Newest archived posts from Arctic Shift's documented JSON API."""
+
+    provider_id = REDDIT_PROVIDER_ARCTIC_SHIFT
+
+    def fetch_posts(self, request: RedditFetchRequest) -> RedditProviderResult:
+        if request.shutdown_event is not None and request.shutdown_event.is_set():
+            return RedditProviderResult.skipped("shutdown")
+        url = "https://arctic-shift.photon-reddit.com/api/posts/search"
+        response = _reddit_get(
+            url, shutdown_event=request.shutdown_event,
+            params={"subreddit": request.subreddit, "limit": min(100, max(1, request.limit)), "sort": "desc"},
+            timeout=(4, 10),
+        )
+        _raise_for_reddit_http_status(
+            response, provider_id=self.provider_id, subreddit=request.subreddit,
+            url=url, record_blocked=False,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise RedditProviderUnavailableError("Arctic Shift returned no data listing")
+        posts = _normalize_archive_rows([row for row in payload["data"] if isinstance(row, dict)])
+        logger.info("[REDDIT] Arctic Shift normalized subreddit=%s posts=%s", request.subreddit, len(posts))
+        return RedditProviderResult.with_posts(posts, source_id=self.provider_id)
 
 
 class RedditPublicJsonProvider:
@@ -921,6 +943,8 @@ def build_reddit_post_provider(provider: object | None = None) -> RedditPostProv
     """Build the configured provider for the branded Reddit widget."""
 
     provider_id = normalize_reddit_provider_id(provider)
+    if provider_id == REDDIT_PROVIDER_ARCTIC_SHIFT:
+        return ArcticShiftProvider()
     if provider_id == REDDIT_PROVIDER_HTML:
         return FallbackRedditPostProvider(RedditHtmlProvider(record_blocked=False))
     if provider_id == REDDIT_PROVIDER_RSS:

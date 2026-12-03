@@ -2,6 +2,11 @@
 
 Canonical durable architecture and product-behavior contracts. `Current_Plan.md` owns sequence; durable regression/failed-method history belongs under `Docs/Historical_Bugs/`, while ordinary chronology belongs in source control.
 
+Reddit acquisition and independent Reddit 1/2 setup are owned by
+[`Docs/Reference/Reddit.md`](Docs/Reference/Reddit.md). Arctic Shift is the canonical default provider for new
+profiles; explicit saved provider choices remain respected. The existing provider, reservoir and SettingsDraft
+owners govern transport, last-good content and setup edits; no automatic provider substitution is introduced.
+
 Recurring service timer handles are terminal on stop: the owning handle stops and
 defers Qt destruction, which releases callbacks and passive resource registration.
 Gmail's retained family adapter carries the display generation into its shared

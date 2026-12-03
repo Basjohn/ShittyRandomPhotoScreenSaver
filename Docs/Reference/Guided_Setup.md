@@ -50,8 +50,14 @@ writes) in the wizard's draft.
 Widget families and dependency admission come from the canonical family catalog and capability normalizer.
 Member controls write their original settings sections, including Media-owned volume/mute controls. Setup sections
 exist only for selected dependencies. Weather lookups begin only after typing, subreddit validation is local, and
-FEEDS News selection preserves existing publishers. FEEDS Custom 1–4 card authoring stays in full Settings (custom
-wallpaper feed addresses are added on the Sources page).
+Reddit 1 and Reddit 2 have distinct staged subreddit fields, with no live lookup.
+FEEDS member selection includes News and Custom 1–4. Widget Setup shows only enabled
+cards: News publishers come from the canonical catalog; Custom cards expose name
+and a locally validated HTTP/S feed or website address. Each offers List (image
+beside headline), Grid (image tiles) and Compact (text only), with explanations in
+the page. All changes stay in the wizard draft until Finish/Keep Changes; disabled
+cards retain their settings. These are widget feeds; wallpaper feed addresses
+remain on the Sources page. See [Reddit acquisition and setup](Reddit.md).
 
 Visualizer mode choices use the mode registry and retain at least one mode. Sphere is offered only if already
 admitted. Transition choices edit activation and pool through the existing normalizer, preserving Random behavior.

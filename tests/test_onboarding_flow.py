@@ -48,6 +48,81 @@ def qapp(qt_app):
     return qt_app
 
 
+def test_reddit_members_setup_independently_through_draft(qapp, settings):
+    from PySide6.QtWidgets import QLineEdit, QToolButton
+    from ui.onboarding.setup_page import SetupPage
+    from ui.onboarding.state import selected_setup_dependencies
+    from ui.onboarding.draft import SettingsDraft
+    from core.settings.capability_activation import set_widget_family_activated
+    widgets = settings.get("widgets")
+    set_widget_family_activated(widgets, "reddit", True)
+    widgets["reddit"]["enabled"] = widgets["reddit2"]["enabled"] = True
+    settings.set("widgets", widgets)
+    settings.writes.clear()
+    draft = SettingsDraft(settings)
+    assert {"reddit", "reddit2"} <= set(selected_setup_dependencies(draft))
+    page = SetupPage(draft)
+    try:
+        for toggle in page.findChildren(QToolButton):
+            if toggle.text() in ("Reddit", "Reddit 2"):
+                toggle.setChecked(True)
+        for member, name in (("reddit", "Games"), ("reddit2", "cats")):
+            field = page.findChild(QLineEdit, f"{member}_subreddit")
+            field.setText(f"r/{name}"); field.editingFinished.emit()
+            assert draft.get(f"widgets.{member}.subreddit") == name
+        assert settings.writes == []
+        draft.commit()
+        assert settings.get("widgets.reddit.subreddit") == "Games"
+        assert settings.get("widgets.reddit2.subreddit") == "cats"
+    finally:
+        page.retire(); page.deleteLater()
+
+
+@pytest.mark.parametrize("commit", [True, False])
+def test_enabled_feeds_setup_publisher_custom_and_layout_stays_staged(qapp, settings, commit):
+    from PySide6.QtWidgets import QCheckBox, QLineEdit, QToolButton
+    from ui.onboarding.setup_page import SetupPage
+    from ui.onboarding.draft import SettingsDraft
+    from ui.widgets.styled_combo_box import StyledComboBox
+    from core.settings.capability_activation import set_widget_family_activated
+    from core.feeds.config import FEED_WIDGET_IDS
+    from core.feeds.news import news_providers_for
+    widgets = settings.get("widgets")
+    set_widget_family_activated(widgets, "feeds", True)
+    for member in FEED_WIDGET_IDS:
+        widgets[member]["enabled"] = member in ("feeds_news_gaming", "feeds_custom_1")
+    settings.set("widgets", widgets)
+    before = settings.get("widgets")
+    settings.writes.clear()
+    draft = SettingsDraft(settings)
+    page = SetupPage(draft)
+    try:
+        next(toggle for toggle in page.findChildren(QToolButton) if toggle.text() == "Feeds").setChecked(True)
+        assert page._manager is None  # authoring admits no network worker
+        assert page.findChild(QLineEdit, "feeds_custom_2_feed_url") is None
+        address = page.findChild(QLineEdit, "feeds_custom_1_feed_url")
+        address.setText("file:///C:/private.xml"); address.editingFinished.emit()
+        assert draft.get("widgets.feeds_custom_1.feed_url") == before["feeds_custom_1"]["feed_url"]
+        address.setText("example.org/feed.xml"); address.editingFinished.emit()
+        mode = page.findChild(StyledComboBox, "feeds_custom_1_view_mode")
+        mode.setCurrentIndex(mode.findData("grid"))
+        provider = news_providers_for("feeds_news_gaming")[0]
+        check = page.findChild(QCheckBox, f"feeds_news_gaming_{provider.provider_id}")
+        check.setChecked(not check.isChecked())
+        assert draft.get("widgets.feeds_custom_1.feed_url") == "https://example.org/feed.xml"
+        assert draft.get("widgets.feeds_custom_1.view_mode") == "grid"
+        assert settings.writes == [] and settings.get("widgets") == before
+        if commit:
+            draft.commit()
+            assert settings.get("widgets.feeds_custom_1.view_mode") == "grid"
+            assert settings.get("widgets.feeds_news_gaming.providers") == draft.get("widgets.feeds_news_gaming.providers")
+        else:
+            draft.discard()
+            assert settings.get("widgets") == before
+    finally:
+        page.retire(); page.deleteLater()
+
+
 @pytest.mark.parametrize("sources,silenced,expected", [(False,False,"wizard"),(False,True,"popup"),(True,False,None),(True,True,None)])
 def test_one_settings_no_source_decision(settings, sources, silenced, expected):
     from ui.settings_dialog import SettingsDialog
