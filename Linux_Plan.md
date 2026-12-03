@@ -157,8 +157,9 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   do not remove supported native OpenGL. Remove unconditional Vulkan-start GL policy/import work, audit reachable
   legacy GL helpers, then prove both profiles/backends with PyOpenGL absent before excluding it from shipped
   bundles. Retain independent diagnostic/reference-tool needs explicitly in the development/tooling contract.
-- [ ] Establish one Linux package/staging inventory from `tools/linux_build.py` and its profile declaration:
-  compile each profile once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
+- [~] Prove the implemented common `tools/linux_package_stage.py` layout on each finished frozen payload, then
+  wire the format builders to its selected runtime entries and retain its audit-only receipts separately.
+  Compile each profile once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
   AppImage. Do not compile separate copies for each format; keep one renderer, settings/runtime/data-path
   authority and version/commit identity. Both Screensaver (`srpss-screensaver`) and Dashboard
   (`srpss-dashboard`) retain distinct package IDs, launchers, settings roots and co-installability; no SMP

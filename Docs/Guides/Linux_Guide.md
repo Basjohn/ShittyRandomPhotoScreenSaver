@@ -132,15 +132,6 @@ Inspect explicit Linux ELF files without loading them:
 .venv-linux/bin/python tools/linux_native_inventory.py --max-glibc 2.35 --json /absolute/task/elf.json /absolute/task/library.so
 ```
 
-For a built standalone payload, `python tools/linux_payload_inventory.py --payload /absolute/payload --profile screensaver --output /absolute/task/payload.json` inspects every ELF using `readelf` and the shared parser. Its bundled-provider candidates and external requirements are audit inputs, not proof of loader resolution or a publication gate; the selected profile binary and native module must exist. `--readelf /absolute/inspection-wrapper` supports private extracted tooling without changing environment variables or installing system packages. Inspection requires GNU binutils; it is a packaging-tool dependency, not an application runtime dependency.
-
-The generated Linux `install.sh --seed-missing-data` deploys only absent shared themes, visualizer presets and
-notification sounds to the canonical XDG data tree. It installs no application files or desktop entries. Existing
-catalogues remain intact as whole trees, including authored changes; missing members are not merged on launch.
-This is the deployment operation for immutable package launchers, not a runtime theme-search fallback. It shares
-a bounded deployment lock with normal install/uninstall and refuses unsafe paths or incomplete payloads loudly.
-DEB/AppImage wrapper acceptance remains tracked in `Linux_Plan.md`; this command does not establish those formats.
-
 The receipt includes hashes, direct dependencies, search paths and parsed GNU version requirements/definitions.
 The optional floor rejects higher or non-release GLIBC requirements in the named files. It does not resolve the
 dependency closure, validate loaded origins, or prove a complete package's release floor or renderer behavior.
@@ -154,6 +145,15 @@ exception. This observes one process-map snapshot; it does not import the candid
 frozen layout. The module workflow separately runs the canonical import check and binds its mapped-image hash to
 the inventory and staged bytes.
 
+For a built standalone payload, `python tools/linux_payload_inventory.py --payload /absolute/payload --profile screensaver --output /absolute/task/payload.json` inspects every ELF using `readelf` and the shared parser. Its bundled-provider candidates and external requirements are audit inputs, not proof of loader resolution or a publication gate; the selected profile binary and native module must exist. `--readelf /absolute/inspection-wrapper` supports private extracted tooling without changing environment variables or installing system packages. Inspection requires GNU binutils; it is a packaging-tool dependency, not an application runtime dependency.
+
+The generated Linux `install.sh --seed-missing-data` deploys only absent shared themes, visualizer presets and
+notification sounds to the canonical XDG data tree. It installs no application files or desktop entries. Existing
+catalogues remain intact as whole trees, including authored changes; missing members are not merged on launch.
+This is the deployment operation for immutable package launchers, not a runtime theme-search fallback. It shares
+a bounded deployment lock with normal install/uninstall and refuses unsafe paths or incomplete payloads loudly.
+DEB/AppImage wrapper acceptance remains tracked in `Linux_Plan.md`; this command does not establish those formats.
+
 ## 7. Build the Linux product
 
 On a Linux build runner (or the operator's explicitly authorized local build; agents do not locally compile
@@ -161,29 +161,40 @@ native/frozen products):
 
 ```bash
 scripts/linux/setup.sh --system-deps --build
-scripts/linux/build.sh                             # default screensaver, unchanged
-scripts/linux/build.sh --profile dashboard                # interactive Dashboard, main_dashboard.py entry point
-.venv-linux/bin/python tools/linux_smoke_dist.py release/linux/SRPSS-<version>-linux-screensaver-x86_64
-.venv-linux/bin/python tools/linux_smoke_dist.py release/linux/SRPSS-<version>-linux-dashboard-x86_64
+scripts/linux/build.sh --profile dashboard \
+  --native-artifact /absolute/exact-native-run-artifact \
+  --native-run-id NATIVE_RUN_ID --native-run-attempt RUN_ATTEMPT \
+  --native-run-receipt /absolute/native-run-identity.json \
+  --product-commit FULL_PRODUCT_COMMIT
+.venv-linux/bin/python tools/linux_smoke_dist.py /absolute/dashboard-payload --profile dashboard --backend vulkan
 ```
+
+Select `screensaver` instead for that product. Supply the original downloaded native artifact (including its
+manifest), exact GitHub API run receipt, run ID/attempt and full product commit; the workflow owns acquiring these
+inputs. `scripts/linux/build.sh --profile dashboard --dry-run` prints declarations without compiling or requiring
+native acquisition. Smoke only the affected profile/backend; do not run every combination routinely.
 
 The build reads its Nuitka declarations and Qt size exclusions from the Windows build scripts (comments
 skipped), so new Windows includes reach Linux automatically; `tests/test_build_linux_declarations.py` runs on
 Windows too and fails if any declaration stops being read. A local build takes about an hour on four cores.
 
 From Windows (no WSL, Hyper-V or Docker; needs only the GitHub CLI, `winget install GitHub.cli` then
-`gh auth login`): the GitHub Remote tab's optional **Linux Screensaver (GitHub runner)** and **Linux Dashboard (GitHub runner)** jobs, or directly
+`gh auth login`): select the needed optional Linux product in Build Runner's GitHub Remote tab, or use its
+headless command. The accepted Linux native manifest must already be staged in `release/linux/native_module`.
 
 ```powershell
-.\scripts\linux\build_from_windows.ps1 -NativeRunId <accepted-run-id>
-.\scripts\linux\build_from_windows.ps1 -NativeRunId <accepted-run-id> -Profile dashboard
+.venv\Scripts\python.exe tools/build_runner.py --mode github --run --select linux_dashboard
+# Select both only when both are needed and authorized:
+.venv\Scripts\python.exe tools/build_runner.py --mode github --run --select linux_screensaver linux_dashboard
 ```
 
-Both run `.github/workflows/linux-build.yml` on a GitHub Ubuntu 22.04 runner (build, smoke test) and download
+The Runner delegates to `scripts/linux/build_from_windows.ps1` with the exact native run and product commit.
+Each selected profile runs `.github/workflows/linux-build.yml` on a GitHub Ubuntu 22.04 runner (build, smoke test) and downloads
 the distinct tarballs into `release\linux` (`SRPSS-<version>-linux-screensaver-x86_64.tar.gz` and
 `SRPSS-<version>-linux-dashboard-x86_64.tar.gz`). Both Linux builds can run concurrently with Windows jobs;
-the remote build path requires no local Linux compiler or running WSL. WSL is a separate testing lane (§10). On Linux the Dashboard installer uses `~/.local/opt/srpss-mc` and
-`~/.local/bin/srpss-dashboard` with its own desktop entries, leaving the screensaver install intact. The `srpss` and `srpss-mc` installation directories retain the earlier product identities so upgrades replace the existing installations; the executable, CLI links, and menu entries use the new product names.
+the remote build path requires no local Linux compiler or running WSL. WSL is a separate testing lane (§10).
+Dashboard installs to `~/.local/opt/srpss-dashboard` and links `~/.local/bin/srpss-dashboard`; recognized legacy
+`srpss-mc` migration follows §2. Screensaver retains its `~/.local/opt/srpss` installation identity.
 Both profiles share curated presets/themes but keep separate settings (`SRPSS` versus `SRPSS_Dashboard`).
 The branch must be pushed. Dispatch requires the exact accepted Linux native run ID; Build Runner reads it from
 the locally accepted native manifest. The workflow verifies the original run and compiled-input compatibility
@@ -301,3 +312,11 @@ On interruption the next lead checks the journal and cleans up only the task's r
 ### Packaged native diagnostic
 
 Both product entrypoints accept `--native-core-probe /absolute/path/report.json --platform offscreen` as the first argument. This diagnostic uses the canonical loader, records the native module hash and loaded Qt origins, and attaches an unshown host without opening a GPU device or changing Settings. Compiled probes must load the packaged module; source checks may pass `--module-dir` explicitly. The old `native/core/python/frozen_probe.py --out ...` build entry delegates to the same implementation. A source report is not frozen-product acceptance; actual Nuitka discovery and packaged origins must pass in the built executable.
+
+### Package layout staging (stage only)
+
+`python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-screensaver-x86_64 --profile screensaver --layout deb --output /absolute/new-stage` stages an existing compiled payload. Use `--profile dashboard` with its matching canonical payload directory, or `--layout appdir` to add `AppRun` and root desktop/icon files. The command requires the packaged native probe and ELF inventory (`readelf`); `--readelf /absolute/private-wrapper` selects inspection tooling without changing PATH or environment configuration. There is no skip-proof option and the destination must not exist.
+
+Both layouts preserve the complete payload under `usr/lib/<canonical-binary>/payload`. A sibling deployment script reuses the install/seed owner; `usr/bin/<canonical-binary>` resolves its relocated location, seeds only missing shared data and forwards every argument (default `/s`). Profile-specific Settings desktop entries use `/c`. `stage_manifest.json` records source identity, basename-derived version, ELF audit inputs, and complete file-hash/link inventories; it does not claim the probe reported product version or profile. Probe reports sit outside the immutable payload. The command builds in an owned temporary directory and atomically publishes without replacing an existing destination.
+
+These outputs are package-layout inputs, not shippable-format acceptance: the `deb` layout creates no `DEBIAN/control`, guesses no dependencies and invokes no `.deb` tool; the `appdir` layout creates no AppImage. The receipt's `runtime_entries` names the format-builder inputs; `audit_only_entries` (`proof/` and `stage_manifest.json`) must remain outside the eventual runtime package/AppDir. A format builder must select those explicit runtime roots rather than bundle the entire evidence-bearing stage. The original native identity remains in the immutable payload. Installation, loader closure and format-specific validation remain separate gates.

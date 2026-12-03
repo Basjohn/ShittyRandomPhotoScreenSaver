@@ -202,7 +202,7 @@ INSTALL_SH = r"""#!/usr/bin/env bash
 # Replacement is the default for both independent catalogues, like Windows' checked
 # installer tasks. Preservation switches opt out without merging the catalogues.
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/__PAYLOAD_RELATIVE__" && pwd -P)"
 DATA="${XDG_DATA_HOME:-}"
 DATA="${DATA#"${DATA%%[![:space:]]*}"}"
 DATA="${DATA%"${DATA##*[![:space:]]}"}"
@@ -467,11 +467,14 @@ fi
 """
 
 
-def install_script(profile: str = "screensaver") -> str:
+def install_script(profile: str = "screensaver", payload_relative: str = ".") -> str:
+    if payload_relative not in (".", "payload"):
+        raise ValueError("payload_relative must be canonical internal . or payload")
     _entrypoint, binary, install_id = PROFILES[profile]
     peer_id = PROFILES["screensaver" if profile == "dashboard" else "dashboard"][2]
     label = f"SRPSS {profile.title()}"
-    return (INSTALL_SH.replace("__APP_BINARY__", binary)
+    return (INSTALL_SH.replace("__PAYLOAD_RELATIVE__", payload_relative)
+            .replace("__APP_BINARY__", binary)
             .replace("__APP_LABEL__", label)
             .replace("__INSTALL_ID__", install_id)
             .replace("__PEER_ID__", peer_id))
