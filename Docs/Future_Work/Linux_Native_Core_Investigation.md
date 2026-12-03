@@ -858,7 +858,7 @@ Both final DEBs were assembled from these stages, with linked host requirements 
 mandatory `pulseaudio-utils` for parec/pactl. APT installed only the two test applications; same-version reinstall
 passed. Actual system launchers passed hidden Vulkan `/s` drawing/transition and `/c` liveness in separate isolated
 profiles. Both installation orders and both peer-removal orders passed native identity and full payload inventory
-checks. Three authored Settings/preset/theme markers survived all operations. Tar install with the documented
+checks. Three test-authored config/preset/theme markers survived all operations. Tar install with the documented
 `--keep-themes --keep-presets` flags and tar uninstall retained shared data while system peers existed. Default
 tar replacement policy is unchanged. Both test DEBs were removed afterward; operator Spotify/login was untouched.
 
@@ -871,3 +871,47 @@ a tiny real dpkg-deb build/extraction (that fixture alone is not product proof).
 Receipts and installed smoke: `.artifacts/evidence/build/linux_products/20261203_final/`, including
 `deb-coexistence/`, `dashboard-deb-smoke/`, `screensaver-deb-smoke/` and `deb-packaging/`.
 The original runtime archives remain under `release/linux/`; explicit repacked DEBs are retained separately.
+
+## AppImage format boundary (3 Dec)
+
+Both images assembled from the same verified compiled payloads without another compilation. The packaging tool
+and type-2 runtime are pinned centrally in `tools/linux_appimage_toolchain.json`; their downloaded SHA-256 values
+match the official GitHub release asset digests. The runtime URL is mutable, so retain the accepted bytes by hash
+and refuse future changed downloads rather than automatically blessing them. Screensaver's actual assembly
+confirmed the explicit two-processor squashfs limit. GPG signing is not configured; these are local test artifacts.
+
+Normal tool launch in this Debian WSL environment failed because no suitable `fusermount` executable is installed,
+despite `/dev/fuse` being present. The explicit extract-and-run packaging-tool option succeeded. Product extraction
+is a separately labelled verification path and establishes no native FUSE mount acceptance.
+
+The first strict extraction verifier correctly refused a mode difference: all 92 extracted Dashboard directories
+were mode 0700 rather than the staged 0755. Every file hash/mode and existing link matched; `.DirIcon` was the
+expected generated relative icon link. The pinned upstream runtime's `src/runtime/runtime.c` `mkdir_p` uses 0700
+(lines 624–657), and its extraction branch uses that helper for directories; regular files restore their modes.
+This requires an explicitly recorded directory-only extraction normalization, never weakened file/hash/link checks.
+The failed take and complete inventory diff are retained with the AppImage evidence.
+
+The corrected extraction check passed for both images, retaining 92 directory-mode conversions per profile and
+requiring exact file/hash/link contents plus the canonical generated icon link. Both extracted `AppRun` launchers
+then passed hidden Vulkan native identity, drawing through a completed transition, `/s` pixels and `/c` liveness.
+Screensaver's image was renamed and its extracted tree moved to a path containing spaces before its smoke; the
+image hash was unchanged. Repeated cross-profile launch probes preserved all three test-owned config/theme/preset
+markers from the DEB coexistence profile. Full runtime inventories were unchanged after launch (1,182 entries
+per profile); this writable extraction check does not establish normal read-only mounted behavior. No Spotify
+profile data or operator settings were accessed.
+
+Retained images: `release/linux/appimage/SRPSS-5.1.5-linux-{dashboard,screensaver}-x86_64.AppImage`.
+Dashboard SHA-256: `4865b4955655053bdf583384f921c2a3283685b614ecc374fdcc8ca4fd09b7a5`.
+Screensaver SHA-256: `31ac396a9e692cbd5630f0470366fce65ecf4a71b0fef55e6c783969fb92ff41`.
+Assembly/extraction receipts, full logs, initial mismatch and selected smoke are in
+`.artifacts/evidence/build/linux_products/20261203_final/appimage/`; tool release records/bytes are in sibling
+`appimage-toolchain/`. Windows focused format/stage/tool inventory checks: 33 passed, one Linux-only skip.
+Debian focused AppImage checks: 14 passed after refreshing the staged test files to the current CLI. An earlier
+Debian test used the older copied fake command indices and failed; the refreshed source tests passed without a
+production change. Terra High reviewed both builder and extractor with no blocking source finding.
+
+These are local, unsigned test artifacts, not a published distribution, cross-distribution acceptance or GPU
+performance evidence. Normal FUSE, version-changing replacement, clean host prerequisites and release wiring
+remain distinct bounded tasks. The new background GitHub batch was started separately for pushed source
+`f1b2bb839ca9366f4853655404e13e049de635ae`; it is deliberately not polled at the operator's request and does not
+include later stand-alone format-tool changes. Those tools consume its compiled payload without rebuilding it.

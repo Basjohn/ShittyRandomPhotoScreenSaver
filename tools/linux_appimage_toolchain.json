@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "architecture": "x86_64",
+  "appimagetool": {
+    "version": "1.9.1",
+    "url": "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage",
+    "sha256": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+  },
+  "runtime": {
+    "upstream_commit": "fedfad51acc2860b2916a1eef32ba4a500ff31ef",
+    "url": "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64",
+    "sha256": "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46"
+  },
+  "policy": "The runtime URL is mutable: retain verified bytes by digest; a changed download must refuse until this pin is intentionally reviewed. No automatic latest upgrade."
+}

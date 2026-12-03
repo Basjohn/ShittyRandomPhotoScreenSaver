@@ -372,3 +372,45 @@ distribution/package/version, original and replacement hashes, license and ABI i
 refresh is logged; unrelated conflicts refuse. This shares the GLIBC 2.35 build floor and does not bundle
 libc or host graphics drivers. Repacking an earlier compiled payload must retain separate provenance;
 do not describe it as a new compilation or overwrite its original archive.
+
+### AppImage assembly and selected verification
+
+Use the same payload and `tools/linux_package_stage.py --layout appdir`. Download the official tool/runtime
+URLs from `tools/linux_appimage_toolchain.json` into a retained tool directory; that sidecar is the single pin
+authority. The builder verifies both hashes before execution. The runtime's upstream URL can change, so keep
+verified bytes by digest and review a pin update deliberately; do not refresh to `latest` during ordinary builds.
+
+```bash
+python tools/linux_appimage_package.py --stage /absolute/appdir-stage \
+  --output /absolute/SRPSS-dashboard-x86_64.AppImage \
+  --appimagetool /absolute/tools/appimagetool-x86_64.AppImage \
+  --runtime /absolute/tools/runtime-x86_64 --receipt /absolute/dashboard-image.json
+```
+
+Add `--tool-extract-and-run` explicitly when the packaging tool itself cannot mount in CI/WSL; this is logged
+in the invocation and is not an automatic fallback. The builder uses the supplied runtime without downloading
+another, caps compression at two workers, excludes proof/manifests, and refuses existing outputs. The receipt
+binds source/stage/tool/runtime/image hashes. An image with no successful receipt is unaccepted; retain failure
+logs, choose a new destination and investigate rather than overwriting it. No signing or update service is implied.
+
+Where FUSE launch is unavailable, verify extraction explicitly:
+
+```bash
+python tools/linux_appimage_extract.py --image /absolute/SRPSS-dashboard-x86_64.AppImage \
+  --stage /absolute/appdir-stage --receipt /absolute/dashboard-image.json --output /absolute/new-extracted
+python tools/linux_smoke_dist.py /absolute/new-extracted/usr/lib/srpss-dashboard/payload \
+  --profile dashboard --launcher /absolute/new-extracted/AppRun --backend vulkan
+```
+
+The extraction verifier binds the image to its assembly receipt and exact stage. It permits only the upstream
+runtime's recorded directory-mode conversion to 0700 and the generated relative `.DirIcon`; file hashes, file
+modes, other links and runtime entries remain exact. Its sibling audit receipt stays outside the runtime tree.
+Select Screensaver's corresponding profile and paths separately. The existing hidden smoke owns first launch,
+native identity, `/s` drawing/transition and `/c`; do not add another initializer or rerun every visualizer.
+Extraction is not a normal FUSE mount/launch proof. Test executable launch and relocation on a FUSE-capable host
+when available, retaining that evidence separately. Never silently turn a normal launch failure into a pass.
+
+AppImage still needs a compatible host ABI and graphics loader/ICD, desktop libraries from the payload inventory,
+and `parec`/`pactl` (`pulseaudio-utils` on Debian) for capture/control. The format does not bundle libc or drivers,
+create an audio/session bus, install desktop entries automatically, or make the Screensaver an idle service.
+Keep any idle/desktop integration user-controlled and use a stable user-managed image path where needed.

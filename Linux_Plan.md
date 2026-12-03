@@ -54,7 +54,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | `/p` preview, `.scr`, Reddit secure-desktop helper, Inno installer | Windows-only by nature |
 | Product build | Both final 5.1.5 native-capable products built; tar and actual installed DEB hidden smoke pass in Debian WSL2 |
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
-| Distribution | Tarball retained; both DEBs assembled and install/coexist/remove checked in Debian; AppImage and bounded Flatpak work remain; no release publication |
+| Distribution | Tarball retained; DEBs pass Debian install/coexist/remove; AppImages assembled and hidden extracted-launch checks pass; FUSE/release integration and bounded Flatpak assessment remain; no release publication |
 
 ## 2. Ordered checklist
 
@@ -161,19 +161,16 @@ Use selected profile/API cases with explicit capability limits and separately at
   receipts and expose both profiles through Build Runner without another compilation. No publication is implied.
   Use `tools/linux_deb_package.py`; the guide owns its CLI. Do not rerun the tar installer as root or replace
   authored data. Optional Screensaver idle activation stays user-controlled; no lock-screen/autostart feature.
-- [ ] **AppImage first launch and peer preservation:** reuse the deployment owner already validated for DEB;
-  check the remaining format's read-only/relocation boundary and profile coexistence. Existing malformed/partial
-  dpkg peer ownership controls remain the regression bar; do not invent another initializer.
-- [ ] **AppImage second:** generate an AppDir per profile from the same payload, with relocatable AppRun,
-  desktop entry/icon and pinned packaging tools. Bundle portable runtime dependencies without overriding the
-  host graphics stack. Resolve all writes, logs, settings and curated-data initialization outside the read-only
-  mounted image through the existing platform path owner; no working-directory assumptions, no automatic
-  destructive import on every launch. Test moving/renaming the image, normal executable launch, upgrade by
-  replacing the file, side-by-side profile/data safety and optional user-controlled desktop integration.
-  Test actual FUSE mount/launch where available; `--appimage-extract-and-run` or extraction is a separately
-  labelled fallback check if WSL/CI lacks FUSE, not proof that mounting works on native desktops. Explicitly
-  document remaining host prerequisites. Screensaver idle integration may need a stable user-managed path;
-  Dashboard must remain usable without installation or privileged operations.
+- [ ] **Finish AppImage release integration:** use the implemented `linux_appimage_package.py` and
+  `linux_appimage_extract.py` with the guide's selected-profile commands and central toolchain pins. Both images
+  assembled from the existing payloads and passed exact extraction/inventory, hidden Vulkan AppRun `/s` and `/c`,
+  relocated-path and test-owned shared-data checks. Do not repeat these as source-only preparation.
+  Integrate assembly/receipts into the existing Linux release owner without another compilation; exercise
+  replacement by a later-version image in the clean-baseline release check. Retain host prerequisites and
+  user-controlled idle/desktop integration; do not add an installer/initializer or automatic desktop writes.
+  Normal FUSE mount/launch is an environment watchlist item: Debian WSL has no suitable fusermount executable.
+  Extraction is explicitly separate evidence, not a FUSE pass; this unavailable environment check does not
+  require operator intervention or postpone Settings indefinitely.
 - [ ] **Flatpak third, bounded:** assess a local package for Dashboard first (Flathub discoverability and updates
   are its strongest benefit) and Screensaver separately. Start with the same validated payload; verify runtime
   ABI/glibc/Qt compatibility, graphics extensions and sidecars instead of assuming host binaries are visible.
