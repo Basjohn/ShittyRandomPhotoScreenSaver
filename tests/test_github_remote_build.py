@@ -858,6 +858,13 @@ def test_the_linux_dispatch_requires_explicit_native_run_and_unique_token():
     assert "commit=$remoteSha" in text and "token=$token" in text and "profile=$Profile" in text
     assert "workflow_dispatch" in text and "displayTitle" in text
     assert "refs/tags/" not in text and "-Mode Tag" not in text
+    watch = re.search(r"(?m)^\s*& gh run watch \$runId ([^\r\n]+)$", text)
+    assert watch and "--exit-status" in watch.group(1)
+    interval = re.search(r"--interval (\d+)", watch.group(1))
+    assert interval and int(interval.group(1)) > 3  # explicit sparse checks, beyond gh's 3-second default
+    native_calls = re.findall(r"(?m)^\s*& (?:gh|git) [^\r\n]+", text)
+    assert len(native_calls) == 1 and "run watch" in native_calls[0]  # only the cancellable watch bypasses timeout
+    assert "$discovery.Elapsed.TotalSeconds" in text and "-TimeoutSeconds ([Math]::Min(60, $remaining))" in text
 
 
 def test_preflight_names_the_pushed_commit_and_warns_about_local_differences(monkeypatch):
@@ -932,4 +939,8 @@ def test_the_headless_run_drives_the_tabs_own_pipeline(monkeypatch):
                                 "screensaver_installer", "dashboard_installer"}    # venv tab's installers included)
     assert lines[0] == f"[FOUNDRY] GitHub builds {commit.describe()}" and lines[-1].endswith("successfully.")
     assert build_runner.run_headless(["screensaver", "bogus"], out=lines.append) == 2
+    printed = []
+    monkeypatch.setattr("builtins.print", lambda message, **kwargs: printed.append((message, kwargs)))
+    assert build_runner.run_headless(["screensaver"]) == 0
+    assert printed and all(kwargs.get("flush") is True for _, kwargs in printed)
     assert build_runner.main(["--mode", "venv", "--run"]) == 2                     # local modes stay in the window

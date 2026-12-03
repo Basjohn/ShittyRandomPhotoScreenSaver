@@ -31,10 +31,83 @@ if (-not $OutDir) { $OutDir = Join-Path $Root 'release\linux' }
 $Workflow = 'linux-build.yml'
 
 function Invoke-Checked {
-    param([string]$Exe, [string[]]$Arguments)
-    $output = & $Exe @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Exe $($Arguments -join ' ') failed with exit code $LASTEXITCODE" }
-    return $output
+    param([string]$Exe, [string[]]$Arguments,
+          [ValidateRange(0.001, 3600.0)][double]$TimeoutSeconds = 60)
+    $start = [System.Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $Exe
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.WorkingDirectory = (Get-Location).Path
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $start
+    $elapsed = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        if (-not $process.Start()) { throw "Could not start $Exe" }
+        # Drain both streams concurrently: either can fill while the command is running.
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $milliseconds = [int][Math]::Ceiling($TimeoutSeconds * 1000)
+        $remaining = [int][Math]::Max(0, $milliseconds - $elapsed.ElapsedMilliseconds)
+        $exited = $process.WaitForExit($remaining)
+        $remaining = [int][Math]::Max(0, $milliseconds - $elapsed.ElapsedMilliseconds)
+        $drained = $false
+        if ($exited) {
+            $drained = [System.Threading.Tasks.Task]::WhenAll(
+                [System.Threading.Tasks.Task[]]@($stdout, $stderr)).Wait($remaining)
+        }
+        if (-not $exited -or -not $drained) {
+            $cleanup = 'process tree terminated'
+            try {
+                if ($IsWindows) {
+                    # .NET Kill(true) can leave descendants of a venv launcher alive on Windows.
+                    # Use the platform tree owner against only this invocation's PID, with a separate cleanup bound.
+                    $killStart = [System.Diagnostics.ProcessStartInfo]::new()
+                    $killStart.FileName = Join-Path ([Environment]::GetFolderPath('System')) 'taskkill.exe'
+                    $killStart.UseShellExecute = $false
+                    $killStart.CreateNoWindow = $true
+                    $killStart.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+                    $killStart.RedirectStandardOutput = $true
+                    $killStart.RedirectStandardError = $true
+                    foreach ($argument in @('/PID', [string]$process.Id, '/T', '/F')) { $killStart.ArgumentList.Add($argument) }
+                    $terminator = [System.Diagnostics.Process]::new()
+                    $terminator.StartInfo = $killStart
+                    try {
+                        if (-not $terminator.Start()) { throw 'taskkill did not start' }
+                        $killOut = $terminator.StandardOutput.ReadToEndAsync()
+                        $killErr = $terminator.StandardError.ReadToEndAsync()
+                        if (-not $terminator.WaitForExit(5000)) {
+                            $terminator.Kill($true)
+                            throw 'taskkill timed out after 5 seconds'
+                        }
+                        if (-not [System.Threading.Tasks.Task]::WhenAll(
+                                [System.Threading.Tasks.Task[]]@($killOut, $killErr)).Wait(1000)) {
+                            throw 'taskkill output did not close'
+                        }
+                        if ($terminator.ExitCode -ne 0) { throw "taskkill failed: $($killErr.GetAwaiter().GetResult())" }
+                    } finally { $terminator.Dispose() }
+                } else {
+                    $process.Kill($true)
+                }
+                if (-not $process.WaitForExit(5000)) { throw 'owned process survived tree termination' }
+            } catch {
+                $cleanup = "PROCESS-TREE CLEANUP FAILED: $_; inspect owned PID $($process.Id)"
+            }
+            throw "$Exe timed out after $TimeoutSeconds seconds; $cleanup. Arguments: $($Arguments -join ' ')"
+        }
+        $output = $stdout.GetAwaiter().GetResult()
+        $errors = $stderr.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) {
+            throw "$Exe $($Arguments -join ' ') failed with exit code $($process.ExitCode): $errors $output"
+        }
+        if ($errors) { Write-Host $errors.TrimEnd() }
+        return $output
+    } finally {
+        $process.Dispose()
+    }
 }
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
@@ -51,8 +124,7 @@ try {
         # GitHub Remote already pinned and checked the pushed SHA. Avoid concurrent git fetch ref locks when
         # the user selects both Linux profiles; the two workers share this same checkout.
         if ($Commit -notmatch '^[0-9a-f]{40}$') { throw "-Commit must be a full 40-character SHA: $Commit" }
-        & git cat-file -e "$Commit^{commit}" 2>$null
-        if ($LASTEXITCODE -ne 0) { throw "Commit $Commit is not present locally" }
+        Invoke-Checked git @('cat-file', '-e', "$Commit^{commit}") | Out-Null
         $head = @(Invoke-Checked git @('ls-remote', '--heads', 'origin', $Branch))
         if (-not $head) { throw "origin/$Branch does not exist (push the branch first)" }
         $remoteSha = $Commit
@@ -70,15 +142,13 @@ try {
     $artifact = if ($Profile -eq 'dashboard') { 'srpss-linux-dashboard' } else { 'srpss-linux-screensaver' }
     $pattern = if ($Profile -eq 'dashboard') { 'SRPSS-*-linux-dashboard-x86_64.tar.gz' } else { 'SRPSS-*-linux-screensaver-x86_64.tar.gz' }
     $entrypoint = if ($Profile -eq 'dashboard') { 'main_dashboard.py' } else { 'main.py' }
-    $sourceWorkflow = (& git show "$($remoteSha):.github/workflows/linux-build.yml" 2>$null | Out-String)
-    $workflowReadExit = $LASTEXITCODE
-    $sourceBuilder = (& git show "$($remoteSha):tools/linux_build.py" 2>$null | Out-String)
-    $builderReadExit = $LASTEXITCODE
-    $hasProductWorkflow = ($workflowReadExit -eq 0 -and
+    $sourceWorkflow = Invoke-Checked git @('show', "$($remoteSha):.github/workflows/linux-build.yml")
+    $sourceBuilder = Invoke-Checked git @('show', "$($remoteSha):tools/linux_build.py")
+    $hasProductWorkflow = (
         $sourceWorkflow.Contains('native_run_id:') -and
         $sourceWorkflow.Contains('--profile "$BUILD_PROFILE"') -and
         $sourceWorkflow.Contains($artifact) -and $sourceWorkflow.Contains($pattern))
-    $hasProductBuilder = ($builderReadExit -eq 0 -and
+    $hasProductBuilder = (
         $sourceBuilder.Contains($entrypoint) -and
         $sourceBuilder.Contains("srpss-$Profile") -and
         $sourceBuilder.Contains('--profile') -and
@@ -88,10 +158,7 @@ try {
     }
     Write-Host "[LINUX-BUILD] Pinned GitHub commit has the $Profile workflow and builder: $remoteSha"
 
-    & gh workflow view $Workflow *> $null
-    if ($LASTEXITCODE -ne 0) {
-        throw "Linux workflow dispatch unavailable: $Workflow must be registered on the default branch."
-    }
+    Invoke-Checked gh @('workflow', 'view', $Workflow) | Out-Null
     $token = 'srpss-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + $Profile
     $dispatchArgs = @('workflow', 'run', $Workflow, '--ref', $Branch, '-f', "native_run_id=$NativeRunId",
                       '-f', "commit=$remoteSha", '-f', "token=$token", '-f', "profile=$Profile")
@@ -100,23 +167,29 @@ try {
 
     Write-Host '[LINUX-BUILD] Waiting for the run to appear...'
     $runId = $null
-    for ($attempt = 0; $attempt -lt 30 -and -not $runId; $attempt++) {
-        Start-Sleep -Seconds 4
+    $discovery = [System.Diagnostics.Stopwatch]::StartNew()
+    while (-not $runId -and $discovery.Elapsed.TotalSeconds -lt 120) {
+        $remaining = 120 - $discovery.Elapsed.TotalSeconds
         $runs = Invoke-Checked gh @('run', 'list', '--workflow', $Workflow, '--event', 'workflow_dispatch',
-            '--limit', '20', '--json', 'databaseId,displayTitle') | ConvertFrom-Json
+            '--limit', '20', '--json', 'databaseId,displayTitle') -TimeoutSeconds ([Math]::Min(60, $remaining)) | ConvertFrom-Json
         $runId = ($runs | Where-Object { $_.displayTitle -like "*$token*" } | Select-Object -First 1).databaseId
+        if (-not $runId) {
+            $remaining = 120 - $discovery.Elapsed.TotalSeconds
+            if ($remaining -gt 0) { Start-Sleep -Milliseconds ([int][Math]::Min(4000, $remaining * 1000)) }
+        }
     }
-    if (-not $runId) { throw 'The workflow run did not appear. Check the Actions tab on GitHub.' }
+    if (-not $runId) { throw "Run visibility pending after the discovery budget; do not redispatch. Commit $remoteSha, token $token. Check the Actions tab before retrying." }
 
     Write-Host "[LINUX-BUILD] Following run $runId (typically 30-60 minutes; Ctrl+C leaves it running on GitHub)"
-    & gh run watch $runId --exit-status
+    # Long packaging runs need sparse status checks; admission was already acknowledged above.
+    & gh run watch $runId --exit-status --interval 60
     if ($LASTEXITCODE -ne 0) { throw "Linux build run $runId failed: gh run view $runId --log-failed" }
 
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     $staging = Join-Path $OutDir ('.linux-download-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
     try {
-        Invoke-Checked gh @('run', 'download', $runId, '--name', $artifact, '--dir', $staging) | Out-Null
+        Invoke-Checked gh @('run', 'download', $runId, '--name', $artifact, '--dir', $staging) -TimeoutSeconds 600 | Out-Null
         $files = @(Get-ChildItem -LiteralPath $staging -Filter $pattern -File)
         if ($files.Count -ne 1 -or $files[0].Length -le 0) {
             throw "Expected one nonempty $pattern from GitHub artifact $artifact, found $($files.Count)"

@@ -138,11 +138,6 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
 
-- [ ] **Linux dispatch admission timing:** remove the coordinator deadline measured from worker spawn, which
-  competes with the PowerShell owner's later run-visibility budget. Preserve exact receipt matching, loud uncertain
-  dispatch refusal, cancellation and independent failure reporting. Reproduce a delayed valid receipt in a focused
-  test and make headless CLI events immediately observable through pipes. The first authorized batch has only a
-  Screensaver run so far; the timer hazard is proved in source, its attribution to that live session is unproved.
 - [ ] **Freeze validated runtime/tool versions after both platforms clear** (operator, 3 Dec): inventory Python,
   Qt/PySide/Shiboken and wheel/build-tool version authorities and workflow selectors. Pin the validated versions
   consistently, including explicit platform-specific Python patch versions where necessary; preserve the one

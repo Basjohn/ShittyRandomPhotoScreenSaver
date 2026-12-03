@@ -972,7 +972,6 @@ _LINUX_TOKEN = re.compile(r"\(run token (srpss-[0-9A-Za-z-]+)\)")
 _LINUX_DISPATCH = re.compile(r"\[LINUX-BUILD\] Dispatching \S+ on \S+ at ([0-9a-f]{40})")
 _LINUX_STARTED = re.compile(r"^Started: (\S+)$", re.MULTILINE)
 _LINUX_WORKFLOW = "linux-build.yml"
-LINUX_ADMISSION_SECONDS = 120.0  # the existing PowerShell run-visibility phase, not build completion
 
 
 class LinuxDispatchAdmission:
@@ -3543,8 +3542,10 @@ class BuildRunnerApp:
                         linux_threads.append(worker)
                         worker.start()
                         # Only this coordinator waits for admission. Windows retrieval and local jobs continue.
-                        visible = admission.ready.wait(LINUX_ADMISSION_SECONDS)
-                        if not visible or not admission.permits_next():
+                        # The script owns bounded lookup/failure; worker-finally also signals on cancellation.
+                        # A second deadline from worker spawn would include prechecks/dispatch and expire early.
+                        admission.ready.wait()
+                        if not admission.permits_next():
                             blocked = (f"Not dispatched: preceding {linux_key} has no verified run acknowledgement; "
                                        f"inspect its log before retrying (commit {commit.sha}, token {admission.token or 'not observed'}). "
                                        + admission.error)
@@ -3855,7 +3856,11 @@ def smoke_payload(mode: ModeName, *, iscc_override: Path | None = None) -> dict:
     }
 
 
-def run_headless(selected_keys: Sequence[str] | None = None, *, out: Callable[[str], None] = print,
+def _print_headless(message: str) -> None:
+    print(message, flush=True)
+
+
+def run_headless(selected_keys: Sequence[str] | None = None, *, out: Callable[[str], None] = _print_headless,
                  iscc_override: Path | None = None) -> int:
     """GitHub Remote without the window: the tab's own pre-flight and pipeline, its events printed.
 

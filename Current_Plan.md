@@ -1982,10 +1982,6 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
 - [ ] C++, with the next native build round: excuse `vulkan_context.cpp:205-207`'s two messages only when Qt6Gui
   is the caller; prune `surfaces.cpp`'s window registry (`:51-54`, `:295-305`). Then the lead runs host_check, which
   also proves the new `front_face_fixed_cw` control and the Qt-only cycle verdict on the GPU.
-- [ ] `tools/build_runner.py` `_fit_initial_window`: on a work area shorter than the content, the
-  fit clamps Tk's client height without counting the native frame, so the window's bottom passes the work area by
-  about 25 px. This only affects short screens; the operator's 732 px stays. Count the frame in the clamp.
-  `tests/test_build_foundry_window_layout.py -k keeps_the_whole_window` is a strict expected failure until then.
 - [ ] Archive Foundry's close joins a read-only worker for up to 10 s on the GUI thread (audit low 5). Bound the join tighter,
   or detach the result safely.
 
