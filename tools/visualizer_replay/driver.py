@@ -140,12 +140,13 @@ def _with_drift_history(snapshot, history: list[tuple[bytes, bytes]]):
 
 
 def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset: int = 0, overrides=None,
-                snapshots_at=(), settings=None, viewport_extent=None):
+                snapshots_at=(), settings=None, viewport_extent=None, framed_presentation=None):
     """Replay ``clip`` through ``mode`` (curated ``preset``, or ``settings``: frozen complete settings, a mapping
     or ``mode -> mapping``; with optional Settings-model ``overrides``). ``snapshots_at``: frame indices whose published Quick snapshot is returned
     (``result["snapshots"]``, index -> snapshot) for renderer captures. ``viewport_extent``: a committed CUSTOM
     world (width, height) hydrated exactly as a persisted card is, presented at uniform scale 1; ``None`` keeps
-    the canonical baseline."""
+    the canonical baseline. ``framed_presentation`` supplies the eventual drawn card's authoritative camera before
+    simulation when a capture will present the replay at a different physical size."""
     if mode not in (*(descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()), "control") or present_every < 1:
         raise ValueError("invalid replay mode or presentation interval")
     if mode in REAL_SCALE_MODES and any(frame.real is None for frame in clip.frames):
@@ -185,8 +186,9 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
         # The replayed card is the one a scene would draw: its framed view (N0.4) is what the scene would publish.
         from rendering.quick.visualizer.framed_view import resolve_framed_view, resolve_spectrum_motion_span_px
 
-        controller.set_framed_view(resolve_framed_view(presentation()))
-        controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(presentation()))
+        simulation_presentation = framed_presentation if framed_presentation is not None else presentation()
+        controller.set_framed_view(resolve_framed_view(simulation_presentation))
+        controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(simulation_presentation))
         try:
             for index, feature in enumerate(clip.frames):
                 clock[0] = feature.timestamp_us / 1_000_000.0

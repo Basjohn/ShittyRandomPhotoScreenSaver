@@ -140,3 +140,36 @@ def test_control_without_the_arena_no_family_is_named():
     keys, names = _frames(lambda route, logical: route.project(logical))
     assert names == [""]
     assert all(not any(key) for key in keys)
+def test_drift_arena_cleans_owner_if_writer_construction_fails(monkeypatch):
+    import pytest
+    from core.visualizer_engine import extruded_bubble_native_schema as schema, geometry_arena
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    project = schema.DriftStream.project
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("writer construction failed")
+    monkeypatch.setattr(geometry_arena, "GeometryArenaWriter", fail)
+    with pytest.raises(RuntimeError, match="writer construction failed"):
+        with parity.in_process_drift_arena():
+            pytest.fail("writer unexpectedly constructed")
+    assert schema.stream_arena(0) is None
+    assert schema.DriftStream.project is project
+
+
+def test_drift_arena_cleans_owner_if_writer_close_fails(monkeypatch):
+    import pytest
+    from core.visualizer_engine import extruded_bubble_native_schema as schema, geometry_arena
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    project = schema.DriftStream.project
+    close = geometry_arena.GeometryArenaWriter.close
+    def fail_after_close(writer):
+        close(writer)
+        raise RuntimeError("writer close failed")
+    monkeypatch.setattr(geometry_arena.GeometryArenaWriter, "close", fail_after_close)
+    with pytest.raises(RuntimeError, match="writer close failed"):
+        with parity.in_process_drift_arena():
+            assert schema.stream_arena(0) is not None
+            assert schema.DriftStream.project is not project
+    assert schema.stream_arena(0) is None
+    assert schema.DriftStream.project is project

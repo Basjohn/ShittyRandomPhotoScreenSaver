@@ -758,3 +758,46 @@ generic publication, once per bound identity, and resets on unbind. Enabling it 
 the subsequent binding retired that source and its policy; that failed candidate was not committed. The corrected
 maintained route passed both actual 20-frame cases without a monkeypatch, with pixels matching the diagnostic
 control. Live and Studio routes retain their scheduling. No extra target readback or material advancement is added.
+
+## Spectrum curved outline correction (3 Dec)
+
+The reported missing bar corners were reproduced in the native renderer: circular clipping admitted curved-ring
+pixels which the rectangular border strips then classified as fill. The shader now uses the existing effective
+radius and stroke width to classify that curved ring for solid top corners, segmented corners and the solid
+Bar Fill under-composition. Authored radii, bar dimensions and musical response are unchanged.
+
+The maintained `tools/spectrum_corner_probe.py` passed paired old-source/changed-source Vulkan checks on Windows
+and Debian WSL. Radius 2 with fractional height, radius 4 and segmented corners reproduced the missing stroke
+before the correction and contained the stroke after it; straight-edge, fill and exterior controls passed in
+both takes. The radius-zero control was byte-identical across each pair. The probe records reflected native
+uniforms and identical input record hashes, rather than guessing effective geometry from requested settings.
+Receipts: `.artifacts/evidence/visualizers/spectrum/corners/20261203_{windows_old,windows_fixed,linux_r6_defect,linux_r6_fixed}/`.
+The regenerated production QSB matches the proven Windows candidate SHA-256
+`46a988216bfa2f4d9ff5c7d6c2fce159a104aba447c210aa9540a55914a0890f`.
+The earlier incorrectly calibrated probe take is retained as invalid evidence. No durable reference was replaced;
+these selected pixels do not establish full visual parity or a performance improvement.
+
+## Selected heavy-mode capture boundary (3 Dec)
+
+Extruded Bubble produced four changing, nonempty Linux Vulkan frames from the same real Spotify recording.
+All three drift families had named, held geometry-arena keys, and the private arena retired after capture.
+The release-media tool now uses the existing workerless arena context for this mode; an earlier take without
+that context omitted family geometry and is retained as limited evidence. The accepted selected receipt is
+`.artifacts/evidence/native_core/linux_media_services/20261203/spotify_deb/native_heavy/fixed/extruded_bubble/`.
+
+Waveform (`waveform_ribbon`) requires current raw-PCM musical reanalysis, now entered by release-media for modes
+declaring that capability. Its subsequent capture stall is localized before native publication: replay generates
+framed geometry at aspect 1.5, then the showcase replaces presentation with aspect 16:9. Ready snapshots after
+roughly 0.75 seconds pass the original camera gate and fail the substituted one. Generate geometry with the
+showcase's logical viewport and actual physical presentation before rendering; viewport alone rounds to 498/280
+and still differs from the drawn 16:9 view. Replay now resolves that supplied presentation through the existing
+camera owner before simulation, preserving its default path. Its physical motion span uses that same owner input.
+The capture rejects unprimed or mismatched Waveform snapshots immediately with an actionable error, instead of
+retrying an unpublishable snapshot for 600 frames. It neither skips frames nor bypasses native readiness.
+
+The corrected selected Linux Vulkan capture passed at one second into the recording: two nonempty, changing
+frames, with ribbon geometry, bloom and floor/reflection output visually inspected. Receipt and PNGs:
+`.artifacts/evidence/native_core/linux_media_services/20261203/spotify_deb/native_heavy/waveform_camera_fixed/`.
+A preceding corrected-camera native attempt exceeded its 90-second process budget without a retained frame;
+the subsequent bounded diagnostic completed successfully. This is selected output evidence, not a latency claim.
+Both heavy-mode takes used Mesa llvmpipe software Vulkan in Debian WSL, not a physical GPU performance baseline.

@@ -2,7 +2,7 @@
 
 Live, ordered Linux work. [`Current_Plan.md` §1 / 8.20](Current_Plan.md#1-order-of-work-strict) owns the global
 remaining sequence: **8.20 Linux**, then Settings persistence (retaining its Studio prerequisite and L0-L7 contract). Spectrum and the admitted
-reactivity reference sets are accepted, subject to the reported Spectrum corner defect in §2C. No other Linux
+reactivity reference sets are accepted; the Spectrum corner correction has selected native pixel proof. No other Linux
 backlog displaces that sequence.
 `[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated). Not a changelog.
 Durable rules: [`Docs/Guardrails/Linux_Compatibility.md`](Docs/Guardrails/Linux_Compatibility.md); how-to:
@@ -108,15 +108,6 @@ completed one transition with a clean retained chain. Receipts are under
 These observations do not establish source emission or freshness, physical desktop behavior, hardware audio,
 power/idle, or native GPU pacing. The builds predate the recorder and mapped-header corrections; the final
 candidate rebuild remains in §2D. Use selected profile/API cases with explicit capability limits.
-- [ ] Investigate the reported cut top corners on Spectrum bars themselves, rather than viewport clipping. Reproduce
-  through the owning source and a focused native image, starting with
-  `.artifacts/evidence/native_core/linux_media_services/20261203/spotify_deb/native_spectrum/000019.png`;
-  correct the owning shader if the cause is proven and verify the result before considering any reference update.
-  Source geometry confirms outer circular clipping followed by rectangular-only border bands can colour a
-  curved-outline pixel as fill (radius 2, fractional height). Add inset-circle ring classification at the existing
-  shader owner, retaining authored radius, dimensions, straight stroke minima and ghost junction semantics.
-  Next run a bounded native old/candidate QSB pixel probe for radius-2 fractional, radius-4, segmented and
-  radius-zero controls; no reference update or C++ rebuild is implied by the runtime shader-pack route.
 
 #### D. Distribution: one frozen Linux payload per profile, multiple wrappers
 

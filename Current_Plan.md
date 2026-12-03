@@ -215,6 +215,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   tarball; make a bounded Flatpak feasibility/permissions and packaging pass with explicit disposition. Include
   the admitted Build Runner UX/task ordering, paced batch-dispatch investigation and build dependency/payload
   audit at that integration point (`Linux_Plan.md` §2D, operator 2 Dec), including the remaining PyOpenGL pin.
+  Include the stale `build_runner.py --help` selection list: it omits the supported `native_module_linux` job.
   Do not wait for physical Linux hardware, a Flathub publication or an unauthorized frozen/visible/load run.
   Reuse Qt/QRhi rendering, shaders/QSB, compute, buffers and visualizer arithmetic; audit actual platform
   couplings before changing them. Port transport, Vulkan/platform loading/presentation, diagnostics and module

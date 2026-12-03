@@ -20,6 +20,13 @@ binding generic content. A single offered snapshot can then complete pipeline/re
 waiting for the live stream's next record. This adds no material advancement or target-texture readback;
 Spectrum uses its dedicated route. Captured output does not measure live startup or pipeline-warming timing.
 
+Workerless Extruded Bubble capture enters the existing private geometry-arena context and retires it after the
+native capture closes, including failure paths. Modes declaring raw musical signals enter current PCM reanalysis;
+their recording must contain usable PCM history. Waveform replay receives the showcase's logical viewport and
+actual resolved presentation before simulation, so its generated geometry and drawn camera agree exactly.
+Select a passage after history priming with `--start-seconds`; an unready or mismatched Waveform snapshot fails
+immediately with its index and reason. The tool never silently skips selected frames or bypasses native readiness.
+
 Transition identities come from `rendering.transition_registry`; unavailable identities are excluded. Frames go through
 `tools.native_transition_capture.NativeTransitionCapture` (the native core's frame, as the product draws it) and production request parameter resolution.
 The same authored seed and deterministic fixture images are reused; lossless endpoint captures must exactly match those

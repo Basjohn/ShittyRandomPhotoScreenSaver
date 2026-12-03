@@ -446,3 +446,118 @@ def test_showcase_snapshot_changes_only_detail_backdrop_and_presentation() -> No
     assert {key for key in after if after.get(key) != before.get(key)} <= {"scene3d_detail"}
     assert after["scene3d_detail"] == "High"
     assert shown.presentation is not snapshot.presentation
+
+
+def test_replay_uses_showcase_framed_view_before_simulation(monkeypatch):
+    from PySide6.QtGui import QGuiApplication
+    from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+    from rendering.quick.visualizer.framed_view import resolve_framed_view, resolve_spectrum_motion_span_px
+    from tools.release_media import showcase_presentation
+    from tools.visualizer_replay.driver import load_clips, replay_clip
+    from widgets.spotify_visualizer.feature_frame import FeatureClip
+
+    QGuiApplication.instance() or QGuiApplication([])
+    source = next(iter(load_clips().values()))
+    clip = FeatureClip(source.name, source.frames[:1])
+    shown = showcase_presentation("spectrum", (640, 360))
+    views = []
+    spans = []
+    original = VisualizerRuntimeController.set_framed_view
+    def track(controller, view):
+        views.append(view)
+        return original(controller, view)
+    monkeypatch.setattr(VisualizerRuntimeController, "set_framed_view", track)
+    original_span = VisualizerRuntimeController.set_display_motion_span_px
+    def track_span(controller, span):
+        spans.append(span)
+        return original_span(controller, span)
+    monkeypatch.setattr(VisualizerRuntimeController, "set_display_motion_span_px", track_span)
+    replay_clip(clip, "spectrum", viewport_extent=shown.viewport_extent, framed_presentation=shown)
+    assert views and views[0] == resolve_framed_view(shown)
+    # Preset activation seeds its canonical span first; the eventual card replaces
+    # it before replay, just as the framed camera does.
+    assert spans and spans[-1] == resolve_spectrum_motion_span_px(shown)
+
+
+def test_waveform_capture_refuses_unready_and_wrong_view_before_native_draw(monkeypatch):
+    from types import SimpleNamespace
+    from rendering.quick.visualizer import framed_view
+    from tools.release_media import _require_capture_ready
+
+    state = SimpleNamespace(ready=False, framed_view=(1.5, 1.0, 1.0))
+    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=state), presentation=object())
+    monkeypatch.setattr(framed_view, "resolve_framed_view", lambda _presentation: (1.5, 1.0, 1.0))
+    with pytest.raises(RuntimeError, match="later --start-seconds"):
+        _require_capture_ready("waveform_ribbon", snapshot, 0)
+    state.ready = True
+    _require_capture_ready("waveform_ribbon", snapshot, 1)
+    state.framed_view = (2.0, 1.0, 1.0)
+    with pytest.raises(RuntimeError, match="framed view does not match"):
+        _require_capture_ready("waveform_ribbon", snapshot, 2)
+    _require_capture_ready("spectrum", snapshot, 2)
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_extruded_bubble_capture_scopes_existing_drift_arena(monkeypatch, tmp_path, fail):
+    from contextlib import contextmanager
+    from tools import release_media
+    from tools.visualizer_replay import owner_render_parity
+
+    events = []
+
+    @contextmanager
+    def arena():
+        events.append("arena open")
+        try:
+            yield
+        finally:
+            events.append("arena close")
+
+    def capture(*_args, **_kwargs):
+        events.append("capture and close")
+        if fail:
+            raise RuntimeError("capture failed")
+        return [tmp_path / "frame.png"]
+
+    monkeypatch.setattr(owner_render_parity, "in_process_drift_arena", arena)
+    monkeypatch.setattr(release_media, "_capture_frames", capture)
+    case = release_media.MediaCase("visualizer", "extruded_bubble", "test", "Test")
+    if fail:
+        with pytest.raises(RuntimeError, match="capture failed"):
+            release_media.capture_frames(case, tmp_path, size=(10, 10), fps=1, duration_ms=1000)
+    else:
+        assert release_media.capture_frames(case, tmp_path, size=(10, 10), fps=1, duration_ms=1000)
+    assert events == ["arena open", "capture and close", "arena close"]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_raw_musical_capture_scopes_pcm_reanalysis(monkeypatch, tmp_path, fail):
+    from contextlib import contextmanager
+    from tools import release_media
+    from tools.visualizer_replay import pcm_reanalysis
+
+    events = []
+
+    @contextmanager
+    def reanalysis():
+        events.append("pcm open")
+        try:
+            yield
+        finally:
+            events.append("pcm close")
+
+    def capture(*_args, **_kwargs):
+        events.append("capture and close")
+        if fail:
+            raise RuntimeError("capture failed")
+        return [tmp_path / "frame.png"]
+
+    monkeypatch.setattr(pcm_reanalysis, "reanalyzed_bubble_bands", reanalysis)
+    monkeypatch.setattr(release_media, "_capture_frames", capture)
+    case = release_media.MediaCase("visualizer", "waveform_ribbon", "test", "Test")
+    if fail:
+        with pytest.raises(RuntimeError, match="capture failed"):
+            release_media.capture_frames(case, tmp_path, size=(10, 10), fps=1, duration_ms=1000)
+    else:
+        assert release_media.capture_frames(case, tmp_path, size=(10, 10), fps=1, duration_ms=1000)
+    assert events == ["pcm open", "capture and close", "pcm close"]

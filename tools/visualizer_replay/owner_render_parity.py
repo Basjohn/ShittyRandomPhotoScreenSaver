@@ -1509,26 +1509,30 @@ def in_process_drift_arena(label_namespace: int = 0):
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
     owner = schema.open_stream_arena(int(label_namespace), _largest_geometry_bank())
-    writer = ga.GeometryArenaWriter(owner.name, families=FAMILIES)
-    writer.namespace = IN_PROCESS_WRITER_NAMESPACE
-    ga._WRITER_NAMESPACE.pack_into(writer._memory.buf, ga._WRITER_NAMESPACE_AT, writer.namespace)
-    schema.DRIFT._projectors = {}
-    project = schema.DriftStream.project
-    sequence = [0]
-
-    def projecting(self, logical):
-        writer.before_publish(logical, sequence[0])
-        sequence[0] += 1
-        writer.published(sequence[0])
-        return project(self, logical)
-
-    schema.DriftStream.project = projecting
     try:
-        yield writer
+        writer = ga.GeometryArenaWriter(owner.name, families=FAMILIES)
+        try:
+            writer.namespace = IN_PROCESS_WRITER_NAMESPACE
+            ga._WRITER_NAMESPACE.pack_into(writer._memory.buf, ga._WRITER_NAMESPACE_AT, writer.namespace)
+            schema.DRIFT._projectors = {}
+            project = schema.DriftStream.project
+            sequence = [0]
+
+            def projecting(self, logical):
+                writer.before_publish(logical, sequence[0])
+                sequence[0] += 1
+                writer.published(sequence[0])
+                return project(self, logical)
+
+            schema.DriftStream.project = projecting
+            try:
+                yield writer
+            finally:
+                schema.DriftStream.project = project
+                schema.DRIFT._projectors = {}
+        finally:
+            writer.close()
     finally:
-        schema.DriftStream.project = project
-        schema.DRIFT._projectors = {}
-        writer.close()
         schema.close_stream_arena(owner)
 
 

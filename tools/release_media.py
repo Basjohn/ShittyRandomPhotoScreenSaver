@@ -7,6 +7,7 @@ Generated files belong in an explicit release evidence directory, outside QRCs.
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import dataclass, replace
 import hashlib
 import io
@@ -325,6 +326,18 @@ def showcase_snapshot(snapshot, presentation, *, backdrop=None):
     return replace(snapshot, presentation=presentation, logical=replace(snapshot.logical, mode_state=state))
 
 
+def _require_capture_ready(mode_id: str, snapshot, index: int) -> None:
+    if mode_id != "waveform_ribbon":
+        return
+    from rendering.quick.visualizer.native_route import waveform_frame_ready
+
+    if not waveform_frame_ready(snapshot):
+        state = snapshot.logical.mode_state
+        reason = ("history is still priming; choose a later --start-seconds"
+                  if not state.ready else "the recorded framed view does not match the showcase presentation")
+        raise RuntimeError(f"Waveform snapshot {index} cannot be published: {reason}")
+
+
 def content_box(frames: list[Path], background: tuple[int, int, int], margin: float) -> tuple[int, int, int, int] | None:
     """The union over ``frames`` of the pixels that differ from ``background``, grown by ``margin`` of the longer side
     and kept inside the frame with even dimensions; ``None`` when nothing was drawn."""
@@ -354,6 +367,26 @@ def content_box(frames: list[Path], background: tuple[int, int, int], margin: fl
 
 def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                    duration_ms: int, clip=None, start_seconds: float = 0) -> list[Path]:
+    """Capture with the selected mode's workerless arena and raw-PCM replay contexts."""
+    with ExitStack() as scope:
+        if case.kind == "visualizer":
+            from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+            descriptor = get_visualizer_mode_descriptor(case.identity)
+            if descriptor.raw_musical_signals:
+                from tools.visualizer_replay.pcm_reanalysis import reanalyzed_bubble_bands
+
+                scope.enter_context(reanalyzed_bubble_bands())
+            if case.identity == "extruded_bubble":
+                from tools.visualizer_replay.owner_render_parity import in_process_drift_arena
+
+                scope.enter_context(in_process_drift_arena())
+        return _capture_frames(case, directory, size=size, fps=fps, duration_ms=duration_ms,
+                               clip=clip, start_seconds=start_seconds)
+
+
+def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
+                    duration_ms: int, clip=None, start_seconds: float = 0) -> list[Path]:
     from tools.native_transition_capture import NativeTransitionCapture, _close_host_at_exit, ensure_application
     from tools.transition_contact_sheet import fixture_images
     from PIL import Image
@@ -394,12 +427,14 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
             if clip is None:
                 raise ValueError("recorded clip required for Visualizer capture")
             indices = sample_indices(clip, start_seconds, duration_ms / 1000, fps)
-            result = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices)
+            presentation = showcase_presentation(case.identity, size)
+            options = ({"viewport_extent": presentation.viewport_extent, "framed_presentation": presentation}
+                       if case.identity == "waveform_ribbon" else {})
+            result = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices, **options)
             descriptor = get_visualizer_mode_descriptor(case.identity)
             backdrop = VisualizerBackdrop(identity="release_transition_fixture", size=size,
                                           rgba=fixture_images(width, height)[0].convert("RGBA").resize(size).tobytes())
             # Room for 3D overflow around the card; the crop removes the rest.
-            presentation = showcase_presentation(case.identity, size)
             item_width, item_height = presentation.outer_rect[2:]
             # The card's item lies at the stage's top-left inset (the old GL matrix's offset), at the capture's size.
             inset = (1.0 - VISUALIZER_STAGE_FRACTION) / 2.0
@@ -410,6 +445,7 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
                     raise RuntimeError(f"production replay did not publish snapshot {index}")
                 snapshot = showcase_snapshot(snapshot, presentation,
                                              backdrop=backdrop if descriptor.backdrop_setting else None)
+                _require_capture_ready(case.identity, snapshot, index)
                 logical = snapshot.logical
                 identity = CaptureIdentity(case.identity, int(logical.runtime_generation),
                                            int(logical.engine_generation), int(logical.activation_id))
