@@ -477,6 +477,14 @@ class PacketMailbox(LatestStateMailbox):
             while True:
                 try:
                     receiver.recv_bytes()
+                except TypeError:
+                    # multiprocessing.Connection may read its cleared handle after our concurrent close.
+                    # A TypeError on an open mailbox is a real listener defect and remains visible.
+                    with self._lock:
+                        closed = self._closed
+                    if closed:
+                        return
+                    raise
                 except (EOFError, OSError, ValueError):
                     with self._lock:
                         closed = self._closed
