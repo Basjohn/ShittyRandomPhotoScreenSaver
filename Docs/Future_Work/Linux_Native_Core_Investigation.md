@@ -916,7 +916,7 @@ remain distinct bounded tasks. The new background GitHub batch was started separ
 `f1b2bb839ca9366f4853655404e13e049de635ae`; it is deliberately not polled at the operator's request and does not
 include later stand-alone format-tool changes. Those tools consume its compiled payload without rebuilding it.
 
-### Second-monitor startup failure and placement candidate (3 Dec)
+### Second-monitor Wayland startup: reproduced and source-corrected (3 Dec)
 
 The operator's installed Dashboard debug run at 20:13:11 has 69 queued images, two detected monitors and only
 screen index 1 selected. It aborts with `cannot show a topology-displaced Quick display window`, then enters
@@ -929,16 +929,34 @@ only in `show_on_screen`. Linux Vulkan's `prepareLinuxVulkanWindow` calls `windo
 before that geometry is applied. The candidate places Linux windows before hosting; Windows retains its
 existing order. No native change, guard relaxation, retry, platform substitution or per-frame work is added.
 The existing binding-loss owner now logs expected/observed identities, geometry and visible/requested-visible
-state before retiring the binding. This is a placement-order correction, not accepted proof of the reported fix.
+state before retiring the binding.
 
-Focused `tests/test_qtquick_window.py` controls pass on Windows and Debian (11 each), with the native host
-stubbed: geometry is supplied before Linux host admission, Windows order stays unchanged, and binding loss
-still emits and prevents show. Command: `python -m pytest tests/test_qtquick_window.py -q
---display-disruptive -o addopts=`. The explicit test switch admits the guard's rejected show call; these tests
-do not show windows. They do not establish actual two-monitor Vulkan presentation.
+The 22:08 operator repeat still runs installed source `274fa12e11d9b567632ebe643d639174b08e5fe1`, verified from
+`/usr/lib/srpss-dashboard/payload/rendering/native/product_native_identity.json`; it does not contain the first
+placement change. A later direct QWindow probe with both WSLg outputs reproduced monitor 2 becoming monitor 1
+on `create()` at default geometry; placing first preserves monitor 2 through platform creation.
 
-A bounded hidden QWindow creation probe in `.artifacts/handover/linux_packaging/screen_creation_probe.py`
-found the current WSLg session exposes only one settled monitor (`rdp-0`, 3840x2160). It also observed a transient
-640x480 placeholder screen before event-loop settlement. That does not prove this placeholder caused the
-operator's already two-screen failure. Keep exact two-monitor startup as the remaining gate; do not request
-operator intervention merely to close it or mark the candidate accepted from single-monitor controls.
+Three bounded visible source/native WSLg takes used isolated Settings, two synthetic images, selected monitor
+2, explicit Vulkan/Wayland and the installed accepted native module, without changing the operator's profile:
+
+- Placement alone initializes, but normal `show()` is assigned to monitor 1 by the compositor; the genuine
+  binding guard triggers display recreation. Initial placement alone is insufficient.
+- `showFullScreen()` targets monitor 2 and draws, but inherited Windows overscan supplies 3840x2161 against
+  a configured 3840x2160 output. Wayland terminates the connection with an explicit buffer-size protocol error
+  (exit 255). Do not retain overscan for native Wayland fullscreen.
+- Final source requests Wayland fullscreen and exact output geometry on initial placement and metric changes.
+  Monitor 2 stays bound in generation 0, both blue/purple images reach native drawing and frame swaps while
+  visible/exposed, no binding-loss/protocol error occurs, and the ten-second deadline exits normally (code 0).
+
+Windows retains normal borderless show/overscan, X11 retains its existing show path, and no actual displacement
+guard is weakened. Focused window controls pass on Windows and Debian (15 each), including Wayland/Wayland-EGL
+fullscreen selection, exact dimensions after metric changes, other-QPA show routing and binding-loss rejection.
+Command: `python -m pytest tests/test_qtquick_window.py -q --display-disruptive -o addopts=`. The switch admits
+guarded/queued show tests with their actual host/queue stubbed; those controls do not display real windows.
+
+Receipts, logs and the supplied installed-run output:
+`.artifacts/evidence/build/linux_products/20261203_final/wslg_second_display/` (three separately retained takes).
+The bounded launch script is `.artifacts/handover/linux_packaging/wslg_second_display.py`; live WSL logs are
+under `/home/Basjohn/SRPSS-testing/wslg-second-display-20261203-fullscreen-exact/`. The earlier single-output
+640x480 placeholder observation was not the cause proved by this two-output reproduction. WSLg source/native
+success is not physical Linux hardware, all-widget acceptance or proof the installed frozen package is updated.

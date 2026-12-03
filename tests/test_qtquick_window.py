@@ -45,8 +45,9 @@ def test_linux_places_window_before_native_host_without_weakening_screen_loss(
         calls.append("host")
         assert calls == (["place", "host"] if platform == "linux" else ["host"])
         if platform == "linux":
-            assert window.geometry() == window._fullscreen_compat_geometry(
-                screen.geometry(), screen.virtualGeometry(),
+            assert window.geometry() == (
+                screen.geometry() if window._uses_wayland_fullscreen()
+                else window._fullscreen_compat_geometry(screen.geometry(), screen.virtualGeometry())
             )
         assert window.binding_loss is None
 
@@ -63,6 +64,39 @@ def test_linux_places_window_before_native_host_without_weakening_screen_loss(
         assert window.binding_loss is losses[0]
         with pytest.raises(RuntimeError, match="topology-displaced"):
             window.show_on_screen()
+    finally:
+        window.deleteLater()
+
+
+@pytest.mark.parametrize("platform,qpa,expected", [
+    ("linux", "wayland", "showFullScreen"),
+    ("linux", "wayland-egl", "showFullScreen"),
+    ("linux", "xcb", "show"),
+    ("win32", "windows", "show"),
+])
+def test_show_uses_wayland_output_fullscreen_without_changing_other_platforms(
+    qt_app, monkeypatch, platform, qpa, expected,
+):
+    import rendering.quick.window as owner
+
+    monkeypatch.setattr(owner, "sys", SimpleNamespace(platform=platform))
+    monkeypatch.setattr(owner, "QGuiApplication", SimpleNamespace(platformName=lambda: qpa))
+    monkeypatch.setattr(owner, "active_quick_backend", lambda: SimpleNamespace(api="vulkan"))
+    monkeypatch.setattr(owner, "host_or_quit_quick_window", lambda *args, **kwargs: None)
+    queued = []
+    monkeypatch.setattr(QuickDisplayWindow, "_queue_meta_call", lambda self, method: queued.append(method))
+    window = QuickDisplayWindow(
+        screen_index=0, runtime_generation=1, screen=qt_app.primaryScreen(), policy=QuickWindowPolicy(),
+    )
+    try:
+        window.show_on_screen()
+        assert queued == [expected]
+        assert window._desired_visible
+        assert window.binding_loss is None
+        if platform == "linux" and qpa.startswith("wayland"):
+            assert window.geometry() == qt_app.primaryScreen().geometry()
+            window._on_screen_metrics_changed()
+            assert window.geometry() == qt_app.primaryScreen().geometry()
     finally:
         window.deleteLater()
 
@@ -315,9 +349,7 @@ def test_quick_display_window_is_a_narrow_standalone_qwindow_owner():
     assert "self.sceneGraphInitialized.connect(" in source
     assert "self._validate_scene_graph_opengl" in source
     assert "Qt.ConnectionType.DirectConnection" in source
-    assert source.index("self.setScreen(screen)") < source.index(
-        'self._queue_meta_call("show")'
-    )
+    assert source.index("self.setScreen(screen)") < source.index("self._queue_meta_call(method)")
     assert "self._bind_screen(screen, apply_geometry=False)" in source
     screen_changed = next(
         node
@@ -329,9 +361,7 @@ def test_quick_display_window_is_a_narrow_standalone_qwindow_owner():
     assert "_bind_screen" not in screen_changed_source
     assert "binding_lost.emit" in screen_changed_source
     assert 'queue_hide()' in screen_changed_source
-    assert source.index("self._apply_screen_geometry(screen)") < source.index(
-        'self._queue_meta_call("show")'
-    )
+    assert source.index("self._apply_screen_geometry(screen)") < source.index("self._queue_meta_call(method)")
     for forbidden in (
         "QWidget",
         "QQuickWidget",

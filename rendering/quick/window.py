@@ -540,7 +540,19 @@ class QuickDisplayWindow(QQuickWindow):
             self.setScreen(screen)
         self._apply_screen_geometry(screen)
         self._desired_visible = True
-        self._queue_meta_call("show")
+        # Wayland compositors own ordinary top-level positioning. Request the
+        # selected output through the fullscreen protocol instead of hoping a
+        # borderless normal window's global coordinates will be honoured.
+        method = (
+            "showFullScreen"
+            if self._uses_wayland_fullscreen()
+            else "show"
+        )
+        self._queue_meta_call(method)
+
+    @staticmethod
+    def _uses_wayland_fullscreen() -> bool:
+        return sys.platform == "linux" and QGuiApplication.platformName().startswith("wayland")
 
     def queue_hide(self) -> None:
         """Hide through Qt's event loop so Python never waits on the render thread."""
@@ -1164,7 +1176,12 @@ class QuickDisplayWindow(QQuickWindow):
             virtual_geometry = screen.virtualGeometry()
         except Exception:
             virtual_geometry = QRect()
-        adjusted = self._fullscreen_compat_geometry(geometry, virtual_geometry)
+        # Wayland fullscreen buffers must match the compositor's output size.
+        # Windows' borderless flip-avoidance overscan is not legal there.
+        adjusted = (
+            QRect(geometry) if self._uses_wayland_fullscreen()
+            else self._fullscreen_compat_geometry(geometry, virtual_geometry)
+        )
         if self._placement_is_current(adjusted):
             # Every application activation (a click into the saver) revalidates through here. A placed window
             # is left alone: Qt's logical setGeometry rounds the device-exact rect differently at a fractional

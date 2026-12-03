@@ -15,6 +15,10 @@ Open Linux work and known gaps: [`Linux_Plan.md`](../../Linux_Plan.md).
 - For media and audio features: a D-Bus session bus (every desktop session has one) and
   PulseAudio or PipeWire with `pactl`/`parec` (`pulseaudio-utils`; PipeWire serves them through pipewire-pulse).
 
+On native Wayland, runtime windows request fullscreen on their selected output and use its exact dimensions:
+the compositor owns ordinary top-level placement. The Windows borderless overscan workaround remains on
+the existing Windows path; it must not enlarge a Wayland fullscreen buffer beyond its configured output.
+
 ## 2. Install a built product
 
 ```bash

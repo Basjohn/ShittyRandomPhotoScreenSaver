@@ -11,11 +11,11 @@ Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec). Exist
 other work and the 95% usage checkpoint remain.
 
 **Reopened Linux startup defect (3 Dec, operator diagnostic):**
-- [ ] Prove the Linux pre-host placement candidate against second-monitor WSLg startup. Initial geometry now
-  precedes native hosting; the displacement guard remains active. Windows and Debian focused controls pass,
-  but the live WSLg session currently exposes one monitor, so do not claim the reported case fixed. Use the
-  new binding-loss identity/visibility log to trace any remaining early displacement, without disabling the guard.
-  Details/evidence limits: `Docs/Future_Work/Linux_Native_Core_Investigation.md`, second-monitor startup.
+- [ ] Carry the source-proved Wayland startup corrections into the next selected Linux Dashboard frozen payload
+  and repeat installed second-monitor launch. The installed package is still source `274fa12e`, predating both
+  corrections. Source/native WSLg on monitor 2 now draws both images and exits 0 without binding loss; detailed
+  receipts and rejected intermediate take live in `Docs/Future_Work/Linux_Native_Core_Investigation.md`,
+  second-monitor startup. No new native-module build is needed for these Python-only changes.
 **Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
 reconsidering SMP**. SMP is
