@@ -9,6 +9,15 @@ compatibility (8.20), then Settings persistence in proportion to the change (ste
 prerequisite and L0-L7 contract). Keep that sequence contiguous before resuming the older optimisation queue.
 Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec). Existing live/visible/load holds for
 other work and the 95% usage checkpoint remain.
+
+**Reopened Linux startup defect (3 Dec, operator diagnostic):**
+- [ ] Reproduce second-monitor WSLg startup with the installed Dashboard. The 20:13:11 run has 69 queued
+  images, skips screen 0 by selection, then fails screen 1 with `cannot show a topology-displaced Quick display
+  window` (`rendering/quick/window.py:529`). Trace the earlier `screenChanged` event and expected/observed
+  binding through native hosting/initial placement; do not disable the live-generation displacement guard.
+- [ ] Fix the established platform/placement owner and verify selected second-monitor startup plus genuine
+  post-show screen-loss handling. Existing single-screen Xvfb smoke does not cover this boundary. Null desktop
+  capture is separately logged as an explicit no-seed path; missing Gmail credentials are not this fatal error.
 **Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
 reconsidering SMP**. SMP is
@@ -2474,13 +2483,6 @@ changes. Details: `Docs/Reference/Extruded_Bubble/Investigation.md` sections 72-
   `tools/visualizer_replay/pcm_reanalysis.py`.
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
-
-- **Reported Debian ten-second startup warning (3 Dec):** this is the generic initialization/start failure
-  route, not configuration readiness. Real online-only settings survive independent-process reload; the frozen
-  Dashboard also initialized and started with an empty cache, no local folders and an unavailable RSS feed.
-  Settings seeding is a separate improvement, not proof this incident is fixed. Observe the failing startup stage
-  and exact deployed identity if it recurs; do not block the current queue or ask the operator for validation.
-  The initialization popup now describes initialization failure without falsely asserting missing image sources.
 
 - **Debian diagnostic teardown SIGSEGV (3 Dec):** one source Vulkan take with a rejected per-frame queued
   background observer crashed in PySide queued signal delivery at shutdown. The retained synchronous observer
