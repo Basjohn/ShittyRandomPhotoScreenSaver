@@ -131,6 +131,132 @@ def test_spec_reprojects_when_the_switch_changes_and_the_runtime_notifies_listen
         unsubscribe()
 
 
+def _open_dialog(tmp_path, *, stored=None):
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtWidgets import QApplication
+    from core.animation import AnimationManager
+    from core.settings.settings_manager import SettingsManager
+    from ui.settings_dialog import SettingsDialog
+    from tests._invisible_windows import keep_off_screen
+    QApplication.instance() or QApplication([])
+    manager = SettingsManager(application="borderless_dialog", storage_base_dir=tmp_path)
+    if stored is not None:
+        manager.set(SETTINGS_BORDERLESS_KEY, stored)
+    dialog = SettingsDialog(manager, AnimationManager())
+    keep_off_screen(dialog)
+    dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+    for _ in range(6):
+        QCoreApplication.processEvents()
+    return manager, dialog
+
+
+def _close_dialog(manager, dialog):
+    from PySide6.QtCore import QCoreApplication, QEvent
+    dialog.close()
+    dialog.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QCoreApplication.processEvents()
+    manager.flush(timeout=5.0)
+
+
+def test_the_two_borderless_buttons_are_one_shared_two_line_treatment(tmp_path):
+    from ui.tabs import shared_styles
+    from ui.widgets.two_line_button import TwoLineButton
+    manager, dialog = _open_dialog(tmp_path)
+    try:
+        themes = dialog.themes_tab
+        pair = (themes.borderless_settings_btn, themes.borderless_btn)
+        for button in pair:
+            assert isinstance(button, TwoLineButton) and button.isCheckable()
+            first, second = button.lines()
+            assert button.text() == f"{first}\n{second}"             # one button, two lines
+            assert button.accessibleName() == f"{first} {second}"
+            assert button.height() > button.fontMetrics().height() * 1.8      # room for both lines, laid out
+        assert pair[0].lines()[0] == pair[1].lines()[0] and pair[0].lines()[1] != pair[1].lines()[1]
+        assert pair[0].styleSheet() == pair[1].styleSheet() != ""
+        assert themes._page_stack.widget(0).isAncestorOf(pair[0])
+        assert themes._page_stack.widget(1).isAncestorOf(pair[1])
+    finally:
+        _close_dialog(manager, dialog)
+
+
+def test_pressing_the_button_stores_and_applies_live_and_unpressing_restores(tmp_path):
+    from PySide6.QtCore import QCoreApplication
+    from ui.settings_theme_runtime import get_active_settings_theme
+    manager, dialog = _open_dialog(tmp_path)
+    try:
+        button = dialog.themes_tab.borderless_settings_btn
+        theme = get_active_settings_theme()
+        border = next(r for r in theme.colors if is_decorative_border_role(r) and theme.colors[r].a > 0)
+        assert not button.isChecked() and manager.get(SETTINGS_BORDERLESS_KEY) is False
+        assert theme.color(border).a > 0
+        button.click()
+        QCoreApplication.processEvents()
+        assert manager.get(SETTINGS_BORDERLESS_KEY) is True and settings_borderless()
+        assert get_active_settings_theme().color(border).a == 0
+        button.click()
+        QCoreApplication.processEvents()
+        assert manager.get(SETTINGS_BORDERLESS_KEY) is False and not settings_borderless()
+        assert get_active_settings_theme().color(border).a > 0
+    finally:
+        _close_dialog(manager, dialog)
+
+
+def test_a_stored_on_value_is_applied_when_the_dialog_opens_and_the_button_shows_it(tmp_path):
+    manager, dialog = _open_dialog(tmp_path, stored=True)
+    try:
+        assert settings_borderless() and dialog.themes_tab.borderless_settings_btn.isChecked()
+    finally:
+        _close_dialog(manager, dialog)
+
+
+def test_on_paints_no_bucket_header_border_but_the_rails_still_paint(tmp_path):
+    """Native pixels of the real bucket header and rail body: the header's stroke goes, the rails stay."""
+    from PySide6.QtCore import QCoreApplication, QPoint
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    from tests._invisible_windows import keep_off_screen
+    from ui.tabs.shared_styles import build_bucket_toggle
+    from ui.settings_theme_runtime import apply_settings_borderless
+    from PySide6.QtWidgets import QApplication, QLabel
+    QApplication.instance() or QApplication([])
+    host = QWidget()
+    layout = QVBoxLayout(host)
+    toggle, body, children = build_bucket_toggle(layout, "Parent", expanded=True)
+    children.addWidget(QLabel("A row"))
+    host.resize(500, 240)
+    keep_off_screen(host).show()
+    try:
+        def settle():
+            for _ in range(4):
+                QCoreApplication.processEvents()
+
+        def header_edge_and_rail():
+            image = host.grab().toImage()
+            dpr = image.devicePixelRatio()
+            top_left = toggle.mapTo(host, QPoint(0, 0))
+            edge = image.pixelColor(round((top_left.x() + toggle.width() / 2) * dpr),
+                                    round((top_left.y() + 0.5) * dpr))
+            inside = image.pixelColor(round((top_left.x() + toggle.width() / 2) * dpr),
+                                      round((top_left.y() + 4) * dpr))
+            x = round(body.mapTo(host, QPoint(0, 0)).x() + body.layout().contentsMargins().left() / 2.0)
+            y = round(body.mapTo(host, QPoint(0, 0)).y() + 3)
+            rail = image.pixelColor(round(x * dpr), round(y * dpr))
+            beside = image.pixelColor(round((x + 4) * dpr), round(y * dpr))
+            return edge, inside, rail, beside
+        settle()
+        off_edge, inside, off_rail, beside = header_edge_and_rail()
+        assert off_rail != beside                                  # off: a rail is painted
+        apply_settings_borderless(True)
+        settle()
+        on_edge, inside, on_rail, beside = header_edge_and_rail()
+        assert on_edge != off_edge                                 # on: the header's stroke is gone
+        assert on_rail == off_rail and on_rail != beside           # the rail is unchanged and still painted
+    finally:
+        project_settings_borderless(False)
+        host.close()
+        host.deleteLater()
+
+
 def test_a_failing_renderer_rolls_the_switch_back():
     from ui.settings_theme_runtime import apply_settings_borderless, subscribe_settings_theme
 

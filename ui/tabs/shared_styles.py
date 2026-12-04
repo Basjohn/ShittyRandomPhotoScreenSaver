@@ -1497,11 +1497,12 @@ def _build_mode_toggle_button_style() -> str:
 MODE_TOGGLE_BUTTON_STYLE = _build_mode_toggle_button_style()
 
 
-def _build_theme_link_button_style() -> str:
+def _build_theme_link_button_style(padding: str = "7px 16px", radius: int = 14) -> str:
     """Compact linked-theme control using the same semantic button vocabulary.
 
     The control is intentionally about 20% smaller than the general mode toggle:
     it is a relationship affordance on both theme pages, not a primary mode pill.
+    ``padding``/``radius`` are the one shared two-line variant's only differences.
     """
 
     return (
@@ -1509,7 +1510,7 @@ def _build_theme_link_button_style() -> str:
         f" background-color: {_theme_qss_color('control.mode.surface')};"
         f" color: {_theme_qss_color('control.mode.text')};"
         f" border: 2px solid {_theme_qss_color('control.mode.border')};"
-        " border-radius: 14px; padding: 7px 16px;"
+        f" border-radius: {radius}px; padding: {padding};"
         " font-weight: 600; min-height: 14px;"
         " }"
         "QPushButton:hover {"
@@ -1529,6 +1530,16 @@ def _build_theme_link_button_style() -> str:
 
 
 THEME_LINK_BUTTON_STYLE = _build_theme_link_button_style()
+
+
+def _build_theme_two_line_button_style() -> str:
+    """The shared two-line button treatment ("Borderless" over "Settings", "Borderless" over "Widgets"):
+    the Linked button's vocabulary with the vertical padding and radius that suit two centred lines."""
+
+    return _build_theme_link_button_style(padding="4px 18px", radius=18)
+
+
+THEME_TWO_LINE_BUTTON_STYLE = _build_theme_two_line_button_style()
 
 
 def _build_theme_filter_input_style() -> str:
@@ -1873,6 +1884,7 @@ _THEME_STYLE_BUILDERS = {
     "SHADOW_DIRECTION_CELL_STYLE": _build_shadow_direction_cell_style,
     "MODE_TOGGLE_BUTTON_STYLE": _build_mode_toggle_button_style,
     "THEME_LINK_BUTTON_STYLE": _build_theme_link_button_style,
+    "THEME_TWO_LINE_BUTTON_STYLE": _build_theme_two_line_button_style,
     "THEME_FILTER_INPUT_STYLE": _build_theme_filter_input_style,
     "SETTINGS_LIST_STYLE": _build_settings_list_style,
     "SCROLL_AREA_STYLE": _build_scroll_area_style,
