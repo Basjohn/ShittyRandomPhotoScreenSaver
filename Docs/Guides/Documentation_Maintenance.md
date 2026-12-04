@@ -20,7 +20,7 @@ SRPSS documentation is organized by **current role**, not by the phase/checkpoin
 | `Docs/TestSuite.md` | live test inventory/status authority |
 | `Docs/Guides/Test_Durability.md` | test-authoring authority for mutable versus intentionally exact expectations |
 | `Docs/Architecture/Persisted_Input_Compatibility.md` | persisted-input compatibility-bridge guard (user-data protection, horizon-gated — not a backlog) |
-| `Linux_Plan.md` | live Linux compatibility, native port, Debian WSL2 verification and packaging work; global order stays in `Current_Plan.md`; durable Windows continuity/isolation rules in `Docs/Guardrails/Linux_Compatibility.md`, commands in `Docs/Guides/Linux_Guide.md` |
+| `Linux_Plan.md` | residual Linux distribution/release, physical-desktop and feature-specific validation after the native WSL2 port; it is not global sequence authority. Durable Windows continuity/isolation rules live in `Docs/Guardrails/Linux_Compatibility.md`, commands in `Docs/Guides/Linux_Guide.md` |
 | `Future_Work.md` | deferred ideas, their admission rules and dormant ordering (the single future-work router) |
 
 Keep only the small routing authorities at `Docs/` root plus generated evidence with a stable path contract.
@@ -133,7 +133,7 @@ Before calling a documentation tranche coherent:
 - `Current_Plan.md` contains active work rather than completed diaries;
 - `Index.md` routes only to paths that exist;
 - no current-authority doc teaches a retired owner as destination;
-- no completed decomposition remains disguised as Future Work;
+- no completed decomposition or former global gate remains written as if it still blocks the live sequence;
 - durable product requirements were not erased while deleting history;
 - Historical Bugs preserve the important negative controls;
 - test and cleanup/schema-migration ledgers remain truthful;
