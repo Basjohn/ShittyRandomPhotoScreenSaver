@@ -246,9 +246,35 @@ mode/case/layers (`reactivity_plan --case ... --execute`), intentional reading r
 Sphere remains intentionally unprotected: do not run its response windows, branch admission or replacement
 captures; fullscreen/geometry checks remain separate. L/P/T/C remain separate; timing evidence for new affected
 changes follows the same guide, without reopening accepted proofing or adding trace-disabled overhead.
-- [ ] 8.10 One shared multisample setting for every multisampled mode (operator, 29 Nov: 4x "can be excessive, I am
-  not against 2x or making it user adjustable"; "it is not the only issue"): its owner, its default and the stills of
-  2x against 4x for the operator, after 8.3 reports where the count is chosen and which modes use it.
+- [ ] **8.10 3D Quality architecture + granular user controls** (operator 29 Nov / expanded 4 Dec). The current
+  Settings → 3D Quality page is too thin for the native/Vulkan era: keep the existing General → family → mode
+  High/Balanced/Performance/KAK inheritance, but split **budget tier** from individually useful rendering-quality
+  mechanisms before adding more controls. Binding design and implementation order:
+  `Docs/Future_Work/Scene3D_Quality_Architecture.md`.
+  - [ ] **8.10a God-struct avoidance first.** Inventory every current `Scene3DDetail` field and
+    `scene3d_detail` consumer, then preserve today's effective pictures while introducing one typed
+    quality-feature registry/resolver. `scene3d_quality.py` remains the tier/inheritance authority; mode descriptors
+    declare only supported quality-feature IDs; shared feature semantics live once in the feature registry. Do not
+    add `vrs`, DLSS, reflection/fog/surface knobs, etc. as an ever-growing `Scene3DDetail` dataclass. Do not create
+    per-mode Settings builders or persistence islands.
+  - [ ] **8.10b Descriptor-driven 3D Quality UI.** Under 3D Visualizers, each active 3D mode gets its existing Detail
+    row plus **only** the granular quality controls that mode has actually admitted. Every row shows its effective
+    `Now:` state/reason. Unsupported/unrelated modes do not display a meaningless disabled row. These controls are
+    presentation quality, never Visualizer preset or Studio-authored values.
+  - [ ] **8.10c MSAA / Anti-aliasing is the first real granular feature.** One canonical feature definition;
+    `Auto / Off / 2x / 4x` for genuinely configurable consumers (8x only where separately justified). First inventory
+    fixed versus tier-derived sample requests, then compare 2x against 4x for the operator and preserve exact old
+    Auto behaviour before any default change. The page reports the samples actually in use.
+  - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a
+    VRS route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**:
+    protected lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires.
+    Initial Auto policy: High Off; Balanced/Performance/KAK On through the accepted conservative recipe, with a
+    mode-specific override only when evidence justifies it. On OpenGL or unsupported Vulkan hardware retain the
+    stored choice but report the effective unavailable/off reason; never manufacture an OpenGL VRS twin.
+  - [ ] **8.10e Later quality controls use the same registry path only when they matter** (reflection, shadow,
+    volumetric/atmosphere, soft-layer resolution, surface quality, later temporal upscaling where separately admitted).
+    Mesh shaders, subgroup operations, raw Vulkan, descriptor indexing, attachment load/store policy and other
+    implementation mechanisms are **not** user controls merely because they exist.
 **Accepted Bubble GPU baseline:** the tile pass and the lead's nvidia-smi pairs are landed (30 Nov);
 the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass implementation, merge or baseline run.
 
@@ -286,10 +312,12 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   render-scaling. Follow `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 exactly: start with one
   measured smooth expensive pass at 1x1 vs 2x2, query the legal rate for that target's MSAA count, and never blanket
   coarse-shade lines/dots/particles/silhouettes/UI. Image-based VRS is phase two only if the simple per-draw A/B wins.
-  The same research section owns the exact attachment load/store/resolve audit (folded into 8.0/8.3/8.4) and keeps
-  subgroup operations consumer-specific until a compute/mesh kernel profiles as a real reduction/scan/compaction
-  bottleneck. After VRS: the heavy scenes below full 4K when expanded (N4.f2's reduced-resolution layers), fewer
-  samples, then separately admitted temporal upscaling where a mode's content passes its fidelity/latency bar.
+  The renderer experiment may prove a mode before 8.10's UI work finishes, but **no VRS persistence/Settings row is
+  added until 8.10a/b's quality-feature architecture exists**; accepted modes then enter through 8.10d. The same
+  research section owns the exact attachment load/store/resolve audit (folded into 8.0/8.3/8.4) and keeps subgroup
+  operations consumer-specific until a compute/mesh kernel profiles as a real reduction/scan/compaction bottleneck.
+  After VRS: the heavy scenes below full 4K when expanded (N4.f2's reduced-resolution layers), fewer samples, then
+  separately admitted temporal upscaling where a mode's content passes its fidelity/latency bar.
 - The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized
   hidden host, the json and per-key settings residuals.
 
