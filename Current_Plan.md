@@ -646,6 +646,17 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         code instead of raising at the real replace seam proves nothing, so every crash test raises inside
         `_atomic_replace_durable` or the temp write and reloads with a fresh store; and the agent runs out of
         context mid-protocol, so it commits per stage and stops to report at about 150k.
+      - State 5 Dec: all four stages committed on `worktree-agent-a175b9d7aa47e522d` (`2012a18c2`, `6fff49667`,
+        `7fe157840`, `cf449da29`), not merged. New `core/settings/owner_files.py`; 77 new tests in four files;
+        sixteen mutations run and caught by the implementer; baseline: a Visualizer write serialises 171 KB
+        instead of 824 KB, a single key 654 KB, one file touched each. Its own additions to the design, to be
+        judged: orphan/corrupt moves queued at load and done by the writer; an own leftover record removed after
+        a single-owner commit; a foreign record recognised by pid. Independent audit before merge: agent
+        `a52b8961abac70810` (Sonnet 5.5 Medium), with the lead's hazards a to g (own leftover record with a
+        single-owner commit, pid as identity, under-write from structural sharing, queued moves, in-place
+        migration, unreadable or conflicting v2, second writer). After merge a source run migrates the real
+        profile to the v3 set (v2 untouched), so 4b follows at once: `tools/visualizer_live_check.py` and
+        `tools/settings_window_probe.py` still read `settings_v2.json`.
     - [ ] Slice 4b, the callers (fresh Sonnet 5.5 Medium, after 4a merges): `tools/settings_reverse_split.py` (writes
       `settings_v2.json` through the retained one-file serialiser, then removes the v3 set); the installers' reset
       lines delete the v3 set (proven at the next build the operator calls); `backup_settings` deleted;
