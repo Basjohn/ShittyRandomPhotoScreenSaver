@@ -19,8 +19,15 @@ from typing import Any, Dict, Iterable, Iterator, Mapping, Optional, Tuple
 from core.logging.logger import get_logger
 from contextlib import contextmanager
 
-from core.settings.change_set import METADATA_PREFIX, ChangeSet, state_change_keys
+from core.settings.change_set import (
+    MAIN_OWNER,
+    METADATA_PREFIX,
+    VISUALIZER_OWNER,
+    ChangeSet,
+    state_change_keys,
+)
 from core.settings.legacy_setting_aliases import promote_dashboard_section
+from core.settings.owner_files import LAYOUT_VERSION, OWNERS, join_snapshot, owner_paths
 from core.settings.persistence import (
     PersistenceTicket,
     flush_settings_path,
@@ -37,7 +44,7 @@ from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_
 logger = get_logger(__name__)
 
 
-SNAPSHOT_VERSION = 2
+SNAPSHOT_VERSION = LAYOUT_VERSION
 _STRUCTURED_KEYS = STRUCTURED_SETTINGS_ROOTS
 _OWNER_KEY_COUNTER = itertools.count(1)
 _OWNER_KEY_LOCK = threading.Lock()
@@ -69,7 +76,10 @@ class JsonSettingsStore:
         self._manager_cache: Dict[str, Any] = {}
         self._manager_cache_lock = threading.RLock()
         self._lock = threading.RLock()
-        self._dirty = False
+        # Owners whose file is behind the in-memory state, each with the revision of its latest change. An owner
+        # stays here until a request that covers it (revision >= its change) is acknowledged; a failed write keeps
+        # every owner, so the retry rewrites exactly what is still owed.
+        self._dirty_owners: Dict[str, int] = {}
         self._state_revision = 0
         self._durable_state_revision = 0
         self._last_requested_state_revision = -1
@@ -89,6 +99,10 @@ class JsonSettingsStore:
     # ------------------------------------------------------------------
     # Basic file IO helpers
     # ------------------------------------------------------------------
+    @property
+    def _dirty(self) -> bool:
+        return bool(self._dirty_owners)
+
     def exists(self) -> bool:
         with self._lock:
             return self._path.exists()
@@ -153,6 +167,22 @@ class JsonSettingsStore:
             self._last_load_error = "invalid_snapshot"
             self._finish_load_locked()
             return
+
+        visualizer_path = owner_paths(self._path)[VISUALIZER_OWNER]
+        if visualizer_path.exists():
+            try:
+                visualizer_payload = json.loads(visualizer_path.read_text(encoding="utf-8"))
+                visualizer_snapshot = visualizer_payload["snapshot"]
+                if not isinstance(visualizer_snapshot, Mapping):
+                    raise ValueError("invalid_snapshot")
+            except Exception:
+                logger.exception("Failed to read settings JSON at %s", visualizer_path)
+                self._data.clear()
+                self._last_load_failure = True
+                self._last_load_error = "json_decode"
+                self._finish_load_locked()
+                return
+            snapshot = join_snapshot({MAIN_OWNER: snapshot, VISUALIZER_OWNER: visualizer_snapshot})
 
         flat: Dict[str, Any] = {}
         for key, value in snapshot.items():
@@ -226,7 +256,7 @@ class JsonSettingsStore:
         self._last_persistence_error = None
         with self._manager_cache_lock:
             self._manager_cache.clear()
-        self._dirty = False
+        self._dirty_owners.clear()
 
     def manager_cache(self) -> Dict[str, Any]:
         """Return the cache shared by every manager for this store authority."""
@@ -282,6 +312,7 @@ class JsonSettingsStore:
                     data=dict(self._data),
                     metadata=deepcopy(self._meta),
                     callback=self._persistence_completed,
+                    owners=frozenset(self._dirty_owners),
                 )
                 self._last_requested_state_revision = state_revision
                 self._last_ticket = ticket
@@ -322,11 +353,12 @@ class JsonSettingsStore:
                     self._durable_state_revision,
                     int(state_revision),
                 )
-                if self._durable_state_revision >= self._state_revision:
-                    self._dirty = False
+                # An owner changed after this request was admitted stays owed; every other owner is now durable.
+                for owner in [o for o, changed in self._dirty_owners.items() if changed <= int(state_revision)]:
+                    del self._dirty_owners[owner]
                 self._last_persistence_error = None
             else:
-                self._dirty = True
+                # Nothing is dropped: the retry carries the same owner set (and any owner changed since).
                 self._last_persistence_error = error
         if not success:
             # Emit on the failure edge, outside the store lock. A later successful
@@ -336,9 +368,11 @@ class JsonSettingsStore:
                 state_revision, persistence_revision, error,
             )
 
-    def _mark_changed_locked(self) -> None:
+    def _mark_changed_locked(self, owners: Optional[Iterable[str]] = None) -> None:
+        """A new revision: the owners named (every owner when unknown: over-write, never under-write) are now owed."""
         self._state_revision += 1
-        self._dirty = True
+        for owner in (OWNERS if owners is None else owners):
+            self._dirty_owners[owner] = self._state_revision
 
     def _record_change_locked(self, keys: Iterable[str]) -> None:
         """Record real changes: into the open set, or as a revision of their own (a set of one write)."""
@@ -349,8 +383,9 @@ class JsonSettingsStore:
         if self._open_keys is not None:
             self._open_keys.update(keys)
             return
-        self._mark_changed_locked()
-        self._last_change_set = ChangeSet.of(self._state_revision, keys)
+        change = ChangeSet.of(self._state_revision + 1, keys)
+        self._mark_changed_locked(change.owners)
+        self._last_change_set = change
 
     @contextmanager
     def change_set(self) -> Iterator[None]:
@@ -371,8 +406,9 @@ class JsonSettingsStore:
                 if outermost:
                     keys, self._open_keys = self._open_keys, None
                     if keys:
-                        self._mark_changed_locked()
-                        self._last_change_set = ChangeSet.of(self._state_revision, keys)
+                        change = ChangeSet.of(self._state_revision + 1, keys)
+                        self._mark_changed_locked(change.owners)
+                        self._last_change_set = change
 
     @property
     def last_change_set(self) -> Optional[ChangeSet]:
