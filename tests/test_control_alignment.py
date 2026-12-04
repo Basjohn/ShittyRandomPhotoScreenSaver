@@ -148,11 +148,13 @@ def test_combo_minimum_hint_does_not_keep_a_stale_floor(qt_app):
         combo.addItems(["a long first fill " * 4])
         _pump(qt_app)
         assert combo.minimumSizeHint().width() == combo.sizeHint().width()
+        long_width = combo.width()
         combo.clear()
         combo.addItem("s")
         _pump(qt_app)
         assert combo.minimumSizeHint().width() == combo.sizeHint().width()
         assert combo.width() == combo.sizeHint().width()
+        assert combo.width() < long_width
     finally:
         _close(host)
 
