@@ -190,11 +190,34 @@ For each key mock feature (tall molten peaks, surface tension folds, viscous rec
 
 ## 7. Recommended staged implementation / stop points
 
-1. **Static 3D chamber + shared framed camera.** Implement real concrete and background geometry, fixed lighting, reliable angle/size tests. No fluid needed yet. **Stop** unless environment and camera look believable.
-2. **Connected viscous surface.** Add 2.5D grid, bounded height/velocity, contact boundaries, real normals, damped recoil and low-react beauty. **Stop** unless the connected material reads correctly at rest and in motion.
-3. **Musical pressure and pronounced peaks.** Wire recorded bass/mid/transients into distinct impulse types; demand tall geometric silhouette with smooth recovery and correct return. Determine whether a small higher-order deformable peak mesh is necessary rather than assuming 2.5D can match any silhouette.
-4. **Material and environment interplay.** Reflections, constrained emission, light on concrete and safe bloom, with native all-angle proof. Optional features are tiered and measured.
-5. **Optional accent droplets, settings and acceptance.** Keep particle count modest; prove dormancy, crashes/retirement, frame costs and same-scene low/high native captures. Do not conclude artistic acceptance without operator sign-off.
+**Construction method (operator, 4 Dec 2026): production components first, Lab host first.** Melt Pool is Lab-first at
+the mode level, but the Lab must compose the exact native components production will use. Geometry, liquid
+simulation, material, reflection and mesh-shader pieces land in their final native owners with focused harnesses;
+`tools/labs/melt_pool_lab.py` is then a thin offscreen host with explicit camera/time/replay inputs and temporary
+free knobs. It owns no duplicate renderer, solver, clock, DSP lane, camera controller or persistence schema. The
+goal is never to finish a disposable prototype and later port it into production.
+
+0. **Bring up required shared/native components.** Prove N6.7 mesh/task support in its focused native harness before
+   relying on it in a scene, plus the surface-field/chamber/reflection pieces the target actually needs. Melt Pool is
+   the preferred first production/artistic N6.7 consumer; Kelp Cathedral is an independent optional later/parallel
+   consumer, not a prerequisite.
+1. **Thin Lab: static 3D chamber + shared framed camera.** Compose the real production-owned concrete/background
+   geometry and fixed lighting in the Lab. No fluid needed yet. **Stop** unless environment, scale and orbit look
+   believable.
+2. **Connected viscous surface.** Add the production-owned 2.5D grid or admitted deformable surface, bounded
+   height/velocity, contact boundaries, real normals, damped recoil and low-react beauty. **Stop** unless the
+   connected material reads correctly at rest and in motion before durable Settings are invented.
+3. **Musical pressure and pronounced peaks.** Feed recorded canonical analysis into the same mode-local response and
+   simulation code production will call. Demand tall geometric silhouette with smooth recovery and correct return.
+   Decide here whether a small higher-order deformable/mesh-generated peak path is necessary rather than freezing
+   that assumption into a persisted schema.
+4. **Material and environment interplay.** Reflections, constrained emission, light on concrete and safe bloom, with
+   native all-angle proof. Optional features are tiered and measured.
+5. **Production admission of the same composition.** Register the mode and bind the already-proven native pieces to
+   typed Settings, mutable presets, the sole Visualizer logical clock, capability/lifecycle admission and shared
+   Studio. Convert only useful Lab knobs into durable controls. Then add restrained accent droplets and complete
+   dormancy, retirement, frame-cost and same-scene low/high native acceptance. There is no separate
+   "rewrite the Lab for production" implementation phase.
 
 **Out of scope unless separately admitted:** full 3D SPH, novel SDF solver, world-scale water simulation, replacing the accepted Neon Lake implementation, an independently owned camera, separate rendering engines, physically exact ray-traced optics and mutable scenery that dances with the music.
 
@@ -208,10 +231,16 @@ For each key mock feature (tall molten peaks, surface tension folds, viscous rec
 The operator's original art and physics brief above, H01-H14 and stage-by-stage visual acceptance remain intact.
 Section 4.1's instruction to implement on the **existing OpenGL 4.6 renderer** was written before the new native
 core / Vulkan-default sequence. **Melt Pool is now the first newly authored post-flip Vulkan-native mode**,
-following SMP foundations in `Current_Plan.md`; it uses the one C++/QRhi native core, its existing 3D camera,
+after the current QoL/Theme/Live-Settings and required shared-primitive work in `Current_Plan.md`, and before any
+renewed SMP admission; it uses the one C++/QRhi native core, its existing 3D camera,
 material, lifetime, target and compute services, with optional raw Vulkan via N6.7. It does not acquire a
 mode-private renderer, camera, audio clock or GPU service. The old OpenGL substrate names are conceptual reuse
 instructions, not a mandate to create a legacy OpenGL build or match non-existent OpenGL pixels.
+
+N6.7's reusable mesh/task capability is brought up independently in its focused native harness. **Melt Pool is the
+preferred first production/artistic consumer** because it is new Vulkan-native content with no legacy OpenGL picture
+or existing-mode parity burden. Kelp Cathedral may use the same capability later, or opportunistically earlier if it
+is independently scheduled, but it never gates or defines N6.7 acceptance.
 
 Mesh shaders may be used for a genuinely improved **physical chamber** (floor slabs, retaining lip, wall
 recesses, fixtures) or dynamic surface geometry when the mock needs richer silhouettes. The bounded
