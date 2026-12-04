@@ -167,6 +167,7 @@ class NativeStudioViewport(QQuickItem):
         self._confirmed = False
         self._error = ""
         self._detached = False
+        self.reoffers = 0               # window frames that re-offered a published frame the core had not drawn yet
         #: The window's framebuffer as the native item last read it (None before): the shell puts the viewport on
         #: its whole pixels (``ui.studio.surface.whole_pixel_frame``).
         self.framebuffer: tuple[int, int] | None = None
@@ -396,6 +397,13 @@ class NativeStudioViewport(QQuickItem):
                 self._rendered_serial = self._published_serial
                 self.rendered.emit(int(self._rendered_serial))
             else:
+                # Not drawn yet: the core builds the mode's units a budget per record and draws once they are whole. A
+                # paused Studio publishes one frame, and its frame says playing (the fixture's audio), so the core never
+                # asks for the next record itself: each window frame re-offers the held frame (one more record of it)
+                # until it is drawn, which ends it.
+                self.reoffers += 1
+                self._offered = None
+                self._sync()
                 self._request_window_frame()
         self._snapshot_step()
 
