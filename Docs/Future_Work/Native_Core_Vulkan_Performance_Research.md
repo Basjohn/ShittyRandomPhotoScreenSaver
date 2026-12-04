@@ -22,6 +22,12 @@ but could change throttling, so the frame cadence must be diffed before and afte
    cost inside the pass is ours to cut.
 4. GPU % in Task Manager is relative to the current clock. At P5 the same work reads about 2.4x higher (2.76 ms vs 1.17 ms,
    from 8.0), so judge by milliseconds at a pinned clock and by watts, not by the percentage.
+5. **Variable Rate Shading (VRS) is the highest-value Vulkan-specific opportunity not yet promoted into the live
+   optimisation queue.** Qt 6.12 exposes per-draw VRS and image-based shading-rate maps through QRhi on supporting
+   Vulkan devices. It can reduce fragment-shader invocations while retaining the full-resolution target/geometry,
+   making it a better first lossy experiment than whole-pass render scaling or temporal upscaling for broad smooth
+   regions. It is explicitly **not** for lines, dots, particles, silhouettes, text/UI or other high-frequency content.
+   Section 6 is the executable agent digest and admission matrix.
 
 ## 2. Windows present models
 
@@ -159,7 +165,141 @@ frames per second, QRhi timestamps and 3D-engine milliseconds.
 | Memory budget: stay under `VK_EXT_memory_budget` or the driver demotes allocations | NVIDIA dos and don'ts | `native/core/src/scene_targets.cpp` allocations; many 4K RGBA16F targets (one is 66 MB) | Low (4090 has 24 GB) / low / NONE |
 | Swapchain readback flag leaves compression off | Qt docs | `UsedAsTransferSource` is only for the harness; confirm the product swapchain never sets it | Low / none / NONE |
 
-## 6. Ranked experiments to measure
+## 6. Vulkan-specific opportunity ladder (operator research promotion, 4 Dec 2026)
+
+This section turns the previously scattered Vulkan capability notes into an **agent-executable optimisation digest**.
+It does not authorize a visual downgrade. The global performance contract still applies: reproduce a measured cost,
+finish exact work first, keep authored logical cadence/presentation timing unchanged, and require operator visual
+acceptance for any lossy result.
+
+Primary current sources:
+- Qt 6.12 QRhi: `QRhi::VariableRateShading`, `QRhi::VariableRateShadingMap`,
+  `QRhi::VariableRateShadingMapWithTexture`, `supportedShadingRates(sampleCount)`,
+  `QRhiCommandBuffer::setShadingRate()`, `QRhi::ShadingRateImageTileSize` and
+  `QRhiShadingRateMap` (Qt 6.9+, still present in 6.12).
+- Vulkan `VK_KHR_fragment_shading_rate`: coarse shading allows multiple covered pixels to share one fragment
+  invocation. It does **not** reduce target resolution or geometry/raster coverage.
+- Vulkan subgroup operations: invocations in a subgroup can exchange/reduce/scan values efficiently, but subgroup
+  size/support is queried capability, not a constant to assume.
+- NVIDIA VRS guidance: blending still happens at full sample rate, so ROP/blend-bound passes may gain little;
+  4x4 is not automatically faster than 2x4/4x2. Measure rather than escalating rate blindly.
+
+### 6.1 Ranked admission
+
+| Rank | Technique | Status / when admitted | Expected value for SRPSS | Stop condition |
+| --- | --- | --- | --- | --- |
+| **1** | **Variable Rate Shading (VRS)** | **Promote as the first Vulkan-specific lossy experiment after exact per-pass waste is removed.** Start with per-draw 2x2 on one proven smooth expensive pass; image-based VRS only after that earns its place. | Potentially high at 4K where fragment shading dominates broad smooth material/atmosphere. Full-resolution geometry, target, depth and cadence remain. | No material GPU-ms reduction, visible coarse blocks/shimmer/specular damage, unsupported rate at the pass's MSAA count, or pass is blend/ROP bound. |
+| **2** | **Attachment liveness / load-store-resolve audit** | Exact, bounded audit. Fold into 8.0/8.3/8.4 rather than creating a renderer project. | Potentially high if any 4K/MSAA colour/depth attachment is loaded, stored or resolved after its last real use. | Inventory proves every operation is required. Record that and close it. |
+| **3** | **Subgroup operations** | Consumer-specific only after profiling identifies shared-memory/barrier/reduction/scan/compaction cost in a compute/mesh primitive. Exact-output optimisation. | Medium for future N6.1 field reductions, population compaction, mesh/task culling or another demonstrably reduction-heavy kernel. Low for today's broad fragment-cost problem. | No measured compute bottleneck, no exact mirror/equivalence proof, or savings are swallowed by extra complexity/dispatch work. |
+| **Do not promote generically** | Descriptor indexing/bindless, descriptor buffers, ray tracing, multithreaded command recording | Existing decision remains: wait for a real consumer/measured descriptor or draw-recording bottleneck. | Low today. | Do not invent a consumer to justify the API feature. |
+
+### 6.2 VRS architecture rule
+
+VRS is a **shading-density optimisation, not a new renderer and not a quality tier by itself**.
+
+1. Query `QRhi::VariableRateShading` and `supportedShadingRates(sampleCount)` on the actual target/device. Never
+   assume 2x2 or a coarser rate is legal with the pass's current MSAA count.
+2. First experiment is deliberately simple: one existing expensive smooth pass, identical 4K target/camera/input,
+   **1x1 control versus 2x2 per-draw shading rate**, no other optimisation mixed into the A/B.
+3. Pipeline declares `QRhiGraphicsPipeline::UsesShadingRate`; set 1x1 explicitly again before subsequent sharp
+   content so state cannot leak across draws.
+4. Record pass GPU median/p90, whole Visualizer GPU median/p90, GPU clock/power, and the unchanged physical/logical
+   cadence evidence. Compare full-resolution stills plus close crops at edges/highlights and real motion.
+5. Reject a win that comes from lowering authored simulation/publication cadence, reducing render-target resolution,
+   dropping geometry, changing MSAA, or changing the material. VRS is the only variable in the first A/B.
+6. **Image-based VRS is phase two only.** It uses a persistent target-owned `R8UI` shading-rate texture sized from
+   `ceil(target / ShadingRateImageTileSize)`. Attaching a map changes render-pass/pipeline compatibility in QRhi,
+   so create/warm the compatible target/pipelines outside visible drawing; never rebuild them per frame.
+7. A dynamic shading-rate map must cost materially less than the shading it saves. Prefer stable semantic masks
+   (known atmosphere/interior/edge regions) or low-rate updates before proposing a full-frame analysis pass that
+   merely moves the cost elsewhere.
+8. When a shading-rate map and per-draw rate coexist, Qt uses the coarser result and exposes no combiner control.
+   Do not stack them casually.
+9. Treat VRS as **lossy** even when no difference is immediately visible. Operator visual acceptance is required
+   before it becomes a product/default quality path.
+
+### 6.3 VRS suitability matrix
+
+The words **DO NOT TRY** mean the content's identity is high-frequency enough that coarse fragment shading attacks
+the feature we are trying to preserve. An agent must not burn a slot "just to see" unless new profiling evidence
+shows a different pass structure than documented here.
+
+| Mode / pass family | VRS verdict | Why / first experiment |
+| --- | --- | --- |
+| **Waveform Ribbon: ribbons, strands, sparks, thin emissive edges** | **DO NOT TRY** | The authored picture is thin, moving high-frequency geometry and highlights. Coarse shading risks broken widths, sparkle loss and temporal shimmer. Keep 1x1. |
+| **Waveform Ribbon: mist / broad atmosphere** | **PRIME CANDIDATE** | Soft low-frequency field. Test 2x2 only if the pass is still full-resolution and materially expensive after N4.f2/reduced-resolution work; do not stack two lossy reductions without separate evidence. |
+| **Waveform floor / broad wet material** | **CONDITIONAL** | Broad shading may benefit, but reflection edges and ribbon contact must remain clean. Prefer a separable broad-material pass or later image map; not a blanket 2x2 over sharp reflected ribbons. |
+| **Extruded Bubble: bubble silhouettes, rims, thin-film/refraction highlights** | **DO NOT blanket per-draw 2x2** | Silhouette and rapidly changing optical highlights define the bubbles. A later map may keep 1x1 around edges/high-frequency regions and coarse-rate only broad interiors, but only after simpler candidates prove VRS. |
+| **Extruded Bubble: broad water/background/atmospheric shading** | **GOOD CANDIDATE** | Large smooth regions can be fragment-heavy at 4K. Test a separable smooth pass first. |
+| **Extruded Bubble: near-defocus / transparent blended layers** | **PROFILE FIRST** | Shader may be expensive and visually soft, but blending remains full-rate with VRS; if the pass is ROP/blend bound the gain may be negligible. Never infer value from softness alone. |
+| **Neon Lake: wire terrain, contour/emissive lines** | **DO NOT TRY** | Line fidelity is the content. Keep 1x1. |
+| **Neon Lake: broad water/reflection material** | **GOOD CANDIDATE if separable** | Smooth water/reflection regions are plausible 2x2 targets, but shorelines, crest edges and bright lines stay 1x1. Re-evaluate after 8.3's exact sky/reflection work because that may remove the cost first. |
+| **Spectrum / Oscilloscope / Spline Curve** | **DO NOT TRY** | Primarily thin bars/curves/graticules/lines; already comparatively cheap and visually sensitive. |
+| **Extruded Spectrum** | **DO NOT TRY initially** | Geometry/edges dominate and current GPU cost is already tiny. No reward. |
+| **Sphere** | **DO NOT TRY initially** | Voxel/cube boundaries and edge treatment are high-frequency; current GPU cost is tiny. No reward. |
+| **Bloom/glow reductions already running below full resolution** | **DO NOT stack by default** | Existing reduced-resolution treatment already attacks fragment count. Add VRS only if profiling proves substantial residual shader cost and a separate A/B proves no compounded quality loss. |
+| **Native composite, rounded card edge, UI/HUD/text** | **DO NOT TRY** | Exact pixel edges, clipping, typography and UI chrome must stay full-rate; this is also the wrong architectural layer for an artistic-quality trade. |
+| **Transitions** | **DO NOT TRY initially** | Short-lived and generally cheap; optimise persistent Visualizer 4K cost first. Reopen only with a measured expensive transition pass. |
+| **Melt Pool: broad chamber concrete / subdued walls** | **PRIME FUTURE CANDIDATE** | Large low-frequency materials, especially away from silhouettes. Design the native mode so sharp and coarse-rate pass regions remain separable. |
+| **Melt Pool: broad liquid interior** | **CONDITIONAL / likely map candidate** | Potentially expensive glossy material, but moving crest/specular structure matters. Keep crests/silhouettes/highlights 1x1; coarse-rate only demonstrably smooth interior regions. |
+| **Melt Pool: crests, droplets, silhouette, narrow specular/emissive detail** | **DO NOT TRY** | These features communicate the liquid's shape and reaction. Full-rate shading is part of the art target. |
+| **Concrete Rain: broad wet pavement / fog / subdued architecture** | **GOOD FUTURE CANDIDATE** | Broad smooth regions can tolerate lower fragment density if reflections/contact detail are protected. |
+| **Concrete Rain: rain streaks, droplets, impact crowns/ripple edges** | **DO NOT TRY** | Thin transient geometry and impact detail are precisely what VRS damages. |
+
+### 6.4 VRS proof packet
+
+An agent claiming VRS value supplies one small packet, not a new benchmark framework:
+
+- device/backend + queried VRS feature flags, shading-rate tile size and supported rates for the tested sample count;
+- exact target/pass name, target resolution/format/MSAA and whether blending is enabled;
+- 1x1 vs candidate rate, no other code/setting difference;
+- pass and whole-scene GPU median/p90, GPU clock and power, frame/presentation cadence and logical revision rate;
+- full-resolution before/after stills plus edge/highlight crops, and a short native motion capture if the pass moves;
+- pixel-diff summary for information only, never an automatic artistic acceptance oracle;
+- explicit verdict: **reject / conditional / operator-accepted**, with the rejected experiment removed cleanly;
+- feature-off path allocates no VRS-only map/resource and restores exact original pixels.
+
+### 6.5 Subgroup operations: targeted only
+
+Subgroups are useful when a shader is spending measurable time on workgroup-shared communication, reductions, scans,
+ballots or stream compaction. Vulkan defines them as efficiently communicating invocations below workgroup scope;
+their size and supported operations are queried properties and may vary by implementation.
+
+**Candidate consumers only after profiling:**
+- N6.1 dynamic surface field reductions/min-max/active-cell bookkeeping if those kernels become material;
+- bounded particle/population compaction or prefix scans;
+- N6.7 mesh/task culling or work allocation;
+- an existing tile/reduction kernel only if its current compute time is itself significant.
+
+**Do not:**
+- rewrite fragment shaders around subgroup tricks merely because the extension exists;
+- hard-code subgroup size 32 because the development GPU is NVIDIA;
+- assume one subgroup covers a whole workgroup;
+- replace an already-cheap compute path without an isolated before/after GPU measurement;
+- introduce divergent Vulkan-only semantics. Output/state must match the existing algorithm exactly.
+
+A subgroup optimisation must have an exact CPU/reference or prior-GPU-output oracle, capability/size negatives, and
+a non-subgroup fallback. If it cannot beat the existing kernel materially, delete it and retain the evidence note.
+
+### 6.6 Attachment liveness / load-store-resolve audit
+
+This is the **exact** Vulkan-side companion to the lossy VRS work and overlaps current 8.0/8.3/8.4. Do not build a
+new frame graph to perform it. For each expensive 4K/MSAA native target, make a one-page table:
+
+`attachment | format | samples | first writer | later readers | load required? | store required? | resolve required? | final lifetime`
+
+Then verify the Vulkan/QRhi pass actually matches that liveness. Highest-value suspects are multisampled colour,
+depth and MRT attachments at 4K. Remove only operations proven dead:
+- no load/clear if the first writer fully overwrites the attachment;
+- no store after the final use when the backend/QRhi target semantics allow discard;
+- no resolve for an attachment nobody subsequently samples;
+- no retained intermediate merely because an older pass graph once needed it.
+
+If the inventory shows no redundant load/store/resolve, close the audit. **The correct result may be "nothing to
+optimise."** Do not mutate attachment semantics to manufacture a win.
+
+
+## 7. Ranked experiments to measure
 
 1. E4 then E2: present method and window styles on a clean visible run (no code, certain to be informative).
 2. E1: per-app "Prefer layered on DXGI Swapchain". Biggest potential. Gate on the swaps/s diff because layered MAILBOX
@@ -172,7 +312,7 @@ frames per second, QRhi timestamps and 3D-engine milliseconds.
    MSAA resolve/store policy, 2x versus 4x (8.10), pass merging (8.3). Their win is exact and independent of the present path.
 6. Pinned-clock A/B with watts to attribute governor versus our cost (measurement only).
 
-## 7. Not proposed (timing, or poor value)
+## 8. Not proposed (timing, or poor value)
 
 - NoVSync, swap interval, `QSG_RENDER_LOOP`, frame pacer, `VK_KHR_present_wait`, `VK_EXT_present_timing`,
   `VK_EXT_swapchain_maintenance1` present-fence tricks, `MinimalBufferCount` toggling, mailbox/immediate changes: all
@@ -181,7 +321,7 @@ frames per second, QRhi timestamps and 3D-engine milliseconds.
 - "Prefer maximum performance": hides the problem as watts.
 - A D3D11/D3D12 port of the native core: out of scope; E5 measures the ceiling first.
 
-## 8. Open caveats
+## 9. Open caveats
 
 - Present-mode selection in `qrhivulkan.cpp` (NoVSync to IMMEDIATE/MAILBOX, `minImageCount`) was not confirmed from source;
   log `vkCreateSwapchainKHR` parameters (presentMode, imageCount, compositeAlpha, imageExtent) once to settle it.
