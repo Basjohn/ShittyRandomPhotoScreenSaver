@@ -1814,9 +1814,15 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       (`kWarmRecordBudgetNs`, `native/core/src/mode_content.cpp`), so record 1 leaves 1 unit pending and the core
       does not draw until the build is whole. The core's ask for the next record (`askWarmRecord`, ABI 53 H1)
       yields no second record under the hidden host in 60 s; a seek or play makes it `live` within 2 to 5 pumps.
-      Open: whether the real Studio window stalls the same way (then a product defect: a paused Voxel Sphere
-      Studio stays on "Preparing the production scene") or only the hidden host misses a step; the same agent is
-      tracing that. The fix follows the answer; the test's wait is never raised to hide it.
+      Settled: a product defect on any host. The core's ask is never issued (`job_frame_requests` stays 0) because
+      the Studio's frame says `playing=True` while the transport is paused, and `NativeViewport._after_rendering`
+      asks only for a window frame, which does not make the native item record again. A real window is masked
+      only by a resize, DPR or theme change, or play; a slower machine or cold cache could stall any mode.
+    - [ ] Fix (lead's ruling; agent `abaf2a904d84f3cc9`, Sonnet 5.5 Medium, dispatched 5 Dec): the viewport's
+      not-yet-drawn branch re-records the frame it already published, one record per rendered window frame, until
+      it is drawn; driven only by the existing after-rendering notice. Not the frame's `playing` flag (it feeds the
+      visuals), not the core or its warm budget, not the test's wait. Proof: the sphere case and a new paused-Studio
+      test, each with a negative control. Lead then confirms on the real Studio.
       `tests/test_studio_header_layout.py` failed on a stale `StudioShellHost` signature (repaired 5 Dec, 37 pass);
       the sphere test needs the compiled core, so it is checked in the main checkout, not a worktree; in the light-theme
       capture the "Preparing the production scene" chip is dark text on a dark chip (seen offscreen only);
