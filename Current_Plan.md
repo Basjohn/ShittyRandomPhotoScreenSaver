@@ -261,18 +261,27 @@ changes follows the same guide, without reopening accepted proofing or adding tr
     row plus **only** the granular quality controls that mode has actually admitted. Every row shows its effective
     `Now:` state/reason. Unsupported/unrelated modes do not display a meaningless disabled row. These controls are
     presentation quality, never Visualizer preset or Studio-authored values.
-  - [ ] **8.10c MSAA / Anti-aliasing is the first real granular feature.** One canonical feature definition;
-    `Auto / Off / 2x / 4x` for genuinely configurable consumers (8x only where separately justified). First inventory
-    fixed versus tier-derived sample requests, then compare 2x against 4x for the operator and preserve exact old
-    Auto behaviour before any default change. The page reports the samples actually in use.
+  - [ ] **8.10c One Render Method path; Native/MSAA first.** Do not present MSAA, DLSS and FSR as independent
+    additive switches. Add one mutually exclusive per-mode Render Method model:
+    `Auto / Native / NVIDIA DLSS / AMD FSR`, but expose only methods that the mode/provider has actually admitted.
+    The selected method reveals only its subordinate row: Native → `Anti-aliasing: Auto / Off / 2x / 4x MSAA`;
+    DLSS → its admitted DLAA/Quality/Balanced/Performance choices; FSR → its admitted Native AA/Quality/Balanced/
+    Performance choices. Start with Native only. Inventory fixed versus tier-derived sample requests, compare 2x
+    against 4x for the operator, and preserve exact old Auto behaviour before any default change. Switching methods
+    preserves the user's last subordinate choice for each method but never makes Native MSAA and temporal
+    reconstruction simultaneously effective on the same scene input.
   - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a
     VRS route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**:
     protected lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires.
     Initial Auto policy: High Off; Balanced/Performance/KAK On through the accepted conservative recipe, with a
-    mode-specific override only when evidence justifies it. On OpenGL or unsupported Vulkan hardware retain the
-    stored choice but report the effective unavailable/off reason; never manufacture an OpenGL VRS twin.
+    mode-specific override only when evidence justifies it. VRS may coexist with Native/DLSS/FSR only after that exact
+    combination is admitted for that mode; otherwise the row reports a concise unavailable reason while preserving
+    the stored VRS choice. On OpenGL or unsupported Vulkan hardware likewise retain the stored choice and report the
+    effective unavailable/off reason; never manufacture an OpenGL VRS twin.
   - [ ] **8.10e Later quality controls use the same registry path only when they matter** (reflection, shadow,
-    volumetric/atmosphere, soft-layer resolution, surface quality, later temporal upscaling where separately admitted).
+    volumetric/atmosphere, soft-layer resolution, surface quality, later per-mode reconstruction where separately
+    admitted). **Frame Generation is not part of this quality architecture** and 3D Transitions do not gain
+    DLSS/FSR/reconstruction controls without a newly measured transition-specific problem and operator approval.
     Mesh shaders, subgroup operations, raw Vulkan, descriptor indexing, attachment load/store policy and other
     implementation mechanisms are **not** user controls merely because they exist.
 **Accepted Bubble GPU baseline:** the tile pass and the lead's nvidia-smi pairs are landed (30 Nov);
