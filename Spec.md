@@ -927,8 +927,11 @@ Curated Sphere presentations (for example an intake/transparent snapshot, or an 
 ## Visualizer Settings declarations
 
 Future modes use the lab-first method and shared offscreen target described in `Docs/Guides/Visualizer_Labs.md`.
-Labs compose production primitives or the retained production render host, with explicit time and legal context-owned
-retirement. They introduce no runtime scheduler, palette or persistence authority.
+For newly authored native modes this means **production-components-first / Lab-host-first**: reusable renderer,
+simulation and primitive pieces live at their final native owners, while the Lab composes those exact pieces with
+explicit fixture time/input before Settings or registration. Labs introduce no shadow renderer/solver, runtime
+scheduler, DSP lane, camera owner, palette or persistence authority, and production admission binds the same
+components rather than porting a finished prototype.
 Waveform Ribbon (`waveform_ribbon`) must use `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` for reference custody, architecture dependencies,
 staged work packages, current operator mock authority and A–H visual evidence. The concept brief supplies original
 intent; newer operator direction and the current visual gap checklist (§0B) are recorded in that lab plan, and
