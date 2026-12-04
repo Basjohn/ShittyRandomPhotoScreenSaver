@@ -63,6 +63,11 @@ ended over 200k; it also takes the two publication gaps the packaging audit repo
   the product's fresh-start clear is not taught a list of build file names. Negative control: a fresh-start clear
   on a tree holding receipts leaves them and the guard still passes. A fresh Sonnet 5.5 Medium agent, after the
   gitpack branch merges (same files), before the next installer build.
+  - Operator's condition (5 Dec): "As long as new builds clear the old build logs so we don't have an endless
+    messy build up." So the start of a batch clears that folder's receipts for the jobs it is about to build
+    (a job not in the batch keeps its last receipt, which the installer guard still needs); nothing in it is
+    kept by date or count, and no second cleanup owner or timer exists. Test: two batches in a row leave one
+    receipt set per job, the newest.
 - [ ] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
   of the core, so the folder can disagree with the product beside it (seen in run `20261204_001147_228122`). Only
   the native target publishes `release/native_module` locally; a product retrieval keeps its carried copy in the
@@ -606,23 +611,51 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         Visualizer and orphaning the newer edits (this machine runs an installed older build beside the source).
         The reverse tool writes `settings_v2.json` from the store and removes the v3 set. The installers' reset
         deletes the v3 set as well (slice 4; proven at the next build the operator calls).
-    - [ ] Slice 3, logical change set (agent `aff2b10e28d82a259`, fresh Sonnet 5.5 Medium; the lead audits the diff and reruns its
-      negatives before merge). One revision and the exact canonical changed keys for a committed set, through
-      `SettingsManager -> JsonSettingsStore`; the file layout does not change in this slice. Covers: `set_many` as
-      one set, the Settings-tab save of the Custom cache with the section as one revision, compare-before-bump for
-      `update_metadata` and `replace_all`, the derived `display.monitor_bindings` key named in the key list, `'*'`
-      kept for the listeners that need it, the strict unchanged rule above, and the change set carrying its owners
-      (`owner_of(key)` as one pure table) for slice 4. It also settles two things the draft left unverified: whether
-      `custom_layout` entries naming the Visualizer form a cross-owner invariant, and whether the Visualizer schema
-      migration is idempotent (a test either way).
-      - Dispatch gate (lead, 4 Dec): runs are the focused settings test files a grep of the changed manager/store
-        names finds (minutes), plus `tools/settings_write_baseline.py --reps 3` as a smoke. Later use: slice 4
-        commits exactly this change set, so its shape (`keys`, `owners`, one revision) is fixed here. Cannot judge:
-        anything about durable multi-file behaviour. Everyday check: the unchanged-is-zero and one-set-one-revision
-        tests on the real manager and store. Debt guard: no second revision source, no new signal or notification
-        channel, no timer, no cache of "last written" beside the store. Pre-mortem: a listener that relied on one
-        notification per key (ordering, or reading the store between two keys of a set) breaks silently, so every
-        `settings_changed` listener is swept and named in the report.
+    - Slice 3 landed 5 Dec (implementer `aff2b10e28d82a259`, independent Sonnet audit `a788fbc045c9c4a3f`, merged
+      with the audit's fixes): `core/settings/change_set.py` (`owner_of(key)`, `ChangeSet` with `keys` and `owners`),
+      `JsonSettingsStore.change_set()` / `last_change_set` / `change_marker()`, the strict unchanged gate at
+      `setValue`, compare-before-bump for `update_metadata` and `replace_all`, `SettingsManager.change_set()` deferring
+      notices to the commit, `set_many` and the Visualizers tab save as one set. 22 tests in
+      `tests/test_settings_change_set.py`; the audit made three unfailable tests able to fail, added the display
+      section case and found that `load()` inside an open set silently discarded the set's applied write, now refused
+      with `SettingsDurabilityError` and a test. 80 test files swept: nothing fails only on the branch. Cost: about
+      1 ms more per `set_many` call, other timings within noise (baselines in
+      `.artifacts/evidence/settings/write_baseline/20261205_slice3_audit/`).
+    - [ ] Slice 3 side defects (found by the audit, none blocking; each goes with the slice that touches its owner):
+      `ui/studio/settings_link.py:194` `_draft_config` writes the Custom cache outside a change set (slice 4b);
+      the store lock is held for the whole body of the Visualizers tab save (measure before changing; L0-L7 reworks
+      that save); a peer manager on the same store gets its notice from the committing manager's set, not its own
+      (stated in the contract by 4b); the `sync()` early return has no test (4a adds it with the dirty owner set).
+    - [ ] Slice 4a, owner files and the commit (core-critical: one fresh Sonnet 5.5 agent at High; the lead's rulings
+      and the contract's sections 1 to 4 and 9 are fixed inputs, not open questions). In order, one commit each:
+      (1) pure functions with unit tests: split a snapshot into the `main` and `visualizer` payloads by `owner_of`
+      and join them back, the record's shape and digests, the per-owner replay rule; (2) the store's `_dirty` flag
+      becomes a dirty owner set and the writer does S1-S3 and C0-C6, coalescing by union; (3) load of the
+      `settings_v3` set with record replay and the load table's v3 rows, and forward migration as ruled (a profile
+      with only `settings_v2.json` loads it, marks both owners dirty and the first flush writes the v3 set as one
+      cross-owner commit; the v2 file is never modified or deleted, no M0 backup, no orphan rule for v2); (4) the
+      fault tests of the contract's table: cross-owner and single-owner crash at every step, failed flush visible,
+      coalescing, foreign record, untouched bytes, migration interrupted before and after C3, owner corrupt,
+      profile isolation, R1.
+      - Dispatch gate (lead, 5 Dec): runs are the focused settings and persistence test files (minutes) and
+        `tools/settings_write_baseline.py --reps 3`; no saver run, no build. Later use: the fault tests are the
+        standing guard for every later change to the writer. Cannot judge: two real processes on one profile (the
+        accepted residual), an installed older build, real power loss. Everyday check: the untouched-bytes and
+        all-old-or-all-new tests. Debt guard: one writer thread, one revision source, no lock file, no timer or
+        poll, no second serialiser, nothing reads the record by key. Pre-mortem: a "crash" simulated by skipping
+        code instead of raising at the real replace seam proves nothing, so every crash test raises inside
+        `_atomic_replace_durable` or the temp write and reloads with a fresh store; and the agent runs out of
+        context mid-protocol, so it commits per stage and stops to report at about 150k.
+    - [ ] Slice 4b, the callers (fresh Sonnet 5.5 Medium, after 4a merges): `tools/settings_reverse_split.py` (writes
+      `settings_v2.json` through the retained one-file serialiser, then removes the v3 set); the installers' reset
+      lines delete the v3 set (proven at the next build the operator calls); `backup_settings` deleted;
+      `_write_migration_backup` through the shared atomic helper; `_ensure_widgets_defaults` normalises;
+      `_draft_config` inside a change set; the three real-profile tools on a copied or temporary base; the direct
+      readers and the tests that name the profile file; invariants I1 to I5 each proven through the public calls;
+      the contract's superseded rows rewritten to the landed design.
+    - [ ] Slice 4 audit (fresh Sonnet 5.5 Medium, independent of both): the audit bar's receipts checked against the
+      diff, with a mutation per crash-table row (remove C0, swap C3 and C4, skip the fsync, drop an owner from the
+      union) that a test must catch.
     - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
       caller (slice 2 names the restore owner, then it goes); the Settings-tab save writes the Custom cache and the
       section as two revisions (slice 3's change set); `_ensure_widgets_defaults` stores the raw `widgets` root
@@ -1649,7 +1682,7 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
   lab and mock-fidelity proof first). Usu Moonscape remains a later, separately admitted long-horizon concept;
   it does not block SMP re-evaluation just because it is listed after Concrete Rain.
 - [ ] QoL round, accepted suggestions (operator, 29 Nov; from `Docs/QoLSuggestions.md`):
-  - [ ] Settings and Studio control alignment: every combo box and spin box sits left-aligned in its row like the
+  - [x] Settings control alignment (landed 5 Dec; the Studio is the next box): every combo box and spin box sits left-aligned in its row like the
     other controls (the earlier centred spin boxes move back), and each combo box is as wide as its longest item plus
     a small style padding, never clipped and never oversized. One rule in the shared styled controls, not per tab;
     check every tab and the Studio at 100 % and 150 % DPI on full-resolution crops.
@@ -1668,6 +1701,24 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       in the shared styled controls, no per-tab width constants, no minimum widths pinned in tests, no layout change
       to rows or labels. Pre-mortem: "width from the longest item" computed once at build time is wrong for combos
       filled later (fonts, monitors, presets), so the rule must follow the model, without a timer or a poll.
+    - Landed 5 Dec (agent `a3eea4d3e3bee17f4`): styled combos take their width from the model
+      (`follow_model_width`, `ui/widgets/styled_combo_box.py`), spin values start at the left, and spin boxes
+      stacked in one form column share the widest hint, so none is under its hint and a column ends at one right
+      edge (`ui/settings_control_columns.py`, run by the shared Settings style pass). Per-tab width constants and
+      the stylesheet widths are gone. Measured on 46 pages at 100 % and 150 %
+      (`.artifacts/evidence/settings/control_alignment/20261204_before`, `20261204_after`, `20261205_after_spin`;
+      `tools/settings_border_experiment.py --controls` reruns it); the lead checked the pixels. Tests:
+      `tests/test_control_alignment.py`, `tests/test_spin_columns.py`.
+    - [ ] Left over: the shadow-spin rows keep a fixed 220 px (`_SHADOW_SPIN_CONTROL_WIDTH`,
+      `ui/tabs/widgets_tab_defaults.py`), a per-tab constant the rule skips; a column is not re-measured when a
+      spin box's range or suffix changes without a style pass; popup list widths and the onboarding pages were
+      not judged; the Font combo follows the rule as written (as wide as its longest family name).
+    - [ ] Four stale tests fail on main before and after this work (agent's base comparison; cheap slot):
+      `test_qt611_presentation_messages.py::test_windows11_combo_fonts_keep_original_text_metrics_without_native_size_warning`,
+      `test_media_controls_surface_and_installer_choices.py::test_linux_installers_have_independent_opt_outs_with_replacement_as_default`,
+      `test_godzip_foundry_cmd_quick_actions.py::test_quick_actions_have_explicit_intent_and_do_not_modify_native_runtime`,
+      `test_foundry_nav_and_eb_postport_20261119.py::test_foundry_right_navigation_has_its_own_reserved_row`.
+      Each is repaired to test the behaviour it names or removed with the reason.
   - [ ] Studio control alignment (split from the box above, 5 Dec): the Settings agent could not render the Studio
     in its worktree (no native core there; the offscreen probe failed at `QQuickRenderControl::initialize`). By
     reading `StudioShell.qml`, `studioModePicker` (width 190) and `fixtureBox` (width 230) are fixed widths, not
