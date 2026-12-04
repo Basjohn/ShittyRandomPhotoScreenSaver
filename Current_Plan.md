@@ -84,6 +84,8 @@ ended over 200k; it also takes the two publication gaps the packaging audit repo
     keep-by-count pruning is removed. A local PowerShell worker still writes its raw reports to `logs/`, and the
     evidence ZIP bundles them. Inside the GitHub artifact the reports stay `logs/<name>` (retrieval validates
     those names). 199 build-tool tests pass on main.
+    Live check (lead, 5 Dec, download only): `recover` re-retrieved both products of the 4 Dec batch into
+    `build_evidence/`, validated and published them, and the installer guard then passes for both installers.
 - [ ] The evidence chest's "Build" quick-select (the Foundry tool's log-archive tab, `_set_profile` and
   `collect_log_files`) still looks for `build_runner_*.log` among the loose files of `logs/`, where they no longer
   are (lead, 5 Dec, from the receipts agent's report). It lists and bundles the build evidence folder's files for
