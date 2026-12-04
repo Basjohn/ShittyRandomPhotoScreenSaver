@@ -322,6 +322,11 @@ class SettingsThemeSpec:
         self._ensure_surface_projection_epoch()
         return self._surface_projection_cache["@window.composed"]
 
+    def bucket_rail_color(self) -> Rgba:
+        """The connector rails' colour: its own derived role, separate from the bucket header border."""
+        self._ensure_surface_projection_epoch()
+        return self._surface_projection_cache["@bucket.rail"]
+
     def native_backdrop_request(self) -> tuple[str, Rgba | None]:
         from ui.settings_surface_composition import native_backdrop_request
         return native_backdrop_request(self.backdrop.mode)

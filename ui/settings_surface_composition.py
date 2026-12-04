@@ -189,8 +189,20 @@ def _correct_ink(ink, locations, *, state_ink=False):
     return opaque
 
 
+BUCKET_RAIL_ROLE = "@bucket.rail"
+
+
 def project_settings_composition(theme, adjustment):
-    """One finite derived colour/native map per immutable theme and override."""
+    """One finite derived colour/native map per immutable theme and override.
+
+    Adds the derived connector-rail colour: structure, not decoration, so it is its own role (the theme's open
+    bucket border colour today) and no border treatment of the header ever reaches it."""
+    colors, native = _project_composition(theme, adjustment)
+    colors[BUCKET_RAIL_ROLE] = theme.colors["bucket.open.border"]
+    return colors, native
+
+
+def _project_composition(theme, adjustment):
     raw = theme.colors
     native_raw = theme.backdrop.native_tint()
     mode = theme.backdrop.mode
