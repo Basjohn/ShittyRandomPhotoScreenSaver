@@ -37,7 +37,7 @@ close the unguarded edges before trusting it.
   its manifest, and records the core's hash in the frozen receipt; a static test pins that neither installer reads
   `native_module`. Every control was run and failed on the pre-change code; the lead reran the focused files on the
   merge and saw the audit refuse this checkout's missing build copy.
-- [ ] Final receipt (lead; batch started 4 Dec, log `logs/lead_github_batch_20261204_closure.log`): one GitHub Windows batch, Screensaver + Dashboard, from the merged `main`. It must show,
+- [x] Final receipt (lead; batch of 4 Dec, token `20261204_232755_462194`, commit `19641a94`): one GitHub Windows batch, Screensaver + Dashboard, from the merged `main`. It must show,
   per product report: `ok` and `frozen` true; `module_sha256` equal to that job's native manifest hash;
   `isolation.hidden` containing `release/native_module` and `isolation.restored` true; every `products[]` entry with
   `artifact_sha256` equal to the manifest hash and `probe.module_path` inside `probe.runtime_root` (Screensaver:
@@ -45,6 +45,16 @@ close the unguarded edges before trusting it.
   and its `rendering/native` core with the same hash). The frozen audit receipts carry `native_core.sha256` equal to
   `build_copy_sha256` and to the manifest hash. First real exercise of renaming `release/native_module` on a
   runner: a held handle fails the step loudly and restores.
+  **Passed 5 Dec**, every line above checked by the lead against the runs' own files (Screensaver run
+  47428873776 re-downloaded, Dashboard run 47428901268): both reports `ok`/`frozen`, hashes equal to each job's
+  native manifest, `release/native_module` hidden and restored on the runner, Screensaver and Diagnostic loaded
+  the core from `...\SRPSS\onefile\306b8c4d0e8ed43c59f0\`, Dashboard from `release/dashboard`, the published
+  local files byte-equal to the runs'. Both installers rebuilt (00:55, 00:57). Receipts:
+  `.artifacts/evidence/packaging/20261205_closure_batch/`. The batch task's "exit 1" was the lead's wrapper
+  reading its own log after a source run had emptied `logs/` (the box below); the runner exited 0.
+- Noted, no action: the Screensaver and Dashboard jobs each build their own native core and the two differ by
+  hash (`84eef1b7`, `10da7dc1`), so the build is not byte-reproducible and local `release/native_module` is
+  whichever job published last (the Dashboard's). Each product embeds and proves its own.
 - Side defects: `scripts/venv/build_native_core_probe.ps1` is orphaned yet pinned by content assertions in
   `tests/test_native_module_build.py` (goes with the gitpack agent's pass over the build tools); the product probe
   and a concurrent retrieval that swaps `release/native_module` can race (one batch at a time is the rule).
