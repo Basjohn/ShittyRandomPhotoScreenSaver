@@ -248,7 +248,10 @@ def test_import_coercion_is_schema_driven_not_key_list_driven() -> None:
 
 def test_json_store_persists_explicit_null_as_distinct_from_missing() -> None:
     store = _text("core/settings/json_store.py")
-    assert "if key in self._data and self._data[key] == value:" in store
+    # The gate is strict (``same_stored_value``) and still asks whether the key is present first, so a first write
+    # of ``None`` is a change.
+    assert "present = key in self._data" in store
+    assert "if present and same_stored_value(self._data[key], value):" in store
     assert "current = self._data.get(key)" not in store
 
 
