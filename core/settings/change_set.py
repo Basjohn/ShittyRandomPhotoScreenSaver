@@ -2,8 +2,8 @@
 
 One committed set of writes is one store revision (``JsonSettingsStore.change_set``). The record of that revision
 names the exact canonical keys that changed and the owners those keys belong to (``owner_of``). The owner table is
-the one place that decides which stored part belongs to which owner; the file layout does not read it yet (the
-profile is still one ``settings_v2.json``), it exists so the owner-scoped persistence slice commits exactly this set.
+the one place that decides which stored part belongs to which owner: the owner files (``core.settings.owner_files``)
+and the writer's commit (``core.settings.persistence``) both ask it, and the writer commits exactly this set.
 
 Keys are the store's own canonical keys. A structured root (``widgets``, ``ui``, ``transitions``, ``widget_theme``,
 ``visualizer_custom_presets``) is named by the children of it that changed (``widgets.spotify_visualizer``), found

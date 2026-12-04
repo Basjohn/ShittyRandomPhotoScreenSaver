@@ -24,7 +24,7 @@ def _reload(manager, base):
 
 
 def _profile_file(base):
-    (path,) = base.rglob("settings_v2.json")
+    (path,) = base.rglob("settings_v3.json")
     return path
 
 

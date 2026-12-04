@@ -35,6 +35,7 @@ from core.settings.resample_filter_input_compat import (
     migrate_legacy_use_lanczos,
     normalize_resample_filter,
 )
+from core.settings.change_set import MAIN_OWNER, VISUALIZER_OWNER
 from core.settings.models import SpotifyVisualizerSettings
 from core.settings.structured_roots import (
     STRUCTURED_SETTINGS_ROOTS,
@@ -158,13 +159,15 @@ class SettingsManager(QObject):
         if not self._settings.exists():
             self._run_initial_migration(organization, app_name, storage_path)
         elif self._settings.had_load_failure():
-            error_code = self._settings.last_load_error()
+            failed_owners = self._settings.load_failure_owners()
             logger.warning(
-                "Settings JSON load failure (code=%s) at %s – regenerating defaults",
-                error_code,
+                "Settings JSON load failure (owners=%s) at %s – regenerating defaults for those owners only",
+                dict(failed_owners),
                 storage_path,
             )
-            self.reset_to_defaults()
+            if MAIN_OWNER in failed_owners:
+                self._reset_main_owner_to_defaults(keep_visualizer=VISUALIZER_OWNER not in failed_owners)
+            # A refused Visualizer file alone needs no reset: that owner is empty and the defaults below fill it.
             self._settings.clear_load_failure_flag()
 
         try:
@@ -2117,6 +2120,27 @@ class SettingsManager(QObject):
         
         logger.debug(f"Registered change handler for {key}")
     
+    def _reset_main_owner_to_defaults(self, *, keep_visualizer: bool) -> None:
+        """Reset after the ``main`` owner file was refused, leaving the intact Visualizer owner's values as stored."""
+        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+
+        with self._lock:
+            widgets = self._settings.peek("widgets")
+            section = widgets.get("spotify_visualizer") if isinstance(widgets, Mapping) else None
+            custom = self._settings.peek(VISUALIZER_CUSTOM_STORAGE_KEY)
+            self.reset_to_defaults()
+            if keep_visualizer and (section is not None or custom is not None):
+                with self._settings.change_set():
+                    if section is not None:
+                        restored = self._settings.value("widgets", {})
+                        restored = dict(restored) if isinstance(restored, Mapping) else {}
+                        restored["spotify_visualizer"] = deepcopy(section)
+                        self._settings.setValue("widgets", restored)
+                    if custom is not None:
+                        self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, deepcopy(custom))
+                self._settings.sync()
+                self._clear_cache_locked()
+
     def reset_to_defaults(self) -> None:
         """Reset all settings to default values, preserving configured user data."""
         from core.settings.defaults import PRESERVE_ON_RESET

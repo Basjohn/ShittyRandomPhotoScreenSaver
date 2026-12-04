@@ -94,7 +94,14 @@ def _raw(mode: str, camera: dict) -> dict:
 
 def _store_file(settings) -> dict:
     assert settings.flush(timeout=10.0), "the ordered writer did not reach the disk"
-    return json.loads(settings.get_storage_path().read_text(encoding="utf-8"))["snapshot"]
+    from core.settings.owner_files import join_snapshot, owner_paths
+
+    # The profile on disk is the join of its owner files (the Visualizer section is in the Visualizer owner's file).
+    return join_snapshot({
+        owner: json.loads(path.read_text(encoding="utf-8"))["snapshot"]
+        for owner, path in owner_paths(settings.get_storage_path()).items()
+        if path.exists()
+    })
 
 
 @pytest.mark.parametrize("mode", ORBITING)

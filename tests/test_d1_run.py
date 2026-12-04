@@ -230,7 +230,7 @@ def test_settings_are_written_to_the_copy_through_the_settings_manager_and_read_
                                      ("widgets.spotify_visualizer.expanded_display_requested", True)],
                                     application="Dashboard", storage_base_dir=tmp_path / "copy")
     assert applied["widgets.global.card_border_width_px"]["after"] == 5
-    assert Path(applied["_path"]) == (tmp_path / "copy" / "SRPSS_Dashboard" / "settings_v2.json").resolve()
+    assert Path(applied["_path"]) == (tmp_path / "copy" / "SRPSS_Dashboard" / "settings_v3.json").resolve()
     reopened = SettingsManager(application="Dashboard", storage_base_dir=tmp_path / "copy")
     reopened.load()
     assert reopened.get("widgets.global.card_border_width_px") == 5

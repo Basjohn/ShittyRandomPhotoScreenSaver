@@ -10,7 +10,6 @@ must remain available while display/widget workers are being retired.
 from __future__ import annotations
 
 import atexit
-import json
 import os
 import threading
 import time
@@ -19,7 +18,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional
 
+from core.logging.logger import get_logger
+from core.settings.owner_files import (
+    OWNERS,
+    RecordEntry,
+    build_record,
+    owner_paths,
+    parse_record,
+    record_path,
+    replay_action,
+    serialize_owner,
+    serialize_record,
+    sha256_hex,
+    split_snapshot,
+)
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
+
+logger = get_logger(__name__)
 
 
 _CompletionCallback = Callable[[int, int, bool, Optional[str]], None]
@@ -71,6 +86,11 @@ class _WriteRequest:
     callback: _CompletionCallback
     enqueued_ns: int
     tickets: list[PersistenceTicket] = field(default_factory=list)
+    # The owners this request must write (None: every owner). A newer pending request of the same store supersedes
+    # the older one and carries the union of both owner sets.
+    owners: Optional[frozenset] = None
+    # Files the loader refused (``QuarantineMove``): moved to ``backups/`` before anything is written.
+    moves: tuple = ()
 
 
 class OrderedSettingsPersistence:
@@ -132,8 +152,14 @@ class OrderedSettingsPersistence:
         data: Dict[str, Any],
         metadata: Dict[str, Any],
         callback: _CompletionCallback,
+        owners: Optional[frozenset] = None,
+        moves: tuple = (),
     ) -> PersistenceTicket:
-        """Accept one immutable store snapshot without doing file I/O."""
+        """Accept one immutable store snapshot without doing file I/O.
+
+        ``owners`` names the owner files the snapshot must rewrite (None: all of them); ``moves`` the refused files
+        to move to ``backups/`` first.
+        """
 
         with self._condition:
             if not self._accepting:
@@ -157,6 +183,8 @@ class OrderedSettingsPersistence:
                 callback=callback,
                 enqueued_ns=time.perf_counter_ns(),
                 tickets=[ticket],
+                owners=None if owners is None else frozenset(owners),
+                moves=tuple(moves),
             )
 
             latest_state_revision = self._latest_state_revision_by_owner.get(
@@ -180,6 +208,13 @@ class OrderedSettingsPersistence:
                 # includes every prior mutation, so pending (not in-flight)
                 # revisions may share the newer durable acknowledgement.
                 request.tickets = [*previous.tickets, ticket]
+                # The newer snapshot is complete, but the owner files the older request still owed are owed to
+                # this one: pending {visualizer} then {main} writes both, once.
+                if previous.owners is None or request.owners is None:
+                    request.owners = None
+                else:
+                    request.owners = previous.owners | request.owners
+                request.moves = tuple(dict.fromkeys((*previous.moves, *request.moves)))
                 self._pending[request.owner_key] = request
                 self._coalesced += 1
             else:
@@ -384,12 +419,13 @@ class OrderedSettingsPersistence:
                 self._condition.notify_all()
 
 
-def _write_snapshot(request: _WriteRequest) -> None:
-    # ``request.data`` shares its values with the live store (a shallow snapshot: the store never changes a stored
-    # value in place), so nothing it holds is changed here: a section container is always this writer's own dict.
+def _nested_snapshot(data: Mapping[str, Any]) -> Dict[str, Any]:
+    """The store's flat key space as the nested snapshot the owner files hold."""
+    # ``data`` shares its values with the live store (a shallow snapshot: the store never changes a stored value in
+    # place), so nothing it holds is changed here: a section container is always this writer's own dict.
     snapshot: Dict[str, Any] = {}
     owned: set[str] = set()
-    for key, value in request.data.items():
+    for key, value in data.items():
         if key in STRUCTURED_SETTINGS_ROOTS and isinstance(value, Mapping):
             snapshot[key] = value
             owned.discard(key)
@@ -409,31 +445,146 @@ def _write_snapshot(request: _WriteRequest) -> None:
         else:
             snapshot[key] = value
             owned.discard(key)
+    return snapshot
 
-    payload = {
-        "version": request.snapshot_version,
-        "profile": request.profile,
-        "snapshot": snapshot,
-        "metadata": request.metadata,
-    }
-    serialized = json.dumps(payload, indent=2, sort_keys=True)
 
+def _write_snapshot(request: _WriteRequest) -> None:
+    """Commit one request to the owner files (writer thread only).
+
+    Single owner: serialise it, temp file + fsync, one atomic replace (S1-S3). Several owners: C0 first finishes a
+    foreign unfinished commit, then both payloads are serialised (C1), a redo record holding the new bytes is made
+    durable (C2) and replaced into place, which is the commit point (C3), then each owner file is replaced (C4, C5)
+    and the record is deleted (C6, best effort). A crash after C3 is finished by the next loader or writer from the
+    record, so every crash shows all-old or all-new. Owner files nobody changed are never touched.
+    """
+    parts = split_snapshot(_nested_snapshot(request.data))
+    owners = [owner for owner in OWNERS if request.owners is None or owner in request.owners]
+    paths = owner_paths(request.path)
     request.path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = request.path.with_name(
-        f".{request.path.name}.{os.getpid()}.tmp"
-    )
+
+    # A refused file is quarantined best-effort: a move that cannot be made (a locked file, an unwritable backups
+    # folder) is logged and never blocks the profile's saves. A refused owner this commit is about to replace is
+    # copied, not moved: its replace is atomic, and moving a refused ``main`` away first would leave a crash between
+    # the move and the replace with no main file, which load treats as a fresh profile and orphans the intact
+    # Visualizer file.
+    replaced = {paths[owner] for owner in owners}
+    for move in request.moves:
+        try:
+            _move_to_backups(move.path, move.kind, move.sha256,
+                             keep_original=move.kind == "corrupt" and move.path in replaced)
+        except Exception:
+            logger.warning("[SETTINGS_PERSIST] Could not set aside %s file %s", move.kind, move.path, exc_info=True)
+    own_leftover = _finish_foreign_record(request.path)                                           # C0
+
+    payloads = {
+        owner: serialize_owner(owner, profile=request.profile, partition=parts[owner],
+                               metadata=request.metadata, version=request.snapshot_version)
+        for owner in owners
+    }                                                                                              # S1 / C1
+    if len(owners) == 1:
+        _write_replace(paths[owners[0]], payloads[owners[0]])                                      # S2, S3
+        if own_leftover:
+            _remove_record(request.path)
+    elif owners:
+        entries = [
+            RecordEntry(name=owner, old_sha256=_file_digest(paths[owner]),
+                        new_sha256=sha256_hex(payloads[owner]), data=payloads[owner])
+            for owner in owners
+        ]
+        _write_replace(record_path(request.path), serialize_record(build_record(os.getpid(), entries)))  # C2, C3
+        for owner in owners:
+            _write_replace(paths[owner], payloads[owner])                                          # C4, C5
+        _remove_record(request.path)                                                               # C6
+
+
+def _write_durable_temp(temp_path: Path, data: bytes) -> None:
+    """Write ``data`` to ``temp_path`` and fsync it (the temp-write seam of every owner file and the record)."""
+    with temp_path.open("wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _write_replace(target: Path, data: bytes) -> None:
+    """Replace ``target`` with ``data`` atomically and durably, through a temp file in the same directory."""
+    temp_path = target.with_name(f".{target.name}.{os.getpid()}.tmp")
     try:
-        with temp_path.open("w", encoding="utf-8") as handle:
-            handle.write(serialized)
-            handle.flush()
-            os.fsync(handle.fileno())
-        _atomic_replace_durable(temp_path, request.path)
+        _write_durable_temp(temp_path, data)
+        _atomic_replace_durable(temp_path, target)
     except Exception:
         try:
             temp_path.unlink(missing_ok=True)
         except Exception:
             pass
         raise
+
+
+def _move_to_backups(path: Path, kind: str, expected_sha256: Optional[str], *, keep_original: bool = False) -> None:
+    """Move a refused file to ``backups/<name>.<kind>-<utc>`` (atomic rename, same directory tree); with
+    ``keep_original`` copy it and leave the file in place (the caller replaces it atomically next).
+
+    Only while its bytes still are the ones the loader refused: a good file another process wrote since stays.
+    """
+    if _file_digest(path) is None or (expected_sha256 is not None and _file_digest(path) != expected_sha256):
+        return
+    backups = path.parent / "backups"
+    backups.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    destination = backups / f"{path.name}.{kind}-{stamp}"
+    counter = 1
+    while destination.exists():
+        destination = backups / f"{path.name}.{kind}-{stamp}-{counter}"
+        counter += 1
+    if keep_original:
+        destination.write_bytes(path.read_bytes())
+        logger.warning("[SETTINGS_PERSIST] Kept a copy of %s file %s at %s", kind, path, destination)
+        return
+    os.replace(path, destination)
+    logger.warning("[SETTINGS_PERSIST] Moved %s file %s to %s", kind, path, destination)
+
+
+def _file_digest(path: Path) -> Optional[str]:
+    try:
+        return sha256_hex(path.read_bytes())
+    except FileNotFoundError:
+        return None
+
+
+def _remove_record(main_path: Path) -> None:
+    """Delete the redo record (C6); a failure is logged, never a failed write (the commit is complete)."""
+    try:
+        record_path(main_path).unlink(missing_ok=True)
+    except Exception:
+        logger.warning("[SETTINGS_PERSIST] Could not delete the redo record %s", record_path(main_path), exc_info=True)
+
+
+def _finish_foreign_record(main_path: Path) -> bool:
+    """C0: finish a redo record another process left (digest-guarded), then remove it.
+
+    Returns True when the record found is this process's own leftover (it is superseded by this commit's own C3, or
+    removed after a single-owner commit), False when there was none or it has been finished here.
+    """
+    path = record_path(main_path)
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return False
+    record = parse_record(raw)
+    if record is None:
+        logger.warning("[SETTINGS_PERSIST] Setting aside an unreadable redo record %s", path)
+        _move_to_backups(path, "corrupt", sha256_hex(raw))
+        return False
+    if record.pid == os.getpid():
+        return True
+    paths = owner_paths(main_path)
+    for entry in record.entries:
+        action = replay_action(entry, _file_digest(paths[entry.name]))
+        if action == "adopt":
+            _write_replace(paths[entry.name], entry.data)
+        elif action == "superseded":
+            logger.warning("[SETTINGS_PERSIST] Redo record for %s is superseded by a later write; left as is", entry.name)
+    _remove_record(main_path)
+    return False
 
 
 # Windows can transiently deny replacement while another process/thread has the
