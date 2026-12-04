@@ -1657,6 +1657,16 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       in the shared styled controls, no per-tab width constants, no minimum widths pinned in tests, no layout change
       to rows or labels. Pre-mortem: "width from the longest item" computed once at build time is wrong for combos
       filled later (fonts, monitors, presets), so the rule must follow the model, without a timer or a poll.
+  - [ ] Studio control alignment (split from the box above, 5 Dec): the Settings agent could not render the Studio
+    in its worktree (no native core there; the offscreen probe failed at `QQuickRenderControl::initialize`). By
+    reading `StudioShell.qml`, `studioModePicker` (width 190) and `fixtureBox` (width 230) are fixed widths, not
+    model-following. Same rule as Settings: combos as wide as their longest item plus the style padding, spin
+    boxes in one group ending at one right edge, values left-aligned. Proof needs the Studio rendered for real
+    (the lead's capture on the main checkout, which has the native core), at 100 % and 150 %.
+  - [ ] Studio material density (operator, 5 Dec, small side task): "make the materialed areas about 30% less dense
+    in material." One change at the Studio's material source (the shared strength/density input its materialed
+    surfaces read), not per panel; before/after captures of the Studio on a light and a dark theme, lead pixel
+    review. Goes with the Studio control alignment box above (same capture, same agent).
   - [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL, AFTER step 7 Settings persistence):** add a
     `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
     canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
