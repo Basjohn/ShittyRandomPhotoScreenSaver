@@ -105,12 +105,16 @@ still belongs to Build Runner.
 - **The native core it carries** (N2.1). Each product run first runs the native workflow for the same commit and
   token (the job `native`; a core that does not compile or fails its import check fails the product run). The build
   job validates that artifact against its checkout and places it in `release\native_module` with its own manifest
-  (`tools/github_remote_build.py place-native`), then `scripts/venv/build_native_core_probe.ps1` freezes the separate
-  probe `native/core/python/frozen_probe.py` with the product's Qt includes and QML prune, runs it and requires its
-  report to say the frozen build loaded the core (`logs\native_core_frozen_probe_<token>.json`, a required report of
-  the product). Locally the download is refused unless the carried core's manifest names this commit, version, token,
-  source, the commit's pinned Qt and shader sources, lists exactly the files the product publishes in
-  `release\native_module`, and the probe report says `ok` and `frozen`. Nothing in the product imports the core yet.
+  (`tools/github_remote_build.py place-native`) before the compile, the worker embeds it, and
+  `tools/windows_product_native_probe.py` launches the produced executables (the Screensaver and its Diagnostic
+  companion, or the Dashboard) with the staging tree and the build-tree copy hidden, requiring each to load the core
+  from its own payload (`logs\native_core_frozen_probe_<product>_<token>.json`, one required report per product so
+  the products' reports cannot overwrite each other). Locally the download is refused unless the carried core's
+  manifest names this commit, version, token, source, the commit's pinned Qt and shader sources, lists exactly the
+  files the product publishes in `release\native_module`, and the report says every executable loaded the core from
+  its own runtime root with the staging tree out of sight. Each product job carries its own compile of the core, so
+  after a batch `release\native_module` holds the last product retrieved: it is the staging copy of that retrieval,
+  not an authority over the other product's payload (each distributable carries its own bytes).
 - **Publishing.** Only then are `release\screensaver` + `release\diagnostic` (Screensaver) or `release\dashboard`,
   and with either `release\native_module`, swapped in. If a swap fails (for example a running `.scr` locks the folder,
   or a Python process holds the native core) the previous payload is restored. A failed run, download or validation
@@ -122,7 +126,7 @@ still belongs to Build Runner.
 | --- | --- |
 | Screensaver + Diagnostic | `release\screensaver\SRPSS_Screensaver.scr`, `release\diagnostic\SRPSS_Screensaver_Diagnostic.scr` |
 | Dashboard | `release\dashboard\` (onedir, `SRPSS_Dashboard.exe`) |
-| The native core either product carries | `release\native_module\` (`_srpss_native_core.pyd` and its `remote_build_manifest.json`); the frozen probe's report `logs\native_core_frozen_probe_<token>.json` |
+| The native core either product carries | `release\native_module\` (`_srpss_native_core.pyd` and its `remote_build_manifest.json`); each product's probe report `logs\native_core_frozen_probe_<product>_<token>.json` |
 | Installers (local) | `release\installers\Setup_SRPSS_Screensaver_Win-x64.exe`, `release\installers\Setup_SRPSS_Dashboard_Win-x64.exe` |
 | Runner log per product | `logs\build_runner_<product>_<token>.log` (Log link: dispatch, run URL, status, validation; the failed steps' log tail on failure) |
 | Worker reports from the runner | `logs\build_nuitka[_dashboard_onedir]_{,report_,footprint_,frozen_audit_}<token>.*` |
@@ -216,7 +220,11 @@ For every Windows Dashboard/Screensaver product build:
    the native payload changes or invalidates the product fingerprint;
 3. `tools/frozen_build_audit.py verify` validates the real frozen artifact against that fingerprint;
 4. `tools/windows_product_native_probe.py` launches/probes the **actual produced executable**, not a sibling
-   `release/native_module`, and proves packaged native import/identity;
+   `release/native_module`, and proves packaged native import/identity: it hides `release/native_module` and the
+   ignored `rendering/native/_srpss_native_core.pyd` for the launches (restoring them, refusing a leftover
+   `.probe_hidden`), and each probe must report a core inside its own runtime root; the product build refuses to
+   fingerprint or verify unless that build-tree copy is byte-identical to the staged core and the staged core matches
+   its own manifest (`frozen_build_audit.native_core_identity`, recorded as `native_core` in the frozen receipt);
 5. the product's native-probe receipt is required for publication/retrieval. Missing report, mismatched identity,
    absent packaged module or a probe that only succeeds against the standalone module is a hard failure.
 

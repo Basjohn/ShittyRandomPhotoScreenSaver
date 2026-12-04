@@ -680,3 +680,40 @@ def test_every_pytest_session_fails_on_a_qml_import_outside_the_build_allowlist(
     # Focused runs never collect this file; the session hook makes every run catch it (31 October slipped past).
     conftest = (REPO_ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
     assert "qml_import_contract" in conftest and "def pytest_sessionfinish" in conftest
+
+
+def _native_core_arguments(tmp_path: Path, *, stale: bytes | None, readonly: bool = False, staged: bool = True):
+    repo = tmp_path / "repo"
+    copy = repo / "rendering" / "native" / "_srpss_native_core.pyd"
+    copy.parent.mkdir(parents=True)
+    if staged:
+        (repo / "release" / "native_module").mkdir(parents=True)
+        (repo / "release" / "native_module" / "_srpss_native_core.pyd").write_bytes(b"validated staged core")
+    if stale is not None:
+        copy.write_bytes(stale)
+        if readonly:
+            copy.chmod(0o444)
+    result = _run_layout_command(
+        """
+. $env:SRPSS_LAYOUT_SCRIPT
+Get-SRPSSNativeCoreNuitkaArguments -RepoRoot $env:SRPSS_REPO
+""",
+        repo=repo,
+    )
+    return result, copy
+
+
+@pytest.mark.parametrize("readonly", [False, True])
+def test_a_planted_or_stale_build_tree_native_copy_is_replaced_by_the_staged_core(tmp_path, readonly):
+    # Box 2: the ignored rendering/native copy is derived, refreshed on every build, never kept as a second authority.
+    result, copy = _native_core_arguments(tmp_path, stale=b"stale or planted core", readonly=readonly)
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert copy.read_bytes() == b"validated staged core"
+    assert "--include-module=rendering.native._srpss_native_core" in result.stdout
+
+
+def test_no_staged_native_core_means_no_native_arguments_even_with_a_build_tree_copy(tmp_path):
+    result, copy = _native_core_arguments(tmp_path, stale=b"stale or planted core", staged=False)
+    assert result.returncode != 0
+    assert "validated Windows native module is required" in result.stderr + result.stdout
+    assert "--include-module" not in result.stdout

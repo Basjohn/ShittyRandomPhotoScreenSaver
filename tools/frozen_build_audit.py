@@ -36,6 +36,12 @@ _REQUIRED_MODULES = frozenset({
     "core.visualizer_engine.engine_worker",
 })
 
+#: The one authority for the native core's bytes is the validated staging copy; the ignored build-tree copy Nuitka
+#: embeds is derived from it (``Get-SRPSSNativeCoreNuitkaArguments``) and must equal it.
+NATIVE_SIBLING = "release/native_module/_srpss_native_core.pyd"
+NATIVE_SIBLING_MANIFEST = "release/native_module/remote_build_manifest.json"
+NATIVE_BUILD_COPY = "rendering/native/_srpss_native_core.pyd"
+
 #: The Nuitka trigger modules a compiled process runs when it imports ``PySide6.QtCore`` (the package's and QtCore's
 #: own pre/post-load code). None may import another Qt module: the engine worker imports QtCore only and the image
 #: workers QtCore and QtGui (R-176: with an executable icon, Nuitka's PySide6 plugin put ``import PySide6.QtWidgets``
@@ -87,6 +93,29 @@ def source_fingerprint(root: Path) -> tuple[str, int]:
         digest.update(len(contents).to_bytes(8, "big"))
         digest.update(hashlib.sha256(contents).digest())
     return digest.hexdigest(), len(files)
+
+
+def native_core_identity(root: Path) -> dict[str, str]:
+    """The native core a product build is about to embed: the staged core must match its own manifest and the
+    derived build-tree copy must be byte-identical to it. A planted, stale or unmatched copy is refused."""
+    sibling, manifest, copy = root / NATIVE_SIBLING, root / NATIVE_SIBLING_MANIFEST, root / NATIVE_BUILD_COPY
+    if not sibling.is_file():
+        raise ValueError(f"the validated native core is missing: {NATIVE_SIBLING}")
+    sibling_hash = _sha256_file(sibling)
+    try:
+        listed = json.loads(manifest.read_text(encoding="utf-8"))["files"][NATIVE_SIBLING]["sha256"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"{NATIVE_SIBLING_MANIFEST} does not list the staged core: {exc!r}") from exc
+    if listed != sibling_hash:
+        raise ValueError(f"{NATIVE_SIBLING} is not the build its manifest lists")
+    if not copy.is_file():
+        raise ValueError(f"the build-tree native core is missing (refresh it from the staged core): {NATIVE_BUILD_COPY}")
+    copy_hash = _sha256_file(copy)
+    if copy_hash != sibling_hash:
+        raise ValueError(f"{NATIVE_BUILD_COPY} is not the staged core (stale or planted); refresh it from "
+                         f"{NATIVE_SIBLING}")
+    return {"sha256": sibling_hash, "build_copy_sha256": copy_hash, "staged_path": NATIVE_SIBLING,
+            "build_copy_path": NATIVE_BUILD_COPY}
 
 
 def included_modules(report: Path) -> set[str]:
@@ -184,12 +213,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.root is None:
             parser.error(f"{args.command} requires --root")
         root = args.root.resolve(strict=True)
+        native = native_core_identity(root)
         if args.command == "fingerprint":
             print(source_fingerprint(root)[0][:20])
             return 0
         if not args.report or not args.expected or not args.artifact or not args.receipt:
             parser.error("verify requires --report, --expected, --artifact and --receipt")
         proof = verify_report(root, args.report, args.expected)
+        proof["native_core"] = native
         proof["artifact_path"] = str(args.artifact.resolve(strict=True))
         proof["artifact_sha256"] = _sha256_file(args.artifact)
         proof["artifact_bytes"] = args.artifact.stat().st_size

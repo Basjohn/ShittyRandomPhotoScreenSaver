@@ -116,11 +116,21 @@ def _carry_native(root: Path, target_key: str) -> None:
             packaged.parent.mkdir(parents=True, exist_ok=True)
             packaged.write_bytes(pyd.read_bytes())
         for relative in (definition.primary, *definition.companions):
+            runtime = "C:/Users/runneradmin/AppData/Local/SRPSS/onefile/abc"
             products.append({"artifact": "release/" + relative,
                              "artifact_sha256": remote.sha256_file(root / "release" / relative),
-                             "probe": {"ok": True, "frozen": True, "module_sha256": remote.sha256_file(pyd)}})
-    (root / "logs" / remote.NATIVE_PROBE_REPORT.format(token=TOKEN)).write_text(
-        json.dumps({"ok": True, "frozen": True, "products": products}), encoding="utf-8")
+                             "probe": {"ok": True, "frozen": True, "module_sha256": remote.sha256_file(pyd),
+                                       "checks": {"load": "ok", "module inside the build": True},
+                                       "runtime_root": runtime,
+                                       "module_path": runtime + "/rendering/native/_srpss_native_core.pyd"}})
+    (root / "logs" / _probe_report_name(target_key)).write_text(
+        json.dumps({"ok": True, "frozen": True, "products": products,
+                    "isolation": {"hidden": ["release/native_module", "rendering/native/_srpss_native_core.pyd"],
+                                  "restored": True}}), encoding="utf-8")
+
+
+def _probe_report_name(target_key: str) -> str:
+    return remote.NATIVE_PROBE_REPORT.format(key=target_key, token=TOKEN)
 
 
 def _checks(**overrides) -> dict:
@@ -180,7 +190,7 @@ def test_a_whole_unaltered_build_of_the_requested_commit_validates(tmp_path, tar
 def test_actual_product_native_proof_cannot_be_replaced_by_independent_or_stale_evidence(tmp_path, damage):
     root = _repo(tmp_path)
     _publish_built(root, "screensaver")
-    path = root / "logs" / remote.NATIVE_PROBE_REPORT.format(token=TOKEN)
+    path = root / "logs" / _probe_report_name("screensaver")
     report = json.loads(path.read_text())
     if damage == "separate_probe_only":
         report.pop("products")
@@ -193,6 +203,46 @@ def test_actual_product_native_proof_cannot_be_replaced_by_independent_or_stale_
     with pytest.raises(remote.RemoteBuildError, match="actual.product"):
         remote.validate_staging(staging, "screensaver", commit=_git(root, "rev-parse", "HEAD"),
                                 version="9.8.7", token=TOKEN, **_checks())
+
+
+@pytest.mark.parametrize("target_key", sorted(remote.TARGETS))
+@pytest.mark.parametrize("damage", ["sibling_visible", "no_isolation_record", "module_outside_runtime_root",
+                                    "module_in_staging_tree", "no_provenance"])
+def test_native_proof_taken_with_the_sibling_in_sight_or_from_elsewhere_than_the_payload_is_refused(
+        tmp_path, damage, target_key):
+    # Box 2: the build's own probe report must say the product loaded the core from its own payload with the
+    # staging tree out of sight; a report that only passes because of the sibling does not validate.
+    root = _repo(tmp_path)
+    _publish_built(root, target_key)
+    path = root / "logs" / _probe_report_name(target_key)
+    report = json.loads(path.read_text())
+    probe = report["products"][0]["probe"]
+    if damage == "sibling_visible":
+        report["isolation"]["hidden"] = ["rendering/native/_srpss_native_core.pyd"]
+    elif damage == "no_isolation_record":
+        report.pop("isolation")
+    elif damage == "module_outside_runtime_root":
+        probe["module_path"] = "C:/elsewhere/rendering/native/_srpss_native_core.pyd"
+    elif damage == "module_in_staging_tree":
+        probe["runtime_root"] = "D:/a/repo/release"
+        probe["module_path"] = "D:/a/repo/release/native_module/_srpss_native_core.pyd"
+    else:
+        probe.pop("runtime_root")
+    path.write_text(json.dumps(report))
+    staging = _artifact(root, target_key, tmp_path / "staging")
+    with pytest.raises(remote.RemoteBuildError, match="actual.product"):
+        remote.validate_staging(staging, target_key, commit=_git(root, "rev-parse", "HEAD"),
+                                version="9.8.7", token=TOKEN, **_checks())
+
+
+def test_each_product_keeps_its_own_native_proof_report_name_for_one_token():
+    # A shared per-token name let the second product's retrieval overwrite the first's report in the local logs
+    # (the 4 Dec batch kept only the Screensaver's, the Dashboard's was gone).
+    names = {key: remote.TARGETS[key].report_names(TOKEN) for key in remote.TARGETS}
+    proofs = {key: [name for name in names[key] if name.startswith("native_core_frozen_probe")] for key in names}
+    assert all(len(found) == 1 for found in proofs.values())
+    assert len({found[0] for found in proofs.values()}) == len(remote.TARGETS)
+    assert all(key in proofs[key][0] and TOKEN in proofs[key][0] for key in proofs)
 
 
 def _tamper(staging: Path, case: str) -> dict:

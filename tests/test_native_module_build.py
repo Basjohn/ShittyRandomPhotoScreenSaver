@@ -348,11 +348,13 @@ def test_the_product_workflow_calls_the_native_workflow_then_places_and_probes_i
     assert f"source: {NATIVE.source}" in native
     build = jobs.split("\n  build:\n", 1)[1]
     assert "needs: native" in build
+    # The candidate b73c0c9b3 moved the native placement before the compile: the sibling is the build input, the
+    # product executables (not a separate probe build) are what the proof runs.
     steps = [build.index(marker) for marker in (
-        "Build with the canonical worker", f"name: {NATIVE.artifact}\n", "place-native --artifact-dir",
-        "scripts/venv/build_native_core_probe.ps1", "Record the build manifest")]
-    assert steps == sorted(steps)                                            # worker, place, probe, then manifest
-    assert remote.NATIVE_PROBE_REPORT.format(token="$($env:SRPSS_BUILD_RUN_ID)") in build
+        f"name: {NATIVE.artifact}\n", "place-native --artifact-dir", "Build with the canonical worker",
+        "tools\\windows_product_native_probe.py", "Record the build manifest")]
+    assert steps == sorted(steps)                                            # place, worker, product probe, manifest
+    assert remote.NATIVE_PROBE_REPORT.format(key="$($env:TARGET)", token="$($env:SRPSS_BUILD_RUN_ID)") in build
     probe = (ROOT / "scripts" / "venv" / "build_native_core_probe.ps1").read_text(encoding="utf-8")
     for needed in ("Get-SRPSSNuitkaQmlPruneArguments -RepoRoot $Root", "--standalone", "--enable-plugin=pyside6",
                    "--include-qt-plugins=qml", "--include-module=rendering.native.$ModuleName",
@@ -399,6 +401,23 @@ def test_place_native_refuses_an_altered_module_and_places_nothing(tmp_path, cas
                                    "20261112_120000_000009")
 
 
+def _probe_report_name() -> str:
+    return remote.NATIVE_PROBE_REPORT.format(key="screensaver", token=TOKEN)
+
+
+def _probe_report(root: Path, target) -> dict:
+    """What tools/windows_product_native_probe.py writes for the published Screensaver and its companion."""
+    module_hash = remote.sha256_file(root / "release" / NATIVE.primary)
+    runtime = "C:/Users/runneradmin/AppData/Local/SRPSS/onefile/abc"
+    products = [{"artifact": "release/" + relative, "artifact_sha256": remote.sha256_file(root / "release" / relative),
+                 "probe": {"ok": True, "frozen": True, "module_sha256": module_hash, "runtime_root": runtime,
+                           "module_path": runtime + "/rendering/native/_srpss_native_core.pyd",
+                           "checks": {"load": "ok", "module inside the build": True}}}
+                for relative in (target.primary, *target.companions)]
+    return {"ok": True, "frozen": True, "module_sha256": module_hash, "products": products,
+            "isolation": {"hidden": ["release/native_module"], "restored": True}}
+
+
 def _product_with_core(root: Path, tmp_path: Path, *, probe: dict | None = None) -> Path:
     """A Screensaver build of the fixture commit carrying the placed core, uploaded as the product workflow does."""
     sha = _placed(root, tmp_path)
@@ -408,8 +427,7 @@ def _product_with_core(root: Path, tmp_path: Path, *, probe: dict | None = None)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"product")
     if probe is not False:
-        (root / "logs" / remote.NATIVE_PROBE_REPORT.format(token=TOKEN)).write_text(
-            json.dumps(probe or {"ok": True, "frozen": True, "checks": {"load": "ok"}}), encoding="utf-8")
+        (root / "logs" / _probe_report_name()).write_text(json.dumps(probe or _probe_report(root, target)), encoding="utf-8")
     manifest = remote.build_manifest(root, target.key, sha, TOKEN)
     staging = tmp_path / "product_staging"
     staging.mkdir()
@@ -431,7 +449,7 @@ def test_a_product_carrying_the_runs_validated_core_validates(tmp_path):
     staging = _product_with_core(root, tmp_path)
     manifest = _validate_product(staging, root)
     assert f"release/{NATIVE.primary}" in manifest["files"]
-    assert remote.REPORTS_PREFIX + remote.NATIVE_PROBE_REPORT.format(token=TOKEN) in manifest["files"]
+    assert remote.REPORTS_PREFIX + _probe_report_name() in manifest["files"]
 
 
 def _rehash(staging: Path, relative: str) -> None:
@@ -462,7 +480,7 @@ def test_a_product_whose_core_is_not_the_runs_or_failed_its_probe_is_refused(tmp
 
 def test_a_product_without_its_frozen_probe_report_is_not_described(tmp_path):
     root = _repo(tmp_path)
-    with pytest.raises(remote.RemoteBuildError, match=remote.NATIVE_PROBE_REPORT.format(token=TOKEN)):
+    with pytest.raises(remote.RemoteBuildError, match=_probe_report_name()):
         _product_with_core(root, tmp_path, probe=False)
 
 
