@@ -1876,6 +1876,34 @@ def collect_log_files(repo_root: Path) -> list[Path]:
     return result
 
 
+EVIDENCE_KEY_PREFIX = "build_evidence/"
+
+
+def evidence_key(name: str) -> str:
+    """Selection key (and ZIP member name) of a build-evidence file.
+
+    ``logs/`` files keep their bare name as key; evidence files carry a folder prefix so a same-named file in both
+    folders stays two distinct entries.
+    """
+    return EVIDENCE_KEY_PREFIX + name
+
+
+def collect_build_evidence_files(repo_root: Path) -> list[Path]:
+    """Return direct loose files of the build evidence folder, excluding ZIPs and subfolders.
+
+    The evidence ZIPs (``build_evidence_*.zip``) are left out like every existing ZIP: their sibling logs and
+    reports are the loose files here, and nesting a ZIP in a ZIP only hides them.
+    """
+    from build_evidence import build_evidence_dir
+
+    folder = build_evidence_dir(repo_root.resolve())
+    if not folder.is_dir():
+        return []
+    result = [path for path in folder.iterdir() if path.is_file() and path.suffix.lower() != ".zip"]
+    result.sort(key=lambda path: path.name.casefold())
+    return result
+
+
 def is_probable_srpss_zip(path: Path) -> bool:
     """Return whether a direct ZIP looks related to this SRPSS GODZIP workflow.
 
@@ -2021,28 +2049,37 @@ def create_logzip(
     """Create a verified ZIP from direct loose /logs files without deleting sources."""
     repo_root = repo_root.resolve()
     files = collect_log_files(repo_root)
-    by_name = {path.name: path for path in files}
+    by_name = {path.name: (path, path.name) for path in files}
     if selected_names is None:
-        selected = files
+        selected_pairs = [(path, path.name) for path in files]
     else:
-        selected = []
+        for path in collect_build_evidence_files(repo_root):
+            by_name[evidence_key(path.name)] = (path, evidence_key(path.name))
+        selected_pairs = []
         seen: set[str] = set()
         for raw in selected_names:
-            name = Path(str(raw)).name
-            if name != str(raw) or name.casefold() in seen:
+            key = str(raw)
+            if key.startswith(EVIDENCE_KEY_PREFIX):
+                leaf = key[len(EVIDENCE_KEY_PREFIX):]
+                if Path(leaf).name != leaf:
+                    continue
+            elif Path(key).name != key:
                 continue
-            seen.add(name.casefold())
-            path = by_name.get(name)
-            if path is not None:
-                selected.append(path)
+            if key.casefold() in seen:
+                continue
+            seen.add(key.casefold())
+            pair = by_name.get(key)
+            if pair is not None:
+                selected_pairs.append(pair)
+    selected = [path for path, _arc in selected_pairs]
     if not selected:
         raise GodzipError("No loose /logs files selected")
     output = suggested_logzip_path(repo_root, output_dir)
     temp = output.with_name(f".{output.name}.{os.getpid()}.tmp")
     try:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as archive:
-            for path in selected:
-                archive.write(path, arcname=path.name)
+            for path, arcname in selected_pairs:
+                archive.write(path, arcname=arcname)
         with zipfile.ZipFile(temp, "r") as archive:
             bad = archive.testzip()
             if bad:
@@ -2053,7 +2090,7 @@ def create_logzip(
             temp.unlink(missing_ok=True)
         except OSError:
             pass
-    return LogzipResult(zip_path=output, files=tuple(path.name for path in selected))
+    return LogzipResult(zip_path=output, files=tuple(arc for _path, arc in selected_pairs))
 
 
 def discover_run_flags(repo_root: Path) -> tuple[str, ...]:
@@ -2477,6 +2514,9 @@ __all__ = [
     "archive_source_relation",
     "build_run_command",
     "collect_log_files",
+    "collect_build_evidence_files",
+    "evidence_key",
+    "EVIDENCE_KEY_PREFIX",
     "collect_repo_files",
     "compare_source_head",
     "create_godzip",
