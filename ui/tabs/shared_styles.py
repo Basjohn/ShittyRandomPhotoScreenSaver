@@ -1532,11 +1532,18 @@ def _build_theme_link_button_style(padding: str = "7px 16px", radius: int = 14) 
 THEME_LINK_BUTTON_STYLE = _build_theme_link_button_style()
 
 
+TWO_LINE_PAD_X = 18
+TWO_LINE_PAD_Y = 4
+TWO_LINE_RADIUS = 18
+THEME_BUTTON_BORDER_PX = 2  # the link button vocabulary's border width
+
+
 def _build_theme_two_line_button_style() -> str:
     """The shared two-line button treatment ("Borderless" over "Settings", "Borderless" over "Widgets"):
     the Linked button's vocabulary with the vertical padding and radius that suit two centred lines."""
 
-    return _build_theme_link_button_style(padding="4px 18px", radius=18)
+    return _build_theme_link_button_style(
+        padding=f"{TWO_LINE_PAD_Y}px {TWO_LINE_PAD_X}px", radius=TWO_LINE_RADIUS)
 
 
 THEME_TWO_LINE_BUTTON_STYLE = _build_theme_two_line_button_style()

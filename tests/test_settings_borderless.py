@@ -140,6 +140,7 @@ def _open_dialog(tmp_path, *, stored=None):
     from tests._invisible_windows import keep_off_screen
     QApplication.instance() or QApplication([])
     manager = SettingsManager(application="borderless_dialog", storage_base_dir=tmp_path)
+    manager.set("sources.folders", [str(tmp_path)])      # a configured source: closing never asks about one
     if stored is not None:
         manager.set(SETTINGS_BORDERLESS_KEY, stored)
     dialog = SettingsDialog(manager, AnimationManager())
@@ -176,6 +177,54 @@ def test_the_two_borderless_buttons_are_one_shared_two_line_treatment(tmp_path):
         assert pair[0].styleSheet() == pair[1].styleSheet() != ""
         assert themes._page_stack.widget(0).isAncestorOf(pair[0])
         assert themes._page_stack.widget(1).isAncestorOf(pair[1])
+    finally:
+        _close_dialog(manager, dialog)
+
+
+def _ink_in_bands(button):
+    """Pixels per label line that differ visibly from the button's own fill, read from real painted pixels."""
+    image = button.grab().toImage()
+    fill = image.pixelColor(10, button.height() // 2)
+
+    def luma(c):
+        return 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
+    h1, h2 = button._line_heights()
+    top = (button.height() - (h1 + h2 - 2)) // 2
+    bands = ((top, top + h1 - 2), (top + h1 - 2, top + h1 - 2 + h2))
+    counts = []
+    for y0, y1 in bands:
+        counts.append(sum(1 for y in range(y0, y1) for x in range(20, image.width() - 20)
+                          if abs(luma(image.pixelColor(x, y)) - luma(fill)) > 40))
+    return counts
+
+
+def test_the_two_line_label_paints_both_lines_in_every_state_and_the_row_is_one_band(tmp_path):
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtCore import Qt
+    manager, dialog = _open_dialog(tmp_path)
+    try:
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)    # laid out, never on a real screen
+        dialog.resize(1280, 760)
+        dialog.show()
+        for _ in range(6):
+            QCoreApplication.processEvents()
+        themes = dialog.themes_tab
+        for button, link, filt in ((themes.borderless_settings_btn, themes.settings_keep_synced, themes.settings_theme_filter),
+                                   (themes.borderless_btn, themes.widget_keep_synced, themes.widget_theme_filter)):
+            themes._select_page(0 if button is themes.borderless_settings_btn else 1)
+            QCoreApplication.processEvents()
+            # One band: the Linked button, the two-line button and the filter share one height.
+            assert link.height() == button.height() == filt.height()
+            # The label is painted by the button itself: no child that could take a click.
+            assert not [c for c in button.children() if c.isWidgetType()]
+            for state in ("resting", "checked", "disabled"):
+                button.setChecked(state == "checked")
+                button.setEnabled(state != "disabled")
+                QCoreApplication.processEvents()
+                first, second = _ink_in_bands(button)
+                assert first > 10 and second > 10, (state, first, second)
+            button.setEnabled(True)
+            button.setChecked(False)
     finally:
         _close_dialog(manager, dialog)
 

@@ -130,6 +130,24 @@ def _theme_link_icon(locked: bool, *, hovered: bool = False) -> QIcon:
 class _ThemeLinkButton(QPushButton):
     """Recolour the existing icon at normal local style and pointer edges."""
 
+    _height_buddy=None
+
+    def set_height_buddy(self,widget) -> None:
+        """Never shorter than ``widget`` (the two-line button beside it), so the row reads as one band."""
+        self._height_buddy=widget
+        self.updateGeometry()
+
+    def _with_buddy_height(self,hint:QSize) -> QSize:
+        if self._height_buddy is not None:
+            hint.setHeight(max(hint.height(),self._height_buddy.sizeHint().height()))
+        return hint
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return self._with_buddy_height(super().sizeHint())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return self._with_buddy_height(super().minimumSizeHint())
+
     def _refresh_link_icon(self, *, hovered: bool | None = None):
         locked = self.isChecked()
         hovered = self.underMouse() if hovered is None else hovered
@@ -218,6 +236,10 @@ class ThemesTab(QWidget):
     def _link_row(link_button,theme_filter,*,after_link=None) -> QHBoxLayout:
         """The Linked / Independent button, an optional matched button, then the type-in filter across the free space."""
         row=QHBoxLayout(); row.setContentsMargins(0,0,0,0); row.setSpacing(12)
+        # One band: the Linked button and the filter follow the two-line button's height (their height buddy), so
+        # the row is one even band with no fixed pixels.
+        if after_link is not None and hasattr(link_button,"set_height_buddy"):
+            link_button.set_height_buddy(after_link)
         row.addWidget(link_button,0,Qt.AlignmentFlag.AlignVCenter)
         if after_link is not None:
             row.addWidget(after_link,0,Qt.AlignmentFlag.AlignVCenter)
