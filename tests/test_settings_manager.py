@@ -951,8 +951,14 @@ class TestSettingsManagerDefaults:
         ]
         assert manager.flush(timeout=5.0) is True
 
-        payload = json.loads(Path(manager.get_storage_path()).read_text(encoding="utf-8"))
-        assert payload["snapshot"]["visualizer_custom_presets"] == expected_cache
+        from core.settings.owner_files import join_snapshot, owner_paths
+
+        # The Custom cache lives in the Visualizer owner file; the profile is the join of its owner files.
+        snapshot = join_snapshot({
+            owner: json.loads(path.read_text(encoding="utf-8"))["snapshot"]
+            for owner, path in owner_paths(Path(manager.get_storage_path())).items()
+        })
+        assert snapshot["visualizer_custom_presets"] == expected_cache
         manager._settings.load()
         assert manager.get("visualizer_custom_presets") == expected_cache
         assert manager.get("widgets", {})["media"] == media_before
