@@ -932,6 +932,14 @@ simulation and primitive pieces live at their final native owners, while the Lab
 explicit fixture time/input before Settings or registration. Labs introduce no shadow renderer/solver, runtime
 scheduler, DSP lane, camera owner, palette or persistence authority, and production admission binds the same
 components rather than porting a finished prototype.
+
+**3D presentation quality is separate from authored Visualizer state.** The current inherited `scene3d_detail` tier
+remains presentation context, not a preset/Studio value. The admitted expansion in
+`Docs/Future_Work/Scene3D_Quality_Architecture.md` keeps one tier/inheritance authority and adds one
+capability-aware quality-feature registry so modes expose only meaningful granular rendering controls (for example
+MSAA, and VRS only after that mode proves a useful route). Mode descriptors declare feature membership; they do not
+duplicate feature semantics. Do not grow the tier object into an all-renderer-features god struct or add per-mode
+quality persistence/Settings islands.
 Waveform Ribbon (`waveform_ribbon`) must use `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` for reference custody, architecture dependencies,
 staged work packages, current operator mock authority and A–H visual evidence. The concept brief supplies original
 intent; newer operator direction and the current visual gap checklist (§0B) are recorded in that lab plan, and
