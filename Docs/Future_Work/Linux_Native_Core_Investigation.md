@@ -1,7 +1,19 @@
 # Linux native-core compatibility investigation
 
-`Linux_Plan.md` section 2 owns the live checklist; `Current_Plan.md` owns priority. This document holds source
-findings and evidence limits. Windows continuity and platform isolation follow the Linux compatibility guardrail.
+`Linux_Plan.md` owns residual Linux follow-up; `Current_Plan.md` owns global priority. This document is the
+evidence/history owner for the native Linux port and its limits. Windows continuity and platform isolation follow
+the Linux compatibility guardrail.
+
+## Closeout (4 Dec 2026)
+
+The native Linux port is accepted for the environment actually available: both current products built, installed
+and ran through their packaged native route in Debian WSL2 using software Vulkan/llvmpipe. DEB and AppImage hidden
+execution are proved. This is sufficient to close the former 8.20 global gate and proceed with Settings.
+
+It is deliberately **not** evidence of physical-Linux GPU performance, compositor-specific desktop behaviour,
+hardware audio endpoints, FUSE AppImage launch, Flathub publication, or every optional feed/media integration.
+Those are residual Linux-specific checks in `Linux_Plan.md`; they do not turn this completed port back into a
+cross-product prerequisite.
 
 ## Accepted build and bounded runtime milestone (2 Dec 2026)
 
@@ -25,10 +37,10 @@ the WSL share because Debian has no Git; no guard bypass or system package insta
 remain after the final process inventory.
 
 Terra High reviewed the proof/tooling corrections without blockers. Focused controls: 63 artifact/ELF tests,
-65 device-loss tests, 14 QRC/tool-layout tests pass. Remaining: Linux native bundle integration, remaining POSIX
-worker probes and product-route smoke; packaging/Runner UX and the canonical installer transaction gap remain
-actionable in Linux_Plan §2. Linux is not complete. Stop new work at the operator's 95%-used cutoff; resume there
-before Settings with its Spec and Studio prerequisites intact.
+65 device-loss tests, 14 QRC/tool-layout tests pass. At this historical point the remaining native bundle, POSIX worker and product-route work was still open.
+Those boundaries were subsequently exercised through the final packaged products and are superseded by the
+4 Dec closeout above. Retain these receipts as provenance; do not use this older paragraph to reinsert Linux
+ahead of Settings.
 
 ## Per-user installer upgrade rollback (3 Dec 2026)
 
