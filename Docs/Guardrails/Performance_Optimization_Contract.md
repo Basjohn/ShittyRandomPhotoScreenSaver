@@ -19,13 +19,17 @@ Cross-links:
 The September 2026 runtime audit explicitly rejected treating small theoretical CPU savings as permission to weaken the accepted logical freshness, Bubble fidelity, or Qt Quick scheduling authority. Do **not** re-propose, without new measured evidence, forced swap interval 1, arbitrary GIL switch/GC tuning, render-thread priority boosts, visualizer cadence/Update coalescing, speculative per-frame presentation caches, a Python display-refresh timer or `frameSwapped → requestUpdate()` rescue, legacy pending-paint/paint-ack throttles, or restoring the old QWidget/GL overlay repaint machinery. These ideas were tested or rejected for architecture/fidelity reasons, not merely forgotten. The prohibition on a Python-driven
 Vulkan/D3D port remains: rendering belongs to the compiled native core. Keep diagnostic deep traces opt-in and outside normal frame work.
 
-**Vulkan upscaling policy (operator override, 1 Dec 2026):** the earlier DLSS/FSR prohibition is withdrawn now that
-the native Vulkan core is in use. These techniques are eligible for a later measured optimisation; they are not
-the initial route. First investigate avoidable work, allocation/resource churn and Vulkan-specific opportunities
-at their existing owners. Keep the earlier thin-line, particle, transparency and temporal-response concerns as
-risks to measure on the affected content, rather than treating them as a categorical ban. Admission still requires
-this contract's fidelity, reactivity, cadence and lifecycle proof; permission to investigate upscaling does not
-itself accept a visual change or alter Qt Quick's scheduling authority. An old repair's **30-second/no-paint** workaround is not current Qt Quick policy.
+**Vulkan lossy-optimisation policy (operator override 1 Dec; VRS refinement 4 Dec 2026):** the earlier DLSS/FSR
+prohibition is withdrawn now that the native Vulkan core is in use, but temporal upscaling is not the initial lossy
+route. First remove avoidable exact work and allocation/resource churn. Then, where a measured 4K pass is
+fragment-shader-heavy and spatially smooth, test **Variable Rate Shading before temporal upscaling or blanket
+render scaling**, following `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6. VRS is still a lossy
+fidelity change: sharp lines, dots, particles, silhouettes, UI/text and other high-frequency content remain 1x1 unless
+new evidence and operator review explicitly reopen them. Keep the earlier thin-line, particle, transparency and
+temporal-response concerns as risks to measure on affected content rather than categorical bans on all future
+techniques. Any VRS, reduced-resolution, sample-count or upscaling admission still requires this contract's fidelity,
+reactivity, cadence and lifecycle proof; permission to investigate does not accept a visual change or alter Qt Quick's
+scheduling authority. An old repair's **30-second/no-paint** workaround is not current Qt Quick policy.
 
 ## 1. Definition of good performance
 
