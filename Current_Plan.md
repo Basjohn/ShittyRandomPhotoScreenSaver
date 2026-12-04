@@ -1664,9 +1664,17 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
     boxes in one group ending at one right edge, values left-aligned. Proof needs the Studio rendered for real
     (the lead's capture on the main checkout, which has the native core), at 100 % and 150 %.
   - [ ] Studio material density (operator, 5 Dec, small side task): "make the materialed areas about 30% less dense
-    in material." One change at the Studio's material source (the shared strength/density input its materialed
-    surfaces read), not per panel; before/after captures of the Studio on a light and a dark theme, lead pixel
-    review. Goes with the Studio control alignment box above (same capture, same agent).
+    in material." Where it is (operator, 5 Dec, with a screenshot of the Studio over a varied desktop): "The
+    density excess is mostly in the cards, controls and header zone ... While those elements should still be extra
+    legible they mismatch on many themes." So the cards (the two lower panels and their bucket rows), the controls
+    (value boxes, slider tracks, pickers) and the header zone (title bar and toolbar row) come down about 30 %
+    while staying the most legible surfaces of the window; the outer window material already lets the backdrop
+    through and is the reference they should sit closer to. One change at the Studio's material source for those
+    roles, not per panel. Goes with the Studio control alignment box above (same capture, same agent).
+    - Proof rule (operator, 5 Dec): "Material previews should always have a varied background to judge value
+      properly." Before/after captures sit over a varied backdrop (several hues and light and dark regions behind
+      the window, as in the operator's screenshot), never a flat colour, on at least one light and one dark theme;
+      text contrast on the cards and controls is measured before and after so legibility is shown, not asserted.
   - [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL, AFTER step 7 Settings persistence):** add a
     `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
     canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
