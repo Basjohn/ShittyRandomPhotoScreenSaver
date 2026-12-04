@@ -679,13 +679,15 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             result = save_visualizer_settings(self)
             # The Fullscreen Mode page's one value (a global Visualizer setting, never a preset value).
             result["fullscreen_overlays"] = self._fullscreen_page.values()
-            spotify_vis, mode_id, preset_index = self._merge_visualizer_section_save(
-                widgets,
-                result,
-                hydrated=True,
-            )
-            widgets["spotify_visualizer"] = spotify_vis
-            self._settings.set_widgets_map(widgets)
+            # The Custom cache (written by the merge) and the section are one committed change set: one revision.
+            with self._settings.change_set():
+                spotify_vis, mode_id, preset_index = self._merge_visualizer_section_save(
+                    widgets,
+                    result,
+                    hydrated=True,
+                )
+                widgets["spotify_visualizer"] = spotify_vis
+                self._settings.set_widgets_map(widgets)
             logger.debug(
                 "[VISUALIZERS_TAB] saved mode=%s preset=%d mode_activation=%s",
                 mode_id,
