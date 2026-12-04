@@ -46,6 +46,10 @@ def rederive_active_themes(settings) -> None:
     startup does, against the catalogs already built (no rescan), and persists nothing. Both activations are no-ops
     when the resolved theme is already active.
     """
+    from core.settings.surface_borders import resolve_settings_borderless
+    from ui.settings_theme_runtime import apply_settings_borderless
+
+    apply_settings_borderless(resolve_settings_borderless(settings.get("ui")))
     resolution = resolve_persisted_settings_theme(settings, get_current_settings_theme_catalog())
     activate_catalog_theme(resolution.entry)
     activate_widget_theme_state(

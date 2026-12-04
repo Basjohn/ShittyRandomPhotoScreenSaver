@@ -6,6 +6,7 @@ Neutral fills solve a combined density target once; ink never adds panel density
 from __future__ import annotations
 
 from collections import defaultdict
+from core.settings.surface_borders import is_decorative_border_role
 from core.settings.surface_opacity import is_surface_role, settings_surface_density
 from ui.settings_theme_spec import Rgba
 from ui.theme_semantics import composite_over, contrast_ratio, relative_luminance
@@ -189,8 +190,121 @@ def _correct_ink(ink, locations, *, state_ink=False):
     return opaque
 
 
-def project_settings_composition(theme, adjustment):
-    """One finite derived colour/native map per immutable theme and override."""
+BUCKET_RAIL_ROLE = "@bucket.rail"
+
+
+def project_settings_composition(theme, adjustment, *, borderless=False):
+    """One finite derived colour/native map per immutable theme and override.
+
+    Adds the derived connector-rail colour: structure, not decoration, so it is its own role (the theme's open
+    bucket border colour today) and no border treatment of the header ever reaches it. Borderless Settings
+    projects every decorative border role to transparent (same colour, alpha 0: widths and layout are kept) and
+    gives the input fields their own readable fill, since the edge no longer shapes them."""
+    colors, native = _project_composition(theme, adjustment)
+    colors[BUCKET_RAIL_ROLE] = theme.colors["bucket.open.border"]
+    if borderless:
+        _readable_fields(theme.colors, colors, native)
+        for role, color in list(colors.items()):
+            if is_decorative_border_role(role):
+                colors[role] = Rgba(color.r, color.g, color.b, 0)
+    return colors, native
+
+
+# Input fields that the (removed) edge used to shape, and the least contrast between a field's fill and the panel
+# it sits on (WCAG ratio of the composited colours, best over a black and a white desktop).
+BORDERLESS_FIELD_ROLES = ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface",
+                          "sources.rss_input.surface")
+BORDERLESS_FIELD_CONTRAST = 1.25
+
+
+def _readable_fields(raw, colors, native):
+    """Keep every input field a readable shape without its edge: a fill that is too close to its panel is moved
+    toward the theme's own input edge colour, by the least amount that reaches the contrast floor; fills that
+    already stand apart are untouched. (Legibility is checked against the theme's own ink, never re-inked.)"""
+    edge = raw["control.input.border"]
+    ink = colors["control.input.text"]
+    ink_is_light = relative_luminance(Rgba(ink.r, ink.g, ink.b)) >= .18
+    opposite = Rgba(0, 0, 0) if ink_is_light else Rgba(255, 255, 255)   # away from the ink: always legible
+    text_roles = ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
+    before = {role: colors.get(role) for role in BORDERLESS_FIELD_ROLES}
+
+    def legibility(trial, role):
+        if role not in text_roles:
+            return 99.0
+        return min(contrast_ratio(composite_over(ink, surface), surface)
+                   for parent in (_GROUP, _SUBSECTION) for pole in (0, 255)
+                   for surface in (_surface(native, trial, (*parent, role), pole),))
+
+    for role in BORDERLESS_FIELD_ROLES:
+        fill = colors.get(role)
+        if fill is None or fill.a == 0:
+            continue
+
+        def separation(candidate):
+            trial = {**colors, role: candidate}
+            # Best of a black and a white desktop: through a translucent (Glass) panel no single fill can stand
+            # apart from both extremes, and it must be visible over at least the desktop it is meant for.
+            return max(contrast_ratio(_surface(native, trial, _SUBSECTION, pole),
+                                      _surface(native, trial, (*_SUBSECTION, role), pole)) for pole in (0, 255))
+
+        if separation(fill) >= BORDERLESS_FIELD_CONTRAST:
+            continue
+        need = min(4.5, legibility(colors, role))       # the value text stays as legible as the theme made it
+        chosen = None
+        # Paths: the colour toward the theme's own input edge colour, then toward the pole away from the ink;
+        # each first moves the colour and then (material themes solve their fields to a faint overlay) the
+        # fill's alpha toward opaque. The first point that reaches the floor and keeps the text is the least change.
+        for target in (edge, opposite):
+            for step in range(1, 201):
+                weight = min(step, 100) / 100.0
+                alpha = round(fill.a + (255 - fill.a) * max(0, step - 100) / 100.0)
+                candidate = Rgba(*(round(f + (t - f) * weight) for f, t in ((fill.r, target.r), (fill.g, target.g),
+                                                                             (fill.b, target.b))), alpha)
+                trial = {**colors, role: candidate}
+                if separation(candidate) >= BORDERLESS_FIELD_CONTRAST and legibility(trial, role) >= need:
+                    chosen = candidate
+                    break
+            if chosen is not None:
+                break
+        colors[role] = chosen or Rgba(opposite.r, opposite.g, opposite.b, 255)
+    moved = [role for role in BORDERLESS_FIELD_ROLES if role in colors and colors[role] != before[role]]
+    if moved:
+        _readable_steppers(colors, native, moved)
+
+
+# The spin-box dots and the combo knob (one owner: the control.stepper roles) sit on the field fill; where the
+# borderless projection moved a fill they keep this least contrast (WCAG non-text) against every moved fill.
+BORDERLESS_STEPPER_ROLES = ("control.stepper.surface", "control.stepper.hover_surface",
+                            "control.stepper.pressed_surface")
+BORDERLESS_STEPPER_CONTRAST = 3.0
+
+
+def _readable_steppers(colors, native, moved):
+    def worst(candidate, trial):
+        return min(contrast_ratio(composite_over(candidate, surface), surface)
+                   for role in moved for pole in (0, 255)
+                   for surface in (_surface(native, trial, (*_SUBSECTION, role), pole),))
+
+    for role in BORDERLESS_STEPPER_ROLES:
+        stepper = colors.get(role)
+        if stepper is None or worst(stepper, colors) >= BORDERLESS_STEPPER_CONTRAST:
+            continue
+        best = (worst(stepper, colors), stepper)
+        for pole in (0, 255):
+            for step in range(1, 101):
+                candidate = Rgba(*(round(c + (pole - c) * step / 100.0) for c in (stepper.r, stepper.g, stepper.b)),
+                                 stepper.a)
+                ratio = worst(candidate, colors)
+                if ratio > best[0]:
+                    best = (ratio, candidate)
+                if ratio >= BORDERLESS_STEPPER_CONTRAST:
+                    break
+            if best[0] >= BORDERLESS_STEPPER_CONTRAST:
+                break
+        colors[role] = best[1]
+
+
+def _project_composition(theme, adjustment):
     raw = theme.colors
     native_raw = theme.backdrop.native_tint()
     mode = theme.backdrop.mode

@@ -401,7 +401,10 @@ def activate_persisted_settings_theme(
 
     from core.settings.surface_opacity import project_settings_opacity_adjust, resolve_opacity_adjust
 
+    from core.settings.surface_borders import project_settings_borderless, resolve_settings_borderless
+
     opacity_changed = project_settings_opacity_adjust(resolve_opacity_adjust(settings.get("widgets"), "settings"))
+    opacity_changed = project_settings_borderless(resolve_settings_borderless(settings.get("ui"))) or opacity_changed
     catalog = build_settings_theme_catalog(themes_directory)
     resolution = resolve_persisted_settings_theme(settings, catalog)
     activate_catalog_theme(resolution.entry, force_refresh=opacity_changed)
