@@ -37,7 +37,7 @@ close the unguarded edges before trusting it.
   its manifest, and records the core's hash in the frozen receipt; a static test pins that neither installer reads
   `native_module`. Every control was run and failed on the pre-change code; the lead reran the focused files on the
   merge and saw the audit refuse this checkout's missing build copy.
-- [ ] Final receipt (lead): one GitHub Windows batch, Screensaver + Dashboard, from the merged `main`. It must show,
+- [ ] Final receipt (lead; batch started 4 Dec, log `logs/lead_github_batch_20261204_closure.log`): one GitHub Windows batch, Screensaver + Dashboard, from the merged `main`. It must show,
   per product report: `ok` and `frozen` true; `module_sha256` equal to that job's native manifest hash;
   `isolation.hidden` containing `release/native_module` and `isolation.restored` true; every `products[]` entry with
   `artifact_sha256` equal to the manifest hash and `probe.module_path` inside `probe.runtime_root` (Screensaver:
@@ -50,7 +50,7 @@ close the unguarded edges before trusting it.
   and a concurrent retrieval that swaps `release/native_module` can race (one batch at a time is the rule).
 
 
-**Build output: `release/gitpack` (operator, 4 Dec; a fresh Sonnet 5.5 Medium agent, because the packaging agent
+**Build output: `release/gitpack` (operator, 4 Dec; agent `ae6cbc6e5c08951ae`, a fresh Sonnet 5.5 Medium agent, because the packaging agent
 ended over 200k; it also takes the two publication gaps the packaging audit reported, same owner):**
 - [ ] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
   of the core, so the folder can disagree with the product beside it (seen in run `20261204_001147_228122`). Only
@@ -584,7 +584,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         Visualizer and orphaning the newer edits (this machine runs an installed older build beside the source).
         The reverse tool writes `settings_v2.json` from the store and removes the v3 set. The installers' reset
         deletes the v3 set as well (slice 4; proven at the next build the operator calls).
-    - [ ] Slice 3, logical change set (fresh Sonnet 5.5 Medium agent; the lead audits the diff and reruns its
+    - [ ] Slice 3, logical change set (agent `aff2b10e28d82a259`, fresh Sonnet 5.5 Medium; the lead audits the diff and reruns its
       negatives before merge). One revision and the exact canonical changed keys for a committed set, through
       `SettingsManager -> JsonSettingsStore`; the file layout does not change in this slice. Covers: `set_many` as
       one set, the Settings-tab save of the Custom cache with the section as one revision, compare-before-bump for
@@ -1632,7 +1632,7 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
     a small style padding, never clipped and never oversized. One rule in the shared styled controls, not per tab;
     check every tab and the Studio at 100 % and 150 % DPI on full-resolution crops.
     Pulled forward (operator, 4 Dec: the lead orders it by best use of context). The border experiment's agent ended
-    over 200k, so a fresh Sonnet 5.5 Medium agent takes it, starting from `tools/settings_border_experiment.py` (the
+    over 200k, so a fresh Sonnet 5.5 Medium agent (`a3eea4d3e3bee17f4`) takes it, starting from `tools/settings_border_experiment.py` (the
     real-dialog offscreen capture) and the baselines in `references/settings_border_experiment/` as the before-state.
     What those baselines show (lead, 4 Dec): in Widgets > Steam > Appearance the Surface Material combo, the
     Font combo and the Font Size spin box start at one left edge and end at three different right edges, and both
