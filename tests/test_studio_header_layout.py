@@ -60,7 +60,9 @@ def header(qt_app):
         controller.bridge = StudioBridge(controller)
         window = QQuickWindow()
         window.resize(960, 600)                 # StudioWindowSurface's declared minimum
-        host = StudioShellHost(window, controller.bridge, lambda: None)
+        # The shell's scene is native-only; this window is never shown or rendered, so the header is measured with an
+        # inert core (nothing in it is called without a frame).
+        host = StudioShellHost(window, controller.bridge, native_core=object(), mode_id=mode)
         # An unshown window has no scene update to polish its Row positioners. Polish only geometry,
         # children first, until nested implicit sizes have propagated; never request or render a frame.
         def polish(item):

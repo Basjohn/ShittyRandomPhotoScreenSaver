@@ -61,4 +61,4 @@ def test_quick_actions_have_explicit_intent_and_do_not_modify_native_runtime():
     assert 'self.primary_tab_bar.setUsesScrollButtons(True)' in source
     assert 'navigation_row.addWidget(right_nav, 0, Qt.AlignmentFlag.AlignRight)' in source
     assert 'self.foundries_tab_button = QPushButton("FOUNDRIES")' in source
-    assert 'right_nav.setFixedWidth(right_nav_layout.sizeHint().width())' in source
+    assert 'right_nav_layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)' in source
