@@ -89,6 +89,8 @@ class _WriteRequest:
     # The owners this request must write (None: every owner). A newer pending request of the same store supersedes
     # the older one and carries the union of both owner sets.
     owners: Optional[frozenset] = None
+    # Files the loader refused (``QuarantineMove``): moved to ``backups/`` before anything is written.
+    moves: tuple = ()
 
 
 class OrderedSettingsPersistence:
@@ -151,10 +153,12 @@ class OrderedSettingsPersistence:
         metadata: Dict[str, Any],
         callback: _CompletionCallback,
         owners: Optional[frozenset] = None,
+        moves: tuple = (),
     ) -> PersistenceTicket:
         """Accept one immutable store snapshot without doing file I/O.
 
-        ``owners`` names the owner files the snapshot must rewrite (None: all of them).
+        ``owners`` names the owner files the snapshot must rewrite (None: all of them); ``moves`` the refused files
+        to move to ``backups/`` first.
         """
 
         with self._condition:
@@ -180,6 +184,7 @@ class OrderedSettingsPersistence:
                 enqueued_ns=time.perf_counter_ns(),
                 tickets=[ticket],
                 owners=None if owners is None else frozenset(owners),
+                moves=tuple(moves),
             )
 
             latest_state_revision = self._latest_state_revision_by_owner.get(
@@ -209,6 +214,7 @@ class OrderedSettingsPersistence:
                     request.owners = None
                 else:
                     request.owners = previous.owners | request.owners
+                request.moves = tuple(dict.fromkeys((*previous.moves, *request.moves)))
                 self._pending[request.owner_key] = request
                 self._coalesced += 1
             else:
@@ -456,6 +462,8 @@ def _write_snapshot(request: _WriteRequest) -> None:
     paths = owner_paths(request.path)
     request.path.parent.mkdir(parents=True, exist_ok=True)
 
+    for move in request.moves:
+        _move_to_backups(move.path, move.kind, move.sha256)
     own_leftover = _finish_foreign_record(request.path)                                           # C0
 
     payloads = {
@@ -501,6 +509,25 @@ def _write_replace(target: Path, data: bytes) -> None:
         raise
 
 
+def _move_to_backups(path: Path, kind: str, expected_sha256: Optional[str]) -> None:
+    """Move a refused file to ``backups/<name>.<kind>-<utc>`` (atomic rename, same directory tree).
+
+    Only while its bytes still are the ones the loader refused: a good file another process wrote since stays.
+    """
+    if _file_digest(path) is None or (expected_sha256 is not None and _file_digest(path) != expected_sha256):
+        return
+    backups = path.parent / "backups"
+    backups.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    destination = backups / f"{path.name}.{kind}-{stamp}"
+    counter = 1
+    while destination.exists():
+        destination = backups / f"{path.name}.{kind}-{stamp}-{counter}"
+        counter += 1
+    os.replace(path, destination)
+    logger.warning("[SETTINGS_PERSIST] Moved %s file %s to %s", kind, path, destination)
+
+
 def _file_digest(path: Path) -> Optional[str]:
     try:
         return sha256_hex(path.read_bytes())
@@ -529,7 +556,8 @@ def _finish_foreign_record(main_path: Path) -> bool:
         return False
     record = parse_record(raw)
     if record is None:
-        logger.warning("[SETTINGS_PERSIST] Ignoring an unreadable redo record %s", path)
+        logger.warning("[SETTINGS_PERSIST] Setting aside an unreadable redo record %s", path)
+        _move_to_backups(path, "corrupt", sha256_hex(raw))
         return False
     if record.pid == os.getpid():
         return True
