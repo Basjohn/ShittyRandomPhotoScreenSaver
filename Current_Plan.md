@@ -223,7 +223,7 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
 - Decided (operator, 4 Dec, from the references): "having an optional Borderless Settings button would be valuable.
   When we do theme unification it will be Borderless Settings and Borderless Widgets. Because they are long names
   they should be two lines in one button, neatly and stylised."
-- [ ] **Borderless Settings** (optional, off by default, so today's look is unchanged until it is pressed): a toggle
+- [ ] **Borderless Settings** (agent `aaa55cd0be1cdab51`, Sonnet 5.5 Medium, dispatched 5 Dec; optional, off by default, so today's look is unchanged until it is pressed): a toggle
   button beside the existing Borderless control's home on the theme pages, removing the decorative window, panel,
   sidebar, bucket-header and control borders of the Settings dialog through the theme/style owner (the experiment's
   "removed" overrides are the starting set). Connector rails stay. It is a stored setting with a canonical default,
@@ -626,7 +626,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       the store lock is held for the whole body of the Visualizers tab save (measure before changing; L0-L7 reworks
       that save); a peer manager on the same store gets its notice from the committing manager's set, not its own
       (stated in the contract by 4b); the `sync()` early return has no test (4a adds it with the dirty owner set).
-    - [ ] Slice 4a, owner files and the commit (core-critical: one fresh Sonnet 5.5 agent at High; the lead's rulings
+    - [ ] Slice 4a, owner files and the commit (agent `a175b9d7aa47e522d`, core-critical: one fresh Sonnet 5.5 agent at High; the lead's rulings
       and the contract's sections 1 to 4 and 9 are fixed inputs, not open questions). In order, one commit each:
       (1) pure functions with unit tests: split a snapshot into the `main` and `visualizer` payloads by `owner_of`
       and join them back, the record's shape and digests, the per-owner replay rule; (2) the store's `_dirty` flag
@@ -1719,7 +1719,7 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       `test_godzip_foundry_cmd_quick_actions.py::test_quick_actions_have_explicit_intent_and_do_not_modify_native_runtime`,
       `test_foundry_nav_and_eb_postport_20261119.py::test_foundry_right_navigation_has_its_own_reserved_row`.
       Each is repaired to test the behaviour it names or removed with the reason.
-  - [ ] Studio control alignment (split from the box above, 5 Dec): the Settings agent could not render the Studio
+  - [ ] Studio control alignment (split from the box above, 5 Dec; agent `acc80c468ced908c0`, Sonnet 5.5 Medium, with the density box): the Settings agent could not render the Studio
     in its worktree (no native core there; the offscreen probe failed at `QQuickRenderControl::initialize`). By
     reading `StudioShell.qml`, `studioModePicker` (width 190) and `fixtureBox` (width 230) are fixed widths, not
     model-following. Same rule as Settings: combos as wide as their longest item plus the style padding, spin
