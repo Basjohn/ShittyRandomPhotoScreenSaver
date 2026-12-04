@@ -254,10 +254,12 @@ def run_controls(args, root) -> int:
             pump(0.6)
         image = dialog.grab().toImage()
         flat = QImage(image.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        flat.setDevicePixelRatio(image.devicePixelRatio())      # draw in logical units: the grab fills the canvas
         flat.fill(QColor(*BACKDROPS["dark"]))
         painter = QPainter(flat)
         painter.drawImage(0, 0, image)
         painter.end()
+        flat.setDevicePixelRatio(1.0)
         flat.convertToFormat(QImage.Format.Format_RGB32).save(str(out / f"{label}__{args.dpr:g}x.png"))
         return {"label": label, "controls": rows, "dpr": float(dialog.devicePixelRatioF())}
 
