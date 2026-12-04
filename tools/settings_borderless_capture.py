@@ -4,8 +4,9 @@ Renders the REAL ``SettingsDialog`` offscreen (never shown on a real screen), on
 Themes > Setting Themes, Themes > Widget Themes, and Widgets > Steam > Achievement Pulse > Appearance (a
 control-heavy page with nested buckets and connector rails). Each theme is captured with Borderless Settings off,
 then the Borderless Settings button is pressed live (the product's own path) and the same pages are captured again.
-Every capture is composited over one fixed, VARIED synthetic backdrop (gradient + bands + a checker block), because
-the offscreen dialog has no desktop behind it and the native blur/frame do not exist offscreen.
+Every capture is composited over each of the operator's wallpapers (a dark and a bright one by default,
+``--wallpapers`` names others; read-only), because the offscreen dialog has no desktop behind it and the native
+blur/frame do not exist offscreen.
 
 ``PY tools/settings_borderless_capture.py --label NAME --dpr 1`` (and ``--dpr 1.5``).  Output defaults to
 ``evidence_dir("settings", "borderless_settings", label)``; files are ``<theme>__<page>__<off|on>__<dpr>x.png``.
@@ -21,6 +22,9 @@ import sys
 import time
 from pathlib import Path
 
+# Operator, 5 Dec: a varied background is one of the operator's own wallpapers, a dark and a bright one.
+WALLPAPER_SET = Path(r"C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET")
+DEFAULT_WALLPAPERS = (WALLPAPER_SET / "Usu_Underwater_Lab_1440p.png", WALLPAPER_SET / "656207.jpg")
 W, H = 1280, 760
 STEAM_BUCKETS = ("Achievement Pulse", "Appearance")
 SCROLL_ABOVE = 230
@@ -59,9 +63,13 @@ def main(argv=None) -> int:
     parser.add_argument("--count", type=int, default=4)
     parser.add_argument("--off-only", action="store_true")
     parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"))
+    parser.add_argument("--wallpapers", type=Path, nargs="+", default=list(DEFAULT_WALLPAPERS))
     args = parser.parse_args(argv)
     if args.compare:
         return compare(Path(args.compare[0]), Path(args.compare[1]))
+    missing = [str(path) for path in args.wallpapers if not path.is_file()]
+    if missing:
+        parser.error("wallpaper not found: " + ", ".join(missing))
 
     sys.path.insert(0, os.path.abspath(args.repo))
     from tools import artifact_paths
@@ -72,7 +80,7 @@ def main(argv=None) -> int:
     os.chdir(root)
 
     from PySide6.QtCore import QCoreApplication
-    from PySide6.QtGui import QColor, QGuiApplication, QImage, QLinearGradient, QPainter
+    from PySide6.QtGui import QGuiApplication, QImage, QPainter
     from PySide6.QtWidgets import QApplication, QCheckBox, QPushButton, QScrollArea
 
     app = QApplication.instance() or QApplication([])
@@ -95,33 +103,31 @@ def main(argv=None) -> int:
         while time.monotonic() < end:
             QCoreApplication.processEvents()
 
-    def backdrop(size, dpr):
-        """One fixed varied backdrop: diagonal dark-to-light gradient, colour bands and a checker block."""
+    wallpaper_images = {path.stem: QImage(str(path)) for path in args.wallpapers}
+    for path in args.wallpapers:
+        if wallpaper_images[path.stem].isNull():
+            parser.error(f"wallpaper could not be read: {path}")
+
+    def backdrop(size, wallpaper):
+        """The operator's wallpaper, scaled to cover the capture and centre-cropped (read-only use)."""
+        from PySide6.QtCore import Qt
+        scaled = wallpaper.scaled(size, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                  Qt.TransformationMode.SmoothTransformation)
         image = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
         painter = QPainter(image)
-        w, h = size.width(), size.height()
-        gradient = QLinearGradient(0, 0, w, h)
-        gradient.setColorAt(0.0, QColor(12, 16, 28))
-        gradient.setColorAt(0.5, QColor(120, 150, 170))
-        gradient.setColorAt(1.0, QColor(238, 232, 214))
-        painter.fillRect(0, 0, w, h, gradient)
-        for i, colour in enumerate(((200, 60, 40), (40, 160, 90), (60, 90, 200), (230, 190, 40))):
-            painter.fillRect(int(w * (0.08 + 0.2 * i)), 0, int(w * 0.07), h, QColor(*colour, 150))
-        block = int(48 * dpr)
-        for ix in range(0, w, block):
-            for iy in range(h // 2, h, block):
-                if (ix // block + iy // block) % 2 == 0:
-                    painter.fillRect(ix, iy, block, block, QColor(255, 255, 255, 70))
+        painter.drawImage(-(scaled.width() - size.width()) // 2, -(scaled.height() - size.height()) // 2, scaled)
         painter.end()
         return image
 
     def save(dialog, name):
         image = dialog.grab().toImage()
-        flat = backdrop(image.size(), image.devicePixelRatio())
-        painter = QPainter(flat)
-        painter.drawImage(0, 0, image)
-        painter.end()
-        flat.convertToFormat(QImage.Format.Format_RGB32).save(str(out / f"{name}__{args.dpr:g}x.png"))
+        for stem_name, wallpaper in wallpaper_images.items():
+            flat = backdrop(image.size(), wallpaper)
+            painter = QPainter(flat)
+            painter.drawImage(0, 0, image)
+            painter.end()
+            flat.convertToFormat(QImage.Format.Format_RGB32).save(
+                str(out / f"{name}__{stem_name}__{args.dpr:g}x.png"))
 
     catalog = build_settings_theme_catalog(root / "themes")
     chosen = pick_themes(catalog.entries, args.count)
