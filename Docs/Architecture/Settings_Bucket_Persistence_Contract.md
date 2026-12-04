@@ -97,6 +97,27 @@ The planned implementation and proof proceed in these bounded slices:
    compare the same real-sized workload before and after and run the planned invisible saver check. A compiled run is
    only made when the operator calls one. Update the affected `Spec.md` and focused contracts with the landed design.
 
+### Implementation audit bar
+
+This storage change has a large blast radius despite looking mechanical. A bounded implementer may execute it, but
+the following receipts are mandatory before merge and are checked independently from the implementer's summary:
+
+- one owner inventory showing every writer, direct reader, migration/import/reset/backup caller and profile root that
+  changes or deliberately remains untouched;
+- no-change operations proving zero revision movement, zero durable write and no notification churn;
+- one mixed-owner committed change proving one semantic revision and exact changed-key notification;
+- fault injection at the recoverable commit boundary proving a crash/failed flush exposes all-old or all-new state,
+  never mixed owner revisions;
+- forward and reverse migration on synthetic profiles, including backup/restore and interrupted migration;
+- byte preservation for untouched owner files and isolation between Normal/Dashboard profiles;
+- caller sweep after the final shape is known, not only after the first implementation pass;
+- an independent audit of the diff and receipts for duplicate settings authority, second writer/thread, hidden
+  polling, widened migration scope, or tests that only restate implementation internals.
+
+If any of those requires changing the documented authority chain
+`SettingsManager -> JsonSettingsStore -> OrderedSettingsPersistence`, stop and redesign at the lead level instead
+of teaching a local patch around the invariant.
+
 ## Coverage
 
 Focused regression coverage lives in `tests/test_settings_active_bucket_path.py`,
