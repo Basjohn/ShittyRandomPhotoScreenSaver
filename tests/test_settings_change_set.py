@@ -197,16 +197,28 @@ def test_set_many_listeners_read_the_whole_set_not_half_of_it(manager):
 
 
 def test_set_many_with_display_keys_names_the_derived_bindings(manager):
+    """Audit: the derived ``display.monitor_bindings`` must be in the same revision's key list. The expected set is
+    not computed from the code under test: a selection write always derives a binding table, which a fresh profile
+    does not store yet, so a writer that drops the derived write leaves the key out and fails here."""
     store = _store(manager)
-    selection = manager.get("display.show_on_monitors")
-    other = [] if selection else [0]
+    if manager.get("display.show_on_monitors") == []:
+        pytest.skip("fresh profile already holds the empty selection")
     before = _revision(manager)
-    manager.set_many({"display.show_on_monitors": other})
-    if _revision(manager) == before:
-        pytest.skip("selection normalised to the stored one on this machine")
+    manager.set_many({"display.show_on_monitors": []})
+    assert _revision(manager) == before + 1
+    assert set(store.last_change_set.keys) == {"display.show_on_monitors", "display.monitor_bindings"}
+    assert store.last_change_set.owners == frozenset({MAIN_OWNER})
+    _settle(manager)
+
+
+def test_a_display_section_set_is_one_revision_naming_every_leaf(manager):
+    """Audit: ``set("display", {...})`` with several leaves outside ``set_many`` is one committed set."""
+    store = _store(manager)
+    _settle(manager)
+    before = _revision(manager)
+    manager.set("display", {"show_on_monitors": [], "monitor_bindings": {}})
     assert _revision(manager) == before + 1
     assert "display.show_on_monitors" in store.last_change_set.keys
-    assert store.last_change_set.owners == frozenset({MAIN_OWNER})
     _settle(manager)
 
 
@@ -242,10 +254,12 @@ def test_a_flush_inside_an_open_set_is_refused_and_a_sync_admits_nothing(manager
     store = _store(manager)
     a = _scalar_keys(manager, 1, "")[0]
     _settle(manager)
+    requested = store.persistence_snapshot()["last_requested_state_revision"]
     with manager.change_set():
         manager.set(a, _flip(manager.get(a)))
         assert store.sync() is True
-        assert store.persistence_snapshot()["last_requested_state_revision"] < store.state_revision + 1
+        # Audit: the old form (`< state_revision + 1`) could not fail; nothing may be requested inside the set.
+        assert store.persistence_snapshot()["last_requested_state_revision"] == requested
         with pytest.raises(SettingsDurabilityError):
             store.flush()
     _settle(manager)
@@ -349,9 +363,14 @@ def test_I5_import_is_one_revision_covering_both_owners(manager, tmp_path):
     manager.set_many({key: _flip(manager.get(key)),
                       f"{SECTION}.{section_key}": _flip(manager.get(SECTION)[section_key])})
     _settle(manager)
+    # Audit: a stale schema stamp makes the import write its data (replace_all) and then the stamp: two writes that
+    # must still be one revision. Without the stale stamp the import is one write and the test cannot fail.
+    stamp = manager._VISUALIZER_SCHEMA_METADATA_KEY
+    store.update_metadata(**{stamp: 0})
     before = _revision(manager)
     published = _record(manager)
     assert manager.import_from_sst(str(path))
+    assert store.metadata()[stamp] == manager._VISUALIZER_SCHEMA_VERSION
     assert _revision(manager) == before + 1
     assert store.last_change_set.owners == frozenset({MAIN_OWNER, VISUALIZER_OWNER})
     assert published[-1] == "*"
@@ -417,7 +436,10 @@ def _destroy(dialog) -> None:
 _SAVING_TABS = ("display", "transitions", "visualizers", "widgets")
 
 
-def _save_every_built_tab(dialog) -> None:
+def _save_every_built_tab(dialog) -> list:
+    """Save every tab that exists; returns the tabs whose save was really called (audit: a no-edit test that saved
+    nothing would pass vacuously, so the callers assert on this list)."""
+    saved: list = []
     for key in _SAVING_TABS:
         tab = dialog._get_tab_instance(key)
         if tab is None:
@@ -428,11 +450,13 @@ def _save_every_built_tab(dialog) -> None:
             save = getattr(tab, name, None)
             if callable(save):
                 save()
+                saved.append(key)
                 break
         flush = getattr(tab, "flush_pending_changes", None)
         if callable(flush):
             flush()
         QCoreApplication.processEvents()
+    return saved
 
 
 @pytest.mark.qt
@@ -451,7 +475,8 @@ def test_opening_settings_and_saving_without_edits_moves_no_revision(dialog_mana
     revision = _revision(manager)
     marker = _store(manager).change_marker()
     last = _store(manager).last_change_set
-    _save_every_built_tab(dialog)
+    saved = _save_every_built_tab(dialog)
+    assert "visualizers" in saved, f"the no-edit save reached only {saved}"
     assert _store(manager).change_marker() == marker, (
         f"a no-edit save wrote {_store(manager).last_change_set}")
     assert _revision(manager) == revision
