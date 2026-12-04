@@ -197,6 +197,12 @@ Primary current sources:
 
 VRS is a **shading-density optimisation, not a new renderer and not a quality tier by itself**.
 
+**Product-surface ownership:** this document decides whether a renderer/pass earns VRS. User-facing persistence,
+inheritance and Settings controls belong to `Docs/Future_Work/Scene3D_Quality_Architecture.md` / Current Plan 8.10.
+Do not add a mode-local VRS key, Studio property or bespoke Settings row directly from a successful benchmark.
+A mode may finish the renderer experiment first; it enters Settings only through the shared quality-feature registry
+after 8.10a/b exists.
+
 1. Query `QRhi::VariableRateShading` and `supportedShadingRates(sampleCount)` on the actual target/device. Never
    assume 2x2 or a coarser rate is legal with the pass's current MSAA count.
 2. First experiment is deliberately simple: one existing expensive smooth pass, identical 4K target/camera/input,
@@ -257,7 +263,9 @@ An agent claiming VRS value supplies one small packet, not a new benchmark frame
 - full-resolution before/after stills plus edge/highlight crops, and a short native motion capture if the pass moves;
 - pixel-diff summary for information only, never an automatic artistic acceptance oracle;
 - explicit verdict: **reject / conditional / operator-accepted**, with the rejected experiment removed cleanly;
-- feature-off path allocates no VRS-only map/resource and restores exact original pixels.
+- feature-off path allocates no VRS-only map/resource and restores exact original pixels;
+- if operator-accepted, name the exact admitted mode/pass recipe for 8.10d; **do not implement its user-facing
+  setting in this optimization slice** unless the shared 3D Quality feature architecture already exists.
 
 ### 6.5 Subgroup operations: targeted only
 
