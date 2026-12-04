@@ -27,6 +27,10 @@ product's download is refused unless its carried core is exactly that run's vali
 says it loaded frozen. A product retrieval does not publish that folder (``RemoteTarget.published_dirs``): only the
 native target writes ``release/native_module`` locally, so it can never disagree by last writer with a product.
 
+After a whole batch succeeded, ``collect_gitpack`` moves the items the operator normally publishes into the flat
+``release/gitpack`` (``GITPACK_KINDS``): its last stage, run by Build Runner once every compile, validation, probe and
+installer step is over.
+
 Nothing here compiles anything locally. Docs/Guides/GitHub_Remote_Build.md is the operator guide.
 
     python tools/github_remote_build.py run --target screensaver --target dashboard
@@ -190,6 +194,38 @@ TARGETS: dict[str, RemoteTarget] = {
 }
 ALL_TARGETS: dict[str, RemoteTarget] = {**TARGETS, **MODULE_TARGETS}
 SHADERS_DIR = "shaders"
+
+# ``release/gitpack``: the one flat folder the operator publishes from (4 Dec). It is the last stage of a build batch
+# (``collect_gitpack``), declared here once by artifact kind. A kind is collected only when the Build Runner job that
+# makes it succeeded in the batch. ``{version}`` is the batch's app version. The Linux Screensaver is never listed
+# ("wayland is hostile to screensavers generally"). The DEB and AppImage come from the local Debian lane, not from
+# the batch's own Linux job, so they are collected when they are there for this version; an item that is not there is
+# reported as absent, never invented.
+GITPACK_DIR = "gitpack"
+
+
+@dataclass(frozen=True)
+class GitpackKind:
+    job: str              # the Build Runner job whose success makes the kind collectable
+    folder: str           # where the job leaves it, relative to ``release/``
+    name: str             # the file name, ``{version}`` filled with the batch's version
+
+    def filename(self, version: str) -> str:
+        return self.name.format(version=version)
+
+    @property
+    def family(self) -> str:
+        """Every version of this kind (a glob): a replaced item takes its older versions out of ``gitpack``."""
+        return self.name.format(version="*")
+
+
+GITPACK_KINDS: tuple[GitpackKind, ...] = (
+    GitpackKind("screensaver_installer", "installers", "Setup_SRPSS_Screensaver_Win-x64.exe"),
+    GitpackKind("dashboard_installer", "installers", "Setup_SRPSS_Dashboard_Win-x64.exe"),
+    GitpackKind("linux_dashboard", "linux", "SRPSS-{version}-linux-dashboard-x86_64.tar.gz"),
+    GitpackKind("linux_dashboard", "linux/deb-debian13", "srpss-dashboard_{version}_amd64.deb"),
+    GitpackKind("linux_dashboard", "linux/appimage", "SRPSS-{version}-linux-dashboard-x86_64.AppImage"),
+)
 
 class RemoteBuildError(RuntimeError):
     """A remote build, its retrieval or its validation failed; the published payload is untouched."""
@@ -921,6 +957,54 @@ def publish_payload(staging: Path, release_dir: Path, target_key: str) -> tuple[
         if backup is not None:
             shutil.rmtree(backup, ignore_errors=True)
     return tuple(release_dir / directory for directory in target.published_dirs)
+
+
+@dataclass(frozen=True)
+class GitpackResult:
+    moved: tuple[Path, ...] = ()
+    absent: tuple[str, ...] = ()          # built kinds whose file was not there (reported, never invented)
+
+
+def gitpack_has(release_dir: Path, job_key: str) -> bool:
+    """Whether ``release/gitpack`` holds an item of a kind this job makes (its output was collected, not lost)."""
+    folder = release_dir / GITPACK_DIR
+    return any(any(folder.glob(kind.family)) for kind in GITPACK_KINDS if kind.job == job_key and folder.is_dir())
+
+
+def collect_gitpack(release_dir: Path, built: Sequence[str], version: str, *, batch_ok: bool) -> GitpackResult:
+    """The last stage of a build batch: move what the operator normally publishes into ``release/gitpack``.
+
+    Called by Build Runner only after every compile, validation, probe and installer step has finished, so nothing
+    collected here can feed a later validator, probe, manifest or installer. ``built`` are the jobs that succeeded in
+    this batch: only their kinds move, earlier items of the other kinds stay. A batch that did not wholly succeed
+    (``batch_ok`` false) moves nothing. Every item arrives under a temporary name and replaces its older self in one
+    rename, so a half-written file never carries the real name; an item that is not there is reported as absent."""
+    if not batch_ok:
+        return GitpackResult()
+    wanted = [(kind, release_dir / kind.folder / kind.filename(version)) for kind in GITPACK_KINDS if kind.job in built]
+    present = [(kind, path) for kind, path in wanted if path.is_file()]
+    absent = tuple(kind.filename(version) for kind, path in wanted if not path.is_file())
+    folder = release_dir / GITPACK_DIR
+    moved: list[Path] = []
+    if present:
+        folder.mkdir(parents=True, exist_ok=True)
+    tag = uuid.uuid4().hex[:8]
+    for kind, source in present:
+        final = folder / source.name
+        incoming = folder / f".incoming_{tag}_{source.name}"
+        try:
+            shutil.move(str(source), str(incoming))
+            os.replace(incoming, final)
+        except OSError as exc:
+            incoming.unlink(missing_ok=True)
+            done = ", ".join(path.name for path in moved) or "nothing"
+            raise RemoteBuildError(f"could not collect {source.name} into release/gitpack ({exc}); "
+                                   f"already collected whole: {done}") from exc
+        moved.append(final)
+        for older in folder.glob(kind.family):
+            if older != final and older.is_file():
+                older.unlink(missing_ok=True)
+    return GitpackResult(tuple(moved), absent)
 
 
 # ------------------------------------------------------------------------------------------------- GitHub CLI

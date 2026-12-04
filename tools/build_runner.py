@@ -1406,8 +1406,12 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
                 + ", ".join(missing_distributions)
             )
 
+    from tools import github_remote_build as remote
+
     for job in jobs:
-        if job.default_selected and not job.expected_artifact.exists():
+        # An installer moved into release/gitpack by the last batch is collected, not missing.
+        if (job.default_selected and not job.expected_artifact.exists()
+                and not remote.gitpack_has(job.output_dir.parent, job.key)):
             result.warnings.append(f"{job.name}: output does not exist yet")
 
     return result
@@ -3666,8 +3670,8 @@ class BuildRunnerApp:
             for thread in linux_threads:
                 thread.join()                      # both Linux runs complete before pipeline_done
             aborted = process_owner.cancellation_requested
-            all_ok = all(result.returncode == 0 for result in (
-                *remote_results.values(), *local_results.values(), *linux_results.values()))
+            every_result = {**remote_results, **local_results, **linux_results}
+            all_ok = all(result.returncode == 0 for result in every_result.values())
             if aborted:
                 message = "Pipeline aborted by operator. Active GitHub runs were cancelled."
             else:
@@ -3676,6 +3680,21 @@ class BuildRunnerApp:
                     if all_ok
                     else "Pipeline completed with one or more failures."
                 )
+            if all_ok and not aborted:
+                # The last stage, after every compile, validation, probe and installer: the items the operator
+                # publishes move into release/gitpack. A failed or aborted batch moves nothing.
+                try:
+                    collected = remote.collect_gitpack(
+                        by_key["dashboard"].output_dir.parent,
+                        [key for key, result in every_result.items() if result.returncode == 0],
+                        APP_VERSION, batch_ok=True)
+                    if collected.moved:
+                        message += f" Collected {len(collected.moved)} item(s) into release/{remote.GITPACK_DIR}."
+                    if collected.absent:
+                        message += " Not found to collect: " + ", ".join(collected.absent) + "."
+                except (remote.RemoteBuildError, OSError) as exc:
+                    all_ok = False
+                    message = f"Pipeline completed, but collecting into release/{remote.GITPACK_DIR} failed: {exc}"
             done = ("pipeline_done", all_ok and not aborted, message, aborted)
         except BuildPipelineCancelled:
             done = ("pipeline_done", False, "Pipeline aborted by operator.", True)
