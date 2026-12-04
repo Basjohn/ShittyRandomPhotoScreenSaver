@@ -240,9 +240,10 @@ def main() -> int:
     mode = args.mode
     activation = resolve_visualizer_activation_payload({"mode": mode, f"preset_{mode}": args.preset - 1}, mode=mode)
     if args.card_extent == "live":
-        from core.settings.settings_manager import SettingsManager
+        from tools.profile_copy import copied_settings_manager
         from ui.studio.settings_link import live_card_extent
-        saved = SettingsManager().get("widgets")          # read only: nothing is written
+        with copied_settings_manager("waveform_studio_capture") as manager:      # a scratch copy of the profile
+            saved = manager.get("widgets")
         extent = live_card_extent(saved, mode)
         if args.border is None and isinstance(saved, dict):
             border = (saved.get("global") or {}).get("card_border_width_px")
@@ -261,8 +262,9 @@ def main() -> int:
         values[key.strip()] = json.loads(text)
     store = MemoryStore(values, get_preset_names(mode)[args.preset - 1], extent, args.border)
     if args.card_extent == "live":
-        from core.settings.settings_manager import SettingsManager
-        folders = SettingsManager().get("sources.folders") or []       # read only
+        from tools.profile_copy import copied_settings_manager
+        with copied_settings_manager("waveform_studio_capture") as manager:      # a scratch copy of the profile
+            folders = manager.get("sources.folders") or []
         store.folders = folders if isinstance(folders, (list, tuple)) else [folders]
     surfaces = []
 

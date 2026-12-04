@@ -79,6 +79,57 @@ def test_reverse_split_refuses_a_profile_that_is_not_in_the_v3_layout(tmp_path):
     assert not list(tmp_path.rglob("settings_v2.json"))
 
 
+# ------------------------------------------------------------------------------------- the live-check profile copy
+def test_live_check_edits_a_copied_v3_profile_through_the_store_and_the_source_is_untouched(tmp_path):
+    from tools.visualizer_live_check import _prepare_profile, retire_profile_copy
+
+    appdata = tmp_path / "appdata"
+    for application in ("Screensaver", "Dashboard"):
+        source = SettingsManager(organization="Test", application=application, storage_base_dir=appdata)
+        assert source.flush(timeout=5.0)
+    source_files = {p.relative_to(appdata): p.read_bytes() for p in appdata.rglob("settings_v3*.json")}
+    assert source_files, "the source profile is the v3 owner files"
+    mode = "shockwave_grid"
+    root = _prepare_profile(tmp_path / "run", mode, 1, {}, appdata_root=appdata)
+    copy = SettingsManager(organization="Test", application="Dashboard", storage_base_dir=root)
+    assert copy.get(SECTION)["mode"] == mode and copy.get(SECTION)[f"preset_{mode}"] == 0
+    assert {p.relative_to(appdata): p.read_bytes() for p in appdata.rglob("settings_v3*.json")} == source_files
+    kept = {p.name for p in retire_profile_copy(tmp_path / "run")}
+    assert {"run_settings_v3_dashboard.json", "run_settings_v3_dashboard.visualizer.json"} <= kept
+
+
+def test_the_tools_copy_the_v3_set_and_never_the_redo_record(tmp_path):
+    from tools.profile_copy import copy_profile_files
+
+    real = tmp_path / "real"
+    real.mkdir()
+    for name in ("settings_v3.json", "settings_v3.visualizer.json", "settings_v3.commit.json", "settings_v2.json"):
+        (real / name).write_bytes(name.encode())
+    copied = copy_profile_files(real, tmp_path / "scratch")
+    assert sorted(p.name for p in copied) == ["settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json"]
+    assert all(p.read_bytes() == p.name.encode() for p in copied)
+    only = copy_profile_files(real, tmp_path / "scratch2", only=real / "settings_v3.json")
+    assert sorted(p.name for p in only) == ["settings_v3.json", "settings_v3.visualizer.json"]
+    assert {p.name: p.read_bytes() for p in real.iterdir()} == {p.name: p.name.encode() for p in real.iterdir()}
+
+
+def test_a_tool_reads_the_operators_settings_through_a_scratch_copy_and_never_changes_the_real_files(tmp_path, monkeypatch):
+    from tools.profile_copy import copied_settings_manager
+
+    appdata = tmp_path / "appdata"
+    real = SettingsManager(organization="Test", application="Screensaver", storage_base_dir=appdata)
+    real.set(SECTION, {**dict(real.get(SECTION) or {}), "mode": "shockwave_grid"})
+    assert real.flush(timeout=5.0)
+    real_files = {p.name: p.read_bytes() for p in (appdata / "SRPSS").iterdir()}
+    monkeypatch.setenv("APPDATA", str(appdata))
+    with copied_settings_manager("callers_slice4b_probe") as copy:
+        assert copy.get(SECTION)["mode"] == "shockwave_grid"
+        copy.set(SECTION, {**copy.get(SECTION), "mode": "bubble"})              # what a tool's manager may do
+        assert copy.flush(timeout=5.0)
+        assert copy._storage_path.parent != (appdata / "SRPSS")
+    assert {p.name: p.read_bytes() for p in (appdata / "SRPSS").iterdir()} == real_files
+
+
 def test_backup_settings_is_gone(manager):
     assert not hasattr(manager, "backup_settings")
 
