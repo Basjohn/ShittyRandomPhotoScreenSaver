@@ -85,7 +85,11 @@ class BucketToggle(QToolButton):
         return _BUCKET_LARGE_TITLE_SHIFT if self._large() else _BUCKET_TITLE_SHIFT
 
     def sizeHint(self) -> QSize:  # type: ignore[override]
-        return super().sizeHint() + QSize(self._title_shift(), 0)
+        # The title is a plain label, never a mnemonic: an ampersand is drawn, so it is measured too.
+        metrics = self.fontMetrics()
+        literal = metrics.size(0, self.text()).width()
+        stripped = metrics.size(int(Qt.TextFlag.TextShowMnemonic), self.text()).width()
+        return super().sizeHint() + QSize(self._title_shift() + max(0, literal - stripped), 0)
 
     def minimumSizeHint(self) -> QSize:  # type: ignore[override]
         return self.sizeHint()  # never elide or clip the title
@@ -128,8 +132,7 @@ class BucketToggle(QToolButton):
             arrow_option.rect = arrow_box
             painter.drawPrimitive(primitive, arrow_option)
         title = content.adjusted(arrow_box.width() + self._title_shift(), 0, 0, 0)
-        painter.drawItemText(title, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-                                        | Qt.TextFlag.TextShowMnemonic),
+        painter.drawItemText(title, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                              self.palette(), self.isEnabled(), text, self.foregroundRole())
         painter.end()
         stroke_rounded_border(self, theme_color(self._border_token()), self.BORDER_WIDTH, self._radius())
