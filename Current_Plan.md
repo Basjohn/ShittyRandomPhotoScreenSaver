@@ -1584,6 +1584,11 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
     other controls (the earlier centred spin boxes move back), and each combo box is as wide as its longest item plus
     a small style padding, never clipped and never oversized. One rule in the shared styled controls, not per tab;
     check every tab and the Studio at 100 % and 150 % DPI on full-resolution crops.
+    Pulled forward (operator, 4 Dec: the lead orders it by best use of context): it goes to the border experiment's
+    agent (`a1fd811956dffb612`) by resume once its sheets are reviewed, while that agent's context is under about
+    200k, because it already holds the real-dialog capture tool and the style-source inventory; otherwise a fresh
+    agent starting from that tool. It touches the shared styled controls only, so it runs beside step 7 without
+    sharing files with it. The experiment's baseline captures are its before-state; the same tool makes the after.
   - [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL, AFTER step 7 Settings persistence):** add a
     `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
     canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
