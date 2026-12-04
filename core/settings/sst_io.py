@@ -488,12 +488,13 @@ def import_from_sst(mgr: "SettingsManager", path: str, merge: bool = True, categ
     try:
         with mgr._lock:
             projected = _project_import_state(mgr, normalized_root, merge=merge)
-            mgr._settings.replace_all(projected)
-            # Re-run the same canonical missing-value merge used by startup. This
-            # is normally a no-op for projected state and remains the final guard
-            # against future schema additions.
-            mgr._set_defaults()
-            mgr._mark_visualizer_schema_current_locked()
+            with mgr._settings.change_set():
+                mgr._settings.replace_all(projected)
+                # Re-run the same canonical missing-value merge used by startup. This
+                # is normally a no-op for projected state and remains the final guard
+                # against future schema additions.
+                mgr._set_defaults()
+                mgr._mark_visualizer_schema_current_locked()
             mgr._settings.sync()
             mgr._clear_cache_locked()
 

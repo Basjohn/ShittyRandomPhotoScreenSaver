@@ -1,5 +1,6 @@
 """Settings manager implementation for screensaver."""
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from contextlib import contextmanager
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional
 from copy import deepcopy
 import math
 import threading
@@ -138,7 +139,11 @@ class SettingsManager(QObject):
         # repopulate the shared cache after a peer mutation invalidates it.
         self._lock = self._settings.manager_operation_lock()
         self._change_handlers: Dict[str, List[Callable]] = {}
-        
+        # An open ``change_set()``: the thread that holds it and the notices it defers until the set commits.
+        self._batch_owner: Optional[int] = None
+        self._batch_depth = 0
+        self._batch_notices: List[tuple[str, Any, Any]] = []
+
         # In-memory cache for frequently accessed settings (P2 optimization)
         self._cache = self._settings.manager_cache()
         self._cache_lock = self._settings.manager_cache_lock()
@@ -1274,8 +1279,9 @@ class SettingsManager(QObject):
                     )
                 elif BINDINGS_KEY in updates:
                     updates[BINDINGS_KEY] = selection_bindings(self.get(SELECTION_KEY), updates[BINDINGS_KEY], current_screen_identities())
-                for leaf, item in updates.items():
-                    self._settings.setValue(leaf, item)
+                with self._settings.change_set():
+                    for leaf, item in updates.items():
+                        self._settings.setValue(leaf, item)
                 self._invalidate_cache_for_key_locked("display")
                 self._settings.sync()
                 changed = self._store_changed_since(revision)
@@ -1285,31 +1291,33 @@ class SettingsManager(QObject):
             return
         with self._lock:
             revision = self._store_state_revision()
-            if key == "display.monitor_bindings":
-                from core.settings.display_selection import selection_bindings
-                from core.settings.monitor_routes import current_screen_identities
-                value = selection_bindings(self.get("display.show_on_monitors"), value, current_screen_identities())
-            if key == "display.show_on_monitors":
-                from core.settings.display_selection import normalize_selection, selection_bindings, BINDINGS_KEY
-                from core.settings.monitor_routes import current_screen_identities
-                normalized = normalize_selection(value)
-                if normalized is None:
-                    logger.warning("[DISPLAY_SELECTION] Invalid selection %r; repairing through profile default", value)
-                    normalized = require_canonical_default(key, self._application)
-                value = normalized
-                self._settings.setValue(BINDINGS_KEY, selection_bindings(value, {}, current_screen_identities(), explicit=True))
-            handled, old_value = self._set_structured_value_locked(key, value)
-            if not handled:
-                if key == "widgets" and isinstance(value, Mapping):
-                    old_value = self._settings.value(key)
-                    value = self._store_widgets_root_locked(dict(value))
-                    self._mark_visualizer_schema_current_locked()
-                elif key == "transitions" and isinstance(value, Mapping):
-                    old_value = self._settings.value(key)
-                    value = self._store_transitions_root_locked(dict(value))
-                else:
-                    old_value = self._settings.value(key)
-                    self._settings.setValue(key, value)
+            # One ``set`` is one committed change set (``show_on_monitors`` names its derived bindings too).
+            with self._settings.change_set():
+                if key == "display.monitor_bindings":
+                    from core.settings.display_selection import selection_bindings
+                    from core.settings.monitor_routes import current_screen_identities
+                    value = selection_bindings(self.get("display.show_on_monitors"), value, current_screen_identities())
+                if key == "display.show_on_monitors":
+                    from core.settings.display_selection import normalize_selection, selection_bindings, BINDINGS_KEY
+                    from core.settings.monitor_routes import current_screen_identities
+                    normalized = normalize_selection(value)
+                    if normalized is None:
+                        logger.warning("[DISPLAY_SELECTION] Invalid selection %r; repairing through profile default", value)
+                        normalized = require_canonical_default(key, self._application)
+                    value = normalized
+                    self._settings.setValue(BINDINGS_KEY, selection_bindings(value, {}, current_screen_identities(), explicit=True))
+                handled, old_value = self._set_structured_value_locked(key, value)
+                if not handled:
+                    if key == "widgets" and isinstance(value, Mapping):
+                        old_value = self._settings.value(key)
+                        value = self._store_widgets_root_locked(dict(value))
+                        self._mark_visualizer_schema_current_locked()
+                    elif key == "transitions" and isinstance(value, Mapping):
+                        old_value = self._settings.value(key)
+                        value = self._store_transitions_root_locked(dict(value))
+                    else:
+                        old_value = self._settings.value(key)
+                        self._settings.setValue(key, value)
 
             # Invalidate cache entries for this key/root (P2 optimization)
             self._invalidate_cache_for_key_locked(key)
@@ -1358,12 +1366,13 @@ class SettingsManager(QObject):
             old_section = deepcopy(widgets.get('spotify_visualizer'))
             old_cache = self._settings.value('visualizer_custom_presets', {})
             widgets['spotify_visualizer'] = deepcopy(normalized_section)
-            self._store_widgets_root_locked(widgets)
-            self._settings.setValue(
-                'visualizer_custom_presets',
-                deepcopy(normalized_cache),
-            )
-            self._mark_visualizer_schema_current_locked()
+            with self._settings.change_set():
+                self._store_widgets_root_locked(widgets)
+                self._settings.setValue(
+                    'visualizer_custom_presets',
+                    deepcopy(normalized_cache),
+                )
+                self._mark_visualizer_schema_current_locked()
             self._invalidate_cache_for_key_locked('widgets.spotify_visualizer')
             self._invalidate_cache_for_key_locked('visualizer_custom_presets')
             self._settings.sync()
@@ -1504,17 +1513,52 @@ class SettingsManager(QObject):
         with self._cache_lock:
             self._cache.clear()
 
-    def _store_state_revision(self) -> int | None:
-        revision = getattr(self._settings, "state_revision", None)
-        return revision if isinstance(revision, int) else None
+    def _store_state_revision(self) -> tuple[int, int] | None:
+        """The store's change marker (revision, writes recorded): it also moves inside an open change set."""
+        marker = getattr(self._settings, "change_marker", None)
+        return marker() if marker is not None else None
 
-    def _store_changed_since(self, revision: int | None) -> bool:
+    def _store_changed_since(self, revision: tuple[int, int] | None) -> bool:
         """Whether the store's state moved since ``revision`` (a store without revisions always counts as changed)."""
         return revision is None or self._store_state_revision() != revision
 
-    def _publish_store_change(self, key: str, value: Any, old_value: Any) -> None:
-        """Synchronously notify every live manager sharing this store."""
+    @contextmanager
+    def change_set(self) -> Iterator[None]:
+        """Make the writes inside one committed change set: one store revision, one sync, then the notices.
 
+        The manager's lock and the store's are held for the body, so it must be manager writes only (``set``,
+        ``set_many``, ``set_section``, ``remove``, ...). Each write inside still publishes its own notice (same
+        key, same value, same order as when written alone), but the notices are delivered after the set committed
+        and was admitted to the writer, so a listener sees the whole set in the store, never half of it. Nests; the
+        outermost set commits. The exact keys and owners of the revision are ``JsonSettingsStore.last_change_set``.
+        """
+        notices: List[tuple[str, Any, Any]] = []
+        try:
+            with self._lock:
+                outermost = self._batch_depth == 0
+                self._batch_depth += 1
+                if outermost:
+                    self._batch_owner = threading.get_ident()
+                try:
+                    with self._settings.change_set():
+                        yield
+                finally:
+                    self._batch_depth -= 1
+                    if outermost:
+                        self._batch_owner = None
+                        notices, self._batch_notices = self._batch_notices, []
+                        self._settings.sync()
+        finally:
+            # What was applied is in the store even when the body raised, so it is told.
+            for key, value, old_value in notices:
+                self._publish_store_change(key, value, old_value)
+
+    def _publish_store_change(self, key: str, value: Any, old_value: Any) -> None:
+        """Synchronously notify every live manager sharing this store (deferred while this thread's set is open)."""
+
+        if self._batch_owner is not None and self._batch_owner == threading.get_ident():
+            self._batch_notices.append((key, value, old_value))
+            return
         with _MANAGER_REGISTRY_LOCK:
             registered = list(_MANAGERS_BY_STORE.get(self._settings, ()))
         managers = [self, *(manager for manager in registered if manager is not self)]
@@ -1538,15 +1582,20 @@ class SettingsManager(QObject):
                 continue
 
     def set_many(self, values: Mapping[str, Any]) -> None:
-        """Set multiple settings in one call."""
+        """Set multiple settings in one call: one committed change set (one revision, one sync).
+
+        Each key still publishes its own notice, in the order of ``values``, but after the whole set is in the
+        store (``change_set``).
+        """
         display_values = {key[len("display."):]: value for key, value in values.items()
                           if key.startswith("display.")}
-        if len(display_values) > 1:
-            self.set("display", display_values)
-        for k, v in values.items():
-            if len(display_values) > 1 and k.startswith("display."):
-                continue
-            self.set(k, v)
+        with self.change_set():
+            if len(display_values) > 1:
+                self.set("display", display_values)
+            for k, v in values.items():
+                if len(display_values) > 1 and k.startswith("display."):
+                    continue
+                self.set(k, v)
 
     # Typed helpers -----------------------------------------------------
     def get_spotify_visualizer_settings(self) -> SpotifyVisualizerSettings:
@@ -1599,7 +1648,8 @@ class SettingsManager(QObject):
             stored_widgets = self._settings.value("widgets", {})
             widgets = dict(stored_widgets) if isinstance(stored_widgets, Mapping) else {}
             widgets["spotify_visualizer"] = visualizer_section
-            widgets = self._store_widgets_root_locked(widgets)
+            with self._settings.change_set():
+                widgets = self._store_widgets_root_locked(widgets)
             self._invalidate_cache_for_key_locked("widgets")
             self._settings.sync()
             changed = self._store_changed_since(revision)
@@ -2089,28 +2139,29 @@ class SettingsManager(QObject):
             # used by fresh-profile seeding. There is no Reset-only section list
             # or flattening algorithm.
             from core.settings.defaults import get_flat_defaults
-            self._settings.replace_all(get_flat_defaults(self._application))
-            self.ensure_display_monitor_bindings()
-            
-            # Restore preserved values using the same structured-key contract.
-            for key, value in preserved.items():
-                handled, _old = self._set_structured_value_locked(key, deepcopy(value))
-                if not handled:
-                    self._settings.setValue(key, deepcopy(value))
+            with self._settings.change_set():
+                self._settings.replace_all(get_flat_defaults(self._application))
+                self.ensure_display_monitor_bindings()
 
-            # Keep normalized visualizer defaults after any weather/widget restore.
-            widgets = self._settings.value('widgets', {})
-            if isinstance(widgets, Mapping):
-                widgets_dict = dict(widgets)
-                vis_defaults = widgets_dict.get('spotify_visualizer')
-                if isinstance(vis_defaults, Mapping):
-                    widgets_dict['spotify_visualizer'] = normalize_visualizer_section_mapping(
-                        vis_defaults,
-                        apply_preset_overlay=False,
-                    )
-                    self._store_widgets_root_locked(widgets_dict)
-            self._mark_visualizer_schema_current_locked()
-            self._mark_widget_capability_schema_current_locked()
+                # Restore preserved values using the same structured-key contract.
+                for key, value in preserved.items():
+                    handled, _old = self._set_structured_value_locked(key, deepcopy(value))
+                    if not handled:
+                        self._settings.setValue(key, deepcopy(value))
+
+                # Keep normalized visualizer defaults after any weather/widget restore.
+                widgets = self._settings.value('widgets', {})
+                if isinstance(widgets, Mapping):
+                    widgets_dict = dict(widgets)
+                    vis_defaults = widgets_dict.get('spotify_visualizer')
+                    if isinstance(vis_defaults, Mapping):
+                        widgets_dict['spotify_visualizer'] = normalize_visualizer_section_mapping(
+                            vis_defaults,
+                            apply_preset_overlay=False,
+                        )
+                        self._store_widgets_root_locked(widgets_dict)
+                self._mark_visualizer_schema_current_locked()
+                self._mark_widget_capability_schema_current_locked()
             self._settings.sync()
             self._clear_cache_locked()
 
@@ -2146,9 +2197,10 @@ class SettingsManager(QObject):
         key = self._canonicalize_key(key)
         with self._lock:
             revision = self._store_state_revision()
-            removed = self._remove_structured_key_locked(key)
-            if not removed:
-                self._settings.remove(key)
+            with self._settings.change_set():
+                removed = self._remove_structured_key_locked(key)
+                if not removed:
+                    self._settings.remove(key)
             self._invalidate_cache_for_key_locked(str(key))
             self._settings.sync()
             changed = self._store_changed_since(revision)
@@ -2162,7 +2214,8 @@ class SettingsManager(QObject):
     def clear(self) -> None:
         """Clear all settings (use with caution)."""
         with self._lock:
-            self._settings.clear()
+            with self._settings.change_set():
+                self._settings.clear()
             self._clear_cache_locked()
             self._settings.sync()
         self._publish_store_change('*', None, self._MISSING)
@@ -2336,12 +2389,13 @@ class SettingsManager(QObject):
             # The old value is read (a whole-root copy) only for those who are told of the change.
             verbose = is_verbose_logging()
             old_value = self._settings.value(section) if emit_change or verbose else None
-            if section == "widgets":
-                mapping = self._store_widgets_root_locked(mapping)
-            elif section == "transitions":
-                mapping = self._store_transitions_root_locked(mapping)
-            else:
-                self._settings.setValue(section, mapping)
+            with self._settings.change_set():
+                if section == "widgets":
+                    mapping = self._store_widgets_root_locked(mapping)
+                elif section == "transitions":
+                    mapping = self._store_transitions_root_locked(mapping)
+                else:
+                    self._settings.setValue(section, mapping)
             self._invalidate_cache_for_key_locked(section)
 
             self._settings.sync()

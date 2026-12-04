@@ -17,6 +17,9 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, Mapping, Optional, Tuple
 
 from core.logging.logger import get_logger
+from contextlib import contextmanager
+
+from core.settings.change_set import METADATA_PREFIX, ChangeSet, state_change_keys
 from core.settings.legacy_setting_aliases import promote_dashboard_section
 from core.settings.persistence import (
     PersistenceTicket,
@@ -27,7 +30,7 @@ from core.settings.structured_roots import (
     ATOMIC_SETTINGS_MAPPING_KEYS,
     STRUCTURED_SETTINGS_ROOTS,
 )
-from core.settings.stored_values import share_unchanged
+from core.settings.stored_values import same_stored_value, share_unchanged
 from core.settings.structured_input_compat import promote_legacy_structured_store_shape
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 
@@ -75,6 +78,12 @@ class JsonSettingsStore:
         self._persistence_owner_key = _next_persistence_owner_key()
         self._last_load_failure = False
         self._last_load_error: Optional[str] = None
+        # The logical change set: keys recorded since the outermost ``change_set()`` opened (None when none is
+        # open), how deep the nesting is, the count of real changes recorded (a change marker for callers), and the
+        # record of the last committed revision.
+        self._open_keys: Optional[set] = None
+        self._change_ops = 0
+        self._last_change_set: Optional[ChangeSet] = None
         self.load()
 
     # ------------------------------------------------------------------
@@ -93,6 +102,11 @@ class JsonSettingsStore:
         # barrier.  A mutation between observation and disk install changes the
         # revision (or leaves the store dirty), forcing another flush instead
         # of allowing old disk state to overwrite new in-memory authority.
+        with self._lock:
+            if self._open_keys is not None:
+                # A load replaces the whole state; inside a set it would discard the set's applied writes (or wait
+                # on a writer that needs the lock this set holds). It is a misuse, never a path to wait on.
+                raise SettingsDurabilityError("settings load requested inside an open change set")
         for _attempt in range(4):
             with self._lock:
                 if self._dirty:
@@ -208,6 +222,7 @@ class JsonSettingsStore:
         self._durable_state_revision = self._state_revision
         self._last_requested_state_revision = self._state_revision
         self._last_ticket = None
+        self._last_change_set = None
         self._last_persistence_error = None
         with self._manager_cache_lock:
             self._manager_cache.clear()
@@ -237,6 +252,12 @@ class JsonSettingsStore:
         """
 
         with self._lock:
+            if self._open_keys is not None:
+                # A change set is open on this thread: its revision does not exist yet, so nothing is admitted
+                # (a half-applied set must never reach the writer). The caller syncs after the set commits.
+                if wait:
+                    raise SettingsDurabilityError("settings flush requested inside an open change set")
+                return True
             if not self._dirty:
                 ticket = self._last_ticket
             elif (
@@ -319,6 +340,52 @@ class JsonSettingsStore:
         self._state_revision += 1
         self._dirty = True
 
+    def _record_change_locked(self, keys: Iterable[str]) -> None:
+        """Record real changes: into the open set, or as a revision of their own (a set of one write)."""
+        keys = list(keys)
+        if not keys:
+            return
+        self._change_ops += 1
+        if self._open_keys is not None:
+            self._open_keys.update(keys)
+            return
+        self._mark_changed_locked()
+        self._last_change_set = ChangeSet.of(self._state_revision, keys)
+
+    @contextmanager
+    def change_set(self) -> Iterator[None]:
+        """Group the writes made inside into one logical change set: one revision, one exact key list.
+
+        Holds the store lock for the whole body (so no other thread's write joins the set, and nothing reaches the
+        writer before the set is complete), nests, and commits what was applied even when the body raises (the data
+        is already changed; a revision must say so). A set that changed nothing moves no revision. ``sync`` inside
+        the set admits nothing; the caller syncs after it.
+        """
+        with self._lock:
+            outermost = self._open_keys is None
+            if outermost:
+                self._open_keys = set()
+            try:
+                yield
+            finally:
+                if outermost:
+                    keys, self._open_keys = self._open_keys, None
+                    if keys:
+                        self._mark_changed_locked()
+                        self._last_change_set = ChangeSet.of(self._state_revision, keys)
+
+    @property
+    def last_change_set(self) -> Optional[ChangeSet]:
+        """The change set of the latest revision a write committed (None before a write, and after a load: a load
+        replaces the whole state)."""
+        with self._lock:
+            return self._last_change_set
+
+    def change_marker(self) -> tuple[int, int]:
+        """Moves whenever a write changes the stored state, also inside an open set (where the revision waits)."""
+        with self._lock:
+            return (self._state_revision, self._change_ops)
+
     # ------------------------------------------------------------------
     # QSettings-like API surface
     # ------------------------------------------------------------------
@@ -351,12 +418,23 @@ class JsonSettingsStore:
             # Missing and explicit JSON null are distinct persisted states.  Using
             # ``dict.get`` here made a first write of ``None`` look unchanged, so
             # canonical nullable defaults could never be seeded durably.
-            if key in self._data and self._data[key] == value:
+            # "Unchanged" is strict and type-preserving (``same_stored_value``), the one rule of every gate: a
+            # writer that alternates 50 and 50.0 for one key is a changing writer and is fixed at its owner.
+            present = key in self._data
+            if present and same_stored_value(self._data[key], value):
                 return False
             # A missing key shares nothing (``None`` holds no parts): the value is stored as a fresh copy.
-            self._data[key] = share_unchanged(self._data.get(key), value)
-            self._mark_changed_locked()
+            old = self._data.get(key)
+            stored = share_unchanged(old, value)
+            self._data[key] = stored
+            self._record_change_locked(state_change_keys(key, old, stored) if present else self._new_key_changes(key, stored))
             return True
+
+    @staticmethod
+    def _new_key_changes(key: str, stored: Any) -> list[str]:
+        """The keys a first write of ``key`` names (the children of a structured root, else the key)."""
+        keys = state_change_keys(key, None, stored)
+        return keys or [key]
 
     @property
     def state_revision(self) -> int:
@@ -374,13 +452,13 @@ class JsonSettingsStore:
     def remove(self, key: str) -> None:
         with self._lock:
             if key in self._data:
-                del self._data[key]
-                self._mark_changed_locked()
+                old = self._data.pop(key)
+                self._record_change_locked(state_change_keys(key, old, None) or [key])
 
     def clear(self) -> None:
         with self._lock:
-            self._data.clear()
-            self._mark_changed_locked()
+            old, self._data = self._data, {}
+            self._record_change_locked(self._differing_keys(old, {}))
 
     def allKeys(self) -> Iterable[str]:
         with self._lock:
@@ -392,14 +470,33 @@ class JsonSettingsStore:
     # Utility used by SettingsManager.reset_to_defaults to repopulate store
     def replace_all(self, items: Mapping[str, Any]) -> None:
         with self._lock:
-            self._data = {k: deepcopy(v) for k, v in items.items()}
-            self._mark_changed_locked()
+            new = {k: deepcopy(v) for k, v in items.items()}
+            keys = self._differing_keys(self._data, new)
+            if not keys:
+                # Strictly the same state: the stored objects stay, no revision moves.
+                return
+            self._data = new
+            self._record_change_locked(keys)
+
+    def _differing_keys(self, old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
+        """The canonical keys whose stored values differ between two flat states (missing counts as different)."""
+        keys: list[str] = []
+        for key in {*old, *new}:
+            if key in old and key in new:
+                keys.extend(state_change_keys(key, old[key], new[key]))
+            else:
+                keys.extend(state_change_keys(key, old.get(key), new.get(key)) or [key])
+        return keys
 
     # Metadata helpers -------------------------------------------------
     def update_metadata(self, **entries: Any) -> None:
         with self._lock:
+            changed = [name for name, value in entries.items()
+                       if name not in self._meta or not same_stored_value(self._meta[name], value)]
+            if not changed:
+                return
             self._meta.update(entries)
-            self._mark_changed_locked()
+            self._record_change_locked(f"{METADATA_PREFIX}{name}" for name in changed)
 
     def metadata(self) -> Mapping[str, Any]:
         with self._lock:
