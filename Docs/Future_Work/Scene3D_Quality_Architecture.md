@@ -1,0 +1,520 @@
+# Scene3D Quality Architecture and Granular Controls
+
+**Status:** admitted design / implementation work, operator 4 Dec 2026.  
+**Live sequencing:** `Current_Plan.md` 8.10.  
+**Vulkan/VRS measurement contract:** `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6.  
+**Global performance/fidelity guardrail:** `Docs/Guardrails/Performance_Optimization_Contract.md`.
+
+## 1. Why this exists
+
+The current **Settings → 3D Quality** page is deliberately small. One inherited tier flows:
+
+`General → 3D Transitions / 3D Visualizers → individual 3D Visualizer`
+
+through `core/settings/scene3d_quality.py`. The tier currently resolves concrete renderer policy through
+`Scene3DDetail` in `rendering/gl_programs/scene3d.py`: multisampling, shadows, particle share, post effects,
+grid density, Visualizer overlay samples and reflections.
+
+That was a useful first abstraction, but it must **not** become the permanent container for every future rendering
+choice. Adding fields such as `vrs`, `reflection_quality`, `volumetric_quality`, `surface_quality`, temporal
+upscaling and future primitive-specific knobs directly to `Scene3DDetail` would create a renderer-policy god
+struct whose members are meaningless to many consumers.
+
+The target architecture keeps the tier as the answer to one question:
+
+> **How much 3D rendering budget does this user want this family/mode to spend?**
+
+and moves independently useful quality mechanisms into a capability-aware feature layer:
+
+> **Which granular quality mechanisms does this particular mode actually support, and what has the user chosen for them?**
+
+The user should receive meaningful control where a real quality/performance trade exists. They should never see a
+catalogue of graphics-API buzzwords that do nothing for the selected mode.
+
+## 2. Product contract
+
+### 2.1 Keep the inherited tier
+
+The existing tier names and inheritance remain:
+
+- General: `Auto / High / Balanced / Performance / KAK`;
+- 3D Transitions: `Use General / High / Balanced / Performance / KAK`;
+- 3D Visualizers: `Use General / High / Balanced / Performance / KAK`;
+- each admitted 3D Visualizer: `Auto / High / Balanced / Performance / KAK`.
+
+`Auto` remains a **policy choice**, never a persisted resolved value. The one tier resolver remains the authority
+for inheritance and GPU-class Auto resolution.
+
+The tier is a coarse budget/policy input. It may supply defaults to granular features, but it is no longer the
+schema into which every new feature is stuffed.
+
+### 2.2 Granular controls appear only where they matter
+
+A granular quality feature is shown for a mode only after all of these are true:
+
+1. the production renderer has a real implementation for that mode;
+2. the feature has a measurable or visible quality/performance effect worth exposing;
+3. the mode's canonical quality capability declaration admits it;
+4. its choices have defined resolution, backend/capability behaviour and proof;
+5. its inactive path has no recurring feature-only work/resources.
+
+A feature that fails admission is absent. It is not shown disabled merely because another mode supports it.
+
+Examples:
+
+- Extruded Bubble may eventually expose MSAA and an admitted VRS strategy.
+- Neon Lake may expose MSAA and VRS only if its water/reflection route earns VRS admission.
+- Waveform Ribbon may expose VRS only if an atmosphere/floor pass earns it.
+- Spectrum, Oscilloscope or Spline Curve do **not** receive a VRS row merely because VRS exists.
+- A mode whose GPU cost is already negligible does not receive a knob with no practical reward.
+
+### 2.3 Quality implementation mechanisms are not automatically user controls
+
+Do **not** expose these merely because the renderer uses them:
+
+- mesh shaders / task shaders;
+- subgroup operations;
+- raw Vulkan;
+- QRhi versus native-pass route;
+- descriptor indexing/bindless;
+- attachment load/store policy;
+- pipeline cache;
+- compute workgroup size;
+- internal primitive selection.
+
+Those are implementation/capability decisions. The user controls the **artistic feature** or **quality trade**, not
+the API mechanism.
+
+Kelp Cathedral, for example, can be user-enabled when admitted. “Mesh Shaders” is not a user setting.
+
+### 2.4 Presentation quality is not authored art
+
+Granular 3D Quality settings are **presentation context**:
+
+- not Visualizer preset fields;
+- not Visualizer Studio authored values;
+- not music/reactivity controls;
+- not a second mode-settings owner.
+
+Studio answers questions such as “how viscous is Melt Pool?” or “how much kelp is present?”.
+3D Quality answers questions such as “use 2x MSAA” or “allow the admitted VRS recipe”.
+
+The existing `scene3d_detail` presentation-context boundary is the model to preserve.
+
+## 3. Target architecture: tier authority + quality-feature registry
+
+### 3.1 Tier authority remains narrow
+
+`core/settings/scene3d_quality.py` remains responsible for:
+
+- the General/family/mode tier inheritance;
+- canonical tier choices;
+- GPU-class Auto tier;
+- reading the canonical `scene3d` section;
+- resolving one effective tier.
+
+It must not accumulate per-feature renderer logic.
+
+### 3.2 New quality-feature registry
+
+Introduce one typed quality-feature authority, tentatively
+`core/settings/scene3d_quality_features.py` (name may change if an existing canonical settings module is a better
+owner).
+
+It owns **feature semantics**, not mode membership. A feature descriptor should contain only reusable facts needed by
+Settings and resolution, such as:
+
+- stable feature id, e.g. `msaa`, `vrs`, `reflection_quality`;
+- label/help text;
+- legal persisted choices and canonical default;
+- whether choices are Boolean-like, enumerated levels, sample counts, etc.;
+- resolver/policy for `Auto`;
+- capability/backend reason formatting;
+- optional “effective value” presentation formatter.
+
+Do not create feature-specific parallel Settings builders.
+
+### 3.3 Mode descriptors own membership
+
+The canonical 3D Visualizer/mode descriptor declares which quality-feature IDs the mode supports. It does **not**
+copy the feature's choices, labels or resolver.
+
+Conceptually:
+
+```
+mode descriptor
+    quality_features = ("msaa", "vrs")
+
+quality-feature registry
+    "msaa" -> one canonical MSAA definition
+    "vrs"  -> one canonical VRS definition
+```
+
+This gives one source for:
+
+- which modes show a feature;
+- which Settings rows exist;
+- which persisted keys are legal;
+- which runtime presentation values may be resolved.
+
+There must not be a hand-maintained UI list beside a renderer list beside a test list.
+
+### 3.4 Do not replace one god struct with another
+
+Do **not** create:
+
+```
+Scene3DQuality(
+    detail,
+    samples,
+    shadows,
+    particles,
+    post_effects,
+    grid_cells,
+    reflections,
+    vrs,
+    dlss,
+    reflection_quality,
+    fog_quality,
+    ...
+)
+```
+
+A consumer should receive:
+
+- the resolved tier where it genuinely consumes tier policy; and
+- only the resolved quality-feature values that the consumer declared.
+
+A generic immutable mapping/typed feature-value collection is preferable to a forever-growing dataclass. Mode-local
+code may project that collection into its own compact render parameters at the existing presentation edge.
+
+Likewise, do not turn the Visualizer mode descriptor itself into a second god object. It declares **feature IDs and
+mode membership**, while the quality-feature registry owns shared feature semantics.
+
+### 3.5 Persistence
+
+Granular quality values live in the canonical **`scene3d` Settings family**, not in Visualizer presets.
+
+Preferred logical shape:
+
+```yaml
+scene3d:
+  detail: Auto
+  transitions_detail: General
+  visualizers_detail: General
+  extruded_bubble_detail: Auto
+  shockwave_grid_detail: Auto
+
+  features:
+    visualizers:
+      extruded_bubble:
+        msaa: Auto
+        vrs: Auto
+      shockwave_grid:
+        msaa: Auto
+        vrs: Auto
+```
+
+The exact physical JSON shape may be adjusted once against the current Settings persistence/migration contract, but
+the ownership above is binding:
+
+- one canonical scene3d store;
+- stable feature IDs;
+- no duplicate per-mode quality store;
+- no preset copy;
+- no Studio copy;
+- no hidden renderer defaults that disagree with Settings.
+
+Unsupported/retired feature keys are forward-stripped or migrated through the ordinary persisted-input compatibility
+contract rather than silently becoming live.
+
+## 4. Resolution order
+
+For one mode/feature, resolve in this order:
+
+1. **Mode supports the feature?** If no, the feature does not exist for that mode.
+2. **User choice.** Explicit user choice is read from canonical `scene3d` state; otherwise canonical default is
+   `Auto`.
+3. **Auto policy.** Auto maps from the already-resolved 3D Detail tier through that feature's admitted policy. A mode
+   may supply a narrowly declared policy override only when measured/artistic evidence requires it.
+4. **Backend/device capability.** The production renderer validates the requested/effective route. Unsupported
+   capability never causes a crash or hidden replacement.
+5. **Effective status.** Settings shows what actually applies and why.
+
+Do not silently change the persisted user choice because the current backend/device cannot provide it.
+
+Examples:
+
+- stored `vrs=On`, OpenGL selected → persisted choice remains On; effective state reports unavailable/off on this
+  backend with the reason.
+- stored `msaa=4x`, device supports only 2x for that target → preserve the request and report the effective clamp or
+  refusal according to the admitted MSAA contract; never pretend the requested value is what is drawing.
+- stored `vrs=Auto`, High tier → initially resolves Off for a conservative admitted VRS policy; Balanced/Performance/
+  KAK may resolve On where the mode has an accepted VRS recipe.
+
+## 5. VRS user-facing contract
+
+The renderer experiment and mode/pass suitability matrix live in
+`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6. That document decides **whether a mode earns VRS**.
+This document decides how an admitted route appears to the user.
+
+### 5.1 Choices
+
+For an admitted mode:
+
+`Variable Rate Shading: Auto / Off / On`
+
+- **Off:** never use VRS for that mode.
+- **On:** use that mode's **accepted VRS strategy** wherever the active Vulkan device supports it.
+- **Auto:** follow the feature's tier policy.
+
+“On” does **not** mean “shade the whole mode at 2x2”.
+
+It means “permit the exact accepted recipe for this mode”, for example:
+
+- Extruded Bubble: broad smooth water/background regions may be coarse-rate while silhouettes, bubble rims and
+  thin-film/specular structure remain 1x1.
+- Melt Pool: broad chamber surfaces may be coarse-rate while liquid crests, droplets, silhouettes and narrow
+  specular/emissive detail remain 1x1.
+- Neon Lake: only an admitted broad water/reflection route may be coarse-rate; wire terrain/contour lines stay 1x1.
+
+The quality page must not expose raw shading-rate-map editing, tile sizes or 2x4/4x2/4x4 implementation choices.
+
+### 5.2 Initial Auto policy
+
+Until mode-specific measurements justify another policy:
+
+| Resolved 3D Detail | VRS Auto |
+| --- | --- |
+| High | Off |
+| Balanced | On, accepted conservative recipe only |
+| Performance | On |
+| KAK | On |
+
+A mode may override this only as part of that mode's VRS admission evidence. If future testing demonstrates a VRS
+recipe that is visually indistinguishable at High and the operator accepts it, High may later use it; do not assume
+that up front.
+
+### 5.3 UI status examples
+
+The page should be explicit about the resolved result:
+
+- `Now: Off (High)`
+- `Now: On — 2x2 broad water/background; edges remain 1x1`
+- `Now: Unavailable — OpenGL fallback`
+- `Now: Unavailable — device lacks the required shading-rate capability`
+
+Do not make the user infer whether the setting did anything.
+
+## 6. MSAA / anti-aliasing as the first granular feature
+
+`Current_Plan.md` 8.10 already admits investigation of the current 4x cost and 2x/user-adjustable alternatives.
+This should become the **first real granular feature built on the new quality-feature architecture**, because it is
+already a hidden consequence of the tier and therefore proves the split without inventing a new renderer mechanism.
+
+For a mode where multisampling is genuinely configurable:
+
+`Anti-aliasing: Auto / Off / 2x / 4x`
+
+Add 8x only for a consumer where:
+
+- the native target/device supports it;
+- the quality difference is real;
+- the cost is acceptable;
+- there is an actual product reason to expose it.
+
+Do not advertise 8x merely because an older transition-specific enum contains it.
+
+`Auto` follows tier policy. The page reports the effective samples actually used.
+
+A fixed-sample mode may remain fixed until its renderer is deliberately converted to a configurable sample request;
+do not lie by showing a control that cannot alter that mode.
+
+## 7. Other granular features: admit only with a real consumer
+
+Likely future feature IDs include, but are not pre-admitted merely by this document:
+
+- reflection quality;
+- shadow quality;
+- volumetric/atmosphere quality;
+- surface/simulation presentation quality where it changes rendering cost without changing authored physics;
+- reduced-resolution soft-layer quality;
+- per-mode temporal upscaling, only if separately admitted later.
+
+For each candidate ask:
+
+1. Does more than one useful choice exist?
+2. Does the choice materially affect cost or fidelity?
+3. Can the feature remain a presentation-quality decision rather than authored art?
+4. Can `Auto` map cleanly from tier?
+5. Can the renderer prove inactive/unsupported behaviour without hidden fallback or recurring cost?
+
+If not, keep it internal.
+
+## 8. Settings → 3D Quality target UX
+
+The current three top-level pages remain useful:
+
+### General
+
+- Overall 3D Detail.
+- concise explanation of what Auto currently resolved to and the detected GPU class/reason.
+- no giant list of per-mode implementation details.
+
+### 3D Transitions
+
+- inherited Transition Detail.
+- only shared transition-quality features that have a genuine family-wide contract.
+- transition-specific artistic/effect options remain on the Transition settings they already belong to.
+
+### 3D Visualizers
+
+- inherited Visualizer Detail.
+- one expandable/clearly separated block for each active 3D mode.
+- each block shows:
+  - mode Detail;
+  - only that mode's declared granular quality features;
+  - effective `Now:` result/reason for every row.
+
+Illustrative mature result, not a list of pre-approved features:
+
+```
+Extruded Bubble
+  Detail                 Auto        Now: High
+  Anti-aliasing          Auto        Now: 4x
+  Variable Rate Shading  Auto        Now: Off (High)
+  [future admitted feature only when real]
+
+Neon Lake
+  Detail                 Auto        Now: High
+  Anti-aliasing          2x          Now: 2x
+  Variable Rate Shading  On          Now: On — water/reflection only
+
+Sphere
+  Detail                 Auto        Now: High
+  [no VRS row if it never earned one]
+```
+
+Use the existing shared Settings styling and lazy page construction. Do not build a second “advanced graphics”
+window or duplicate the 3D mode catalogue.
+
+## 9. Implementation order: do the god-struct avoidance first
+
+### Q0 — inventory and freeze current behaviour
+
+Before changing storage or UI:
+
+- inventory every consumer of `Scene3DDetail` fields;
+- inventory every `scene3d_detail` presentation-context producer/consumer;
+- inventory fixed versus tier-derived sample requests;
+- inventory existing mode-specific quality choices already living elsewhere;
+- record current High/Balanced/Performance/KAK effective values for synthetic test-owned cases.
+
+No visual behaviour changes in Q0.
+
+### Q1 — split tier policy from feature policy
+
+Do this **before adding VRS or any new granular setting**.
+
+- Keep tier inheritance in `scene3d_quality.py`.
+- Introduce the quality-feature registry/resolver.
+- Move concrete policies out of the monolithic tier object where doing so is necessary for granular ownership.
+- Preserve existing effective rendering exactly for every current tier/mode.
+- A compatibility projection may temporarily construct the old values for untouched consumers, but it is a migration
+  seam with an explicit retirement point, not the new permanent API.
+- Do not perform a project-wide rewrite of unrelated renderer code merely to make the new abstraction aesthetically
+  pure.
+
+### Q2 — descriptor-driven 3D Quality UI
+
+- Generate mode feature rows from canonical mode membership + quality-feature registry.
+- Preserve lazy Settings construction.
+- Show only relevant rows.
+- Implement `Now:` effective status/reasons.
+- Add canonical persistence and migration.
+- Prove reset/import/export/restart and malformed-value repair through existing Settings authorities.
+- Still no new VRS behaviour in this phase.
+
+### Q3 — MSAA first
+
+- Complete Current Plan 8.10 measurement/ownership work.
+- Admit MSAA as the first granular feature only for modes where the request is genuinely configurable.
+- Preserve exact old Auto behaviour before changing defaults.
+- Operator reviews 2x/4x stills and cost before any default change.
+
+### Q4 — VRS product admission
+
+Only after a mode passes the VRS experiment in
+`Native_Core_Vulkan_Performance_Research.md` §6:
+
+- add `vrs` to that mode's quality-feature membership;
+- expose `Auto / Off / On`;
+- implement the accepted recipe, capability reason and feature-off zero-cost path;
+- prove OpenGL fallback leaves the accepted base mode unchanged;
+- do not add VRS rows to non-admitted modes.
+
+### Q5 — later quality features
+
+Each later feature uses the same registry/resolution/UI path. A new feature does not justify adding fields to the
+tier object, a one-off Settings builder or a mode-specific persistence island.
+
+## 10. Tests and negative controls
+
+Minimum durable proof:
+
+### Tier / resolution
+
+- General → family → mode inheritance remains exactly one chain.
+- `Auto` is resolved, never stored as a derived concrete value.
+- malformed values follow canonical compatibility/default policy.
+- current tiers reproduce the pre-refactor renderer decisions before any deliberate quality change.
+
+### Feature registry
+
+- every persisted feature ID has one registered definition;
+- every mode-declared feature ID exists;
+- unsupported modes cannot resolve/persist a live feature through the normal UI path;
+- removing a mode-feature membership removes its UI row and runtime delivery without deleting unrelated mode state.
+
+### Settings UI
+
+- only admitted features appear;
+- one mode gaining VRS does not cause every 3D mode to display VRS;
+- the effective `Now:` status changes correctly for tier, explicit override, backend and device capability;
+- OpenGL/Vulkan selection does not rewrite the stored user choice;
+- reset/import/restart preserve canonical values;
+- lazy page construction remains intact.
+
+### Runtime / ownership
+
+- renderer receives only declared presentation-quality values;
+- no renderer reads Settings directly;
+- quality values are not copied into presets or Studio;
+- feature Off or unavailable means no feature-only recurring work/allocation;
+- changing a quality feature follows the admitted live-Settings/reconfigure ownership once that common milestone
+  exists; no private teardown/restart lane.
+
+### VRS-specific
+
+- Off is exact original pixels and allocates no VRS-only map;
+- On uses only the accepted mode/pass recipe;
+- sharp/high-frequency protected passes remain 1x1;
+- OpenGL retains accepted base-mode output with no fake VRS twin;
+- unsupported Vulkan capability reports a reason and never fails device creation.
+
+## 11. Non-goals
+
+This work does not:
+
+- retune the artistic appearance of current modes;
+- convert presets into machine-specific quality profiles;
+- move quality controls into Visualizer Studio;
+- make every renderer feature user-configurable;
+- promise every quality feature on OpenGL;
+- replace mode-specific measured optimisation with a universal “Performance” switch;
+- create a second renderer, settings store, mode registry or quality scheduler;
+- allow quality changes to reduce logical/music-response cadence.
+
+The desired end state is small and boring architecturally: **one tier authority, one quality-feature registry,
+descriptor-owned membership, one Settings surface, and each renderer consuming only the quality decisions it
+actually understands.**
