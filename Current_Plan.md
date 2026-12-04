@@ -52,6 +52,17 @@ close the unguarded edges before trusting it.
 
 **Build output: `release/gitpack` (operator, 4 Dec; agent `ae6cbc6e5c08951ae`, a fresh Sonnet 5.5 Medium agent, because the packaging agent
 ended over 200k; it also takes the two publication gaps the packaging audit reported, same owner):**
+- [ ] Build evidence does not survive a source run (lead, 5 Dec, found during the closure batch): every source
+  launch of the product deletes every file in `logs/` (`clear_logs_for_fresh_start`, `core/logging/logger.py`), and
+  `logs/` is also where a batch's receipts land (`build_evidence_<job>_<token>.zip`, the per-product probe reports,
+  `build_runner_*.log`, the frozen audit receipts). Two launches at 00:05 and 00:13 during the running batch removed
+  the Screensaver's retrieved receipts and the lead's batch log; the Godzip chest zips do not hold them. The
+  installer input guard reads those zips, so after any source run it would refuse every installer compile. Fix at
+  the build tools' one reports location (the retrieval destination and its readers: Build Runner, the installer
+  guard, `github_remote_build`, docs): batch receipts live in a build evidence folder the product never clears;
+  the product's fresh-start clear is not taught a list of build file names. Negative control: a fresh-start clear
+  on a tree holding receipts leaves them and the guard still passes. A fresh Sonnet 5.5 Medium agent, after the
+  gitpack branch merges (same files), before the next installer build.
 - [ ] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
   of the core, so the folder can disagree with the product beside it (seen in run `20261204_001147_228122`). Only
   the native target publishes `release/native_module` locally; a product retrieval keeps its carried copy in the
