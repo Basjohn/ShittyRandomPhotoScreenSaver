@@ -37,7 +37,7 @@ close the unguarded edges before trusting it.
   its manifest, and records the core's hash in the frozen receipt; a static test pins that neither installer reads
   `native_module`. Every control was run and failed on the pre-change code; the lead reran the focused files on the
   merge and saw the audit refuse this checkout's missing build copy.
-- [ ] Final receipt (lead; batch started 4 Dec, log `logs/lead_github_batch_20261204_closure.log`): one GitHub Windows batch, Screensaver + Dashboard, from the merged `main`. It must show,
+- [x] Final receipt (lead; batch of 4 Dec, token `20261204_232755_462194`, commit `19641a94`): one GitHub Windows batch, Screensaver + Dashboard, from the merged `main`. It must show,
   per product report: `ok` and `frozen` true; `module_sha256` equal to that job's native manifest hash;
   `isolation.hidden` containing `release/native_module` and `isolation.restored` true; every `products[]` entry with
   `artifact_sha256` equal to the manifest hash and `probe.module_path` inside `probe.runtime_root` (Screensaver:
@@ -45,6 +45,16 @@ close the unguarded edges before trusting it.
   and its `rendering/native` core with the same hash). The frozen audit receipts carry `native_core.sha256` equal to
   `build_copy_sha256` and to the manifest hash. First real exercise of renaming `release/native_module` on a
   runner: a held handle fails the step loudly and restores.
+  **Passed 5 Dec**, every line above checked by the lead against the runs' own files (Screensaver run
+  47428873776 re-downloaded, Dashboard run 47428901268): both reports `ok`/`frozen`, hashes equal to each job's
+  native manifest, `release/native_module` hidden and restored on the runner, Screensaver and Diagnostic loaded
+  the core from `...\SRPSS\onefile\306b8c4d0e8ed43c59f0\`, Dashboard from `release/dashboard`, the published
+  local files byte-equal to the runs'. Both installers rebuilt (00:55, 00:57). Receipts:
+  `.artifacts/evidence/packaging/20261205_closure_batch/`. The batch task's "exit 1" was the lead's wrapper
+  reading its own log after a source run had emptied `logs/` (the box below); the runner exited 0.
+- Noted, no action: the Screensaver and Dashboard jobs each build their own native core and the two differ by
+  hash (`84eef1b7`, `10da7dc1`), so the build is not byte-reproducible and local `release/native_module` is
+  whichever job published last (the Dashboard's). Each product embeds and proves its own.
 - Side defects: `scripts/venv/build_native_core_probe.ps1` is orphaned yet pinned by content assertions in
   `tests/test_native_module_build.py` (goes with the gitpack agent's pass over the build tools); the product probe
   and a concurrent retrieval that swaps `release/native_module` can race (one batch at a time is the rule).
@@ -52,7 +62,7 @@ close the unguarded edges before trusting it.
 
 **Build output: `release/gitpack` (operator, 4 Dec; agent `ae6cbc6e5c08951ae`, a fresh Sonnet 5.5 Medium agent, because the packaging agent
 ended over 200k; it also takes the two publication gaps the packaging audit reported, same owner):**
-- [ ] Build evidence does not survive a source run (lead, 5 Dec, found during the closure batch): every source
+- [ ] Build evidence does not survive a source run (lead, 5 Dec, found during the closure batch; agent `a14cb316e658bb832`, Sonnet 5.5 Medium, dispatched 5 Dec): every source
   launch of the product deletes every file in `logs/` (`clear_logs_for_fresh_start`, `core/logging/logger.py`), and
   `logs/` is also where a batch's receipts land (`build_evidence_<job>_<token>.zip`, the per-product probe reports,
   `build_runner_*.log`, the frozen audit receipts). Two launches at 00:05 and 00:13 during the running batch removed
@@ -68,16 +78,16 @@ ended over 200k; it also takes the two publication gaps the packaging audit repo
     (a job not in the batch keeps its last receipt, which the installer guard still needs); nothing in it is
     kept by date or count, and no second cleanup owner or timer exists. Test: two batches in a row leave one
     receipt set per job, the newest.
-- [ ] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
+- [x] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
   of the core, so the folder can disagree with the product beside it (seen in run `20261204_001147_228122`). Only
   the native target publishes `release/native_module` locally; a product retrieval keeps its carried copy in the
   staging artifact and its manifest. Grep every local reader of that folder first (the local Build Runner modes
   build from it) and report any that needs a product's copy.
-- [ ] Installer input guard: before ISCC, the installer's input files are hashed and compared with the batch's
+- [x] Installer input guard: before ISCC, the installer's input files are hashed and compared with the batch's
   validated evidence (`logs/build_evidence_<job>_<token>.zip`, `published_artifact.sha256`); a mismatch refuses the
   installer compile. One check at the existing installer step of Build Runner, with a negative control (a swapped
   input byte).
-- [ ] After every operation of a build batch has finished (compile, validation, probes, installer compiles), the
+- [x] After every operation of a build batch has finished (compile, validation, probes, installer compiles), the
   items the operator normally publishes are moved into one flat folder, `release/gitpack`: the Screensaver and
   Dashboard Windows installer executables, and for Linux the Dashboard's tarball, DEB and AppImage only. The Linux
   Screensaver is never collected (operator: "I do not publish the linux screensaver because wayland is hostile to
@@ -93,6 +103,13 @@ ended over 200k; it also takes the two publication gaps the packaging audit repo
   - Tests with temporary trees and fake artifacts: the full set, a partial batch, a failed batch, the Linux
     Screensaver excluded, and a negative control that fails when the stage runs before validation. Docs:
     `Docs/Guides/GitHub_Remote_Build.md` and the Tooling row. Gate: focused build-tool tests only, no build.
+- Landed 5 Dec (merge `8af39a08c`; worktree retired): the three boxes above, and the orphaned
+  `scripts/venv/build_native_core_probe.ps1` removed. Lead audit found one defect and fixed it on the branch:
+  a refused final rename deleted the only copy of the new item; it now goes back to where it came from
+  (`test_a_refused_replace_puts_the_new_item_back_where_it_came_from`). 83 focused tests pass. The guard was run
+  on the real 4 Dec receipts: Dashboard passes, Screensaver is refused for lack of evidence (wiped by a source
+  run), which is the open box above and now blocks the next Screensaver installer compile. Not yet exercised by
+  a real batch (frozen builds are rare by the operator's rule): the first one is the live check.
 
 **If you are the lead (orchestrator):** read `Docs/Guides/Orchestrator_Handbook.md` before anything else, and run `tools/agent_handover.py` to see every agent worktree, its journal and its unmerged work. Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
@@ -223,7 +240,7 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
 - Decided (operator, 4 Dec, from the references): "having an optional Borderless Settings button would be valuable.
   When we do theme unification it will be Borderless Settings and Borderless Widgets. Because they are long names
   they should be two lines in one button, neatly and stylised."
-- [ ] **Borderless Settings** (optional, off by default, so today's look is unchanged until it is pressed): a toggle
+- [ ] **Borderless Settings** (agent `aaa55cd0be1cdab51`, Sonnet 5.5 Medium, dispatched 5 Dec; optional, off by default, so today's look is unchanged until it is pressed): a toggle
   button beside the existing Borderless control's home on the theme pages, removing the decorative window, panel,
   sidebar, bucket-header and control borders of the Settings dialog through the theme/style owner (the experiment's
   "removed" overrides are the starting set). Connector rails stay. It is a stored setting with a canonical default,
@@ -626,7 +643,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       the store lock is held for the whole body of the Visualizers tab save (measure before changing; L0-L7 reworks
       that save); a peer manager on the same store gets its notice from the committing manager's set, not its own
       (stated in the contract by 4b); the `sync()` early return has no test (4a adds it with the dirty owner set).
-    - [ ] Slice 4a, owner files and the commit (core-critical: one fresh Sonnet 5.5 agent at High; the lead's rulings
+    - [ ] Slice 4a, owner files and the commit (agent `a175b9d7aa47e522d`, core-critical: one fresh Sonnet 5.5 agent at High; the lead's rulings
       and the contract's sections 1 to 4 and 9 are fixed inputs, not open questions). In order, one commit each:
       (1) pure functions with unit tests: split a snapshot into the `main` and `visualizer` payloads by `owner_of`
       and join them back, the record's shape and digests, the per-owner replay rule; (2) the store's `_dirty` flag
@@ -646,6 +663,17 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         code instead of raising at the real replace seam proves nothing, so every crash test raises inside
         `_atomic_replace_durable` or the temp write and reloads with a fresh store; and the agent runs out of
         context mid-protocol, so it commits per stage and stops to report at about 150k.
+      - State 5 Dec: all four stages committed on `worktree-agent-a175b9d7aa47e522d` (`2012a18c2`, `6fff49667`,
+        `7fe157840`, `cf449da29`), not merged. New `core/settings/owner_files.py`; 77 new tests in four files;
+        sixteen mutations run and caught by the implementer; baseline: a Visualizer write serialises 171 KB
+        instead of 824 KB, a single key 654 KB, one file touched each. Its own additions to the design, to be
+        judged: orphan/corrupt moves queued at load and done by the writer; an own leftover record removed after
+        a single-owner commit; a foreign record recognised by pid. Independent audit before merge: agent
+        `a52b8961abac70810` (Sonnet 5.5 Medium), with the lead's hazards a to g (own leftover record with a
+        single-owner commit, pid as identity, under-write from structural sharing, queued moves, in-place
+        migration, unreadable or conflicting v2, second writer). After merge a source run migrates the real
+        profile to the v3 set (v2 untouched), so 4b follows at once: `tools/visualizer_live_check.py` and
+        `tools/settings_window_probe.py` still read `settings_v2.json`.
     - [ ] Slice 4b, the callers (fresh Sonnet 5.5 Medium, after 4a merges): `tools/settings_reverse_split.py` (writes
       `settings_v2.json` through the retained one-file serialiser, then removes the v3 set); the installers' reset
       lines delete the v3 set (proven at the next build the operator calls); `backup_settings` deleted;
@@ -1719,13 +1747,37 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       `test_godzip_foundry_cmd_quick_actions.py::test_quick_actions_have_explicit_intent_and_do_not_modify_native_runtime`,
       `test_foundry_nav_and_eb_postport_20261119.py::test_foundry_right_navigation_has_its_own_reserved_row`.
       Each is repaired to test the behaviour it names or removed with the reason.
-  - [ ] Studio control alignment (split from the box above, 5 Dec): the Settings agent could not render the Studio
+  - [x] Studio control alignment (landed 5 Dec, split from the box above; agent `acc80c468ced908c0`, Sonnet 5.5 Medium, with the density box): the Settings agent could not render the Studio
     in its worktree (no native core there; the offscreen probe failed at `QQuickRenderControl::initialize`). By
     reading `StudioShell.qml`, `studioModePicker` (width 190) and `fixtureBox` (width 230) are fixed widths, not
     model-following. Same rule as Settings: combos as wide as their longest item plus the style padding, spin
     boxes in one group ending at one right edge, values left-aligned. Proof needs the Studio rendered for real
     (the lead's capture on the main checkout, which has the native core), at 100 % and 150 %.
-  - [ ] Studio material density (operator, 5 Dec, small side task): "make the materialed areas about 30% less dense
+  - Studio boxes landed 5 Dec: the mode and fixture pickers follow their model (`WidestText` in
+    `StudioShell.qml`), a panel's value boxes end at one right edge and values start at the left
+    (`tests/test_studio_control_alignment.py`, 10 of 11 fail on the old QML). Density is one source,
+    `MATERIAL_DENSITY = 0.70` in `ui/studio/theme.py`, for cards, controls, toolbar and title bar; the window
+    surface and opaque themes are untouched and the readable-alpha checks still run after it, so a theme whose
+    text needs a denser card keeps it. Text contrast before/after over white, black, red and blue backdrops on a
+    light and a dark theme: lowest figure 5.9 (raw backdrop colours, no native blur);
+    `.artifacts/evidence/studio/material_density/` (captures at 100 % and 150 %, `contrast_before_after.txt`);
+    `tools/studio_material_capture.py` reruns it offscreen.
+    - Backdrop rule (operator, 5 Dec): "Varied backgrounds for tests should use one of my wallpapers or two for
+      light and dark, this is the same request made about the visualizer recording tool". The tool's synthetic
+      pattern is gone: it captures each theme over a dark and a bright PERSONALSET wallpaper
+      (`Usu_Underwater_Lab_1440p.png`, `656207.jpg`; `--wallpapers` names others). Before/after recaptured that
+      way in `20261205_wallpaper/` (the synthetic captures are deleted). Every later capture, probe and brief that
+      needs a backdrop uses those wallpapers, never a generated pattern.
+    - [ ] Operator's eye on the real Studio over a varied desktop on several themes: is 0.70 the right amount
+      (the offscreen capture has no native blur and no scene, and its difference is modest)? One number to move.
+    - [ ] Side defects seen while proving it (cheap slot unless noted):
+      `tests/test_studio_scene_theme_independence.py::test_the_scene_is_the_same_under_a_dark_and_a_light_theme[sphere]`
+      fails on main with and without this change (the sphere scene reports `preparing`, never `live`, in the
+      test's wait; cause not looked at, so it may be a product defect: Sonnet, root cause first);
+      `tests/test_studio_header_layout.py` fails on a stale `StudioShellHost` signature; in the light-theme
+      capture the "Preparing the production scene" chip is dark text on a dark chip (seen offscreen only);
+      the colour hex input (76 px), brush panel and some chips keep fixed widths.
+  - [x] Studio material density (landed 5 Dec at 0.70, amount open above; operator, 5 Dec, small side task): "make the materialed areas about 30% less dense
     in material." Where it is (operator, 5 Dec, with a screenshot of the Studio over a varied desktop): "The
     density excess is mostly in the cards, controls and header zone ... While those elements should still be extra
     legible they mismatch on many themes." So the cards (the two lower panels and their bucket rows), the controls

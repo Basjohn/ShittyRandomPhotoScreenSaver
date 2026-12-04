@@ -112,11 +112,12 @@ still belongs to Build Runner.
   the products' reports cannot overwrite each other). Locally the download is refused unless the carried core's
   manifest names this commit, version, token, source, the commit's pinned Qt and shader sources, lists exactly the
   files the product publishes in `release\native_module`, and the report says every executable loaded the core from
-  its own runtime root with the staging tree out of sight. Each product job carries its own compile of the core, so
-  after a batch `release\native_module` holds the last product retrieved: it is the staging copy of that retrieval,
-  not an authority over the other product's payload (each distributable carries its own bytes).
-- **Publishing.** Only then are `release\screensaver` + `release\diagnostic` (Screensaver) or `release\dashboard`,
-  and with either `release\native_module`, swapped in. If a swap fails (for example a running `.scr` locks the folder,
+  its own runtime root with the staging tree out of sight. Each product job carries its own compile of the core in its
+  artifact and manifest, and that copy is never published locally: `release\native_module` is written only by the
+  `native_module` target (the Native Core Module job), so it cannot disagree with the product beside it by last
+  writer (each distributable carries its own bytes; a local build reads `release\native_module` as the core to embed).
+- **Publishing.** Only then are `release\screensaver` + `release\diagnostic` (Screensaver) or `release\dashboard`
+  swapped in. If a swap fails (for example a running `.scr` locks the folder,
   or a Python process holds the native core) the previous payload is restored. A failed run, download or validation
   never touches `release\`.
 
@@ -126,8 +127,9 @@ still belongs to Build Runner.
 | --- | --- |
 | Screensaver + Diagnostic | `release\screensaver\SRPSS_Screensaver.scr`, `release\diagnostic\SRPSS_Screensaver_Diagnostic.scr` |
 | Dashboard | `release\dashboard\` (onedir, `SRPSS_Dashboard.exe`) |
-| The native core either product carries | `release\native_module\` (`_srpss_native_core.pyd` and its `remote_build_manifest.json`); each product's probe report `logs\native_core_frozen_probe_<product>_<token>.json` |
-| Installers (local) | `release\installers\Setup_SRPSS_Screensaver_Win-x64.exe`, `release\installers\Setup_SRPSS_Dashboard_Win-x64.exe` |
+| The native core | `release\native_module\` (`_srpss_native_core.pyd` and its `remote_build_manifest.json`), published only by the Native Core Module job; each product's carried copy stays in its artifact, and its probe report is `logs\native_core_frozen_probe_<product>_<token>.json` |
+| Installers (local) | compiled to `release\installers\Setup_SRPSS_Screensaver_Win-x64.exe`, `release\installers\Setup_SRPSS_Dashboard_Win-x64.exe`; moved to `release\gitpack` when the batch ends (below) |
+| What the operator publishes | `release\gitpack\` (flat): the two installers, and the Linux Dashboard's tarball, DEB and AppImage; see "Build output: `release\gitpack`" |
 | Runner log per product | `logs\build_runner_<product>_<token>.log` (Log link: dispatch, run URL, status, validation; the failed steps' log tail on failure) |
 | Worker reports from the runner | `logs\build_nuitka[_dashboard_onedir]_{,report_,footprint_,frozen_audit_}<token>.*` |
 | Evidence bundle | `logs\build_evidence_<product>_*.zip` (Evidence ZIP link; same bundle as a local build) |
@@ -153,6 +155,31 @@ compiled even when its product's build failed in the same run: it packages the p
 retrieval leaves in place. The Screensaver installer packages `release\reddit_helper` as it is: select **Reddit Helper
 (local)** when its badge says rebuild.
 
+**Input guard.** Before ISCC runs, the installer's input (`release\screensaver\SRPSS_Screensaver.scr`,
+`release\dashboard\SRPSS_Dashboard.exe`) is hashed and compared with `published_artifact.sha256` in the newest
+`logs\build_evidence_<product>_<token>.zip` (written when that build was validated and published). A missing or failed
+evidence record, or any difference in the bytes, refuses the compile and leaves the previous installer in place. The
+evidence identifies the product's primary executable only; the rest of the Dashboard folder and the Reddit Helper are
+not hashed by it.
+
+## Build output: `release\gitpack`
+
+After everything in a batch has finished (compiles, validation, probes, installer compiles) and every selected job
+succeeded, the Build Runner's last stage (`github_remote_build.collect_gitpack`; the kinds are declared once in
+`GITPACK_KINDS` beside the targets) **moves** what the operator normally publishes into the flat folder
+`release\gitpack`: the Screensaver and Dashboard installer executables, and for Linux the Dashboard's tarball, DEB and
+AppImage only. The Linux Screensaver is never collected. Nothing else lands there.
+
+- Only the kinds whose job succeeded in this batch move; items of other products from earlier batches stay as they are.
+  A failed or aborted batch moves nothing.
+- An item arrives under a temporary name and replaces its previous version in one rename (no half-written file under
+  the real name); older versions of the same kind are removed from `gitpack`.
+- The DEB (`release\linux\deb-debian13\`) and AppImage (`release\linux\appimage\`) come from the local Debian lane, not
+  from the batch's Linux job: they are collected when they exist for the build's version, otherwise listed as not found.
+- A moved item is no longer at its old path (`release\installers\`, `release\linux\`): a Linux Dashboard tarball for the
+  WSL lane (`Docs/Guides/Linux_Guide.md`) is then read from `release\gitpack\`. The pre-flight does not warn about a
+  missing installer that sits in `gitpack`.
+
 ## The native core module (job `native_module`)
 
 The native core is compiled only on GitHub (operator, 12 Nov 2026), by `.github/workflows/native-module.yml`.
@@ -166,8 +193,8 @@ It is a target of the same contract as the products: the workflow compiles it, `
 dispatches (with `source=<folder>`), follows, cancels, downloads and validates it, and **Native Core Module (GitHub)**
 on this tab runs it. It is not pre-selected; products carry the core, with no standalone module installer.
 The workflow is reusable (`workflow_call`): every product run calls it for `native/core` and publishes the core in
-`release\native_module` with the product (section "What gets checked before anything is replaced"), so a product
-build refreshes the core too.
+`release\native_module` on the runner (section "What gets checked before anything is replaced"); only this target's own
+retrieval publishes `release\native_module` locally, a product retrieval does not.
 
 **The lead's commands** (agents never start them, nor any other build):
 

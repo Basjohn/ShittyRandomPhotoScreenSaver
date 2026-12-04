@@ -50,6 +50,16 @@ Rectangle {
     readonly property color cWellTrace2: tc("wellTrace2", cTrace2)
     readonly property color cWellTrace3: tc("wellTrace3", cTrace3)
     readonly property int unit: 8
+    // Row action buttons sit after the value box. Every slider row of a panel keeps the room of the widest row's
+    // actions free, so all value boxes of the panel end at one right edge instead of at a row-dependent one.
+    readonly property int rowActionSlots: {
+        var most = 0, groups = studio.inspector || []
+        for (var g = 0; g < groups.length; ++g) {
+            var rows = groups[g].rows || []
+            for (var r = 0; r < rows.length; ++r) most = Math.max(most, (rows[r].actions || []).length)
+        }
+        return most
+    }
     // Viewport toolbar state (preview only, never saved): overlays hidden; viewport expanded over the panels.
     property bool overlaysHidden: false
     property bool viewportExpanded: false
@@ -374,12 +384,45 @@ Rectangle {
         Keys.onEscapePressed: if (dragging) studio.cancelEdit()
     }
 
-    // Exact entry: shows the value; editing commits on Enter / focus loss.
+    // The width of the widest of `texts` at the given font, following the list as it changes (the same rule as
+    // Settings' follow_model_width): a picker is as wide as its longest item plus its own padding, never a fixed
+    // number. Measured by invisible Text items, so no timer and no poll.
+    component WidestText: Item {
+        id: wt
+        property var texts: []
+        property real pixelSize: shell.fontBase
+        property real widest: 0
+        visible: false
+        function measure() {
+            var w = 0
+            for (var i = 0; i < wtRepeater.count; ++i) {
+                var it = wtRepeater.itemAt(i)
+                if (it) w = Math.max(w, it.implicitWidth)
+            }
+            widest = Math.ceil(w)
+        }
+        Repeater {
+            id: wtRepeater
+            model: wt.texts
+            delegate: Text {
+                text: modelData
+                font.pixelSize: wt.pixelSize
+                onImplicitWidthChanged: wt.measure()
+            }
+            onItemAdded: wt.measure()
+            onItemRemoved: wt.measure()
+        }
+        onPixelSizeChanged: measure()
+    }
+
+    // Exact entry: shows the value; editing commits on Enter / focus loss. Values start at the left edge.
     component NumberField: Rectangle {
         id: nf
         property string propId: ""
         property int endpoint: 0
         property string display: ""
+        // The value starts at the left of its box (the Settings spin rule).
+        readonly property bool startsAtLeft: input.horizontalAlignment === TextInput.AlignLeft
         implicitWidth: 64
         implicitHeight: 24
         radius: 4
@@ -388,9 +431,10 @@ Rectangle {
         border.color: input.activeFocus ? shell.cAccent : shell.cOutlineSoft
         TextInput {
             id: input
+            objectName: "valueInput"
             anchors.fill: parent
             anchors.margins: 4
-            horizontalAlignment: TextInput.AlignRight
+            horizontalAlignment: TextInput.AlignLeft
             verticalAlignment: TextInput.AlignVCenter
             color: shell.cText
             font.pixelSize: shell.fontBase - 1
@@ -799,6 +843,7 @@ Rectangle {
         property string name: "Exact value"
         property bool editable: true
         signal edited(string text)
+        readonly property bool startsAtLeft: efInput.horizontalAlignment === TextInput.AlignLeft
         implicitWidth: 54
         implicitHeight: 22
         radius: 4
@@ -810,7 +855,7 @@ Rectangle {
             id: efInput
             anchors.fill: parent
             anchors.margins: 4
-            horizontalAlignment: TextInput.AlignRight
+            horizontalAlignment: TextInput.AlignLeft
             verticalAlignment: TextInput.AlignVCenter
             color: shell.cText
             font.pixelSize: shell.fontBase - 2
@@ -2149,14 +2194,14 @@ Rectangle {
         RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id; height: parent.height }
         ValueSlider {
             id: scalarSlider
-            width: parent.width - 118 - 72 - 16 - scalarRow.rowActions.length * 30
+            width: parent.width - 118 - 72 - 16 - shell.rowActionSlots * 30
             anchors.verticalCenter: parent.verticalCenter
             propId: row.id; label: row.label; from: row.min; to: row.max; integer: row.integer
             releaseOnly: row.releaseOnly === true
             value: studio.values[row.id] !== undefined ? studio.values[row.id] : row.min
         }
         // While dragged the readout follows the slider at once (the scene follows at the next frame).
-        NumberField { propId: row.id; anchors.verticalCenter: parent.verticalCenter
+        NumberField { objectName: "sliderValueField"; propId: row.id; anchors.verticalCenter: parent.verticalCenter
                       display: shell.fmt(scalarSlider.dragging ? scalarSlider.dragValue : studio.values[row.id],
                                          row.decimals, "") }
         Repeater {          // structural edits of this element (remove a node, reorder a lane)
@@ -2217,13 +2262,13 @@ Rectangle {
             x: 126
             ValueSlider {
                 id: qpSlider
-                width: qp.width - 126 - 72 - 16; anchors.verticalCenter: parent.verticalCenter
+                width: qp.width - 126 - 72 - 8 - shell.rowActionSlots * 30; anchors.verticalCenter: parent.verticalCenter
                 propId: row.id; label: row.label + (qp.endpoint ? " (Peak)" : " (Quiet)")
                 endpoint: qp.endpoint; from: row.min; to: row.max; integer: row.integer
                 releaseOnly: row.releaseOnly === true
                 value: qp.pair[qp.endpoint]; ghost: qp.pair[1 - qp.endpoint]
             }
-            NumberField { propId: row.id; endpoint: qp.endpoint; anchors.verticalCenter: parent.verticalCenter
+            NumberField { objectName: "sliderValueField"; propId: row.id; endpoint: qp.endpoint; anchors.verticalCenter: parent.verticalCenter
                           display: shell.fmt(qpSlider.dragging ? qpSlider.dragValue : qp.pair[qp.endpoint],
                                              row.decimals, "") }
         }
@@ -2447,7 +2492,13 @@ Rectangle {
                     objectName: "studioModePicker"
                     visible: studio.modes.length > 1
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 190; height: 30
+                    // As wide as the longest mode title plus the picker's own padding and arrow; follows the list.
+                    width: leftPadding + rightPadding + 10 + Math.max(modeShown.widest, modeListed.widest + 24) + 4
+                    height: 30
+                    WidestText { id: modeShown; texts: studio.modes.map(function(m) { return m.title })
+                                 pixelSize: shell.fontBase + 1 }
+                    WidestText { id: modeListed; texts: studio.modes.map(function(m) { return m.title })
+                                 pixelSize: shell.fontBase }
                     model: studio.modes
                     textRole: "title"
                     enabled: studio.modes.length > 1
@@ -2866,7 +2917,18 @@ Rectangle {
                             C.ComboBox {
                                 id: fixtureBox
                                 objectName: "fixtureBox"
-                                width: 230; height: 30
+                                // As wide as the longest input (label, or label with its kind) plus the picker's own
+                                // padding and arrow; follows the list; never wider than half the viewport.
+                                width: Math.min(leftPadding + rightPadding + 10
+                                                + Math.max(fixtureShown.widest, fixtureListed.widest + 24) + 4,
+                                                Math.max(120, viewportFrame.width * 0.5))
+                                height: 30
+                                WidestText { id: fixtureShown; texts: studio.fixtures.map(function(f) { return f.label })
+                                             pixelSize: shell.fontBase }
+                                WidestText { id: fixtureListed; pixelSize: shell.fontBase - 1
+                                             texts: studio.fixtures.map(function(f) {
+                                                 return f.label + (f.kind === "recorded" ? "  · analysing…"
+                                                        : f.kind === "synthetic" ? "  · synthetic" : "  · reference") }) }
                                 model: studio.fixtures
                                 textRole: "label"
                                 valueRole: "id"

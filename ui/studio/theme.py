@@ -19,8 +19,18 @@ from typing import Callable
 RGB = tuple[float, float, float]
 # Settings' panel shadow offsets (6, 8) fill the Studio's 10 px gutters; half fits and still reads.
 SHADOW_SCALE = 0.5
-# The least opacity a large Studio panel keeps over Glass/Acrylic.
+# How much of the theme's own material the Studio's cards, controls and header zone (title bar, toolbar row) keep
+# over Glass/Acrylic (operator, 5 Dec: about 30 % less dense, so more of the backdrop shows and they sit closer to
+# the window surface). The one density source for those roles; legibility is still enforced by ``_readable_alpha``
+# and the ink checks below, which raise an alpha only as far as the inks need.
+MATERIAL_DENSITY = 0.70
+# The least opacity a large Studio panel keeps over Glass/Acrylic, before the density above.
 PANEL_MATERIAL_FLOOR = 0.58
+
+
+def _material_alpha(alpha: float) -> float:
+    """A role's alpha after the Studio density, never under the (equally scaled) floor."""
+    return max(PANEL_MATERIAL_FLOOR * MATERIAL_DENSITY, alpha * MATERIAL_DENSITY)
 
 
 def _rgb(colour) -> tuple[RGB, float]:
@@ -219,7 +229,7 @@ def studio_theme(theme=None) -> dict[str, str]:
         _panel_colour, panel_alpha = token("panel.group.surface", (60, 60, 60, 120))
         # The retained panel paints above window_surface, which already owns
         # the window/tint density. Start from this child fill's own alpha only.
-        panel_alpha = max(PANEL_MATERIAL_FLOOR, panel_alpha)
+        panel_alpha = _material_alpha(panel_alpha)
         chrome_bases = [_over(window_colour, window_alpha, (pole, pole, pole))
                         for pole in (0.0, 1.0)]
         # Resolve ink on intended translucent stacks before considering any
@@ -227,7 +237,7 @@ def studio_theme(theme=None) -> dict[str, str]:
         def projected_bases(colour, alpha):
             return [_over(colour, alpha, base) for base in chrome_bases]
         def own_alpha(role):
-            return max(PANEL_MATERIAL_FLOOR, token(role, (60,60,60,120))[1])
+            return _material_alpha(token(role, (60,60,60,120))[1])
         panel_bases = projected_bases(panel, panel_alpha)
         header_bases = projected_bases(header, own_alpha("window.titlebar.surface"))
         raised_bases = projected_bases(raised, own_alpha("control.button.surface"))
@@ -244,7 +254,7 @@ def studio_theme(theme=None) -> dict[str, str]:
         outline = _ensure_on_surfaces(outline, (*panel_bases, panel), 1.6, light)
         well_text = _ensure_on_surfaces(well_text, (*input_bases, well), 4.5, well_light)
         well_dim = _ensure_on_surfaces(well_dim, (*input_bases, well), 3.0, well_light)
-        titlebar = _hex(titlebar_colour, _readable_alpha(titlebar_colour, titlebar_alpha,
+        titlebar = _hex(titlebar_colour, _readable_alpha(titlebar_colour, titlebar_alpha * MATERIAL_DENSITY,
             chrome_bases, ((title_text, 4.5),)))
     else:
         window_surface = _hex(bg)
@@ -270,11 +280,11 @@ def studio_theme(theme=None) -> dict[str, str]:
     shadow_rgb = (shadow.color.r / 255.0, shadow.color.g / 255.0, shadow.color.b / 255.0)
     # Chrome uses semantic translucent fills instead of baking every region onto the opaque
     # viewport backing. The viewport and its small scene overlays retain their own backing.
-    def chrome_surface(name: str, composed: RGB, inks=None, floor: float = PANEL_MATERIAL_FLOOR) -> str:
+    def chrome_surface(name: str, composed: RGB, inks=None) -> str:
         if not translucent:
             return _hex(composed)
         _colour, alpha = token(name, (60, 60, 60, 120))
-        alpha = _readable_alpha(composed, max(floor, alpha), chrome_bases,
+        alpha = _readable_alpha(composed, _material_alpha(alpha), chrome_bases,
             inks if inks is not None else ((text, 4.5), (dim, 3.0)))
         return _hex(composed, alpha)
 
