@@ -308,6 +308,9 @@ def load_profile_files(main_path: Path, profile: str) -> LoadedProfile:
             return result
         result.existed = True
         payload, error = _parse_envelope(legacy_bytes)
+        if error is None and payload.get("profile", profile) != profile:
+            # A one-file profile of another product profile is never adopted (same rule as a v3 owner file).
+            error = "profile_mismatch"
         if error is not None:
             # The older file is never modified or moved: the failure is reported, the profile starts at defaults.
             result.failures[MAIN_OWNER] = error
@@ -322,6 +325,10 @@ def load_profile_files(main_path: Path, profile: str) -> LoadedProfile:
     version = payload.get("version") if payload is not None else None
     if payload is not None and not (isinstance(version, int) and not isinstance(version, bool) and version >= LAYOUT_VERSION):
         orphan_visualizer()
+        if payload.get("profile", profile) != profile:
+            refuse(MAIN_OWNER, "profile_mismatch")
+            result.dirty_owners.update(OWNERS)
+            return result
         adopt_one_file(payload, main_path)
         return result
     parts: dict[str, Mapping] = {}

@@ -207,6 +207,21 @@ def test_an_unreadable_one_file_profile_starts_at_defaults_and_is_never_moved_or
     assert not _backups(tmp_path, "corrupt")
 
 
+def test_a_one_file_profile_of_another_profile_is_not_adopted_and_never_moved_or_rewritten(tmp_path):
+    other = _write_v2(tmp_path, _one_file_snapshot(), profile="SomeOtherProfile")
+    store = _store(tmp_path)
+    assert store.had_load_failure() is True and store.allKeys() == []
+    assert store.value(CUSTOM) is None and store.value("plain.value") is None
+    assert store.sync(wait=True, timeout=5.0) is True
+    assert (tmp_path / "settings_v2.json").read_bytes() == other
+    assert not _backups(tmp_path, "corrupt")
+
+
+def test_a_one_file_profile_of_the_same_profile_is_adopted(tmp_path):
+    _write_v2(tmp_path, _one_file_snapshot(), profile=PROFILE)
+    assert _store(tmp_path).value("plain.value") == 1
+
+
 def test_a_settings_manager_on_a_one_file_profile_migrates_it_without_the_first_run_import(tmp_path):
     app = f"Migrate_{uuid.uuid4().hex}"
     source = _manager_profile(tmp_path / "source", app)            # a real profile, written by the real manager
