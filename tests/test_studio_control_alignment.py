@@ -1,0 +1,162 @@
+"""Studio control alignment: the same rule as Settings (tests/test_control_alignment.py), in QML terms.
+
+A picker is as wide as its longest item plus its own padding and follows its model; the slider value boxes of every
+row share one right edge; a value starts at the left of its box. Never renders or shows a window; no width is pinned.
+"""
+from types import SimpleNamespace
+
+import pytest
+from PySide6.QtCore import QCoreApplication, QEvent, QPointF
+from PySide6.QtGui import QFont, QFontMetricsF
+from PySide6.QtQuick import QQuickItem, QQuickWindow
+
+from tests.test_studio_header_layout import Store
+from ui.studio.registry import create_adapter, studio_modes
+
+LONG_TITLE = "An extraordinarily long visualizer mode title that no fixed picker width could ever hold"
+
+
+@pytest.fixture
+def studio_root(qt_app):
+    from ui.studio.controller import StudioBridge, StudioController
+    from ui.studio.session import StudioEditSession
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+    from ui.studio.chrome import register_chrome_types
+    from ui.studio.surface import QML_DIR
+    built = []
+
+    def build(mode, titles=None):
+        adapter = create_adapter(mode)
+        store = Store(mode)
+        modes = (lambda: tuple((m.mode_id, m.title) for m in studio_modes())) if titles is None \
+            else (lambda: tuple((m.mode_id, t) for m, t in zip(studio_modes(), titles)))
+        controller = StudioController(adapter, store, SimpleNamespace(), lambda c: None, modes=modes)
+        controller.session = StudioEditSession(adapter.schema(), store)
+        controller.evaluator = adapter.create_evaluator()
+        controller.bridge = StudioBridge(controller)
+        window = QQuickWindow()
+        window.resize(1280, 760)
+        # The shell as the host loads it, without the native viewport (a worktree has no native core).
+        register_chrome_types()
+        engine = QQmlEngine()
+        engine.addImportPath(str(QML_DIR))
+        engine.rootContext().setContextProperty("studio", controller.bridge)
+        component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML_DIR / "StudioShell.qml")))
+        root = component.create(engine.rootContext())
+        assert isinstance(root, QQuickItem), [e.toString() for e in component.errors()]
+        root.setParentItem(window.contentItem())
+        root.setWidth(window.width())
+        root.setHeight(window.height())
+        host = SimpleNamespace(root=root, engine=engine, component=component)
+
+        def polish(item):
+            for child in item.childItems():
+                polish(child)
+            item.ensurePolished()
+        # Rows are made lazily by the shell's views: polish and run the event loop until nothing more appears.
+        seen, steady = -1, 0
+        for _ in range(80):
+            polish(host.root)
+            QCoreApplication.processEvents()
+            count = sum(1 for _ in _walk(host.root))
+            steady = steady + 1 if count == seen else 0
+            if steady >= 4:
+                break
+            seen = count
+        built.append((controller, window, host))
+        build.bridge = controller.bridge
+        return host.root
+
+    yield build
+    for controller, window, host in built:
+        window.deleteLater()
+        host.engine.deleteLater()
+        controller.evaluator.release()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qt_app.processEvents()
+
+
+def _walk(item):
+    yield item
+    for child in item.childItems():       # visual children: a Loader's content is not a QObject child
+        yield from _walk(child)
+
+
+def _items(root, name):
+    return [item for item in _walk(root) if item.objectName() == name]
+
+
+def _shown(item):
+    while item is not None:
+        if not item.isVisible():
+            return False
+        item = item.parentItem()
+    return True
+
+
+def _item(root, name):
+    found = _items(root, name)
+    return found[0] if found else None
+
+
+def _right_edge(item):
+    return item.mapToScene(QPointF(0., 0.)).x() + item.width()
+
+
+def test_mode_picker_follows_its_model(studio_root):
+    modes = studio_modes()
+    if len(modes) < 2:
+        pytest.skip("one Studio mode: no picker")
+    root = studio_root(modes[0].mode_id)
+    picker = _item(root, "studioModePicker")
+    titles = [m.title for m in modes]
+    font = QFont(picker.property("font"))
+    font.setPixelSize(14)
+    widest = max(QFontMetricsF(font).horizontalAdvance(t) for t in titles)
+    assert picker.width() >= widest + picker.property("leftPadding") + picker.property("rightPadding")
+    longer = list(titles)
+    longer[0] = LONG_TITLE
+    wide = studio_root(modes[0].mode_id, longer)
+    wide_picker = _item(wide, "studioModePicker")
+    grown = QFontMetricsF(font).horizontalAdvance(LONG_TITLE) - widest
+    # A longer item makes the picker wider by about that much (the rule follows the model, it is not a constant).
+    assert wide_picker.width() - picker.width() > grown * 0.8
+
+
+def test_fixture_picker_is_as_wide_as_its_longest_input_and_no_wider(studio_root):
+    root = studio_root(studio_modes()[0].mode_id)
+    box = _item(root, "fixtureBox")
+    fixtures = list(studio_root.bridge.fixtures)
+    assert fixtures
+    shown_font, listed_font = QFont(box.property("font")), QFont(box.property("font"))
+    shown_font.setPixelSize(13)
+    listed_font.setPixelSize(12)
+    kinds = {"recorded": "  · analysing…", "synthetic": "  · synthetic"}
+    shown = max(QFontMetricsF(shown_font).horizontalAdvance(str(f["label"])) for f in fixtures)
+    listed = max(QFontMetricsF(listed_font).horizontalAdvance(str(f["label"]) + kinds.get(f["kind"], "  · reference"))
+                 for f in fixtures)
+    padding = box.property("leftPadding") + box.property("rightPadding")
+    half_viewport = 0.5 * _item(root, "viewportFrame").width()
+    assert box.width() >= min(half_viewport, padding + shown)          # the display text is never cut
+    assert box.width() >= min(half_viewport, padding + listed)         # nor is the longest listed item
+    # Not a constant left over from before: no wider than the longest item, its padding and a little slack.
+    assert box.width() <= padding + max(shown, listed + 24) + 40, (box.width(), padding, shown, listed)
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_slider_value_boxes_share_one_right_edge_and_start_left(studio_root, mode):
+    root = studio_root(mode)
+    boxes = [box for box in _items(root, "sliderValueField") if _shown(box)]      # a hidden row is not laid out
+    assert boxes, "no slider value box was instantiated"
+    columns = {}
+    for box in boxes:                    # a panel's rows share an edge; two columns are two panels
+        row = box
+        while row is not None and row.objectName() != "inspectorRow":
+            row = row.parentItem()
+        key = round(row.mapToScene(QPointF(0., 0.)).x(), 1)                    # the row's own left edge
+        columns.setdefault(key, set()).add(round(_right_edge(box), 1))
+    assert all(len(edges) == 1 for edges in columns.values()), columns
+    fields = [item for item in _walk(root) if item.property("startsAtLeft") is not None]
+    assert fields
+    assert all(field.property("startsAtLeft") is True for field in fields)
