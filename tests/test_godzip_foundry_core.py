@@ -939,3 +939,77 @@ def test_older_manifest_cannot_overwrite_locally_regenerated_qsb(tmp_path: Path)
     with pytest.raises(core.GodzipError, match="Generated .qsb shader packs cannot be applied"):
         core.apply_godzip(repo, inspection, [rel])
     assert target.read_bytes() == b"fresh compatible local build"
+
+
+def _receipt_tree(repo: Path) -> None:
+    from build_evidence import build_evidence_dir
+
+    evidence = build_evidence_dir(repo)
+    evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / "build_runner_a.log").write_text("evidence runner", encoding="utf-8")
+    (evidence / "probe_report.json").write_text("{}", encoding="utf-8")
+    (evidence / "build_evidence_x.zip").write_bytes(b"PK")
+    (evidence / "sub").mkdir(exist_ok=True)
+    (evidence / "sub" / "deep.log").write_text("deep", encoding="utf-8")
+    logs = repo / "logs"
+    logs.mkdir(exist_ok=True)
+    (logs / "run.log").write_text("ordinary", encoding="utf-8")
+    (logs / "build_runner_a.log").write_text("logs copy", encoding="utf-8")
+
+
+def _checked(tab) -> list[str]:
+    return sorted(tab._selected())
+
+
+def test_build_profile_selects_and_bundles_evidence_receipts(plan_window, tmp_path) -> None:
+    window, _shown, _module = plan_window
+    repo = window.repo_root
+    _receipt_tree(repo)
+    tab = window.logzip_tab
+    tab.refresh()
+
+    keys = [tab.tree.topLevelItem(i).data(0, core_roles()) for i in range(tab.tree.topLevelItemCount())]
+    assert "build_evidence/build_runner_a.log" in keys
+    assert "build_runner_a.log" in keys  # same file name in both folders: two distinct entries
+    assert len(keys) == len(set(keys))
+    assert not any(k.endswith(".zip") or "deep" in k for k in keys)
+
+    tab._set_profile("build")
+    build = _checked(tab)
+    assert "build_evidence/build_runner_a.log" in build
+    assert "build_evidence/probe_report.json" in build
+    assert "run.log" not in build
+
+    tab._set_profile("typical")
+    typical = _checked(tab)
+    assert typical == ["run.log"]
+
+    # Archive only the evidence copy of the colliding name: logs/'s copy must not be substituted.
+    result = core.create_logzip(repo, ["build_evidence/build_runner_a.log"], output_dir=tmp_path / "out")
+    with zipfile.ZipFile(result.zip_path) as archive:
+        assert archive.namelist() == ["build_evidence/build_runner_a.log"]
+        assert archive.read("build_evidence/build_runner_a.log") == b"evidence runner"
+    both = core.create_logzip(
+        repo, ["build_runner_a.log", "build_evidence/build_runner_a.log"], output_dir=tmp_path / "out"
+    )
+    with zipfile.ZipFile(both.zip_path) as archive:
+        assert archive.read("build_runner_a.log") == b"logs copy"
+        assert archive.read("build_evidence/build_runner_a.log") == b"evidence runner"
+
+
+def test_logzip_default_and_traversal_keys_ignore_evidence_folder(tmp_path) -> None:
+    from tests.test_foundry_widget_ownership import _git_repo
+
+    repo = _git_repo(tmp_path)
+    _receipt_tree(repo)
+    default = core.create_logzip(repo, None, output_dir=tmp_path / "out")
+    assert sorted(default.files) == ["build_runner_a.log", "run.log"]
+    with pytest.raises(core.GodzipError):
+        core.create_logzip(repo, ["build_evidence/../logs/run.log", "build_evidence/sub/deep.log"],
+                           output_dir=tmp_path / "out2")
+
+
+def core_roles():
+    from tools import godzip_foundry
+
+    return godzip_foundry.ROLE_PATH

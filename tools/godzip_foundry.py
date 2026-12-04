@@ -250,8 +250,11 @@ from godzip_foundry_core import (  # noqa: E402
     apply_godzip,
     archive_source_relation,
     build_run_command,
+    EVIDENCE_KEY_PREFIX,
+    collect_build_evidence_files,
     collect_log_files,
     collect_repo_files,
+    evidence_key,
     create_godzip,
     discover_repo_root,
     discover_run_flags,
@@ -2605,6 +2608,7 @@ class LogzipTab(QWidget):
         self.window = window
         self.repo_root = window.repo_root
         self._paths: list[Path] = []
+        self._evidence_paths: list[Path] = []
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -2618,7 +2622,8 @@ class LogzipTab(QWidget):
         title.setObjectName("sectionTitle")
         il.addWidget(title)
         desc = QLabel(
-            "Bundles direct loose files inside /logs only. Subfolders and existing ZIPs are ignored. "
+            "Bundles direct loose files inside /logs and the build evidence folder (build receipts, listed with "
+            "a build_evidence/ prefix). Subfolders and existing ZIPs are ignored. "
             "Archives go to logs/evidence_chest, named from Git HEAD with 2/3/4… suffixes. "
             "Only the five newest archives per HEAD are kept. Source logs are untouched."
         )
@@ -2631,7 +2636,7 @@ class LogzipTab(QWidget):
         refresh = QPushButton("Refresh")
         refresh.clicked.connect(self.refresh)
         build_b = QPushButton("Build Logs")
-        build_b.setToolTip("Select Build Foundry build_runner_*.log files")
+        build_b.setToolTip("Select the build evidence folder's loose receipts (runner logs, reports)")
         build_b.clicked.connect(lambda: self._set_profile("build"))
         typical_b = QPushButton("Typical Logs")
         typical_b.setToolTip("Select ordinary runtime/diagnostic logs and exclude Build Foundry logs")
@@ -2687,17 +2692,23 @@ class LogzipTab(QWidget):
     def refresh(self) -> None:
         try:
             self._paths = collect_log_files(self.repo_root)
+            self._evidence_paths = collect_build_evidence_files(self.repo_root)
             self.tree.blockSignals(True)
             self.tree.clear()
-            for path in self._paths:
-                item = QTreeWidgetItem([path.name, human_size(path.stat().st_size)])
-                item.setData(0, ROLE_PATH, path.name)
+            entries = [(path.name, path) for path in self._paths]
+            entries += [(evidence_key(path.name), path) for path in self._evidence_paths]
+            for key, path in entries:
+                item = QTreeWidgetItem([key, human_size(path.stat().st_size)])
+                item.setData(0, ROLE_PATH, key)
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(0, Qt.CheckState.Checked)
                 self.tree.addTopLevelItem(item)
             self.tree.blockSignals(False)
             self._update()
-            self.window.set_status(f"LOGZIP scan: {len(self._paths)} direct loose /logs file(s)")
+            self.window.set_status(
+                f"LOGZIP scan: {len(self._paths)} direct loose /logs file(s), "
+                f"{len(self._evidence_paths)} build evidence file(s)"
+            )
         except Exception as exc:
             self.window.show_error("LOGZIP scan failed", exc)
 
@@ -2717,8 +2728,12 @@ class LogzipTab(QWidget):
             for i in range(self.tree.topLevelItemCount()):
                 item = self.tree.topLevelItem(i)
                 name = str(item.data(0, ROLE_PATH) or "")
+                is_evidence = name.startswith(EVIDENCE_KEY_PREFIX)
                 is_build_log = name.casefold().startswith("build_runner_") and name.casefold().endswith(".log")
-                checked = is_build_log if build else not is_build_log
+                if build:
+                    checked = is_evidence or is_build_log
+                else:
+                    checked = not is_evidence and not is_build_log
                 item.setCheckState(0, Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
         finally:
             self.tree.blockSignals(False)
@@ -2734,6 +2749,7 @@ class LogzipTab(QWidget):
     def _update(self) -> None:
         names = self._selected()
         by_name = {p.name: p for p in self._paths}
+        by_name.update({evidence_key(p.name): p for p in self._evidence_paths})
         size = sum(by_name[name].stat().st_size for name in names if name in by_name)
         self.summary.setText(f"{len(names)} file(s) · {human_size(size)} · HEAD {git_head(self.repo_root)[:10]}")
         try:
