@@ -203,6 +203,27 @@ version; the `.pyd` must be listed, and exactly one baked shader per shader sour
 size and SHA-256 and no unlisted file may be present. Only then is `release\<job key>` swapped (a locked `.pyd`, for
 example a Python process that imported it, makes the swap fail and the previous module is restored).
 
+### Windows frozen-product native-core gate
+
+A successful standalone native-module build or probe does **not** prove a Windows product carries that module. The
+packaged product gate is intentionally redundant because a prior workflow could build a correct native core beside
+the product while Nuitka froze an executable that did not contain it.
+
+For every Windows Dashboard/Screensaver product build:
+
+1. the validated native payload is placed in the product's build input **before** Nuitka/freeze;
+2. the frozen source fingerprint includes the exact native module bytes/identity, so changing, omitting or replacing
+   the native payload changes or invalidates the product fingerprint;
+3. `tools/frozen_build_audit.py verify` validates the real frozen artifact against that fingerprint;
+4. `tools/windows_product_native_probe.py` launches/probes the **actual produced executable**, not a sibling
+   `release/native_module`, and proves packaged native import/identity;
+5. the product's native-probe receipt is required for publication/retrieval. Missing report, mismatched identity,
+   absent packaged module or a probe that only succeeds against the standalone module is a hard failure.
+
+These checks belong to the canonical product workers and `.github/workflows/windows-build.yml`; do not replace
+them with a separate "native build passed" badge. When changing packaging, fingerprints, Nuitka inputs or native
+staging, run the focused negative controls that remove/corrupt the packaged module and verify publication is refused.
+
 | What | Where |
 | --- | --- |
 | The module | `release\native_module\_srpss_native_core.pyd` and its `shaders\*.qsb` |
@@ -283,11 +304,10 @@ Linux desktop behavior, frozen product support or package installation; `Linux_P
 - GitHub builds pushed commits only. Uncommitted work needs a commit and push first (the operator's local build covers it; the lead never builds locally).
 - The runner's toolchain is GitHub's `windows-2025` image (Visual Studio 2022 MSVC) with Python 3.14 from
   `actions/setup-python`, not this machine's Build Tools; the requirement pins and Nuitka version are identical.
-- The Linux Dashboard artifact uses `srpss-linux-dashboard` and publishes `SRPSS-<version>-linux-dashboard-x86_64.tar.gz`;
-  Linux Screensaver uses `srpss-linux-screensaver` and `SRPSS-<version>-linux-screensaver-x86_64.tar.gz`. Both are smoke-tested in Xvfb;
-  the existing smoke does not yet establish native route identity. Carrying the separate Linux native module into
-  frozen products and DEB/AppImage packaging plus bounded Flatpak assessment remain in `Linux_Plan.md` §2. Future
-  authorized frozen checks and physical Linux acceptance remain separate from current WSL/CI verification.
+- The Linux Dashboard and Screensaver frozen products now carry the native module and have passed packaged native
+  identity plus hidden Debian WSL2 software-Vulkan execution. Tar/DEB/AppImage follow-up and physical-desktop,
+  FUSE/Flatpak/publication or feature-specific acceptance remain in `Linux_Plan.md` §2; those residuals do not
+  reopen the completed native-port gate.
 - The repository is public: its Actions minutes on standard runners are free, and run logs and artifacts are
   visible to signed-in GitHub users until they expire (3 days; failure logs 7).
 - Each run reinstalls `requirements.txt` into a fresh `.venv`; Nuitka's compile cache is kept between runs.
