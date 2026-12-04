@@ -17,7 +17,8 @@ def test_foundry_right_navigation_has_its_own_reserved_row():
     assert 'self.tabs.tabBar().hide()' in source
     assert 'navigation_row.addWidget(self.primary_tab_bar, 1)' in source
     assert 'navigation_row.addWidget(right_nav, 0, Qt.AlignmentFlag.AlignRight)' in source
-    assert 'right_nav.setFixedWidth(right_nav_layout.sizeHint().width())' in source
+    assert 'right_nav_layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)' in source
+    assert 'right_nav.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)' in source
     assert 'self.foundries_tab_button = QPushButton("FOUNDRIES")' in source
     assert 'self.tabs.setCornerWidget(right_nav' not in source
 
