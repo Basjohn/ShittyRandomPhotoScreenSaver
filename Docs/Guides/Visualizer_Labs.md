@@ -1,9 +1,12 @@
 # Shared visualizer lab contract
 
-Every future mode starts in `tools/labs/<mode>_lab.py`. A lab composes and authors inputs over the shared production
-graphics substrate. Its recipe can precede Settings and mode registration; reusable GPU primitives stay in
-`rendering/quick/scene3d/` and production shader modules. The target image and mode's focused contract own visual
-requirements. See [visual tuning](Visualizer_Visual_Tuning.md) for mock/lab/production comparisons and music capture.
+Every future mode starts with a Lab, but **not with a disposable renderer**. The implementation rule for post-native
+modes is production-components-first / Lab-host-first: reusable GPU primitives and mode-owned renderer/simulation
+pieces land at their final native owners, while `tools/labs/<mode>_lab.py` is a thin offscreen host that composes
+those exact pieces with explicit fixture inputs. Its recipe can precede Settings and mode registration; it may expose
+temporary free knobs, but it never becomes a second renderer, solver, clock, DSP lane, camera controller or
+persistence authority. The target image and mode's focused contract own visual requirements. See
+[visual tuning](Visualizer_Visual_Tuning.md) for mock/lab/production comparisons and music capture.
 
 ## Context, target and capture
 
@@ -26,12 +29,17 @@ do not quietly retain a stale image and call that success.
 
 ## Scene and renderer composition
 
-- Before registration, compose shared Scene3D primitives and shader modules directly, as the Extruded Bubble lab does.
-  The lab owns its recipe, local programs/resources and explicit scene time. Do not invent registry entries or copy
-  production lifecycle machinery merely to draw an experimental primitive.
+- For legacy OpenGL-era experiments, the retained labs may still own local recipe/program resources where that is
+  historical architecture. **Do not copy that pattern into newly authored native modes.**
+- For a new post-flip mode, first put reusable primitives and mode-owned renderer/simulation components in their
+  final native owner. The Lab composes them through the core's hidden/harness host with explicit camera/time/replay
+  inputs. Free Lab knobs are exploratory inputs only; only controls proven useful graduate into durable Settings.
 - For an existing mode, draw through the native core with immutable snapshots (the process's hidden host, as
   `tools/_native_snapshot_capture.py` does); admission, drawing and retirement stay with the native route. Never
   monkeypatch module globals or copy a renderer into the lab.
+- Promotion to production binds the **same** components to registration, the sole logical clock, typed Settings,
+  mutable presets, capability/lifecycle admission and Studio. There is no later phase whose job is to rewrite or
+  port a finished Lab implementation into production.
 
 Time is explicit fixture/replay input. Production admission later uses the sole Visualizer logical clock. No lab
 scheduler, DSP pipeline, Settings schema, palette, presets store or renderer-side simulation becomes a second authority.
