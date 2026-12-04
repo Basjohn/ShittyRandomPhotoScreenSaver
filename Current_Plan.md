@@ -553,13 +553,27 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
     design/proof slices in [the storage change boundary](Docs/Architecture/Settings_Bucket_Persistence_Contract.md#storage-change-boundary).
     `set_many` is not currently a single transaction; splitting files alone does not provide a recoverable
     cross-owner commit. Keep one manager/store/writer authority and preserve the active Studio editing contract.
-    - Dispatch gate (lead, 4 Dec; agent `afe5d7870e1722c3b`, branch `worktree-agent-afe5d7870e1722c3b`; slice 1 "Admission and baseline" only, one Sonnet 5.5 Medium agent, read-only on
-      product code, running beside the packaging closure because it touches none of its files): one inventory pass
-      and one before-measurement on a synthetic real-sized copy (seconds per run; a handful of runs). Later use: the
-      inventory is the audit bar's first receipt and slice 4's caller sweep starts from it; the measurement script
-      is the same one slice 5 reruns, so it is kept under `tools/` with its row in `Docs/Reference/Tooling.md`.
-      No design, no store edit, no migration choice: ambiguities come back as named questions for slice 2.
-
+    - Slice 1 landed 4 Dec (agent `afe5d7870e1722c3b`): the owner inventory and baseline are in
+      `.artifacts/evidence/settings/write_baseline/20261204_slice1_baseline/` (`owner_inventory.md`, `baseline.json`);
+      `tools/settings_write_baseline.py` reruns the same cases after slice 4. Lead's rulings from it:
+      the Studio prerequisite holds nothing (no N5.8 residual touches settings storage, the Studio value cache or the
+      active-path projection); the Custom cache is its own top-level root `visualizer_custom_presets`, not part of
+      `widgets`, so the Visualizer file carries two roots' worth (the section and that root); `storage_paths.py` is
+      not a reader of the file (the path owner is `determine_storage_path` in `core/settings/json_store.py`).
+    - [ ] Slice 2, commit and migration design (same agent resumed, Sonnet 5.5 Medium, documents only: it drafts
+      under the contract's "Storage change boundary" as a proposal; the lead rules and no code moves until then).
+      Gate: no runs beyond reading; the draft answers the inventory's ten questions with the callers that decide
+      each, and is the text slices 3 and 4 are briefed from, so a wrong draft costs two slices: the lead checks every
+      claimed caller. Lead's fixed inputs: two owner files at first (everything else; the Visualizer section plus
+      the Custom root), per-mode files only on measurement; a single-owner change set commits by its one atomic
+      replace; a cross-owner set commits through one durable redo record written by the same writer thread
+      (all-old before it is durable, all-new after, replayed at load), never a second writer or revision source.
+    - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
+      caller (slice 2 names the restore owner, then it goes); the Settings-tab save writes the Custom cache and the
+      section as two revisions (slice 3's change set); `_ensure_widgets_defaults` stores the raw `widgets` root
+      without normalising and `_write_migration_backup` writes non-atomically (slice 4);
+      `tools/settings_window_probe.py`, `tools/waveform_studio_capture.py` and `tools/visualizer_replay/record.py`
+      open the operator's real profile (slice 4 moves them to a copied or temporary base).
   - [ ] Preserve and maintain `Spec.md` and its linked visualizer/transition contracts throughout the Settings
     changes (operator, 2 Dec). Keep canonical keys, units, authoring semantics, capability/schema ownership and
     implementation guidance coherent with the final store; update affected documentation in the same slice.
