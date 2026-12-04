@@ -46,6 +46,26 @@ close the unguarded edges before trusting it.
 - [ ] Run the focused packaging/fingerprint/probe tests, including their negative controls, and inspect the diff for
   unguarded alternate build entry points. If the current candidate passes, close this box without architectural
   churn; change production only for a demonstrated gap.
+- Dispatch gate (lead, 4 Dec; one Sonnet 5.5 Medium agent takes boxes 1, 2 and 4 and the static half of box 3; the
+  lead audits its diff and reruns its negatives, then owns the build receipt):
+  - Runs: only the focused files that name the build/probe/fingerprint owners (`tests/test_frozen_build_audit.py`,
+    `test_github_remote_build.py`, `test_windows_product_native_probe.py`, `test_native_module_build.py` and any file a
+    grep of the changed owner names adds), a few minutes in total. The agent builds nothing and runs no product.
+  - Later use: the hostile controls live in the existing owners (`tools/windows_product_native_probe.py`,
+    `tools/frozen_build_audit.py`, `tools/github_remote_build.py`, `tools/build_layout.ps1`), so every later build
+    pays them for free. One lead GitHub Windows batch (Screensaver + Dashboard, about 27 min unattended) gives the
+    final receipt, and only after the agent's diff is merged; no build per interim edit.
+  - Cannot judge: re-probing the local `release/` tree as it stands. Lead's reading of run `20261204_001147_228122`
+    (built from the candidate): the local `logs/native_core_frozen_probe_<token>.json` holds the Screensaver and its
+    Diagnostic companion only (both load the core from the onefile extraction root, hash `0b926920...`), and the local
+    `release/dashboard/rendering/native/_srpss_native_core.pyd` (`98cb185a...`) differs from the sibling
+    `release/native_module/_srpss_native_core.pyd` (`0b926920...`, written 192 s later). The Screensaver, Dashboard
+    and standalone native jobs each land a `release/native_module`, and the per-token probe report name is shared by
+    both products. Whether that is a harmless last-writer-wins of the staging copy or the ambiguous second authority
+    box 2 forbids is the agent's first question, answered from the build evidence zips in `logs/`.
+  - Everyday check: the focused files above. Debt guard: no second probe tool, no parallel fingerprint, no weakened
+    assertion; a gap that needs a design change at the workflow or Build Runner owner is reported, not patched round.
+
 
 **If you are the lead (orchestrator):** read `Docs/Guides/Orchestrator_Handbook.md` before anything else, and run `tools/agent_handover.py` to see every agent worktree, its journal and its unmerged work. Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
@@ -180,6 +200,12 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
   **never automated screenshot goldens**. Record the exact theme IDs, DPI, page and border overrides beside them.
 - [ ] The operator decides from those references whether a production borderless/subtle-border Settings adjustment
   is admitted. Until that decision, this experiment changes no defaults, themes, persistence or renderer contract.
+- Dispatch gate (lead, 4 Dec; one Sonnet 5.5 Medium agent, the lead judges the pixels): one offscreen script run,
+  4 themes x 3 variants on one populated page, a few minutes; stills only, no product file edited (the border
+  overrides are applied in the experiment's own process through the theme/style owner's inputs). The agent writes to
+  its worktree evidence folder; the lead copies the kept sheet and PNGs to `references/settings_border_experiment/`
+  (ignored by git) after review. Nothing here becomes a test or a golden.
+
 
 Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High
 slot and never holds the flip; its new primitives all land before step 12. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes
@@ -527,6 +553,13 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
     design/proof slices in [the storage change boundary](Docs/Architecture/Settings_Bucket_Persistence_Contract.md#storage-change-boundary).
     `set_many` is not currently a single transaction; splitting files alone does not provide a recoverable
     cross-owner commit. Keep one manager/store/writer authority and preserve the active Studio editing contract.
+    - Dispatch gate (lead, 4 Dec; slice 1 "Admission and baseline" only, one Sonnet 5.5 Medium agent, read-only on
+      product code, running beside the packaging closure because it touches none of its files): one inventory pass
+      and one before-measurement on a synthetic real-sized copy (seconds per run; a handful of runs). Later use: the
+      inventory is the audit bar's first receipt and slice 4's caller sweep starts from it; the measurement script
+      is the same one slice 5 reruns, so it is kept under `tools/` with its row in `Docs/Reference/Tooling.md`.
+      No design, no store edit, no migration choice: ambiguities come back as named questions for slice 2.
+
   - [ ] Preserve and maintain `Spec.md` and its linked visualizer/transition contracts throughout the Settings
     changes (operator, 2 Dec). Keep canonical keys, units, authoring semantics, capability/schema ownership and
     implementation guidance coherent with the final store; update affected documentation in the same slice.
