@@ -281,8 +281,15 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   - [ ] The exact-optimisation proof on Vulkan (Sonnet a66b012d1d3e18969): `owner_render_parity --native --api vulkan`
     refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
-- [ ] 8.9 Lossy levers last, each with stills for the operator: the heavy scenes below full 4K when expanded (N4.f2's
-  reduced-resolution layers), fewer samples.
+- [ ] 8.9 Lossy levers last, each with stills for the operator. **First Vulkan-specific candidate: Variable Rate
+  Shading (VRS)**, after exact attachment/pass waste is removed and before temporal upscaling or blanket scene
+  render-scaling. Follow `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 exactly: start with one
+  measured smooth expensive pass at 1x1 vs 2x2, query the legal rate for that target's MSAA count, and never blanket
+  coarse-shade lines/dots/particles/silhouettes/UI. Image-based VRS is phase two only if the simple per-draw A/B wins.
+  The same research section owns the exact attachment load/store/resolve audit (folded into 8.0/8.3/8.4) and keeps
+  subgroup operations consumer-specific until a compute/mesh kernel profiles as a real reduction/scan/compaction
+  bottleneck. After VRS: the heavy scenes below full 4K when expanded (N4.f2's reduced-resolution layers), fewer
+  samples, then separately admitted temporal upscaling where a mode's content passes its fidelity/latency bar.
 - The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized
   hidden host, the json and per-key settings residuals.
 
