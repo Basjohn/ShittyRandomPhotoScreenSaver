@@ -25,7 +25,10 @@ from ui.flow_layout import FlowContainer
 from ui.settings_theme_catalog import (SettingsThemeCatalog, activate_catalog_theme,
     get_current_settings_theme_catalog, persist_settings_theme_selection,
     read_persisted_theme_id, resolve_persisted_settings_theme)
-from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+from ui.settings_theme_runtime import (apply_settings_borderless, get_active_settings_theme,
+    set_active_settings_theme)
+from ui.widgets.two_line_button import TwoLineButton
+from core.settings.surface_borders import SETTINGS_BORDERLESS_KEY, resolve_settings_borderless
 from ui.settings_theme_selection import apply_settings_theme_selection
 from ui.widget_theme_catalog import get_current_widget_theme_catalog
 from ui.widget_theme_runtime import CUSTOM_WIDGET_THEME_ID, WidgetThemeState, resolve_widget_theme
@@ -127,6 +130,24 @@ def _theme_link_icon(locked: bool, *, hovered: bool = False) -> QIcon:
 class _ThemeLinkButton(QPushButton):
     """Recolour the existing icon at normal local style and pointer edges."""
 
+    _height_buddy=None
+
+    def set_height_buddy(self,widget) -> None:
+        """Never shorter than ``widget`` (the two-line button beside it), so the row reads as one band."""
+        self._height_buddy=widget
+        self.updateGeometry()
+
+    def _with_buddy_height(self,hint:QSize) -> QSize:
+        if self._height_buddy is not None:
+            hint.setHeight(max(hint.height(),self._height_buddy.sizeHint().height()))
+        return hint
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return self._with_buddy_height(super().sizeHint())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return self._with_buddy_height(super().minimumSizeHint())
+
     def _refresh_link_icon(self, *, hovered: bool | None = None):
         locked = self.isChecked()
         hovered = self.underMouse() if hovered is None else hovered
@@ -215,6 +236,10 @@ class ThemesTab(QWidget):
     def _link_row(link_button,theme_filter,*,after_link=None) -> QHBoxLayout:
         """The Linked / Independent button, an optional matched button, then the type-in filter across the free space."""
         row=QHBoxLayout(); row.setContentsMargins(0,0,0,0); row.setSpacing(12)
+        # One band: the Linked button and the filter follow the two-line button's height (their height buddy), so
+        # the row is one even band with no fixed pixels.
+        if after_link is not None and hasattr(link_button,"set_height_buddy"):
+            link_button.set_height_buddy(after_link)
         row.addWidget(link_button,0,Qt.AlignmentFlag.AlignVCenter)
         if after_link is not None:
             row.addWidget(after_link,0,Qt.AlignmentFlag.AlignVCenter)
@@ -260,8 +285,18 @@ class ThemesTab(QWidget):
         intro.setWordWrap(True); shared_styles.apply_shared_label_style(intro,"INFO_LABEL_STYLE"); group_layout.addWidget(intro)
         self.settings_keep_synced=self._make_link_button()
         self.theme_list=ThemeListWidget(); self.theme_list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        # Borderless Settings: the one control for ui.settings_borderless (applied live through the Settings theme
+        # owner; the store's change signal keeps it in step after a reset or import).
+        self.borderless_settings_btn=TwoLineButton("Borderless","Settings")
+        self.borderless_settings_btn.setMinimumWidth(240)
+        self.borderless_settings_btn.setToolTip(
+            "Removes the Settings window's decorative borders: window, panels, sidebar, bucket headers, buttons "
+            "and controls. Input fields keep a readable fill and the connector rails stay. Applies at once."
+        )
+        self.borderless_settings_btn.setChecked(resolve_settings_borderless(self._settings.get("ui")))
+        self.borderless_settings_btn.toggled.connect(self._on_borderless_settings_toggled)
         self.settings_theme_filter=ThemeFilterField(self.theme_list,height_buddy=self.settings_keep_synced)
-        group_layout.addLayout(self._link_row(self.settings_keep_synced,self.settings_theme_filter))
+        group_layout.addLayout(self._link_row(self.settings_keep_synced,self.settings_theme_filter,after_link=self.borderless_settings_btn))
         self.theme_list.favouriteToggled.connect(lambda theme_id: self._toggle_theme_favourite("settings", theme_id))
         # Root Settings QSS owns the list colours; typography and row geometry are the shared list style.
         shared_styles.apply_settings_list_style(self.theme_list)
@@ -285,9 +320,8 @@ class ThemesTab(QWidget):
         # Borderless: the one control for widgets.global.borderless (Widgets' release paths clear the key and
         # the store's change signal brings this button back in step). It matches Linked: same class, style,
         # width and height; its checked look is Linked's checked look.
-        self.borderless_btn=QPushButton("Borderless"); self.borderless_btn.setCheckable(True)
+        self.borderless_btn=TwoLineButton("Borderless","Widgets")
         self.borderless_btn.setMinimumWidth(240)
-        shared_styles.bind_shared_styles(self.borderless_btn,"THEME_LINK_BUTTON_STYLE",base_style="")
         self.borderless_btn.setToolTip(
             "Hides every widget border: card, header, Media and Steam outlines. The Card "
             "Border Width and colours are kept. Reset All Colours to Theme, editing the "
@@ -308,9 +342,25 @@ class ThemesTab(QWidget):
     def _on_borderless_toggled(self, checked: bool) -> None:
         self._settings.set(WIDGETS_BORDERLESS_KEY, bool(checked))
 
+    def _on_borderless_settings_toggled(self, checked: bool) -> None:
+        self._settings.set(SETTINGS_BORDERLESS_KEY, bool(checked))
+        apply_settings_borderless(bool(checked))      # live: re-projects the active theme, every renderer refreshes
+
+    def _sync_borderless_settings_button(self) -> None:
+        button=getattr(self,"borderless_settings_btn",None)
+        if button is None:
+            return
+        latched=resolve_settings_borderless(self._settings.get("ui"))
+        if button.isChecked()!=latched:
+            blocker=QSignalBlocker(button)
+            button.setChecked(latched)
+            del blocker
+
     def _on_store_changed(self, key, _value) -> None:
         if key == "*" or key == "widgets" or key.startswith("widgets."):
             self._sync_borderless_button()
+        if key == "*" or key == "ui" or key == SETTINGS_BORDERLESS_KEY:
+            self._sync_borderless_settings_button()
 
     def _sync_borderless_button(self) -> None:
         button=getattr(self,"borderless_btn",None)
@@ -389,6 +439,7 @@ class ThemesTab(QWidget):
         themes). Both lists keep their items and connections; only the selection, link state and status follow."""
         resolution=resolve_persisted_settings_theme(self._settings,self._catalog)
         self._sync_borderless_button()
+        self._sync_borderless_settings_button()
         self._loading_selection=True
         try:
             self._select_theme_id(resolution.entry.theme_id)

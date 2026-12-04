@@ -62,7 +62,7 @@ close the unguarded edges before trusting it.
 
 **Build output: `release/gitpack` (operator, 4 Dec; agent `ae6cbc6e5c08951ae`, a fresh Sonnet 5.5 Medium agent, because the packaging agent
 ended over 200k; it also takes the two publication gaps the packaging audit reported, same owner):**
-- [ ] Build evidence does not survive a source run (lead, 5 Dec, found during the closure batch): every source
+- [ ] Build evidence does not survive a source run (lead, 5 Dec, found during the closure batch; agent `a14cb316e658bb832`, Sonnet 5.5 Medium, dispatched 5 Dec): every source
   launch of the product deletes every file in `logs/` (`clear_logs_for_fresh_start`, `core/logging/logger.py`), and
   `logs/` is also where a batch's receipts land (`build_evidence_<job>_<token>.zip`, the per-product probe reports,
   `build_runner_*.log`, the frozen audit receipts). Two launches at 00:05 and 00:13 during the running batch removed
@@ -240,7 +240,7 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
 - Decided (operator, 4 Dec, from the references): "having an optional Borderless Settings button would be valuable.
   When we do theme unification it will be Borderless Settings and Borderless Widgets. Because they are long names
   they should be two lines in one button, neatly and stylised."
-- [ ] **Borderless Settings** (agent `aaa55cd0be1cdab51`, Sonnet 5.5 Medium, dispatched 5 Dec; optional, off by default, so today's look is unchanged until it is pressed): a toggle
+- [x] **Borderless Settings** (agent `aaa55cd0be1cdab51`, Sonnet 5.5 Medium, dispatched 5 Dec; optional, off by default, so today's look is unchanged until it is pressed): a toggle
   button beside the existing Borderless control's home on the theme pages, removing the decorative window, panel,
   sidebar, bucket-header and control borders of the Settings dialog through the theme/style owner (the experiment's
   "removed" overrides are the starting set). Connector rails stay. It is a stored setting with a canonical default,
@@ -258,6 +258,22 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     not captured offscreen and are checked on the real dialog.
   - Proof: `tools/settings_border_experiment.py` reruns the same pages with the real setting on and off; lead pixel
     review at 100 % and 150 %. After the control alignment box, which changes the same shared controls.
+  - Landed 5 Dec (merge `771babb34`, worktree retired): key `ui.settings_borderless` (default off), projected in
+    `ui/settings_surface_composition.py`; rails on their own role; `ui/widgets/two_line_button.py` (lighter smaller
+    first line, the row one band); stepper dots and combo knob keep a 3.0 floor on every moved field fill. Capture
+    tool `tools/settings_borderless_capture.py` over the operator's dark and bright wallpapers; evidence
+    `.artifacts/evidence/settings/borderless_settings/20261205_wallpapers/` (four themes, off/on, 1x and 1.5x).
+    Lead review of the captures: fields readable on all four themes, off state unchanged.
+  - Side defect fixed in the same merge (lead): a bucket header ate an ampersand as a mnemonic ("Connection
+    _Privacy"); `BucketToggle` now draws and measures it (`tests/test_bucket_toggle_title.py`).
+- [ ] Borderless Settings, what the offscreen captures cannot show (lead, on the real dialog over both wallpapers,
+  with the next real-dialog check; no agent): the native window edge against a dark desktop, popup and tooltip
+  borders, real Glass/Mica/Frosted blur. Operator's eye: with borders off the drop shadows remain, so navigation
+  buttons and cards show an L-shaped shadow with no edge above it; keep, soften or drop them when borderless.
+- Side defects (cheap slot): `test_a_latched_button_reads_clearly_inset` fails on main before and after;
+  `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` is order-dependent (4.48 against
+  4.5 after another dialog test). `D:\Temp\Scratch\SRPSS\worktrees` holds five `agent-*` folders of worktrees
+  that no longer exist (not made this session; list and ask before removing).
 
 
 Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High

@@ -123,7 +123,7 @@ class BucketTreeBody(QWidget):
         for point in anchors:
             path.moveTo(rail_x, point.y())
             path.lineTo(point.x() - 3.0, point.y())
-        color = QColor(*get_active_settings_theme().color("bucket.open.border").as_tuple())
+        color = QColor(*get_active_settings_theme().bucket_rail_color().as_tuple())
         color.setAlphaF(color.alphaF() * 0.42)
         painter = QPainter(self)
         painter.setClipRect(event.rect())

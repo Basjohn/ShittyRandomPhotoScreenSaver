@@ -149,6 +149,30 @@ def apply_settings_opacity_adjust(value: object) -> bool:
     return True
 
 
+def apply_settings_borderless(value: object) -> bool:
+    """Apply the stored Borderless Settings switch live: re-project the active theme and refresh every renderer."""
+    from core.settings.surface_borders import project_settings_borderless, settings_borderless
+
+    previous = settings_borderless()
+    if not project_settings_borderless(value):
+        return False
+    notified = []
+    try:
+        for listener in tuple(_listeners):
+            notified.append(listener)
+            listener(_active_theme)
+    except Exception:
+        project_settings_borderless(previous)
+        for listener in reversed(notified):
+            try:
+                listener(_active_theme)
+            except Exception:
+                logger.exception("Borderless Settings rollback renderer failed")
+        raise
+    logger.info("[SETTINGS_THEME] borderless=%s", settings_borderless())
+    return True
+
+
 def activate_settings_theme_file(
     path: str | PathLike[str] | None,
 ):

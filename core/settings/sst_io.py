@@ -62,7 +62,7 @@ IMPORT_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("misc", "Misc Settings"),
 )
 _DISPLAY_ROOTS = frozenset({"display", "input", "accessibility", "timing", "scene3d"})
-_THEME_UI_KEYS = frozenset({"settings_theme_selection"})
+_THEME_UI_KEYS = frozenset({"settings_theme_selection", "settings_borderless"})
 # Where widgets sit, not how they look or behave: per-widget placement fields,
 # per-display clock faces, CUSTOM layouts and the numbered layout slots.
 _GEOMETRY_WIDGET_SECTIONS = frozenset({"custom_layout", "custom_layout_restore", "layout_slots", "monitor_bindings"})

@@ -99,7 +99,9 @@ def test_the_control_lives_on_themes_and_not_on_widgets(manager):
         assert isinstance(themes.borderless_btn, QPushButton)
         assert themes.borderless_btn.objectName() == themes.widget_keep_synced.objectName()
         assert themes.borderless_btn.minimumWidth() == themes.widget_keep_synced.minimumWidth()
-        assert themes.borderless_btn.styleSheet() == themes.widget_keep_synced.styleSheet()
+        # The two Borderless buttons share the one two-line treatment (Linked keeps its single-line style).
+        assert themes.borderless_btn.styleSheet() == themes.borderless_settings_btn.styleSheet()
+        assert themes.borderless_btn.styleSheet() != themes.widget_keep_synced.styleSheet()
     finally:
         _close(dialog)
 
