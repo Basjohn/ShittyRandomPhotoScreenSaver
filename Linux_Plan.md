@@ -1,9 +1,9 @@
 # SRPSS | Linux Plan
 
-Live, ordered Linux work. [`Current_Plan.md` §1 / 8.20](Current_Plan.md#1-order-of-work-strict) owns the global
-remaining sequence: **8.20 Linux**, then Settings persistence (retaining its Studio prerequisite and L0-L7 contract). Spectrum and the admitted
-reactivity reference sets are accepted; the Spectrum corner correction has selected native pixel proof. No other Linux
-backlog displaces that sequence.
+Linux compatibility and distribution follow-up. The native-core port and the WSL2 software-Vulkan product route
+have cleared the former 8.20 gate; Linux is **not** a global prerequisite for Settings or the Windows work queue.
+`Current_Plan.md` owns global priority. This file now owns residual Linux distribution/release integration,
+physical-desktop evidence and feature-specific validation only.
 `[ ]` open, `[~]` candidate awaiting validation, `[x]` landed (one line, pruned once validated). Not a changelog.
 Durable rules: [`Docs/Guardrails/Linux_Compatibility.md`](Docs/Guardrails/Linux_Compatibility.md); how-to:
 [`Docs/Guides/Linux_Guide.md`](Docs/Guides/Linux_Guide.md).
@@ -23,6 +23,12 @@ provisioning, release publication or a change to the existing product-build/visi
 **Operator, 3 Dec:** both Linux frozen product builds are authorized, including their packaged native probes and
 invisible Debian smoke. Keep exact run/source receipts and check the long-running builds sparingly while doing
 independent packaging work. Other product-build/visible/load holds remain.
+
+**Closeout, 4 Dec:** both current Linux products have been built, installed and exercised successfully in Debian
+WSL2 through the packaged native route with software Vulkan. DEB and AppImage assembly/hidden execution are proved.
+That closes the native-port/global-sequencing milestone. Remaining work here must be independently valuable Linux
+release/feature work; it may not reappear as a prerequisite for Settings merely because physical Linux hardware,
+FUSE, Flathub or a specific optional service has not been exercised.
 
 **Non-negotiable:** Windows remains the reference product, buildable and runnable at every merged checkpoint even
 if all agent usage stops at that instant. The guardrail owns the full continuity and isolation rules. No local
@@ -56,19 +62,16 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
 | Distribution | Tarball retained; DEBs pass Debian install/coexist/remove; AppImages assembled and hidden extracted-launch checks pass; FUSE/release integration and bounded Flatpak assessment remain; no release publication |
 
-## 2. Ordered checklist
+## 2. Completed 8.20 milestone and residual follow-up
 
-### 8.20: admitted native-core compatibility, Debian testing and packaging (first, before Settings)
+### 8.20 closeout: native-core compatibility, Debian testing and packaged execution
 
 Source findings and environment limits: [`Linux_Native_Core_Investigation.md`](Docs/Future_Work/Linux_Native_Core_Investigation.md).
 
-Run A → B → C → D → E. Independent read-only packaging research may use an otherwise free slot, but must not
-interrupt the port, and no frozen format is admitted as functional until the native payload is proved.
-The lead owns checkpoints and evidence; actual local agent access and backend capability must be probed, not
-assumed. Existing live/visible/load holds and GitHub native-module standing authorization apply. A frozen product
-build, installer or release publication still needs the operator's explicit request; stage and validate scripts
-without it, retain the corresponding validation hold, and carry on. Bounded best effort is an evidence limit,
-not permission to ship a silently degraded renderer or skip Linux tests that the installed Debian can run.
+A-C below are retained as the evidence map for the completed port/product route and are not a dispatch queue.
+Do not replay them unless a changed boundary needs revalidation. Remaining live Linux work begins with the
+independently useful release/distribution items in D/E and the backlog. None of those items may postpone Settings
+or restore Linux as a global gate. Existing live/visible/load and publication permissions still apply.
 
 #### A. Establish isolated Debian WSL2 verification and Windows continuity
 
