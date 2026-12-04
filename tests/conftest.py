@@ -365,6 +365,15 @@ def _the_process_application_stays_the_qapplication(request):
 
 
 @pytest.fixture(autouse=True)
+def _build_runner_never_touches_the_real_evidence_folder(monkeypatch, tmp_path_factory):
+    """A pipeline worker clears the batch's receipts at its start: never the checkout's real build evidence."""
+    runner = sys.modules.get("tools.build_runner")
+    if runner is not None:
+        monkeypatch.setattr(runner, "EVIDENCE_DIR", tmp_path_factory.mktemp("build_evidence_guard") / "build_evidence")
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _forget_idle_generation_cancellations():
     """Tests reuse generation numbers; a cancellation must not outlive its test.
 

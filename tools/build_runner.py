@@ -55,7 +55,9 @@ from core.build_qml_contract import audit_qml_source_contract  # noqa: E402
 from core.visualizer_preset_tree import (  # noqa: E402
     snapshot_curated_visualizer_preset_tree,
 )
-from tools.build_evidence import RUN_TOKEN, sha256_file, write_build_evidence  # noqa: E402
+from tools.build_evidence import (  # noqa: E402
+    RUN_TOKEN, build_evidence_dir, sha256_file, write_build_evidence,
+)
 from tools.regen_qrc import (  # noqa: E402
     QrcRegenerationError,
     QrcStatus,
@@ -63,6 +65,9 @@ from tools.regen_qrc import (  # noqa: E402
     resource_targets,
 )
 
+# The build evidence folder: every batch receipt (runner logs, evidence ZIPs, retrieved reports) lives here, never in
+# ``logs/`` (which each source launch of the product clears). ``LOG_DIR`` is where a local PowerShell worker writes.
+EVIDENCE_DIR = build_evidence_dir(REPO_ROOT)
 LOG_DIR = REPO_ROOT / "logs"
 RELEASE_DIR = REPO_ROOT / "release"
 CANONICAL_SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -212,7 +217,6 @@ BASE_MINIMUM_SIZE = (760, 520)
 WINDOW_WORKAREA_MARGIN_DIP = 8
 OUTER_BORDER_DIP = 1.5
 PROGRESS_TICK_MS = 24
-RUNNER_LOGS_PER_JOB = 10
 WINDOW_STYLE_REFRESH_MS = 120
 
 
@@ -1656,49 +1660,12 @@ def _safe_slug(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_") or "job"
 
 
-def prune_build_runner_logs(
-    log_dir: Path = LOG_DIR,
-    *,
-    job_key: str | None = None,
-    keep: int = RUNNER_LOGS_PER_JOB,
-) -> None:
-    """Keep a bounded number of runner-owned logs per build job."""
-    if keep < 0 or not log_dir.is_dir():
-        return
-
-    matcher = re.compile(
-        r"^build_runner_(?P<job>.+)_\d{8}_\d{6}(?:_\d{6})?\.log$",
-        flags=re.IGNORECASE,
-    )
-    requested_job = _safe_slug(job_key) if job_key is not None else None
-    grouped: dict[str, list[Path]] = {}
-    try:
-        candidates = tuple(log_dir.glob("build_runner_*.log"))
-    except OSError:
-        return
-
-    for path in candidates:
-        match = matcher.match(path.name)
-        if match is None:
-            continue
-        group = match.group("job").casefold()
-        if requested_job is not None and group != requested_job.casefold():
-            continue
-        grouped.setdefault(group, []).append(path)
-
-    for paths in grouped.values():
-        def modified(path: Path) -> float:
-            try:
-                return path.stat().st_mtime
-            except OSError:
-                return 0.0
-
-        paths.sort(key=modified, reverse=True)
-        for stale_path in paths[keep:]:
-            try:
-                stale_path.unlink()
-            except OSError:
-                pass
+def clear_batch_receipts(job_keys: Iterable[str], evidence_dir: Path | None = None) -> tuple[Path, ...]:
+    """The start of a batch: clear the build evidence folder's receipts for the jobs about to be built (the Build
+    Runner's one cleanup; a job outside the batch keeps its last receipts, which the installer guard reads)."""
+    from tools import github_remote_build as remote
+    return remote.clear_batch_receipts(EVIDENCE_DIR if evidence_dir is None else evidence_dir,
+                                       tuple(_safe_slug(key) for key in job_keys))
 
 
 def _clear_previous_product_output(
@@ -1760,7 +1727,7 @@ def installer_input_problem(job: Job, log_dir: Path) -> str | None:
     """Why this installer must not compile (None: its inputs are the validated build's).
 
     Before ISCC, the installer's input is hashed and compared with ``published_artifact.sha256`` of the product's
-    newest evidence ZIP (``logs/build_evidence_<product>_<token>.zip``, written after that build was validated and
+    newest evidence ZIP (``build_evidence/build_evidence_<product>_<token>.zip``, written after that build was validated and
     published). A missing or failed evidence record, or an input whose bytes differ, refuses the compile."""
     spec = INSTALLER_INPUTS.get(job.key)
     if spec is None:
@@ -1799,19 +1766,15 @@ def installer_input_problem(job: Job, log_dir: Path) -> str | None:
 def run_job(
     job: Job,
     preflight: PreflightResult,
-    log_dir: Path = LOG_DIR,
+    log_dir: Path = EVIDENCE_DIR,
     *,
     process_owner: BuildProcessOwner | None = None,
     on_output: Callable[[str], None] | None = None,
 ) -> JobResult:
+    """``log_dir`` is the build evidence folder; a local worker's own reports are in ``logs/`` (``LOG_DIR``) when it is
+    the default folder, and beside the evidence otherwise."""
     log_dir.mkdir(parents=True, exist_ok=True)
-    # Leave room for the log about to be created, yielding ten retained logs
-    # for each runner job rather than ten old logs plus the current one.
-    prune_build_runner_logs(
-        log_dir,
-        job_key=job.key,
-        keep=max(0, RUNNER_LOGS_PER_JOB - 1),
-    )
+    worker_dir = LOG_DIR if log_dir == EVIDENCE_DIR else log_dir
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     log_path = log_dir / f"build_runner_{_safe_slug(job.key)}_{timestamp}.log"
 
@@ -1937,7 +1900,7 @@ def run_job(
         try:
             evidence_path = write_build_evidence(
                 log_dir, _safe_slug(job.key), timestamp, log_path,
-                job.expected_artifact, returncode, companions=job.companion_artifacts,
+                job.expected_artifact, returncode, companions=job.companion_artifacts, worker_dir=worker_dir,
             )
         except (OSError, ValueError) as exc:
             detail += f"; evidence ZIP failed: {exc}"
@@ -2745,7 +2708,7 @@ class BuildRunnerApp:
             button.pack(side="left", padx=(0, 6))
             self._mode_buttons.append(button)
 
-        LinkLabel(controls, "Logs folder", lambda: open_local_path(LOG_DIR)).pack(
+        LinkLabel(controls, "Build evidence", lambda: open_local_path(EVIDENCE_DIR)).pack(
             side="right", padx=(8, 0)
         )
         LinkLabel(controls, "Release folder", lambda: open_local_path(RELEASE_DIR)).pack(
@@ -3425,6 +3388,7 @@ class BuildRunnerApp:
         process_owner: BuildProcessOwner,
     ) -> None:
         try:
+            clear_batch_receipts(selected)      # the batch's one cleanup: the selected jobs' earlier receipts
             preset_root = REPO_ROOT / "presets" / "visualizer_modes"
             entries = snapshot_curated_visualizer_preset_tree(preset_root)
             self._events.put(
@@ -3537,6 +3501,7 @@ class BuildRunnerApp:
         linux_threads: list[threading.Thread] = []
         done: tuple | None = None
         try:
+            clear_batch_receipts(selected)      # the batch's one cleanup: the selected jobs' earlier receipts
             commit = preflight.remote_commit
             if commit is None:
                 raise RuntimeError("GitHub Remote pre-flight found no commit to build")
@@ -3581,7 +3546,7 @@ class BuildRunnerApp:
                         if blocked or process_owner.cancellation_requested:
                             aborted = process_owner.cancellation_requested
                             result = JobResult(130 if aborted else 1, "Aborted before dispatch" if aborted else blocked,
-                                               LOG_DIR, job.output_dir, aborted=aborted)
+                                               EVIDENCE_DIR, job.output_dir, aborted=aborted)
                             linux_results[job.key] = result
                             self._events.put(("job_done", job.key, result))
                             continue
@@ -3593,7 +3558,7 @@ class BuildRunnerApp:
                             try:
                                 run_local(job, owner, linux_results, admission.observe)
                             except Exception as exc:
-                                result = JobResult(1, f"Linux job failed: {exc}", LOG_DIR, job.output_dir)
+                                result = JobResult(1, f"Linux job failed: {exc}", EVIDENCE_DIR, job.output_dir)
                                 linux_results[job.key] = result
                                 self._events.put(("job_done", job.key, result))
                             finally:
@@ -3636,7 +3601,7 @@ class BuildRunnerApp:
                     remote_keys,
                     commit,
                     datetime.now().strftime("%Y%m%d_%H%M%S_%f"),
-                    log_dir=LOG_DIR,
+                    log_dir=EVIDENCE_DIR,
                     release_dir=RELEASE_DIR,
                     cancelled=lambda: process_owner.cancellation_requested,
                     emit=emit,
@@ -3655,7 +3620,7 @@ class BuildRunnerApp:
                     aborted = process_owner.cancellation_requested
                     result = JobResult(130 if aborted else 1,
                                        "Aborted before dispatch" if aborted else f"Not dispatched: {reason}",
-                                       LOG_DIR, by_key[key].output_dir, aborted=aborted)
+                                       EVIDENCE_DIR, by_key[key].output_dir, aborted=aborted)
                     linux_results[key] = result
                     self._events.put(("job_done", key, result))
             local_helper()
@@ -4061,7 +4026,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("Warning: the SRPSS Build Foundry is intended for Windows")
     dpi_mode = enable_windows_dpi_awareness()
     set_windows_app_user_model_id()
-    prune_build_runner_logs(LOG_DIR)
     root = tk.Tk()
     root.withdraw()
     try:
