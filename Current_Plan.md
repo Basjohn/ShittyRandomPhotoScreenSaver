@@ -716,7 +716,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         4b: the one-file load ignores the v2 file's `profile` field (a v2 file of another profile would be
         adopted). Not verified by anyone: two real processes on one profile, real power loss, an installed
         older build.
-    - [ ] Slice 4b, the callers (fresh Sonnet 5.5 Medium, after 4a merges): `tools/settings_reverse_split.py` (writes
+    - [ ] Slice 4b, the callers (agent `ae0ff732f8e9d0f44`, Sonnet 5.5 Medium, dispatched 5 Dec): `tools/settings_reverse_split.py` (writes
       `settings_v2.json` through the retained one-file serialiser, then removes the v3 set); the installers' reset
       lines delete the v3 set (proven at the next build the operator calls); `backup_settings` deleted;
       `_write_migration_backup` through the shared atomic helper; `_ensure_widgets_defaults` normalises;
@@ -1840,7 +1840,7 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       with 3 re-offers and none after; `tests/test_studio_paused_native_warmup.py`; 53 Studio tests pass on main.
     - [ ] Lead confirms on the real Studio (paused Voxel Sphere goes live without a seek), with the next real-window
       check.
-    - [ ] Side defect (agent's report, fails with and without the fix; cheap slot, root cause first, read-only in
+    - [ ] Side defect (agent's report, fails with and without the fix; diagnosis agent `ad6715804f0415014` dispatched 5 Dec, root cause first, read-only in
       the main checkout because it needs the core): `tests/test_studio_exit_every_mode.py` fails 12 tests and a
       teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
       `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
