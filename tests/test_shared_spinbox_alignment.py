@@ -1,6 +1,6 @@
-"""The shared Settings spinbox skin must centre actual values, not just padding.
+"""The shared Settings spinbox skin must left-align actual values (operator, 4 Dec: like every other control).
 
-Changing editor padding cannot correct a default-left QAbstractSpinBox. Qt's
+Changing editor padding cannot correct a QAbstractSpinBox's alignment. Qt's
 ``text-align`` QSS property does not apply to spinboxes: use the ``alignment``
 Q_PROPERTY owned by QAbstractSpinBox, for both whole and decimal values.
 """
@@ -37,11 +37,11 @@ def test_shared_settings_spinbox_value_is_centered(qt_app, spin_class, skin_firs
         spin.ensurePolished()
         qt_app.processEvents()
 
-        assert bool(spin.alignment() & Qt.AlignmentFlag.AlignHCenter)
-        assert not bool(spin.alignment() & Qt.AlignmentFlag.AlignLeft)
+        assert bool(spin.alignment() & Qt.AlignmentFlag.AlignLeft)
+        assert not bool(spin.alignment() & Qt.AlignmentFlag.AlignHCenter)
         editor = spin.findChild(QLineEdit)
         assert editor is not None
-        assert bool(editor.alignment() & Qt.AlignmentFlag.AlignHCenter)
+        assert bool(editor.alignment() & Qt.AlignmentFlag.AlignLeft)
     finally:
         host.close()
         host.deleteLater()
@@ -54,6 +54,6 @@ def test_direct_shared_style_binding_centers_spinbox(qt_app):
         shared_styles.bind_shared_styles(spin, "SPINBOX_STYLE")
         spin.ensurePolished()
         qt_app.processEvents()
-        assert bool(spin.alignment() & Qt.AlignmentFlag.AlignHCenter)
+        assert bool(spin.alignment() & Qt.AlignmentFlag.AlignLeft)
     finally:
         spin.deleteLater()
