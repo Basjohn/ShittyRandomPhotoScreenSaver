@@ -676,7 +676,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       the store lock is held for the whole body of the Visualizers tab save (measure before changing; L0-L7 reworks
       that save); a peer manager on the same store gets its notice from the committing manager's set, not its own
       (stated in the contract by 4b); the `sync()` early return has no test (4a adds it with the dirty owner set).
-    - [ ] Slice 4a, owner files and the commit (agent `a175b9d7aa47e522d`, core-critical: one fresh Sonnet 5.5 agent at High; the lead's rulings
+    - [x] Slice 4a, owner files and the commit (landed 5 Dec, merge `05fe8ab57`; agent `a175b9d7aa47e522d`, core-critical: one fresh Sonnet 5.5 agent at High; the lead's rulings
       and the contract's sections 1 to 4 and 9 are fixed inputs, not open questions). In order, one commit each:
       (1) pure functions with unit tests: split a snapshot into the `main` and `visualizer` payloads by `owner_of`
       and join them back, the record's shape and digests, the per-owner replay rule; (2) the store's `_dirty` flag
@@ -707,14 +707,26 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         migration, unreadable or conflicting v2, second writer). After merge a source run migrates the real
         profile to the v3 set (v2 untouched), so 4b follows at once: `tools/visualizer_live_check.py` and
         `tools/settings_window_probe.py` still read `settings_v2.json`.
+        Audit result (5 Dec): hazards a to g hold, each with a test (`tests/test_settings_owner_audit.py`, 36
+        cases). Two real defects found and fixed on the branch: a refused `main` was moved away before its
+        replacement was durable, so a crash in between orphaned the intact Visualizer file (now copied to
+        `backups/` and left in place); a quarantine move that failed blocked every later save (now best-effort,
+        logged). Two direct-reader tests repaired. 237 settings tests pass on main. Baselines:
+        `.artifacts/evidence/settings/write_baseline/20261205_slice4a` and `20261205_slice4a_audit`. Low, for
+        4b: the one-file load ignores the v2 file's `profile` field (a v2 file of another profile would be
+        adopted). Not verified by anyone: two real processes on one profile, real power loss, an installed
+        older build.
     - [ ] Slice 4b, the callers (fresh Sonnet 5.5 Medium, after 4a merges): `tools/settings_reverse_split.py` (writes
       `settings_v2.json` through the retained one-file serialiser, then removes the v3 set); the installers' reset
       lines delete the v3 set (proven at the next build the operator calls); `backup_settings` deleted;
       `_write_migration_backup` through the shared atomic helper; `_ensure_widgets_defaults` normalises;
       `_draft_config` inside a change set; the three real-profile tools on a copied or temporary base; the direct
       readers and the tests that name the profile file; invariants I1 to I5 each proven through the public calls;
-      the contract's superseded rows rewritten to the landed design.
-    - [ ] Slice 4 audit (fresh Sonnet 5.5 Medium, independent of both): the audit bar's receipts checked against the
+      the contract's superseded rows rewritten to the landed design; the one-file load checks the v2 file's
+      `profile` field (audit, low).
+    - [ ] Slice 4 audit (fresh Opus 5.5 Medium, independent of both; operator, 5 Dec: "use Opus Medium for audits
+      on strong targets going forward, this will also show us its behaviour and reliability", so the lead records
+      here how the audit behaved: what it found, anything wrong or invented): the audit bar's receipts checked against the
       diff, with a mutation per crash-table row (remove C0, swap C3 and C4, skip the fsync, drop an owner from the
       union) that a test must catch.
     - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
@@ -1818,11 +1830,20 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       the Studio's frame says `playing=True` while the transport is paused, and `NativeViewport._after_rendering`
       asks only for a window frame, which does not make the native item record again. A real window is masked
       only by a resize, DPR or theme change, or play; a slower machine or cold cache could stall any mode.
-    - [ ] Fix (lead's ruling; agent `abaf2a904d84f3cc9`, Sonnet 5.5 Medium, dispatched 5 Dec): the viewport's
+    - [x] Fix (landed 5 Dec, merge `c2117bb9d`; lead's ruling; agent `abaf2a904d84f3cc9`, Sonnet 5.5 Medium): the viewport's
       not-yet-drawn branch re-records the frame it already published, one record per rendered window frame, until
       it is drawn; driven only by the existing after-rendering notice. Not the frame's `playing` flag (it feeds the
       visuals), not the core or its warm budget, not the test's wait. Proof: the sphere case and a new paused-Studio
       test, each with a negative control. Lead then confirms on the real Studio.
+      Landed as a re-offer of the held frame (`_offered = None`, `_sync()`): marking the native item dirty alone
+      made the core sync but not record, it records only on a published packet. Sphere reaches `live` in 5 pumps
+      with 3 re-offers and none after; `tests/test_studio_paused_native_warmup.py`; 53 Studio tests pass on main.
+    - [ ] Lead confirms on the real Studio (paused Voxel Sphere goes live without a seek), with the next real-window
+      check.
+    - [ ] Side defect (agent's report, fails with and without the fix; cheap slot, root cause first, read-only in
+      the main checkout because it needs the core): `tests/test_studio_exit_every_mode.py` fails 12 tests and a
+      teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
+      `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
       `tests/test_studio_header_layout.py` failed on a stale `StudioShellHost` signature (repaired 5 Dec, 37 pass);
       the sphere test needs the compiled core, so it is checked in the main checkout, not a worktree; in the light-theme
       capture the "Preparing the production scene" chip is dark text on a dark chip (seen offscreen only);
