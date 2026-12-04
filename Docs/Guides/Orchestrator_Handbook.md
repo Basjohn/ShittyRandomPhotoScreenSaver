@@ -8,7 +8,9 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 - **The lead** orchestrates, audits, reviews and plans. It owns `Current_Plan.md`, this handbook and the agent
   rules, merges every branch, pushes, and is the visual judge (renders it can make itself are never handed to the
-  operator). Since 12 Nov 2026 the lead is Opus 5.5 High.
+  operator). Use the strongest reasoning model actually available and treat `Current_Plan.md`'s current roster as
+  the session authority; historical model assignments below are examples, not permission to trust a degraded model
+  with unbounded architectural interpretation.
 - **Fable 5.2 High** is used rarely, as a one-off audit at a major architectural milestone (for example a native
   core stage closing, a backend switch). The lead asks for it by spawning one agent with `model: "fable"`, a
   fixed question and a brief that names the few documents it may edit (the decision documents and the plan,
@@ -49,6 +51,34 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
   worries are solved.
 - **Closing before opening:** a slot takes no new work while its last report is unreviewed or unmerged. A dispatch
   is one plan item, or one step of a large one, sized to finish and report well inside a usage window.
+
+### 1a. Degraded-model containment and cheap-agent use
+
+A model that is known to be degraded, quantized, unusually error-prone or simply weaker than the task may execute
+bounded work, but it does not get to reinterpret the architecture while doing so. The plan/contract is executable
+authority, not background reading.
+
+- **Bound the slice before dispatch.** Name the owner, invariants that must remain true, files/callers likely touched,
+  the smallest acceptable change, the negative control, the focused green tests and the stop condition. If the task
+  discovers that one of those must change, the agent stops and reports rather than widening its own brief.
+- **Self-validation is part of implementation, not an optional audit.** Shared Settings/storage, lifecycle,
+  packaging, native-core and migration work must prove the pre-change failure/negative control, the intended path,
+  a hostile/partial-failure path where relevant, and a caller sweep before claiming completion. A green happy path
+  alone is never enough.
+- **Second eyes scale with blast radius.** A storage transaction, package/fingerprint gate, lifecycle owner or broad
+  shared refactor gets an independent audit before merge. The auditor checks the plan invariants and diff, not the
+  implementer's prose summary, and must name any omitted caller or unproved failure path.
+- **Sonnet is useful for genuinely bounded implementation, research and mechanical refactors** once the design and
+  acceptance are already decided. It may suggest a concern, but a new architectural decision returns to the lead.
+- **Haiku is a drift sentinel, not an architect.** A cheap Haiku pass may compare the live plan/brief, relevant
+  contract, diff and report; flag missing boxes, changed invariants, unrun commands, stale references, duplicated
+  owners or evidence that does not support the verdict; and maintain a concise handover/rule checklist for the lead.
+  It does not design, choose trade-offs, weaken tests, accept pixels, or silently repair what it finds.
+- **No trust compounding.** A weaker implementer does not audit itself, and one weak agent's summary is not used as
+  another weak agent's source of truth. Successors read the owning docs and diff directly.
+
+This containment is intentionally short. It exists to prevent large wrong turns, not to turn every small task into
+ceremony.
 
 ## 2. Where everything is
 
@@ -229,7 +259,10 @@ From the main checkout, on `main`:
     .venv/Scripts/python tools/agent_handover.py --retire agent-<id>
 
 `--retire` copies the worktree's whole evidence tree into the main checkout (never overwriting), refuses an unmerged
-branch, uncommitted work or a live process, and only then removes the worktree and the branch.
+branch, uncommitted work or a live process, and only then removes the worktree and its local branch. A remote
+`worktree-agent-*` or temporary experimental branch is also disposable once its work is merged or explicitly
+abandoned: prune the remote ref after that decision instead of letting GitHub become a branch graveyard. Never batch
+delete remote branches while any are still candidate recovery sources; `main` and tags are not part of this cleanup.
 `--retire agent-<id> --keep <paths file>` copies only the paths the file lists (one per line, relative to the worktree's `.artifacts`; a missing path refuses the retire), so the report-cited keep group is copied and the rest never lands here. Before recording a branch as merged with `git merge -s ours`, run `git log --oneline main..<branch>`: it must list only
 that branch's own commits, whose content is already on main. If it lists another branch's commits (an agent merged a
 work-in-progress branch), never use `-s ours`: git would then treat those commits as merged and silently drop them
@@ -257,15 +290,14 @@ defaults, the installer script) are committed and pushed at once, silently.
   a window on a real screen.
 - Load runs (game60) only after the operator's yes, at most 10 minutes, lead only, with nothing else running.
 - Builds only through GitHub workflows (`tools/github_remote_build.py`), never on this machine's resources; agents never build. Local frozen builds, local installer compiles (Build Runner's Inno step) and the Reddit Helper's local build stay the operator's own to run.
-- Linux remains bounded best effort, with the installed Debian WSL2 now available for actual local tests
-  (operator, 1 Dec). Follow `Linux_Plan.md` for admitted scope/order and
-  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns
-  WSL lane admission, exact revision staging, bounded hidden verification, evidence and Debian-only
-  cleanup when safe; commands and limits are in `Docs/Guides/Linux_Guide.md` §10. Native compilation
-  stays GitHub-only, frozen/visible/load permissions unchanged. Physical Linux desktop validation may
-  remain pending; do not skip feasible Linux checks or make the operator perform them. At every merge
-  (and at the usage checkpoint), Windows remains independently buildable/runnable with coherent
-  source and accepted native artifacts.
+- Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port
+  global gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
+  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane
+  admission, exact revision staging, bounded hidden verification, evidence and Debian-only cleanup when safe;
+  commands and limits are in `Docs/Guides/Linux_Guide.md` §10. Native compilation stays GitHub-only and
+  frozen/visible/load permissions remain unchanged. Physical Linux desktop validation may remain pending and does
+  not reorder the Windows/Settings queue. At every merge Windows remains independently buildable/runnable with
+  coherent source and accepted native artifacts.
 - Verification is the lead's job: what can be proved by a harness, a hidden run, a Display 1 run or a frozen build
   is proved, not handed to the operator; what has no simple test goes to the Watchlist and holds nothing open.
 
