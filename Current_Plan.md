@@ -204,16 +204,27 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
   alpha x 0.3), page Widgets > Steam > Achievement Pulse > Appearance, 1280x760 at ratio 1, with a sheet, a diff mask
   and three 3x crops per theme in `references/settings_border_experiment/` (ignored by git; `README.md` and
   `report.json` hold the theme ids and overrides). Decision references only, never goldens.
-- [ ] The operator decides from those references whether a production borderless/subtle-border Settings adjustment
-  is admitted. Until that decision, nothing changes. What the lead saw in the pixels, for that decision:
-  - Removed: combo and spin boxes lose their whole shape on the dark themes (the value reads as loose text beside
-    its label; only the spinner dots remain), so a control border is functional, not decorative. Sidebar buttons,
-    bucket headers and panels survive on their fill and shadow; the window loses its edge against a dark desktop.
-  - Subtle: every shape survives and the accent-coloured frames stop competing with the content. The bucket header
-    shadows still read as edges in both variants.
-  - Limits: connector rails and the bucket header border share one theme key (`bucket.open.border`), so a production
-    change needs them separated first; stroke widths are hard-coded; the native window frame cannot be judged
-    offscreen; popup and tooltip borders were not captured.
+- Decided (operator, 4 Dec, from the references): "having an optional Borderless Settings button would be valuable.
+  When we do theme unification it will be Borderless Settings and Borderless Widgets. Because they are long names
+  they should be two lines in one button, neatly and stylised."
+- [ ] **Borderless Settings** (optional, off by default, so today's look is unchanged until it is pressed): a toggle
+  button beside the existing Borderless control's home on the theme pages, removing the decorative window, panel,
+  sidebar, bucket-header and control borders of the Settings dialog through the theme/style owner (the experiment's
+  "removed" overrides are the starting set). Connector rails stay. It is a stored setting with a canonical default,
+  applied live with a fade, never a second theme or a per-theme fork.
+  - The button label is two lines inside one button ("Borderless" over "Settings"), centred and styled as one shared
+    two-line button treatment, because the unified page will carry "Borderless Settings" and "Borderless Widgets"
+    side by side (M4 box "Borderless on the one unified theme page"); the existing Borderless control takes the same
+    treatment and its widgets meaning then.
+  - Prerequisite inside this box: connector rails and the bucket header border share one theme key
+    (`bucket.open.border`), so they are separated first; stroke widths are hard-coded where the overrides reach.
+  - What the references show must be handled, not accepted (lead, 4 Dec): with borders simply removed, combo and
+    spin boxes lose their whole shape on the dark themes (the value reads as loose text; only the spinner dots
+    remain) and the window loses its edge against a dark desktop. Borderless controls therefore keep a readable
+    field (their fill), judged on all four reference themes; the native window frame and popup/tooltip borders were
+    not captured offscreen and are checked on the real dialog.
+  - Proof: `tools/settings_border_experiment.py` reruns the same pages with the real setting on and off; lead pixel
+    review at 100 % and 150 %. After the control alignment box, which changes the same shared controls.
 
 
 Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High
@@ -1811,6 +1822,8 @@ follow-ups with their evidence folders).
     tiles now take `tile_wash`) when the themes are regenerated here.
   - [ ] Borderless on the one unified theme page (operator, 28 Nov): today it sits on only one of the two theme pages;
     it belongs on both, so it lands here when the unification leaves a single page.
+    Named by the operator on 4 Dec: the unified page carries two buttons, "Borderless Settings" and "Borderless
+    Widgets", each a two-line label in one button (the treatment built with the Borderless Settings box in section 1).
   - [ ] **Semantic completeness audit alongside unification (operator, 18 Nov):** inventory presently hardcoded colours, alpha, tint and *reasonably independent* material surfaces across Settings, ordinary widgets and fullscreen overlays; give missing eligible elements typed roles **where the element genuinely has an authored surface/ink purpose**, especially the Media Control Bar (distinct from the Media card), volume child, branded headers, seekbar track/fill and overlay controls. Seed every new role with the **effective visual value the element renders today**, including existing style overrides, so the default unified theme is visually unchanged unless the operator explicitly requests a change. Preserve fullscreen Now Playing’s two fill-opacity biases as neutral-zero adjustments on the resolved Normal semantic alpha, not new standalone colour authority or preset metadata. Preserve shared renderer/semantic ownership and per-element inheritance/Normal overrides; avoid indiscriminate material passes for decorative lines, tiny fills or already-correct surfaces. Prove baseline parity with before/after pixels before re-authoring aesthetics.
   - [ ] **Media application-volume child border thickness becomes semantic at M4 (operator, 19 Nov):** introduce an authored, typed `media.volume.outline.width` thickness role shared by both the vertical track and its filled-level outline, and use the current **2.5 logical px** as the unified-theme baseline. The Widgets → Media → Volume Control **Outline Width** setting, added before M4, must then become an explicit override of that role; an untouched/default value must inherit the theme instead of freezing all users at 2.5 px. Preserve non-default user-authored widths across migration, including zero (intentional no outline). Keep the material-border 20% alpha adjustment and the single-stroke clipping behavior independent of thickness. Confirm round-trip, theme switch/reset, DPI scaling, both alignment sides, Normal/material states and no new renderer or capture.
   - [ ] **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow.** Each role (for example
