@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         result = reverse_split(args.profile, base_dir=args.base)
     except ReverseSplitRefused as exc:
         print(f"refused: {exc}")
-        return 0
+        return 1
     print(f"wrote {result['written']} ({result['bytes']} bytes); removed {[p.name for p in result['removed']]}")
     return 0
 
