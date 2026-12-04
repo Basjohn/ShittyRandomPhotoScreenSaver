@@ -32,6 +32,7 @@ import sys
 import threading
 import time
 import webbrowser
+import zipfile
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -54,7 +55,7 @@ from core.build_qml_contract import audit_qml_source_contract  # noqa: E402
 from core.visualizer_preset_tree import (  # noqa: E402
     snapshot_curated_visualizer_preset_tree,
 )
-from tools.build_evidence import write_build_evidence  # noqa: E402
+from tools.build_evidence import RUN_TOKEN, sha256_file, write_build_evidence  # noqa: E402
 from tools.regen_qrc import (  # noqa: E402
     QrcRegenerationError,
     QrcStatus,
@@ -1742,6 +1743,55 @@ def _clear_output_directory(target: Path, *, attempts: int, delay_seconds: float
     raise last_error
 
 
+# The installer input the build evidence covers: installer job -> (the product job whose evidence ZIP records it, its
+# path under ``release/``). The installers also package files the evidence does not hash (the Reddit Helper, the rest of
+# the Dashboard folder); the product's own published artifact is the one input every evidence ZIP identifies.
+INSTALLER_INPUTS: dict[str, tuple[str, str]] = {
+    "screensaver_installer": ("screensaver", "screensaver/SRPSS_Screensaver.scr"),
+    "dashboard_installer": ("dashboard", "dashboard/SRPSS_Dashboard.exe"),
+}
+
+
+def installer_input_problem(job: Job, log_dir: Path) -> str | None:
+    """Why this installer must not compile (None: its inputs are the validated build's).
+
+    Before ISCC, the installer's input is hashed and compared with ``published_artifact.sha256`` of the product's
+    newest evidence ZIP (``logs/build_evidence_<product>_<token>.zip``, written after that build was validated and
+    published). A missing or failed evidence record, or an input whose bytes differ, refuses the compile."""
+    spec = INSTALLER_INPUTS.get(job.key)
+    if spec is None:
+        return None
+    product, relative = spec
+    source = job.output_dir.parent / relative
+    bundles = sorted(
+        (path for path in log_dir.glob(f"build_evidence_{product}_*.zip")
+         if RUN_TOKEN.fullmatch(path.stem.removeprefix(f"build_evidence_{product}_"))),
+        key=lambda path: path.stem, reverse=True,
+    )
+    if not bundles:
+        return f"no build evidence for {product} in {log_dir}; build it first"
+    bundle = bundles[0]
+    try:
+        with zipfile.ZipFile(bundle) as archive:
+            evidence = json.loads(archive.read("evidence.json").decode("utf-8"))
+        published = evidence["published_artifact"]
+        recorded, exit_code = published.get("sha256"), evidence.get("runner_exit_code")
+    except (OSError, ValueError, KeyError, AttributeError, zipfile.BadZipFile) as exc:
+        return f"unreadable build evidence {bundle.name}: {exc}"
+    if exit_code != 0 or not isinstance(recorded, str):
+        return f"the newest build evidence {bundle.name} records no successful published {product} build"
+    if Path(str(published.get("path", ""))).name != source.name:
+        return f"{bundle.name} identifies {published.get('path')!r}, not {source.name}"
+    try:
+        actual = sha256_file(source)
+    except OSError as exc:
+        return f"installer input {source} cannot be read: {exc}"
+    if actual != recorded:
+        return (f"installer input {source} (sha256 {actual[:12]}) is not the build {bundle.name} validated "
+                f"(sha256 {recorded[:12]})")
+    return None
+
+
 def run_job(
     job: Job,
     preflight: PreflightResult,
@@ -1796,6 +1846,9 @@ def run_job(
     else:
         if preflight.iscc is None:
             return JobResult(1, "ISCC.exe unavailable", log_path, job.output_dir)
+        problem = installer_input_problem(job, log_dir)
+        if problem is not None:
+            return JobResult(1, f"Installer input guard refused the compile: {problem}", log_path, job.output_dir)
         try:
             job.expected_artifact.unlink(missing_ok=True)
         except OSError as exc:
