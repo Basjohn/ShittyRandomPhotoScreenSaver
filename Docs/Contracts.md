@@ -37,6 +37,16 @@ currently implemented full-stop Settings lifecycle until accepted.
 
 **Settings construction contract:** SettingsManager repairs the OpenGL-only backend and acceleration before the dialog exists. The dialog constructs its selected/restored page immediately, warms only Display/Transitions after visibility with bounded, cancellable callbacks, and constructs other tabs only when visited. Pre-UI Settings/Widget Theme activation, first-visit reload, built-only reset/import and close durability are independent of hidden pages. No silent hidden-tab normalization or speculative About/Scene3D artwork construction.
 
+**Admitted 3D Quality expansion contract (operator 4 Dec 2026; implementation pending Current Plan 8.10):**
+`Docs/Future_Work/Scene3D_Quality_Architecture.md` owns the target split between the existing inherited 3D Detail
+tier and granular presentation-quality features. The tier resolver remains one authority; one quality-feature
+registry owns feature semantics; canonical mode descriptors declare only which feature IDs they support; Settings
+generates only those rows. No VRS/MSAA/reflection/fog/etc. feature may create a bespoke per-mode persistence/UI lane,
+enter Visualizer presets/Studio, or grow `Scene3DDetail` into a permanent all-features struct. Renderer experiments
+may land before their UI, but a user-facing control is admitted only through that shared architecture and must report
+its effective backend/device result without rewriting the stored user choice. Lazy Settings construction remains
+binding.
+
 **Pointer handover:** entering Custom Layout and retiring, hiding or deactivating a window finish its held Visualizer
 pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup
 has failed and remains pending; the retained cleanup may be retried. Ordinary wheel events retain their gesture lifetime.
