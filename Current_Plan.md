@@ -4,11 +4,15 @@ Live, ordered work only. `[ ]` work remains; `[~]` a candidate exists but is una
 implicit pass). Remove completed work; retain only extremely brief, useful native-core reference boxes. Durable contracts live in
 `Spec.md` / `Docs/` (Reference, Architecture, Guardrails, Guides); rejected mechanisms in `Docs/Historical_Bugs/`. This
 is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
-**Operator sequencing (2 Dec, latest):** bounded best-effort Linux native-core
-compatibility (8.20), then Settings persistence in proportion to the change (step 7 / item 6, retaining its Studio
-prerequisite and L0-L7 contract). Keep that sequence contiguous before resuming the older optimisation queue.
-Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec). Existing live/visible/load holds for
-other work and the 95% usage checkpoint remain.
+**Operator sequencing (4 Dec, latest):** first close the Windows frozen-product native-core packaging/fingerprint
+candidate at the blocker below; do not redesign it if the landed candidate passes its hostile controls. In parallel or
+immediately after that bounded closure, run the read-only Settings border experiment below because it can settle a
+later UI choice without touching production. Then proceed directly to **Settings persistence in proportion to the
+change** (step 7 / item 6, retaining its Studio prerequisite and L0-L7 contract) before resuming the older
+optimisation queue. The admitted Linux native-core/WSL2 port slice is complete and no longer orders this plan;
+residual Linux distribution/provider work remains in `Linux_Plan.md` and cannot displace Settings. Spectrum smoothing
+and reactivity proofing are accepted (operator, 1 Dec). Existing live/visible/load holds for other work and the 95%
+usage checkpoint remain.
 
 **Product sequence (23 Nov, reordered 29 Nov):** the Vulkan-native core and the flip are done (operator,
 29 Nov); now the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase, then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before
@@ -20,11 +24,28 @@ milestone, not SMP work. Preserve SMP-compatible architecture without allocating
 
 ## 0. Scope and rules
 
-**Windows frozen-product blocker:**
-- [ ] Include the validated native core before Windows compilation, bind its bytes to source/cache identity,
-  and gate the actual Dashboard/Screensaver/Diagnostic executables on packaged native import. The current
-  workflow builds products first and proves only a separate probe; a sibling `release/native_module` is not
-  installed-product inclusion. Review focused regressions, then prove with selected Windows product builds.
+**Windows frozen-product native-core packaging closure — FIRST (operator, 4 Dec):** the large packaging defect was
+real: frozen Windows products could be built without the native core. Commit `b73c0c9b3` is the current working
+candidate, not a reason to redo the fix: native placement now precedes Nuitka, the product executables are probed,
+and the native bytes participate in frozen fingerprints. The previous agent ran out of usage during this repair, so
+close the unguarded edges before trusting it.
+- [ ] Audit the candidate end to end for Dashboard, Screensaver and its Diagnostic companion. A passing receipt names
+  the executable SHA-256, expected native-module SHA-256, resolved frozen import/provenance and product root; the
+  running product must import the core from its own frozen/package payload, never by accidentally seeing the sibling
+  `release/native_module` staging tree.
+- [ ] Add hostile negative controls at the existing build/probe/fingerprint owners: after a frozen product exists,
+  rename/remove the sibling `release/native_module` copy and prove the product probe still succeeds; plant a stale or
+  wrong ignored `rendering/native/_srpss_native_core.pyd` and prove staging/build cannot silently accept it; mutate the
+  native bytes and prove every source/cache/extraction/frozen identity that should change does change, with stale
+  evidence/cache reuse rejected. Keep one canonical source of native bytes and make any build-tree copy explicitly
+  refreshed/derived rather than an ambiguous second authority.
+- [ ] Audit installer/artifact assembly as well as the loose frozen directory: the native core that the product probe
+  proves is the one carried into the distributable payload. A nearby unrelated native artifact does not count. Reuse
+  the already-authorized Windows build/installer batch for the final receipt; this box authorizes no publication and
+  no unrelated visible/load run.
+- [ ] Run the focused packaging/fingerprint/probe tests, including their negative controls, and inspect the diff for
+  unguarded alternate build entry points. If the current candidate passes, close this box without architectural
+  churn; change production only for a demonstrated gap.
 
 **If you are the lead (orchestrator):** read `Docs/Guides/Orchestrator_Handbook.md` before anything else, and run `tools/agent_handover.py` to see every agent worktree, its journal and its unmerged work. Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
@@ -46,15 +67,30 @@ their previous build. This authorizes that batch and its existing installer pipe
 visible/load runs or publication. Visual work is judged on rendered pixels against
 its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim of "fixed" needs the failure reproduced first.
 
-**Linux compatibility:** [`Linux_Plan.md`](Linux_Plan.md#2-ordered-checklist) owns the admitted 8.20 native-core
-port, Debian WSL2 testing and Linux distribution packaging, now first, before Settings
-(operator, 1 Dec). The Linux plan owns the internal order; its unrelated backlog does not reorder this plan.
-**Windows continuity at every merged checkpoint, including an interrupted task**, is binding
-(`Docs/Guardrails/Linux_Compatibility.md` §1, §5, §9). The operator's installed Debian WSL2 is now available
-for bounded, isolated automated Linux verification; native physical-desktop evidence remains best effort.
-GitHub-only native compilation and the existing frozen/live/load authorization rules remain. New platform-facing
-work (power, display, input) still ships a basic Linux path or an explicit inert one alongside the Windows path,
-so it never needs its own Linux audit later (operator, 5 Nov).
+**Temporary degraded-agent safety override (operator, 4 Dec; supersedes older model labels while active):** Opus 5.5
+is not trusted to reinterpret architecture. It may implement only bounded, pre-decomposed slices whose brief names the
+canonical owner, invariants, permitted boundary, negative controls and stop conditions. It does **not** autonomously
+rewrite storage/lifecycle/concurrency architecture, bulk-delete/rename a subsystem, change migration semantics, relax
+a proof/tolerance or invent a new SSOT to make a task pass. Before handoff it rereads its owning plan box, inspects its
+own diff, runs the smallest focused tests plus every named negative control, searches callers/owners for a duplicate
+path, and reports exact changed files and evidence; an unresolved assumption is reported instead of guessed through.
+For Settings/storage/lifecycle slices, the lead or a Sonnet agent independently audits that receipt and reruns the
+negative controls before merge. Sonnet is preferred for bounded implementation, source inventory, test design and
+independent audit when it can genuinely carry the slice. Haiku is mechanical support only: caller/inventory sweeps,
+doc/plan consistency, running already-defined checks and evidence-receipt comparison. A Haiku **order steward** may
+reread `Current_Plan.md` plus `tools/agent_handover.py` before dispatch/merge and flag sequence, hold, scope or invariant
+drift; it has no architecture, acceptance or merge authority. This is a guard against model degradation, not a reason
+to bloat every task or repeat the full suite after every edit.
+
+**Linux compatibility:** the admitted native-core/WSL2 port slice is complete (operator, 4 Dec). The native module,
+transport and worker were verified; the frozen products, DEB/AppImage paths and packaged identity were exercised; and
+the product ran visibly under WSLg/software Vulkan. [`Linux_Plan.md`](Linux_Plan.md#2-ordered-checklist) remains the
+sole owner of residual Linux distribution and narrow provider/functionality work (for example Flatpak/FUSE/release
+integration or provider-specific verification), but none of that is a global gate for Settings. **Windows continuity
+at every merged checkpoint, including an interrupted task**, remains binding
+(`Docs/Guardrails/Linux_Compatibility.md` §1, §5, §9). New platform-facing work (power, display, input) still ships a
+basic Linux path or an explicit inert one alongside the Windows path, so it never needs its own Linux audit later
+(operator, 5 Nov).
 
 **Architecture checklist:** `Docs/Reference/Architecture_Checklist.md` (the 6 Nov audit, verified against source on
 7 Nov: 16 items with severity, reward, effort, owning boundary, fix, regression bar). Its Tier 1 (AC-01 Settings tab
@@ -75,11 +111,14 @@ C pass on both APIs). Every port and
 optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L, P, T, C); per-mode
 tools are named in each mode's own guide.
 
-**Order (updated 1 Dec; the only global order in this plan; each step says why it sits there).**
-The remaining promoted order is **8.20 bounded best-effort Linux native-core compatibility → step 7 Settings persistence**.
-Keep this flow contiguous. The intermittent cursor report is on the Watchlist after its automated fix (operator, 2 Dec).
-Further mode fixes use the accepted reactivity reference sets for affected-case comparisons. Step 7 retains its Studio prerequisite. The older step 6/8 parallel queue
-resumes after this promoted sequence; their live checklists and proof budgets are below. Operator, 29 Nov:
+**Order (updated 4 Dec; the only global order in this plan; each step says why it sits there).**
+The remaining promoted order is **Windows packaging closure → step 7 Settings persistence**. The Settings border
+experiment is an early read-only decision aid and may run beside the packaging closure; it never delays a green
+packaging receipt or mutates production. Keep the Settings flow contiguous once implementation begins. The admitted
+Linux port is complete and no longer appears in this order. The intermittent cursor report is on the Watchlist after
+its automated fix (operator, 2 Dec). Further mode fixes use the accepted reactivity reference sets for affected-case
+comparisons. Step 7 retains its Studio prerequisite. The older step 6/8 parallel queue resumes after this promoted
+sequence; their live checklists and proof budgets are below. Operator, 29 Nov:
 "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now are fixes that are
 needed ... and the optimizations because they are significantly needed. 90% Gpu usage is not a shippable screensaver,
 dashboard or SMP." The 29 Nov standing step 6/8 arrangement is side by side: step 8 takes the slots it can use and
@@ -100,8 +139,11 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
    `Docs/Future_Work/Native_Core_Vulkan_Audit.md`, the operator-session I/G6 findings, and N5.4's timing box below.
    - [ ] Reproduce the remaining swap gap with the same recording/settings; separate GUI resource work, route wait
      and native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched.
-7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
-   the Studio; 1 Dec: immediately after 8.20 Linux in the promoted sequence, retaining that prerequisite). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the operator calls one.
+7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator:
+   after the Studio; 4 Dec: immediately after the Windows packaging closure, with the early border experiment free to
+   run before/alongside it). Designed for L0-L7 from the start (operator, 29 Nov): the store change must not be redone
+   there. It touches every profile: proved by its tests and an invisible saver check; a compiled run only when the
+   operator calls one.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's CPU cost (the Performance box), further measured GPU work, the general
    optimisation gates, the json and per-key settings residuals step 7 does not remove. GPU use per mode at 4K fullscreen is a
    headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90 %, Bubble 88 %, Extruded Bubble 95 %,
@@ -125,6 +167,20 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is
     a large task, and only after step 10's L0-L7 Transactional Live Settings (1B.8, operator, 29 Nov) has landed. Then the operator decides when SMP is considered.
 
+**Early decision experiment — Settings borders (operator, 4 Dec; read-only, no production change):**
+- [ ] Render the **real SettingsDialog through the production theme/style path** with the same page/content, geometry
+  and DPI in three variants: current baseline, decorative/control/panel/window borders removed, and those borders
+  reduced to a deliberately subtle treatment. **Do not remove the hierarchical/connector lines** that communicate
+  parent/child structure. Do not fake the result in an image editor or fork a second Settings renderer.
+- [ ] Cover at least four existing themes spanning meaningfully different dark/light/material/opaque appearances;
+  choose from the actual catalogue at run time rather than hard-coding names that may have moved. Keep content and
+  viewport identical across each theme's variants, with one representative populated page and useful close crops.
+- [ ] Save the full-resolution PNGs and a labelled comparison sheet under
+  `references/settings_border_experiment/` (or a narrower child there). These are operator decision references,
+  **never automated screenshot goldens**. Record the exact theme IDs, DPI, page and border overrides beside them.
+- [ ] The operator decides from those references whether a production borderless/subtle-border Settings adjustment
+  is admitted. Until that decision, this experiment changes no defaults, themes, persistence or renderer contract.
+
 Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High
 slot and never holds the flip; its new primitives all land before step 12. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes
 from it only when no step above can use that slot (operator, 15 Nov: native core first in every slot); within a
@@ -144,7 +200,7 @@ Manager reads utilisation at the current clock (light modes run at 400-800 MHz, 
 judge by GPU ms and clock together. Gates for every box: an exact optimisation passes its touched layers' stored
 digests and the reactivity store compare unchanged; a lossy one (render scale, fewer samples) is shown to the operator
 with stills before it lands. Each box records GPU ms, GPU %, clock and fps before and after on D1, under whatever load
-runs. The remaining operator sequence puts Linux core compatibility 8.20 first, then step 7 Settings persistence; the remaining boxes then follow reward:
+runs. The remaining operator sequence puts the Windows packaging closure first, then step 7 Settings persistence; the remaining boxes then follow reward:
 - [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on
   Vulkan, D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 %
@@ -206,7 +262,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     Then the water shine the same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30
   Nov): at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before
-  any optimisation. After the promoted Linux core 8.20 and step 7 Settings passes, ahead of 8.3 round 2 in the remaining GPU queue.
+  any optimisation. After the Windows packaging closure and step 7 Settings pass, ahead of 8.3 round 2 in the remaining GPU queue.
   - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds
     a 4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
     saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
@@ -217,25 +273,6 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
-- [ ] **8.20 Linux native-core compatibility — FIRST, BEFORE SETTINGS** (operator, 30 Nov;
-  scope expanded 1 Dec): [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist) is the sole detailed dispatch
-  checklist: establish isolated Debian WSL2 execution; port and verify the existing native core/worker and
-  build/staging path; generate DEB and AppImage from the same per-profile frozen Linux payload, retaining the
-  tarball; make a bounded Flatpak feasibility/permissions and packaging pass with explicit disposition. Include
-  the admitted Build Runner UX/task ordering, paced batch-dispatch investigation and build dependency/payload
-  audit at that integration point (`Linux_Plan.md` §2D, operator 2 Dec), including the remaining PyOpenGL pin.
-  Include the stale `build_runner.py --help` selection list: it omits the supported `native_module_linux` job.
-  Do not wait for physical Linux hardware, a Flathub publication or an unauthorized frozen/visible/load run.
-  Reuse Qt/QRhi rendering, shaders/QSB, compute, buffers and visualizer arithmetic; audit actual platform
-  couplings before changing them. Port transport, Vulkan/platform loading/presentation, diagnostics and module
-  validation behind existing owners. No renderer rewrite, restored legacy renderer or silent fallback.
-  Windows remains buildable and runnable at every merged checkpoint through the existing Foundry, Runner,
-  scripts and workflows, with unchanged environments, artifacts, defaults, pixels, cadence and performance
-  except proved genuine shared defect fixes. Follow the Linux guardrail and guide for isolation, bounded tests
-  and terminating Debian once no other user/job needs it; never shut down other WSL distributions.
-  The lead checkpoints verified slices before the usage limit, journals incomplete work separately, and
-  records actual WSL/CI results and any physical-desktop or frozen-build validation holds in the Linux plan.
-  After this bounded admitted work, proceed directly to step 7; the Linux backlog cannot displace Settings.
 - [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
 - [ ] 8.7 Tools the boxes need: reuse the completed resource/player mappings and selected native readiness;
   remaining mode-specific admission is still required before claiming all-nine-mode accepted stream cost
@@ -257,15 +294,17 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink.
   The route instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
-- [ ] Resume in the latest order: Linux core 8.20, then step 7 Settings persistence; their checklists above own next actions. Reuse accepted
+- [ ] Resume in the latest order: Windows packaging closure, then step 7 Settings persistence; their checklists above own next actions. Reuse accepted
   reference sets and proof tooling for affected changes only. The lead owns checkpoints and next dispatch.
   Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work,
   one Terra 6.1 High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead.
-  The orchestration handbook remains unchanged; this session's explicit roster overrides older assignments.
+  The 4 Dec degraded-agent override additionally permits Sonnet for bounded implementation/audit and Haiku for the
+  explicitly mechanical/steward roles above when those agents are available and genuinely useful. The orchestration
+  handbook remains unchanged; these explicit session rules override older model assignments.
   Preserve the operator's 30 Nov usage instruction: the GPU work's 90% weekly brake was lifted; checkpoint into
   main and document remaining work at 95% used (latest operator instruction). Recording/replay wall time is separate
   from model allowance; do not stop a useful capture merely because it takes time. Check allowance before each dispatch.
-- [ ] After the promoted Linux core 8.20 and step 7 Settings passes, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
+- [ ] After the Windows packaging closure and step 7 Settings pass, use the native Vulkan audit's latest operator-session I5 and displays-on H findings, not superseded
   E rankings: nvidia-smi shows no material cross-API window overhead; PDH under-reports OpenGL. Bubble is landed.
   Remaining: EB visible/hidden attribution and fused near-lens fade (8.4), switch GUI/resource gaps (step 6), then
   Neon Lake's reflected-sky work (8.3 round 2). Retakes requiring real displays retain the existing operator hold.
@@ -327,7 +366,7 @@ the native Vulkan audit's H7 owns the evidence. No outstanding tile-pass impleme
 
 **Open work by slot**
 
-The latest sequence above owns dispatch: Linux core 8.20 → step 7 Settings persistence.
+The latest sequence above owns dispatch: Windows packaging closure → step 7 Settings persistence.
 Use the operator's Codex roster in Resume here;
 the lead audits every slice, with Terra 6.1 High only where critical risk justifies an independent audit.
 
@@ -397,7 +436,6 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
   fading out with it (operator: "Don't really hide/disable the widgets underneath"; 14 logical px at 2560 x 1440
   was 30). Complex transitions under the takeover are M4.
 - [ ] Bright-area text switch (operator's long-term item, plan 01 §G): overlay text white with a soft shadow should
-  switch to black over a bright Visualizer area; cheap means no per-frame CPU readback (a `ShaderEffect` on the text
   sampling the already-rendered frame, or a tiny luminance probe only while an overlay shows). Not built.
 - [ ] Now Playing on D1 (1B.14 harness), drag and hover driven by messages, lead review of the frame trace and
   grabbed frames: Show On Hover (`now_playing.hover_reveal`) and Now Playing's parts as the block's children in
@@ -430,7 +468,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
 ### Item 6. Hygiene
 
 - [ ] **Settings persistence in proportion to the change (operator, 29 Nov; after N5.8, the Studio's migration;
-  1 Dec: immediately after Linux 8.20 in the promoted sequence).** Every
+  4 Dec: immediately after the Windows packaging closure).** Every
   write re-serialises the whole `settings_v2.json` (795 KB, a 711-key Visualizer section): the writer's `json.dumps`
   holds the GIL about 6 ms per write and grows with the file. The store is one encapsulated owner
   (`core/settings/json_store.py`: keys to values, one writer thread). Keep that authority and its ordered writer;
@@ -457,6 +495,23 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
     exact canonical keys, so the planner can classify them without diffing the file. Room for the durable
     preview/Apply/Cancel record and persisted restart requests (the Graphics Backend row) without a second store.
     Opening Settings never rewrites defaults, presets or user-authored files. Writes coalesced on the one writer.
+  - [ ] **Bounded self-validation ladder for every persistence slice (operator, 4 Dec; especially when Opus 5.5
+    executes it):** keep this short and mechanical rather than turning each slice into a second project. Before edit,
+    inventory the exact callers/direct file readers and state the one canonical authority chain:
+    `SettingsManager` semantic/notification owner → `JsonSettingsStore` in-memory state+revision →
+    `OrderedSettingsPersistence` ordered/coalesced durable writer. During edit, cross only the boundary named by the
+    slice; no second serializer, writer, revision source, shadow Settings model or per-feature persistence path.
+    Before handoff: inspect the diff, `git diff --check`, search for new direct JSON/file writes and duplicate key
+    ownership, run the slice's focused tests plus negative controls, and give one compact receipt. Required negative
+    classes over the whole milestone are: unchanged set = zero revision/zero bytes written; one committed change set
+    = one revision with exact changed keys; cross-owner fault injection exposes all-old or all-new, never mixed;
+    old-one-file → new layout migration plus bounded reverse/rollback recovery; failed flush/error remains visible;
+    untouched owner bytes remain byte-identical; profile roots remain isolated. Measure the same synthetic real-sized
+    workload before/after. No performance gain may come from weakening atomicity, backups, recovery or notification
+    semantics. Update affected `Spec.md`/architecture/guide text in the same slice. A Sonnet/lead audit rereads this
+    ladder and reruns its negatives before merge; Haiku may compare caller inventories, plan order and receipts but
+    does not decide architecture. If ownership/semantics are ambiguous, stop that slice with the ambiguity named
+    instead of inventing a repair.
 - [ ] `tools/media_key_matrix_harness.py` waits for an old `[DISPLAY_WIDGET]` window-flag message whose producer
   has been removed. Replace the oracle with the current window-policy evidence and exercise a failing control.
 - [ ] Make Linux smoke GL diagnostics readable: `tools/linux_smoke_dist.py` prints only the last 800 characters of
@@ -678,7 +733,7 @@ sit in their tracks (modes, background, primitives), and a track's own listing i
     Previous gate: keep runtime and SDK on 6.12.0 until all
     four matching Python wheels (PySide6, PySide6_Addons, PySide6_Essentials, shiboken6) are on PyPI. The 6.12.1 SDK
     entry already passed an isolated download, checksum, extraction and layout check
-    (`.artifacts/evidence/native_core/n06/20261123_qt_6121_readiness/`). Once wheels publish:
+    (`.artifacts/evidence/native_core/n06/20261123_qt6121_readiness/`). Once wheels publish:
     - [x] Pick a stage boundary (decision D11): no agent mid-build on `native/core`; agents merged or checkpointed.
     - [x] Change the four pins in `requirements.txt` and upgrade the venv. The first pip install left PySide6 as a
       namespace package; coordinated force-reinstall of the four wheels plus Pdf/WebEngine restored imports and all
@@ -1187,15 +1242,17 @@ removed.
     Consumers in order: **Reactive Liquid / Audio Melt Pool first, Concrete Rain second** (their contracts are in
     `Docs/Future_Work/`). Neither is obliged to use mesh shaders for every pass; admit where it helps the authored
     target. Higher fidelity is a valid admission reason without proving that traditional rendering was too slow.
-  - **Optional early N6.7 proof route:** if a real mesh-shader consumer is needed *after N5.8/NF
-    and EB native parity but before the new modes*, the approved Kelp Cathedral is the
-    appropriate Extruded Bubble integration. Rooted curved stalks and attached leaves
-    with delayed current-driven movement are fully specified in the N4/N6 artistic
-    integrations below. Kelp Cathedral **is approved eventual work** even if a
-    harness proves mesh shaders first; it must have real Studio visual/reactivity
-    controls and a new editable demonstration preset at final admission.
-    A harness alone can satisfy the early pipeline proof, avoiding any artificial
-    Kelp-before-flip gate. No change to existing accepted EB, presets or OpenGL output.
+  - **N6.7 bring-up and first consumer order (operator, 4 Dec):** prove the reusable mesh/task pipeline first in a
+    focused native harness: feature/limit discovery, shader admission, raw-pass recording, barriers, bounds,
+    validation, teardown/device loss and measured cost. **Melt Pool is the preferred first production/artistic
+    consumer**, because it is a newly authored Vulkan-native mode with no legacy OpenGL picture or existing-mode
+    parity debt; it exercises the capability against the architecture N6.7 was created to enable. Kelp Cathedral
+    remains approved eventual work and may use the already-proven capability, but it is **not the foundation or a
+    prerequisite for Melt Pool**: using an accepted dual-backend mode merely to prove N6.7 would unnecessarily drag
+    EB feature gating, Studio controls and demonstration-preset admission into the primitive bring-up. If Kelp is
+    independently scheduled earlier in a genuinely free slot, it may become the first *shipped* consumer, but it
+    must not delay, reshape or become the acceptance oracle for the shared mesh-shader service. No change to existing
+    accepted EB, presets or OpenGL output.
   - **Native seam:** use the core-owned Vulkan device (D6), enabled feature bits and reported limits; a reusable
     raw-Vulkan graphics-pass service inside the frame driver's existing pass graph, with
     `QRhiCommandBuffer::ExternalContent` and `beginExternal()/endExternal()`, retrieving the current native command
@@ -1450,6 +1507,43 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
     other controls (the earlier centred spin boxes move back), and each combo box is as wide as its longest item plus
     a small style padding, never clipped and never oversized. One rule in the shared styled controls, not per tab;
     check every tab and the Studio at 100 % and 150 % DPI on full-resolution crops.
+  - [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL, AFTER step 7 Settings persistence):** add a
+    `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
+    canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
+    bulk it back up; migration/defaults reproduce today's menu exactly. Separators collapse around hidden sections,
+    no empty submenu remains, and disabling a row means no hidden action/hit target remains. The setting changes only
+    menu composition, not the action owners, admission rules or display-generation routing.
+    - [ ] Put a live preview beside the controls where the available width permits. Build the preview from the **same
+      immutable `QuickContextMenuEntry` descriptors / production composition function** used by
+      `QuickContextMenuModel`, with a preview action sink, rather than copying labels or inventing a mock menu model.
+      It updates immediately as combinations change, demonstrates separator/submenu collapse and remains inert.
+    - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in
+      the configurable list by default. `Select Preset` reads the current Visualizer/preset catalogue through its
+      existing mutable preset owner and capability/current-mode guards; it never pins shipped preset names/counts in
+      tests. `Select Layout Slot` routes through the existing layout/CUSTOM slot owner and profile/display guards; it
+      never writes layout files directly. Both use the same retained-menu lazy publication, generation/admission,
+      pointer/hover corridor, unavailable/disabled-state and action-dispatch protections as the existing Change
+      Transition/Change Visualizer dropdowns. No second selector controller.
+    - [ ] Inventory the present menu first (Images, transition/Visualizer choice, Settings, layout edit/save/cancel/
+      reset, dimming, Interaction Mode, Exit) so configuration cannot create duplicates. **Optional candidates require
+      a later operator choice before admission**: only propose functions that already have a canonical action owner,
+      such as Pause/Resume slideshow, a fullscreen-Visualizer/Now-Playing visibility shortcut, or source selection if
+      those authorities are cleanly reusable. The two rows above are the only new actions pre-approved here.
+    - [ ] Proof: default composition is descriptor-for-descriptor today's menu plus the two approved new selectors;
+      every checkbox combination produces stable ordering and separator collapse; preview descriptors equal production
+      descriptors; hidden menus still rebuild lazily only on next open while an open menu updates immediately;
+      profile/capability/generation guards refuse stale or unavailable selector actions; no-op Settings changes move no
+      revision after step 7; repeated open/change/close creates no recurring model/timer work. Use synthetic test-owned
+      presets/layout slots, never mutable operator content as a regression fixture.
+  - [ ] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** replace the ugly stock/black
+    presentation background used by `tools/visualizer_capture_studio.py` / `visualizer_capture_core.py` evidence with
+    `Usu_Underwater_Lab_1440p.png` by default. First locate the existing repo-owned copy and use that canonical asset;
+    do not make the tool depend on `C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET\...` at runtime and do
+    not silently duplicate the image if the repo already owns it. Feed it through the product-equivalent wallpaper
+    fit/crop/background path where practical so captures resemble the actual saver rather than a pasted backdrop.
+    Preserve an explicit caller override when a different test/evidence background is intentionally requested. If the
+    canonical asset is genuinely absent, fail with an actionable message or add one deliberate repo reference copy,
+    never fall back silently to black/stock. The wallpaper is evidence presentation, not an automated pixel golden.
   - [ ] Bubble: outline thickness for the big and the small bubbles, each with a scaling control, in Bubble's Settings
     and Studio (today only Outline Colour exists; the 22 Nov +0.25 px tweak is fixed in code).
   - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
@@ -2210,6 +2304,14 @@ validation steps and open side defects. Landed slices live in `Docs/Reference/Ar
 AC-12, A-xx audit ids), `Docs/Audits/Settings_SSOT_Audit_2026-11-07.md` (AC-17 to AC-23), `Docs/Reference/Benchmarks.md`
 ("Recorded sessions") and the Historical Bugs records.
 
+**Dispatch guard while the degraded-agent override is active:** decomposition is part of the brief, not left for the
+implementer to infer. For a risky task, the lead records one owner/invariant set and one acceptance receipt per slice;
+Opus 5.5 gets implementation-sized slices only. Sonnet can own or audit bounded source work. Haiku may be used as a
+cheap independent **drift/receipt steward**: before a dispatch and again before merge it compares the planned slice
+against this section's global order, active holds, changed-file boundary and named negative controls, and reports only
+mismatches. It does not expand scope, invent missing requirements or certify a merge. This is intentionally lean:
+existing focused tests and contracts remain the proof, not a new bureaucracy layer.
+
 - [ ] **Learned levels still in other modes (lead audit, 7 Nov; operator: "Adaptivity is the enemy"):** move each to
   absolute audibility and fixed scales, mode by mode, with continuous-play evidence. The bus presence ratio
   (`musical_weight`, a 6 s running level) still gates:
@@ -2523,9 +2625,11 @@ or attribute onset to the later overlay-close guard. No operator validation is o
 
 **Engine worker and platform (reopen only on evidence; no simple test exists)**
 
-- Linux engine-worker verification is owned by [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist), in 8.20's
-  Debian WSL2 transport/worker checks. The POSIX path is not accepted merely because it is selectable;
-  `--viz-in-process` remains its diagnostic escape. No duplicate Watchlist dispatch.
+- Linux engine-worker verification from the admitted port is recorded in
+  [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist): Debian WSL2 transport/worker, packaged identity and
+  software-Vulkan product execution passed. Residual provider/distribution checks remain there; reopen the engine
+  worker here only on new product evidence. `--viz-in-process` remains the diagnostic escape. No duplicate Watchlist
+  dispatch.
 
 **Neon Lake (`shockwave_grid`) camera step on real music (pre-existing)**
 
@@ -2694,24 +2798,37 @@ stages N3, N4 and N6 of item 8b, where the old ids are mapped; there is nothing 
 
 ## 7. Visualizer modes (backlog; when admitted, one at a time in this order)
 
-### 7.0 Method: lab first, then production
+### 7.0 Method: production components first, Lab host first, then product admission
 
-Extruded Bubble's lab (`tools/labs/extruded_bubble_lab.py`) reached the mocks long before production did; production
-then closed the gap by measuring against both. Do the same for every new mode:
+Extruded Bubble and Waveform proved the value of a Lab for discovering the visual target before product plumbing
+obscures it. Keep that advantage, but **do not repeat the old prototype-then-port pattern now that the native core
+exists**. For every newly authored post-flip mode, the mode is Lab-first while its reusable implementation is
+production-component-first: renderer/simulation/material/geometry pieces land in their final native owner, and the
+Lab is a thin offscreen host that composes those exact pieces. There must never be a disposable Python/OpenGL
+renderer, duplicate solver, second clock or giant later "now implement the Lab in production" rewrite.
 
 - [ ] **Target first:** the mock/concept package and its low/high pair; write the mode's contract and hard gates (from
   its brief) into its focused doc before code.
-- [ ] **Lab:** `tools/labs/<mode>_lab.py` composes the target scene by hand, offscreen, from the shared primitives,
-  with free knobs and no Settings/preset plumbing. From the native core on, a lab composes from the core's
-  harness primitives (item 8b): no new Python OpenGL scene code.
-  - [ ] Reuse the context/target and ownership contract in `Docs/Guides/Visualizer_Labs.md`.
-  - [ ] Iterate on rendered stills (mock | lab sheets) until it is close.
-- [ ] **Production through the shared substrate:** typed Settings, presets, the logical clock and lifecycle.
-  - [ ] Diff the lab's effective knobs against production's key by key.
-  - [ ] Judge with **mock | lab | ours** sheets per preset, the per-mode capture tool (`tools/<mode>_capture.py` on
-    recorded real music) and measurements (regional colour, on-screen size bands, Range audits), as in
-    `Docs/Guides/Visualizer_Visual_Tuning.md`.
-- [ ] **The lab is a waypoint, not the goal:** keep going toward the mock; keep the lab (it costs the product nothing).
+- [ ] **Shared/native components first:** admit each independently useful primitive or mode-owned native component at
+  its final owner with its own bounded harness/negative controls. A Lab may motivate the component and exercise it,
+  but must not own a shadow implementation that production later ports.
+- [ ] **Thin Lab host:** `tools/labs/<mode>_lab.py` composes the target scene offscreen from those exact native-core
+  components, with explicit camera/logical time, fixture/replay inputs and temporary free knobs, but no
+  Settings/preset plumbing. No new Python OpenGL scene code, renderer, physics implementation, DSP lane, scheduler,
+  camera controller or persistence authority.
+  - [ ] Reuse the host/context/target and ownership contract in `Docs/Guides/Visualizer_Labs.md`; from the native
+    core onward use its hidden/harness host rather than rebuilding scene ownership in Python.
+  - [ ] Iterate on rendered stills and recorded-input motion (**mock | Lab**) until the art/physics is close enough
+    to decide the real control vocabulary and any optional higher-order geometry.
+- [ ] **Promote the same composition into production:** register the mode and bind those already-proven components to
+  typed Settings, mutable presets, the sole Visualizer logical clock, lifecycle/capability admission and the shared
+  Studio. The Lab and product differ in host/input/control plumbing, not in renderer or solver implementation.
+  - [ ] Convert only useful Lab knobs into durable controls; do not fossilise exploratory parameters into Settings
+    before the Lab proves they are meaningful.
+  - [ ] Diff Lab versus production effective inputs/key mappings, then judge **mock | Lab | ours** with the per-mode
+    capture path on recorded real music and the measurements in `Docs/Guides/Visualizer_Visual_Tuning.md`.
+- [ ] **The Lab is a waypoint and regression instrument, not a parallel product:** retain it because it is cheap and
+  useful, but no feature is "finished in the Lab" while a separate production implementation still has to be written.
 - [ ] **Same-scene low/high proof, measured cost, dormancy and retirement** before calling any stage done, including
   the live-shape check under the calibrated game load (`tools/visualizer_live_check.py --load game60`, budgets in
   `Docs/Guides/Visualizer_Change_Checklist.md` 1C); the operator gives final sign-off.
@@ -2797,7 +2914,6 @@ Evidence `.artifacts/evidence/visualizers/waveform_ribbon/breathing/20261105_bre
 - [~] Lead review on a rendered side-angle WebP: the tail no longer staggers at side angles.
 
 **Four-ribbon maximum and Preset 3 (Awaiting Validation)**
-
 The operator's maximum is four ribbons (it overrides the first board's decorative count label); Preset 3's paired
 target uses four.
 
@@ -3057,18 +3173,30 @@ and hard gates H01-H14: `Docs/Future_Work/Melt_Pool.md` (mock in
 `references/Reactive_Liquid_Audio_Melt_Pool_Concept_and_Architecture.zip`). Uses S3D-3 (chamber), S3D-4 (surface
 field), S3D-5 (reflections), S3D-2 (droplets).
 
-**First new post-flip Vulkan-native Visualizer.** Its H01-H14 art, behaviour, camera, audio and acceptance contracts
-remain binding, but the implementation need not reproduce a nonexistent OpenGL mode. N6.7 mesh shaders may produce
-chamber, well, lip, floor or higher-fidelity dynamic geometry where useful, with shared native Vulkan/QRhi services;
-the liquid solver can remain bounded compute/heightfield where that best meets the mock. A mesh-shader requirement
-is explicitly capability-gated rather than automatically imposed on every part of the scene.
+**First new post-flip Vulkan-native Visualizer and preferred first production N6.7 consumer.** Its H01-H14 art,
+behaviour, camera, audio and acceptance contracts remain binding, but the implementation need not reproduce a
+nonexistent OpenGL mode. Bring N6.7 online first with its focused native harness, then let Melt Pool be the first
+production scene to consume it where the mock genuinely benefits. Mesh shaders may produce chamber, well, lip, floor
+or higher-fidelity dynamic geometry; the liquid solver can remain bounded compute/heightfield where that best meets
+the mock. A mesh-shader requirement is capability-gated rather than automatically imposed on every pass. Kelp is an
+independent later/parallel artistic consumer, never a prerequisite for this mode.
+
+**Construction rule:** follow §7.0's production-components-first / Lab-host-first method. The Lab must compose the
+actual native chamber/surface/material/reflection/simulation components that production will use. First settle the
+scene, liquid model and useful control vocabulary with explicit Lab inputs; only then bind the same composition into
+mode registration, Settings/presets, the sole logical clock, capability admission and Studio. There is no second
+"port the Lab into production" implementation phase.
 
 - [ ] Stages with stop points:
-  - [ ] Static chamber + framed camera.
-  - [ ] Connected viscous surface.
-  - [ ] Musical pressure and peaks (decide whether a deformable peak mesh is needed).
-  - [ ] Material/environment interplay.
-  - [ ] Droplets, Settings, acceptance.
+  - [ ] N6.7/native component harnesses needed by the target, then thin Melt Pool Lab host.
+  - [ ] Static chamber + framed camera in the Lab; stop unless the place/scale/orbit already reads convincingly.
+  - [ ] Connected viscous surface using the production-owned solver/material components; stop unless low-react mass
+        and recoil work before durable Settings are invented.
+  - [ ] Musical pressure and peaks on recorded analysis inputs; decide here whether a deformable/mesh-generated peak
+        path is actually needed rather than freezing the assumption into production schema.
+  - [ ] Material/environment interplay and bounded droplets in the same Lab composition.
+  - [ ] Production admission of the same components: registration, Settings/presets, logical runtime, Studio,
+        lifecycle/capability gates, then full product acceptance.
 
 ### 7.3 Concrete Rain
 
