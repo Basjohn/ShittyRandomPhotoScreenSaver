@@ -355,13 +355,10 @@ def test_the_product_workflow_calls_the_native_workflow_then_places_and_probes_i
         "tools\\windows_product_native_probe.py", "Record the build manifest")]
     assert steps == sorted(steps)                                            # place, worker, product probe, manifest
     assert remote.NATIVE_PROBE_REPORT.format(key="$($env:TARGET)", token="$($env:SRPSS_BUILD_RUN_ID)") in build
-    probe = (ROOT / "scripts" / "venv" / "build_native_core_probe.ps1").read_text(encoding="utf-8")
-    for needed in ("Get-SRPSSNuitkaQmlPruneArguments -RepoRoot $Root", "--standalone", "--enable-plugin=pyside6",
-                   "--include-qt-plugins=qml", "--include-module=rendering.native.$ModuleName",
-                   "native\\core\\python\\frozen_probe.py", "$Result.ok -ne $true", "$Result.frozen -ne $true"):
-        assert needed in probe, needed
-    assert f"$ModuleName = '{NATIVE.module_name}'" in probe
-    assert "main.py" not in probe                                            # the product itself is not frozen here
+    # The separate probe build script was orphaned by the product probe (the executables are what the proof runs)
+    # and read release/native_module, which only the native target may now own: it is gone, and nothing names it.
+    assert not (ROOT / "scripts" / "venv" / "build_native_core_probe.ps1").exists()
+    assert "build_native_core_probe" not in text
 
 
 def _placed(root: Path, tmp_path: Path) -> str:

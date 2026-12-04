@@ -74,7 +74,9 @@ equivalent) against the intended compiled source, rather than treating the versi
 The local Dashboard DEB is `release/linux/deb-debian13/srpss-dashboard_5.1.5_amd64.deb`; after installation run
 `srpss-dashboard` (or `/usr/bin/srpss-dashboard`). The local Dashboard AppImage is
 `release/linux/appimage/SRPSS-5.1.5-linux-dashboard-x86_64.AppImage`. Its explicitly verified WSLg launch mode is
-`./SRPSS-5.1.5-linux-dashboard-x86_64.AppImage --appimage-extract-and-run` after `chmod +x` if needed. The actual
+`./SRPSS-5.1.5-linux-dashboard-x86_64.AppImage --appimage-extract-and-run` after `chmod +x` if needed. (After a Build
+Runner batch that built the Linux Dashboard, the DEB, the AppImage and the Dashboard tarball are moved to
+`release/gitpack/`; the Linux Screensaver tarball stays in `release/linux/`.) The actual
 AppImage runtime temporarily extracts, runs its own application and removes that temporary tree on exit; this
 does not require FUSE. Plain FUSE mounting remains a separate acceptance item. Both launchers forward `/c` for
 Settings or `/s` for run mode and share the profile's user-owned Settings/data rather than writing the payload.
@@ -315,7 +317,8 @@ performance/pacing. Use only test-owned audio/DBus sessions where feasible.
 
 ### Installed-artifact testing
 
-The existing tarball from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\release\linux` is
+The existing tarball from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\release\linux` (a Dashboard tarball
+collected by a Build Runner batch is in `release\gitpack` instead) is
 readable at `/mnt/f/Programming/Apps/ShittyRandomPhotoScreenSaver/release/linux`. Copy a selected
 authorized artifact into the Linux test stage and verify its commit/profile/hash before extraction.
 Use `tools/linux_smoke_dist.py` on the extracted product (private HOME/XDG profile); the native-aware

@@ -32,6 +32,7 @@ import sys
 import threading
 import time
 import webbrowser
+import zipfile
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -54,7 +55,7 @@ from core.build_qml_contract import audit_qml_source_contract  # noqa: E402
 from core.visualizer_preset_tree import (  # noqa: E402
     snapshot_curated_visualizer_preset_tree,
 )
-from tools.build_evidence import write_build_evidence  # noqa: E402
+from tools.build_evidence import RUN_TOKEN, sha256_file, write_build_evidence  # noqa: E402
 from tools.regen_qrc import (  # noqa: E402
     QrcRegenerationError,
     QrcStatus,
@@ -1405,8 +1406,12 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
                 + ", ".join(missing_distributions)
             )
 
+    from tools import github_remote_build as remote
+
     for job in jobs:
-        if job.default_selected and not job.expected_artifact.exists():
+        # An installer moved into release/gitpack by the last batch is collected, not missing.
+        if (job.default_selected and not job.expected_artifact.exists()
+                and not remote.gitpack_has(job.output_dir.parent, job.key)):
             result.warnings.append(f"{job.name}: output does not exist yet")
 
     return result
@@ -1742,6 +1747,55 @@ def _clear_output_directory(target: Path, *, attempts: int, delay_seconds: float
     raise last_error
 
 
+# The installer input the build evidence covers: installer job -> (the product job whose evidence ZIP records it, its
+# path under ``release/``). The installers also package files the evidence does not hash (the Reddit Helper, the rest of
+# the Dashboard folder); the product's own published artifact is the one input every evidence ZIP identifies.
+INSTALLER_INPUTS: dict[str, tuple[str, str]] = {
+    "screensaver_installer": ("screensaver", "screensaver/SRPSS_Screensaver.scr"),
+    "dashboard_installer": ("dashboard", "dashboard/SRPSS_Dashboard.exe"),
+}
+
+
+def installer_input_problem(job: Job, log_dir: Path) -> str | None:
+    """Why this installer must not compile (None: its inputs are the validated build's).
+
+    Before ISCC, the installer's input is hashed and compared with ``published_artifact.sha256`` of the product's
+    newest evidence ZIP (``logs/build_evidence_<product>_<token>.zip``, written after that build was validated and
+    published). A missing or failed evidence record, or an input whose bytes differ, refuses the compile."""
+    spec = INSTALLER_INPUTS.get(job.key)
+    if spec is None:
+        return None
+    product, relative = spec
+    source = job.output_dir.parent / relative
+    bundles = sorted(
+        (path for path in log_dir.glob(f"build_evidence_{product}_*.zip")
+         if RUN_TOKEN.fullmatch(path.stem.removeprefix(f"build_evidence_{product}_"))),
+        key=lambda path: path.stem, reverse=True,
+    )
+    if not bundles:
+        return f"no build evidence for {product} in {log_dir}; build it first"
+    bundle = bundles[0]
+    try:
+        with zipfile.ZipFile(bundle) as archive:
+            evidence = json.loads(archive.read("evidence.json").decode("utf-8"))
+        published = evidence["published_artifact"]
+        recorded, exit_code = published.get("sha256"), evidence.get("runner_exit_code")
+    except (OSError, ValueError, KeyError, AttributeError, zipfile.BadZipFile) as exc:
+        return f"unreadable build evidence {bundle.name}: {exc}"
+    if exit_code != 0 or not isinstance(recorded, str):
+        return f"the newest build evidence {bundle.name} records no successful published {product} build"
+    if Path(str(published.get("path", ""))).name != source.name:
+        return f"{bundle.name} identifies {published.get('path')!r}, not {source.name}"
+    try:
+        actual = sha256_file(source)
+    except OSError as exc:
+        return f"installer input {source} cannot be read: {exc}"
+    if actual != recorded:
+        return (f"installer input {source} (sha256 {actual[:12]}) is not the build {bundle.name} validated "
+                f"(sha256 {recorded[:12]})")
+    return None
+
+
 def run_job(
     job: Job,
     preflight: PreflightResult,
@@ -1796,6 +1850,9 @@ def run_job(
     else:
         if preflight.iscc is None:
             return JobResult(1, "ISCC.exe unavailable", log_path, job.output_dir)
+        problem = installer_input_problem(job, log_dir)
+        if problem is not None:
+            return JobResult(1, f"Installer input guard refused the compile: {problem}", log_path, job.output_dir)
         try:
             job.expected_artifact.unlink(missing_ok=True)
         except OSError as exc:
@@ -3613,8 +3670,8 @@ class BuildRunnerApp:
             for thread in linux_threads:
                 thread.join()                      # both Linux runs complete before pipeline_done
             aborted = process_owner.cancellation_requested
-            all_ok = all(result.returncode == 0 for result in (
-                *remote_results.values(), *local_results.values(), *linux_results.values()))
+            every_result = {**remote_results, **local_results, **linux_results}
+            all_ok = all(result.returncode == 0 for result in every_result.values())
             if aborted:
                 message = "Pipeline aborted by operator. Active GitHub runs were cancelled."
             else:
@@ -3623,6 +3680,21 @@ class BuildRunnerApp:
                     if all_ok
                     else "Pipeline completed with one or more failures."
                 )
+            if all_ok and not aborted:
+                # The last stage, after every compile, validation, probe and installer: the items the operator
+                # publishes move into release/gitpack. A failed or aborted batch moves nothing.
+                try:
+                    collected = remote.collect_gitpack(
+                        by_key["dashboard"].output_dir.parent,
+                        [key for key, result in every_result.items() if result.returncode == 0],
+                        APP_VERSION, batch_ok=True)
+                    if collected.moved:
+                        message += f" Collected {len(collected.moved)} item(s) into release/{remote.GITPACK_DIR}."
+                    if collected.absent:
+                        message += " Not found to collect: " + ", ".join(collected.absent) + "."
+                except (remote.RemoteBuildError, OSError) as exc:
+                    all_ok = False
+                    message = f"Pipeline completed, but collecting into release/{remote.GITPACK_DIR} failed: {exc}"
             done = ("pipeline_done", all_ok and not aborted, message, aborted)
         except BuildPipelineCancelled:
             done = ("pipeline_done", False, "Pipeline aborted by operator.", True)
