@@ -62,11 +62,11 @@ close the unguarded edges before trusting it.
 
 **Build output: `release/gitpack` (operator, 4 Dec; agent `ae6cbc6e5c08951ae`, a fresh Sonnet 5.5 Medium agent, because the packaging agent
 ended over 200k; it also takes the two publication gaps the packaging audit reported, same owner):**
-- [ ] Build evidence does not survive a source run (lead, 5 Dec, found during the closure batch; agent `a14cb316e658bb832`, Sonnet 5.5 Medium, dispatched 5 Dec): every source
+- [x] Build evidence does not survive a source run (landed 5 Dec, merge `0dd8db4f9`; agent `a14cb316e658bb832`, Sonnet 5.5 Medium): every source
   launch of the product deletes every file in `logs/` (`clear_logs_for_fresh_start`, `core/logging/logger.py`), and
   `logs/` is also where a batch's receipts land (`build_evidence_<job>_<token>.zip`, the per-product probe reports,
   `build_runner_*.log`, the frozen audit receipts). Two launches at 00:05 and 00:13 during the running batch removed
-  the Screensaver's retrieved receipts and the lead's batch log; the Godzip chest zips do not hold them. The
+  the Screensaver's retrieved receipts and the lead's batch log; the evidence chest archives do not hold them. The
   installer input guard reads those zips, so after any source run it would refuse every installer compile. Fix at
   the build tools' one reports location (the retrieval destination and its readers: Build Runner, the installer
   guard, `github_remote_build`, docs): batch receipts live in a build evidence folder the product never clears;
@@ -78,6 +78,17 @@ ended over 200k; it also takes the two publication gaps the packaging audit repo
     (a job not in the batch keeps its last receipt, which the installer guard still needs); nothing in it is
     kept by date or count, and no second cleanup owner or timer exists. Test: two batches in a row leave one
     receipt set per job, the newest.
+  - Landed: receipts live in `build_evidence/` at the repository root (one definition,
+    `tools/build_evidence.py` `build_evidence_dir`); `clear_job_receipts` runs at the start of a batch for the
+    selected jobs only, matching names exactly so `screensaver` never clears `screensaver_installer`; the old
+    keep-by-count pruning is removed. A local PowerShell worker still writes its raw reports to `logs/`, and the
+    evidence ZIP bundles them. Inside the GitHub artifact the reports stay `logs/<name>` (retrieval validates
+    those names). 199 build-tool tests pass on main.
+- [ ] The evidence chest's "Build" quick-select (the Foundry tool's log-archive tab, `_set_profile` and
+  `collect_log_files`) still looks for `build_runner_*.log` among the loose files of `logs/`, where they no longer
+  are (lead, 5 Dec, from the receipts agent's report). It lists and bundles the build evidence folder's files for
+  the Build profile, through `build_evidence_dir`, never a second path constant; the non-build profile is
+  unchanged. Focused test with a temporary tree; no window shown. Sonnet 5.5 Medium, cheap slot.
 - [x] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
   of the core, so the folder can disagree with the product beside it (seen in run `20261204_001147_228122`). Only
   the native target publishes `release/native_module` locally; a product retrieval keeps its carried copy in the
@@ -268,11 +279,15 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     _Privacy"); `BucketToggle` now draws and measures it (`tests/test_bucket_toggle_title.py`).
 - [ ] Borderless Settings, what the offscreen captures cannot show (lead, on the real dialog over both wallpapers,
   with the next real-dialog check; no agent): the native window edge against a dark desktop, popup and tooltip
-  borders, real Glass/Mica/Frosted blur. Operator's eye: with borders off the drop shadows remain, so navigation
-  buttons and cards show an L-shaped shadow with no edge above it; keep, soften or drop them when borderless.
-- Side defects (cheap slot): `test_a_latched_button_reads_clearly_inset` fails on main before and after;
-  `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` is order-dependent (4.48 against
-  4.5 after another dialog test). `D:\Temp\Scratch\SRPSS\worktrees` holds five `agent-*` folders of worktrees
+  borders, real Glass/Mica/Frosted blur. Decided (operator, 5 Dec: "Drop shadows are valuable but operator
+  gate/verify only when absolutely neccessery"): the drop shadows stay when borderless. The lead judges, on the
+  same real-dialog check, whether a navigation button or card whose fill is fully transparent needs a faint fill
+  so its shadow has a body above it, and settles it inside the existing design principles without an operator gate.
+- Side defects: `test_a_latched_button_reads_clearly_inset` and
+  `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) failed in the
+  Borderless agent's related-files run but pass alone and after the dialog tests the triage agent tried
+  (`a76124ef3137152b2`): order-dependent, predecessor unknown. Watchlist: reopen with the chunked suite's log
+  naming the test that ran before them; the 4.5 floor is not touched. `D:\Temp\Scratch\SRPSS\worktrees` holds five `agent-*` folders of worktrees
   that no longer exist (not made this session; list and ask before removing).
 
 
@@ -1757,10 +1772,11 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       `ui/tabs/widgets_tab_defaults.py`), a per-tab constant the rule skips; a column is not re-measured when a
       spin box's range or suffix changes without a style pass; popup list widths and the onboarding pages were
       not judged; the Font combo follows the rule as written (as wide as its longest family name).
-    - [ ] Four stale tests fail on main before and after this work (agent's base comparison; cheap slot):
+    - [x] Four stale tests fail on main before and after this work (repaired 5 Dec, merge `217c313d6`: Qt 6.12 no
+      longer emits the old warning, the Linux install script became transactional, the Foundry nav sizing changed):
       `test_qt611_presentation_messages.py::test_windows11_combo_fonts_keep_original_text_metrics_without_native_size_warning`,
       `test_media_controls_surface_and_installer_choices.py::test_linux_installers_have_independent_opt_outs_with_replacement_as_default`,
-      `test_godzip_foundry_cmd_quick_actions.py::test_quick_actions_have_explicit_intent_and_do_not_modify_native_runtime`,
+      the Foundry quick-actions source test (`test_quick_actions_have_explicit_intent_and_do_not_modify_native_runtime`),
       `test_foundry_nav_and_eb_postport_20261119.py::test_foundry_right_navigation_has_its_own_reserved_row`.
       Each is repaired to test the behaviour it names or removed with the reason.
   - [x] Studio control alignment (landed 5 Dec, split from the box above; agent `acc80c468ced908c0`, Sonnet 5.5 Medium, with the density box): the Settings agent could not render the Studio
@@ -1784,13 +1800,15 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       (`Usu_Underwater_Lab_1440p.png`, `656207.jpg`; `--wallpapers` names others). Before/after recaptured that
       way in `20261205_wallpaper/` (the synthetic captures are deleted). Every later capture, probe and brief that
       needs a backdrop uses those wallpapers, never a generated pattern.
-    - [ ] Operator's eye on the real Studio over a varied desktop on several themes: is 0.70 the right amount
-      (the offscreen capture has no native blur and no scene, and its difference is modest)? One number to move.
+    - Decided (lead, 5 Dec, under the operator's "gate/verify only when absolutely neccessery"): 0.70 stands, it
+      is the about 30 percent the operator asked for; the lead looks at the real Studio over both wallpapers with
+      the next real-dialog check and moves the one number only if a card stops reading as material.
     - [ ] Side defects seen while proving it (cheap slot unless noted):
       `tests/test_studio_scene_theme_independence.py::test_the_scene_is_the_same_under_a_dark_and_a_light_theme[sphere]`
       fails on main with and without this change (the sphere scene reports `preparing`, never `live`, in the
       test's wait; cause not looked at, so it may be a product defect: Sonnet, root cause first);
-      `tests/test_studio_header_layout.py` fails on a stale `StudioShellHost` signature; in the light-theme
+      `tests/test_studio_header_layout.py` failed on a stale `StudioShellHost` signature (repaired 5 Dec, 37 pass);
+      the sphere test needs the compiled core, so it is checked in the main checkout, not a worktree; in the light-theme
       capture the "Preparing the production scene" chip is dark text on a dark chip (seen offscreen only);
       the colour hex input (76 px), brush panel and some chips keep fixed widths.
   - [x] Studio material density (landed 5 Dec at 0.70, amount open above; operator, 5 Dec, small side task): "make the materialed areas about 30% less dense
