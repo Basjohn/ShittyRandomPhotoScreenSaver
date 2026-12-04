@@ -306,15 +306,36 @@ The page should be explicit about the resolved result:
 
 Do not make the user infer whether the setting did anything.
 
-## 6. MSAA / anti-aliasing as the first granular feature
+## 6. Render Method: one mutually exclusive reconstruction/AA path
+
+MSAA, DLAA/native temporal AA, DLSS Super Resolution and FSR Super Resolution are **not independent additive
+checkboxes**. For one scene input they are competing ways of producing the final anti-aliased/reconstructed image.
+The UI and resolver must make that exclusivity obvious instead of allowing a graphics-driver-control-panel pile-up.
+
+For a mode that has admitted reconstruction support, expose one primary row:
+
+`Render Method: Auto / Native / NVIDIA DLSS / AMD FSR`
+
+Then expose **only the subordinate row for the selected method**:
+
+- **Native** → `Anti-aliasing: Auto / Off / 2x MSAA / 4x MSAA`
+- **NVIDIA DLSS** → `DLSS Quality: Auto / DLAA / Quality / Balanced / Performance`
+- **AMD FSR** → `FSR Quality: Auto / Native AA / Quality / Balanced / Performance`
+
+The precise DLSS/FSR mode list remains subject to the version actually integrated and admitted. Do not surface a
+vendor mode merely because an SDK advertises it.
+
+When Render Method changes, preserve the user's last subordinate choice for each method but hide the irrelevant rows.
+For example, switching Native 4x MSAA → DLSS Quality hides the MSAA row without rewriting its stored 4x choice;
+switching back to Native restores it. The user therefore never sees “4x MSAA + DLSS” as a simultaneously active
+configuration.
+
+### 6.1 Native MSAA is the first implementation
 
 `Current_Plan.md` 8.10 already admits investigation of the current 4x cost and 2x/user-adjustable alternatives.
-This should become the **first real granular feature built on the new quality-feature architecture**, because it is
-already a hidden consequence of the tier and therefore proves the split without inventing a new renderer mechanism.
+Build **Native + Anti-aliasing** first, before any reconstruction provider:
 
-For a mode where multisampling is genuinely configurable:
-
-`Anti-aliasing: Auto / Off / 2x / 4x`
+`Anti-aliasing: Auto / Off / 2x MSAA / 4x MSAA`
 
 Add 8x only for a consumer where:
 
@@ -325,10 +346,50 @@ Add 8x only for a consumer where:
 
 Do not advertise 8x merely because an older transition-specific enum contains it.
 
-`Auto` follows tier policy. The page reports the effective samples actually used.
+`Auto` follows tier policy. The page reports the effective samples actually used. A fixed-sample mode may remain
+fixed until its renderer is deliberately converted to a configurable sample request; do not lie by showing a control
+that cannot alter that mode.
 
-A fixed-sample mode may remain fixed until its renderer is deliberately converted to a configurable sample request;
-do not lie by showing a control that cannot alter that mode.
+### 6.2 Reconstruction owns anti-aliasing for that path
+
+When DLSS/FSR reconstruction is active for a scene input:
+
+- conventional MSAA for that same scene input is inactive;
+- no resolved MSAA image is generated merely to feed the temporal reconstructor;
+- the stored Native/MSAA preference is preserved but not active;
+- switching back to Native restores the stored Native/MSAA choice.
+
+This is an architecture rule, not a UI convenience. A future specialized renderer may challenge it only with new
+measured evidence and an explicit operator decision.
+
+### 6.3 VRS interaction is admitted per combination
+
+VRS attacks fragment shading density and is therefore not inherently the same job as reconstruction. It may coexist
+with Native, DLSS or FSR **only when that exact combination has been admitted for that mode**.
+
+A mode's quality-feature declaration therefore needs combination policy, not three independent booleans:
+
+- Native + admitted VRS recipe: allowed when tested;
+- DLSS + VRS: unavailable until that exact combination passes visual/performance proof;
+- FSR + VRS: same;
+- reduced-resolution soft layer + VRS: same;
+- any other pair of lossy mechanisms: no Auto stacking without combination proof.
+
+The UI remains simple. It does not expose a matrix. If the current Render Method has no admitted VRS combination,
+the mode's VRS row is temporarily unavailable with a concise reason such as `Unavailable with DLSS for this mode`.
+Its stored VRS choice is preserved and returns when a compatible Render Method is selected.
+
+### 6.4 Frame Generation is not part of 3D Quality
+
+Do not add DLSS Frame Generation, FSR Frame Generation or equivalent interpolation to this architecture.
+
+The current product problem is render cost of continuously reactive Visualizers. Frame interpolation would create
+presentation-only frames around a renderer whose authored logical/audio response already has its own cadence and
+latency contract. That is a poor fit unless future evidence materially changes the problem.
+
+Transitions are also **not a reconstruction target by default**. They are short-lived and currently cheap relative
+to the expensive Visualizers; do not add DLSS/FSR/Frame Generation controls to 3D Transitions without a newly
+measured transition-specific performance problem and operator approval.
 
 ## 7. Other granular features: admit only with a real consumer
 
@@ -339,7 +400,10 @@ Likely future feature IDs include, but are not pre-admitted merely by this docum
 - volumetric/atmosphere quality;
 - surface/simulation presentation quality where it changes rendering cost without changing authored physics;
 - reduced-resolution soft-layer quality;
-- per-mode temporal upscaling, only if separately admitted later.
+- per-mode reconstruction support, represented through the single Render Method path above and only if separately
+  admitted later.
+
+Frame Generation is intentionally excluded.
 
 For each candidate ask:
 
@@ -381,19 +445,23 @@ Illustrative mature result, not a list of pre-approved features:
 ```
 Extruded Bubble
   Detail                 Auto        Now: High
-  Anti-aliasing          Auto        Now: 4x
+  Render Method          Native
+  Anti-aliasing          Auto        Now: 4x MSAA
   Variable Rate Shading  Auto        Now: Off (High)
-  [future admitted feature only when real]
 
 Neon Lake
   Detail                 Auto        Now: High
-  Anti-aliasing          2x          Now: 2x
-  Variable Rate Shading  On          Now: On — water/reflection only
+  Render Method          NVIDIA DLSS
+  DLSS Quality           Quality
+  Variable Rate Shading  Auto        Now: Unavailable with DLSS for this mode
 
 Sphere
   Detail                 Auto        Now: High
-  [no VRS row if it never earned one]
+  [no reconstruction or VRS rows if it never earned them]
 ```
+
+Only the subordinate row for the chosen Render Method is visible. Do not simultaneously show Native MSAA, DLSS and
+FSR quality rows.
 
 Use the existing shared Settings styling and lazy page construction. Do not build a second “advanced graphics”
 window or duplicate the 3D mode catalogue.
@@ -435,12 +503,15 @@ Do this **before adding VRS or any new granular setting**.
 - Prove reset/import/export/restart and malformed-value repair through existing Settings authorities.
 - Still no new VRS behaviour in this phase.
 
-### Q3 — MSAA first
+### Q3 — Render Method foundation, Native/MSAA first
 
+- Add the mutually exclusive Render Method resolver/model even though only Native is initially implemented.
 - Complete Current Plan 8.10 measurement/ownership work.
-- Admit MSAA as the first granular feature only for modes where the request is genuinely configurable.
+- Admit Native MSAA as the first granular subordinate control only for modes where the request is genuinely
+  configurable.
 - Preserve exact old Auto behaviour before changing defaults.
 - Operator reviews 2x/4x stills and cost before any default change.
+- Do **not** expose placeholder DLSS/FSR choices before a mode/provider has passed its own admission.
 
 ### Q4 — VRS product admission
 
@@ -453,7 +524,12 @@ Only after a mode passes the VRS experiment in
 - prove OpenGL fallback leaves the accepted base mode unchanged;
 - do not add VRS rows to non-admitted modes.
 
-### Q5 — later quality features
+### Q5 — reconstruction providers and later quality features
+
+If a Visualizer later earns DLSS or FSR, add that provider to the mode's Render Method membership and its subordinate
+quality choices. Native/MSAA remains a sibling method, never a simultaneously active layer. VRS combinations require
+their own admission as above. Frame Generation stays excluded unless the operator deliberately reopens it from new
+evidence.
 
 Each later feature uses the same registry/resolution/UI path. A new feature does not justify adding fields to the
 tier object, a one-off Settings builder or a mode-specific persistence island.
@@ -480,6 +556,10 @@ Minimum durable proof:
 
 - only admitted features appear;
 - one mode gaining VRS does not cause every 3D mode to display VRS;
+- Render Method exposes only the subordinate controls for the selected method;
+- Native/MSAA and DLSS/FSR reconstruction cannot become simultaneously effective for the same scene input;
+- switching Render Method preserves each method's stored subordinate preference and restores it when selected again;
+- VRS is unavailable, not silently stacked, when the chosen Render Method lacks an admitted VRS combination;
 - the effective `Now:` status changes correctly for tier, explicit override, backend and device capability;
 - OpenGL/Vulkan selection does not rewrite the stored user choice;
 - reset/import/restart preserve canonical values;
