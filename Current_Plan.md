@@ -78,16 +78,16 @@ ended over 200k; it also takes the two publication gaps the packaging audit repo
     (a job not in the batch keeps its last receipt, which the installer guard still needs); nothing in it is
     kept by date or count, and no second cleanup owner or timer exists. Test: two batches in a row leave one
     receipt set per job, the newest.
-- [ ] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
+- [x] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
   of the core, so the folder can disagree with the product beside it (seen in run `20261204_001147_228122`). Only
   the native target publishes `release/native_module` locally; a product retrieval keeps its carried copy in the
   staging artifact and its manifest. Grep every local reader of that folder first (the local Build Runner modes
   build from it) and report any that needs a product's copy.
-- [ ] Installer input guard: before ISCC, the installer's input files are hashed and compared with the batch's
+- [x] Installer input guard: before ISCC, the installer's input files are hashed and compared with the batch's
   validated evidence (`logs/build_evidence_<job>_<token>.zip`, `published_artifact.sha256`); a mismatch refuses the
   installer compile. One check at the existing installer step of Build Runner, with a negative control (a swapped
   input byte).
-- [ ] After every operation of a build batch has finished (compile, validation, probes, installer compiles), the
+- [x] After every operation of a build batch has finished (compile, validation, probes, installer compiles), the
   items the operator normally publishes are moved into one flat folder, `release/gitpack`: the Screensaver and
   Dashboard Windows installer executables, and for Linux the Dashboard's tarball, DEB and AppImage only. The Linux
   Screensaver is never collected (operator: "I do not publish the linux screensaver because wayland is hostile to
@@ -103,6 +103,13 @@ ended over 200k; it also takes the two publication gaps the packaging audit repo
   - Tests with temporary trees and fake artifacts: the full set, a partial batch, a failed batch, the Linux
     Screensaver excluded, and a negative control that fails when the stage runs before validation. Docs:
     `Docs/Guides/GitHub_Remote_Build.md` and the Tooling row. Gate: focused build-tool tests only, no build.
+- Landed 5 Dec (merge `8af39a08c`; worktree retired): the three boxes above, and the orphaned
+  `scripts/venv/build_native_core_probe.ps1` removed. Lead audit found one defect and fixed it on the branch:
+  a refused final rename deleted the only copy of the new item; it now goes back to where it came from
+  (`test_a_refused_replace_puts_the_new_item_back_where_it_came_from`). 83 focused tests pass. The guard was run
+  on the real 4 Dec receipts: Dashboard passes, Screensaver is refused for lack of evidence (wiped by a source
+  run), which is the open box above and now blocks the next Screensaver installer compile. Not yet exercised by
+  a real batch (frozen builds are rare by the operator's rule): the first one is the live check.
 
 **If you are the lead (orchestrator):** read `Docs/Guides/Orchestrator_Handbook.md` before anything else, and run `tools/agent_handover.py` to see every agent worktree, its journal and its unmerged work. Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
