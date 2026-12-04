@@ -86,7 +86,7 @@ ended over 200k; it also takes the two publication gaps the packaging audit repo
     those names). 199 build-tool tests pass on main.
     Live check (lead, 5 Dec, download only): `recover` re-retrieved both products of the 4 Dec batch into
     `build_evidence/`, validated and published them, and the installer guard then passes for both installers.
-- [ ] The evidence chest's "Build" quick-select (the Foundry tool's log-archive tab, `_set_profile` and
+- [x] (landed 5 Dec, agent `a00573a4f1d442e4d`: evidence files are listed as `build_evidence/<name>`, the evidence ZIPs themselves are left out like every ZIP, the automatic post-run archive is unchanged) The evidence chest's "Build" quick-select (the Foundry tool's log-archive tab, `_set_profile` and
   `collect_log_files`) still looks for `build_runner_*.log` among the loose files of `logs/`, where they no longer
   are (lead, 5 Dec, from the receipts agent's report). It lists and bundles the build evidence folder's files for
   the Build profile, through `build_evidence_dir`, never a second path constant; the non-build profile is
