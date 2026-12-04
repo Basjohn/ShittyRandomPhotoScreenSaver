@@ -82,6 +82,13 @@ Missing required QML properties now error; `QSoundEffect.sourceChanged` always e
 ## Box 2: recommendation
 
 ### Worth using (ranked)
+
+**Later performance promotion (4 Dec 2026):** Variable Rate Shading was only inventoried above when this Qt-upgrade
+research was written. It is now an admitted *investigation* for the native Vulkan path, with its actual order,
+suitability/DO-NOT-TRY matrix and proof packet owned by
+`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 and `Current_Plan.md` 8.9. Do not duplicate or
+reinterpret that policy here.
+
 1. Indirect draws: `QRhiCommandBuffer::drawIndirect`/`drawIndexedIndirect` gated by `QRhi::DrawIndirect`, multi-draw gated by `DrawIndirectMulti`, `gl_DrawID` via `ShaderDrawParameters`. Plan item: 8b N-steps (native QRhi core, Vulkan front face). Design the draw-submission layer with a CPU-emulated fallback, because D3D11 and old GL report no native multi-draw. Sources S3, S4.
 2. `QAudioSink::setNativePeriodFrameCount()` for SMP output latency control (Windows maps to `IAudioClient::bufferDuration`). Plan item: SMP `02_ShittyMusicPlayer_Implementation_Plan.md` and `03_PCM_Source_and_Native_Core_Seams_2026-11-09.md` (visualizer PCM alignment). Source S9. Measure before choosing a value.
 3. `VK_EXT_device_fault` reporting on the Vulkan backend: wire the device-lost log into the native core's diagnostics (opt-in only, no per-frame cost). Plan item: 8b Vulkan steps. Source S1.
