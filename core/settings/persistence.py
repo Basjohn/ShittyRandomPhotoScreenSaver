@@ -462,8 +462,18 @@ def _write_snapshot(request: _WriteRequest) -> None:
     paths = owner_paths(request.path)
     request.path.parent.mkdir(parents=True, exist_ok=True)
 
+    # A refused file is quarantined best-effort: a move that cannot be made (a locked file, an unwritable backups
+    # folder) is logged and never blocks the profile's saves. A refused owner this commit is about to replace is
+    # copied, not moved: its replace is atomic, and moving a refused ``main`` away first would leave a crash between
+    # the move and the replace with no main file, which load treats as a fresh profile and orphans the intact
+    # Visualizer file.
+    replaced = {paths[owner] for owner in owners}
     for move in request.moves:
-        _move_to_backups(move.path, move.kind, move.sha256)
+        try:
+            _move_to_backups(move.path, move.kind, move.sha256,
+                             keep_original=move.kind == "corrupt" and move.path in replaced)
+        except Exception:
+            logger.warning("[SETTINGS_PERSIST] Could not set aside %s file %s", move.kind, move.path, exc_info=True)
     own_leftover = _finish_foreign_record(request.path)                                           # C0
 
     payloads = {
@@ -509,8 +519,9 @@ def _write_replace(target: Path, data: bytes) -> None:
         raise
 
 
-def _move_to_backups(path: Path, kind: str, expected_sha256: Optional[str]) -> None:
-    """Move a refused file to ``backups/<name>.<kind>-<utc>`` (atomic rename, same directory tree).
+def _move_to_backups(path: Path, kind: str, expected_sha256: Optional[str], *, keep_original: bool = False) -> None:
+    """Move a refused file to ``backups/<name>.<kind>-<utc>`` (atomic rename, same directory tree); with
+    ``keep_original`` copy it and leave the file in place (the caller replaces it atomically next).
 
     Only while its bytes still are the ones the loader refused: a good file another process wrote since stays.
     """
@@ -524,6 +535,10 @@ def _move_to_backups(path: Path, kind: str, expected_sha256: Optional[str]) -> N
     while destination.exists():
         destination = backups / f"{path.name}.{kind}-{stamp}-{counter}"
         counter += 1
+    if keep_original:
+        destination.write_bytes(path.read_bytes())
+        logger.warning("[SETTINGS_PERSIST] Kept a copy of %s file %s at %s", kind, path, destination)
+        return
     os.replace(path, destination)
     logger.warning("[SETTINGS_PERSIST] Moved %s file %s to %s", kind, path, destination)
 
