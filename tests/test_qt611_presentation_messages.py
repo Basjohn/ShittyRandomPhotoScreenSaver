@@ -176,6 +176,7 @@ print(json.dumps({"font_warnings": [m for m in messages if "QFont::" in m], "met
         assert result.returncode == 0, result.stdout + result.stderr
         reports.append(json.loads(result.stdout))
     old, new = reports
-    assert any("Point size <= 0 (-1)" in message for message in old["font_warnings"])
+    # Qt 6.11's windows11 style warned "Point size <= 0 (-1)" for the old pixel-sized sheet; the pinned Qt 6.12 no longer
+    # does, so that positive control is gone. The product guarantees stay: point sizes, no warnings, the old text metrics.
     assert new["font_warnings"] == []
     assert new["metrics"] == old["metrics"]
