@@ -1719,13 +1719,31 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       `test_godzip_foundry_cmd_quick_actions.py::test_quick_actions_have_explicit_intent_and_do_not_modify_native_runtime`,
       `test_foundry_nav_and_eb_postport_20261119.py::test_foundry_right_navigation_has_its_own_reserved_row`.
       Each is repaired to test the behaviour it names or removed with the reason.
-  - [ ] Studio control alignment (split from the box above, 5 Dec; agent `acc80c468ced908c0`, Sonnet 5.5 Medium, with the density box): the Settings agent could not render the Studio
+  - [x] Studio control alignment (landed 5 Dec, split from the box above; agent `acc80c468ced908c0`, Sonnet 5.5 Medium, with the density box): the Settings agent could not render the Studio
     in its worktree (no native core there; the offscreen probe failed at `QQuickRenderControl::initialize`). By
     reading `StudioShell.qml`, `studioModePicker` (width 190) and `fixtureBox` (width 230) are fixed widths, not
     model-following. Same rule as Settings: combos as wide as their longest item plus the style padding, spin
     boxes in one group ending at one right edge, values left-aligned. Proof needs the Studio rendered for real
     (the lead's capture on the main checkout, which has the native core), at 100 % and 150 %.
-  - [ ] Studio material density (operator, 5 Dec, small side task): "make the materialed areas about 30% less dense
+  - Studio boxes landed 5 Dec: the mode and fixture pickers follow their model (`WidestText` in
+    `StudioShell.qml`), a panel's value boxes end at one right edge and values start at the left
+    (`tests/test_studio_control_alignment.py`, 10 of 11 fail on the old QML). Density is one source,
+    `MATERIAL_DENSITY = 0.70` in `ui/studio/theme.py`, for cards, controls, toolbar and title bar; the window
+    surface and opaque themes are untouched and the readable-alpha checks still run after it, so a theme whose
+    text needs a denser card keeps it. Text contrast before/after over white, black, red and blue backdrops on a
+    light and a dark theme: lowest figure 5.9 (raw backdrop colours, no native blur);
+    `.artifacts/evidence/studio/material_density/` (captures at 100 % and 150 %, `contrast_before_after.txt`);
+    `tools/studio_material_capture.py` reruns it offscreen over a varied backdrop.
+    - [ ] Operator's eye on the real Studio over a varied desktop on several themes: is 0.70 the right amount
+      (the offscreen capture has no native blur and no scene, and its difference is modest)? One number to move.
+    - [ ] Side defects seen while proving it (cheap slot unless noted):
+      `tests/test_studio_scene_theme_independence.py::test_the_scene_is_the_same_under_a_dark_and_a_light_theme[sphere]`
+      fails on main with and without this change (the sphere scene reports `preparing`, never `live`, in the
+      test's wait; cause not looked at, so it may be a product defect: Sonnet, root cause first);
+      `tests/test_studio_header_layout.py` fails on a stale `StudioShellHost` signature; in the light-theme
+      capture the "Preparing the production scene" chip is dark text on a dark chip (seen offscreen only);
+      the colour hex input (76 px), brush panel and some chips keep fixed widths.
+  - [x] Studio material density (landed 5 Dec at 0.70, amount open above; operator, 5 Dec, small side task): "make the materialed areas about 30% less dense
     in material." Where it is (operator, 5 Dec, with a screenshot of the Studio over a varied desktop): "The
     density excess is mostly in the cards, controls and header zone ... While those elements should still be extra
     legible they mismatch on many themes." So the cards (the two lower panels and their bucket rows), the controls
