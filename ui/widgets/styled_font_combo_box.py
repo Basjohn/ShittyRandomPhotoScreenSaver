@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFontComboBox
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QComboBox, QFontComboBox
 
 from ui.tabs import shared_styles
 from ui.widgets.combo_knob_overlay import ComboKnobController
 from ui.widgets.control_shadow import attach_control_shadow
-from ui.widgets.styled_combo_box import SizeVariant, style_combo_popup
+from ui.widgets.styled_combo_box import SizeVariant, follow_model_width, style_combo_popup
 
 
 class StyledFontComboBox(QFontComboBox):
@@ -27,12 +27,20 @@ class StyledFontComboBox(QFontComboBox):
         self._size_variant: SizeVariant = size_variant
         self._popup_stylesheet = popup_stylesheet
         self._apply_base_properties()
+        follow_model_width(self)
         self._knob_overlay = ComboKnobController(self)
         attach_control_shadow(self)
 
     # ------------------------------------------------------------------
     # Qt overrides
     # ------------------------------------------------------------------
+    def sizeHint(self) -> QSize:  # type: ignore[override]
+        """QFontComboBox pins its hint to fourteen "m" widths; the shared rule is the longest item (the model)."""
+        return QComboBox.sizeHint(self)
+
+    def minimumSizeHint(self) -> QSize:  # type: ignore[override]
+        return self.sizeHint()   # Qt caches the minimum hint without invalidating it on row changes
+
     def showPopup(self) -> None:  # type: ignore[override]
         """Ensure the popup keeps the themed background each time."""
         self._style_popup_view()

@@ -305,7 +305,6 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     for provider in iter_media_providers():
         label = "Browser Media (MPRIS)" if platform_paths.IS_LINUX and provider.provider_id == "spotify_browser" else provider.display_name
         tab.media_provider_combo.addItem(label, provider.provider_id)
-    tab.media_provider_combo.setMinimumWidth(150)
     tab.media_provider_combo.setToolTip(
         ("Select which media player to monitor via MPRIS. Browser Media identifies "
          "the browser session, not a specific website or tab.") if platform_paths.IS_LINUX else
@@ -375,7 +374,6 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.media_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.media_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
-    tab.media_monitor_combo.setMinimumWidth(120)
     media_disp_row.addWidget(tab.media_monitor_combo)
     media_monitor_default = tab._widget_default('media', 'monitor')
     tab._set_combo_text(tab.media_monitor_combo, str(media_monitor_default))
@@ -385,7 +383,6 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_font_combo = StyledFontComboBox(size_variant="hero")
     default_media_font = tab._default_str('media', 'font_family')
     tab.media_font_combo.setCurrentFont(QFont(default_media_font))
-    tab.media_font_combo.setMinimumWidth(220)
     tab.media_font_combo.currentFontChanged.connect(tab._save_settings)
     media_font_family_row.addWidget(tab.media_font_combo)
     media_font_family_row.addStretch()

@@ -29,7 +29,6 @@ def add_surface_material_row(tab: Any, row: QHBoxLayout, section: str) -> Styled
     """Fill ``row`` with the Surface Material combo for widget section ``section``."""
 
     combo = StyledComboBox()
-    combo.setFixedWidth(192)
     combo.addItem("Inherit", INHERIT)
     for material in SURFACE_MATERIALS:
         combo.addItem(SURFACE_MATERIAL_LABELS[material], material)

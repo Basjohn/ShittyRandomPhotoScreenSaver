@@ -1270,7 +1270,6 @@ def _build_card_group(
         for label_text, attr_name, payload_key, tooltip in _ACHIEVEMENT_PULSE_SURFACE_ROWS:
             surface_row = _aligned_row(appearance_layout, label_text)
             surface_combo = StyledComboBox()
-            surface_combo.setFixedWidth(192)
             surface_combo.addItem("Inherit", "inherit")
             for material in SURFACE_MATERIALS:
                 surface_combo.addItem(SURFACE_MATERIAL_LABELS[material], material)

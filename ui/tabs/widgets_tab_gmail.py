@@ -688,7 +688,6 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     mode_row = _aligned_row(backend_inner, "Backend:")
     tab.gmail_backend_combo = StyledComboBox()
     tab.gmail_backend_combo.addItems(["IMAP (App Password)", "OAuth (Advanced)"])
-    tab.gmail_backend_combo.setMinimumWidth(180)
     tab.gmail_backend_combo.currentTextChanged.connect(
         lambda text: _on_gmail_backend_changed(tab, text)
     )
@@ -790,7 +789,6 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_monitor_combo.addItems(["ALL", "1", "2", "3"])
     tab.gmail_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.gmail_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
-    tab.gmail_monitor_combo.setMinimumWidth(120)
     disp_row.addWidget(tab.gmail_monitor_combo)
     gmail_monitor_default = _gmail_default(tab, 'monitor')
     tab._set_combo_text(tab.gmail_monitor_combo, str(gmail_monitor_default))
@@ -882,7 +880,6 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_font_combo = StyledFontComboBox(size_variant="hero")
     default_font = tab._default_str('gmail', 'font_family')
     tab.gmail_font_combo.setCurrentFont(QFont(default_font))
-    tab.gmail_font_combo.setMinimumWidth(220)
     tab.gmail_font_combo.currentFontChanged.connect(tab._save_settings)
     font_row.addWidget(tab.gmail_font_combo)
     font_row.addStretch()

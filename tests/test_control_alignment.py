@@ -1,0 +1,231 @@
+"""Settings combo boxes and spin boxes: one shared rule, no per-tab widths.
+
+Structure only. A combo is as wide as its longest item plus the style's padding, read from the model at run time
+(items that arrive after construction included), never stretched by its row, never pinned by a tab; a spin box's
+value starts at the left like every other control's text. No test here names a pixel width, a label, a preset or a
+default value.
+"""
+from __future__ import annotations
+
+import pytest
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtWidgets import (
+    QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QSizePolicy, QSpinBox, QWidget,
+)
+
+from tests._invisible_windows import keep_off_screen
+from ui.tabs import shared_styles
+from ui.widgets.styled_combo_box import StyledComboBox
+from ui.widgets.styled_font_combo_box import StyledFontComboBox
+
+QWIDGETSIZE_MAX = 16777215
+VARIANTS = ("regular", "compact", "mini", "hero")
+
+
+def _pump(qt_app, count=4):
+    for _ in range(count):
+        qt_app.processEvents()
+
+
+def _row_host(qt_app, combo_factory, *, stretch_item=False):
+    """A wide row hosting one combo the way a tab does: an HBox ending in a stretch.
+
+    ``stretch_item`` also gives the combo itself a stretch factor (a row that asks the combo to fill)."""
+    host = QWidget()
+    shared_styles.bind_shared_styles(host, "COMBOBOX_STYLE")
+    layout = QHBoxLayout(host)
+    layout.setContentsMargins(11, 3, 11, 3)
+    combo = combo_factory(host)
+    layout.addWidget(combo, 1 if stretch_item else 0)
+    layout.addStretch()
+    host.resize(1400, 120)
+    keep_off_screen(host)
+    host.show()
+    _pump(qt_app)
+    return host, layout, combo
+
+
+def _row_keeps_left(widget) -> bool:
+    """True when the row layout holding ``widget`` cannot centre it: an expanding spacer follows it, or it is
+    explicitly left-aligned. (A fixed-size widget alone in a box layout is centred by Qt.)"""
+    from PySide6.QtWidgets import QBoxLayout, QLayout, QSpacerItem
+
+    def find(layout):
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item.widget() is widget:
+                return layout, index
+            if item.layout() is not None:
+                found = find(item.layout())
+                if found is not None:
+                    return found
+        return None
+
+    parent = widget.parentWidget()
+    while parent is not None:
+        top = parent.layout()
+        found = find(top) if top is not None else None
+        if found is not None:
+            layout, index = found
+            if not isinstance(layout, QBoxLayout):
+                return True                      # flow/grid/form rows place from the start, or are checked elsewhere
+            if layout.direction() not in (QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.RightToLeft):
+                return True
+            if layout.itemAt(index).alignment() & Qt.AlignmentFlag.AlignLeft:
+                return True
+            for later in range(index + 1, layout.count()):
+                item = layout.itemAt(later)
+                spacer = item.spacerItem() if hasattr(item, "spacerItem") else None
+                if isinstance(spacer, QSpacerItem) and spacer.sizePolicy().horizontalPolicy() in (
+                        QSizePolicy.Policy.Expanding, QSizePolicy.Policy.MinimumExpanding):
+                    return True
+                if item.widget() is not None and item.widget().sizePolicy().horizontalPolicy() in (
+                        QSizePolicy.Policy.Expanding, QSizePolicy.Policy.MinimumExpanding):
+                    return True
+            return False
+        parent = parent.parentWidget()
+    return True
+
+
+def _advance(combo, text):
+    return combo.fontMetrics().horizontalAdvance(text)
+
+
+def _close(host):
+    host.close()
+    host.deleteLater()
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+@pytest.mark.parametrize("stretch", (False, True))
+def test_combo_follows_its_model_and_stays_at_the_left_edge(qt_app, variant, stretch):
+    host, layout, combo = _row_host(qt_app, lambda p: StyledComboBox(p, size_variant=variant), stretch_item=stretch)
+    try:
+        short, long_ = "ab", "a considerably longer entry that arrives after the combo was built"
+        combo.addItem(short)
+        _pump(qt_app)
+        narrow = combo.width()
+        assert combo.width() == combo.sizeHint().width()                 # the row did not stretch it
+        assert combo.geometry().left() == layout.contentsMargins().left()  # and it sits at the row's left edge
+
+        combo.addItem(long_)                                             # filled later, as fonts/monitors are
+        _pump(qt_app)
+        wide = combo.width()
+        assert wide == combo.sizeHint().width()
+        assert abs((wide - narrow) - (_advance(combo, long_) - _advance(combo, short))) <= 1  # padding is constant
+
+        combo.removeItem(1)                                              # and it shrinks back with the model
+        _pump(qt_app)
+        assert combo.width() == narrow
+
+        combo.setItemText(0, long_)                                      # an item changed in place
+        _pump(qt_app)
+        assert combo.width() == wide
+    finally:
+        _close(host)
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_combo_is_never_clipped_and_carries_no_pinned_width(qt_app, variant):
+    host, _layout, combo = _row_host(qt_app, lambda p: StyledComboBox(p, size_variant=variant))
+    try:
+        combo.addItems(["x", "a mid sized entry", "the longest entry of the three, by some distance"])
+        _pump(qt_app)
+        longest = max(_advance(combo, combo.itemText(i)) for i in range(combo.count()))
+        assert combo.width() > longest                                   # text plus the style's padding
+        assert combo.minimumWidth() == 0 and combo.maximumWidth() == QWIDGETSIZE_MAX
+        assert combo.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Fixed
+        assert combo.sizeAdjustPolicy() == QComboBox.SizeAdjustPolicy.AdjustToContents
+    finally:
+        _close(host)
+
+
+def test_combo_minimum_hint_does_not_keep_a_stale_floor(qt_app):
+    """Qt caches the minimum hint without invalidating it on row changes; a combo emptied after a long fill
+    must not stay at the long fill's width."""
+    host, _layout, combo = _row_host(qt_app, lambda p: StyledComboBox(p))
+    try:
+        combo.addItems(["a long first fill " * 4])
+        _pump(qt_app)
+        assert combo.minimumSizeHint().width() == combo.sizeHint().width()
+        long_width = combo.width()
+        combo.clear()
+        combo.addItem("s")
+        _pump(qt_app)
+        assert combo.minimumSizeHint().width() == combo.sizeHint().width()
+        assert combo.width() == combo.sizeHint().width()
+        assert combo.width() < long_width
+    finally:
+        _close(host)
+
+
+def test_font_combo_width_is_the_longest_family_not_a_fixed_count_of_letters(qt_app):
+    host, layout, combo = _row_host(qt_app, lambda p: StyledFontComboBox(p, size_variant="hero"), stretch_item=True)
+    try:
+        longest = max(_advance(combo, combo.itemText(i)) for i in range(combo.count()))
+        assert combo.count() > 0
+        assert combo.width() == combo.sizeHint().width() == combo.minimumSizeHint().width()
+        assert combo.width() > longest
+        assert combo.geometry().left() == layout.contentsMargins().left()
+        assert combo.minimumWidth() == 0 and combo.maximumWidth() == QWIDGETSIZE_MAX
+        # QFontComboBox's own hint is a fixed count of "m" widths; the shared rule must not inherit it.
+        assert combo.sizeHint() == QComboBox.sizeHint(combo)
+    finally:
+        _close(host)
+
+
+@pytest.mark.parametrize("spin_class", (QSpinBox, QDoubleSpinBox))
+def test_spin_box_value_starts_at_the_left(qt_app, spin_class):
+    host = QWidget()
+    host.setStyleSheet(shared_styles.SPINBOX_STYLE)
+    spin = spin_class(host)
+    try:
+        keep_off_screen(host)
+        host.show()
+        spin.ensurePolished()
+        _pump(qt_app)
+        assert bool(spin.alignment() & Qt.AlignmentFlag.AlignLeft)
+        assert not bool(spin.alignment() & Qt.AlignmentFlag.AlignHCenter)
+    finally:
+        _close(host)
+
+
+def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_path):
+    """Whole-dialog guard: a tab that pins a combo's width or centres a spin box again fails here."""
+    from PySide6.QtWidgets import QApplication
+    from core.animation import AnimationManager
+    from core.settings.settings_manager import SettingsManager
+    from ui.settings_dialog import SettingsDialog
+
+    app = QApplication.instance() or QApplication([])
+    manager = SettingsManager(application="control_alignment", storage_base_dir=tmp_path)
+    dialog = SettingsDialog(manager, AnimationManager())
+    try:
+        for key in dialog._tab_keys:
+            dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
+            _pump(app, 6)
+        combos = [c for c in dialog.findChildren(QComboBox) if isinstance(c, (StyledComboBox, StyledFontComboBox))]
+        spins = dialog.findChildren(QAbstractSpinBox)
+        assert combos and spins
+        offenders = []
+        for combo in combos:
+            longest = max((_advance(combo, combo.itemText(i)) for i in range(combo.count())), default=0)
+            combo.ensurePolished()
+            if (combo.minimumWidth() != 0 or combo.maximumWidth() != QWIDGETSIZE_MAX
+                    or combo.sizePolicy().horizontalPolicy() != QSizePolicy.Policy.Fixed
+                    or combo.sizeAdjustPolicy() != QComboBox.SizeAdjustPolicy.AdjustToContents
+                    or combo.sizeHint().width() <= longest
+                    or not _row_keeps_left(combo)):
+                offenders.append(combo.objectName() or type(combo).__name__)
+        for spin in spins:
+            spin.ensurePolished()
+            if spin.alignment() & Qt.AlignmentFlag.AlignHCenter:
+                offenders.append(type(spin).__name__ + " centred")
+        assert not offenders, offenders
+    finally:
+        dialog.close()
+        QCoreApplication.processEvents()
+        dialog.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        QCoreApplication.processEvents()
+        assert manager.flush(timeout=5.0)

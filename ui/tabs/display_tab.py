@@ -14,7 +14,7 @@ from typing import Optional, List
 import shiboken6
 from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QLabel,
-    QSpinBox, QGroupBox, QCheckBox, QScrollArea, QComboBox,
+    QSpinBox, QGroupBox, QCheckBox, QScrollArea,
     QButtonGroup, QPushButton,
 )
 from PySide6.QtCore import Signal, Qt
@@ -289,7 +289,6 @@ class DisplayTab(QWidget):
         self.interval_spin = make_image_interval_spin()
         self.interval_spin.setValue(int(self._canonical_default("timing.interval")))
         self.interval_spin.valueChanged.connect(self._save_settings)
-        self.interval_spin.setFixedWidth(140)
         interval_row.addWidget(self.interval_spin)
         interval_row.addWidget(create_inline_label(IMAGE_INTERVAL_UNIT))
         interval_row.addStretch()
@@ -451,7 +450,6 @@ class DisplayTab(QWidget):
             label_width=self._LABEL_WIDTH,
         )
         self.halo_shape_combo = StyledComboBox()
-        self.halo_shape_combo.setFixedWidth(192)
         self.halo_shape_combo.setFixedHeight(42)
         self.halo_shape_combo.addItems(
             [
@@ -466,9 +464,6 @@ class DisplayTab(QWidget):
         )
         self.halo_shape_combo.setToolTip(
             "Visual shape of the cursor halo in Interaction / Ctrl-Held Mode."
-        )
-        self.halo_shape_combo.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToContents
         )
         self.halo_shape_combo.currentIndexChanged.connect(self._save_settings)
         halo_row.addWidget(self.halo_shape_combo)

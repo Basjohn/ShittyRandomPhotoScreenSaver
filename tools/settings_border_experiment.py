@@ -26,6 +26,12 @@ PNG mask per theme), which is the guard against accidental layout shifts or unto
 Usage: ``PY tools/settings_border_experiment.py [--repo DIR] [--label NAME] [--out DIR] [--count 4]
 [--subtle-factor 0.30] [--themes-dir DIR]``. Output defaults to ``artifact_paths.evidence_dir("settings",
 "border_experiment", label)``.
+
+Control-alignment mode (the before/after for any change to the shared combo/spin controls):
+``PY tools/settings_border_experiment.py --controls --label NAME --dpr 1`` (and ``--dpr 1.5``) captures every
+Settings tab and every pill page with all buckets open, full resolution, plus ``controls_<dpr>x.md/json`` measured from
+the live combo and spin widgets (left edge, width, hint, longest item, spin value alignment). Output defaults to
+``evidence_dir("settings", "control_alignment", label)``.
 """
 from __future__ import annotations
 
@@ -155,6 +161,150 @@ def patch_bucket_header(state: dict):
     return lambda: setattr(continuous_border, "theme_color", original)
 
 
+def run_controls(args, root) -> int:
+    """``--controls``: every Settings tab (and every Widgets pill) with all buckets opened, one full-resolution
+    capture per page at the scale given by ``--dpr``, plus a measurement table taken from the LIVE widgets
+    (every visible combo box and spin box: left edge, width, longest item, value alignment). Same real
+    ``SettingsDialog``, same offscreen platform; run once before and once after a control change."""
+    from tools import artifact_paths
+    os.environ["QT_SCALE_FACTOR"] = f"{args.dpr:g}"      # this lab process only; set before QApplication exists
+    import numpy  # noqa: F401  (kept importable like the rest of the tool)
+    from PySide6.QtCore import QCoreApplication, Qt
+    from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QPushButton,
+                                   QScrollArea, QWidget)
+
+    app = QApplication.instance() or QApplication([])
+    from PySide6.QtGui import QGuiApplication
+    if QGuiApplication.platformName() != "offscreen":
+        raise RuntimeError("refusing to run: the Qt platform is not offscreen")
+    from core.animation import AnimationManager
+    from core.settings.settings_manager import SettingsManager
+    from ui.settings_dialog import SettingsDialog
+    from ui.widgets.continuous_border import BucketToggle
+
+    out = artifact_paths.evidence_arg(args.out) if args.out else artifact_paths.evidence_dir(
+        "settings", "control_alignment", args.label)
+    out.mkdir(parents=True, exist_ok=True)
+    work = artifact_paths.run_scratch("settings_control_alignment", args.label)
+
+    def pump(seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            QCoreApplication.processEvents()
+
+    profile = work / "profile"
+    profile.mkdir(parents=True, exist_ok=True)
+    settings = SettingsManager(application="settings_control_alignment", storage_base_dir=profile)
+    settings.set("sources.folders", [str(profile)])
+    settings.set("ui.last_tab_key", "sources")
+    from PySide6.QtGui import QColor, QImage, QPainter
+    from ui.settings_theme_catalog import build_settings_theme_catalog
+    entry = pick_themes(build_settings_theme_catalog(root / "themes").entries, 1)[0]   # a dark opaque one, by look
+    settings.set("ui.settings_theme_selection", f"file:{entry.source_path.name}")
+    dialog = SettingsDialog(settings, AnimationManager(owner="settings:control-alignment"), themes_directory=root / "themes")
+    dialog.resize(W, H)
+    dialog.show()
+    pump(0.8)
+
+    def open_everything(page):
+        for _ in range(4):
+            changed = False
+            for box in page.findChildren(QCheckBox):
+                if box.isVisibleTo(page) and box.text().startswith("Enable") and not box.isChecked():
+                    box.click()
+                    pump(0.4)
+                    changed = True
+            for toggle in page.findChildren(BucketToggle):
+                if toggle.isVisibleTo(page) and not toggle.isChecked():
+                    toggle.click()
+                    pump(0.35)
+                    changed = True
+            if not changed:
+                break
+        pump(0.5)
+
+    def controls_of(page):
+        return [w for w in page.findChildren(QWidget)
+                if isinstance(w, (QComboBox, QAbstractSpinBox)) and w.isVisibleTo(page)
+                and w.parent() is not None and w.objectName() != "qt_spinbox_lineedit"]
+
+    def measure(widget):
+        point = widget.mapTo(dialog, widget.rect().topLeft())
+        row = {"kind": type(widget).__name__, "name": widget.objectName(), "left": point.x(), "top": point.y(),
+               "width": widget.width(), "hint_width": widget.sizeHint().width()}
+        if isinstance(widget, QComboBox):
+            metrics = widget.fontMetrics()
+            texts = [widget.itemText(i) for i in range(widget.count())]
+            longest = max((metrics.horizontalAdvance(t) for t in texts), default=0)
+            row.update({"items": len(texts), "longest_text": longest,
+                        "slack": widget.width() - longest})      # slack = width minus longest item (style padding)
+        else:
+            row.update({"value_alignment": "center" if widget.alignment() & Qt.AlignmentFlag.AlignHCenter
+                        else "left" if widget.alignment() & Qt.AlignmentFlag.AlignLeft else "other"})
+        return row
+
+    def snapshot(label, page):
+        controls = controls_of(page)
+        rows = [measure(c) for c in controls]
+        area = next((a for a in page.findChildren(QScrollArea)
+                     if a.isVisibleTo(page) and a.verticalScrollBar().maximum() > 0), None)
+        if area is not None and controls:
+            first = controls[0]
+            area.verticalScrollBar().setValue(max(0, first.mapTo(area.widget(), first.rect().topLeft()).y() - 150))
+            pump(0.6)
+        image = dialog.grab().toImage()
+        flat = QImage(image.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        flat.setDevicePixelRatio(image.devicePixelRatio())      # draw in logical units: the grab fills the canvas
+        flat.fill(QColor(*BACKDROPS["dark"]))
+        painter = QPainter(flat)
+        painter.drawImage(0, 0, image)
+        painter.end()
+        flat.setDevicePixelRatio(1.0)
+        flat.convertToFormat(QImage.Format.Format_RGB32).save(str(out / f"{label}__{args.dpr:g}x.png"))
+        return {"label": label, "controls": rows, "dpr": float(dialog.devicePixelRatioF())}
+
+    results = []
+    try:
+        for key in dialog._tab_keys:
+            dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
+            pump(0.7)
+            page = dialog.content_stack.currentWidget()
+            if page is None:
+                continue
+            pills = [b for b in page.findChildren(QPushButton) if b.isCheckable() and b.isVisibleTo(page)
+                     and not isinstance(b, BucketToggle) and b.text() and b.parent() is not None]
+            if not pills:
+                open_everything(page)
+                results.append({"tab": key, **snapshot(key, page)})
+                continue
+            for pill in pills:
+                if not pill.isChecked():
+                    pill.click()
+                pump(0.6)
+                open_everything(page)
+                stem = f"{key}__{''.join(c if c.isalnum() else '_' for c in pill.text())}"
+                results.append({"tab": key, "pill": pill.text(), **snapshot(stem, page)})
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+        QCoreApplication.sendPostedEvents(None, 52)
+        pump(0.2)
+        settings.flush(timeout=5.0)
+    (out / f"controls_{args.dpr:g}x.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
+    lines = [f"# Control measurements, dpr {args.dpr:g} (live widgets; px are logical)", "",
+             "| page | kind | name | left | width | hint | longest | slack | spin value |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for entry in results:
+        for c in entry["controls"]:
+            lines.append(f"| {entry['label']} | {c['kind']} | {c['name']} | {c['left']} | {c['width']} | {c['hint_width']} | "
+                         f"{c.get('longest_text', '')} | {c.get('slack', '')} | {c.get('value_alignment', '')} |")
+    (out / f"controls_{args.dpr:g}x.md").write_text("\n".join(lines), encoding="utf-8")
+    shutil.rmtree(work, ignore_errors=True)
+    print(json.dumps({"out": str(out), "pages": len(results),
+                      "controls": sum(len(e["controls"]) for e in results)}))
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default=".")
@@ -163,6 +313,9 @@ def main(argv=None) -> int:
     parser.add_argument("--count", type=int, default=4)
     parser.add_argument("--subtle-factor", type=float, default=0.30)
     parser.add_argument("--themes-dir", default=None)
+    parser.add_argument("--controls", action="store_true",
+                        help="control-alignment mode: every tab/pill page, measurements + full-resolution captures")
+    parser.add_argument("--dpr", type=float, default=1.0, help="with --controls: Qt scale factor (1 or 1.5)")
     args = parser.parse_args(argv)
 
     sys.path.insert(0, os.path.abspath(args.repo))
@@ -171,6 +324,8 @@ def main(argv=None) -> int:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"          # never a real screen
     os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
     os.chdir(root)
+    if args.controls:
+        return run_controls(args, root)
 
     import numpy as np
     from PySide6.QtCore import QCoreApplication, QPointF, QRect, QRectF, Qt

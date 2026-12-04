@@ -125,7 +125,6 @@ class SetupPage(Page):
             label.setMinimumWidth(130)
             row.addWidget(label)
             combo = StyledComboBox()
-            combo.setMinimumWidth(220)
             for display_name, zone in zones:
                 combo.addItem(display_name, zone)
             zone = str(section.get("timezone") or "local")
@@ -319,7 +318,7 @@ class SetupPage(Page):
         privacy = QHBoxLayout()
         label = text_label("Privacy Mode"); label.setMinimumWidth(140)
         privacy.addWidget(label)
-        mode = StyledComboBox(); mode.addItems(["Strict", "Balanced", "Rich"]); mode.setMinimumWidth(150)
+        mode = StyledComboBox(); mode.addItems(["Strict", "Balanced", "Rich"])
         mode.setCurrentText(str(self.settings.get("widgets.steam.privacy_mode") or "Rich"))
         mode.currentTextChanged.connect(lambda text: self.settings.set("widgets.steam.privacy_mode", text))
         privacy.addWidget(mode); privacy.addStretch()
