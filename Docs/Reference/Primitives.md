@@ -67,8 +67,15 @@ there three tracks, one High slot each:
 - the **primitives track** (N4's unconsumed items and N6) "whenever a High slot is free and never holds the flip"
   (item 8b, "Order" paragraph).
 
-Then **NF** (the flip, item 8b, NF), followed by native-only **Melt Pool then Concrete Rain** (item 9 / §7) and
-substantial QoL work. SMP foundations remain deferred in `Future_Work.md` §2.5 until explicit operator readmission.
+Then **NF** (the flip, item 8b, NF), followed by substantial current-product QoL/theme/live-Settings work and the
+remaining new-mode primitives, then native-only **Melt Pool then Concrete Rain** (item 9 / §7). SMP foundations remain
+deferred in `Future_Work.md` §2.5 until explicit operator readmission.
+
+For **N6.7 mesh/task shaders**, distinguish capability bring-up from artistic integration: prove the reusable Vulkan
+service first in a focused native harness. Melt Pool is the preferred first production/artistic consumer because it
+is new Vulkan-native content with no inherited OpenGL parity contract. Kelp Cathedral remains a valid optional
+Extruded Bubble consumer, but it is not the primitive's foundation or a prerequisite for Melt; if Kelp happens to
+ship earlier due independent scheduling, it consumes an already-proven service rather than defining it.
 
 **N4 items are ported just before their first consumer** (item 8b, the heading above the N4 boxes: "each ported just before its first
 consumer below (the unconsumed ones on the primitives track)"). An N4 item whose consumer is on the modes or the
