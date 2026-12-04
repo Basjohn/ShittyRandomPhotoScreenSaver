@@ -266,6 +266,23 @@ def test_a_flush_inside_an_open_set_is_refused_and_a_sync_admits_nothing(manager
     assert manager.persistence_snapshot()["dirty"] is False
 
 
+def test_a_load_inside_an_open_set_is_refused_and_the_set_survives(manager):
+    """A load replaces the whole state, so it can never run inside a set that holds half of its writes."""
+    from core.settings.json_store import SettingsDurabilityError
+    store = _store(manager)
+    a = _scalar_keys(manager, 1, "")[0]
+    _settle(manager)
+    new = _flip(manager.get(a))
+    before = _revision(manager)
+    with pytest.raises(SettingsDurabilityError, match="open change set"):
+        with manager.change_set():
+            manager.set(a, new)
+            store.load()
+    assert manager.get(a) == new                       # the applied write was not replaced by the disk state
+    assert _revision(manager) == before + 1
+    _settle(manager)
+
+
 # ------------------------------------------------------------- the Visualizer section with its Custom cache
 def test_the_runtime_preset_state_write_is_one_revision_naming_both_parts(manager):
     store = _store(manager)

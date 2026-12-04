@@ -102,6 +102,11 @@ class JsonSettingsStore:
         # barrier.  A mutation between observation and disk install changes the
         # revision (or leaves the store dirty), forcing another flush instead
         # of allowing old disk state to overwrite new in-memory authority.
+        with self._lock:
+            if self._open_keys is not None:
+                # A load replaces the whole state; inside a set it would discard the set's applied writes (or wait
+                # on a writer that needs the lock this set holds). It is a misuse, never a path to wait on.
+                raise SettingsDurabilityError("settings load requested inside an open change set")
         for _attempt in range(4):
             with self._lock:
                 if self._dirty:
