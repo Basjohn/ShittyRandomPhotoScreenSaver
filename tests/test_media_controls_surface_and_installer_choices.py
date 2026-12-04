@@ -132,12 +132,13 @@ def test_linux_installers_have_independent_opt_outs_with_replacement_as_default(
         assert 'if (( REPLACE_THEMES )); then' in script
         presets = script.split('if (( REPLACE_PRESETS )); then', 1)[1].split('\nfi', 1)[0]
         themes = script.split('if (( REPLACE_THEMES )); then', 1)[1].split('\nfi', 1)[0]
-        assert 'rm -rf "$DATA/SRPSS/presets/visualizer_modes"' in presets
-        assert 'cp -a "$HERE/presets/visualizer_modes"' in presets
-        assert 'rm -rf "$DATA/SRPSS/themes"' in themes
-        assert 'cp -a "$HERE/themes"' in themes
+        # Upgrades are transactional (24037571c): each replaced target is staged beside itself, then swapped in.
+        assert 'prepare_target "$DATA/SRPSS/presets/visualizer_modes"' in presets
+        assert 'cp -a -- "$HERE/presets/visualizer_modes" "$PREPARED"' in presets
+        assert 'prepare_target "$DATA/SRPSS/themes"' in themes
+        assert 'cp -a -- "$HERE/themes" "$PREPARED"' in themes
         assert 'APP="__APP_BINARY__"' not in script  # Both profiles are substituted.
-        assert '[[ -f "$HERE/$APP" && -d "$HERE/themes" && -d "$HERE/presets/visualizer_modes" ]]' in script
+        assert '[[ -f "$HERE/$APP" && -d "$HERE/themes" && -d "$HERE/presets/visualizer_modes" && -f "$HERE/resources/tutuogg.ogg" && -f "$HERE/resources/jedimodeyall.mp3" ]]' in script
         assert 'Unknown option:' in script
         assert 'cannot be combined with catalogue preservation switches' in script
         if shutil.which("bash"):
