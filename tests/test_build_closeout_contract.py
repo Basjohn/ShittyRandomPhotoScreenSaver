@@ -88,9 +88,13 @@ def test_installers_offer_profile_scoped_settings_reset() -> None:
         )
         assert "Flags: unchecked" in reset_task
 
-    assert '{userappdata}\\SRPSS\\settings_v2.json"; Tasks: resetsettings' in screensaver
+    # The profile is the older one-file settings_v2.json and the v3 set (two owner files and the commit record).
+    profile_files = ("settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json", "settings_v3.commit.json")
+    for name in profile_files:
+        assert f'{{userappdata}}\\SRPSS\\{name}"; Tasks: resetsettings' in screensaver
     for appdata in ("SRPSS_Dashboard", "SRPSS_MC"):
-        assert f'{{userappdata}}\\{appdata}\\settings_v2.json"; Tasks: resetsettings' in dashboard
+        for name in profile_files:
+            assert f'{{userappdata}}\\{appdata}\\{name}"; Tasks: resetsettings' in dashboard
 
     # A reset clears only that profile’s settings snapshots and QSettings keys.
     for source, profiles in ((screensaver, 1), (dashboard, 2)):
@@ -99,11 +103,13 @@ def test_installers_offer_profile_scoped_settings_reset() -> None:
         ]
         file_lines = [line for line in reset_lines if line.startswith("Type: files;")]
         registry_lines = [line for line in reset_lines if line.startswith("Root: HKCU;")]
-        assert len(file_lines) == profiles, reset_lines
-        assert all(line.endswith('settings_v2.json"; Tasks: resetsettings') for line in file_lines)
+        assert len(file_lines) == profiles * len(profile_files), reset_lines
+        assert all(
+            any(line.endswith(f'{name}"; Tasks: resetsettings') for name in profile_files) for line in file_lines
+        )
         assert len(registry_lines) == profiles, reset_lines
         assert all("Flags: deletekey" in line for line in registry_lines)
-        assert len(reset_lines) == profiles * 2, reset_lines
+        assert len(reset_lines) == profiles * (len(profile_files) + 1), reset_lines
 
 
 def test_legacy_nuitka_entrypoints_delegate_only_to_canonical_workers() -> None:

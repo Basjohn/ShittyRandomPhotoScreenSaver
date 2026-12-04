@@ -101,9 +101,13 @@ Name: "{commonappdata}\SRPSS\helper_signals"; Permissions: users-modify
 ; survive merely because a prior onefile payload had already extracted them.
 Type: filesandordirs; Name: "{localappdata}\SRPSS\onefile"
 
-; 5.0.0 migration-reset task. Delete the canonical user settings snapshot;
-; caches, credentials, themes, presets, and other state remain untouched.
+; 5.0.0 migration-reset task. Delete the user's settings: the older one-file profile and the v3 owner files with
+; their commit record (a v3 set left behind would keep the profile); caches, credentials, themes, presets, and other
+; state remain untouched.
 Type: files; Name: "{userappdata}\SRPSS\settings_v2.json"; Tasks: resetsettings
+Type: files; Name: "{userappdata}\SRPSS\settings_v3.json"; Tasks: resetsettings
+Type: files; Name: "{userappdata}\SRPSS\settings_v3.visualizer.json"; Tasks: resetsettings
+Type: files; Name: "{userappdata}\SRPSS\settings_v3.commit.json"; Tasks: resetsettings
 
 ; Remove superseded screen saver filenames.
 Type: files; Name: "{sys}\SRPSS.scr"
