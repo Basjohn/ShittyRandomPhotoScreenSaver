@@ -389,7 +389,9 @@ class SettingsManager(QObject):
                 "created_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
                 "data": data,
             }
-            backup_path.write_text(json.dumps(backup_payload, indent=2, sort_keys=True), encoding="utf-8")
+            # The shared atomic helper (temp file, fsync, atomic replace): a crash leaves no partial backup.
+            from core.settings.persistence import _write_replace
+            _write_replace(backup_path, json.dumps(backup_payload, indent=2, sort_keys=True).encode("utf-8"))
         except Exception:
             logger.debug("Failed to write migration backup", exc_info=True)
 
@@ -2072,39 +2074,6 @@ class SettingsManager(QObject):
             self._store_widgets_root_locked(widgets_copy)
         return repairs
 
-    def backup_settings(self, backup_path: Optional[Path] = None) -> Optional[Path]:
-        """Create a backup of current settings.
-        
-        Args:
-            backup_path: Optional path for backup file. If None, uses default location.
-            
-        Returns:
-            Path to backup file, or None if backup failed
-        """
-        try:
-            if backup_path is None:
-                # Default to settings directory with timestamp
-                timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-                settings_dir = Path(self._settings.fileName()).parent
-                backup_path = settings_dir / f"settings_backup_{timestamp}.json"
-            
-            # Export all settings to JSON
-            settings_dict = {}
-            with self._lock:
-                for key in self._settings.allKeys():
-                    settings_dict[key] = self._settings.value(key)
-            
-            backup_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(backup_path, 'w', encoding='utf-8') as f:
-                json.dump(settings_dict, f, indent=2, default=str)
-            
-            logger.info(f"Settings backed up to: {backup_path}")
-            return backup_path
-            
-        except Exception:
-            logger.error("Failed to backup settings", exc_info=True)
-            return None
-    
     def on_changed(self, key: str, handler: Callable[[Any, Any], None]) -> None:
         """
         Register a handler for when a specific setting changes.
