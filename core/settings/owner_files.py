@@ -55,6 +55,15 @@ RECORD_KIND = "commit"
 OWNERS: tuple[str, ...] = (MAIN_OWNER, VISUALIZER_OWNER)
 
 _LEGACY_ONE_FILE_NAME = "settings_v2.json"
+# Earlier names a one-file profile carries in its ``profile`` field: the Dashboard profile was written as
+# ``Screensaver_MC`` (the operator's real Dashboard file still says so), so it is the same profile, not another.
+_LEGACY_PROFILE_NAMES = {"Dashboard": ("Screensaver_MC",)}
+
+
+def _one_file_profile_matches(payload: Mapping, profile: str) -> bool:
+    """Whether a one-file profile's ``profile`` field names ``profile`` (absent, equal, or an earlier name of it)."""
+    stored = payload.get("profile", profile)
+    return stored == profile or stored in _LEGACY_PROFILE_NAMES.get(profile, ())
 _CURRENT_MAIN_NAME = "settings_v3.json"
 
 
@@ -308,7 +317,7 @@ def load_profile_files(main_path: Path, profile: str) -> LoadedProfile:
             return result
         result.existed = True
         payload, error = _parse_envelope(legacy_bytes)
-        if error is None and payload.get("profile", profile) != profile:
+        if error is None and not _one_file_profile_matches(payload, profile):
             # A one-file profile of another product profile is never adopted (same rule as a v3 owner file).
             error = "profile_mismatch"
         if error is not None:
@@ -325,7 +334,7 @@ def load_profile_files(main_path: Path, profile: str) -> LoadedProfile:
     version = payload.get("version") if payload is not None else None
     if payload is not None and not (isinstance(version, int) and not isinstance(version, bool) and version >= LAYOUT_VERSION):
         orphan_visualizer()
-        if payload.get("profile", profile) != profile:
+        if not _one_file_profile_matches(payload, profile):
             refuse(MAIN_OWNER, "profile_mismatch")
             result.dirty_owners.update(OWNERS)
             return result

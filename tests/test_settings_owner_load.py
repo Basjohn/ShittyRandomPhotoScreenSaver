@@ -222,6 +222,15 @@ def test_a_one_file_profile_of_the_same_profile_is_adopted(tmp_path):
     assert _store(tmp_path).value("plain.value") == 1
 
 
+def test_the_dashboard_one_file_profile_written_under_its_earlier_name_is_adopted(tmp_path):
+    """The operator's real Dashboard file says ``Screensaver_MC``: the same profile under its earlier name."""
+    _write_v2(tmp_path, _one_file_snapshot(), profile="Screensaver_MC")
+    adopted = JsonSettingsStore(storage_path=_main(tmp_path), profile="Dashboard")
+    assert adopted.had_load_failure() is False and adopted.value("plain.value") == 1
+    refused = JsonSettingsStore(storage_path=_main(tmp_path), profile="Screensaver")     # not an alias for another one
+    assert refused.had_load_failure() is True and refused.value("plain.value") is None
+
+
 def test_a_settings_manager_on_a_one_file_profile_migrates_it_without_the_first_run_import(tmp_path):
     app = f"Migrate_{uuid.uuid4().hex}"
     source = _manager_profile(tmp_path / "source", app)            # a real profile, written by the real manager
