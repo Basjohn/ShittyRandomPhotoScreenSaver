@@ -67,6 +67,25 @@ close the unguarded edges before trusting it.
     assertion; a gap that needs a design change at the workflow or Build Runner owner is reported, not patched round.
 
 
+**Build output: `release/gitpack` (operator, 4 Dec; after the packaging closure merges, same agent `aa60d98b3f2d1a632`
+by resume while its context is under about 200k, because it holds the build owners):**
+- [ ] After every operation of a build batch has finished (compile, validation, probes, installer compiles), the
+  items the operator normally publishes are moved into one flat folder, `release/gitpack`: the Screensaver and
+  Dashboard Windows installer executables, and for Linux the Dashboard's tarball, DEB and AppImage only. The Linux
+  Screensaver is never collected (operator: "I do not publish the linux screensaver because wayland is hostile to
+  screensavers generally"). Nothing else lands there.
+  - One owner: the existing publication step of Build Runner / `tools/github_remote_build.py`, as its last stage; no
+    second copy script. The set is declared once beside the target definitions, by artifact kind, never by a
+    hard-coded versioned file name.
+  - It runs only after everything else succeeded, so it can never feed a validator, probe, manifest or installer
+    input; before choosing move over copy, grep every reader of the source locations (validators, the installer
+    gate, `--retire`/cleanup, docs) and report any that would break on a moved file instead of patching round it.
+  - A batch that built only some products moves only what it built and leaves earlier `gitpack` items of the other
+    products alone; an item being replaced is replaced whole (no half-written file), and a failed batch moves nothing.
+  - Tests with temporary trees and fake artifacts: the full set, a partial batch, a failed batch, the Linux
+    Screensaver excluded, and a negative control that fails when the stage runs before validation. Docs:
+    `Docs/Guides/GitHub_Remote_Build.md` and the Tooling row. Gate: focused build-tool tests only, no build.
+
 **If you are the lead (orchestrator):** read `Docs/Guides/Orchestrator_Handbook.md` before anything else, and run `tools/agent_handover.py` to see every agent worktree, its journal and its unmerged work. Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
 **Accepted baseline (not live work):** original Bubble, Extruded Bubble, Neon Lake (`shockwave_grid`),
