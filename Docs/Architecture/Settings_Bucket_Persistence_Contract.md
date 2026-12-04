@@ -97,7 +97,20 @@ The planned implementation and proof proceed in these bounded slices:
    compare the same real-sized workload before and after and run the planned invisible saver check. A compiled run is
    only made when the operator calls one. Update the affected `Spec.md` and focused contracts with the landed design.
 
-### Storage design (proposed 4 Dec, awaiting the lead's ruling)
+### Storage design (4 Dec, ruled)
+
+**Lead's rulings; where the text below differs, these hold, and slice 4 rewrites the affected rows when it lands:**
+
+- **Unchanged** means `same_stored_value` (strict, type-preserving) at every gate, the store's included (question 1,
+  option B).
+- **No cross-process lock**; the stale-view residual of section 7 is accepted. C0 (finish a foreign redo record)
+  precedes every commit, single-owner commits included.
+- **File names:** the split layout is `settings_v3.json` (`main`), `settings_v3.visualizer.json` and
+  `settings_v3.commit.json`. Migration reads `settings_v2.json` and never modifies or deletes it: it is the pre-split
+  copy, so step M0 and the `pre_split` backup go, and so does the "main `version` 2 beside a `visualizer` file is an
+  orphan" rule. Once `settings_v3.json` exists the v2 file is ignored. An older build keeps reading its complete,
+  older v2 profile. The reverse tool writes `settings_v2.json` from the store and removes the v3 set. The installers'
+  reset deletes the v3 set too.
 
 Draft for slice 2; slices 3 and 4 are briefed from it once the lead rules. Facts come from the slice 1 inventory
 (`.artifacts/evidence/settings/write_baseline/20261204_slice1_baseline/owner_inventory.md`, cited "inv. W/R/T n").

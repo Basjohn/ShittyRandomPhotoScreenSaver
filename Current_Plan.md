@@ -29,46 +29,38 @@ real: frozen Windows products could be built without the native core. Commit `b7
 candidate, not a reason to redo the fix: native placement now precedes Nuitka, the product executables are probed,
 and the native bytes participate in frozen fingerprints. The previous agent ran out of usage during this repair, so
 close the unguarded edges before trusting it.
-- [ ] Audit the candidate end to end for Dashboard, Screensaver and its Diagnostic companion. A passing receipt names
-  the executable SHA-256, expected native-module SHA-256, resolved frozen import/provenance and product root; the
-  running product must import the core from its own frozen/package payload, never by accidentally seeing the sibling
-  `release/native_module` staging tree.
-- [ ] Add hostile negative controls at the existing build/probe/fingerprint owners: after a frozen product exists,
-  rename/remove the sibling `release/native_module` copy and prove the product probe still succeeds; plant a stale or
-  wrong ignored `rendering/native/_srpss_native_core.pyd` and prove staging/build cannot silently accept it; mutate the
-  native bytes and prove every source/cache/extraction/frozen identity that should change does change, with stale
-  evidence/cache reuse rejected. Keep one canonical source of native bytes and make any build-tree copy explicitly
-  refreshed/derived rather than an ambiguous second authority.
-- [ ] Audit installer/artifact assembly as well as the loose frozen directory: the native core that the product probe
-  proves is the one carried into the distributable payload. A nearby unrelated native artifact does not count. Reuse
-  the already-authorized Windows build/installer batch for the final receipt; this box authorizes no publication and
-  no unrelated visible/load run.
-- [ ] Run the focused packaging/fingerprint/probe tests, including their negative controls, and inspect the diff for
-  unguarded alternate build entry points. If the current candidate passes, close this box without architectural
-  churn; change production only for a demonstrated gap.
-- Dispatch gate (lead, 4 Dec; agent `aa60d98b3f2d1a632`, branch `worktree-agent-aa60d98b3f2d1a632`; one Sonnet 5.5 Medium agent takes boxes 1, 2 and 4 and the static half of box 3; the
-  lead audits its diff and reruns its negatives, then owns the build receipt):
-  - Runs: only the focused files that name the build/probe/fingerprint owners (`tests/test_frozen_build_audit.py`,
-    `test_github_remote_build.py`, `test_windows_product_native_probe.py`, `test_native_module_build.py` and any file a
-    grep of the changed owner names adds), a few minutes in total. The agent builds nothing and runs no product.
-  - Later use: the hostile controls live in the existing owners (`tools/windows_product_native_probe.py`,
-    `tools/frozen_build_audit.py`, `tools/github_remote_build.py`, `tools/build_layout.ps1`), so every later build
-    pays them for free. One lead GitHub Windows batch (Screensaver + Dashboard, about 27 min unattended) gives the
-    final receipt, and only after the agent's diff is merged; no build per interim edit.
-  - Cannot judge: re-probing the local `release/` tree as it stands. Lead's reading of run `20261204_001147_228122`
-    (built from the candidate): the local `logs/native_core_frozen_probe_<token>.json` holds the Screensaver and its
-    Diagnostic companion only (both load the core from the onefile extraction root, hash `0b926920...`), and the local
-    `release/dashboard/rendering/native/_srpss_native_core.pyd` (`98cb185a...`) differs from the sibling
-    `release/native_module/_srpss_native_core.pyd` (`0b926920...`, written 192 s later). The Screensaver, Dashboard
-    and standalone native jobs each land a `release/native_module`, and the per-token probe report name is shared by
-    both products. Whether that is a harmless last-writer-wins of the staging copy or the ambiguous second authority
-    box 2 forbids is the agent's first question, answered from the build evidence zips in `logs/`.
-  - Everyday check: the focused files above. Debt guard: no second probe tool, no parallel fingerprint, no weakened
-    assertion; a gap that needs a design change at the workflow or Build Runner owner is reported, not patched round.
+- Landed 4 Dec (agent `aa60d98b3f2d1a632`, commit `308b08152`): the candidate was sound in its core. Closed on top
+  of it: the product probe runs with `release/native_module` and the build-tree copy hidden and restored, and refuses
+  a core loaded from outside the product's own runtime root; one probe report per product
+  (`native_core_frozen_probe_<product>_<token>.json`); the receipt validator requires that isolation;
+  `frozen_build_audit` refuses a missing, stale or planted build-tree copy and a staged core that does not match
+  its manifest, and records the core's hash in the frozen receipt; a static test pins that neither installer reads
+  `native_module`. Every control was run and failed on the pre-change code; the lead reran the focused files on the
+  merge and saw the audit refuse this checkout's missing build copy.
+- [ ] Final receipt (lead): one GitHub Windows batch, Screensaver + Dashboard, from the merged `main`. It must show,
+  per product report: `ok` and `frozen` true; `module_sha256` equal to that job's native manifest hash;
+  `isolation.hidden` containing `release/native_module` and `isolation.restored` true; every `products[]` entry with
+  `artifact_sha256` equal to the manifest hash and `probe.module_path` inside `probe.runtime_root` (Screensaver:
+  primary and Diagnostic companion, root under `...\SRPSS\onefile\<20-hex>\`; Dashboard: root `release/dashboard`
+  and its `rendering/native` core with the same hash). The frozen audit receipts carry `native_core.sha256` equal to
+  `build_copy_sha256` and to the manifest hash. First real exercise of renaming `release/native_module` on a
+  runner: a held handle fails the step loudly and restores.
+- Side defects: `scripts/venv/build_native_core_probe.ps1` is orphaned yet pinned by content assertions in
+  `tests/test_native_module_build.py` (goes with the gitpack agent's pass over the build tools); the product probe
+  and a concurrent retrieval that swaps `release/native_module` can race (one batch at a time is the rule).
 
 
-**Build output: `release/gitpack` (operator, 4 Dec; after the packaging closure merges, same agent `aa60d98b3f2d1a632`
-by resume while its context is under about 200k, because it holds the build owners):**
+**Build output: `release/gitpack` (operator, 4 Dec; a fresh Sonnet 5.5 Medium agent, because the packaging agent
+ended over 200k; it also takes the two publication gaps the packaging audit reported, same owner):**
+- [ ] `release/native_module` is last-writer-wins: each product retrieval overwrites it with that job's own compile
+  of the core, so the folder can disagree with the product beside it (seen in run `20261204_001147_228122`). Only
+  the native target publishes `release/native_module` locally; a product retrieval keeps its carried copy in the
+  staging artifact and its manifest. Grep every local reader of that folder first (the local Build Runner modes
+  build from it) and report any that needs a product's copy.
+- [ ] Installer input guard: before ISCC, the installer's input files are hashed and compared with the batch's
+  validated evidence (`logs/build_evidence_<job>_<token>.zip`, `published_artifact.sha256`); a mismatch refuses the
+  installer compile. One check at the existing installer step of Build Runner, with a negative control (a swapped
+  input byte).
 - [ ] After every operation of a build batch has finished (compile, validation, probes, installer compiles), the
   items the operator normally publishes are moved into one flat folder, `release/gitpack`: the Screensaver and
   Dashboard Windows installer executables, and for Linux the Dashboard's tarball, DEB and AppImage only. The Linux
@@ -207,23 +199,21 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     a large task, and only after step 10's L0-L7 Transactional Live Settings (1B.8, operator, 29 Nov) has landed. Then the operator decides when SMP is considered.
 
 **Early decision experiment — Settings borders (operator, 4 Dec; read-only, no production change):**
-- [ ] Render the **real SettingsDialog through the production theme/style path** with the same page/content, geometry
-  and DPI in three variants: current baseline, decorative/control/panel/window borders removed, and those borders
-  reduced to a deliberately subtle treatment. **Do not remove the hierarchical/connector lines** that communicate
-  parent/child structure. Do not fake the result in an image editor or fork a second Settings renderer.
-- [ ] Cover at least four existing themes spanning meaningfully different dark/light/material/opaque appearances;
-  choose from the actual catalogue at run time rather than hard-coding names that may have moved. Keep content and
-  viewport identical across each theme's variants, with one representative populated page and useful close crops.
-- [ ] Save the full-resolution PNGs and a labelled comparison sheet under
-  `references/settings_border_experiment/` (or a narrower child there). These are operator decision references,
-  **never automated screenshot goldens**. Record the exact theme IDs, DPI, page and border overrides beside them.
+- Rendered 4 Dec (agent `a1fd811956dffb612`; `tools/settings_border_experiment.py --label X` reruns it): four themes
+  (Matte Graphite, MSN Buddy Cloud, Amber Smoke, Alpine Observatory) x baseline / borders removed / subtle (border
+  alpha x 0.3), page Widgets > Steam > Achievement Pulse > Appearance, 1280x760 at ratio 1, with a sheet, a diff mask
+  and three 3x crops per theme in `references/settings_border_experiment/` (ignored by git; `README.md` and
+  `report.json` hold the theme ids and overrides). Decision references only, never goldens.
 - [ ] The operator decides from those references whether a production borderless/subtle-border Settings adjustment
-  is admitted. Until that decision, this experiment changes no defaults, themes, persistence or renderer contract.
-- Dispatch gate (lead, 4 Dec; agent `a1fd811956dffb612`, branch `worktree-agent-a1fd811956dffb612`; one Sonnet 5.5 Medium agent, the lead judges the pixels): one offscreen script run,
-  4 themes x 3 variants on one populated page, a few minutes; stills only, no product file edited (the border
-  overrides are applied in the experiment's own process through the theme/style owner's inputs). The agent writes to
-  its worktree evidence folder; the lead copies the kept sheet and PNGs to `references/settings_border_experiment/`
-  (ignored by git) after review. Nothing here becomes a test or a golden.
+  is admitted. Until that decision, nothing changes. What the lead saw in the pixels, for that decision:
+  - Removed: combo and spin boxes lose their whole shape on the dark themes (the value reads as loose text beside
+    its label; only the spinner dots remain), so a control border is functional, not decorative. Sidebar buttons,
+    bucket headers and panels survive on their fill and shadow; the window loses its edge against a dark desktop.
+  - Subtle: every shape survives and the accent-coloured frames stop competing with the content. The bucket header
+    shadows still read as edges in both variants.
+  - Limits: connector rails and the bucket header border share one theme key (`bucket.open.border`), so a production
+    change needs them separated first; stroke widths are hard-coded; the native window frame cannot be judged
+    offscreen; popup and tooltip borders were not captured.
 
 
 Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High
@@ -579,14 +569,38 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       active-path projection); the Custom cache is its own top-level root `visualizer_custom_presets`, not part of
       `widgets`, so the Visualizer file carries two roots' worth (the section and that root); `storage_paths.py` is
       not a reader of the file (the path owner is `determine_storage_path` in `core/settings/json_store.py`).
-    - [ ] Slice 2, commit and migration design (same agent resumed, Sonnet 5.5 Medium, documents only: it drafts
-      under the contract's "Storage change boundary" as a proposal; the lead rules and no code moves until then).
-      Gate: no runs beyond reading; the draft answers the inventory's ten questions with the callers that decide
-      each, and is the text slices 3 and 4 are briefed from, so a wrong draft costs two slices: the lead checks every
-      claimed caller. Lead's fixed inputs: two owner files at first (everything else; the Visualizer section plus
-      the Custom root), per-mode files only on measurement; a single-owner change set commits by its one atomic
-      replace; a cross-owner set commits through one durable redo record written by the same writer thread
-      (all-old before it is durable, all-new after, replayed at load), never a second writer or revision source.
+    - Slice 2 landed 4 Dec (same agent): the storage design is the contract's "Storage design" section
+      (partition, S/C crash tables, load table, migration, the ten questions, test table). Lead's rulings, which
+      override the draft where they differ:
+      - Unchanged means `same_stored_value` (strict, type-preserving) at every gate, the store's included: one rule,
+        the one the Visualizer helpers already use. Slice 3 proves a real-dialog open and save without edits moves
+        no revision, which is where a 50 / 50.0 emitter would show.
+      - No cross-process lock; the stale-view residual is accepted. Finishing a foreign redo record (C0) comes before
+        every commit, single-owner ones included, or a single-owner replace could strand half of a pair.
+      - The split layout gets new file names (`settings_v3.json`, `settings_v3.visualizer.json`,
+        `settings_v3.commit.json`); migration never modifies or deletes `settings_v2.json`, which stays as the
+        pre-split copy (the draft's M0 backup and its downgrade orphan rule go). Once `settings_v3.json` exists the
+        v2 file is ignored. An older build then keeps a complete, older profile instead of silently defaulting the
+        Visualizer and orphaning the newer edits (this machine runs an installed older build beside the source).
+        The reverse tool writes `settings_v2.json` from the store and removes the v3 set. The installers' reset
+        deletes the v3 set as well (slice 4; proven at the next build the operator calls).
+    - [ ] Slice 3, logical change set (fresh Sonnet 5.5 Medium agent; the lead audits the diff and reruns its
+      negatives before merge). One revision and the exact canonical changed keys for a committed set, through
+      `SettingsManager -> JsonSettingsStore`; the file layout does not change in this slice. Covers: `set_many` as
+      one set, the Settings-tab save of the Custom cache with the section as one revision, compare-before-bump for
+      `update_metadata` and `replace_all`, the derived `display.monitor_bindings` key named in the key list, `'*'`
+      kept for the listeners that need it, the strict unchanged rule above, and the change set carrying its owners
+      (`owner_of(key)` as one pure table) for slice 4. It also settles two things the draft left unverified: whether
+      `custom_layout` entries naming the Visualizer form a cross-owner invariant, and whether the Visualizer schema
+      migration is idempotent (a test either way).
+      - Dispatch gate (lead, 4 Dec): runs are the focused settings test files a grep of the changed manager/store
+        names finds (minutes), plus `tools/settings_write_baseline.py --reps 3` as a smoke. Later use: slice 4
+        commits exactly this change set, so its shape (`keys`, `owners`, one revision) is fixed here. Cannot judge:
+        anything about durable multi-file behaviour. Everyday check: the unchanged-is-zero and one-set-one-revision
+        tests on the real manager and store. Debt guard: no second revision source, no new signal or notification
+        channel, no timer, no cache of "last written" beside the store. Pre-mortem: a listener that relied on one
+        notification per key (ordering, or reading the store between two keys of a set) breaks silently, so every
+        `settings_changed` listener is swept and named in the report.
     - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
       caller (slice 2 names the restore owner, then it goes); the Settings-tab save writes the Custom cache and the
       section as two revisions (slice 3's change set); `_ensure_widgets_defaults` stores the raw `widgets` root
@@ -1617,11 +1631,21 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
     other controls (the earlier centred spin boxes move back), and each combo box is as wide as its longest item plus
     a small style padding, never clipped and never oversized. One rule in the shared styled controls, not per tab;
     check every tab and the Studio at 100 % and 150 % DPI on full-resolution crops.
-    Pulled forward (operator, 4 Dec: the lead orders it by best use of context): it goes to the border experiment's
-    agent (`a1fd811956dffb612`) by resume once its sheets are reviewed, while that agent's context is under about
-    200k, because it already holds the real-dialog capture tool and the style-source inventory; otherwise a fresh
-    agent starting from that tool. It touches the shared styled controls only, so it runs beside step 7 without
-    sharing files with it. The experiment's baseline captures are its before-state; the same tool makes the after.
+    Pulled forward (operator, 4 Dec: the lead orders it by best use of context). The border experiment's agent ended
+    over 200k, so a fresh Sonnet 5.5 Medium agent takes it, starting from `tools/settings_border_experiment.py` (the
+    real-dialog offscreen capture) and the baselines in `references/settings_border_experiment/` as the before-state.
+    What those baselines show (lead, 4 Dec): in Widgets > Steam > Appearance the Surface Material combo, the
+    Font combo and the Font Size spin box start at one left edge and end at three different right edges, and both
+    combos are several times wider than "Inherit" / "Inter" need; the page is one example, the rule
+    is for every tab and the Studio.
+    - Dispatch gate (lead, 4 Dec): runs are the offscreen capture tool (seconds per page, stills only, no visible
+      window) and the focused tests a grep of the changed shared-control names finds. Later use: the tool gains a
+      page argument if it lacks one, so the same command is the before/after for any later control change. Cannot
+      judge: the Studio (QML) from the QWidget dialog capture (its own offscreen recipe, or reported as not covered),
+      and a popup's own width (a combo's list). Everyday check: the capture at 100 % and 150 %. Debt guard: one rule
+      in the shared styled controls, no per-tab width constants, no minimum widths pinned in tests, no layout change
+      to rows or labels. Pre-mortem: "width from the longest item" computed once at build time is wrong for combos
+      filled later (fonts, monitors, presets), so the rule must follow the model, without a timer or a poll.
   - [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL, AFTER step 7 Settings persistence):** add a
     `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
     canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
