@@ -70,8 +70,8 @@ class TestProfileIsolation:
         assert settings1.get_application_name() == "Screensaver"
         assert settings2.get_application_name() == "Dashboard"
         assert settings1.get_storage_path() != settings2.get_storage_path()
-        assert settings1.get_storage_path().name == "settings_v2.json"
-        assert settings2.get_storage_path().name == "settings_v2.json"
+        assert settings1.get_storage_path().name == "settings_v3.json"
+        assert settings2.get_storage_path().name == "settings_v3.json"
     
     def test_settings_not_shared(self, tmp_path):
         """A write to one isolated profile must be absent from another profile."""

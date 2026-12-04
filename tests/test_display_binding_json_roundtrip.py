@@ -19,7 +19,7 @@ def _store(path):
 
 
 def test_monitor_mapping_survives_actual_disk_roundtrip_and_unrelated_save(tmp_path):
-    target = tmp_path / "settings_v2.json"
+    target = tmp_path / "settings_v3.json"
     original = _store(target)
     original.setValue("display.show_on_monitors", [1, 2])
     original.setValue("display.monitor_bindings", {"1": MSI, "2": LG})
@@ -50,9 +50,9 @@ def test_monitor_mapping_survives_actual_disk_roundtrip_and_unrelated_save(tmp_p
 
 
 def test_legacy_flattened_bindings_are_promoted_and_durable(tmp_path):
-    target = tmp_path / "settings_v2.json"
+    target = tmp_path / "settings_v3.json"
     target.write_text(json.dumps({
-        "version": 2,
+        "version": 3,
         "profile": "TestPhysicalSelection",
         "snapshot": {"display": {
             "show_on_monitors": [1, 2],
@@ -76,9 +76,9 @@ def test_legacy_flattened_bindings_are_promoted_and_durable(tmp_path):
 
 
 def test_canonical_binding_wins_over_duplicate_legacy_key(tmp_path):
-    target = tmp_path / "settings_v2.json"
+    target = tmp_path / "settings_v3.json"
     target.write_text(json.dumps({
-        "version": 2,
+        "version": 3,
         "profile": "TestPhysicalSelection",
         "snapshot": {
             "display": {
@@ -99,9 +99,9 @@ def test_canonical_binding_wins_over_duplicate_legacy_key(tmp_path):
 
 
 def test_direct_dotted_root_mapping_loads_without_loss(tmp_path):
-    target = tmp_path / "settings_v2.json"
+    target = tmp_path / "settings_v3.json"
     target.write_text(json.dumps({
-        "version": 2,
+        "version": 3,
         "profile": "TestPhysicalSelection",
         "snapshot": {"display.monitor_bindings": {"1": MSI, "2": LG}},
     }), encoding="utf-8")

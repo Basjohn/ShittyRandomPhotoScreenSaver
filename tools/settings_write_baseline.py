@@ -77,6 +77,13 @@ def _spread(values: list[float]) -> dict[str, float]:
             "spread_pct": round(100.0 * (ordered[-1] - ordered[0]) / median, 1) if median else 0.0}
 
 
+def profile_bytes(main_path: Path) -> int:
+    """Size of the whole profile: every owner file (the main file alone once the layout is split)."""
+    from core.settings.owner_files import owner_paths
+
+    return sum(p.stat().st_size for p in owner_paths(main_path).values() if p.exists())
+
+
 def build_profile(base: Path):
     from core.settings.settings_manager import SettingsManager
 
@@ -89,7 +96,7 @@ def build_profile(base: Path):
         path = determine_storage_path("SettingsWriteBaseline", base_dir=base)
     # Padding through the real seam: flat leaves under one unstructured section until the file is real-sized.
     index = 0
-    while path.stat().st_size < TARGET_BYTES:
+    while profile_bytes(path) < TARGET_BYTES:
         for _ in range(500):
             manager.set(f"{PAD_KEY_PREFIX}.k{index:05d}", f"padding-value-{index:05d}-" + "x" * 48, emit_change=False)
             index += 1
@@ -121,9 +128,10 @@ def main(argv: list[str] | None = None) -> int:
         manager, path, pad_keys = build_profile(base)
         profile_dir = path.parent
         timed = _TimedJson()
-        persistence_module.json = timed          # the writer's serialiser, timed; restored below
+        from core.settings import owner_files as owner_files_module
+        owner_files_module.json = timed          # the writer's serialiser (owner payloads), timed; restored below
         section = manager.get("widgets.spotify_visualizer")
-        result["profile"] = {"file_bytes": path.stat().st_size, "visualizer_keys": len(section),
+        result["profile"] = {"file_bytes": profile_bytes(path), "main_bytes": path.stat().st_size, "visualizer_keys": len(section),
                              "padding_keys": pad_keys, "path_name": path.name,
                              "custom_cache_keys": len(manager.get("visualizer_custom_presets") or {})}
 
@@ -193,13 +201,14 @@ def main(argv: list[str] | None = None) -> int:
                 env_samples.append(sampler.sample())
             result[name] = {key: _spread([row[key] for row in rows]) for key in rows[0]}
             result[name]["reps"] = len(rows)
-        persistence_module.json = json
+        owner_files_module.json = json
         result["environment"] = summarise_environment(env_samples)
         result["machine"] = {"platform": platform.platform(), "python": platform.python_version(),
                              "cpu_count": os.cpu_count(), "date": time.strftime("%Y-%m-%d %H:%M:%S")}
         manager.flush(timeout=30.0)
     finally:
-        persistence_module.json = json
+        from core.settings import owner_files as owner_files_module
+        owner_files_module.json = json
         if args.keep_profile:
             result["kept_profile"] = str(base)
         else:

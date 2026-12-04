@@ -8,7 +8,6 @@ stored in QSettings) while persisting a canonical nested snapshot to disk.
 from __future__ import annotations
 
 import itertools
-import json
 import os
 import threading
 import weakref
@@ -19,8 +18,20 @@ from typing import Any, Dict, Iterable, Iterator, Mapping, Optional, Tuple
 from core.logging.logger import get_logger
 from contextlib import contextmanager
 
-from core.settings.change_set import METADATA_PREFIX, ChangeSet, state_change_keys
+from core.settings.change_set import (
+    MAIN_OWNER,
+    METADATA_PREFIX,
+    ChangeSet,
+    state_change_keys,
+)
 from core.settings.legacy_setting_aliases import promote_dashboard_section
+from core.settings.owner_files import (
+    LAYOUT_VERSION,
+    OWNERS,
+    LoadedProfile,
+    QuarantineMove,
+    load_profile_files,
+)
 from core.settings.persistence import (
     PersistenceTicket,
     flush_settings_path,
@@ -37,7 +48,7 @@ from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_
 logger = get_logger(__name__)
 
 
-SNAPSHOT_VERSION = 2
+SNAPSHOT_VERSION = LAYOUT_VERSION
 _STRUCTURED_KEYS = STRUCTURED_SETTINGS_ROOTS
 _OWNER_KEY_COUNTER = itertools.count(1)
 _OWNER_KEY_LOCK = threading.Lock()
@@ -69,7 +80,14 @@ class JsonSettingsStore:
         self._manager_cache: Dict[str, Any] = {}
         self._manager_cache_lock = threading.RLock()
         self._lock = threading.RLock()
-        self._dirty = False
+        # Owners whose file is behind the in-memory state, each with the revision of its latest change. An owner
+        # stays here until a request that covers it (revision >= its change) is acknowledged; a failed write keeps
+        # every owner, so the retry rewrites exactly what is still owed.
+        self._dirty_owners: Dict[str, int] = {}
+        # Refused files (``QuarantineMove``) the writer still has to move to ``backups/``, same revision rule.
+        self._pending_moves: Dict[QuarantineMove, int] = {}
+        self._load_failure_owners: Dict[str, str] = {}
+        self._loaded_existing = False
         self._state_revision = 0
         self._durable_state_revision = 0
         self._last_requested_state_revision = -1
@@ -89,9 +107,14 @@ class JsonSettingsStore:
     # ------------------------------------------------------------------
     # Basic file IO helpers
     # ------------------------------------------------------------------
+    @property
+    def _dirty(self) -> bool:
+        return bool(self._dirty_owners) or bool(self._pending_moves)
+
     def exists(self) -> bool:
+        """Whether this profile has files: its v3 main file, or the one-file profile it was loaded from."""
         with self._lock:
-            return self._path.exists()
+            return self._path.exists() or self._loaded_existing
 
     def fileName(self) -> str:
         return str(self._path)
@@ -131,28 +154,24 @@ class JsonSettingsStore:
     def _load_from_disk_locked(self) -> None:
         self._last_load_failure = False
         self._last_load_error = None
-        if not self._path.exists():
-            self._data.clear()
-            self._finish_load_locked()
-            return
-
+        self._load_failure_owners = {}
         try:
-            payload = json.loads(self._path.read_text(encoding="utf-8"))
-        except Exception:
-            logger.exception("Failed to read settings JSON at %s", self._path)
-            self._data.clear()
+            loaded = load_profile_files(self._path, self._profile)
+        except OSError as exc:
+            raise SettingsDurabilityError(f"settings files could not be read: {self._path}") from exc
+        self._loaded_existing = loaded.existed
+        if loaded.failures:
+            # Per owner: a refused owner starts at defaults and keeps its failure code; the other owner is untouched.
+            self._load_failure_owners = dict(loaded.failures)
             self._last_load_failure = True
-            self._last_load_error = "json_decode"
-            self._finish_load_locked()
-            return
-
-        snapshot = payload.get("snapshot") if isinstance(payload, dict) else None
-        if not isinstance(snapshot, Mapping):
+            self._last_load_error = loaded.failures.get(MAIN_OWNER) or next(iter(loaded.failures.values()))
+        if loaded.snapshot is None:
             self._data.clear()
-            self._last_load_failure = True
-            self._last_load_error = "invalid_snapshot"
             self._finish_load_locked()
+            self._adopt_load_work_locked(loaded)
             return
+        snapshot = loaded.snapshot
+        payload = loaded.main_payload or {}
 
         flat: Dict[str, Any] = {}
         for key, value in snapshot.items():
@@ -199,21 +218,31 @@ class JsonSettingsStore:
                 )
 
         self._data = flat
-        self._meta = {
-            "version": payload.get("version", SNAPSHOT_VERSION),
-            "profile": payload.get("profile", self._profile),
-            **(
-                payload.get("metadata")
-                if isinstance(payload.get("metadata"), Mapping)
-                else {}
-            ),
-        }
+        if loaded.main_payload is not None:
+            self._meta = {
+                "version": payload.get("version", SNAPSHOT_VERSION),
+                "profile": payload.get("profile", self._profile),
+                **(
+                    payload.get("metadata")
+                    if isinstance(payload.get("metadata"), Mapping)
+                    else {}
+                ),
+            }
         self._finish_load_locked()
+        self._adopt_load_work_locked(loaded)
         if repaired_atomic or repaired_roots or widget_theme_repaired or dashboard_repaired:
             # The in-memory image now differs from disk and must be written once
             # at the next durability boundary. Mark it as a real state revision
             # so a second load does not depend on compatibility promotion again.
             self._mark_changed_locked()
+
+    def _adopt_load_work_locked(self, loaded: LoadedProfile) -> None:
+        """What a load leaves for the writer: owners behind this image (a replayed record, a migration, a refused
+        owner) and the refused files to move to ``backups/``. The load itself writes nothing."""
+        if loaded.dirty_owners or loaded.moves:
+            self._mark_changed_locked(loaded.dirty_owners)
+            for move in loaded.moves:
+                self._pending_moves[move] = self._state_revision
 
     def _finish_load_locked(self) -> None:
         # Re-loading is a new authoritative state, but owner revisions must
@@ -226,7 +255,8 @@ class JsonSettingsStore:
         self._last_persistence_error = None
         with self._manager_cache_lock:
             self._manager_cache.clear()
-        self._dirty = False
+        self._dirty_owners.clear()
+        self._pending_moves.clear()
 
     def manager_cache(self) -> Dict[str, Any]:
         """Return the cache shared by every manager for this store authority."""
@@ -282,6 +312,8 @@ class JsonSettingsStore:
                     data=dict(self._data),
                     metadata=deepcopy(self._meta),
                     callback=self._persistence_completed,
+                    owners=frozenset(self._dirty_owners),
+                    moves=tuple(self._pending_moves),
                 )
                 self._last_requested_state_revision = state_revision
                 self._last_ticket = ticket
@@ -322,11 +354,14 @@ class JsonSettingsStore:
                     self._durable_state_revision,
                     int(state_revision),
                 )
-                if self._durable_state_revision >= self._state_revision:
-                    self._dirty = False
+                # An owner changed after this request was admitted stays owed; every other owner is now durable.
+                for owner in [o for o, changed in self._dirty_owners.items() if changed <= int(state_revision)]:
+                    del self._dirty_owners[owner]
+                for move in [m for m, changed in self._pending_moves.items() if changed <= int(state_revision)]:
+                    del self._pending_moves[move]
                 self._last_persistence_error = None
             else:
-                self._dirty = True
+                # Nothing is dropped: the retry carries the same owner set (and any owner changed since).
                 self._last_persistence_error = error
         if not success:
             # Emit on the failure edge, outside the store lock. A later successful
@@ -336,9 +371,11 @@ class JsonSettingsStore:
                 state_revision, persistence_revision, error,
             )
 
-    def _mark_changed_locked(self) -> None:
+    def _mark_changed_locked(self, owners: Optional[Iterable[str]] = None) -> None:
+        """A new revision: the owners named (every owner when unknown: over-write, never under-write) are now owed."""
         self._state_revision += 1
-        self._dirty = True
+        for owner in (OWNERS if owners is None else owners):
+            self._dirty_owners[owner] = self._state_revision
 
     def _record_change_locked(self, keys: Iterable[str]) -> None:
         """Record real changes: into the open set, or as a revision of their own (a set of one write)."""
@@ -349,8 +386,9 @@ class JsonSettingsStore:
         if self._open_keys is not None:
             self._open_keys.update(keys)
             return
-        self._mark_changed_locked()
-        self._last_change_set = ChangeSet.of(self._state_revision, keys)
+        change = ChangeSet.of(self._state_revision + 1, keys)
+        self._mark_changed_locked(change.owners)
+        self._last_change_set = change
 
     @contextmanager
     def change_set(self) -> Iterator[None]:
@@ -371,8 +409,9 @@ class JsonSettingsStore:
                 if outermost:
                     keys, self._open_keys = self._open_keys, None
                     if keys:
-                        self._mark_changed_locked()
-                        self._last_change_set = ChangeSet.of(self._state_revision, keys)
+                        change = ChangeSet.of(self._state_revision + 1, keys)
+                        self._mark_changed_locked(change.owners)
+                        self._last_change_set = change
 
     @property
     def last_change_set(self) -> Optional[ChangeSet]:
@@ -507,6 +546,11 @@ class JsonSettingsStore:
         with self._lock:
             return self._last_load_failure
 
+    def load_failure_owners(self) -> Mapping[str, str]:
+        """The owners whose file the last load refused, each with its failure code (empty: none)."""
+        with self._lock:
+            return dict(self._load_failure_owners)
+
     def last_load_error(self) -> Optional[str]:
         with self._lock:
             return self._last_load_error
@@ -515,6 +559,7 @@ class JsonSettingsStore:
         with self._lock:
             self._last_load_failure = False
             self._last_load_error = None
+            self._load_failure_owners = {}
 
 
 def determine_storage_path(app_name: str, *, base_dir: Path | None = None) -> Path:
@@ -535,7 +580,9 @@ def determine_storage_path(app_name: str, *, base_dir: Path | None = None) -> Pa
     if folder is None:
         # Non-production profile — isolate under SRPSS_profiles/<app_name>
         folder = f"SRPSS_profiles/{app_name}"
-    return (base_dir / folder / "settings_v2.json").resolve()
+    # ``settings_v3.json`` is the ``main`` owner file; ``settings_v2.json`` beside it is the older one-file profile,
+    # which a load only ever reads (``core.settings.owner_files.load_profile_files``).
+    return (base_dir / folder / "settings_v3.json").resolve()
 
 
 def _migrate_dashboard_directory(base_dir: Path) -> None:
