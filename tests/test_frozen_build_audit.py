@@ -1,6 +1,7 @@
 """Pure source/report checks; never launch Nuitka or a frozen application."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -33,6 +34,23 @@ def test_native_bytes_change_cache_identity_without_tracking_arbitrary_binaries(
     assert first != before
     module.write_bytes(b"native B")
     assert source_fingerprint(root)[0] != first
+
+
+def _native(root: Path, data: bytes = b"native A", *, copy: bytes | None = b"native A", manifest: bool = True,
+            manifest_sha: str | None = None, sibling: bool = True) -> None:
+    """The product-build inputs the worker has before it fingerprints: the validated staging core with its own
+    manifest, and the ignored build-tree copy the worker refreshed from it."""
+    folder = root / "release/native_module"
+    folder.mkdir(parents=True, exist_ok=True)
+    if sibling:
+        (folder / "_srpss_native_core.pyd").write_bytes(data)
+    if manifest:
+        listed = manifest_sha or hashlib.sha256(data).hexdigest()
+        (folder / "remote_build_manifest.json").write_text(json.dumps({"files": {
+            "release/native_module/_srpss_native_core.pyd": {"bytes": len(data), "sha256": listed}}}), encoding="utf-8")
+    if copy is not None:
+        (root / "rendering/native").mkdir(parents=True, exist_ok=True)
+        (root / "rendering/native/_srpss_native_core.pyd").write_bytes(copy)
 
 
 def _repo(tmp_path: Path) -> Path:
@@ -142,6 +160,7 @@ def test_verify_receipt_identifies_specific_compiled_file(tmp_path):
     report = _report(tmp_path)
     exe = tmp_path / "SRPSS_Screensaver.scr"
     exe.write_bytes(b"compiled sample")
+    _native(root)
     receipt = tmp_path / "receipt.json"
     result = main([
         "verify", "--root", str(root), "--report", str(report),
@@ -153,6 +172,8 @@ def test_verify_receipt_identifies_specific_compiled_file(tmp_path):
     assert saved["artifact_bytes"] == len(b"compiled sample")
     assert saved["artifact_path"] == str(exe.resolve())
     assert "core.sources.image_bans" in saved["required_compiled_modules"]
+    assert saved["native_core"]["sha256"] == hashlib.sha256(b"native A").hexdigest()      # the receipt names the bytes
+    assert saved["native_core"]["build_copy_sha256"] == saved["native_core"]["sha256"]
 
 
 def test_workers_fail_closed_and_onefile_cache_does_not_reuse_stale_snapshot():
@@ -180,3 +201,42 @@ def test_menu_contract_is_real_source_not_baked_preset():
     assert '"clear_image_bans_requested"' in engine
     assert 'if action == "ban_image":' in manager
     assert 'if action == "clear_image_bans":' in manager
+
+
+@pytest.mark.parametrize("damage", ["stale_build_copy", "no_build_copy", "sibling_not_its_manifest",
+                                    "no_sibling_manifest", "no_sibling"])
+def test_a_stale_or_wrong_native_input_is_refused_before_and_after_compilation(tmp_path, damage, capsys):
+    # Box 2: the ignored rendering/native copy is derived from the staged core; planted, stale or unmatched native
+    # bytes must stop both the identity step and the post-compile verify, never be fingerprinted and compiled.
+    root = _repo(tmp_path)
+    _native(root, **{"stale_build_copy": {"copy": b"stale planted core"}, "no_build_copy": {"copy": None},
+                     "sibling_not_its_manifest": {"manifest_sha": "0" * 64}, "no_sibling_manifest": {"manifest": False},
+                     "no_sibling": {"sibling": False}}[damage])
+    assert main(["fingerprint", "--root", str(root)]) == 1
+    assert "FAILED" in capsys.readouterr().err
+    exe = tmp_path / "SRPSS_Screensaver.scr"
+    exe.write_bytes(b"compiled")
+    receipt = tmp_path / "receipt.json"
+    assert main(["verify", "--root", str(root), "--report", str(_report(tmp_path)), "--expected", source_fingerprint(root)[0][:20],
+                 "--artifact", str(exe), "--receipt", str(receipt)]) == 1
+    assert not receipt.exists()
+
+
+def test_every_native_byte_that_enters_the_product_changes_its_identity_and_stale_evidence_is_rejected(tmp_path):
+    root = _repo(tmp_path)
+    _native(root)
+    base = source_fingerprint(root)[0]
+    _native(root, copy=b"native B")                                    # the derived copy alone
+    assert source_fingerprint(root)[0] != base
+    _native(root, b"native B", copy=b"native A")                       # the staged core alone
+    assert source_fingerprint(root)[0] != base
+    _native(root, b"native B", copy=b"native B")
+    changed = source_fingerprint(root)[0]
+    assert changed not in {base}
+    report = _report(tmp_path)
+    assert verify_report(root, report, changed[:20])["source_sha256"] == changed
+    with pytest.raises(ValueError, match="source changed"):            # evidence/identity from before the change
+        verify_report(root, report, base[:20])
+    _native(root, b"native C", copy=b"native C")                       # bytes changed while Nuitka compiled
+    with pytest.raises(ValueError, match="source changed"):
+        verify_report(root, report, changed[:20])

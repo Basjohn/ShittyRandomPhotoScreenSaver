@@ -48,7 +48,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Callable, Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -129,7 +129,7 @@ class RemoteTarget:
         return NATIVE_BUILD_LOG.format(key=self.key)
 
     def report_names(self, token: str) -> tuple[str, ...]:
-        return (*evidence_files(self.key, token), *(name.format(token=token) for name in self.reports))
+        return (*evidence_files(self.key, token), *(name.format(key=self.key, token=token) for name in self.reports))
 
     def dispatch_inputs(self, sha: str, token: str) -> tuple[str, ...]:
         """The workflow inputs: the product workflow also takes the product (one workflow, two targets), the native
@@ -163,7 +163,8 @@ DEFAULT_NATIVE_TARGET = "native_module"
 # in release/native_module (``place-native``) and freezes and runs the probe of it (scripts/venv/
 # windows_product_native_probe.py), whose actual-product report is required for publication.
 CARRIED_NATIVE = MODULE_TARGETS[DEFAULT_NATIVE_TARGET]
-NATIVE_PROBE_REPORT = "native_core_frozen_probe_{token}.json"
+# One report per product and token: the products' reports share a retrieved ``logs/`` folder (and ``release/native_module``).
+NATIVE_PROBE_REPORT = "native_core_frozen_probe_{key}_{token}.json"
 
 
 def _product(key: str, own_dirs: tuple[str, ...], primary: str, companions: tuple[str, ...] = ()) -> RemoteTarget:
@@ -413,7 +414,7 @@ def build_manifest(
     for relative in target.artifacts:
         if f"release/{relative}" not in files:
             raise RemoteBuildError(f"the worker published no release/{relative}")
-    declared = {name.format(token=token) for name in target.reports}
+    declared = {name.format(key=target.key, token=token) for name in target.reports}
     for name in target.report_names(token):
         report = root / REPORTS_DIR / name
         if report.is_file():
@@ -600,7 +601,7 @@ def _validate_linux_module(root: Path, manifest: dict, target: RemoteTarget, tok
 
     try:
         for report_name in target.reports:
-            if f"{REPORTS_PREFIX}{report_name.format(token=token)}" not in manifest["files"]:
+            if f"{REPORTS_PREFIX}{report_name.format(key=target.key, token=token)}" not in manifest["files"]:
                 raise RemoteBuildError("Linux required report is not covered by the manifest hashes")
         for key, expected in {"platform": "linux", "architecture": "x86_64", "module_name": target.module_name,
                               "module_filename": Path(target.primary).name, "native_abi": native_abi,
@@ -706,6 +707,18 @@ def _validate_linux_module(root: Path, manifest: dict, target: RemoteTarget, tok
         raise RemoteBuildError(f"Linux native evidence is malformed: {exc}") from exc
 
 
+def loaded_from_own_payload(probe: dict, forbidden: Sequence[Path] = ()) -> bool:
+    """A product's own probe report names the runtime root it runs from and the core it loaded (Windows paths): the
+    core lies inside that root and is neither a ``native_module`` staging folder nor any ``forbidden`` path."""
+    runtime, module = probe.get("runtime_root"), probe.get("module_path")
+    if not isinstance(runtime, str) or not isinstance(module, str) or not runtime or not module:
+        return False
+    runtime_path, module_path = PureWindowsPath(runtime), PureWindowsPath(module)
+    if not module_path.is_relative_to(runtime_path) or "native_module" in (part.lower() for part in module_path.parts):
+        return False
+    return not any(module_path.is_relative_to(PureWindowsPath(str(path))) for path in forbidden)
+
+
 def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: RemoteTarget, *, commit: str,
                              version: str, token: str, qt_version: str, shaders: tuple[str, ...]) -> None:
     """A product's carried native core is the native workflow's validated build of the same commit and run (its own
@@ -730,7 +743,7 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
     if not built or built != published:
         raise RemoteBuildError(f"the product's {folder} is not the native workflow's build: "
                                f"{sorted(set(built) ^ set(published)) or 'different bytes'}")
-    probe = REPORTS_PREFIX + NATIVE_PROBE_REPORT.format(token=token)
+    probe = REPORTS_PREFIX + NATIVE_PROBE_REPORT.format(key=target.key, token=token)
     if probe not in manifest["files"]:
         raise RemoteBuildError(f"the product lists no frozen probe report {probe}")
     try:
@@ -745,6 +758,11 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
     if (not isinstance(products, list) or len(products) != len(expected)
             or {item.get("artifact") for item in products if isinstance(item, dict)} != expected):
         raise RemoteBuildError("native proof must cover the actual product and every companion executable")
+    isolation = report.get("isolation")
+    hidden = isolation.get("hidden") if isinstance(isolation, dict) else None
+    if not isinstance(hidden, list) or "release/" + module.payload_dirs[0] not in hidden or isolation.get("restored") is not True:
+        raise RemoteBuildError("actual-product native proof was not taken with the staging native_module tree out of "
+                               "sight; the sibling may have supplied the core")
     for item in products:
         evidence = item.get("probe", {})
         if (item.get("artifact_sha256") != manifest["files"][item["artifact"]]["sha256"]
@@ -752,6 +770,9 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
                 or evidence.get("ok") is not True or evidence.get("frozen") is not True
                 or evidence.get("module_sha256") != module_hash):
             raise RemoteBuildError("actual-product native proof does not match the shipped executable/module bytes")
+        if not loaded_from_own_payload(evidence):
+            raise RemoteBuildError("actual-product native proof did not load the core from the product's own payload: "
+                                   f"{evidence.get('module_path')!r} under {evidence.get('runtime_root')!r}")
     if target.key == "dashboard":
         packaged = "release/dashboard/rendering/native/_srpss_native_core.pyd"
         if manifest["files"].get(packaged, {}).get("sha256") != module_hash:

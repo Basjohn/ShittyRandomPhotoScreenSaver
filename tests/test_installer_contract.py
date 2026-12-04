@@ -171,3 +171,55 @@ def test_screensaver_installer_cleans_cached_onefile_payload_without_wildcarding
     assert 'Name: "{sys}\\SRPSS_Screensaver.scr"' not in source
     assert 'Source: ".\\..\\release\\screensaver\\SRPSS_Screensaver.scr"; DestDir: "{sys}"' in source
 
+
+
+
+def _payload_files(source: str) -> list[tuple[str, str, str]]:
+    """(Source, Flags, Excludes) of each [Files] line that reads the release tree; paths with forward slashes."""
+    section = source.split("[Files]", 1)[1].split("\n[", 1)[0].replace("\\", "/")
+    rows = []
+    for line in section.splitlines():
+        if line.startswith("Source:") and "release" in line:
+            def field(name: str) -> str:
+                found = re.search(rf'{name}: "?([^";]*)"?', line)
+                return found.group(1) if found else ""
+            rows.append((field("Source"), field("Flags"), field("Excludes")))
+    return rows
+
+
+def _native_bytes_leave_the_installer(source: str) -> str | None:
+    """Why the product's native core would not reach the installed payload, or None. The core is carried inside the
+    onefile Screensaver and as ``rendering/native/_srpss_native_core.pyd`` of the Dashboard onedir; the sibling
+    ``release/native_module`` staging tree is never an installer input."""
+    rows = _payload_files(source)
+    if any("native_module" in row[0] for row in rows):
+        return "an installer reads the staging tree"
+    if "release/dashboard" in source.replace("\\", "/"):
+        dashboard = [row for row in rows if row[0].endswith("release/dashboard/*")]
+        if not dashboard:
+            return "no recursive copy of the whole Dashboard payload"
+        for _source, flags, excludes in dashboard:
+            if "recursesubdirs" not in flags:
+                return "the Dashboard copy is not recursive"
+            if re.search(r"(?i)(\.pyd|native|rendering)", excludes):
+                return f"the Dashboard copy excludes native payload: {excludes}"
+    return None
+
+
+def test_installers_carry_the_products_own_native_core_and_never_the_staging_tree() -> None:
+    screensaver, dashboard = _text(STANDARD), _text(MEDIA_CENTER)
+    onefile = [row[0] for row in _payload_files(screensaver) if row[0].lower().endswith(".scr")]
+    assert onefile == ["./../release/screensaver/SRPSS_Screensaver.scr"]
+    assert "native_module" not in screensaver and "native_module" not in dashboard
+    assert _native_bytes_leave_the_installer(screensaver) is None
+    assert _native_bytes_leave_the_installer(dashboard) is None
+    # Negative controls: each hostile edit of the Dashboard installer is named by the check.
+    excludes = 'Excludes: "presets\\visualizer_modes\\*"'
+    assert excludes in dashboard
+    assert "excludes native payload" in _native_bytes_leave_the_installer(
+        dashboard.replace(excludes, 'Excludes: "presets\\visualizer_modes\\*,*.pyd"'))
+    assert "excludes native payload" in _native_bytes_leave_the_installer(
+        dashboard.replace(excludes, 'Excludes: "rendering\\native\\*"'))
+    assert "not recursive" in _native_bytes_leave_the_installer(dashboard.replace("recursesubdirs ", "", 1))
+    assert "staging tree" in _native_bytes_leave_the_installer(
+        dashboard.replace("[Dirs]", 'Source: "..\\release\\native_module\\*"; DestDir: "{app}"\n\n[Dirs]', 1))

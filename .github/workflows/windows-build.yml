@@ -125,7 +125,7 @@ jobs:
       - name: Prove native import through the actual products
         run: |
           .venv\Scripts\python.exe tools\windows_product_native_probe.py --target $env:TARGET `
-            --report "logs\native_core_frozen_probe_$($env:SRPSS_BUILD_RUN_ID).json"
+            --report "logs\native_core_frozen_probe_$($env:TARGET)_$($env:SRPSS_BUILD_RUN_ID).json"
           if ($LASTEXITCODE -ne 0) { throw 'Actual product native import failed' }
 
       - name: Record the build manifest
