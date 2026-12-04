@@ -60,7 +60,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools.build_evidence import RUN_TOKEN, evidence_files, sha256_file, write_build_evidence  # noqa: E402
+from tools.build_evidence import (  # noqa: E402
+    RUN_TOKEN, build_evidence_dir, clear_job_receipts, evidence_files, sha256_file, write_build_evidence,
+)
 from tools.native_sdk_fetch import SdkFetchError, pinned_qt_version, qt_version_from_requirements  # noqa: E402
 
 WORKFLOW_FILE = "windows-build.yml"
@@ -81,7 +83,8 @@ RUN_APPEAR_SECONDS = 120.0
 FAILED_LOG_LINES = 200
 STAGING_DIR = Path("build") / "github_remote"
 # The worker's reports in the manifest and the artifact: checkout-relative ``logs/<report>`` keys (the workflow
-# uploads ``logs/``). Locally they are copied into the application's log folder (``log_dir``).
+# uploads ``logs/``). Locally they are copied into the build evidence folder (``log_dir``,
+# ``tools.build_evidence.build_evidence_dir``), which the product's fresh-start clear of ``logs/`` never touches.
 REPORTS_DIR = "logs"
 REPORTS_PREFIX = f"{REPORTS_DIR}/"
 
@@ -1234,6 +1237,17 @@ class _RunLog:
 Emit = Callable[[str, str, object], None]      # (kind, product key, payload): "status" text, "link" url, "done"
 
 
+def clear_batch_receipts(evidence_dir: Path, keys: Sequence[str]) -> tuple[Path, ...]:
+    """The start of a batch: clear the receipts of the jobs this batch will build (a job outside it keeps its last).
+    A GitHub target's reports are named by its ``RemoteTarget`` (the native probe, a module's build and import reports)."""
+
+    def reports(key: str, token: str) -> tuple[str, ...]:
+        target = ALL_TARGETS.get(key)
+        return target.report_names(token) if target else ()
+
+    return clear_job_receipts(evidence_dir, keys, reports)
+
+
 def run_remote_builds(
     repo_root: Path,
     cli: GitHubCli,
@@ -1697,9 +1711,13 @@ def _run_command(args: argparse.Namespace) -> int:
         print("[REMOTE-BUILD] Stop requested: cancelling the GitHub runs...", file=sys.stderr)
 
     signal.signal(signal.SIGINT, interrupted)
+    evidence_dir = build_evidence_dir(REPO_ROOT)
+    if not recovering:
+        clear_batch_receipts(evidence_dir, keys)    # a recovery appends to its own earlier log
+    evidence_dir.mkdir(parents=True, exist_ok=True)
     results = run_remote_builds(
         REPO_ROOT, cli, keys, commit, token,
-        log_dir=REPO_ROOT / "logs", release_dir=REPO_ROOT / "release",
+        log_dir=evidence_dir, release_dir=REPO_ROOT / "release",
         cancelled=lambda: stop["requested"], emit=emit,
         **({"recover": True, "recovery_run_id": args.run_id} if recovering else {}),
     )

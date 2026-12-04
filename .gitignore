@@ -65,6 +65,7 @@ yarn-error.log*
 *.log
 *.bak
 /logs/*
+/build_evidence/
 !/logs/tests/
 !/logs/tests/**
 /temp/

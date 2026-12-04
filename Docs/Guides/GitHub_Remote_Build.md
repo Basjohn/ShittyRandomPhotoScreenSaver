@@ -69,7 +69,7 @@ Ctrl+C cancels the runs on GitHub. Installers are compiled from the Build Runner
 ### Recovering a dispatch whose run appeared late
 
 A successful dispatch can remain invisible beyond the client's discovery deadline. The pending message and
-`logs/build_runner_<target>_<token>.log` retain the exact commit and token; an invisible run is not evidence that
+`build_evidence/build_runner_<target>_<token>.log` retain the exact commit and token; an invisible run is not evidence that
 dispatch failed. **Recover that identity before any retry; do not dispatch a duplicate.**
 
 ```
@@ -108,7 +108,7 @@ still belongs to Build Runner.
   (`tools/github_remote_build.py place-native`) before the compile, the worker embeds it, and
   `tools/windows_product_native_probe.py` launches the produced executables (the Screensaver and its Diagnostic
   companion, or the Dashboard) with the staging tree and the build-tree copy hidden, requiring each to load the core
-  from its own payload (`logs\native_core_frozen_probe_<product>_<token>.json`, one required report per product so
+  from its own payload (`build_evidence\native_core_frozen_probe_<product>_<token>.json`, one required report per product so
   the products' reports cannot overwrite each other). Locally the download is refused unless the carried core's
   manifest names this commit, version, token, source, the commit's pinned Qt and shader sources, lists exactly the
   files the product publishes in `release\native_module`, and the report says every executable loaded the core from
@@ -123,16 +123,24 @@ still belongs to Build Runner.
 
 ## Where things land
 
+Batch receipts (runner logs, evidence ZIPs, the retrieved worker and probe reports) live in **`build_evidence\`**
+(`tools/build_evidence.py: build_evidence_dir`, the one definition every writer and reader uses), never in `logs\`:
+each source launch of the product clears `logs\`. The start of a batch (Build Runner, or `github_remote_build.py run`)
+clears that folder's receipts for the jobs it is about to build; a job outside the batch keeps its last receipts, which
+the installer guard needs. Nothing is kept by date or count. Inside the GitHub artifact the reports are still `logs/`
+paths; only the local destination moved. A local PowerShell worker still writes its raw reports to `logs\`; its
+evidence ZIP (in `build_evidence\`) bundles them.
+
 | What | Where |
 | --- | --- |
 | Screensaver + Diagnostic | `release\screensaver\SRPSS_Screensaver.scr`, `release\diagnostic\SRPSS_Screensaver_Diagnostic.scr` |
 | Dashboard | `release\dashboard\` (onedir, `SRPSS_Dashboard.exe`) |
-| The native core | `release\native_module\` (`_srpss_native_core.pyd` and its `remote_build_manifest.json`), published only by the Native Core Module job; each product's carried copy stays in its artifact, and its probe report is `logs\native_core_frozen_probe_<product>_<token>.json` |
+| The native core | `release\native_module\` (`_srpss_native_core.pyd` and its `remote_build_manifest.json`), published only by the Native Core Module job; each product's carried copy stays in its artifact, and its probe report is `build_evidence\native_core_frozen_probe_<product>_<token>.json` |
 | Installers (local) | compiled to `release\installers\Setup_SRPSS_Screensaver_Win-x64.exe`, `release\installers\Setup_SRPSS_Dashboard_Win-x64.exe`; moved to `release\gitpack` when the batch ends (below) |
 | What the operator publishes | `release\gitpack\` (flat): the two installers, and the Linux Dashboard's tarball, DEB and AppImage; see "Build output: `release\gitpack`" |
-| Runner log per product | `logs\build_runner_<product>_<token>.log` (Log link: dispatch, run URL, status, validation; the failed steps' log tail on failure) |
-| Worker reports from the runner | `logs\build_nuitka[_dashboard_onedir]_{,report_,footprint_,frozen_audit_}<token>.*` |
-| Evidence bundle | `logs\build_evidence_<product>_*.zip` (Evidence ZIP link; same bundle as a local build) |
+| Runner log per product | `build_evidence\build_runner_<product>_<token>.log` (Log link: dispatch, run URL, status, validation; the failed steps' log tail on failure) |
+| Worker reports from the runner | `build_evidence\build_nuitka[_dashboard_onedir]_{,report_,footprint_,frozen_audit_}<token>.*` |
+| Evidence bundle | `build_evidence\build_evidence_<product>_*.zip` (Evidence ZIP link; same bundle as a local build) |
 | The run on GitHub | the row's **GitHub run** link (artifacts expire after 3 days; failure logs after 7) |
 
 ## Installers (local)
@@ -157,7 +165,7 @@ retrieval leaves in place. The Screensaver installer packages `release\reddit_he
 
 **Input guard.** Before ISCC runs, the installer's input (`release\screensaver\SRPSS_Screensaver.scr`,
 `release\dashboard\SRPSS_Dashboard.exe`) is hashed and compared with `published_artifact.sha256` in the newest
-`logs\build_evidence_<product>_<token>.zip` (written when that build was validated and published). A missing or failed
+`build_evidence\build_evidence_<product>_<token>.zip` (written when that build was validated and published). A missing or failed
 evidence record, or any difference in the bytes, refuses the compile and leaves the previous installer in place. The
 evidence identifies the product's primary executable only; the rest of the Dashboard folder and the Reddit Helper are
 not hashed by it.
@@ -263,9 +271,9 @@ staging, run the focused negative controls that remove/corrupt the packaged modu
 | --- | --- |
 | The module | `release\native_module\_srpss_native_core.pyd` and its `shaders\*.qsb` |
 | What it was built from and with | `release\<job key>\remote_build_manifest.json` (source, commit, version, Qt, PySide6, MSVC, sha256 per file) |
-| Runner log | `logs\build_runner_<job key>_<token>.log` |
-| The runner's build log and import check | `logs\<job key>_build_<token>.log`, `logs\<job key>_import_<token>.json` |
-| Evidence bundle | `logs\build_evidence_<job key>_<token>.zip` |
+| Runner log | `build_evidence\build_runner_<job key>_<token>.log` |
+| The runner's build log and import check | `build_evidence\<job key>_build_<token>.log`, `build_evidence\<job key>_import_<token>.json` |
+| Evidence bundle | `build_evidence\build_evidence_<job key>_<token>.zip` |
 | A failed run | the run's `srpss-<job key>-failure-logs` artifact (the logs, CMake's cache and configure log) |
 
 **How a C++ slice iterates** (the agent never pushes or builds; the lead does both):
@@ -328,7 +336,7 @@ exception requires the explicit Ubuntu package-byte provenance described in [Lin
 
 The payload lands only in `release/linux/native_module/` (`_srpss_native_core.abi3.so`, shaders and manifest).
 Replacement/rollback affects that directory alone, including partial-copy failures; Windows modules and other Linux
-products remain independent. Reports are `logs/native_module_linux_{build,import,elf}_<token>.*`; failure logs and
+products remain independent. Reports are `build_evidence/native_module_linux_{build,import,elf}_<token>.*`; failure logs and
 CMake configure files remain in the run's `srpss-native_module_linux-failure-logs` artifact.
 
 Compilation and GPU-free import establish the source/venv linked baseline. They do not establish native drawing,

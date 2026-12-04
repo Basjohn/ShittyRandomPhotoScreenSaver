@@ -271,7 +271,6 @@ def test_the_dpi_debug_line_is_the_debug_argument_not_an_environment_variable(mo
     monkeypatch.setattr(build_runner, "load_preferences", lambda: build_runner.Preferences())
     monkeypatch.setattr(build_runner, "enable_windows_dpi_awareness", lambda: "probe-dpi-mode")
     monkeypatch.setattr(build_runner, "set_windows_app_user_model_id", lambda: None)
-    monkeypatch.setattr(build_runner, "prune_build_runner_logs", lambda _dir: None)
     monkeypatch.setattr(build_runner.tk, "Tk", _Root)
     monkeypatch.setattr(build_runner, "BuildRunnerApp", lambda *a, **k: None)
 
