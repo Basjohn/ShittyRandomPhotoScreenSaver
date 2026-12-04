@@ -46,7 +46,7 @@ close the unguarded edges before trusting it.
 - [ ] Run the focused packaging/fingerprint/probe tests, including their negative controls, and inspect the diff for
   unguarded alternate build entry points. If the current candidate passes, close this box without architectural
   churn; change production only for a demonstrated gap.
-- Dispatch gate (lead, 4 Dec; one Sonnet 5.5 Medium agent takes boxes 1, 2 and 4 and the static half of box 3; the
+- Dispatch gate (lead, 4 Dec; agent `aa60d98b3f2d1a632`, branch `worktree-agent-aa60d98b3f2d1a632`; one Sonnet 5.5 Medium agent takes boxes 1, 2 and 4 and the static half of box 3; the
   lead audits its diff and reruns its negatives, then owns the build receipt):
   - Runs: only the focused files that name the build/probe/fingerprint owners (`tests/test_frozen_build_audit.py`,
     `test_github_remote_build.py`, `test_windows_product_native_probe.py`, `test_native_module_build.py` and any file a
@@ -200,7 +200,7 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
   **never automated screenshot goldens**. Record the exact theme IDs, DPI, page and border overrides beside them.
 - [ ] The operator decides from those references whether a production borderless/subtle-border Settings adjustment
   is admitted. Until that decision, this experiment changes no defaults, themes, persistence or renderer contract.
-- Dispatch gate (lead, 4 Dec; one Sonnet 5.5 Medium agent, the lead judges the pixels): one offscreen script run,
+- Dispatch gate (lead, 4 Dec; agent `a1fd811956dffb612`, branch `worktree-agent-a1fd811956dffb612`; one Sonnet 5.5 Medium agent, the lead judges the pixels): one offscreen script run,
   4 themes x 3 variants on one populated page, a few minutes; stills only, no product file edited (the border
   overrides are applied in the experiment's own process through the theme/style owner's inputs). The agent writes to
   its worktree evidence folder; the lead copies the kept sheet and PNGs to `references/settings_border_experiment/`
@@ -553,7 +553,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
     design/proof slices in [the storage change boundary](Docs/Architecture/Settings_Bucket_Persistence_Contract.md#storage-change-boundary).
     `set_many` is not currently a single transaction; splitting files alone does not provide a recoverable
     cross-owner commit. Keep one manager/store/writer authority and preserve the active Studio editing contract.
-    - Dispatch gate (lead, 4 Dec; slice 1 "Admission and baseline" only, one Sonnet 5.5 Medium agent, read-only on
+    - Dispatch gate (lead, 4 Dec; agent `afe5d7870e1722c3b`, branch `worktree-agent-afe5d7870e1722c3b`; slice 1 "Admission and baseline" only, one Sonnet 5.5 Medium agent, read-only on
       product code, running beside the packaging closure because it touches none of its files): one inventory pass
       and one before-measurement on a synthetic real-sized copy (seconds per run; a handful of runs). Later use: the
       inventory is the audit bar's first receipt and slice 4's caller sweep starts from it; the measurement script
