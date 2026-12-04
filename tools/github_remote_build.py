@@ -22,9 +22,10 @@ local HEAD is the pushed commit.
 
 Each product carries the native core: its workflow calls the native workflow for the same commit and token,
 ``place-native`` validates that artifact on the runner and places it in ``release/native_module`` (a payload dir of
-every product, so it is published with the product), and a separate frozen probe build must load it; locally the
+every product artifact, so the artifact and its manifest carry it), and the frozen probe must load it; locally the
 product's download is refused unless its carried core is exactly that run's validated build and the probe's report
-says it loaded frozen.
+says it loaded frozen. A product retrieval does not publish that folder (``RemoteTarget.published_dirs``): only the
+native target writes ``release/native_module`` locally, so it can never disagree by last writer with a product.
 
 Nothing here compiles anything locally. Docs/Guides/GitHub_Remote_Build.md is the operator guide.
 
@@ -114,6 +115,14 @@ class RemoteTarget:
     def artifacts(self) -> tuple[str, ...]:
         carried = (MODULE_TARGETS[self.native].primary,) if self.native else ()
         return (self.primary, *self.companions, *carried)
+
+    @property
+    def published_dirs(self) -> tuple[str, ...]:
+        """The release directories a retrieval of this target publishes locally. A product's carried native core is
+        validated in its staging artifact and manifest but never published: ``release/native_module`` belongs to the
+        native target alone (last-writer-wins otherwise: each product job compiles its own copy of the core)."""
+        carried = MODULE_TARGETS[self.native].payload_dirs if self.native else ()
+        return tuple(directory for directory in self.payload_dirs if directory not in carried)
 
     @property
     def module_name(self) -> str:
@@ -873,14 +882,15 @@ def place_native_module(root: Path, artifact_dir: Path, commit: str, token: str)
 
 
 def publish_payload(staging: Path, release_dir: Path, target_key: str) -> tuple[Path, ...]:
-    """Swap the validated payload directories into ``release_dir``; on any failure restore the previous ones."""
+    """Swap the validated payload directories into ``release_dir``; on any failure restore the previous ones. A
+    product's carried native core is not among them (``RemoteTarget.published_dirs``)."""
 
     target = ALL_TARGETS[target_key]
     release_dir.mkdir(parents=True, exist_ok=True)
     tag = uuid.uuid4().hex[:8]
     steps: list[list[Any]] = []          # [final, staged, backup or None, placed]
     try:
-        for directory in target.payload_dirs:
+        for directory in target.published_dirs:
             final, staged = release_dir / directory, staging / "release" / directory
             final.parent.mkdir(parents=True, exist_ok=True)
             backup = None
@@ -910,7 +920,7 @@ def publish_payload(staging: Path, release_dir: Path, target_key: str) -> tuple[
     for _final, _staged, backup, _placed in steps:
         if backup is not None:
             shutil.rmtree(backup, ignore_errors=True)
-    return tuple(release_dir / directory for directory in target.payload_dirs)
+    return tuple(release_dir / directory for directory in target.published_dirs)
 
 
 # ------------------------------------------------------------------------------------------------- GitHub CLI
