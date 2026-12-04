@@ -47,9 +47,11 @@ mode ports; N6.7 governs explicitly Vulkan-only new content. Their contracts:
 `Docs/Future_Work/Usu_Moonscape.md` (with `Usu_Blender_Work.md`). **23 Nov 2026 implementation refinement:**
 existing modes retain OpenGL/native-Vulkan port parity; the first two *new* modes after the Vulkan-default flip,
 Melt Pool then Concrete Rain, may be Vulkan-only and use the N6.7 mesh-shader route without a forced OpenGL twin.
-Optional drifting kelp/leaves in accepted Extruded Bubble is only a conditional N6.7 proof, off by default, never a
-flip blocker. Other mode concepts were dropped on 2026-10-25; the
-architecture they called for is the shared step in `Current_Plan.md` §6.
+N6.7 itself is proved first in a focused native harness. Melt Pool is the preferred first production/artistic
+consumer; optional Kelp Cathedral in accepted Extruded Bubble may consume the same service later or opportunistically
+earlier if independently scheduled, but it is not the mesh-shader foundation or a prerequisite for Melt. Other mode
+concepts were dropped on 2026-10-25; the architecture they called for is the shared step in
+`Current_Plan.md` §6.
 
 ### Usu Moonscape: character/world foundations (deferred until §7.4)
 
