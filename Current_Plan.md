@@ -1733,7 +1733,13 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
     text needs a denser card keeps it. Text contrast before/after over white, black, red and blue backdrops on a
     light and a dark theme: lowest figure 5.9 (raw backdrop colours, no native blur);
     `.artifacts/evidence/studio/material_density/` (captures at 100 % and 150 %, `contrast_before_after.txt`);
-    `tools/studio_material_capture.py` reruns it offscreen over a varied backdrop.
+    `tools/studio_material_capture.py` reruns it offscreen.
+    - Backdrop rule (operator, 5 Dec): "Varied backgrounds for tests should use one of my wallpapers or two for
+      light and dark, this is the same request made about the visualizer recording tool". The tool's synthetic
+      pattern is gone: it captures each theme over a dark and a bright PERSONALSET wallpaper
+      (`Usu_Underwater_Lab_1440p.png`, `656207.jpg`; `--wallpapers` names others). Before/after recaptured that
+      way in `20261205_wallpaper/` (the synthetic captures are deleted). Every later capture, probe and brief that
+      needs a backdrop uses those wallpapers, never a generated pattern.
     - [ ] Operator's eye on the real Studio over a varied desktop on several themes: is 0.70 the right amount
       (the offscreen capture has no native blur and no scene, and its difference is modest)? One number to move.
     - [ ] Side defects seen while proving it (cheap slot unless noted):

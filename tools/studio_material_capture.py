@@ -1,8 +1,8 @@
 """Offscreen software capture of the Studio shell over a varied backdrop (material density judging).
 
 The shell's QML is loaded as the host loads it, without the native viewport (the scene area stays empty), into a plain
-QQuickWindow on the software backend, over a backdrop of several hues with light and dark regions, and grabbed. Never
-shows a window. Run it with the repository's own interpreter:
+QQuickWindow on the software backend, over the operator's wallpapers (a dark and a bright one by default,
+``--wallpapers`` names others), and grabbed. Never shows a window. Run it with the repository's own interpreter:
 
     python tools/studio_material_capture.py --out <folder> --label before [--scale 1.5] [--mode spectrum]
 
@@ -18,24 +18,13 @@ import os
 import sys
 from pathlib import Path
 
+# Operator, 5 Dec: a varied background for a material check is one of the operator's own wallpapers, a dark and a
+# bright one (the same rule as the display runs and the recording tool), never a synthetic pattern.
+WALLPAPER_SET = Path(r"C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET")
+DEFAULT_WALLPAPERS = (WALLPAPER_SET / "Usu_Underwater_Lab_1440p.png", WALLPAPER_SET / "656207.jpg")
 BACKDROP_QML = """
 import QtQuick
-Item {
-    Rectangle { anchors.fill: parent; gradient: Gradient { orientation: Gradient.Horizontal
-        GradientStop { position: 0.00; color: "#f5f1e6" }
-        GradientStop { position: 0.20; color: "#d8402f" }
-        GradientStop { position: 0.40; color: "#17391f" }
-        GradientStop { position: 0.60; color: "#2f6fe0" }
-        GradientStop { position: 0.80; color: "#0b0b12" }
-        GradientStop { position: 1.00; color: "#ffffff" } } }
-    Rectangle { anchors.fill: parent; gradient: Gradient {
-        GradientStop { position: 0.0; color: "#00000000" }
-        GradientStop { position: 0.5; color: "#55808080" }
-        GradientStop { position: 1.0; color: "#99000000" } } }
-    Repeater { model: 14; Rectangle { x: (index * 211) % parent.width; y: (index * 97) % parent.height
-        width: 120 + (index % 4) * 60; height: 90 + (index % 3) * 70; rotation: index * 13
-        color: Qt.hsla((index * 0.17) % 1, 0.8, index % 2 ? 0.8 : 0.2, 1) } }
-}
+Image { asynchronous: false; cache: false; fillMode: Image.PreserveAspectCrop; smooth: true }
 """
 
 
@@ -47,7 +36,11 @@ def main() -> int:
     parser.add_argument("--scale", type=float, default=1.0)
     parser.add_argument("--mode", default="spectrum")
     parser.add_argument("--theme-module", default="")
+    parser.add_argument("--wallpapers", type=Path, nargs="+", default=list(DEFAULT_WALLPAPERS))
     args = parser.parse_args()
+    missing = [str(path) for path in args.wallpapers if not path.is_file()]
+    if missing:
+        parser.error("wallpaper not found: " + ", ".join(missing))
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     os.environ.setdefault("QT_QUICK_BACKEND", "software")
     os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
@@ -84,7 +77,7 @@ def main() -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     register_chrome_types()
-    for light, theme in sorted(chosen.items()):
+    for light, theme, wallpaper in [(l, th, w) for l, th in sorted(chosen.items()) for w in args.wallpapers]:
         skin = theme_module.studio_theme(theme)
         adapter = create_adapter(args.mode)
         controller = StudioController(adapter, Store(args.mode), type("P", (), {})(), lambda c: None,
@@ -100,6 +93,7 @@ def main() -> int:
         backdrop = QQmlComponent(engine)
         backdrop.setData(BACKDROP_QML.encode(), QUrl())
         back = backdrop.create()
+        back.setProperty("source", QUrl.fromLocalFile(str(wallpaper)))
         back.setParentItem(window.contentItem())
         back.setWidth(window.width())
         back.setHeight(window.height())
@@ -114,7 +108,7 @@ def main() -> int:
         for _ in range(40):
             QCoreApplication.processEvents()
         image = window.grabWindow()
-        name = f"{args.label}_{'light' if light else 'dark'}_{int(args.scale * 100)}.png"
+        name = f"{args.label}_{'light' if light else 'dark'}_on_{wallpaper.stem}_{int(args.scale * 100)}.png"
         image.save(str(out / name))
         print(name, image.width(), image.height())
         window.hide()
