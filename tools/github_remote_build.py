@@ -996,10 +996,20 @@ def collect_gitpack(release_dir: Path, built: Sequence[str], version: str, *, ba
             shutil.move(str(source), str(incoming))
             os.replace(incoming, final)
         except OSError as exc:
-            incoming.unlink(missing_ok=True)
-            done = ", ".join(path.name for path in moved) or "nothing"
+            # Never lose the item: a move that died midway leaves the source whole and only a partial copy to
+            # drop; a refused rename (the old item is in use) leaves the only copy under the temporary name, which
+            # goes back to where it came from.
+            note = ""
+            try:
+                if source.exists():
+                    incoming.unlink(missing_ok=True)
+                elif incoming.exists():
+                    shutil.move(str(incoming), str(source))
+            except OSError as back_exc:
+                note = f"; the item is kept as {incoming} ({back_exc})"
+            done =", ".join(path.name for path in moved) or "nothing"
             raise RemoteBuildError(f"could not collect {source.name} into release/gitpack ({exc}); "
-                                   f"already collected whole: {done}") from exc
+                                   f"already collected whole: {done}{note}") from exc
         moved.append(final)
         for older in folder.glob(kind.family):
             if older != final and older.is_file():

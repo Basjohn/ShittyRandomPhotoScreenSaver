@@ -125,6 +125,21 @@ def test_a_failed_move_never_leaves_a_half_written_item_or_loses_the_previous_on
     assert (release / "installers" / INSTALLERS[1]).is_file()
 
 
+def test_a_refused_replace_puts_the_new_item_back_where_it_came_from(tmp_path, monkeypatch):
+    release = tmp_path / "release"
+    _tree(release)
+    _put(release, f"gitpack/{INSTALLERS[1]}", b"previous dashboard installer")
+
+    def replace(source, destination):
+        raise PermissionError("the old installer is running")
+
+    monkeypatch.setattr(remote.os, "replace", replace)
+    with pytest.raises(remote.RemoteBuildError, match="could not collect"):
+        remote.collect_gitpack(release, ("dashboard_installer",), VERSION, batch_ok=True)
+    assert _gitpack(release) == {INSTALLERS[1]: b"previous dashboard installer"}
+    assert (release / "installers" / INSTALLERS[1]).read_bytes() == b"new"      # the only new copy survives
+
+
 def test_an_item_that_is_not_there_is_reported_absent_not_invented(tmp_path):
     release = tmp_path / "release"
     _put(release, f"linux/{DASHBOARD_LINUX[0]}")
