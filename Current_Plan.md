@@ -1809,6 +1809,14 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       `tests/test_studio_scene_theme_independence.py::test_the_scene_is_the_same_under_a_dark_and_a_light_theme[sphere]`
       fails on main with and without this change (the sphere scene reports `preparing`, never `live`, in the
       test's wait; cause not looked at, so it may be a product defect: Sonnet, root cause first);
+      Diagnosis (agent `a54111c1b8afdda78`, read-only, 5 Dec): not a wait budget. A paused Studio publishes one
+      frame; Voxel Sphere's build has 4 pipeline units and the core makes them under a 2 ms per-record budget
+      (`kWarmRecordBudgetNs`, `native/core/src/mode_content.cpp`), so record 1 leaves 1 unit pending and the core
+      does not draw until the build is whole. The core's ask for the next record (`askWarmRecord`, ABI 53 H1)
+      yields no second record under the hidden host in 60 s; a seek or play makes it `live` within 2 to 5 pumps.
+      Open: whether the real Studio window stalls the same way (then a product defect: a paused Voxel Sphere
+      Studio stays on "Preparing the production scene") or only the hidden host misses a step; the same agent is
+      tracing that. The fix follows the answer; the test's wait is never raised to hide it.
       `tests/test_studio_header_layout.py` failed on a stale `StudioShellHost` signature (repaired 5 Dec, 37 pass);
       the sphere test needs the compiled core, so it is checked in the main checkout, not a worktree; in the light-theme
       capture the "Preparing the production scene" chip is dark text on a dark chip (seen offscreen only);
