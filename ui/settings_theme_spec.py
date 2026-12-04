@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Mapping
 
+from core.settings.surface_borders import settings_borderless
 from core.settings.surface_opacity import settings_opacity_adjust
 
 
@@ -258,7 +259,7 @@ class SettingsThemeSpec:
     # Bounded derived semantic cache: this immutable theme's finite surface-role
     # and ink map at one admitted opacity value. Not a persistence or lifetime owner.
     _surface_projection_cache: dict[str, Rgba] = field(default_factory=dict, init=False, compare=False, repr=False)
-    _surface_projection_adjustment: float | None = field(default=None, init=False, compare=False, repr=False)
+    _surface_projection_adjustment: tuple[float, bool] | None = field(default=None, init=False, compare=False, repr=False)
     _native_projection_tint: Rgba | None = field(default=None, init=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -302,11 +303,11 @@ class SettingsThemeSpec:
         return self._surface_projection_cache[token]
 
     def _ensure_surface_projection_epoch(self) -> None:
-        adjustment = settings_opacity_adjust()
+        adjustment = (settings_opacity_adjust(), settings_borderless())
         if adjustment != self._surface_projection_adjustment:
             from ui.settings_surface_composition import project_settings_composition
 
-            colors, native = project_settings_composition(self, adjustment)
+            colors, native = project_settings_composition(self, adjustment[0], borderless=adjustment[1])
             self._surface_projection_cache.clear()
             self._surface_projection_cache.update(colors)
             object.__setattr__(self, "_surface_projection_adjustment", adjustment)

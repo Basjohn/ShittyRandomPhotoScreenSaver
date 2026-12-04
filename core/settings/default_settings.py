@@ -262,6 +262,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                 'layout': False,
                                 'separators': False,
                                 'sound': False},
+        'settings_borderless': False,
         'settings_theme_selection': 'file:Default Dark [Single] [Glass].srtheme',
         'theme_favourites': {'settings': [], 'widgets': []},
         'visualizer_bucket_states': {'waveform_ribbon:ribbons': False,'waveform_ribbon:shape': False,'waveform_ribbon:pulse': False,'waveform_ribbon:flow': False,'waveform_ribbon:colour': False,'waveform_ribbon:surface': False,'waveform_ribbon:sparks': False,'waveform_ribbon:strands': False,'waveform_ribbon:mist': False,'waveform_ribbon:floor': False,'waveform_ribbon:reaction': False,'waveform_ribbon:camera': False,'waveform_ribbon:lens': False, 'bubble:appearance': False,
