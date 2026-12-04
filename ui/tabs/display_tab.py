@@ -451,7 +451,6 @@ class DisplayTab(QWidget):
             label_width=self._LABEL_WIDTH,
         )
         self.halo_shape_combo = StyledComboBox()
-        self.halo_shape_combo.setFixedWidth(192)
         self.halo_shape_combo.setFixedHeight(42)
         self.halo_shape_combo.addItems(
             [
@@ -466,9 +465,6 @@ class DisplayTab(QWidget):
         )
         self.halo_shape_combo.setToolTip(
             "Visual shape of the cursor halo in Interaction / Ctrl-Held Mode."
-        )
-        self.halo_shape_combo.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToContents
         )
         self.halo_shape_combo.currentIndexChanged.connect(self._save_settings)
         halo_row.addWidget(self.halo_shape_combo)

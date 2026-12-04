@@ -173,7 +173,6 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.reddit_provider_combo.addItem("Reddit HTML (Direct)", "html")
     tab.reddit_provider_combo.addItem("PullPush (Hosted)", "pullpush")
     tab.reddit_provider_combo.addItem("Reddit Public JSON", "public_json")
-    tab.reddit_provider_combo.setMinimumWidth(180)
     tab.reddit_provider_combo.setToolTip(
         "Shared post source for Reddit 1 and Reddit 2. Arctic Shift lists newest archived posts; indexing may lag Reddit. Saved provider selections are respected."
     )
@@ -238,7 +237,6 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.reddit_monitor_combo.setToolTip("Which monitor(s) to show the Reddit widget on")
     tab.reddit_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.reddit_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
-    tab.reddit_monitor_combo.setMinimumWidth(120)
     reddit_disp_row.addWidget(tab.reddit_monitor_combo)
     reddit_monitor_default = tab._widget_default('reddit', 'monitor')
     tab._set_combo_text(tab.reddit_monitor_combo, str(reddit_monitor_default))
@@ -249,7 +247,6 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.reddit_font_combo = StyledFontComboBox(size_variant="hero")
     default_reddit_font = tab._default_str('reddit', 'font_family')
     tab.reddit_font_combo.setCurrentFont(QFont(default_reddit_font))
-    tab.reddit_font_combo.setMinimumWidth(220)
     tab.reddit_font_combo.setToolTip("Font family for Reddit post titles")
     tab.reddit_font_combo.currentFontChanged.connect(tab._save_settings)
     reddit_font_family_row.addWidget(tab.reddit_font_combo)
@@ -435,7 +432,6 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         _finalize_bucket_body(toggle, body)
     tab.reddit2_monitor_combo = StyledComboBox(size_variant="compact")
     tab.reddit2_monitor_combo.addItems(["ALL", "1", "2", "3"])
-    tab.reddit2_monitor_combo.setMinimumWidth(80)
     tab.reddit2_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.reddit2_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
     reddit2_display_row.addWidget(tab.reddit2_monitor_combo)

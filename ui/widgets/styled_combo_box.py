@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QFont
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QComboBox, QSizePolicy
 
 from ui.tabs import shared_styles
 from ui.widgets.combo_knob_overlay import ComboKnobController
@@ -19,6 +19,21 @@ from ui.widgets.control_shadow import attach_control_shadow
 
 
 SizeVariant = Literal["regular", "compact", "mini", "hero"]
+
+
+def follow_model_width(combo: QComboBox) -> None:
+    """The one width rule of every styled combo: as wide as its longest item plus the style's padding.
+
+    Qt's ``AdjustToContents`` re-measures the model whenever rows are inserted, removed or changed and when the
+    font or style changes (fonts, monitors and presets that arrive after construction included), so nothing here
+    caches a width, polls or schedules. The Fixed horizontal policy keeps a layout from stretching the box past
+    that hint, which also leaves it at the row's left edge like every other control. The stylesheet carries no
+    min-width or max-width for the same reason.
+    """
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+    policy = combo.sizePolicy()
+    policy.setHorizontalPolicy(QSizePolicy.Policy.Fixed)
+    combo.setSizePolicy(policy)
 
 
 class StyledComboBox(QComboBox):
@@ -36,6 +51,7 @@ class StyledComboBox(QComboBox):
         self._size_variant: SizeVariant = size_variant
         self._popup_stylesheet = popup_stylesheet
         self._apply_base_properties()
+        follow_model_width(self)
         # Dedicated overlay renders the right-hand knob at runtime so it never blurs when scaled.
         self._knob_overlay = ComboKnobController(self)
         attach_control_shadow(self)
@@ -51,6 +67,11 @@ class StyledComboBox(QComboBox):
     # ------------------------------------------------------------------
     # Qt overrides
     # ------------------------------------------------------------------
+    def minimumSizeHint(self) -> QSize:  # type: ignore[override]
+        # Qt caches the minimum hint and does not invalidate it when rows change, so a combo filled after
+        # construction would keep a stale floor above (or below) the model-driven hint.
+        return self.sizeHint()
+
     def showPopup(self) -> None:  # type: ignore[override]
         """Ensure the popup picks up our stylesheet every time it opens."""
         self._style_popup_view()

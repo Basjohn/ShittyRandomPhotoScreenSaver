@@ -981,7 +981,6 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     }
     
     QComboBox[customCombo='true'][comboSize='regular'] {
-        min-width: 188px;
         min-height: 38px;
         padding: 4px 60px 4px 18px;
         border-radius: 20px;
@@ -990,7 +989,6 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     }
     
     QComboBox[customCombo='true'][comboSize='compact'] {
-        min-width: 164px;
         min-height: 34px;
         padding: 3px 52px 3px 16px;
         border-radius: 17px;
@@ -1000,7 +998,6 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     }
     
     QComboBox[customCombo='true'][comboSize='mini'] {
-        min-width: 136px;
         min-height: 32px;
         padding: 2px 46px 2px 14px;
         border-radius: 16px;
@@ -1010,8 +1007,6 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     }
     
     QComboBox[customCombo='true'][comboSize='hero'] {
-        min-width: 198px;
-        max-width: 306px;
         min-height: 38px;
         padding: 3px 54px 5px 20px;
         border-radius: 20px;

@@ -948,7 +948,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         wrap=False,
     )
     tab.surface_material_combo = StyledComboBox()
-    tab.surface_material_combo.setFixedWidth(192)
     for material in (THEME, *SURFACE_MATERIALS):
         tab.surface_material_combo.addItem(SURFACE_MATERIAL_LABELS[material], material)
     tab.surface_material_combo.setToolTip(
@@ -968,7 +967,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         style_overrides_layout, "Border Surface:", label_width=label_width, wrap=False,
     )
     tab.border_surface_mode_combo = StyledComboBox()
-    tab.border_surface_mode_combo.setFixedWidth(192)
     for material in ("normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"):
         label = "Theme" if material == "inherit" else SURFACE_MATERIAL_LABELS[material]
         tab.border_surface_mode_combo.addItem(label, material)
@@ -988,7 +986,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         style_overrides_layout, "Header Surface:", label_width=label_width, wrap=False,
     )
     tab.header_surface_mode_combo = StyledComboBox()
-    tab.header_surface_mode_combo.setFixedWidth(192)
     # Mirror the parent Surface Material selector.  "Theme" preserves the
     # existing "inherit" persisted value and follows this widget's material.
     for material in ("normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"):
@@ -1037,7 +1034,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         style_overrides_layout, "Media Bar Surface:", label_width=label_width, wrap=False,
     )
     tab.media_controls_surface_material = StyledComboBox()
-    tab.media_controls_surface_material.setFixedWidth(192)
     for material in ("normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"):
         label = "Theme" if material == "inherit" else SURFACE_MATERIAL_LABELS[material]
         tab.media_controls_surface_material.addItem(label, material)

@@ -155,7 +155,6 @@ class FullscreenModePage(QWidget):
             helper_text="The font both overlays use.")
         font_row = add_aligned_row(text_layout, "Font:")[0]
         self.font_combo = StyledFontComboBox(size_variant="hero")
-        self.font_combo.setMinimumWidth(220)
         self.font_combo.setToolTip("The overlays' font. Text is white, with a soft shadow over bright visuals.")
         self.font_combo.currentFontChanged.connect(self._on_font_changed)
         font_row.addWidget(self.font_combo)
@@ -185,7 +184,6 @@ class FullscreenModePage(QWidget):
         # Fullscreen Edit moved it off its bare corner (plan 1D.12 A2): shown then, and enabled while a custom position
         # is kept (1D.14), as ordinary widgets show their CUSTOM slot.
         combo.addItem(CUSTOM_POSITION_OPTION_LABEL, _CUSTOM)
-        combo.setMinimumWidth(150)
         combo.setToolTip("Which corner of the display it sits in. Two overlays in one corner stack, the newer "
                          "one nearer the edge. Custom: where Fullscreen Edit moved it; a corner moves it back and "
                          "keeps its size, and Custom returns it to where it was moved.")

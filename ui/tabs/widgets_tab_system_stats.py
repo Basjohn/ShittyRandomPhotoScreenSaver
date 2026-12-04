@@ -154,7 +154,6 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
         tab.system_stats_monitor_combo,
         str(tab._widget_default("system_stats", "monitor")),
     )
-    tab.system_stats_monitor_combo.setMinimumWidth(120)
     tab.system_stats_monitor_combo.currentTextChanged.connect(tab._save_settings)
     tab.system_stats_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
     monitor_row.addWidget(tab.system_stats_monitor_combo)
