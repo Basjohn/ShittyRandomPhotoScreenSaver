@@ -15,7 +15,8 @@ from core.settings.surface_borders import (
     settings_borderless,
 )
 from ui.settings_surface_composition import (
-    BORDERLESS_FIELD_CONTRAST, BORDERLESS_FIELD_ROLES, BUCKET_RAIL_ROLE, project_settings_composition,
+    BORDERLESS_FIELD_CONTRAST, BORDERLESS_FIELD_ROLES, BORDERLESS_STEPPER_ROLES, BUCKET_RAIL_ROLE,
+    project_settings_composition,
 )
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
 
@@ -70,7 +71,7 @@ def test_on_removes_every_decorative_border_and_keeps_the_rest():
             assert on[role].a == 0 and on[role].as_tuple()[:3] == off[role].as_tuple()[:3], role
         for role in theme.colors:
             if not is_decorative_border_role(role) and role not in BORDERLESS_FIELD_ROLES \
-                    and role != "control.input.text":
+                    and role not in BORDERLESS_STEPPER_ROLES and role != "control.input.text":
                 assert on[role] == off[role], role
         # Focus feedback and the colour-swatch frame are not decoration.
         assert not is_decorative_border_role("swatch.border")
@@ -111,6 +112,33 @@ def test_fields_keep_a_readable_shape_without_their_edge():
                                  for parent in (_GROUP, _SUBSECTION) for pole in (0, 255)))
         # The value text on a moved field stays as legible as the theme made it (capped at the AA bar).
         assert text_contrast(on) >= min(4.5, text_contrast(off)) - .01
+
+
+def test_stepper_dots_and_knobs_stay_legible_on_every_field_the_projection_moved():
+    from ui.settings_surface_composition import (
+        BORDERLESS_STEPPER_CONTRAST, BORDERLESS_STEPPER_ROLES, _SUBSECTION, _surface,
+    )
+    from ui.theme_semantics import composite_over, contrast_ratio
+    checked = moved_total = 0
+    for theme in _themes():
+        on, native = project_settings_composition(theme, 0.0, borderless=True)
+        off, _ = project_settings_composition(theme, 0.0)
+        moved = [r for r in BORDERLESS_FIELD_ROLES if r in on and on[r] != off[r]]
+        for stepper in BORDERLESS_STEPPER_ROLES:
+            if not moved:
+                assert on[stepper] == off[stepper]            # nothing moved: the stepper is left alone
+                continue
+            moved_total += 1
+            worst = min(contrast_ratio(composite_over(on[stepper], s), s)
+                        for r in moved for pole in (0, 255)
+                        for s in (_surface(native, on, (*_SUBSECTION, r), pole),))
+            before = min(contrast_ratio(composite_over(off[stepper], s), s)
+                         for r in moved for pole in (0, 255)
+                         for s in (_surface(native, off, (*_SUBSECTION, r), pole),))
+            # Reaches the floor, or is no worse than the theme already had it.
+            assert worst >= BORDERLESS_STEPPER_CONTRAST - .02 or worst >= before - .01, (stepper, worst, before)
+            checked += 1
+    assert moved_total and checked == moved_total
 
 
 def test_spec_reprojects_when_the_switch_changes_and_the_runtime_notifies_listeners():

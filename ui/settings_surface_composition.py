@@ -226,6 +226,7 @@ def _readable_fields(raw, colors, native):
     ink_is_light = relative_luminance(Rgba(ink.r, ink.g, ink.b)) >= .18
     opposite = Rgba(0, 0, 0) if ink_is_light else Rgba(255, 255, 255)   # away from the ink: always legible
     text_roles = ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
+    before = {role: colors.get(role) for role in BORDERLESS_FIELD_ROLES}
 
     def legibility(trial, role):
         if role not in text_roles:
@@ -266,6 +267,41 @@ def _readable_fields(raw, colors, native):
             if chosen is not None:
                 break
         colors[role] = chosen or Rgba(opposite.r, opposite.g, opposite.b, 255)
+    moved = [role for role in BORDERLESS_FIELD_ROLES if role in colors and colors[role] != before[role]]
+    if moved:
+        _readable_steppers(colors, native, moved)
+
+
+# The spin-box dots and the combo knob (one owner: the control.stepper roles) sit on the field fill; where the
+# borderless projection moved a fill they keep this least contrast (WCAG non-text) against every moved fill.
+BORDERLESS_STEPPER_ROLES = ("control.stepper.surface", "control.stepper.hover_surface",
+                            "control.stepper.pressed_surface")
+BORDERLESS_STEPPER_CONTRAST = 3.0
+
+
+def _readable_steppers(colors, native, moved):
+    def worst(candidate, trial):
+        return min(contrast_ratio(composite_over(candidate, surface), surface)
+                   for role in moved for pole in (0, 255)
+                   for surface in (_surface(native, trial, (*_SUBSECTION, role), pole),))
+
+    for role in BORDERLESS_STEPPER_ROLES:
+        stepper = colors.get(role)
+        if stepper is None or worst(stepper, colors) >= BORDERLESS_STEPPER_CONTRAST:
+            continue
+        best = (worst(stepper, colors), stepper)
+        for pole in (0, 255):
+            for step in range(1, 101):
+                candidate = Rgba(*(round(c + (pole - c) * step / 100.0) for c in (stepper.r, stepper.g, stepper.b)),
+                                 stepper.a)
+                ratio = worst(candidate, colors)
+                if ratio > best[0]:
+                    best = (ratio, candidate)
+                if ratio >= BORDERLESS_STEPPER_CONTRAST:
+                    break
+            if best[0] >= BORDERLESS_STEPPER_CONTRAST:
+                break
+        colors[role] = best[1]
 
 
 def _project_composition(theme, adjustment):
