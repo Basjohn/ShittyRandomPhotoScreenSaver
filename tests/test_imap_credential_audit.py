@@ -200,7 +200,11 @@ def test_immediate_clear_cannot_delete_a_later_save(linux, collection, tmp_path)
     assert storage.load_imap_credentials(request.path) == ("new@example.test", "new_password")
 
 
-def test_cancel_during_replace_rolls_back_and_signout_clears(linux, collection, tmp_path, monkeypatch):
+def _siblings(path):
+    return sorted(p.name for p in path.parent.iterdir() if p.name != path.name and not p.name.endswith(".lock"))
+
+
+def test_cancel_before_commit_leaves_prior_file_untouched_and_signout_waits(linux, collection, tmp_path, monkeypatch):
     from core.gmail.gmail_backend import GmailBackend
     backend = GmailBackend()
     backend._imap_creds_path = tmp_path / "imap.enc"
@@ -208,12 +212,12 @@ def test_cancel_during_replace_rolls_back_and_signout_clears(linux, collection, 
     backend._imap_email, backend._imap_password = "prior@example.test", "prior"
     request = backend.begin_imap_save("fake@example.test", "fake_password")
     entered, release = threading.Event(), threading.Event()
-    original = storage.atomic_write_bytes
+    original = storage._write_sibling
     def blocked(path, payload):
         entered.set()
-        assert release.wait(3), "test did not release replacement"
-        original(path, payload)
-    monkeypatch.setattr(storage, "atomic_write_bytes", blocked)
+        assert release.wait(3), "test did not release the write"
+        return original(path, payload)
+    monkeypatch.setattr(storage, "_write_sibling", blocked)
     with ThreadPoolExecutor(max_workers=1) as executor:
         future = executor.submit(storage.persist_imap_credentials, request)
         assert entered.wait(3)
@@ -225,9 +229,40 @@ def test_cancel_during_replace_rolls_back_and_signout_clears(linux, collection, 
         with pytest.raises(RuntimeError, match="cancelled"):
             future.result(timeout=5)
     assert request.path.read_bytes() == b"prior encrypted bytes"
+    assert _siblings(request.path) == []
     backend.clear_imap_credentials()
     assert not request.path.exists()
     assert not backend.install_prepared_imap(storage.PreparedImapSave(request))
+
+
+def test_cancel_at_the_commit_point_never_needs_a_restore(linux, collection, tmp_path, monkeypatch):
+    path = tmp_path / "imap.enc"
+    path.write_bytes(b"prior ciphertext")
+    request = storage.ImapSaveRequest(path, "fake@example.test", "fake_password")
+    original = storage._write_sibling
+    def cancel_after_sibling(target, payload):
+        written = original(target, payload)
+        request.cancel()
+        return written
+    monkeypatch.setattr(storage, "_write_sibling", cancel_after_sibling)
+    writes = []
+    monkeypatch.setattr(storage, "atomic_write_bytes", lambda *a: writes.append(a))
+    with pytest.raises(RuntimeError, match="cancelled"):
+        storage.persist_imap_credentials(request)
+    assert path.read_bytes() == b"prior ciphertext" and _siblings(path) == [] and writes == []
+
+
+def test_failed_replace_keeps_the_prior_file_and_removes_the_sibling(linux, collection, tmp_path, monkeypatch):
+    import os
+    path = tmp_path / "imap.enc"
+    path.write_bytes(b"prior ciphertext")
+    request = storage.ImapSaveRequest(path, "fake@example.test", "fake_password")
+    def refuse(*args):
+        raise OSError("test replace refused")
+    monkeypatch.setattr(os, "replace", refuse)
+    with pytest.raises(OSError):
+        storage.persist_imap_credentials(request)
+    assert path.read_bytes() == b"prior ciphertext" and _siblings(path) == []
 
 
 def test_clear_after_worker_write_before_gui_commit_refuses_stale_result(linux, collection, tmp_path):
@@ -240,7 +275,7 @@ def test_clear_after_worker_write_before_gui_commit_refuses_stale_result(linux, 
     assert not backend.install_prepared_imap(prepared)
 
 
-def test_new_save_or_retirement_invalidates_prior_worker(linux, collection, tmp_path):
+def test_new_save_invalidates_an_uncommitted_prior_worker(linux, collection, tmp_path):
     from core.gmail.gmail_backend import GmailBackend
     backend = GmailBackend()
     backend._imap_creds_path = tmp_path / "imap.enc"
@@ -248,10 +283,48 @@ def test_new_save_or_retirement_invalidates_prior_worker(linux, collection, tmp_
     current = backend.begin_imap_save("new@example.test", "new")
     with pytest.raises(RuntimeError, match="cancelled"):
         storage.persist_imap_credentials(old)
+    assert not backend._imap_creds_path.exists()
     prepared = storage.persist_imap_credentials(current)
-    current.cancel()
-    assert not backend.install_prepared_imap(prepared)
+    assert backend.install_prepared_imap(prepared)
     assert old.password == "" and current.password == ""
+
+
+def test_cancel_after_the_commit_point_is_moot_and_disk_and_memory_agree(linux, collection, tmp_path):
+    from core.gmail.gmail_backend import GmailBackend
+    backend = GmailBackend()
+    backend._imap_creds_path = tmp_path / "imap.enc"
+    request = backend.begin_imap_save("new@example.test", "new_password")
+    prepared = storage.persist_imap_credentials(request)
+    request.cancel()                       # destroyed tab / retired page / lifetime end
+    request.lifetime = threading.Event(); request.lifetime.set()
+    assert backend.install_prepared_imap(prepared)
+    assert (backend._imap_email, backend._imap_password) == ("new@example.test", "new_password")
+    assert storage.load_imap_credentials(request.path) == ("new@example.test", "new_password")
+
+
+def test_superseded_committed_save_is_published_when_its_successor_fails(linux, collection, tmp_path):
+    from core.gmail.gmail_backend import GmailBackend
+    backend = GmailBackend()
+    backend._imap_creds_path = tmp_path / "imap.enc"
+    first = backend.begin_imap_save("first@example.test", "first_password")
+    prepared = storage.persist_imap_credentials(first)
+    second = backend.begin_imap_save("second@example.test", "second_password")  # supersedes first
+    backend.finish_imap_save(second)                                          # fails verification
+    assert backend.install_prepared_imap(prepared)
+    assert (backend._imap_email, backend._imap_password) == ("first@example.test", "first_password")
+    assert storage.load_imap_credentials(first.path) == ("first@example.test", "first_password")
+
+
+def test_older_publication_never_overrides_a_newer_one(linux, collection, tmp_path):
+    from core.gmail.gmail_backend import GmailBackend
+    backend = GmailBackend()
+    backend._imap_creds_path = tmp_path / "imap.enc"
+    older = storage.persist_imap_credentials(backend.begin_imap_save("old@example.test", "old_password"))
+    newer = storage.persist_imap_credentials(backend.begin_imap_save("new@example.test", "new_password"))
+    assert backend.install_prepared_imap(newer)
+    assert not backend.install_prepared_imap(older)
+    assert backend._imap_email == "new@example.test"
+    assert storage.load_imap_credentials(older.request.path) == ("new@example.test", "new_password")
 
 
 def test_failed_request_release_does_not_cancel_a_newer_request(tmp_path):
@@ -272,40 +345,6 @@ def test_steam_roundtrip_fixture_is_portable_to_linux(linux, tmp_path, caplog, m
     from tests import test_steam_credentials as steam_tests
     monkeypatch.setattr(steam_tests, "PROTECTED_PREFIX", b"sskey::")
     steam_tests.test_steam_credentials_roundtrip_and_metadata_do_not_leak_secret(tmp_path, caplog)
-
-
-@pytest.mark.parametrize("cleanup_fails", [False, True])
-def test_cancelled_rollback_failure_is_loud_and_removes_owned_new_file(linux, collection, tmp_path, monkeypatch, caplog, cleanup_fails):
-    path = tmp_path / "imap.enc"
-    path.write_bytes(b"prior ciphertext")
-    request = storage.ImapSaveRequest(path, "fake@example.test", "fake_password")
-    original_write = storage.atomic_write_bytes
-    writes = []
-    sentinel = "fake secret must never be in logs"
-    def fail_rollback(target, payload):
-        writes.append(payload)
-        if len(writes) == 1:
-            original_write(target, payload)
-            request.cancel()
-        else:
-            raise OSError(sentinel)
-    monkeypatch.setattr(storage, "atomic_write_bytes", fail_rollback)
-    if cleanup_fails:
-        original_unlink = type(path).unlink
-        def fail_unlink(target, *args, **kwargs):
-            if target == path:
-                raise OSError(sentinel)
-            return original_unlink(target, *args, **kwargs)
-        monkeypatch.setattr(type(path), "unlink", fail_unlink)
-    with pytest.raises(RuntimeError, match="rollback|cleanup"):
-        storage.persist_imap_credentials(request)
-    assert "rollback failed (OSError)" in caplog.text
-    assert sentinel not in caplog.text
-    if cleanup_fails:
-        assert "saved file needs removal (OSError)" in caplog.text
-        assert path.read_bytes().startswith(b"sskey::")
-    else:
-        assert not path.exists()
 
 
 def _busy_flock(busy_attempts):

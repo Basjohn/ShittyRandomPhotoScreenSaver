@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import tempfile
 import threading
 
 from core.logging.logger import get_logger
@@ -82,12 +83,20 @@ def load_imap_credentials(path: Path) -> tuple[str | None, str | None]:
 
 @dataclass(repr=False)
 class ImapSaveRequest:
+    """One Save press.
+
+    One outcome, decided in one place: the commit point inside
+    ``persist_imap_credentials`` (the ``os.replace`` of the verified file).
+    ``cancel`` before it prevents any write; once the file is committed the
+    save is published to the backend whatever happens to the widget that asked.
+    """
     path: Path
     email: str
     password: str
     cancelled: threading.Event = field(default_factory=threading.Event)
     lifetime: threading.Event | None = None
     publication_lock: threading.Lock = field(default_factory=threading.Lock)
+    seq: int = 0
 
     def current(self) -> bool:
         return not self.cancelled.is_set() and not (self.lifetime is not None and self.lifetime.is_set())
@@ -102,49 +111,60 @@ class ImapSaveRequest:
         self.password = ""
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(repr=False)
 class PreparedImapSave:
+    """A committed save: the file already holds these credentials."""
     request: ImapSaveRequest
+    email: str = ""
+    password: str = ""
+
+    def release(self) -> None:
+        self.email = ""
+        self.password = ""
+
+
+def _write_sibling(path: Path, protected: bytes) -> Path:
+    """Write the replacement beside the live file; the live file is untouched."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(protected)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+    return Path(name)
 
 
 def persist_imap_credentials(request: ImapSaveRequest) -> PreparedImapSave:
-    """Worker-only disk/crypto operation; cancelled requests never publish."""
+    """Worker-only disk/crypto operation.
+
+    The replacement is written to a temp sibling and ``os.replace``d over the
+    live file only at the commit point, so a cancel before it leaves the old
+    file byte-for-byte untouched and nothing ever needs restoring. Windows
+    writes the same DPAPI-over-JSON bytes as before.
+    """
     if not request.current():
         raise RuntimeError("IMAP save was cancelled")
-    data = json.dumps({"email": request.email, "app_password": request.password}).encode("utf-8")
+    email, password = request.email, request.password
+    if not email or not password:
+        raise RuntimeError("IMAP save was cancelled")
+    data = json.dumps({"email": email, "app_password": password}).encode("utf-8")
     protected = encrypt_user_data(data, purpose=PURPOSE)
     with request.publication_lock:
         with _file_lock(request.path):
             if not request.current():
                 raise RuntimeError("IMAP save was cancelled")
-            previous = request.path.read_bytes() if request.path.exists() else None
-            if IS_LINUX:
-                atomic_write_bytes(request.path, protected)
-            else:
-                # Preserve Windows DPAPI format and direct-write behavior.
-                request.path.write_bytes(protected)
-            if not request.current():
-                # A cancellation that arrived during replacement is resolved on
-                # this worker, before releasing the shared file/publication gate.
-                try:
-                    if request.path.read_bytes() == protected:
-                        if previous is None:
-                            request.path.unlink()
-                        elif IS_LINUX:
-                            atomic_write_bytes(request.path, previous)
-                        else:
-                            request.path.write_bytes(previous)
-                except Exception as rollback:
-                    logger.error("[GMAIL_BACKEND] Cancelled IMAP save rollback failed (%s)", type(rollback).__name__)
-                    try:
-                        if request.path.read_bytes() == protected:
-                            request.path.unlink()
-                    except Exception as cleanup:
-                        logger.critical("[GMAIL_BACKEND] Cancelled IMAP credential cleanup failed; saved file needs removal (%s)", type(cleanup).__name__)
-                        raise RuntimeError("Cancelled IMAP credential cleanup failed") from None
-                    raise RuntimeError("Cancelled IMAP save rollback failed; replacement was removed") from None
-                raise RuntimeError("IMAP save was cancelled during publication")
-    return PreparedImapSave(request)
+            sibling = _write_sibling(request.path, protected)
+            try:
+                if not request.current():
+                    raise RuntimeError("IMAP save was cancelled")
+                os.replace(sibling, request.path)  # the commit point
+            finally:
+                sibling.unlink(missing_ok=True)
+    return PreparedImapSave(request, email, password)
 
 
 def remove_imap_credentials(path: Path) -> None:

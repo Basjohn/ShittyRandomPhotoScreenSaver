@@ -72,6 +72,8 @@ class GmailBackend(QObject):
         self._imap_client: Optional[GmailImapClient] = None
         self._imap_save_request: ImapSaveRequest | None = None
         self._imap_publication_lock = threading.Lock()
+        self._imap_save_seq = 0
+        self._imap_floor_seq = 0  # saves at or below this were published or revoked by sign-out
 
         self._oauth_manager = oauth_manager or GmailOAuthManager.instance()
         self._oauth_client: Optional[GmailClient] = None
@@ -344,20 +346,32 @@ class GmailBackend(QObject):
         self.cancel_imap_save()
         request = ImapSaveRequest(Path(self._imap_creds_path), email_address, app_password, lifetime=lifetime,
                                   publication_lock=self._imap_publication_lock)
+        self._imap_save_seq += 1
+        request.seq = self._imap_save_seq
         self._imap_save_request = request
         return request
 
     def install_prepared_imap(self, prepared: PreparedImapSave) -> bool:
-        """GUI-only state publication after the worker durably stored this request."""
+        """GUI-only publication of a save whose file was already committed.
+
+        The file on disk is the truth: a committed save is published even if the
+        widget that asked is gone or a later request superseded it (a failed
+        successor then leaves disk and memory in agreement). Only a newer
+        publication or a sign-out that removed the file refuses it.
+        """
         if not isinstance(prepared, PreparedImapSave):
             raise TypeError("Expected prepared IMAP save")
         request = prepared.request
-        if self._imap_save_request is not request or not request.current():
+        if not prepared.email or not prepared.password or request.seq <= self._imap_floor_seq:
+            prepared.release()
             return False
-        self._imap_email = request.email
-        self._imap_password = request.password
-        self._imap_save_request = None
+        self._imap_floor_seq = request.seq
+        self._imap_email = prepared.email
+        self._imap_password = prepared.password
+        if self._imap_save_request is request:
+            self._imap_save_request = None
         request.release()
+        prepared.release()
         self._imap_client = None
         self.auth_state_changed.emit()
         return True
@@ -377,6 +391,7 @@ class GmailBackend(QObject):
         except Exception as exc:
             logger.warning("[GMAIL_BACKEND] Failed to delete IMAP credentials (%s)", type(exc).__name__)
             raise RuntimeError("Saved Gmail credentials could not be removed; retry Sign Out") from None
+        self._imap_floor_seq = self._imap_save_seq  # saves committed before this are revoked
         self._imap_email = None
         self._imap_password = None
         self._imap_client = None
