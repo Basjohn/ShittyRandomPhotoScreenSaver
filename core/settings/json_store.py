@@ -31,7 +31,7 @@ from core.settings.change_set import (
     visualizer_values,
 )
 from core.settings.legacy_setting_aliases import promote_dashboard_section
-from core.settings.session_changes import STORE_RELOADED
+from core.settings.session_changes import ABSENT, STORE_RELOADED
 from core.settings.owner_files import (
     LAYOUT_VERSION,
     OWNERS,
@@ -159,7 +159,7 @@ class JsonSettingsStore:
                     continue
                 self._load_from_disk_locked()
                 # A load replaces the whole state: there are no exact keys, so observers are told with the sentinel.
-                self._notify_observers_locked([STORE_RELOADED])
+                self._notify_observers_locked([STORE_RELOADED], {})
                 return
 
         raise SettingsDurabilityError(
@@ -414,22 +414,57 @@ class JsonSettingsStore:
         for owner in names:
             self._dirty_owners[owner] = self._state_revision
 
-    def _notify_observers_locked(self, keys: list) -> None:
+    def _notify_observers_locked(self, keys: list, previous: Mapping[str, Any]) -> None:
         """Observers run after ``_data`` changed and before the dirty mark: one that raises is logged and skipped, so the
-        change is never left unmarked (and the writer never loses it)."""
+        change is never left unmarked (and the writer never loses it). ``previous`` is ``_previous_values``."""
         for observer in list(self._change_observers):
             try:
-                observer(keys)
+                observer(keys, previous)
             except Exception:
                 logger.exception("Settings change observer failed; the change is still recorded")
 
-    def _record_change_locked(self, keys: Iterable[str]) -> None:
-        """Record real changes: into the open set, or as a revision of their own (a set of one write)."""
+    @staticmethod
+    def _state_leaf(state: Mapping[str, Any], key: str) -> Any:
+        """The value ``key`` names in a flat state (a flat key, or the child of a structured root), else ``ABSENT``.
+        The stored object itself: the caller copies it before it keeps it."""
+        if key in state:
+            return state[key]
+        root, _, name = key.partition(".")
+        if name and root in _STRUCTURED_KEYS:
+            node = state.get(root)
+            if isinstance(node, Mapping) and name in node:
+                return node[name]
+        return ABSENT
+
+    def _previous_values(self, keys: list, before_state: Mapping[str, Any] | None,
+                         before_meta: Mapping[str, Any] | None = None) -> Dict[str, Any]:
+        """Per changed key, its value before the write (``ABSENT``: it did not exist), a copy the observer may keep.
+        A key the write sites could not resolve is ``ABSENT`` here only when it truly was absent in ``before_state``."""
+        state = before_state if before_state is not None else {}
+        meta = before_meta if before_meta is not None else {}
+        previous: Dict[str, Any] = {}
+        for key in keys:
+            if key.startswith(METADATA_PREFIX):
+                value = meta.get(key[len(METADATA_PREFIX):], ABSENT)
+            else:
+                value = self._state_leaf(state, key)
+            previous[key] = deepcopy(value)
+        return previous
+
+    def _record_change_locked(self, keys: Iterable[str], before_state: Mapping[str, Any] | None = None,
+                              before_meta: Mapping[str, Any] | None = None) -> None:
+        """Record real changes: into the open set, or as a revision of their own (a set of one write).
+
+        ``before_state`` (and ``before_meta`` for metadata keys) is the state the write replaced; the write sites build it
+        only while an observer is registered, so an idle store copies nothing."""
         keys = list(keys)
         if not keys:
             return
         self._change_ops += 1
-        self._notify_observers_locked(keys)
+        if self._change_observers:
+            self._notify_observers_locked(
+                keys, self._previous_values(keys, before_state, before_meta) if before_state is not None
+                or before_meta is not None else {})
         if self._open_keys is not None:
             self._open_keys.update(keys)
             return
@@ -468,9 +503,11 @@ class JsonSettingsStore:
             return self._last_change_set
 
     def observe_changes(self, observer) -> Any:
-        """Call ``observer(keys)`` for every real change, under the store lock, on the writing thread (so it must
-        only record: no store call, no Qt, no logging). The keys are exact, also for writes that publish no notice
-        (``emit_change=False``). Returns the function that removes the observer."""
+        """Call ``observer(keys, previous)`` for every real change, under the store lock, on the writing thread (so it
+        must only record: no store call, no Qt, no logging). The keys are exact, also for writes that publish no notice
+        (``emit_change=False``). ``previous`` maps each key to its value before the write, a copy the observer may keep
+        (``session_changes.ABSENT``: the key did not exist); a load passes ``{}`` with the ``STORE_RELOADED`` key.
+        Returns the function that removes the observer."""
         with self._lock:
             self._change_observers.append(observer)
 
@@ -526,7 +563,9 @@ class JsonSettingsStore:
             old = self._data.get(key)
             stored = share_unchanged(old, value)
             self._data[key] = stored
-            self._record_change_locked(state_change_keys(key, old, stored) if present else self._new_key_changes(key, stored))
+            self._record_change_locked(
+                state_change_keys(key, old, stored) if present else self._new_key_changes(key, stored),
+                ({key: old} if present else {}) if self._change_observers else None)
             return True
 
     @staticmethod
@@ -548,16 +587,25 @@ class JsonSettingsStore:
         with self._lock:
             return key in self._data
 
+    def peek_state_key(self, key: str) -> Any:
+        """The stored value a change key names (a flat key, the child of a structured root, ``metadata.<entry>``), or
+        ``ABSENT``. The stored object itself, for comparing only (``peek``'s rule)."""
+        with self._lock:
+            if key.startswith(METADATA_PREFIX):
+                return self._meta.get(key[len(METADATA_PREFIX):], ABSENT)
+            return self._state_leaf(self._data, key)
+
     def remove(self, key: str) -> None:
         with self._lock:
             if key in self._data:
                 old = self._data.pop(key)
-                self._record_change_locked(state_change_keys(key, old, None) or [key])
+                self._record_change_locked(state_change_keys(key, old, None) or [key],
+                                           {key: old} if self._change_observers else None)
 
     def clear(self) -> None:
         with self._lock:
             old, self._data = self._data, {}
-            self._record_change_locked(self._differing_keys(old, {}))
+            self._record_change_locked(self._differing_keys(old, {}), old if self._change_observers else None)
 
     def allKeys(self) -> Iterable[str]:
         with self._lock:
@@ -574,8 +622,8 @@ class JsonSettingsStore:
             if not keys:
                 # Strictly the same state: the stored objects stay, no revision moves.
                 return
-            self._data = new
-            self._record_change_locked(keys)
+            before, self._data = self._data, new
+            self._record_change_locked(keys, before if self._change_observers else None)
 
     def _differing_keys(self, old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
         """The canonical keys whose stored values differ between two flat states (missing counts as different)."""
@@ -594,8 +642,9 @@ class JsonSettingsStore:
                        if name not in self._meta or not same_stored_value(self._meta[name], value)]
             if not changed:
                 return
+            before_meta = dict(self._meta) if self._change_observers else None
             self._meta.update(entries)
-            self._record_change_locked(f"{METADATA_PREFIX}{name}" for name in changed)
+            self._record_change_locked((f"{METADATA_PREFIX}{name}" for name in changed), before_meta=before_meta)
 
     def metadata(self) -> Mapping[str, Any]:
         with self._lock:

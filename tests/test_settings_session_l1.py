@@ -145,7 +145,7 @@ def _store(tmp_path):
 def test_the_store_observer_sees_exact_keys_including_silent_writes_and_stops_when_removed(tmp_path):
     store = _store(tmp_path)
     seen = []
-    remove = store.observe_changes(lambda keys: seen.append(sorted(keys)))
+    remove = store.observe_changes(lambda keys, previous: seen.append(sorted(keys)))
     store.setValue("ui.last_tab_key", "synthetic")
     store.setValue("timing.interval", 17)
     store.setValue("timing.interval", 17)             # unchanged: not a change, not observed
@@ -159,7 +159,7 @@ def test_an_open_and_close_that_writes_nothing_records_no_key(tmp_path):
     store = _store(tmp_path)
     store.setValue("timing.interval", 9)
     seen = []
-    remove = store.observe_changes(seen.extend)
+    remove = store.observe_changes(lambda keys, previous: seen.extend(keys))
     try:
         store.value("timing.interval")
         store.value("ui.last_tab_key", "")
@@ -206,7 +206,7 @@ def test_a_load_tells_observers_with_the_reload_sentinel(tmp_path):
     store.setValue("timing.interval", 5)
     store.sync()
     seen = []
-    remove = store.observe_changes(lambda keys: seen.append(list(keys)))
+    remove = store.observe_changes(lambda keys, previous: seen.append(list(keys)))
     try:
         store.load()
     finally:
@@ -223,7 +223,7 @@ def test_an_observer_that_raises_never_leaves_a_change_unmarked(tmp_path, monkey
     failures = []
     monkeypatch.setattr(json_store.logger, "exception", lambda *a, **k: failures.append(a))
 
-    def bad(_keys):
+    def bad(_keys, _previous):
         raise RuntimeError("observer failed")
     remove = store.observe_changes(bad)
     try:
@@ -242,7 +242,7 @@ def _notes_after(mark):
     return outside_store_changes_since(mark)
 
 
-def test_changing_the_active_widget_theme_is_noted_and_an_unchanged_one_is_not():
+def test_changing_the_active_widget_theme_is_no_longer_a_note_the_session_compares_it():
     import dataclasses
     from core.settings.session_changes import outside_store_change_mark
     from ui.widget_theme_active import DEFAULT_DARK_WIDGET_THEME, get_active_widget_theme, set_active_widget_theme
@@ -254,12 +254,12 @@ def test_changing_the_active_widget_theme_is_noted_and_an_unchanged_one_is_not()
         assert set_active_widget_theme(original) is False
         assert _notes_after(mark) == []
         assert set_active_widget_theme(other) is True
-        assert _notes_after(mark) == ["active Widget theme changed"]        # the note in set_active_widget_theme
+        assert _notes_after(mark) == []        # judged by identity at the close (test_settings_session_l2_journal), not noted
     finally:
         set_active_widget_theme(original)
 
 
-def test_replacing_the_widget_theme_catalogue_is_noted_and_the_same_one_is_not():
+def test_replacing_the_widget_theme_catalogue_is_no_longer_a_note_the_session_compares_it():
     import dataclasses
     from pathlib import Path
     from core.settings.session_changes import outside_store_change_mark
@@ -271,7 +271,7 @@ def test_replacing_the_widget_theme_catalogue_is_noted_and_the_same_one_is_not()
         cat.set_current_widget_theme_catalog(original)
         assert _notes_after(mark) == []
         cat.set_current_widget_theme_catalog(dataclasses.replace(original, canonical_default_path=Path("session-test")))
-        assert _notes_after(mark) == ["Widget theme catalogue replaced"]    # the note in set_current_widget_theme_catalog
+        assert _notes_after(mark) == []        # judged by identity at the close (test_settings_session_l2_journal), not noted
     finally:
         cat.set_current_widget_theme_catalog(original)
 

@@ -594,7 +594,7 @@ class SettingsSessionDriver:
         record["writes"] = {}
         self._remove_write_observer()
 
-        def observe(keys, _record=record, _driver=self):
+        def observe(keys, _previous=None, *, _record=record, _driver=self):
             _record["writes"].setdefault(_driver.phase, []).extend(sorted(str(k) for k in keys))
 
         self._write_observer_remove = engine.settings_manager.observe_store_changes(observe)

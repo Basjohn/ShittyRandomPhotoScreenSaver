@@ -21,6 +21,27 @@ NO_RUNTIME_CONSUMER_ROOTS = frozenset({"ui"})
 #: consumer, so a session that sees it rebuilds.
 STORE_RELOADED = "<store reloaded>"
 
+class _Absent:
+    """The value a store observer is given for a key that did not exist before the write."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "<absent>"
+
+    def __copy__(self) -> "_Absent":
+        return self
+
+    def __deepcopy__(self, memo) -> "_Absent":
+        return self
+
+    def __reduce__(self) -> str:
+        return "ABSENT"
+
+
+#: ``previous[key]`` for a key the write created. Compare with ``is``.
+ABSENT = _Absent()
+
 _outside_lock = threading.Lock()
 #: Bounded: a count of every note plus the latest reasons, so a long-lived process keeps nothing per note.
 _outside_count = 0
@@ -28,8 +49,9 @@ _outside_recent: deque[str] = deque(maxlen=16)
 
 
 def note_runtime_state_changed_outside_store(reason: str) -> None:
-    """Say that state the runtime reads changed without a store write (a preset file, a theme catalogue, the active
-    Widget theme). An open Settings session treats any such note made after it opened as a rebuild."""
+    """Say that state the runtime reads changed without a store write and has no identity a session could compare
+    (a Visualizer preset file, the curated tree). An open Settings session treats any such note made after it opened as
+    a rebuild. The active Widget theme and the Widget theme catalogue are not noted: the session compares them."""
     with _outside_lock:
         global _outside_count
         _outside_count += 1
