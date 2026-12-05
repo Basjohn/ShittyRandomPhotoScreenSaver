@@ -1157,7 +1157,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "(tools/live_check_settings_session.py: cycles, dwell, settle, browse, first, reopen, "
                              "negative=rebuild|freeze|collect|retain, expect=preserved|full-stop; "
                              "edit=family+chrome+dimming+look+otherlook+unknown+revert with expect=live|close-apply|"
-                             "rebuild makes named edits in the open session: tools/live_check_settings_edits.py); a gate that "
+                             "rebuild makes named edits in the open session: tools/live_check_settings_edits.py; "
+                             "resume=SECONDS compares a stretch before the first session with one after the last "
+                             "(with --process-samples): tools/live_check_resume.py); a gate that "
                              "fails, or a negative control it does not catch, fails the run")
     parser.add_argument("--mode-switch", metavar="AT[,AT]", type=parse_mode_switch,
                         help="make the production mode-cycle gesture AT s after the runner starts (one at a time); "
@@ -1252,7 +1254,7 @@ def _session_text(spec: dict) -> str:
              "control": "control", "grow": "grow", "variant": "variant", "maps": "maps",
              "hold_ms": "hold", "hold_cycle": "hold_cycle", "transition": "transition",
              "census": "census", "tab_first": "tab_first", "exit": "exit",
-             "edit": "edit", "still": "still", "drain_ms": "drain"}
+             "edit": "edit", "still": "still", "drain_ms": "drain", "resume_s": "resume"}
     return ",".join(f"{names[key]}={value}" for key, value in spec.items())
 
 
@@ -1472,11 +1474,20 @@ def _measure(args, out: Path, clip: Path | None) -> int:
         from tools.live_check_settings_session import exit_evidence, read_trace_events_safe
 
         state_path, trace = out / "settings_session.json", out / "logs" / "screensaver_frame_trace.bin"
+        resume_records, resume_loop_s = None, 0.0
+        if args.settings_session.get("resume_s"):
+            # The resume gate (tools/live_check_resume.py): the six-field trace records, and the recording's loop length
+            # when the engine worker loops it (so the after stretch can cover the same passage as the before stretch).
+            from tools.live_check_resume import read_trace_records
+
+            resume_records = read_trace_records(trace)
+            resume_loop_s = WORKER_PCM_LOOP_S if clip is not None and engine_worker_path(args.app_arg) else 0.0
         session = analyse_settings_session(
             json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else None,
             spec=args.settings_session, returncode=runner.returncode,
             trace_events=read_trace_events_safe(trace), samples=power_samples or None,
-            exit_evidence=exit_evidence(out, seen_tree, seconds=args.seconds) if exit_run else None)
+            exit_evidence=exit_evidence(out, seen_tree, seconds=args.seconds) if exit_run else None,
+            trace_records=resume_records, loop_s=resume_loop_s)
         (out / "settings_session_summary.json").write_text(json.dumps(session, indent=1, default=str), encoding="utf-8")
         # summary.json: the run's one headline record (the gates, the failures, the options), as every other run writes.
         (out / "summary.json").write_text(json.dumps({
