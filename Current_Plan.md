@@ -2221,10 +2221,10 @@ Context
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
 
 - Where the ladder stands (5 Dec): L0 (static and measured halves), L1 (the Dashboard session with the parked
-  Visualizer) and all of L2 (a to e) are merged; the L2 live proofs are owed. L3 is in scope in full (operator, 5 Dec) and
+  Visualizer) and all of L2 (a to e) are merged; L2's decisions are proven live, its pixels are not yet. L3 is in scope in full (operator, 5 Dec) and
   can start; today's full rebuild stays only as the labelled fallback. L4 to L7 are boxed below
   (operator, 5 Dec: "Break them down into boxes if possible at this stage").
-- Order from here: the L2 live proofs, L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
+- Order from here: the L2 pixel proof (offscreen), L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
   on can start beside L3's later boxes), L5, L6, L7. Each heading below owns its rung: a new finding goes under its
   rung's heading, never into a new section.
 - L0 map (`Docs/Future_Work/Live_Settings_L0_Impact_Map.md`): every Settings open is one fixed full stop
@@ -2510,9 +2510,19 @@ Context
   look leaf belongs to the current mode); a failure re-parks and rebuilds; the Widget theme is a rebuild (its
   typography context property has no setter); a field another owner moves (a Clock mode toggle) is accepted when the
   live model already holds the store's value.
-- [ ] L2-b live proof (lead, Display 1, recorded music): an appearance-only session keeps its generation and the
-  display shows the edit after close; a look edit of the current mode re-activates once; a look edit of another mode
-  does nothing visible; a forced failure rebuilds. Tests prove the projections, nothing has been seen live.
+- [x] L2-b live proof, decisions (lead, 5 Dec, Display 1, 3 cycles each, all gates passed; evidence
+  `D:/Temp/Scratch/SRPSS/evidence/settings/live_settings/20261205_l2_live`):
+  a family colour plus dimming, a look edit of
+  the current mode and a look edit of another mode each kept their generation; a global chrome edit and an unknown
+  key each rebuilt (the chrome rebuild is the coverage gap below, seen in the real engine).
+- [ ] L2 pixel proof: NOT PROVEN. The live check's stills are a readback of the Visualizer scene alone: no clock is
+  in them and their background reads the same at dimming 40 and 50, so no still can show a widget or dimming edit,
+  and its `stills` gate passes on "saved". Prove pixels offscreen instead (no display taken, no music needed): a
+  composed display with the clock bound, stills before the edit, while open, after Revert and after close, gated on
+  the family's area (differs while open, equals "before" after Revert, holds after close). Drop or narrow the live
+  check's `stills` gate so it claims nothing it cannot see.
+- [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
+  rebuild in the real engine.
 - [ ] L2-b coverage gap: the System Audio OSD (bound by default) and the feeds, stats and pulse families have no live
   entry, so a global chrome, border or shadow change still rebuilds on a default profile. Give each a live entry held
   to the same gate (live-applied projection equals a fresh bind's).
@@ -2531,8 +2541,10 @@ Context
   the dialog closes; a failed apply latches and the close rebuilds. A close after live applies always replaces the
   snapshot from the final store. A targeted apply advances the binder's baseline only for the instances it presented.
   The engine's settings-change route no longer starts a style fade on the parked Visualizer during a session.
-- [ ] L2-c live proof (lead, Display 1, recorded music): a family colour, a chrome value and dimming each show behind
-  the open dialog; a Visualizer look edit shows nothing until close; Revert returns the display; nothing unparks.
+- [x] L2-c live proof, bookkeeping (lead, 5 Dec, same runs): a family colour and dimming were presented while open
+  (one live apply per drain), a look edit presented nothing until close, the Visualizer stayed parked for the whole
+  session in every cycle, and a global chrome edit's live apply was refused and the close rebuilt. Pixels: the L2
+  pixel proof box under L2-b (the open and the reverted still were identical, with no clock in either).
 - [ ] L2-c cost on a real profile (lead, measured): a global chrome edit took 26 to 32 ms per drain on two offscreen
   displays with the default profile, every bound family re-projected on both. Measure a chrome slider drag on the
   real profile; if the dialog stutters, apply only the families whose projection changes.
@@ -2558,8 +2570,10 @@ Context
   (`control.ghost_action.disabled_text`). Look at the other disabled outlined buttons in Settings once, both themes.
 - [ ] L2-d: the blocked reason is only a tooltip, so "blocked" and "nothing changed" look the same in a still.
   Operator to judge whether that is enough once seen in the product.
-- [ ] L2-d live proof (lead, Display 1): a revert visibly returns the display (needs L2-c merged); the confirmation
-  over a running display; the tooltip on the disabled control.
+- [x] L2-d live proof, bookkeeping (lead, 5 Dec, same runs): after a family edit and after a look edit, Revert
+  emptied the journal, left nothing outstanding and the close kept its generation, three cycles each. Pixels: the
+  L2 pixel proof box under L2-b.
+- [ ] L2-d unseen: the confirmation over a running display; the tooltip on the disabled control.
 - [ ] L2-d unproven: the observer posts its queued refresh under the store lock (reasoned safe, untested under a
   racing background write); a revert writes the journaled `ui.*` view-state keys back (decide whether view state
   should be left alone).
