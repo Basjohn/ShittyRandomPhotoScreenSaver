@@ -313,6 +313,7 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     keeps the width it had (every family whole). Two tabs pinned a 220 px floor on it (Steam, System Stats),
     removed; the whole-dialog width guard never saw them because those pages are built lazily.
     - [ ] The whole-dialog guard in `tests/test_control_alignment.py` builds every lazy page before it checks.
+      Agent `a58a63251c4abc36a`, Sonnet, dispatched 5 Dec (with the `gpu_present_trace.py` artifact-paths defect).
   - No material (`off`): the window body paints the shell colour opaque under everything; the shadow margin stays
     translucent (alpha 255 in the body, 1 in the margin, with a negative control).
   - Tooltip: the two Borderless tooltips are rich text and wrap (239 px). The agent could not reproduce the
@@ -2484,6 +2485,13 @@ follow-ups with their evidence folders).
         Side notes: three placeholder QWidget shells per dialog for unbuilt lazy tabs (pre-existing); about 20
         invalid `QPanGesture` wrappers per cycle, origin not traced; cycle 2's photo swaps ran at 10/s
         against 60/s, recorded, not failed.
+    - [ ] L3 readiness inventory, read-only (operator, 5 Dec: "L3 is valuable, I don't like leaving edge or rare
+      cases to chance"): per L3 setting type, its keys, owner, existing retire and re-admit routes, what it holds,
+      rollback, risk, and a suggested order. Agent `ad9adbd47be07b559`, Sonnet, dispatched 5 Dec. The lead turns
+      the result into L3's boxes. L3 is in scope in full; today's rebuild stays only as the labelled fallback.
+    - Slots (operator, 5 Dec: could another agent take unrelated work at the same time?): yes. While one agent
+      holds Display 1 for live runs, the other two slots take work that needs no display and no timing
+      (tests, tools, read-only inventories, design prework).
     - [x] Red on main, found by the L1 agent and confirmed by the lead 5 Dec: 27 failures in
       `tests/test_visualizer_logical_edges_parity.py` (the test-built owner lacks `_presentation_resolver`
       and `_sync`) and `tests/test_studio_chrome.py::test_settings_uses_the_same_backdrop_mapping` (its dialog
