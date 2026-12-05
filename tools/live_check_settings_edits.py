@@ -33,6 +33,9 @@ cannot be evaluated is "not proven" and fails the run, it never passes):
   left nothing outstanding and no apply failed.
 * ``close``: the close decision and the identities against ``expect`` (below).
 * ``stills``: a still taken while open after the drain and one after the close, read back and saved (``still=0`` skips).
+  A SAVED-ONLY gate: each still is a readback of the Visualizer scene alone, with no widget and no dimming in it, so a
+  pass proves a file was written and nothing about what a widget or dimming edit shows. The pixel proof of those is
+  ``tests/test_settings_live_pixels_l2.py`` (a composed display, offscreen).
 
 ``expect=live``: decision keep, display identities and generations kept, no activation at close.
 ``expect=close-apply``: decision keep, identities kept, one same-mode activation at close for ``look`` (none for
@@ -565,7 +568,8 @@ def _judge_stills(gates: _Gates, index: int, record: dict, stills: list, wanted:
             gates.add("stills", index, NOT_PROVEN, f"{label} still {entry.get('file')} was not read back and saved "
                                                    f"({(found or {}).get('error') or 'no record'})")
         else:
-            gates.add("stills", index, PASS, f"{label} still {entry.get('file')} {found.get('size')}")
+            gates.add("stills", index, PASS, f"{label} still {entry.get('file')} {found.get('size')} saved (Visualizer scene only: "
+                                           "no widgets or dimming in it, so it proves nothing about them)")
 
 
 def analyse_edit_session(state: dict, spec: dict, completed: list, trace_events, samples, failures: list) -> dict:
