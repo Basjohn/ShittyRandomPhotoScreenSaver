@@ -78,6 +78,7 @@ def _run_live_check(monkeypatch, tmp_path, returncode, report=None):
     from tools import artifact_paths
 
     monkeypatch.setenv("APPDATA", str(_fake_appdata(tmp_path)))
+    monkeypatch.setattr(live_check.live_check_display_guard, "guard_visible_run", lambda *a, **k: None)  # its own tests
     monkeypatch.setattr(live_check.subprocess, "Popen", lambda *a, **k: _FakeRunner(returncode))
     if report is not None:
         monkeypatch.setattr(live_check, "_report", report)
@@ -180,6 +181,7 @@ def _run_with_runner(monkeypatch, tmp_path, ends_at):
         runner.returncode = 1
 
     monkeypatch.setenv("APPDATA", str(_fake_appdata(tmp_path)))
+    monkeypatch.setattr(live_check.live_check_display_guard, "guard_visible_run", lambda *a, **k: None)  # its own tests
     monkeypatch.setattr(live_check, "time", clock)
     monkeypatch.setattr(live_check.subprocess, "Popen", lambda *a, **k: runner)
     monkeypatch.setattr(live_check, "_kill_tree", kill)

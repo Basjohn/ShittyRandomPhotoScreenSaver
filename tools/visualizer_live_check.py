@@ -10,6 +10,11 @@ Python (every GL call hands the GIL over; while the logical tick runs, the rende
 per 5 ms switch interval). This runs the real ``main_dashboard.py`` and reports that whole chain, so a new or changed mode
 meets it before the operator does.
 
+* **Display 0 is never used (prevention, ``tools/live_check_display_guard.py``):** a visible run is refused (exit 8,
+  before any window, QML engine or display manager exists) unless ``--display N`` names a screen that is not the
+  primary one, the primary asked of Qt; a run on Qt's offscreen platform shows nothing and is allowed. Every display
+  generation, rebuilt ones included, is confined to N by the saver's ``--only-display``; the Settings dialog is placed
+  on N before its first show (``tools/live_check_settings_session.py``).
 * **Display safety:** the saver runs from a COPY of ``%APPDATA%\\SRPSS`` (mode, preset and ``--set`` overrides are
   written into the copy only) with its display windows given an empty window region (no pixel and no click, yet presented as an ordinary window: opacity 0 or click-through would make it layered), never topmost and never focused. A guard
   checks every visible window of the run once a second and kills the run if any is not; ``--visible`` opts out (an
@@ -107,6 +112,7 @@ from tools.live_check_settings_session import (  # noqa: E402  (stdlib-only at i
     analyse_settings_session, parse_settings_session, print_settings_session,
 )
 from tools.live_check_stills import analyse_stills, parse_stills, print_stills  # noqa: E402  (stdlib-only at import)
+from tools import live_check_display_guard  # noqa: E402  (stdlib-only at import)
 from tools import live_check_resources  # noqa: E402  (stdlib-only at import)
 from tools import live_check_transition_session  # noqa: E402  (stdlib-only at import)
 from tools.live_check_transition_session import parse_session_names  # noqa: E402
@@ -738,6 +744,15 @@ def _discard_perf_hud_text(scene) -> None:
     scene._perf_hud_pending = None
 
 
+def saver_argv(seconds: float, display: int | None, no_updates: bool, app_args) -> list[str]:
+    """The saver's argv. ``--only-display`` is the product's process-wide admission (``core.diagnostics.experiment_flags``):
+    ``DisplayManager._get_allowed_screen_indices`` reads it on every display generation the run builds, a Settings
+    rebuild included, in place of the profile's selected displays."""
+    return [str(ROOT / "main_dashboard.py"), "--perf", "--usage", "--frame-trace", "--exit-after", str(int(seconds)),
+            *(["--noupdates"] if no_updates else []), *(["--only-display", str(display)] if display is not None else []),
+            *app_args, "/s"]
+
+
 def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_start: float, mode: str,
             display_off: list[tuple[float, float]] | None = None,
             settings_roundtrip: list[float] | None = None, roundtrip_memory: tuple[str, ...] = (),
@@ -761,9 +776,7 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
     isolate_profile_paths(out)
     # --usage as the operator always runs: its sampler is part of the live shape (a 15 s GIL-held hitch, 2026-10-31).
     # ``display``: the product's RUN flag naming one screen (the saver's logs number them), so a run measures one size.
-    sys.argv = [str(ROOT / "main_dashboard.py"), "--perf", "--usage", "--frame-trace", "--exit-after", str(int(seconds)),
-                *(["--noupdates"] if no_updates else []), *(["--only-display", str(display)] if display is not None
-                                                           else []), *app_args, "/s"]
+    sys.argv = saver_argv(seconds, display, no_updates, app_args)
     phases.production_startup()
     if gpu_units is not None:
         from tools import live_check_gpu_units
@@ -813,7 +826,7 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
 
         probe = RoundTripMemoryProbe(roundtrip_memory, out_dir=out) if roundtrip_memory else None
         session_runner = SettingsSessionDriver(settings_session, began=began, state_path=out / "settings_session.json",
-                                               out_dir=out, memory_probe=probe)
+                                               out_dir=out, memory_probe=probe, display=display)
         session_runner.install()
         atexit.register(session_runner.finish)
     if mode_switch:
@@ -1086,7 +1099,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "widgets.spotify_visualizer.enabled=false)")
     parser.add_argument("--display", type=int, metavar="N",
                         help="run on screen N only (the product's --only-display, windows still invisible): one "
-                             "measured size; default every display the profile selects")
+                             "measured size. REQUIRED and never the primary screen, unless the run is on Qt's offscreen "
+                             "platform; a refused run exits 8 before anything is created "
+                             "(tools/live_check_display_guard.py)")
     parser.add_argument("--setting", action="append", default=[], type=parse_setting, metavar="DOTTED.KEY=JSON",
                         help="any persisted setting, written to the copied profile through SettingsManager and read "
                              "back (as tools/d1_run.py --setting); a refused key fails the run (exit 6)")
@@ -1291,6 +1306,10 @@ def main(argv: list[str] | None = None) -> int:
                 gpu_units=args.gpu_units, still_frames=args.still_frames, still_gap_ms=args.still_gap_ms,
                 settings_session=args.settings_session)
         return 0
+    # Before any window, QML engine or display manager exists: a visible run needs a named, non-primary screen.
+    refused = live_check_display_guard.guard_visible_run(args.display, tool="tools/visualizer_live_check.py")
+    if refused:
+        return refused
     out = artifact_paths.checked_output(args.out) if args.out is not None else default_out(args)
     if clip is not None and not clip.exists():
         raise SystemExit(f"recording not found: {clip}")

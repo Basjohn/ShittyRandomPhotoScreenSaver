@@ -15,6 +15,14 @@ click: the live check's own method for the display windows), never topmost and n
 once-a-second guard (``tools/visualizer_live_check.py``) kills the run if any window of the run could show a pixel. A
 popup (``StyledPopup.exec``) is answered "dismissed" without showing and fails the run.
 
+**Only on the named display.** The run is confined to ``--display N`` (never the primary screen: the parent refuses it,
+``tools/live_check_display_guard.py``). Both routes show the dialog on that screen by construction: before the dialog's
+first show the driver centres it on screen N (the product's restored ``ui.dialog_geometry`` from the profile copy and
+Qt's default centring, which takes the primary screen, are both overridden before any show); a dialog that cannot fit
+there is never shown and the run exits 8. The session route's owner window is the display window of screen N (the only
+one the run builds); the legacy route's rebuilt generations stay on N through the process-wide ``--only-display``.
+The Studio is not opened by this driver and a Studio window is refused.
+
 **Per cycle, three snapshots** (before the request, with the dialog open and browsed, after the engine is idle again
 and settled):
 
@@ -51,12 +59,15 @@ from __future__ import annotations
 import gc
 import json
 import math
+import os
 import statistics
 import sys
 import time
 import weakref
 from functools import partial
 from pathlib import Path
+
+from tools import live_check_display_guard
 
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
@@ -326,9 +337,13 @@ class SettingsSessionDriver:
     """Runner side: ``spec['cycles']`` open/browse/close cycles, one at a time, each recorded in full."""
 
     def __init__(self, spec: dict, *, began: float, state_path: Path | None, out_dir: Path | None = None,
-                 memory_probe=None, memory=None) -> None:
+                 memory_probe=None, memory=None, display: int | None = None, abort=None) -> None:
         from tools.live_check_settings_roundtrip import process_memory
 
+        #: The screen index the run is confined to (``--display``): every top-level window of this driver is placed on
+        #: it before its first show (``tools/live_check_display_guard.py``).
+        self.display = display
+        self._abort = abort if abort is not None else os._exit
         self.spec = dict(spec)
         self.began = float(began)
         self.state_path = Path(state_path) if state_path is not None else None
@@ -454,8 +469,29 @@ class SettingsSessionDriver:
                                         "session_open": self.session_open, "at": self._now(),
                                         "collected": int(info.get("collected", 0)), "perf_ns": time.perf_counter_ns()})
 
-    def install_dialog_patches(self) -> None:
-        """Invisible, never focused; the product's show/open/exec path itself is untouched. ``StyledPopup.exec`` fails."""
+    def _refuse(self, what: str, reason: object) -> None:
+        """A window that cannot be placed on the named screen is never shown: the run ends here (exit code 8)."""
+        self._event("window_refused", window=what, reason=str(reason))
+        print(f"REFUSED: {what}: {reason}", file=sys.stderr, flush=True)
+        self._abort(live_check_display_guard.EXIT_REFUSED)
+
+    def _place_before_show(self, widget, what: str) -> None:
+        """Decide where ``widget`` appears before its first show: centred on the named screen, whatever the product's
+        restored geometry or default placement would do (both route's dialogs, the legacy one has no display window
+        to be owned by). Prevention: the window is moved before it exists on any screen, never closed after."""
+        try:
+            screen = live_check_display_guard.screen_for_display(self.display)
+            if screen is None:
+                return
+            placed = live_check_display_guard.place_on_screen(widget, screen)
+            self._event("window_placed", window=what, display=self.display,
+                        rect=[placed.x(), placed.y(), placed.width(), placed.height()])
+        except live_check_display_guard.DisplayRefused as exc:
+            self._refuse(what, exc)
+
+    def install_dialog_patches(self, dialog_class=None, studio_surface_class=None) -> None:
+        """Invisible, never focused, on the named screen; the product's show/open/exec path itself is untouched.
+        ``StyledPopup.exec`` fails; the Studio (not opened by this driver) is refused."""
         if self._installed:
             return
         self._installed = True
@@ -463,12 +499,17 @@ class SettingsSessionDriver:
         from engine import engine_handlers
         from ui.styled_popup import StyledPopup
 
-        dialog_class = engine_handlers._settings_dialog_class()
+        if dialog_class is None:
+            dialog_class = engine_handlers._settings_dialog_class()
+        if studio_surface_class is None:
+            from ui.studio.surface import StudioWindowSurface as studio_surface_class
         driver = self
         set_visible = dialog_class.setVisible
+        studio_surface_class.show = lambda surface: driver._refuse("Studio window", "the harness opens no Studio")
 
         def invisible_set_visible(dialog, visible):
             if visible and not dialog.isVisible():
+                driver._place_before_show(dialog, "Settings dialog")
                 dialog.setWindowFlag(Qt.WindowType.WindowDoesNotAcceptFocus, True)
                 hwnd = int(dialog.winId())              # the native window exists, not yet shown
                 if sys.platform == "win32" and hwnd:
