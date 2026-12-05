@@ -2551,8 +2551,9 @@ Context
 - [x] Seen nearby, checked with L3-c (6 Dec): `engine_lifecycle.py:811` is covered (the teardown stops the
   coordinator and timer first); the refresh timer defect was real and is fixed.
 - [ ] Defect (L3-d, decided 6 Dec): after a live mode switch, a custom Visualizer rectangle stored in the old
-  single-profile form stays with the old mode; a restart moves it to the new mode. Make the Settings switch
-  and the menu switch end where a fresh start from the same store does, with a test against the fresh start.
+  single-profile form stays with the old mode; a restart moves it to the new mode. Not started; only old
+  installs are affected. If built: the Settings switch only, tested against the fresh start; the menu switch
+  keeps its behaviour unless the operator asks.
 - [ ] Side defects (L3-b audits, 6 Dec), none chased:
   - The `[VIS_ROUTING]` trace is emitted once per generation, so a live admission is not traced there.
   - A topology change deferred during a session can make the live unit choice differ until the replay rebuilds.
@@ -3278,7 +3279,7 @@ engineering decisions based on the project and architecture?"). The operator may
   learned-levels list in section 3 is a record only. No reactivity work starts without the operator asking.
 - **Decided:** after a live mode switch from Settings, a custom Visualizer rectangle stored in the old
   single-profile form follows to the new mode, as a restart does: a live change must end where a fresh start
-  from the same store would. The menu switch is brought to the same rule. (defect box in 1B.8)
+  from the same store would. The menu switch is NOT changed by this. (defect box in 1B.8, not started)
 - **Decided:** the Preset 4 tag gate (7.1) is a lead look only, never a test. Presets are operator-mutable.
 
 ## 3. Lead and agents: active, paused and queued work
