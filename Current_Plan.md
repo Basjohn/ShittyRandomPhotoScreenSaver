@@ -314,6 +314,13 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     removed; the whole-dialog width guard never saw them because those pages are built lazily.
     - [ ] The whole-dialog guard in `tests/test_control_alignment.py` builds every lazy page before it checks.
       Agent `a58a63251c4abc36a`, Sonnet, dispatched 5 Dec (with the `gpu_present_trace.py` artifact-paths defect).
+      Not merged yet. Built: the guard builds lazy pages and every Visualizer mode body; 23 pinned minimum
+      widths removed from the Widgets tab (7 boxes shrink to their content, 16 pins were no-ops); six tools
+      follow the artifact-paths contract. Lead rulings sent 5 Dec: the pinned-game combo (editable, fed by game
+      titles, 1333 px for a 120-character title) sizes by a bounded contents length with a list that fits every
+      title, as one StyledComboBox rule; the seven packaging tools whose outputs CI consumes go on the
+      contract's allowlist with reasons. The agent must also run each changed tool once and look at its own
+      before and after captures (it reported numbers only).
   - No material (`off`): the window body paints the shell colour opaque under everything; the shadow margin stays
     translucent (alpha 255 in the body, 1 in the margin, with a negative control).
   - Tooltip: the two Borderless tooltips are rich text and wrap (239 px). The agent could not reproduce the
@@ -334,8 +341,8 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     - Combo list: the popup window gives up the native drop shadow and is frameless, the view's border only
       reserves the width, and one stroke (`ComboPopupOutline`) draws the outline at the field's border width.
       The frameless flag and the solid surface (`@@solid:` macro) are the lead's: on the real window the list
-      kept an opaque black backing outside its rounded shape (black squares, large in Borderless), which no
-      offscreen capture shows. Rule kept: a popup change is judged on a real window.
+      kept an opaque black backing outside its rounded shape (black squares, large in Borderless). An offscreen
+      grab has no window backing, so a popup change is judged on a real window.
     - Selected list row: its accent line is the left border and curved with the rounder Borderless row (operator,
       5 Dec); the row's left corners are now square, the line straight.
     - Found by the same real-window run, the lead's own Font fix: the Font list grew by the difference on every
@@ -343,9 +350,29 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
       repeated-open test that fails on the old code.
     - The operator's installed Dashboard was running topmost on Display 1 during the check; a real-window capture
       must raise its own windows above it (done in the scratch driver) or it grabs the Dashboard.
-    - [ ] Left by the agent: `_body_radius` assumes fields and combos are pills (half the height) though some
-      style radii are 17 to 20; the Studio chrome cast (`ui/studio/chrome.py`) still uses the unfitted
-      `cast_shadow_path`. Check both when the Studio is next captured in Borderless.
+    - [ ] The Studio chrome cast (`ui/studio/chrome.py`) still uses the unfitted `cast_shadow_path`. Check when
+      the Studio is next captured in Borderless.
+  - Settings look, round 3 (operator, 5 Dec: "the captures DID show the issues that I pointed out to you. I saw
+    these in the captures myself. YOU and Sonnet did not look at them properly"; "those combobox dots/circles
+    in those captures are misaligned as well"): done by the lead, `0ca6738be`. Evidence:
+    `.artifacts/evidence/settings/borderless_settings/20261205_look3_fields/` and `20261205_look3_dots/`.
+    - The miss was the lead's: round 2's captures were judged at reduced size, and the agent's note that
+      `_body_radius` assumed pills was parked instead of read as the cause. Rule (already in memory, broken
+      here): every capture is judged at 3x or more on the area the operator named, both modes, both wallpapers,
+      before anything is called done.
+    - Corner slivers under Borderless fields: the cast was cut as a pill (half the height) while the style sheet
+      draws 14 to 20 px. One source now: `FIELD_RADIUS_PX` in `ui/tabs/shared_styles.py`, read by the sheets
+      (`@@fieldradius:` macro) and by the cast (`field_radius_px`).
+    - Combo dot: it was placed from the widget rectangle less an offset guessed from the width (about 2 px low
+      on a narrow combo, 1 px high on a wide one). It is centred on the visible body. The test fails on the old
+      code.
+    - Found at zoom, not reported by anyone: the spin-box dots and the combo knob vanished into the field in
+      many themes (dot authored in the field's own colour; Burgundy Mint in both modes, Alpine Observatory and
+      Pearl Blush bordered). The resting dot now keeps the 3:1 non-text floor against the resting field fill in
+      both modes, by the least move; hover and pressed colours stay the theme's own (the authoring-identity
+      test stays green). 109 of 200 theme and mode pairs moved.
+    - [ ] Not rechecked on a real window (Display 1 was held by the L1 agent); geometry and colour only, no
+      popup involved. Look once when Display 1 is next free.
     - [ ] Not run: `tests/test_settings_*` as a whole after this merge (the agent's broad run was stopped at
       55 %, its failures unread). With the next chunked suite.
 - Side defects: `test_a_latched_button_reads_clearly_inset` and
@@ -2485,13 +2512,34 @@ follow-ups with their evidence folders).
         Side notes: three placeholder QWidget shells per dialog for unbuilt lazy tabs (pre-existing); about 20
         invalid `QPanGesture` wrappers per cycle, origin not traced; cycle 2's photo swaps ran at 10/s
         against 60/s, recorded, not failed.
-    - [ ] L3 readiness inventory, read-only (operator, 5 Dec: "L3 is valuable, I don't like leaving edge or rare
-      cases to chance"): per L3 setting type, its keys, owner, existing retire and re-admit routes, what it holds,
-      rollback, risk, and a suggested order. Agent `ad9adbd47be07b559`, Sonnet, dispatched 5 Dec. The lead turns
-      the result into L3's boxes. L3 is in scope in full; today's rebuild stays only as the labelled fallback.
+    - [x] L3 readiness inventory, read-only (operator, 5 Dec: "L3 is valuable, I don't like leaving edge or rare
+      cases to chance"). Agent `ad9adbd47be07b559`, Sonnet, finished 5 Dec. L3 is in scope in full; today's
+      rebuild stays only as the labelled fallback.
+      - What blocks live admission today: `bind_families` and `bind` are one-shot per generation
+        (`rendering/quick/widgets/family_binder.py:288`, `:334`); the Visualizer is admitted only from
+        `initialize_displays` (`display_manager.py:3289`, `_admit_quick_visualizer` `:3498`);
+        `_on_settings_changed` (`screensaver_engine.py:2457`) handles only interval, `display.mode`, shuffle,
+        `sources`, `widgets` and `fullscreen_overlays`.
+      - L3 boxes, in the suggested order (size S, M, L); each starts after L1 and L2 are merged:
+        - [ ] L3-d Mode switch (S): live with rollback today; per-mode edits do not reach the running mode
+          (model snapshot).
+        - [ ] L3-e Fullscreen overlay (S): mostly live.
+        - [ ] L3-c Provider and source (M): photo sources live; Media `set_provider` exists, the Settings
+          trigger is not wired.
+        - [ ] L3-g Edit commit (M): live except new admissions.
+        - [ ] L3-b Visualizer on and off (M): retire exists (`VisualizerHostBinding.retire`), no live admit
+          caller.
+        - [ ] L3-a Widget family on and off (L): disable only through Edit Save, no re-admit.
+        - [ ] L3-h Audio source (M): no settings key and no backend selector yet.
+        - [ ] L3-f Display placement (L): no single-unit retire or create; likely stays a rebuild with fade
+          (L4).
+      - [ ] Side defect from the inventory: the old RSS coordinator is not stopped when the source changes
+        (`engine_handlers.py:1023`). Fix with L3-c, or sooner if a slot is free.
     - Slots (operator, 5 Dec: could another agent take unrelated work at the same time?): yes. While one agent
       holds Display 1 for live runs, the other two slots take work that needs no display and no timing
       (tests, tools, read-only inventories, design prework).
+    - Compaction (operator, 5 Dec): `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is 27 for the lead and every agent; briefs
+      stay short, structured and literal.
     - [x] Red on main, found by the L1 agent and confirmed by the lead 5 Dec: 27 failures in
       `tests/test_visualizer_logical_edges_parity.py` (the test-built owner lacks `_presentation_resolver`
       and `_sync`) and `tests/test_studio_chrome.py::test_settings_uses_the_same_backdrop_mapping` (its dialog
