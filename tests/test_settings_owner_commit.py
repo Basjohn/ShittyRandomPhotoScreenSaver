@@ -60,7 +60,8 @@ def _record(store: JsonSettingsStore) -> Path:
 def _seed(store: JsonSettingsStore) -> None:
     """Both owner files on disk: one main key, one Visualizer section child, one Custom-cache entry."""
     store.setValue("plain.value", 1)
-    store.setValue("widgets", {"clock": {"enabled": True}, "spotify_visualizer": {"mode": "a"}})
+    store.setValue("widgets", {"clock": {"enabled": True},
+                               "spotify_visualizer": {"mode": "a", "shockwave_grid_terrain": {"h": [1]}}})
     store.setValue(CUSTOM, {"m": {"x": 1}})
     assert store.sync(wait=True, timeout=5.0) is True
 
@@ -149,7 +150,7 @@ def test_requests_name_exactly_the_owners_that_changed_and_an_unchanged_write_ma
         _set_main(store, 5)
         _set_visualizer(store, 6)
     assert store.sync(wait=True, timeout=5.0) is True
-    assert seen == [frozenset({MAIN_OWNER}), frozenset({VISUALIZER_OWNER}), frozenset(OWNERS)]
+    assert seen == [frozenset({MAIN_OWNER}), frozenset({VISUALIZER_OWNER}), frozenset({MAIN_OWNER, VISUALIZER_OWNER})]
 
 
 def test_one_change_set_across_both_owners_is_one_write_and_one_commit(tmp_path):
@@ -255,13 +256,13 @@ def test_a_lost_record_delete_after_both_files_are_new_is_not_a_failed_write(tmp
         _set_visualizer(store, 3)
     assert store.sync(wait=True, timeout=5.0) is True            # C5 completed the commit; C6 is best effort
     assert record.exists()
-    assert all(_bytes(store)[owner] != before[owner] for owner in OWNERS)
+    assert all(_bytes(store)[owner] != before[owner] for owner in (MAIN_OWNER, VISUALIZER_OWNER))
 
 
 # ------------------------------------------------------------------------------------------------ C0, foreign record
 def _foreign_record(store: JsonSettingsStore, new: dict[str, bytes], old: dict[str, bytes | None]) -> None:
     entries = [RecordEntry(name=owner, old_sha256=None if old[owner] is None else sha256_hex(old[owner]),
-                           new_sha256=sha256_hex(new[owner]), data=new[owner]) for owner in OWNERS]
+                           new_sha256=sha256_hex(new[owner]), data=new[owner]) for owner in new]
     _record(store).write_bytes(serialize_record(build_record(os.getpid() + 1, entries)))
 
 
@@ -328,7 +329,7 @@ def test_pending_requests_coalesce_with_the_union_of_their_owner_sets(tmp_path, 
     metrics = controller.metrics_snapshot()
     controller.close(timeout=5.0)
 
-    assert written == [(1, frozenset(OWNERS)), (3, frozenset(OWNERS))]
+    assert written == [(1, frozenset(OWNERS)), (3, frozenset({MAIN_OWNER, VISUALIZER_OWNER}))]
     assert metrics["coalesced"] == 1 and metrics["writes_completed"] == 2
     assert second.success is True and third.success is True    # shared acknowledgement
     assert all(p.exists() for p in owner_paths(path).values())

@@ -283,7 +283,8 @@ def test_a_refused_main_owner_resets_main_defaults_but_the_manager_keeps_the_vis
 def _record_for(base: Path, old: dict, new: dict) -> Path:
     from core.settings.owner_files import RecordEntry, build_record, serialize_record, sha256_hex
     entries = [RecordEntry(name=owner, old_sha256=None if old[owner] is None else sha256_hex(old[owner]),
-                           new_sha256=sha256_hex(new[owner]), data=new[owner]) for owner in OWNERS]
+                           new_sha256=sha256_hex(new[owner]), data=new[owner])
+               for owner in OWNERS if new[owner] is not None]
     path = record_path(_main(base))
     path.write_bytes(serialize_record(build_record(os.getpid() + 1, entries)))      # another process wrote it
     return path
@@ -320,7 +321,7 @@ def test_a_record_over_old_files_is_replayed_in_memory_the_load_writes_nothing_a
     assert store.sync(wait=True, timeout=5.0) is True
     assert not record.exists()
     rewritten = _owner_bytes(base)
-    assert all(rewritten[owner] != old[owner] for owner in OWNERS)  # both owner files were rewritten from the replayed image
+    assert all(rewritten[owner] != old[owner] for owner in (MAIN_OWNER, VISUALIZER_OWNER))  # both owner files were rewritten from the replayed image
     assert _image(_store(base)) == _image(store)
 
 

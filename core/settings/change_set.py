@@ -19,33 +19,132 @@ from core.settings.stored_values import changed_keys, same_stored_value
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 
 __all__ = [
+    "CARVED_LEAVES",
     "MAIN_OWNER",
     "METADATA_PREFIX",
+    "TERRAIN_OWNER",
     "VISUALIZER_OWNER",
     "ChangeSet",
+    "carved_leaf_values",
+    "carved_leaves_differ",
+    "is_missing",
+    "leaf_at",
     "owner_of",
     "state_change_keys",
+    "visualizer_differs_outside_carved",
+    "visualizer_values",
 ]
 
 MAIN_OWNER = "main"
 VISUALIZER_OWNER = "visualizer"
+TERRAIN_OWNER = "terrain"
 METADATA_PREFIX = "metadata."
 
 # The two stored parts the Visualizer owns: its section (a child of the ``widgets`` root) and the Custom cache (its
 # own root; ``core.settings.visualizer_presets.VISUALIZER_CUSTOM_STORAGE_KEY`` is the same string, pinned by a test).
 _VISUALIZER_PREFIXES = ("widgets.spotify_visualizer", "visualizer_custom_presets")
 
+# The carved leaves: exact leaf paths (nested keys of the store's image) stored in the ``terrain`` owner file instead of
+# the Visualizer file. The Shockwave Grid terrain heightmap, in the Visualizer section and in that mode's Custom cache
+# entry (``visualizer_custom_presets.<mode>.<key>``, bare keys). Another large leaf is one more row here.
+CARVED_LEAVES: tuple[tuple[str, ...], ...] = (
+    ("widgets", "spotify_visualizer", "shockwave_grid_terrain"),
+    ("visualizer_custom_presets", "shockwave_grid", "shockwave_grid_terrain"),
+)
+_CARVED_KEYS = tuple(".".join(path) for path in CARVED_LEAVES)
+_VISUALIZER_PATHS: tuple[tuple[str, ...], ...] = tuple(tuple(prefix.split(".")) for prefix in _VISUALIZER_PREFIXES)
+
 
 def owner_of(key: str) -> str:
-    """The owner of one canonical key: ``visualizer`` for the Visualizer section and the Custom cache, else ``main``.
+    """The owner of one canonical key: ``terrain`` for a carved leaf (or under one), ``visualizer`` for the rest of the
+    Visualizer section and the Custom cache, else ``main``.
 
     Pure; the bare ``widgets`` root is named only when its value is not a mapping, and belongs to ``main`` (a change
-    inside the root is named by its children, so a Visualizer change always carries a ``visualizer`` key).
+    inside the root is named by its children, so a Visualizer change always carries a ``visualizer`` key). A key that
+    contains a carved leaf (the section, the Custom cache) is still the Visualizer's: whether the terrain changed too
+    is decided by value (``carved_leaves_differ``), never by the key.
     """
+    for carved in _CARVED_KEYS:
+        if key == carved or key.startswith(carved + "."):
+            return TERRAIN_OWNER
     for prefix in _VISUALIZER_PREFIXES:
         if key == prefix or key.startswith(prefix + "."):
             return VISUALIZER_OWNER
     return MAIN_OWNER
+
+
+_MISSING: Any = object()
+
+
+def leaf_at(data: Mapping, path: tuple[str, ...]) -> Any:
+    """The value at ``path`` in nested mappings, or the module's ``MISSING`` marker (``is_missing``) when absent."""
+    node: Any = data
+    for name in path:
+        if not isinstance(node, Mapping) or name not in node:
+            return _MISSING
+        node = node[name]
+    return node
+
+
+def is_missing(value: Any) -> bool:
+    return value is _MISSING
+
+
+def carved_leaf_values(data: Mapping) -> dict[tuple[str, ...], Any]:
+    """The carved leaves present in ``data`` (the store's image or a nested snapshot), by path. Values are the stored
+    objects, not copies."""
+    found = {}
+    for path in CARVED_LEAVES:
+        value = leaf_at(data, path)
+        if value is not _MISSING:
+            found[path] = value
+    return found
+
+
+def carved_leaves_differ(old: Mapping[tuple[str, ...], Any], new: Mapping[tuple[str, ...], Any]) -> bool:
+    """Whether the carved leaves of two ``carved_leaf_values`` results differ (strictly: ``same_stored_value``)."""
+    if old.keys() != new.keys():
+        return True
+    return not all(same_stored_value(old[path], new[path]) for path in new)
+
+
+def visualizer_values(data: Mapping) -> dict[tuple[str, ...], Any]:
+    """The Visualizer-owned stored parts of ``data`` (the section and the Custom cache) by path; absent ones omitted."""
+    found = {}
+    for path in _VISUALIZER_PATHS:
+        value = leaf_at(data, path)
+        if value is not _MISSING:
+            found[path] = value
+    return found
+
+
+def _differs_outside_carved(old: Any, new: Any, path: tuple[str, ...]) -> bool:
+    if old is new:
+        return False
+    if not (type(old) is dict and type(new) is dict):
+        return not same_stored_value(old, new)
+    names = set(changed_keys(new, old))
+    names.update(name for name in old if name not in new)
+    for name in names:
+        child = path + (name,)
+        if child in CARVED_LEAVES:
+            continue
+        if name in old and name in new:
+            if any(carved[:len(child)] == child for carved in CARVED_LEAVES):
+                if _differs_outside_carved(old[name], new[name], child):
+                    return True
+            elif not same_stored_value(old[name], new[name]):
+                return True
+        else:
+            return True
+    return False
+
+
+def visualizer_differs_outside_carved(old: Mapping[tuple[str, ...], Any], new: Mapping[tuple[str, ...], Any]) -> bool:
+    """Whether two ``visualizer_values`` results differ anywhere but in the carved leaves (those are the terrain's)."""
+    if old.keys() != new.keys():
+        return True
+    return any(_differs_outside_carved(old[path], new[path], path) for path in new)
 
 
 @dataclass(frozen=True)

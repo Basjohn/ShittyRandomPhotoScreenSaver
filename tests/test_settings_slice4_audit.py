@@ -101,7 +101,7 @@ def _seed_both(base: Path) -> tuple[Path, dict]:
     assert store.sync(wait=True, timeout=5.0)
     flush_and_close_settings_persistence(timeout=2.0)
     main = Path(store.fileName())
-    return main, {owner: path.read_bytes() for owner, path in owner_paths(main).items()}
+    return main, {owner: path.read_bytes() for owner, path in owner_paths(main).items() if path.exists()}
 
 
 @pytest.mark.parametrize("owner", ["main", "visualizer"])

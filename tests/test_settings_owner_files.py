@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from core.settings.change_set import MAIN_OWNER, VISUALIZER_OWNER, owner_of
+from core.settings.change_set import MAIN_OWNER, TERRAIN_OWNER, VISUALIZER_OWNER, owner_of
 from core.settings.owner_files import (
     LAYOUT_VERSION,
     OWNERS,
@@ -97,7 +97,7 @@ def test_split_edge_shapes_stay_with_the_right_owner():
     parts = split_snapshot(non_mapping_root)
     assert parts[MAIN_OWNER] == non_mapping_root and join_snapshot(parts) == non_mapping_root
 
-    assert split_snapshot({}) == {MAIN_OWNER: {}, VISUALIZER_OWNER: {}}
+    assert split_snapshot({}) == {owner: {} for owner in OWNERS}
     assert join_snapshot({MAIN_OWNER: {}}) == {}
 
 
@@ -113,7 +113,8 @@ def test_join_merges_a_structured_root_from_both_owners_without_dropping_either_
 def test_file_names_follow_the_main_file_and_only_the_v3_main_has_a_legacy_sibling(tmp_path: Path):
     main = tmp_path / "settings_v3.json"
     paths = owner_paths(main)
-    assert paths == {MAIN_OWNER: main, VISUALIZER_OWNER: tmp_path / "settings_v3.visualizer.json"}
+    assert paths == {MAIN_OWNER: main, VISUALIZER_OWNER: tmp_path / "settings_v3.visualizer.json",
+                     TERRAIN_OWNER: tmp_path / "settings_v3.terrain.json"}
     assert record_path(main) == tmp_path / "settings_v3.commit.json"
     assert legacy_path(main) == tmp_path / "settings_v2.json"
     assert legacy_path(tmp_path / "settings_v2.json") is None
