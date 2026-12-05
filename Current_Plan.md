@@ -291,24 +291,28 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
   wallpapers. Judged: real blur holds on Glass, Mica and Frosted; the window edge reads without a border on a dark
   desktop; a navigation button with a transparent fill reads as a soft slot and needs no faint fill. Defects found
   go to the box below.
-- [ ] Borderless and light-theme defects from the real-dialog check (operator watched D1, 5 Dec: "Light theme filter
+- [x] Borderless and light-theme defects from the real-dialog check (operator watched D1, 5 Dec: "Light theme filter
   box looks like a double, can the borderless settings have a much more curved border radius? Also boxes like font
-  seem much wider."). One Sonnet agent, worktree (`ac696229b3597a22d`, dispatched 5 Dec); lead reviews captures over both wallpapers at 1x and 1.5x.
-  - [ ] Theme filter field on a light theme (Pearl Blush Frosted) shows a second, offset copy of its box and of its
-    placeholder text, bordered and borderless alike. Root cause first (suspect: the field's drop shadow drawn from
-    its whole painting, text included, and seen through its translucent fill). The shadow is the body's only; the
-    shadows stay.
-  - [ ] Borderless Settings gets a much rounder corner on what loses its border and is not round already: window,
-    panels and cards, sidebar, navigation and plain buttons, bucket headers, list rows, combo popup and tooltip.
-    Fields are already pills. Lead's reading of the operator's ask; one radius source, bordered state unchanged.
-  - [ ] "Boxes like font seem much wider": offscreen off/on geometry is equal (Font combo 324 px both ways). Measure
-    the visible fill extent on real captures, off against on, per field kind; fix only a real growth, and report
-    the numbers so the operator's reading can be answered.
-  - [ ] Matte Graphite [Single] (backdrop `off`, window fill alpha 230) shows the desktop through the window with
-    no blur, on a fresh open and after a live switch. Ruled by the lead: with no material there is nothing to blur,
-    so the window body paints opaque; the shadow margin stays translucent. Applies to every `off` theme.
-  - [ ] The Borderless Settings tooltip is one unwrapped line that runs off the display, on an unthemed white box;
-    wrap it and check tooltip theming on a dark and a light theme.
+  seem much wider."). Sonnet agent `ac696229b3597a22d`, merged 5 Dec (`11ee91b93`); lead reviewed the captures
+  over both wallpapers (Pearl Blush off and on, Matte Graphite, Alpine Steam page at 1.5x); evidence
+  `.artifacts/evidence/settings/borderless_settings/20261205_radius/`.
+  - Doubled filter field: `QGraphicsDropShadowEffect` casts the widget's whole painting, so under a translucent
+    fill (every light theme) the shadow of the text and box showed through. Fields, pills and bucket controls now
+    cast from the body's shape only, outside it (`ui/widgets/control_shadow.py`); navigation icons keep the old
+    effect. Accepted by the lead: bordered pixels of translucent buttons change by the same route (their text
+    shadow is gone too).
+  - Rounder borderless corner: one source, `settings_corner_radius` in `core/settings/surface_borders.py`
+    (`BORDERLESS_RADIUS_SCALE` 2.0, capped at half height where a style sheet draws it), for the window, sidebar,
+    panels, buttons, bucket headers, list frame and rows, popups, tooltip and the cast shadows. Bordered state
+    unchanged. The scale is the one number to raise if the operator wants rounder still.
+  - "Boxes like font seem much wider": no growth. Widget and visible fill extents are equal off and on (combo
+    142x61, Font combo 325x61, stepper 149x49, filter 356x46 at 1x); nothing changed.
+  - No material (`off`): the window body paints the shell colour opaque under everything; the shadow margin stays
+    translucent (alpha 255 in the body, 1 in the margin, with a negative control).
+  - Tooltip: the two Borderless tooltips are rich text and wrap (239 px). The agent could not reproduce the
+    single unwrapped line offscreen, so that is fixed by construction, not shown against the fault.
+  - [ ] Not yet seen on the real dialog: the new corners with real blur, the tooltip wrap, the opaque Matte
+    window. With the next real-window check.
 - Side defects: `test_a_latched_button_reads_clearly_inset` and
   `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) failed in the
   Borderless agent's related-files run but pass alone and after the dialog tests the triage agent tried
@@ -847,7 +851,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         widget and the borders cut instead of wrapping in the second"): the Friend Pulse card's Unavailable
         state lets its last line ("Connect Steam in Settings to see the friend roster.") run over the card's
         bottom border; the Anime News card cuts its two story tiles off at the bottom (their lower border is
-        gone) where the tiles should fit the card. One Sonnet agent, worktree.
+        gone) where the tiles should fit the card. One Sonnet agent, worktree. Agent `a5713610433e217be`, dispatched 5 Dec.
       Next: the defects box under Borderless Settings, L0's measured half, L1.
       Design ruled by the lead, 5 Dec (replaces "stored once" above; build agent `a1b825e91d7c489ae`, Sonnet 5.5
       Medium, worktree, dispatched 5 Dec 02:25Z):
