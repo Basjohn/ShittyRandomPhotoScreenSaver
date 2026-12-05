@@ -2206,11 +2206,35 @@ follow-ups with their evidence folders).
   Live Settings removes that moment (plan section 4A, gate A9). **One complete technical plan:**
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
-  - [ ] L0, static half (agent `a5dc11bb921e2fb96`, Sonnet 5.5 Medium, worktree, read-only, 5 Dec; displays
-    off, so no measurements): what Settings open and close do today per profile, the impact map (section,
-    consumer, how it reads, which rung it could take), the change listeners, whether each named harness
-    exercises a live path. Lands as `Docs/Future_Work/Live_Settings_L0_Impact_Map.md`. The measured half of
-    L0 (round-trip costs, resource census, GC baseline) waits for displays.
+  - [x] L0, static half, merged 5 Dec (agent `a5dc11bb921e2fb96`, Sonnet 5.5 Medium, read-only; five citations
+    spot-checked by the lead): `Docs/Future_Work/Live_Settings_L0_Impact_Map.md`. What it shows: every Settings
+    open is one fixed full stop (`engine.stop`, modal `exec()`, replacement runtime) with no code deciding what a
+    change needs; widget families, feeds, accessibility, input, shadow and theme settings are read once per
+    generation at `bind`; a Visualizer renderer gets its values only at mode activation; transitions and several
+    `display.*` keys are already re-read per use; live seams that exist are the Visualizer mode and preset
+    crossfade, `retire_widget`, and the logical park/resume; every named harness patches the dialog out, so none
+    exercises a live path. Still unknown (in the map, with reasons): what consumes the `accessibility` and `input`
+    projection, `timing` beyond `interval`, the exact delay of a transitions edit, whether the Visualizer worker
+    keeps its own copy of common and audio keys.
+    Lead's rulings on its open questions (5 Dec):
+    1. `cache.*`, `queue.history_size`, `workers.*` and the four start-time graphics keys are outside live apply by
+       definition: they take the explicit restart rung. No live work is spent on them.
+    2. A per-mode Visualizer edit uses the owner's existing same-mode activation; the fade rung only where the
+       change would visibly jump. No second route into a running mode.
+    3. The manager's widgets snapshot stays an immutable projection of one revision. A live apply replaces it and
+       hands the affected owner its new config; nothing mutates it in place.
+    4. The bind-once guard stays. Live apply is a separate, owner-scoped entry (apply, or retire and re-admit),
+       never a second `bind`.
+    5. The display manager being gone while Settings is open is today's state, and L1 removes it (modeless
+       dialog, runtime kept).
+    6. Live consumers subscribe by owner and read leaves; nothing new may depend on a whole-root payload.
+    7. CONFIG has no runtime, so it is a target for the session's store semantics only (save, cancel, undo).
+    8. The per-display `emit_change=False` write (`display_manager.py:4390`) is treated as a notice gap until L1
+       reads it and shows otherwise.
+    9. No Theme Studio check belongs to L0; they arrive with L2.
+    10. Edits reach the store at once today, with no cancel or journal: the explicit session semantics are L2's.
+    The measured half of L0 (round-trip costs, resource census, GC baseline) waits for displays. A harness that
+    drives the real dialog without patching `exec` is L1's first deliverable, since none exists.
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
     zombie QObject/GL/QRhi resource, unmanaged callback, leak, duplicate Visualizer/beat engine,
     orphaned provider/capture/COM subscriber, duplicated GUI owner, hidden timer or new Settings render
