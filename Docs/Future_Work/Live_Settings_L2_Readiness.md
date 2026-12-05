@@ -325,3 +325,46 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
   live model and the store, so the bound snapshot is stale by design); it refuses only when the live value and the store differ.
   Known limit: any bound family without a live entry (the System Audio OSD is bound by default)
   makes a global chrome, border or shadow change refuse, so those keys still rebuild for a default profile.
+
+## L2-c as built
+
+- Trigger: the store's observer, the one the journal uses (`SettingsSession.record`), so `emit_change=False` writes are
+  applied too (D2 ruled: the observer, never the notice). The observer runs on the writing thread under the store lock; it
+  only adds the keys to a pending set and, once per drain, emits a queued signal of a QObject made on the GUI thread at open
+  (`engine/settings_live_edit.py`, `_LiveEditPost`). No timer, no poll. Everything committed before the drain runs is one
+  apply (a change set, a coalesced tab save, or several sets of one GUI turn). The drain's store reads wait for a change set
+  another thread holds open, so it sees committed values only; one such set can be split over two drains (never half-read).
+- What a drain applies: the outstanding change, the stored value against what the display PRESENTS
+  (`SettingsSession.outstanding_changes`: `presented[key]` after a live apply, else the journal's start value), over the keys
+  just written and the ones still outstanding; keys with no runtime consumer are not looked at. It is classified by L2-b's
+  `classify_changes` unchanged and applied by `apply_live_appearance` with a resume that does nothing, so only the change's
+  own groups and target families are touched.
+- Not applied while open (nothing is rebuilt while open; the close decides as before): anything the classifier does not name
+  and any mix; while such a change is outstanding every later edit waits too (its snapshot swap would carry the unapplied
+  change into the geometry resolvers), until it is reverted; a Widget theme change (the families would project the new
+  process-local theme); a frame or shadow change while a Visualizer card is admitted.
+- The parked Visualizer: nothing unparks, activates or issues a same-mode activation while open. `PARKED_DEFERRED_GROUPS`
+  holds the Visualizer look and the expanded overlays (`_publish_expanded_overlays` reaches `set_expanded_display_style`,
+  whose retarget starts a fade-through on the owner's transition clock; not proven safe while parked): their leaves stay
+  unpresented (`presented_value` keeps them at what the display shows) and the close applies them after the unpark. The HUD
+  groups (dimming, halo, widget glow, the menu refresh) are applied while parked: their entries are the display's auxiliary
+  and input controller setters and the context-menu projection, none of which reads or drives the Visualizer; the scene,
+  frame, shadow and family entries already ran before the unpark in L2-b.
+- Failure: an apply that returns a reason (an exception, a refusing owner, possibly part-way) is logged once, sets
+  `live_failed`, and ends the per-edit applies for the session (no retry); the close adds it as a reason, so it rebuilds even
+  when the store is back at its start. A planning error before anything is touched only stops the per-edit path. Nothing
+  raises out of the drain.
+- Close: `decide_close` counts the journal's net keys plus every presented key whose stored value moved away from what was
+  presented (a revert whose drain did not run: the journal no longer names it); `_plan_live_apply` classifies only what is
+  outstanding against the presented values; nothing outstanding is the empty plan (snapshot swap and unpark), which keeps the
+  generation without re-applying anything.
+- Revert (L2-d's `revert_session`): its one change set reaches the observer like any edit; the drain applies the start
+  values back from the presented ones (`test_the_revert_write_back_alone_returns_the_display`, and over the real manager).
+- Measured on the suite's default profile, two offscreen displays (one run, no load): a family edit 1.4 to 3.7 ms per
+  drain, a dimming edit about 4 to 5 ms, a global chrome edit 26 to 32 ms (every bound family on both displays re-projected
+  plus the snapshot copy, about 2 ms). A real profile's widgets root is larger; not measured.
+- Unproven: anything live on a real display; the cost on a real profile and whether a chrome slider drag hitches the dialog;
+  a write from another thread racing a drain on a real dialog (tested with a plain thread and the real store only);
+  `set_expanded_display_style` while parked (held rather than proven); the binder sets its whole bound snapshot after a
+  targeted apply, so a later apply is only correct because the session path applies only when the whole outstanding
+  difference classifies (a targeted apply over a snapshot carrying another family's unapplied change would refuse later).
