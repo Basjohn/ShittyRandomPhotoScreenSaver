@@ -250,3 +250,25 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
 - N6.6 Lightning, procedural bolt geometry and its light: low potential until a consumer (one effect).
 - Studio shape instrument extras (operator's call, 1B.4): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
+- `tools/flicker_test.py`'s Widgets-tab `setup_ui_only_*` modes patch `widgets_tab_media.build_visualizers_ui`, which no
+  longer exists, so they fail at `getattr` before measuring.
+- Production never calls `engine_lifecycle.cleanup` (the terminal path is `stop(exit_app=True)` and its barrier
+  finalization); only tests reach it. A change to one terminal path must check the other.
+- Dead evidence references (`tools/artifact_migration.py refs` lists them): `logs/evidence_chest/08_*` in
+  Historical_Bugs R-53 to R-62 and several `.artifacts/evidence` folders cited by the Ribbon docs. Prune or mark
+  historical.
+- Extruded Bubble drift family revisions are process-global (`extruded_bubble_drift_log._REVISIONS`), so two identical
+  replays in one process publish different labels; a per-runtime counter would remove the trap.
+- A takeover fade completes on the publication edge only: with no publication (displays off) an expand or collapse in
+  flight waits and the coordinator refuses requests as busy.
+- An ordinary root's initial fade starts from the family's `Behavior` (the OSD's 1150 ms), so it animates 1 to 0 and a
+  same-turn `set_fade_opacity(1.0)` is skipped; fix at `OrdinaryWidgetPresentationHost._adopt_item`.
+- `tools/overhead_baseline.py` renders render nodes on a bare host and never sees `DisplayScene.qml`; scene dormancy is
+  proven by the QObject census instead.
+- `tools/expanded_visualizer_evidence.HiddenDisplayHost.render` queues unthrottled frames, so texture uploads wait on
+  the queue (40-390 ms) and time-based animations jump; finish each frame (`glFinish`).
+- The overlays' Edit placeholders ("Preset Name", "Track Title", "Artist") are fixed English words.
+- Archive Foundry's close joins a read-only worker for up to 10 s on the GUI thread (bound the join or detach the
+  result).
+- A display move back to a display whose Visualizer shell already exists replays the 3D control hint (the transfer
+  reuses the retained root and does not re-project `controlHintShown`); fix at the transfer edge.

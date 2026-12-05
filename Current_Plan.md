@@ -603,7 +603,9 @@ Checklist
 
 - [ ] Rerun `tools/theme_legibility.py` against final composed surfaces.
 - [ ] Fix light-theme widget shadows, then inspect actual faint text over the resulting cards (analytic panel contrast
-  alone does not account for the shadow's effect); 4x crops, lead review.
+  alone does not account for the shadow's effect); 4x crops, lead review. Extend the actual faint-run pixel checks to
+  the light widget themes beyond the sampled Gmail/Media cards, and keep authoring-mirror failures separate from
+  runtime material guards (contract: `Docs/Architecture/Card_Surface_Materials.md`).
 
 ### Item 6. Hygiene
 
@@ -830,10 +832,12 @@ Context
   `tests/test_qtquick_ordinary_widget_host.py::test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers`
   fail only inside one long same-process run (2,413 tests over 14 minutes);
   `tests/test_qtquick_startup_reveal.py::test_startup_reveal_primes_zero_then_completes_at_one_once` failed the same way
-  in a 4,407-test run, and a 4,529-test one-process run showed twelve more of this kind; they pass alone. (6) The
-  combined 33-file scene/display run fails four tests that pass alone (Achievement Pulse config, Gmail actions, Media
-  projection, baseline theme material): active Widget Theme state. Every other copy of this defect in the plan is this
-  box.
+  in a 4,407-test run, and a 4,529-test one-process run showed twelve more of this kind; they pass alone. (6)
+  `tests/test_qtquick_context_menu.py` fails after `tests/test_qtquick_custom_layout_owner.py` in one process, and the
+  same pairing turns three `tests/test_visualizer_direct_gestures.py` tests red (Alt-wheel / Alt-drag gestures never
+  begin). (7) The combined 33-file scene/display run fails four tests that pass alone (Achievement Pulse config, Gmail
+  actions, Media projection, baseline theme material): active Widget Theme state. Every other copy of this defect in the
+  plan is this box.
 - [ ] Layer L declaration for Waveform Ribbon (`UNPROVEN_HERE`; "Milestone reds of 29 Nov"): it leaves at least 31
   delivered settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds
   it in `UNPROVEN_HERE`. Classify every delivered setting and draw every declared pass, then remove it from the set.
@@ -2590,7 +2594,8 @@ Context
   not pile up in it). GC baseline for this run: the `[GC_POLICY] heap at reveal` count before and after on the running
   product (`.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`, 242,531
   objects at the second reveal); the operator's condition is that the frozen-GC costs do not return, so compare
-  `[GC_POLICY]` slow collections and freeze ms across these cycles, with no separate run.
+  `[GC_POLICY]` slow collections and freeze ms across these cycles, with no separate run. The same run's trace shows
+  whether the live 64-152 ms spikes at Waveform preset switches are collections.
 - [ ] L6-d First frame after a change (S, gate A7): one mode per renderer family after a live change, a
   re-admission and a fallback: no stale frame, bar or geometry.
 - [ ] L6-e Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under
@@ -2966,29 +2971,12 @@ Context
   geometry before judging the thresholded lit-row oracle. Protected QSG/clip implementation stays unchanged.
 - [ ] Lead, Display 1: confirm R-221 in the product, Fullscreen Hide Borders with pixel shift stepping, and check
   whether the operator's lavender edge colour came from the shift.
-- [ ] Checkpoint audit 1 M1 (1D.12 C): a display move back to a
-  display whose Visualizer shell already exists replays the 3D control hint. The transfer reuses the retained root
-  (`scene_controller.py` `transfer_visualizer_to`, `_adopt_visualizer_transfer`), and neither the host binding's
-  `transfer` nor `_transfer_quick_visualizer_unit` re-projects `controlHintShown`
-  (`_configure_quick_visualizer_input_admission` runs at bind and mode edges only). Case: A's hint on D1, move to D2,
-  switch to B, hover on D2 (B joins the set), move back: D1's retained root still reads B as not shown and plays it
-  again. Fix at the transfer edge (the adopting scene projects the session set); test with two hidden production hosts
-  and the real `transfer_visualizer_to` (the defect reads as "display 1 root reused = True controlHintShown =
-  False"), negative control today's code.
-  - [ ] Its L2:
-    `tests/test_visualizer_control_hint_once_per_mode.py::test_display_manager_hands_every_display_the_sessions_one_set`
-    compiles `_configure_quick_visualizer_input_admission` out of `display_manager.py` and drives `SimpleNamespace`
-    stubs; rebuild it on `tests/_display_manager_doubles.py`, and replace the `_admit()` stand-in for a display move
-    (the test says a move rebuilds the root; it does not).
 
 ### 1D.10 Audit of 13 Nov: what is left after its merge (14 Nov)
 
 - [ ] C++, with the next native build round: excuse `vulkan_context.cpp:205-207`'s two messages only when Qt6Gui
   is the caller; prune `surfaces.cpp`'s window registry (`:51-54`, `:295-305`). Then the lead runs host_check, which
   also proves the new `front_face_fixed_cw` control and the Qt-only cycle verdict on the GPU.
-- [ ] Archive Foundry's close joins a read-only worker for up to 10 s on the GUI thread (audit low 5). Bound the join
-  tighter,
-  or detach the result safely.
 
 ### 1D.9 Linux credential encryption (ported and merged; leftovers; Linux is best effort)
 
@@ -3188,8 +3176,6 @@ Context
   90° cap and visually the same as before (`.artifacts/evidence/architecture/framed_camera/20261108_scale_repair/`).
   45° on that card needs about 2.11 px per world unit (a 280-unit world). Decide: bound the framed aperture (or the
   vertical view) as well, or leave it to Edit (Restore Size, wheel up, side drag back to the wanted width).
-- [~] **§1 8b P2:** decide whether to size the frame-age gain with a matched-GPU repeat game60 pair; gates 3/4 and their
-  measurement limits are in the design record.
 - [~] **Decision, Waveform Preset 4 (the reference):** sign off the fixed-scale v7 trade-offs against main and the
   "floor first" lift (`TROUGH_LIFT_MAX` 1.5 -> 3: Preset 4's ribbon rides about .7 higher at p90 and stops dipping
   into the floor, operator: "rather it goes a bit higher when it has to than clips"), or ask for the tag's exact
@@ -3210,6 +3196,15 @@ Context
   and Growing Pains on their groove) for a seamless wrap, not at the earlier quiet-to-hot windows. Keep the seam, or
   restore the quiet-to-hot arc?
 
+- **Question:** do you want DLSS, FSR and VRS rows in Settings before a renderer admits them (8.10c-e)?
+- **Question:** do you want the Tkinter Build Foundry ported (Foundry UX, section 1)?
+- **Question:** do you want GPU history to carry on seamlessly across a monitor move (N3.9)?
+- **Question:** who needs a live audio-source switch (L3-h)? If only the future SMP, it waits for it.
+- **Question:** do the hierarchical sub-semantics stay in the unified theme (M4, 1B.8)?
+- **Question:** which modes actually read adaptive to your ear (the learned-levels list in section 3)? Only those are
+  moved to fixed scales.
+- **Question:** does the Preset 4 tag gate (7.1) stay as a lead look only, never a test?
+
 ## 3. Lead and agents: active, paused and queued work
 
 **Context**
@@ -3229,7 +3224,11 @@ Context
   the lead records one owner/invariant set and one acceptance receipt per slice.
 - This is intentionally lean: existing focused tests and contracts remain the proof, not a new bureaucracy layer.
 
-- [ ] **Learned levels still in other modes (lead audit, 7 Nov; operator: "Adaptivity is the enemy"):** move each to
+- The lead decides, and decides no, whether a matched-GPU repeat game60 pair sizes the frame-age gain (§1 8b P2; game60
+  is capped and operator-gated; gates 3/4 and their measurement limits are in the design record).
+
+- [ ] **Learned levels still in other modes (lead audit, 7 Nov; operator: "Adaptivity is the enemy"):**
+  (question in section 2: do only the modes that read adaptive to his ear) Move each to
   absolute audibility and fixed scales, mode by mode, with continuous-play evidence. The bus presence ratio
   (`musical_weight`, a 6 s running level) still gates:
   - [ ] Spline Curve (`devcurve_frame_runtime.py`); it also divides its body by a remembered peak
@@ -3245,13 +3244,12 @@ Context
   `tools/visualizer_replay/waveform_music_response.py` as a lane so it survives scratch pruning.
 - [ ] **Side findings of the Waveform second tick cut (7 Nov, not fixed there):**
   - [ ] `capture_visualizer_logical_frame` refreezes the common style (`freeze_render_fields(_common_style(widget))`,
-    logical_frame_capture.py) on every tick of every mode, ~0.02-0.04 ms; a FrozenFieldsMemo would remove it.
+    logical_frame_capture.py) on every tick of every mode, ~0.02-0.04 ms; the existing `FrozenFieldsMemo`
+    (`render_state.py`, already used by the EB and Waveform frame runtimes) would remove it.
   - [ ] The logical-tick capture reads every Waveform control (~150 getattr) and compares the whole configuration
     dict every tick (~0.07 ms together); a settings-change token would make the no-change tick free.
   - [~] overhead_baseline counted gl 182 / py 7010 per Waveform preview frame against the 81959727 baseline's
     180 / 6987: the lead confirms the two extra GL calls are accounted for, then deletes this box.
-  - [ ] 11 of the 19 recordings in `logs/visualizer_recordings` lack native capture history, so the Waveform tick
-    (PCM reanalysis) cannot replay them; identity proofs cover the other 8.
   - [ ] The Studio's step-state copy refuses NumPy dtype objects ("uncopyable Float64DType"); a dtype-keyed cache in
     a logical owner fails every Waveform Studio (`tests/test_waveform_studio_evaluator.py`; key by `dtype.str`).
     Add a line to the Studio's step-state contract.
@@ -3263,95 +3261,33 @@ Context
 - [~] **D1 run (1B.14 harness), lead review of grabbed frames:** live Style Overrides/theme changes must reach
   Visualizer and Context Menu material in the current display generation (`_configure_quick_auxiliary`), including
   the new global opacity override.
-- [ ] Extend actual faint-run pixel checks to light widget themes beyond the sampled Gmail/Media cards. Keep
-  authoring-mirror failures separate from runtime material guards; contract:
-  `Docs/Architecture/Card_Surface_Materials.md`.
-- [ ] **AC-02 remainder:** what stays in `DisplayManager` until a second host needs it: the request and gesture
-  routing that acts on the owner (mode/preset requests, view orbit, camera reset, Edit move/scale gestures,
-  transfer glyphs) and the committed-CUSTOM profile resolver `_resolve_quick_visualizer_layout_profile`. Move any of
-  these only when a second host needs them.
-- [ ] **Settings round-trip memory growth (R-175; record `Docs/Historical_Bugs/R-175_*`):** the main cause is fixed;
-  about 2.5-6 MB per round trip of unattributed native heap remains (against no-round-trip controls of the same
-  build: Waveform +1.8 MB RSS a minute, Spectrum +0.3; round trips every 60 s still add ~2.5-4.5 MB RSS each on
-  Waveform and ~3.5-6 on Spectrum; main ~19-20). Evidence:
-  `.artifacts/evidence/memory/settings_roundtrip/20261107_settings_roundtrip/`.
-  - [ ] Next: a heap-block histogram per reveal, or an offscreen render-control loop (the Studio saw 1-2 MB a
-    session). The memory map puts the residual in the default native heap (+5-6 MB a round trip on both modes); it is
-    not Python, retired wrappers, the Settings dialog (+0.1-0.25 MB each in isolation), the QML engine and its
-    components, GL accounting, threads, handles or the driver's `private_other`. Left: the Quick window, its GL
-    context and scene graph, and the Visualizer's GL programs per generation.
-  - [ ] Gate 4 (8 Nov, 20 round trips, Spectrum P1): the same residual with the engine worker on and off (main
-    +4.2 / +3.2 MB RSS, +7.0 / +6.1 MB private a trip); each trip also leaves ~1,700-1,800 tuples and as many
-    weakrefs tracked (census, on and off), and the main process's pagefile-backed section views rose by 2 over the
-    20 trips on both paths (106 -> 108 off). Attribute these.
-  - [ ] The invisible Waveform live check grows with no round trips at all: +7.2 MB private a minute over a 600 s run
-    (`wf_p4_no_roundtrip_fix`; ~3.8 MB a minute on the steady stretch between image steps; main
-    `wf_p4_no_roundtrip_main`: +2.6 MB RSS a minute, branch +1.8). tracemalloc puts the Python share at ~1 MB a
-    minute, mostly the harness's own per-frame lists (`tools/eb_live_phases.py` `_frames`, `_waveform_signals`,
-    unbounded for the run) and the probe; the rest is native heap, unattributed. It bounds any round-trip slope from
-    a 60 s schedule. Next: overnight, R-97 method.
-  - [ ] The Spectrum P1 control (`sp_p1_no_roundtrip_fix`) kept RSS flat (+0.3 MB a minute) but private bytes jumped
-    +476 MB at ~7 min, non-resident, and fell by 216 MB two minutes later: committed-not-touched memory, R-97/R-99
-    territory.
-  - [ ] One `QWidget` wrapper of every Settings dialog outlives it: the initial tab's placeholder
-    (`ui/settings_dialog.py` `_build_tab_by_key`: `removeWidget` + `deleteLater`). Its C++ object is destroyed, no
-    Python object refers to it, a full collection leaves it: shiboken keeps the wrapper. One small wrapper a trip.
-  - [ ] The Settings dialog barrier's `destroyed` callbacks outlive it in the live run: tracemalloc shows 459
-    `functools.partial` objects from `RuntimeDestructionBarrier.watch_qobject` (`engine/runtime_destruction.py:250`)
-    added and kept every round trip (~36 KB; the dialog barrier watches 467 objects). Not reproduced with a bare
-    dialog (298 watched, all released).
-  - [ ] `QuickSceneFactory` is per display generation, not process-level as its docstring says, and its
-    `QQmlComponent`s have no QObject parent: Python owns them, so they outlive their engine for as long as their
-    wrappers do (until R-175's collection). Fix the docstring or the ownership.
-- [ ] **GC freeze per generation: the live check is owed (lead, quiet machine).** Evidence:
-  `.artifacts/evidence/memory/gc_gen2/20261107_gc_gen2/` (`live_roundtrip_wf_p4_{main,pregc}/`).
-  - [ ] Waveform P4 and Bubble, 600 s, game60, with `--frame-trace`, alternating main and branch; then
-    `tools/frame_trace_report.py` for gen1/gen2 pauses per hour and the heap census at the reveal.
-  - [ ] One long run with a few Settings round trips (`tools/visualizer_live_check.py --settings-roundtrip AT[,AT]`):
-    a re-freeze after each reveal, no barrier timeouts, flat memory, and the `[GC_POLICY]` lines.
-  - [ ] The live 64-152 ms spikes at Waveform preset switches are not yet attributed; the live trace will show
-    whether they are collections.
-- [ ] **Lead, the quiet machine (evidence
-  `.artifacts/evidence/performance/quiet_session/20261107_quiet_session/<task>/receipts.md`):** owed runs and the
-  baselines they are judged against (overhead baseline `tools/baselines/overhead/2026-11-07_4bb2b775.json`):
-  - [ ] M0 EB baseline (`2_m0_eb_baseline/`) gaps, never measured: GPU `TIME_ELAPSED` (the live check has none),
-    p95/p99, lease/pool counts beyond the media leases, audio-to-photo freshness, and the unexplained two-monitor
-    canonical game60 outlier (48.6 fps, never repeated). Reference: only the display-sized view moves; under game60
-    its render mode is 8.2 ms against 4.4 at the card (over §0.7's 8 ms) and fps 64 against 73; tick (5.1 ms game60,
-    2.7 idle) and GIL do not depend on size.
+- [ ] **Settings dialog native heap per open and close (R-175; record `Docs/Historical_Bugs/R-175_*`):** the main cause
+  is fixed; about 2.5-6 MB of unattributed native heap remains per round trip (the Studio 1-2 MB a session), on Waveform
+  and Spectrum, with the engine worker on and off (evidence
+  `.artifacts/evidence/memory/settings_roundtrip/20261107_settings_roundtrip/`). The memory map puts it in the default
+  native heap: not Python, the QML engine, GL accounting, threads or handles; the suspects left are the Quick window,
+  its GL context and scene graph, and the Visualizer's GL programs per generation. Accepted at about 4 MB a trip unless
+  live settings keep the dialog, which removes the cost; no overnight run and no 30-session comparison. Owner fixes the
+  lead may take at any time: the initial tab's placeholder `QWidget` wrapper that outlives each dialog
+  (`ui/settings_dialog.py` `_build_tab_by_key`), the destroyed-callback `functools.partial` objects the dialog barrier
+  keeps every trip (`engine/runtime_destruction.py:250`), and `QuickSceneFactory`'s docstring (it is per display
+  generation, and its unparented `QQmlComponent`s outlive their engine).
 
-#### Found while landing AC-01 (not yet admitted)
+#### Environmental test note
 
-- [ ] `tools/flicker_test.py`'s Widgets-tab `setup_ui_only_*` modes patch `widgets_tab_media.build_visualizers_ui`,
-  which no longer exists anywhere (the Visualizer left the Widgets tab at V7), so those modes fail at `getattr`
-  before measuring (its mode-body stub now targets `spec_mode_builder.build_mode_body`).
 - [ ] Gate note: `tests/test_release_media.py::test_source_change_during_capture_discards_media` fails in any agent
   worktree (and in a fresh one on main) because the operator's Usu scene originals (`assets/usu/scenes/UsuScene*.png`)
   are untracked and exist only in the main checkout; environmental, not a product defect.
 
-#### Found while landing AC-03 (not yet admitted)
-
-- [ ] Production never calls `engine_lifecycle.cleanup`: the terminal path is `stop(exit_app=True)` and its barrier
-  finalization (and the post-loop `finalize_after_event_loop` backstop); `cleanup()` is reached only by tests. AC-03
-  retires the tier on both paths (idempotent); a change to one terminal path must check the other.
-
-#### Found while centralizing tool output (not yet admitted)
-
-- [ ] Dead evidence references (the folders no longer exist; `tools/artifact_migration.py refs` lists them):
-  `logs/evidence_chest/08_*` in Historical_Bugs R-53/56/57/58/59/60/62, `.artifacts/evidence/{ribbon_path,
-  ribbon_frames,ribbon_strip,expanded_visualizer,oscilloscope}` and several `waveform_ribbon/wr*` folders in
-  `Docs/Reference/Ribbon_Path.md`, `Waveform_Ribbon_Lab_Plan.md` and
-  `Waveform_Ribbon_Mist_Failure_and_Replacement.md`. Left unchanged; prune or mark historical on review.
-
 #### Side defects (Studio stall / clip selection)
 
-- [ ] Bubble, Sphere and Extruded Bubble replay a change in one GUI-thread evaluation (no frame budget). While
-  playing, the pass restarts, so the replay is short. Paused, an edit 6 s into Human still costs one evaluation of
-  about 1.5 s (Bubble), 0.3 s (Sphere) or 0.2 s (Extruded Bubble), measured 7 Nov without load. Give them the frame
-  budget (`ExactReplay`) or accept the cost.
-- [ ] A restart still replays the clip's 2 s analysis lead-in (`clip_loop.PREROLL_S`) under the 8 ms budget. That
-  holds the preview for about 0.7 s (Waveform) or 1 s (DevCurve), shown as "Updating...". A larger budget for that
-  one replay would shorten it.
+- [ ] Bubble, Sphere and Extruded Bubble replay a change in one GUI-thread evaluation (no frame budget). While playing,
+  the pass restarts, so the replay is short. Paused, an edit 6 s into Human costs one evaluation of about 1.5 s
+  (Bubble), 0.3 s (Sphere) or 0.2 s (Extruded Bubble), measured 7 Nov without load. The lead decides now: give them the
+  frame budget (`ExactReplay`) or accept the cost.
+- [ ] A restart still replays the clip's 2 s analysis lead-in (`clip_loop.PREROLL_S`) under the 8 ms budget, holding the
+  preview for about 0.7 s (Waveform) or 1 s (DevCurve), shown as "Updating...". The lead decides now whether a larger
+  budget for that one replay is worth it.
 - [ ] `tests/test_visualizer_control_hints.py::test_lazy_visualizer_root_retains_initial_hint_capability` still
   builds a `QuickDisplayWindow` (it is never shown), which the probe rule forbids. Move it to the render-control
   pattern.
@@ -3359,63 +3295,18 @@ Context
   left Qt Quick's pointer state dangling, and the next Quick window's mouse event in the same process crashed (the
   control-hints access violation). Check whether this call is safe.
 
-#### Found while building Expanded Visualizer M2 (not yet admitted)
+#### Expanded Visualizer: the lead's looks and one test
 
-- [ ] Extruded Bubble drift family revisions are process-global (`extruded_bubble_drift_log._REVISIONS`): two
-  identical replays in one process publish different labels, so in-process digest comparisons of EB (and the
-  Studio's packet-hash proofs, if they ever replay EB twice in one process) differ for no behavioural reason. The M2
-  harness numbers each replay from 1 (`fresh_drift_revisions`). A per-runtime counter would remove the trap.
-- [ ] A takeover fade completes on the publication edge only: like the activation fade it has no deadline, so with no
-  logical publication (displays off, parked) an expand or collapse in flight waits and finishes when publications
-  resume; the coordinator meanwhile refuses mode requests and transfers as busy. Watch for it at M5 (display power).
 - [~] Lead review of a rendered expanded-card frame (hidden host, then D1 grab): the expanded card shows the theme's
-  surface material (the Visualizer card's `visualizerCardSurfaceMaterial` exists since 0b4abe04, so it is no longer
-  a plain rectangle).
-
-#### Found while building Expanded Visualizer M3 (not yet admitted)
-
-- [ ] An ordinary root's initial fade runs its family's own fade from QML's default: the host writes `fadeOpacity`
-  before parenting (`OrdinaryWidgetPresentationHost._adopt_item`), but a family `Behavior on fadeOpacity` (the
-  OSD's, 1150 ms) is already live, so the root animates 1 -> 0 instead of starting at 0, and a
-  `set_fade_opacity(1.0)` in the same turn reads the not-yet-ticked 1.0 and is skipped
-  (`RetainedOverlayWidget.set_fade_opacity` compares first), so that reveal is lost. Harmless today (the startup
-  gate is closed while generations build, and a real OSD reveal arrives later), but a mid-generation root with an
-  authored fade would show a brief fade-out. The M3 test waits it out. Fix at the host (project the initial fade
-  with the Behavior bypassed) when admitted.
-- [ ] The overhead baseline cannot see the QML scene: `tools/overhead_baseline.py` renders render nodes on a bare
-  host, never `DisplayScene.qml`, so scene-level dormancy (M3's cover) is proven by the QObject census and the
-  no-per-frame-work structure instead.
-
-#### Found while building Expanded Visualizer M3b (not yet admitted)
-
-- [ ] A Card on a material shows the wallpaper, not the Visualizer: the shared backdrop is the wallpaper layer only
-  (`Docs/Architecture/Card_Surface_Materials.md` §3), so on Glass over an opaque mode (Extruded Bubble) the card is a
-  blurred wallpaper the Visualizer hides everywhere else. It reads as a tinted panel (evidence still
-  `extruded_bubble_06_card_glass.png`). Lead review on rendered stills (Glass over Extruded Bubble, then other
-  modes): whether that is acceptable. (Surfaces over the Visualizer stay Normal: D7 point 7 was rejected, operator 29
-  Nov.)
-- [ ] Right-hand corners sit further in than left ones: they keep clear of the card's hover-revealed controls (about
-  80 px from the top edge for the collapse glyph, its tip and the 3D hint; the bottom for Reset Camera, the preset
-  steps and their tip). Fullscreen Edit (M3c) can move an overlay. Lead review on rendered expanded-card frames:
-  revisit if the gap reads odd.
-- [ ] Now Playing needs an admitted Media card somewhere: it reads the Media model the Visualizer already binds; with
-  Media off on every display there is no source and nothing shows (by design: no second Media source).
-- [ ] The hidden render host never waits for the GPU: `tools/expanded_visualizer_evidence.HiddenDisplayHost.render`
-  queues unthrottled frames, so the next texture upload (a glyph, a layer) waits for the whole queue (40-390 ms
-  measured on the M3b scene) and time-based QML animations jump past what a test samples. The M3b tests finish each
-  frame (`glFinish`); other users sampling animations should too, or the host could finish its frames itself.
-
-#### Found while building Expanded Visualizer M3c (not yet admitted)
-
-- [ ] `tests/test_visualizer_preset_glyphs.py` opens a real window (offscreen QPA hangs it), so the glyph-row agent
-  could not run its updated assertion (Edit's glyphs match the card's 26 px). Port it to the hidden production host
-  (QQuickRenderControl, as `tests/test_visualizer_glyph_row.py` does) and run it.
-- [ ] `tests/test_qtquick_context_menu.py` fails after `tests/test_qtquick_custom_layout_owner.py` in one process
-  (the 1B.1 side defect); the same pairing also turns three `tests/test_visualizer_direct_gestures.py` tests red
-  (Alt-wheel / Alt-drag gestures never begin; reproduced without the M3c single-axis/rotate changes), so it is the
-  same leak.
-- [ ] The overlays' Edit placeholders are fixed English words ("Preset Name", "Track Title", "Artist"), shown only in
-  Fullscreen Edit when there is nothing to show yet.
+  surface material (`visualizerCardSurfaceMaterial`).
+- [~] Lead review on rendered stills (Glass over Extruded Bubble, then other modes): a Card on a material shows the
+  blurred wallpaper, not the Visualizer, which the Visualizer hides everywhere else (surfaces over the Visualizer stay
+  Normal: D7 point 7 was rejected, operator 29 Nov). Is it acceptable?
+- [~] Lead review on rendered expanded-card frames: the right-hand corners sit further in than the left ones (they
+  keep clear of the hover-revealed controls); revisit if the gap reads odd.
+- [ ] `tests/test_visualizer_preset_glyphs.py` opens a real window (offscreen QPA hangs it), so its updated assertion
+  (Edit's glyphs match the card's 26 px) could not be run. Port it to the hidden production host (QQuickRenderControl,
+  as `tests/test_visualizer_glyph_row.py` does) and run it.
 
 ## 4. Runtime side requests (operator, 5 Nov; run alongside the order above)
 
@@ -4690,4 +4581,3 @@ Never Remove This Box. Restore It If Removed. Only Remove Contents As you place 
 Reactivity Issues:
 General Issues:
 ###################
-
