@@ -2583,7 +2583,21 @@ follow-ups with their evidence folders).
           while parked waits for publications that never come; harmless only while every `widgets.*` key
           rebuilds, so L3 must handle it); a target request during a session only re-focuses and drops the
           target.
-      - [ ] L1 agent applies A to J with mutation-checked tests (sent 5 Dec), lead reads the diff, merge.
+      - [x] A to J applied (`0a2bb05d0`; the agent verified each claim, none refuted; 56 mutations killed by its
+        count), lead read the product diff, merged 5 Dec (`fa66d3947`). On main after the merge: 199 passed over
+        the session, host-binding, engine-lifecycle, store and RSS files (offscreen).
+        - Not proven: nothing of L1 has run in a real window since the fixes. The live proof (open and close over
+          a running generation, keep and rebuild, Exit without sources, a monitor change during a session) waits
+          for the harness guard box above.
+        - [ ] `core/settings/session_changes.py` keeps every outside-store note in a list for the life of the
+          process (one short string per theme activation or preset save). Bound it (a counter plus the last
+          few reasons) when the file is next touched.
+        - [ ] Visiting a page that activates a Widget theme with `persist=False` now forces a rebuild at close
+          even when nothing was saved (safe by default). Count how often a plain browse hits it once the
+          live harness runs; L3 decides whether preview activation should count.
+        - Workflow: the agent left about 40 background `sleep` waits running; each one woke it for a turn after
+          it had finished. The lead stopped the agent. Briefs repeat the rule: no background waits, stop every
+          background task before reporting.
       - Untested live: the Studio opened from a session (by code reading it cannot unpark the Visualizer).
         Side notes: three placeholder QWidget shells per dialog for unbuilt lazy tabs (pre-existing); about 20
         invalid `QPanGesture` wrappers per cycle, origin not traced; cycle 2's photo swaps ran at 10/s
