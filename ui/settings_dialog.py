@@ -1695,11 +1695,13 @@ class SettingsDialog(QDialog):
             return
         key = self._tab_keys[index]
         try:
-            self._settings.set('ui.last_tab_key', key)
-            # The legacy index keeps its pre-Themes meaning (read only when no
-            # key exists); a content-stack position would vary by profile.
+            # One change set: one revision and one write for a tab switch (two calls made two). The legacy index
+            # keeps its pre-Themes meaning (read only when no key exists); a content-stack position would vary by
+            # profile.
+            values: Dict[str, Any] = {'ui.last_tab_key': key}
             if key in self._LEGACY_TAB_INDEX_KEYS:
-                self._settings.set('ui.last_tab_index', self._LEGACY_TAB_INDEX_KEYS.index(key))
+                values['ui.last_tab_index'] = self._LEGACY_TAB_INDEX_KEYS.index(key)
+            self._settings.set_many(values)
             self._settings.save()
         except Exception:
             logger.debug("Failed to persist last Settings tab", exc_info=True)
