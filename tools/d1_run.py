@@ -256,7 +256,10 @@ def match_monitor(display: Display, monitors: list[Monitor], *, allow_primary: b
 
 _VK = {"ESC": 0x1B, "ESCAPE": 0x1B, "SPACE": 0x20, "RETURN": 0x0D, "ENTER": 0x0D, "TAB": 0x09, "LEFT": 0x25,
        "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28, **{f"F{n}": 0x6F + n for n in range(1, 13)}}
-POINTER_KINDS = ("move", "click", "rclick", "dblclick")
+POINTER_KINDS = ("move", "click", "rclick", "dblclick", "drag")
+# ``drag``: a held-left drag from the target by DRAG_DELTA device pixels, its moves spread over DRAG_SECONDS (the
+# live card's orbit gesture); the step completes at the release.
+DRAG_DELTA, DRAG_MOVES, DRAG_SECONDS = (300, 90), 24, 0.6
 # In-process input (1C.2): delivered to the window through Qt's own event queue (QCoreApplication.postEvent), the
 # route for the always-invisible window of --with-hidden-display, whose empty region makes Qt drop posted pointers.
 IN_PROCESS_KINDS = ("hover", "press")
@@ -893,6 +896,9 @@ class D1Driver:
                 return
             elif step.kind == "key":
                 record.update(self._post_key(window, virtual_key(step.arg)))
+            elif step.kind == "drag":
+                self._post_drag(window, parse_target(step.arg), record)        # completed at the release
+                return
             else:
                 record.update(self._post_pointer(window, step.kind, parse_target(step.arg)))
             record["ok"] = True
@@ -1158,6 +1164,38 @@ class D1Driver:
             self._post(window, 0x0203, button, lparam)                                # WM_LBUTTONDBLCLK
             self._post(window, up, 0, lparam)
         return {"client_px": [x, y]}
+
+    def _post_drag(self, window, target, record: dict) -> None:
+        from PySide6.QtCore import QTimer
+        self._receive(window)
+        dpr = float(window.devicePixelRatio())
+        lx, ly = self._target_point(window, target)
+        x0, y0 = (int(round(lx * dpr)), int(round(ly * dpr))) if target[0] == "item" else (target[1], target[2])
+        state = {"move": 0}
+
+        def lparam(x: int, y: int) -> int:
+            return (y & 0xFFFF) << 16 | (x & 0xFFFF)
+
+        def advance() -> None:
+            try:
+                state["move"] += 1
+                k = state["move"]
+                x = x0 + DRAG_DELTA[0] * min(k, DRAG_MOVES) // DRAG_MOVES
+                y = y0 + DRAG_DELTA[1] * min(k, DRAG_MOVES) // DRAG_MOVES
+                if k <= DRAG_MOVES:
+                    self._post(window, 0x0200, 0x1, lparam(x, y))                     # WM_MOUSEMOVE, left held
+                    QTimer.singleShot(int(1000 * DRAG_SECONDS / DRAG_MOVES), advance)
+                    return
+                self._post(window, 0x0202, 0, lparam(x, y))                           # WM_LBUTTONUP
+                record.update(ok=True, client_px=[x0, y0], released_px=[x, y], released_at=self._now())
+            except Exception as exc:
+                record.update(ok=False, error=repr(exc))
+            self._complete(record)
+
+        self._post(window, 0x0200, 0, lparam(x0, y0))
+        self._post(window, 0x0201, 0x1, lparam(x0, y0))                               # WM_LBUTTONDOWN
+        record["pressed_at"] = self._now()
+        QTimer.singleShot(int(1000 * DRAG_SECONDS / DRAG_MOVES), advance)
 
     # state --------------------------------------------------------------------------------------------------------
 

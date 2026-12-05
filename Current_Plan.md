@@ -279,12 +279,36 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     Lead review of the captures: fields readable on all four themes, off state unchanged.
   - Side defect fixed in the same merge (lead): a bucket header ate an ampersand as a mnemonic ("Connection
     _Privacy"); `BucketToggle` now draws and measures it (`tests/test_bucket_toggle_title.py`).
-- [ ] Borderless Settings, what the offscreen captures cannot show (lead, on the real dialog over both wallpapers,
+- [x] Borderless Settings, what the offscreen captures cannot show (lead, on the real dialog over both wallpapers,
   with the next real-dialog check; no agent): the native window edge against a dark desktop, popup and tooltip
   borders, real Glass/Mica/Frosted blur. Decided (operator, 5 Dec: "Drop shadows are valuable but operator
   gate/verify only when absolutely neccessery"): the drop shadows stay when borderless. The lead judges, on the
   same real-dialog check, whether a navigation button or card whose fill is fully transparent needs a faint fill
   so its shadow has a body above it, and settles it inside the existing design principles without an operator gate.
+  Done 5 Dec on the real dialog on D1 (Matte Graphite, Amber Smoke Glass, Alpine Observatory Mica, Pearl Blush
+  Frosted; off and on, tooltip, Steam page, combo popup; 40 grabs, scratch only, they show the operator's desktop).
+  The backdrop window sank under the operator's browser, so the grabs are over a varied real desktop, not the two
+  wallpapers. Judged: real blur holds on Glass, Mica and Frosted; the window edge reads without a border on a dark
+  desktop; a navigation button with a transparent fill reads as a soft slot and needs no faint fill. Defects found
+  go to the box below.
+- [ ] Borderless and light-theme defects from the real-dialog check (operator watched D1, 5 Dec: "Light theme filter
+  box looks like a double, can the borderless settings have a much more curved border radius? Also boxes like font
+  seem much wider."). One Sonnet agent, worktree; lead reviews captures over both wallpapers at 1x and 1.5x.
+  - [ ] Theme filter field on a light theme (Pearl Blush Frosted) shows a second, offset copy of its box and of its
+    placeholder text, bordered and borderless alike. Root cause first (suspect: the field's drop shadow drawn from
+    its whole painting, text included, and seen through its translucent fill). The shadow is the body's only; the
+    shadows stay.
+  - [ ] Borderless Settings gets a much rounder corner on what loses its border and is not round already: window,
+    panels and cards, sidebar, navigation and plain buttons, bucket headers, list rows, combo popup and tooltip.
+    Fields are already pills. Lead's reading of the operator's ask; one radius source, bordered state unchanged.
+  - [ ] "Boxes like font seem much wider": offscreen off/on geometry is equal (Font combo 324 px both ways). Measure
+    the visible fill extent on real captures, off against on, per field kind; fix only a real growth, and report
+    the numbers so the operator's reading can be answered.
+  - [ ] Matte Graphite [Single] (backdrop `off`, window fill alpha 230) shows the desktop through the window with
+    no blur, on a fresh open and after a live switch. Ruled by the lead: with no material there is nothing to blur,
+    so the window body paints opaque; the shadow margin stays translucent. Applies to every `off` theme.
+  - [ ] The Borderless Settings tooltip is one unwrapped line that runs off the display, on an unthemed white box;
+    wrap it and check tooltip theming on a dark and a light theme.
 - Side defects: `test_a_latched_button_reads_clearly_inset` and
   `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) failed in the
   Borderless agent's related-files run but pass alone and after the dialog tests the triage agent tried
@@ -786,9 +810,31 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       Second full build, 5 Dec 05:1xZ, after slice 5 and the camera commit regression fix: both products built
       on GitHub from `ad0ab9859` (5.1.5), receipts `build_evidenceuild_runner_{dashboard,screensaver}_20261205_063034_254621.log`
       (the first build's receipts were cleared by it). This is the build to run when displays are back; not run.
-      Waiting for displays: the lead's real-window checks (Borderless Settings, paused Voxel Sphere Studio,
-      Studio density 0.70, camera save feel, the terrain file on the real profile's first save), then L0's
-      measured half and L1.
+      Displays back 5 Dec; the lead's real-window checks, run from source on D1 (the frozen build itself is
+      still not run):
+      - Terrain file, on a copy of the real profile: the first save from `settings_v2.json` (795,590 B) wrote
+        `settings_v3.json` 113,061 B, the Visualizer file 112,471 B and the terrain file 536,078 B holding exactly
+        the two carved leaves; open 1.7 s, flush 146 ms.
+      - Paused Voxel Sphere Studio: `live` 2,187 ms after the open with the transport not playing, 5 re-offers, no
+        seek.
+      - Studio density 0.70: panels read as material over the Glass theme; stands.
+      - Camera save (operator: "real time play, camera moves, opens in studio and is the new position without
+        extra stall in the camera move"): Dashboard live run of Extruded Bubble with the recorded clip, two
+        held-left drags on the card (`d1_run` step `drag`, new); `[VIS_ORBIT] Saved` at each release, turn 0.054
+        to 0.631, tilt 0.13 to 0.474; publications a steady 90 a second through both drags, publish to GUI wake
+        at most 10.9 ms (p99 5.3 ms). Settings then the Studio opened on that saved profile: the Studio's view is
+        turn 0.6315, tilt 0.4744, the stored values. Evidence
+        `.artifacts/evidence/display/d1_run/20261205_camera_move_live/`. Two processes; one process from the
+        running saver to Settings to the Studio is the L1 harness.
+      - Studio orbit release through the bridge: Neon Lake `endOrbit` 55.7 ms (curated preset, no file write),
+        Extruded Bubble 32.5 ms writing only the Visualizer file; Studio close 48 ms.
+      - [ ] Side defect: GUI gaps of 92 to 191 ms during Neon Lake orbit moves in the Studio (not at release);
+        unexplained, measure with L0's tools.
+      - [ ] Side observations to class: "Failed to create a precise timer with interval 20 ms" 36 times in a
+        Settings run; "QWindow-based QOffscreenSurface outside the gui thread" at a Studio mode switch;
+        "QRhiGles2: Failed to make context current" at Studio close; `[FEEDS][DISCOVERY]` fetches in a
+        `--noupdates` Settings run.
+      Next: the defects box under Borderless Settings, the frozen build on D1, L0's measured half, L1.
       Design ruled by the lead, 5 Dec (replaces "stored once" above; build agent `a1b825e91d7c489ae`, Sonnet 5.5
       Medium, worktree, dispatched 5 Dec 02:25Z):
       - A third owner, `terrain`, file `settings_v3.terrain.json`, same envelope as the Visualizer file (it names
@@ -1997,8 +2043,7 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       Landed as a re-offer of the held frame (`_offered = None`, `_sync()`): marking the native item dirty alone
       made the core sync but not record, it records only on a published packet. Sphere reaches `live` in 5 pumps
       with 3 re-offers and none after; `tests/test_studio_paused_native_warmup.py`; 53 Studio tests pass on main.
-    - [ ] Lead confirms on the real Studio (paused Voxel Sphere goes live without a seek), with the next real-window
-      check.
+    - [x] Lead confirmed on the real Studio on D1, 5 Dec: paused Voxel Sphere `live` in 2,187 ms, no seek.
     - [x] Side defect, fixed by the lead 5 Dec (diagnosis agent `ad6715804f0415014`): a real leak and two stale
       tests. `StudioShellHost` connected slots that reached the shell to its items' move and reparent signals
       (30 Nov, `1d3104e08`) and never disconnected them, so Qt kept every closed session (shell, bridge,

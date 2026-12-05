@@ -388,7 +388,8 @@ only with `--hidden`. `--help` prints the ready recipes (the first: Spline Curve
   deadlocks against the saver's Python render nodes), `screen:LABEL` (the composited desktop of that display; refused
   with `--hidden`), `key:NAME`, `move|click|rclick|dblclick:X,Y` (device-pixel client coordinates) or `:@objectName`
   (that item's centre), all posted with `PostMessageW` to the saver's own window on that display; the system cursor
-  never moves. An event filter on the window counts what arrived (`d1_state.json` `received`); posted input that never
+  never moves. `drag:X,Y` or `drag:@objectName` holds the left button there, moves it (300, 90) device pixels in 24
+  moves over 0.6 s and releases (a held-left orbit of the card). An event filter on the window counts what arrived (`d1_state.json` `received`); posted input that never
   arrived fails a visible run. `--crop` points (`left-mid`, `bottom-left`, ...) of `--item` (default
   `visualizerCardFrame`) are cut `--crop-size` device pixels square and zoomed `--zoom` times nearest-neighbour.
 - **Fail closed:** refused (exit 2) off Windows, with fewer than two displays, for a missing index, for the primary
