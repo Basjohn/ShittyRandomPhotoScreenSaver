@@ -222,6 +222,10 @@ class OrdinaryFamilyPresentationBinder:
         self._bound_widget_ids: list[str] = []
         self._bound_once = False
         self._bound_config: Mapping[str, object] | None = None
+        self._bound_shadow_values: dict[str, object] = dict(self._shadow_values)
+        # What a targeted live apply presented to ITS instances (widgets snapshot, shadow values); every other bound
+        # instance still shows ``_bound_config`` / ``_bound_shadow_values``, so its baseline must not advance with it.
+        self._presented_inputs: dict[str, tuple[Mapping[str, object], dict[str, object]]] = {}
         self._retired = False
 
     @property
@@ -260,6 +264,9 @@ class OrdinaryFamilyPresentationBinder:
         self._bound_widget_ids.pop(index)
         target._bound.append(presentation)
         target._bound_widget_ids.append(widget_id)
+        presented = self._presented_inputs.pop(widget_id, None)
+        if presented is not None:
+            target._presented_inputs[widget_id] = presented
 
     def retire_widget(self, widget_id: str) -> bool:
         """Retire one owned ordinary presentation and its neutral services.
@@ -305,7 +312,7 @@ class OrdinaryFamilyPresentationBinder:
 
         Not a second ``bind``: nothing is built, retired or re-admitted, and no provider service is touched. For each
         target (``widget_ids`` that are bound here, or every bound id when None) the adapter projects the model a bind of
-        the snapshot this binder last presented would build (``old``) and one a fresh bind of ``widgets_config`` would
+        the snapshot this binder last presented TO THAT INSTANCE would build (``old``) and one a fresh bind of ``widgets_config`` would
         build (``new``). The fields where ``old`` and ``new`` differ are the accepted appearance change; the target config
         is the LIVE config with exactly those fields replaced, so what a committed CUSTOM size payload wrote into the live
         model (``PAYLOAD_OWNED_FIELDS``) stays. A live field that differs from ``old`` for any other reason, or on a field
@@ -352,7 +359,9 @@ class OrdinaryFamilyPresentationBinder:
                     or not callable(getattr(model, "apply_style", None))
                     or not callable(getattr(retained, "set_card_style", None))):
                 raise LiveApplyUnavailable(f"{identity}: its family has no live apply entries")
-            old_config, _old_style, _old_card = project(adapter, identity, self._bound_config, self._shadow_values)
+            baseline_config, baseline_shadows = self._presented_inputs.get(
+                identity, (self._bound_config, self._bound_shadow_values))
+            old_config, _old_style, _old_card = project(adapter, identity, baseline_config, baseline_shadows)
             new_config, new_style, card_style = project(adapter, identity, config, shadow_values)
             live_config = model.config
             if not (is_dataclass(live_config) and type(live_config) is type(old_config) is type(new_config)):
@@ -385,8 +394,18 @@ class OrdinaryFamilyPresentationBinder:
             model.apply_config(target_config)
             model.apply_style(style)
             retained.set_card_style(card_style)
-        self._shadow_values = dict(shadow_values)
-        self._bound_config = config
+        # The baseline advances only for the instances this call presented: a targeted apply (``widget_ids``) leaves
+        # every other bound instance compared with the snapshot it still shows. When every bound instance was presented,
+        # the per-instance records collapse into the binder's own baseline.
+        shadows_now = dict(shadow_values)
+        self._shadow_values = shadows_now      # what a later build in this generation is given
+        applied = {item[0] for item in projected}
+        if applied >= set(self._bound_widget_ids):
+            self._bound_config, self._bound_shadow_values = config, shadows_now
+            self._presented_inputs.clear()
+        else:
+            for identity in applied:
+                self._presented_inputs[identity] = (config, shadows_now)
         return tuple(item[0] for item in projected)
 
     @staticmethod
@@ -420,6 +439,7 @@ class OrdinaryFamilyPresentationBinder:
             widgets_config if isinstance(widgets_config, Mapping) else {}
         )
         self._bound_config = config
+        self._bound_shadow_values = dict(self._shadow_values)
         # Two-phase display-family assembly. Phase 1 resolves/builds/owns every
         # admitted retained presentation in the stable adapter order WITHOUT
         # activating any of them. Phase 2 then activates each successfully built

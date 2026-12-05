@@ -2487,6 +2487,11 @@ class ScreensaverEngine(QObject):
                 'widgets.spotify_visualizer.fullscreen_overlays'):
             # The Fullscreen Visualizer's display style (1D.2): the live display manager hands it to the Visualizer
             # owner, which retargets an expanded card in place (a no-op when the style is unchanged).
+            if getattr(self, "_settings_session", None) is not None:
+                # An open Settings session parks the Visualizer: a style fade started now would run on a parked owner
+                # whose transition clock is stopped. The session's close presents the stored overlays itself (L2-b/L2-c:
+                # the Visualizer HUD group after the unpark), or rebuilds.
+                return
             manager = self.display_manager
             refresh = getattr(manager, "refresh_expanded_display_style", None)
             if callable(refresh):
