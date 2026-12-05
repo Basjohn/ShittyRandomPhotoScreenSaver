@@ -384,7 +384,7 @@ Checklist
     versus tier-derived sample requests, compare 2x against 4x for the operator, and preserve exact old Auto behaviour
     before any default change. Switching methods preserves the user's last subordinate choice for each method but never
     makes Native MSAA and temporal reconstruction simultaneously effective on the same scene input.
-    (question in section 2)
+    (decision in section 2)
   - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a VRS
     route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**: protected
     lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires. Initial
@@ -393,14 +393,14 @@ Checklist
     admitted for that mode; otherwise the row reports a concise unavailable reason while preserving the stored VRS
     choice. On OpenGL or unsupported Vulkan hardware likewise retain the stored choice and report the effective
     unavailable/off reason; never manufacture an OpenGL VRS twin.
-    (question in section 2)
+    (decision in section 2)
   - [ ] **8.10e Later quality controls use the same registry path only when they matter** (reflection, shadow,
     volumetric/atmosphere, soft-layer resolution, surface quality, later per-mode reconstruction where separately
     admitted). **Frame Generation is not part of this quality architecture** and 3D Transitions do not gain
     DLSS/FSR/reconstruction controls without a newly measured transition-specific problem and operator approval. Mesh
     shaders, subgroup operations, raw Vulkan, descriptor indexing, attachment load/store policy and other implementation
     mechanisms are **not** user controls merely because they exist.
-    (question in section 2)
+    (decision in section 2)
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and depth):
   split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). With it the
   63 fps draw rate (N5.5's box).
@@ -520,7 +520,7 @@ Checklist
 
 - [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it, for the operator's
   pick: its remaining high and medium findings and the Build Foundry's port from Tkinter to PySide6.
-  (question in section 2: the Build Foundry port)
+  (decision in section 2: the Build Foundry port)
 - [~] Defect (operator, 14 Nov): a Studio window's taskbar icon in frozen builds is Windows' default box. The static
   cause is unproven (likely an icon Qt could not decode). Lead: check the next GitHub frozen build's `[ICON]` startup
   line, any no-icon warning for a shown Studio window, and the taskbar.
@@ -1192,7 +1192,7 @@ Context
   owner"): with one device per window (D6) nothing is shared, so the handoff is a copy through the job thread (D9)
   from the source device to the target's before the target integrates again; a test equal to an uninterrupted run
   (Extruded Bubble's drift first).
-  (question in section 2)
+  (decision in section 2)
 
 #### N4. Shared primitives (each against its Python harness, ported just before its first consumer)
 
@@ -2047,7 +2047,7 @@ Context
   - [ ] **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow.** Each role (for example
     border: colour, thickness, surface) has an overarching semantic, and each element (a widget's border, the volume
     child's outline) may carry an optional sub-semantic that takes authority for that element when provided.
-    (question in section 2)
+    (decision in section 2)
     - [ ] Design check first: resolve the hierarchy once, at theme load and on change, into flat per-element values,
       so drawing reads one value with no per-frame lookup chain. Record the cost (zero recurring work) and the
       precedence: element sub-semantic, then role semantic, then theme default, then user Style Override where exposed.
@@ -3305,7 +3305,7 @@ engineering decisions based on the project and architecture?"). The operator may
   is capped and operator-gated; gates 3/4 and their measurement limits are in the design record).
 
 - [ ] **Learned levels still in other modes (lead audit, 7 Nov; operator: "Adaptivity is the enemy"):**
-  (question in section 2: do only the modes that read adaptive to his ear) Move each to
+  (decision in section 2: only the modes the traces show adaptive) Move each to
   absolute audibility and fixed scales, mode by mode, with continuous-play evidence. The bus presence ratio
   (`musical_weight`, a 6 s running level) still gates:
   - [ ] Spline Curve (`devcurve_frame_runtime.py`); it also divides its body by a remembered peak
@@ -3736,7 +3736,7 @@ engineering decisions based on the project and architecture?"). The operator may
 - Preset 4 keeps Breathing 0 (exactly the baseline dynamics).
 
 - [ ] Every later dynamics change shows, on the recorded clips, that Preset 4 is unchanged against this tag (or names
-  the improvement for operator sign-off); a lead look, never a test (question in section 2).
+  the improvement for operator sign-off); a lead look, never a test (decision in section 2).
 
 #### Operator-selected recovery baseline (3 Nov)
 
