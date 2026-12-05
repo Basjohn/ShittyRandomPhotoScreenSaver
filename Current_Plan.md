@@ -2462,6 +2462,32 @@ follow-ups with their evidence folders).
         have today.
       - [ ] The lead's 20-trip run of 5 Dec passed its wallpaper overrides with `--set`, which is Visualizer
         only; the sources were the copied profile's. The memory result stands; use `--setting=KEY=JSON`.
+    - L1 built 5 Dec, commit `6ae113da6` on the agent's branch, NOT merged: the 50-cycle gate fails.
+      - Holds in 3-cycle runs: displays, windows, render and capture owners and the Visualizer keep their
+        identity through open and close, generation 0 to 0, the store writes nothing (browsing writes only
+        `ui.last_tab_key` and `ui.last_tab_index`); parked Visualizer does no publish, consume, render, swap or
+        native draw (GPU 0.0 to 0.08 % against 6 to 26 %), holds its last frame, photo crossfade keeps running;
+        first frame after close is current within 74 to 94 ms; publish-to-swap p50/p90/p99 7.0/9.5/14.7 ms
+        before, 7.3/8.5/12.8 after; close collection 8.8 to 11.5 ms; the dialog is owned by a display window
+        (option C), never topmost, focus never moves to a display; five negative controls caught.
+      - Fails at 50 cycles: private memory +1.72 MB per cycle (limit 0.3), 1182 MB against 1019; publish-to-swap
+        p90 23.1 and p99 26.6 ms against 17.1 and 18.9; tracked objects +2,400 per cycle (weakrefs, tuples,
+        dicts), not levelling; close collection rises 11 ms to 65 ms (42 of 50 at 16 ms or more). A 9 s dwell
+        control grew about 700 per cycle, so the growth follows Visualizer running time; the agent suspects the
+        harness's in-process trace recording, unproven, and it does not explain the 98 MB.
+      - [ ] Isolation, sent to the same agent 5 Dec: a no-session control of the same wall time, then the
+        `referrers` census on the growth if the control is flat, one run with the recording off, and what kind
+        of memory the 98 MB is. The 16 ms ruling on the close collection waits for that.
+      - [ ] Then: lead's review of the diff (17 files, `engine/settings_session.py` 476 lines), Opus Medium
+        audit, merge.
+      - Untested live: the Studio opened from a session (by code reading it cannot unpark the Visualizer).
+        Side notes: three placeholder QWidget shells per dialog for unbuilt lazy tabs (pre-existing); about 20
+        invalid `QPanGesture` wrappers per cycle, origin not traced; cycle 2's photo swaps ran at 10/s
+        against 60/s, recorded, not failed.
+    - [ ] Red on main, found by the L1 agent and confirmed by the lead 5 Dec: 27 failures in
+      `tests/test_visualizer_logical_edges_parity.py` (the test-built owner lacks `_presentation_resolver`
+      and `_sync`) and `tests/test_studio_chrome.py::test_settings_uses_the_same_backdrop_mapping` (its dialog
+      double lacks `_opaque_body_underlay`). Triage agent `a4ce5284c52ab833d`, Sonnet, dispatched 5 Dec.
   - [x] Audit, operator 5 Dec ("double check that no settings that depended on the old constant rewrite settings
     are broken, I believe visualizer technical keys used to"): read-only, Opus Medium, agent `a9728251ffc96df32`.
     Normalisation or stripping done only at serialise time, keys that exist only because a full dump wrote them,
