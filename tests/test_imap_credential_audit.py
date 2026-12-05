@@ -89,21 +89,40 @@ def test_locked_item_would_unlock_but_never_does(collection):
     assert calls == [] and item.locked
 
 
+_REAL_DELETE = keyring._delete_created_item  # captured before any fixture replaces it
+
+
+class _CreatedItem(Item):
+    """The wire shape the real cleanup uses: item.call("Delete", "") -> (prompt,)."""
+    def __init__(self, owner, secret):
+        super().__init__(secret)
+        self.owner, self.calls = owner, []
+
+    def call(self, method, signature, *args):
+        self.calls.append((method, signature))
+        self.owner.items.remove(self)
+        return ("/",)
+
+
 def test_new_key_failed_readback_deletes_only_created_item(collection, monkeypatch):
     created = []
     def corrupt(owner, key):
-        item = Item(b"malformed")
+        item = _CreatedItem(owner, b"malformed")
         owner.items.append(item)
         created.append(item)
         return item
     monkeypatch.setattr(keyring, "_create_key", corrupt)
+    monkeypatch.setattr(keyring, "_delete_created_item", _REAL_DELETE)  # the real cleanup, not a mock
     with pytest.raises(keyring.SecretServiceUnavailable):
         keyring.user_key(create=True)
     assert len(created) == 1 and collection.items == []
-    collection.items = [Item(b"malformed")]
+    assert created[0].calls == [("Delete", "")]
+    # A preexisting malformed key is neither replaced nor deleted.
+    bystander = _CreatedItem(collection, b"malformed")
+    collection.items = [bystander]
     with pytest.raises(keyring.SecretServiceUnavailable):
         keyring.user_key(create=True)
-    assert len(collection.items) == 1 and len(created) == 1
+    assert collection.items == [bystander] and bystander.calls == [] and len(created) == 1
 
 
 @pytest.mark.parametrize("source", ["steam", "gmail-imap", "gmail-oauth"])
@@ -400,3 +419,52 @@ def test_key_lock_wait_is_bounded(linux, monkeypatch):
             keyring.user_key(create=False)
     finally:
         keyring._lock.release()
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    if __import__("sys").platform != "win32":
+        pytest.skip("real DPAPI")
+    from core.gmail import imap_credentials
+    monkeypatch.setattr(dpapi, "_PLATFORM", "win32")
+    monkeypatch.setattr(imap_credentials, "IS_LINUX", False)
+
+
+def _mains_imap_reader(path):
+    """Copy of main's gmail_bootstrap._load_imap_credentials (git show main:...), without logging."""
+    plaintext = dpapi.load_encrypted(path)
+    if plaintext is None:
+        return None, None
+    data = json.loads(plaintext.decode("utf-8"))
+    email, password = data.get("email"), data.get("app_password")
+    if not email or not password:
+        return None, None
+    return str(email), str(password)
+
+
+def test_windows_file_written_by_this_branch_is_read_by_mains_reader(windows, tmp_path):
+    from core.gmail.gmail_backend import GmailBackend
+    backend = GmailBackend()
+    backend._imap_creds_path = tmp_path / "imap.enc"
+    request = backend.begin_imap_save("fake@example.test", "fake_password")
+    storage.persist_imap_credentials(request)
+    blob = request.path.read_bytes()
+    assert blob.startswith(b"dpapi::") and b"fake_password" not in blob
+    assert _mains_imap_reader(request.path) == ("fake@example.test", "fake_password")
+    assert json.loads(dpapi.decrypt_user_data(blob)) == {"email": "fake@example.test", "app_password": "fake_password"}
+    backend.deleteLater()
+
+
+def test_windows_file_written_by_main_is_read_by_this_branch(windows, tmp_path):
+    path = tmp_path / "imap.enc"
+    # main: save_encrypted(path, json) == encrypt_user_data(data) then path.write_bytes
+    path.write_bytes(dpapi.encrypt_user_data(json.dumps({"email": "fake@example.test", "app_password": "fake_password"}).encode("utf-8")))
+    assert storage.load_imap_credentials(path) == ("fake@example.test", "fake_password")
+
+
+def test_windows_plain_imap_is_read_through_load_imap_credentials(windows, tmp_path):
+    path = tmp_path / "imap.enc"
+    original = b'plain::{"email":"fake@example.test","app_password":"fake_password"}'
+    path.write_bytes(original)
+    assert storage.load_imap_credentials(path) == ("fake@example.test", "fake_password")
+    assert path.read_bytes() == original            # Windows reads it exactly as today, unchanged

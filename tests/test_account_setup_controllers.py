@@ -116,6 +116,24 @@ def test_gmail_storage_failure_keeps_prior_backend_credentials(qapp, monkeypatch
     request = backend.begin_imap_save("replacement@example.test", "replacement password")
     with pytest.raises(OSError, match="test storage unavailable"):
         storage.persist_imap_credentials(request)
+    # The GUI step the controller would take after a worker failure is never reached;
+    # even if a stale or blank prepared object reached it, nothing is published.
+    prepared = storage.PreparedImapSave(request)
+    assert backend.install_prepared_imap(prepared) is False
+    assert not backend._imap_creds_path.exists()
     assert backend._imap_email == "prior@example.test"
     assert backend._imap_password == "prior password"
+    backend.deleteLater()
+
+
+def test_gmail_prepared_save_replaces_prior_backend_credentials_only_when_installed(qapp, tmp_path):
+    import core.gmail.gmail_backend as module
+    import core.gmail.imap_credentials as storage
+    backend = module.GmailBackend()
+    backend._imap_email, backend._imap_password = "prior@example.test", "prior password"
+    backend._imap_creds_path = tmp_path / "test.enc"
+    prepared = storage.persist_imap_credentials(backend.begin_imap_save("replacement@example.test", "replacement password"))
+    assert backend._imap_email == "prior@example.test"        # committed on disk, not yet published
+    assert backend.install_prepared_imap(prepared) is True
+    assert (backend._imap_email, backend._imap_password) == ("replacement@example.test", "replacement password")
     backend.deleteLater()
