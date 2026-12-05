@@ -1791,6 +1791,77 @@ class DisplayManager(QObject):
             ),
         ))
 
+    def request_live_visualizer_mode_switch(self, changed_leaves=None) -> bool:
+        """L3-d: bring the running Visualizer to the STORED mode, issued by the Settings session's close after the unpark.
+
+        A stored mode other than the running one goes through the ordinary runtime mode request
+        (``_request_quick_visualizer_mode``: the enabled-set gate, the takeover, the owner's retained crossfade, and its
+        completion), whose activation is resolved from the store, so the session's edits of the target mode's values
+        are in it. A stored mode equal to the running one is the same-mode activation
+        (``request_live_visualizer_reactivation`` with ``changed_leaves``). True when no owner is admitted or the request
+        was admitted; False when it was refused (a disabled or unavailable mode, a transition in flight, no stored
+        section, a takeover that defers it behind a collapse), which the caller treats as "could not apply" and
+        rebuilds: a fresh start then resolves the stored mode.
+
+        The request is ``settings_requested`` (L3-d audit): it ends completed (the stored mode runs) or in the labelled
+        reconstruction, never with the old mode running under a store that names another. The owner escalates an
+        abandoned request (``rebuild_if_abandoned``) instead of restoring the outgoing mode quietly, and the completion
+        persists nothing when the store no longer names the completed mode.
+        """
+
+        owner = self._quick_visualizer_owner
+        settings = self.settings_manager
+        if owner is None or owner.is_retired:
+            return True
+        running = getattr(getattr(owner, "controller", None), "mode_id", None)
+        stored = None if settings is None else settings.get("widgets.spotify_visualizer.mode")
+        if running is None or not isinstance(stored, str):
+            return False
+        stored = stored.strip().lower()
+        # The owner's own account of the mode the store should name (L3-d lifecycle audit): None while it holds an
+        # activation failed (an earlier switch abandoned while this session was open, whose reconstruction the engine
+        # ignored), an earlier Settings switch's target while that is still in flight. Only an owner that settles on
+        # the stored mode takes the same-mode branch; one held failed, or still switching elsewhere, is refused here
+        # so the close rebuilds and a fresh start resolves the stored mode.
+        expected = getattr(owner, "expected_stored_mode", str(running))
+        if expected is None:
+            logger.warning("[SETTINGS_SESSION] Settings mode switch to %s refused: the Visualizer owner holds a failed "
+                           "activation", stored)
+            return False
+        if stored == str(running):
+            if str(expected) != stored:
+                logger.warning("[SETTINGS_SESSION] Settings mode switch to %s refused: the Visualizer owner is still "
+                               "switching to %s", stored, expected)
+                return False
+            return self.request_live_visualizer_reactivation(changed_leaves)
+        return self._request_quick_visualizer_mode(stored, settings_requested=True)
+
+    def live_visualizer_store_mismatch(self) -> str | None:
+        """Why a kept generation's Visualizer would not run the stored mode (L3-d audit), or None.
+
+        The Settings close asks before it keeps the generation: an owner holding a failed activation (a failure while
+        the session was open, whose reconstruction request the engine ignores while Settings owns recreation), or one
+        whose expected stored mode differs from the stored one as a fresh start resolves it (a Settings request's target
+        while in flight, the outgoing mode while a menu request is in flight since the menu writes the store at its
+        completion, else the running mode). None with no owner admitted.
+        """
+        owner = self._quick_visualizer_owner
+        settings = self.settings_manager
+        if owner is None or owner.is_retired or settings is None:
+            return None
+        settling = getattr(owner, "expected_stored_mode", getattr(getattr(owner, "controller", None), "mode_id", None))
+        if settling is None:
+            return "the Visualizer owner holds a failed activation"
+        from core.settings.visualizer_mode_registry import resolve_backend_mode, resolve_effective_visualizer_section
+
+        section = settings.get("widgets.spotify_visualizer")
+        effective_section, _substituted, _requested, effective = resolve_effective_visualizer_section(
+            section if isinstance(section, Mapping) else {})
+        stored = resolve_backend_mode(effective, effective_section.get("mode_activation")) or effective
+        if str(settling) != str(stored):
+            return f"the Visualizer settles on {settling} while the store names {stored}"
+        return None
+
     def _complete_live_visualizer_reactivation(self, mode_id: str, *, expected_owner: Any, expected_mode: str) -> None:
         """A same-mode activation the Settings close asked for finished: the store already holds what it presented, so
         only the shared completion runs (no persistence)."""
@@ -2122,6 +2193,7 @@ class DisplayManager(QObject):
         *,
         completion_observer: Callable[[str], None] | None = None,
         _through_takeover: bool = True,
+        settings_requested: bool = False,
     ) -> bool:
         """Resolve and request one canonical activation on the admitted owner.
 
@@ -2130,6 +2202,11 @@ class DisplayManager(QObject):
         callers pass nothing and behaviour is unchanged; the observer, when
         given, fires only on a genuine fully-presented target completion — never
         on a rejected or timed-out request.
+
+        ``settings_requested`` (a Settings close, ``request_live_visualizer_mode_switch``): the store already names
+        the target. The owner escalates the request if it is abandoned, the completion persists only while the store
+        still names the completed mode, and a takeover that defers the request behind its collapse is a refusal (its
+        later result would reach no one).
         """
 
         owner = self._quick_visualizer_owner
@@ -2190,7 +2267,8 @@ class DisplayManager(QObject):
             return False
         activation, model = resolved
         technical_cache = build_technical_cache(None, model)
-        on_complete: Callable[[str], None] = self._complete_quick_visualizer_mode_change
+        on_complete: Callable[[str], None] = (self._complete_settings_visualizer_mode_switch if settings_requested
+                                              else self._complete_quick_visualizer_mode_change)
         if completion_observer is not None:
             persist_completion = on_complete
 
@@ -2205,7 +2283,13 @@ class DisplayManager(QObject):
                     # product Settings or a completed retained activation.
                     logger.exception("[SPOTIFY_VIS] Optional mode-completion observer failed")
 
+        forwarded: list[bool] = []
+        deferral_refused: list[bool] = []
+
         def _forward() -> bool:
+            if deferral_refused:
+                return False                          # the Settings close already took its rebuild
+            forwarded.append(True)
             return bool(
                 owner.request_mode_change(
                     target,
@@ -2215,6 +2299,7 @@ class DisplayManager(QObject):
                     logical_kwargs=asdict(model),
                     presentation_kwargs=self._visualizer_presentation_kwargs(model, target),
                     on_complete=on_complete,
+                    **({"rebuild_if_abandoned": True} if settings_requested else {}),
                 )
             )
 
@@ -2229,7 +2314,14 @@ class DisplayManager(QObject):
                 coordinator.generation_ready()
         if coordinator is None:
             return _forward()
-        return coordinator.mode_requested(target, _forward)
+        accepted = coordinator.mode_requested(target, _forward)
+        if settings_requested and accepted and not forwarded:
+            # The takeover runs the request after its collapse and drops that result (or the request itself, when a
+            # later one supersedes it): a Settings close cannot keep its generation on a switch nobody will hear about.
+            deferral_refused.append(True)
+            logger.info("[SPOTIFY_VIS] Settings mode switch to %s deferred behind the expanded collapse; refused", target)
+            return False
+        return accepted
 
     def _cycle_quick_visualizer_mode(self) -> None:
         owner = self._quick_visualizer_owner
@@ -2338,6 +2430,16 @@ class DisplayManager(QObject):
         section = None if self.settings_manager is None else read_scene3d_section(self.settings_manager.get)
         return {**asdict(model),
                 "scene3d_detail": resolve_visualizer_tier(section, str(mode_id), gpu=last_validated_gpu())}
+
+    def _complete_settings_visualizer_mode_switch(self, mode_id: str) -> None:
+        """A Settings close's switch is fully presented: persisted only while the store still names it. A store that
+        moved on (a later Settings write) is not overwritten: the raise is the owner's completion failure, which
+        holds the activation failed and asks for the reconstruction from the store (``_signal_transition_failure``)."""
+        settings = self.settings_manager
+        stored = None if settings is None else settings.get("widgets.spotify_visualizer.mode")
+        if not isinstance(stored, str) or stored.strip().lower() != str(mode_id):
+            raise RuntimeError(f"the store names {stored!r}, not the completed Settings mode switch {mode_id!r}")
+        self._complete_quick_visualizer_mode_change(mode_id)
 
     def _complete_quick_visualizer_mode_change(self, mode_id: str) -> None:
         """Persist one fully presented target activation and refresh menu truth."""

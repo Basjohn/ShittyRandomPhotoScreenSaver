@@ -9,8 +9,8 @@ Two parts, one owner of each:
   the close takes today's full rebuild. One unknown among known ones is a rebuild too.
 * ``apply_live_appearance``: the one apply function the session's close path calls. It swaps in a new immutable widgets
   snapshot, then applies in the order of risk (scene menu, material and shadow entries; the five families' ``apply_config``;
-  the unpark; the Visualizer's same-mode activation of the CURRENT mode when one of its own look leaves changed; the
-  expanded overlays; HUD glow and dimming). It returns None when everything applied and
+  the unpark; the expanded overlays; HUD glow and dimming; last, the Visualizer's same-mode activation of the CURRENT
+  mode when one of its own look leaves changed, or (L3-d) the ordinary mode request to the STORED mode when it changed). It returns None when everything applied and
   the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds. Nothing
   is retained across the call.
 
@@ -34,6 +34,10 @@ from typing import Any
 from core.logging.logger import get_logger
 from core.settings.session_changes import ABSENT, INERT_LEAVES, UNREADABLE
 from core.settings.stored_values import same_stored_value
+from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
+from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
+from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
 
 logger = get_logger(__name__)
 
@@ -43,6 +47,8 @@ CARD_FRAME = "card_frame"              # border width and the borderless latch: 
 SHADOW = "shadow"                      # the menu shadow, then every bound family's card (and the Visualizer card's shadow)
 FAMILY = "family"                      # one family instance's own appearance leaves
 VISUALIZER_LOOK = "visualizer_look"    # one same-mode activation of the current mode from the stored section
+VISUALIZER_MODE = "visualizer_mode"    # L3-d: the running mode moves to the stored one (the ordinary mode request)
+VISUALIZER_STORE_READ = "visualizer_store_read"   # L3-d: read from the store when used; nothing to present
 VISUALIZER_HUD = "visualizer_hud"      # the expanded display style (``refresh_expanded_display_style``)
 HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
@@ -85,7 +91,11 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
     },
     "widgets.shadows": {"*": SHADOW},
     **{f"widgets.{widget_id}": {leaf: FAMILY for leaf in FAMILY_LEAVES} for widget_id in sorted(FAMILY_INSTANCES)},
-    _VISUALIZER_ROOT: {"fullscreen_overlays": VISUALIZER_HUD},       # plus the registry's look leaves
+    # plus the registry's look leaves; ``mode`` and the active-mode mirrors a mode write moves (no activation reads them);
+    # the preset references are a look change of each mode whose entry moved (``_preset_reference_leaves``)
+    _VISUALIZER_ROOT: {"fullscreen_overlays": VISUALIZER_HUD, "mode": VISUALIZER_MODE,
+                       **{leaf: VISUALIZER_MODE for leaf in ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS},
+                       PRESET_REFERENCES_KEY: VISUALIZER_LOOK},
 }
 
 #: ``{flat store key: group}`` for keys the store reports unchanged in shape (not a structured root).
@@ -101,6 +111,10 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "input.halo_shape": HUD_INPUT,
     "accessibility.dimming.enabled": HUD_DIMMING,
     "accessibility.dimming.opacity": HUD_DIMMING,
+    # L3-d: each mode's Custom cache, which the Visualizers tab writes beside a Custom edit. Nothing presents it: an
+    # activation and a fresh start read the section, and the runtime preset cycle reads the cache from the store when
+    # it runs (``DisplayManager._request_quick_visualizer_preset_change``).
+    **{f"{VISUALIZER_CUSTOM_STORAGE_KEY}.{mode_id}": VISUALIZER_STORE_READ for mode_id in VISUALIZER_MODE_IDS},
 }
 
 
@@ -147,6 +161,15 @@ def visualizer_leaf_belongs_to_mode(leaf: str, mode_id: str) -> bool:
     return any(descriptor.mode_id == mode_id
                and (leaf == f"preset_{mode_id}" or any(leaf.startswith(prefix) for prefix in descriptor.setting_prefixes))
                for descriptor in iter_all_visualizer_mode_descriptors())
+
+
+def _preset_reference_leaves(start: Any, current: Any) -> set[str]:
+    """``preset_<mode>`` for every mode whose stored preset reference moved (its look leaf, so the running mode
+    re-activates only when its own reference moved). Not two maps: every mode's."""
+    if not (isinstance(start, Mapping) and isinstance(current, Mapping)):
+        return {f"preset_{mode_id}" for mode_id in VISUALIZER_MODE_IDS}
+    return {f"preset_{mode}" for mode in set(start) | set(current)
+            if not same_stored_value(start.get(mode, ABSENT), current.get(mode, ABSENT))}
 
 
 def _instances_reached_by(section: str) -> set[str]:
@@ -208,6 +231,8 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
             groups.add(group)
             if group == FAMILY:
                 families |= _instances_reached_by(key.split(".", 1)[1]) & FAMILY_INSTANCES
+            elif group == VISUALIZER_LOOK and leaf == PRESET_REFERENCES_KEY:
+                visualizer_leaves |= _preset_reference_leaves(start.get(leaf), current.get(leaf))
             elif group == VISUALIZER_LOOK:
                 visualizer_leaves.add(leaf)
     if not groups:
@@ -220,7 +245,7 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
 #: the Settings session parks the Visualizer they are not applied per edit; their leaves stay unpresented and the close
 #: applies them through L2-b's path, after the unpark. Every other group's entry is a scene or controller setter that
 #: L2-b already calls before the unpark (chrome, frame, shadow, families) or that touches no Visualizer state (HUD).
-PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_HUD})
+PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER_HUD})
 
 
 def without_groups(plan: LiveApplyPlan, groups: frozenset[str]) -> LiveApplyPlan | None:
@@ -285,7 +310,14 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
         # Last on purpose: an admitted activation cannot be withdrawn, so nothing that can still fail runs after it. The
         # overlays and the HUD read the store (the active preset's name included), never the activation's progress.
-        if VISUALIZER_LOOK in plan.groups:
+        if VISUALIZER_MODE in plan.groups:
+            # L3-d: the stored mode's activation is resolved from the store, so it carries that mode's edited values;
+            # a separate same-mode activation would be a second fade (the method issues it only when the mode is
+            # unchanged).
+            stage = "visualizer mode switch"
+            if not manager.request_live_visualizer_mode_switch(plan.visualizer_leaves):
+                return "the Visualizer owner refused the mode switch"
+        elif VISUALIZER_LOOK in plan.groups:
             stage = "visualizer activation"
             if not manager.request_live_visualizer_reactivation(plan.visualizer_leaves):
                 return "the Visualizer owner refused the same-mode activation"

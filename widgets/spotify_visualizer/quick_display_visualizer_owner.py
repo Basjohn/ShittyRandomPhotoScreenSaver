@@ -1733,6 +1733,25 @@ class QuickDisplayVisualizerOwner:
             except Exception:
                 logger.exception("[SPOTIFY_VIS] Activation reconstruction request failed")
 
+    def _escalate_abandoned_request(self, pending: Any, path: str) -> None:
+        """A request admitted with ``rebuild_if_abandoned`` (a Settings close's switch: the store already names its
+        target) never ends silently on the outgoing mode: when it is dropped without its completion, the one failure
+        route above asks for the reconstruction from the store. Every other request keeps its quiet restore."""
+        if isinstance(pending, dict) and pending.get("rebuild_if_abandoned"):
+            self._signal_transition_failure(f"abandoned:{path}:{pending.get('mode')}")
+
+    @property
+    def expected_stored_mode(self) -> str | None:
+        """The mode the store should name now: a Settings request's target while it is in flight (Settings wrote it
+        first), else the running mode (a menu request writes the store at its completion); None while an activation
+        is held failed (only the reconstruction ends that)."""
+        if self._mode_transition_phase == "failed":
+            return None
+        pending = self._pending_mode_activation
+        if isinstance(pending, dict) and pending.get("kind") == "mode":
+            return str(pending.get("mode") if pending.get("rebuild_if_abandoned") else pending.get("outgoing"))
+        return str(self._controller.mode_id)
+
     @property
     def _runtime_generation(self) -> Any:
         """The display generation that owns this owner's delayed work.
@@ -1771,8 +1790,9 @@ class QuickDisplayVisualizerOwner:
             return
         if phase == "fading_out":
             # The outgoing logical owner was never stopped. Abandon the
-            # uncommitted request and restore its opacity, without a reload.
-            self._pending_mode_activation = None
+            # uncommitted request and restore its opacity, without a reload
+            # (a Settings close's switch escalates after the restore).
+            abandoned, self._pending_mode_activation = self._pending_mode_activation, None
             self._mode_transition_phase = "idle"
             self._mode_transition_started_at = 0.0
             self._mode_transition_fade = self._fade_out_from
@@ -1784,6 +1804,7 @@ class QuickDisplayVisualizerOwner:
                 self._signal_transition_failure("fade_out_restore_failed")
             else:
                 logger.error("[SPOTIFY_VIS] Cancelled stalled fade-out while outgoing mode remained live")
+                self._escalate_abandoned_request(abandoned, "deadline:fading_out")
             return
         if phase in ("waiting_target", "fading_in") and self._slow_target_alive(serial):
             # Hidden (or fading in) and still being prepared: keep the faded frame and wait, never reload.
@@ -2036,8 +2057,13 @@ class QuickDisplayVisualizerOwner:
         logical_kwargs: Mapping[str, Any],
         presentation_kwargs: Mapping[str, Any],
         on_complete: Callable[[str], None] | None = None,
+        rebuild_if_abandoned: bool = False,
     ) -> bool:
-        """Begin one retained crossfade into one canonical target activation."""
+        """Begin one retained crossfade into one canonical target activation.
+
+        ``rebuild_if_abandoned``: the request's target is already the stored mode (a Settings close), so an end without
+        its completion escalates through ``_signal_transition_failure`` instead of leaving the outgoing mode running.
+        """
 
         return self._request_visualizer_activation(
             kind="mode",
@@ -2048,6 +2074,7 @@ class QuickDisplayVisualizerOwner:
             logical_kwargs=logical_kwargs,
             presentation_kwargs=presentation_kwargs,
             on_complete=on_complete,
+            rebuild_if_abandoned=rebuild_if_abandoned,
         )
 
     def request_preset_change(
@@ -2085,6 +2112,7 @@ class QuickDisplayVisualizerOwner:
         logical_kwargs: Mapping[str, Any],
         presentation_kwargs: Mapping[str, Any],
         on_complete: Callable[[str], None] | None,
+        rebuild_if_abandoned: bool = False,
     ) -> bool:
         """Admit one mode or preset activation into the shared transaction."""
 
@@ -2119,6 +2147,8 @@ class QuickDisplayVisualizerOwner:
             "logical_kwargs": dict(logical_kwargs),
             "presentation_kwargs": dict(presentation_kwargs),
             "on_complete": on_complete,
+            "rebuild_if_abandoned": bool(rebuild_if_abandoned),
+            "outgoing": str(current),
         }
         # The fade-out starts from the fade drawn now (1.0 in process, and after every completed engine-worker
         # recovery since audit 8's A8-M2; kept so a request can never flash a hidden frame back in).
@@ -2178,6 +2208,7 @@ class QuickDisplayVisualizerOwner:
                         self._pending_mode_activation = None
                         self._mode_transition_phase = "idle"
                         self._mode_transition_fade = 1.0
+                        self._escalate_abandoned_request(pending, "edit_profile_preflight")
                         return
         target = target_mode
         outgoing_mode = previous_mode
@@ -2232,6 +2263,7 @@ class QuickDisplayVisualizerOwner:
                         "[SPOTIFY_VIS] Restored outgoing mode after failed hidden "
                         "activation source=%s target=%s", outgoing_mode, target,
                     )
+                    self._escalate_abandoned_request(pending, "hidden_activation_restored")
                     return True
             self._mode_transition_phase = "failed"
             return False
@@ -2724,7 +2756,8 @@ class QuickDisplayVisualizerOwner:
             except Exception:
                 logger.exception("[SPOTIFY_VIS] Could not restore the outgoing layout profile mode=%s", outgoing)
         self._controller.set_display_motion_span_px(commit['outgoing_motion_span_px'])
-        self._pending_mode_activation = None
+        abandoned, self._pending_mode_activation = self._pending_mode_activation, None
+        self._escalate_abandoned_request(abandoned, "engine_worker_commit")
 
     def _on_engine_worker_lost(self, link: Any, reason: str) -> None:
         """GUI thread (an event): a reply failed, a correlation was cancelled, or the session's wake pipe ended. A
@@ -2762,6 +2795,12 @@ class QuickDisplayVisualizerOwner:
         else:
             return False
         self._abandon_worker_commit()
+        pending = self._pending_mode_activation
+        if isinstance(pending, dict) and pending.get("rebuild_if_abandoned"):
+            # A Settings close's switch (the store names its target) ends in the reconstruction now, with its own
+            # reason, not at the armed deadline; a menu request keeps being held failed as before.
+            self._pending_mode_activation = None
+            self._escalate_abandoned_request(pending, "engine_worker_contract")
         self._mode_transition_phase = 'failed'
         self._worker_identity = None
         link.retire()
@@ -2796,7 +2835,10 @@ class QuickDisplayVisualizerOwner:
             return                                   # one fenced reconstruction request already owns recovery
         if self._mode_transition_phase == "fading_out":
             # The request never committed: the outgoing activation is the one replaced.
-            self._pending_mode_activation = None
+            abandoned, self._pending_mode_activation = self._pending_mode_activation, None
+            self._escalate_abandoned_request(abandoned, "engine_worker_failed")
+            if self._mode_transition_phase == "failed":
+                return                               # the reconstruction replaces the session too
         if self._worker_failures == 1 and not link_module.worker_disabled_for_run():
             if not link_module.claim_recovery_for_run():
                 # The run's recoveries are spent (A11-M1): a failure that recurs after every completed reveal would

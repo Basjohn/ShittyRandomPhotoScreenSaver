@@ -441,3 +441,98 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
   it and re-enables the control; a no-notice Widgets-tab write enables it.
 - **Not proved.** No live run over a real display generation (L2-b's live apply is not merged, so the display is not visibly
   returned); the revert also writes the journaled `ui.*` view-state keys back.
+
+## L3-d as built
+
+- **Decision (closest to a fresh start).** A changed `mode` goes through the ordinary runtime mode request
+  (`DisplayManager._request_quick_visualizer_mode`: enabled-set gate, takeover, the owner's retained crossfade with its own
+  rollback, the ordinary completion), entered by `request_live_visualizer_mode_switch`. Its activation is resolved from the
+  store, so the session's edits of the target mode are in it (one fade, no extra same-mode activation). A stored mode equal
+  to the running one is L2-b's same-mode activation. The completion re-writes the same `mode` (a no-op write) and does
+  the menu, orbit, envelope and takeover work a menu switch does.
+- **Classified** (`engine/settings_live_apply.py`): `mode` and the active-mode Rainbow mirrors a mode write moves
+  (`ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS`, read by no activation) are `VISUALIZER_MODE`, held while parked
+  (`PARKED_DEFERRED_GROUPS`) and issued last at close; `preset_references` is a look change of each mode whose entry moved
+  (`preset_<mode>`), so only the running mode's own reference re-activates it; `visualizer_custom_presets.<mode>` (the
+  Custom cache the Visualizers tab writes beside a Custom edit) is `VISUALIZER_STORE_READ`: nothing presents it (activations
+  and a fresh start read the section; the runtime preset cycle reads the store when it runs). `mode_activation`, `enabled`
+  and every other unnamed leaf still rebuild.
+- **Ending (audit ruling).** A switch a Settings close requests ends in exactly one of two states: completed (the stored
+  mode runs) or the labelled rebuild (a fresh start from the store), never with the old mode running under a store that
+  names another. The store is never written back to the old mode. A menu switch is unchanged (store written at completion).
+  - A refused request (disabled mode, no renderer on this backend, a transition in flight, no section, a takeover that
+    defers it behind its collapse) is the close's rebuild: logged once ("refused the mode switch"), re-parked, then the
+    full rebuild.
+  - An admitted request carries `rebuild_if_abandoned` (`request_mode_change`). Wherever the owner drops it without its
+    completion (the fade-out deadline, the Edit-profile preflight refusal, `recover()` restoring the outgoing mode, the
+    engine worker's abandoned commit or its failure during the fade-out), `_escalate_abandoned_request` sends it down the
+    one failure route (`_signal_transition_failure`: activation held failed, `[MODE_ACTIVATION_FAIL] reason=abandoned:...`
+    logged, the display reconstruction requested).
+  - The completion (`_complete_settings_visualizer_mode_switch`) persists only while the store still names the completed
+    mode; otherwise it raises, which is the owner's completion failure (same route), and nothing is written.
+  - While a later Settings session is open the engine ignores that reconstruction request, so the close checks before it
+    keeps a generation (`live_visualizer_store_mismatch`, `_refuse_a_kept_visualizer_off_the_store`): an owner held failed,
+    or one whose `expected_stored_mode` differs from the stored mode as a fresh start resolves it, is a rebuild reason,
+    logged ("Visualizer off the stored mode at close"). The expected mode is a Settings request's target while in flight,
+    the outgoing mode while a menu request is in flight (the menu writes the store at its completion, so a kept close
+    during a menu switch keeps it), else the running mode. A plan that switches the mode itself is exempt (its request
+    completes or is refused into the rebuild).
+- **Proved** (`tests/test_settings_live_mode_switch_l3d.py`, real manager on two offscreen displays, real session and store).
+  The owner-decided paths run the REAL owner class (built as the owner tests build it; only route, present, park body and
+  runtime start stubbed): the backend gate, the fade-out deadline (after the close, and inside the next session), the
+  preflight refusal, `recover()`, the worker's abandoned commit, and the menu switch's unchanged quiet restore. The commit
+  and completion use a stand-in on the owner's contract (a raising completion is `completion_failed` through the real
+  failure wiring); the expanded takeover is a stand-in on the coordinator's `mode_requested` contract. The switch's inputs
+  (logical and presentation kwargs, model, technical cache, initial mode) equal what `VisualizerHostBinding.construct`
+  configures over a snapshot read from the store. Every gate has a negative control seen failing; the A to E positives
+  fail on the pre-audit code.
+- **Not proved.** A real owner's crossfade, its release of the outgoing runtime, and its fading-in completion (stand-in);
+  the real expanded coordinator (stand-in); anything on a real display.
+
+## L3-d audit (5 Dec)
+
+Findings (one defect class: the store names the new mode while the old one runs, silently):
+
+- A. Fade-out deadline: the parked owner's fade stalls, the deadline restored the old mode quietly. Fixed: escalates; inside
+  a later session its close rebuilds. Choice: the abandoned switch takes the rebuild at that session's close, not a settle
+  at open: a fade advances only on frames, so the open cannot finish it, and abandoning it at open would need the
+  reconstruction the engine refuses while Settings owns recreation; the close already owns that decision.
+- B. Edit-profile preflight refusal returned to idle silently. Fixed: escalates (the restore still runs first).
+- C. `recover()` restored the outgoing mode with no write. Fixed: escalates after the restore; the engine worker's abandoned
+  commit and its failure during the fade-out are the same class and escalate too, and so does a broken worker frame
+  contract (`_fail_closed_on_worker_contract`) with a Settings request pending, at once with its own reason rather than
+  at the armed deadline as "deadline:failed" (a menu request there is held failed as before). Each tested on the real
+  owner with a negative control.
+- D. Expanded view, incapable target: the takeover's deferred forward result was dropped. Fixed: a Settings request the
+  takeover defers is a refusal (the close rebuilds); the deferred forward is inert afterwards.
+- E. A late completion wrote `mode = target` over a newer stored mode. Fixed: the Settings completion persists only the
+  stored mode, else fails into the reconstruction; a later session's close rebuilds on its own.
+- F. The completion's authored mode on this path is the store's (the incoming mode). Checked, not changed: the live
+  profile resolution reads the swapped snapshot (also the incoming mode), so the shown pose, the promoted legacy pose and a
+  fresh start all claim for the incoming profile (tested; the menu read is the negative control). Remaining difference, not
+  from this read: when the running owner claimed legacy geometry at construction, that claim wins on both paths, while a
+  fresh start from the new store would claim it for the incoming profile.
+- Lifecycle (a later session sets the mode back to the one the controller holds). The close check exempts a plan that
+  switches the mode, and the switch compared the store with `controller.mode_id` alone: equal, the same-mode branch with
+  no leaves kept the generation on an owner held failed (the earlier switch abandoned at its fade-out or waiting-target
+  deadline, or a raised completion, while this session was open) or still switching to the other mode. Fixed: the switch
+  reads `expected_stored_mode`; an owner held failed, or one still switching elsewhere while the store names the running
+  mode, is a logged refusal ("Settings mode switch to X refused: ..."), so the close rebuilds. The exemption stays: the
+  switch is the one owner of that decision for a mode plan, the close check for every other close. A menu switch is
+  unaffected (a mode plan's stored mode differs from the one a menu leaves in the store until its completion). Tested on
+  the real owner for the fade-out deadline, the waiting-target deadline (its phase set by hand, the hidden activation's
+  rendering edges being stubbed) and the in-flight switch, each with the controller-only read as the negative control and
+  each seen failing on the code before the fix.
+
+Test gaps:
+
+1. Rollback asserted only the stand-in's own state. Now A to E assert the ruling's end state, against the real owner class
+   for A, B, C and the worker path; the stand-in follows the owner's completion contract (E) and the takeover's (D).
+2. The backend gate was the manager's `is_mode_active`. Now the owner's `is_mode_available_on_backend`, with the manager's
+   gates admitting the target.
+3. Preset-reference split, Rainbow mirrors, a running-mode Custom edit (one same-mode activation, cache unclassified is the
+   control) and the stored-equals-running branch (reached by a running-mode Rainbow edit that moves the mirror; the store
+   re-derives mirrors, so a mirror write alone does not stick) now each have a gate and a negative control.
+4. Gate 2 compared one resolver chain with itself. Now against `VisualizerHostBinding.construct` (stopped at the owner's
+   configure), presentation kwargs included.
+5. Gate 1's snapshot assertion held regardless of the switch (the close swaps the snapshot from the store). Removed.
