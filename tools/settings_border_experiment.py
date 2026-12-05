@@ -185,6 +185,7 @@ def run_controls(args, root) -> int:
     out = artifact_paths.evidence_arg(args.out) if args.out else artifact_paths.evidence_dir(
         "settings", "control_alignment", args.label)
     out.mkdir(parents=True, exist_ok=True)
+    published = out
     args.out = out
     out = evidence_media.redirect_output(args, "out", "settings_control_alignment_out")   # published by finish()
     out.mkdir(parents=True, exist_ok=True)
@@ -303,7 +304,7 @@ def run_controls(args, root) -> int:
                          f"{c.get('longest_text', '')} | {c.get('slack', '')} | {c.get('value_alignment', '')} |")
     (out / f"controls_{args.dpr:g}x.md").write_text("\n".join(lines), encoding="utf-8")
     shutil.rmtree(work, ignore_errors=True)
-    print(json.dumps({"out": str(out), "pages": len(results),
+    print(json.dumps({"out": str(published), "pages": len(results),
                       "controls": sum(len(e["controls"]) for e in results)}))
     return 0
 
@@ -351,6 +352,7 @@ def main(argv=None) -> int:
     out = artifact_paths.evidence_arg(args.out) if args.out else artifact_paths.evidence_dir(
         "settings", "border_experiment", args.label)
     out.mkdir(parents=True, exist_ok=True)
+    published = out
     args.out = out
     out = evidence_media.redirect_output(args, "out", "settings_border_experiment_out")   # published by finish()
     out.mkdir(parents=True, exist_ok=True)
@@ -670,7 +672,7 @@ def main(argv=None) -> int:
     (out / "README.md").write_text("\n".join(lines), encoding="utf-8")
     shutil.rmtree(work, ignore_errors=True)
     print(json.dumps({
-        "out": str(out),
+        "out": str(published),
         "themes": [(t["name"], t["theme_id"], t["tone"], t["material"]) for t in report["themes"]],
         "outside_footprint": {t["name"]: {m: t["variants"][m]["changed_px_outside_footprint"]
                                           for m in ("no_borders", "subtle")} for t in report["themes"]},

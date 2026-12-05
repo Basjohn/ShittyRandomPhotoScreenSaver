@@ -98,6 +98,7 @@ def main(argv=None) -> int:
     out = artifact_paths.evidence_arg(args.out) if args.out else artifact_paths.evidence_dir(
         "settings", "borderless_settings", args.label)
     out.mkdir(parents=True, exist_ok=True)
+    published = out
     args.out = out
     out = evidence_media.redirect_output(args, "out", "settings_borderless_capture_out")   # published by finish()
     out.mkdir(parents=True, exist_ok=True)
@@ -305,7 +306,7 @@ def main(argv=None) -> int:
             settings.flush(timeout=5.0)
     (out / f"report_{args.dpr:g}x.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     artifact_paths.discard_run_scratch("settings_borderless_capture")
-    print(json.dumps({"out": str(out), "themes": len(report["themes"])}))
+    print(json.dumps({"out": str(published), "themes": len(report["themes"])}))
     return 0
 
 
