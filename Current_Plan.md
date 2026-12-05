@@ -2533,9 +2533,14 @@ follow-ups with their evidence folders).
         - [ ] L3-h Audio source (M): no settings key and no backend selector yet.
         - [ ] L3-f Display placement (L): no single-unit retire or create; likely stays a rebuild with fade
           (L4).
-      - [ ] Side defect from the inventory: the old RSS coordinator is not stopped when the source changes
-        (`engine_handlers.py:1023`). Agent `aede4baa3d22fc6e9`, Sonnet, dispatched 5 Dec (confirm, fix, test
-        with a negative control; display-free).
+      - [x] Side defect from the inventory: the old RSS coordinator was not stopped when the sources changed
+        (`engine_handlers.py:1023`, also `_initialize_rss_source`); its IO-lane pass kept fetching and writing
+        cache until it ended by itself. Now stopped once through `request_stop`. Late results were already
+        ignored by identity. Agent `aede4baa3d22fc6e9` (Sonnet), merged 5 Dec, retired; the lead removed a guard
+        that existed only for two test doubles. 62 passed; the stop test fails on the old code.
+        - [ ] Seen nearby, unchecked: `engine_lifecycle.py:811` clears the coordinator without a stop (probably
+          covered by the earlier teardown); during a source change the background refresh timer is neither
+          stopped nor re-armed (its task guards by identity). Check both with L3-c.
     - Slots (operator, 5 Dec: could another agent take unrelated work at the same time?): yes. While one agent
       holds Display 1 for live runs, the other two slots take work that needs no display and no timing
       (tests, tools, read-only inventories, design prework).
