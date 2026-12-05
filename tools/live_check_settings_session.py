@@ -59,7 +59,7 @@ from functools import partial
 from pathlib import Path
 
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
-            "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0}
+            "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0}
 NEGATIVES = ("", "rebuild", "freeze", "collect", "retain", "unpark")
 EXPECTS = ("preserved", "full-stop")
 SLOW_GC_MS = 10.0
@@ -78,7 +78,8 @@ def parse_settings_session(text: str) -> dict:
     spec = dict(DEFAULTS)
     names = {"cycles": ("cycles", int), "dwell": ("dwell_ms", int), "settle": ("settle_ms", int),
              "browse": ("browse", int), "first": ("first_s", float), "reopen": ("reopen", int),
-             "negative": ("negative", str), "expect": ("expect", str), "timeout": ("cycle_timeout_s", float)}
+             "negative": ("negative", str), "expect": ("expect", str), "timeout": ("cycle_timeout_s", float),
+             "control": ("control", int), "grow": ("grow", int)}
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -551,6 +552,12 @@ class SettingsSessionDriver:
             record["before_census"] = self._census(engine, f"{index}:before")
         self.phase = "requested"
         record["request_perf_ns"] = time.perf_counter_ns()
+        if int(self.spec.get("control", 0)):
+            # No-session control: the same snapshots, census, flushes and wall time per cycle, with no Settings request.
+            record["control"] = True
+            self._flush()
+            self._later(int(self.spec["dwell_ms"]) + 2400, partial(self._control_finish, index))
+            return
         from engine import engine_handlers
 
         engine_handlers.request_settings_requested(engine)
@@ -560,6 +567,14 @@ class SettingsSessionDriver:
         self._later(300, partial(self._poll_ready, index, "shown"))
 
     _write_observer_remove = None
+
+    def _control_finish(self, index: int) -> None:
+        record = self._current
+        if record is None or record["index"] != index:
+            return
+        record["close_called"] = True
+        record["open_perf_ns"] = record["close_perf_ns"] = time.perf_counter_ns()
+        self._finish_cycle(index)
 
     def _hook_swaps(self, engine) -> None:
         """Count every display window's ``frameSwapped``: Qt's own present counter for the photo background (and
@@ -757,6 +772,7 @@ class SettingsSessionDriver:
         if self.memory_probe is not None:
             self.phase = "probe"
             record["census"] = self._census(engine, f"{index}:after")
+        self._growth_hook(index, record)
         record["completed"] = True
         record["total_ms"] = round((time.monotonic() - self._cycle_started) * 1000.0, 1)
         self._current = None
@@ -767,6 +783,77 @@ class SettingsSessionDriver:
             self._later(250, self._start_cycle)
         else:
             self._event("all_cycles_complete")
+
+    _growth_ids = None
+
+    def _growth_hook(self, index: int, record: dict) -> None:
+        """Diagnostic (``grow=A``): the ids of every tracked object after cycle A, then at cycle A+4 a grouping of the
+        survivors that are new since, with what the weakrefs point at and who refers to a sample. Harness only."""
+        start = int(self.spec.get("grow", 0) or 0)
+        if not start:
+            return
+        if index == start:
+            gc.collect()
+            objs = gc.get_objects()
+            self._growth_ids = ({id(o) for o in objs}, self._growth_groups(objs, {}, None))
+            del objs
+            return
+        if index != start + 4 or self._growth_ids is None:
+            return
+        gc.collect()
+        old, old_groups = self._growth_ids
+        samples = {}
+        current = gc.get_objects()
+        groups = self._growth_groups(current, samples, old)
+        new_count = sum(1 for o in current if id(o) not in old)
+        del current
+        net = {k: groups.get(k, 0) - old_groups.get(k, 0) for k in set(groups) | set(old_groups)}
+        top = sorted(net.items(), key=lambda kv: -kv[1])[:40]
+        report = {"new_ids": new_count, "net_growth_by_group": top, "referrers": {}}
+        for key, _count in top[:14]:
+            rows = []
+            for obj in samples.get(key, [])[:1]:
+                for ref in gc.get_referrers(obj)[:8]:
+                    if isinstance(ref, list) and any(ref is v for vs in samples.values() for v in (vs,)):
+                        continue
+                    rows.append(f"{type(ref).__qualname__}:{repr(ref)[:160]}")
+                    if not isinstance(ref, (list, dict)) or isinstance(ref, dict) and len(ref) < 3:
+                        for up in gc.get_referrers(ref)[:6]:
+                            if up is rows or up is samples or up is report:
+                                continue
+                            rows.append(f"   ^ {type(up).__qualname__}:{repr(up)[:200]}")
+            report["referrers"][key] = rows
+        record["growth_report"] = report
+        self._growth_ids = None
+
+    @staticmethod
+    def _growth_groups(objs, samples: dict, old) -> dict:
+        groups: dict = {}
+        for obj in objs:
+            kind = type(obj).__name__
+            detail = ""
+            try:
+                if isinstance(obj, weakref.ReferenceType):
+                    target = obj()
+                    detail = type(target).__qualname__ if target is not None else "dead"
+                    cb = getattr(obj, "__callback__", None)
+                    if cb is not None:
+                        detail += f" cb={getattr(cb, '__qualname__', type(cb).__name__)}"
+                elif isinstance(obj, tuple):
+                    detail = ",".join(type(x).__name__ for x in obj[:4])
+                elif isinstance(obj, dict):
+                    detail = ",".join(str(k)[:20] for k in list(obj)[:4])
+                elif isinstance(obj, (list, set)):
+                    detail = type(obj).__name__ + str(len(obj))
+                else:
+                    detail = type(obj).__module__
+            except Exception as exc:
+                detail = f"err {exc!r}"[:40]
+            key = f"{kind}:{detail}"
+            groups[key] = groups.get(key, 0) + 1
+            if old is not None and id(obj) not in old and len(samples.get(key, ())) < 1:
+                samples.setdefault(key, []).append(obj)
+        return groups
 
     def _census(self, engine, label: str) -> dict:
         row = self.memory_probe.observe(engine, index=label, memory=self._memory)

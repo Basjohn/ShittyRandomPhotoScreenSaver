@@ -1217,7 +1217,8 @@ def parse_app_arg(text: str) -> str:
 def _session_text(spec: dict) -> str:
     """The parsed ``--settings-session`` spec as the option text the runner parses again."""
     names = {"cycles": "cycles", "dwell_ms": "dwell", "settle_ms": "settle", "browse": "browse", "first_s": "first",
-             "reopen": "reopen", "negative": "negative", "expect": "expect", "cycle_timeout_s": "timeout"}
+             "reopen": "reopen", "negative": "negative", "expect": "expect", "cycle_timeout_s": "timeout",
+             "control": "control", "grow": "grow"}
     return ",".join(f"{names[key]}={value}" for key, value in spec.items())
 
 
