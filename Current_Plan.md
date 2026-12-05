@@ -2704,6 +2704,30 @@ follow-ups with their evidence folders).
         dropped by `resolve_expanded_overlay_config`: agent `a42118ad8d43f7dc4` (Sonnet, own worktree) verifies
         first, then a failing test and the fix at the one owner. The claim came from the outside colour
         inventory and is unverified until the agent reports.
+    - [ ] ODD CASES under a live session (operator, 5 Dec: "have we considered how widget arrange in settings
+      will work with live settings? Any other odd cases?"). Neither the design doc nor the L0 map names Arrange.
+      Today every one of these is safe only because any runtime key takes the rebuild at close; each needs a
+      ruling and a test before its rung makes it live. The L2 inventory agent was asked for the facts of 1 to 3.
+      1. Settings Arrange (a draft with Apply, Discard, Stay; `ui/settings_dialog.py`
+         `_resolve_pending_arrange`): Apply must go through the one commit owner the on-display Edit uses
+         (`rendering/custom_layout_commit.py`), never a second route; belongs to L3-g. Open points: Stay
+         cancels a close that the session may already have begun; an Apply moves or resizes a parked
+         Visualizer card whose held frame has the old size; a widget newly placed in Arrange is an admission
+         (L3-a), so Apply can be part live and part admit.
+      2. On-display Edit while Settings is open: can it be entered (hotkey, menu) under the owned dialog? Two
+         editors of one layout must be impossible; one refuses while the other holds the layout.
+      3. The onboarding wizard and Quick Start opened from Settings (their own Arrange, explicit save): a
+         nested dialog over a live generation, same question as the Studios.
+      4. The Media card stays live while the Visualizer is parked: a track change updates the card beside a
+         held frame of the previous track. Cosmetic; the dimmed held frame follow-up should cover it.
+      5. Display power off, sleep or lock while a session is open: parking reasons compose by design; no live
+         run has shown it. A session left open for hours also keeps the generation unfrozen (4A).
+      6. Import, reset to defaults and profile switch reload the whole store: rebuild at close by the
+         `STORE_RELOADED` sentinel. Stays a rebuild; it needs a test that says so.
+      7. Actions with outside effects (cache clear, folder scan, account sign-in): never promised a Cancel;
+         L2's session semantics must label them "applies immediately".
+      8. Already boxed elsewhere: Studio from a session, preview theme activation, monitor change during a
+         session, a target request during a session, `_on_settings_changed` on the parked generation.
     - Compaction (operator, 5 Dec): `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is 27 for the lead and every agent; briefs
       stay short, structured and literal.
     - [x] Red on main, found by the L1 agent and confirmed by the lead 5 Dec: 27 failures in
