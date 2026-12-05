@@ -10,6 +10,8 @@ workflow reads it from here (``--print-qt-version``), ``native/spike_p1/CMakeLis
 guard, and the build manifest is checked against it. Each Qt version's archive names, sizes and sha256 values, and
 the selected Vulkan-Headers release, are one entry in the target's SDK table; a pin with no entry is refused. A Qt
 upgrade (the lead's, between stages) is: add the version's entry, change the PySide6 pins in ``requirements.txt``.
+The selected Vulkan-Headers 1.4.341 match the loader version recorded on the P1 reference machine on 7 Nov 2026
+(``native/spike_p1/README.md``, toolchain section); this does not establish Qt's own build headers.
 
 Layout under ``--prefix`` (the one ``native/spike_p1/build.cmd`` reads; no version in any path):
 
@@ -97,7 +99,9 @@ VULKAN_HEADERS: dict[str, VulkanHeaders] = {
 @dataclass(frozen=True)
 class QtSdk:
     """One target and Qt version's archives in Qt's online repository (where they are and what they must hash to;
-    ``None``: only Qt's published ``.sha256`` is checked) and the selected Vulkan-Headers release."""
+    ``None``: only Qt's published ``.sha256`` is checked) and the selected Vulkan-Headers release. Version 1.4.341
+    matches the historical P1 reference machine loader, not a verified Qt build-header version
+    (``native/spike_p1/README.md``, toolchain section)."""
 
     repository: str
     stamp: str

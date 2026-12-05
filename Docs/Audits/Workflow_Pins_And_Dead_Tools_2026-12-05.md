@@ -11,7 +11,7 @@ At checkout `2b3224889`, read-only `git ls-remote` against the official upstream
 
 Upload is used twice. These are resolutions at audit time, not guarantees that moving major tags remain at those commits. No workflow execution was performed.
 
-The P1 record `native/spike_p1/README.md` identifies a local Vulkan loader 1.4.341 and the selected 1.4.341 headers; it does not establish the headers used to build Qt 6.12. The SDK table documentation now calls these selected headers, without changing pins or behavior. No official Qt build record was verified.
+The P1 record `native/spike_p1/README.md` lines 42–49 identifies Vulkan loader 1.4.341 on the reference machine on 7 Nov 2026 and the matching selected 1.4.341 headers; it does not establish the headers used to build Qt 6.12 or the loader on the current machine. The SDK table documentation now explains this historical selection, without changing pins or behavior. No official Qt build record was verified.
 
 ## Caller evidence
 
