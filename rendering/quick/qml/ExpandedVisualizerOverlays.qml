@@ -301,7 +301,7 @@ Item {
         // material backdrop for Now Playing. Zero bias retains the resolved Normal
         // card alpha. This does not affect the separate Preset Name overlay.
         cardSurfaceMode: "normal"
-        cardFillOpacityAdjust: Number(options.card_fill_opacity_adjust || 0.0)
+        cardFillOpacityAdjust: Number(options.cardFillOpacityAdjust || 0.0)
         // Very gentle (operator, 8 Nov).
         fadeInMs: 1300
         holdMs: 5200
@@ -920,7 +920,7 @@ Item {
                     inheritedMaterial: overlays.mediaLook("sourceMaterial", overlays.surfaceMaterial)
                     materialBackdrop: null // The fullscreen Normal fill composites over actual Visualizer pixels.
                     materialOpacityAdjust: 0.0
-                    materialChildOpacityAdjust: Number(nowPlayingSlot.options.bar_fill_opacity_adjust || 0.0)
+                    materialChildOpacityAdjust: Number(nowPlayingSlot.options.barFillOpacityAdjust || 0.0)
                     materialTextColor: overlays.mediaLook("sourceTextColor", overlays.surfaceTextColor)
                     // Fullscreen is Normal by default: the ordinary Media bar
                     // still honours its independent global material selector.

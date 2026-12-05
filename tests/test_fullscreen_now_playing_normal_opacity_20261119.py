@@ -31,8 +31,8 @@ def test_neutral_defaults_use_semantic_normal_card_alpha_not_fixed_alpha() -> No
     assert 'surfaceMaterial: slot.cardSurfaceMode === "inherit" ? slot.stage.surfaceMaterial : slot.cardSurfaceMode' in slot
     assert 'materialBackdrop: null // The fullscreen Normal fill' in stage
     assert 'surfaceBackdrop: slot.cardSurfaceMode === "normal" ? null : slot.stage.surfaceBackdrop' in slot
-    assert 'materialChildOpacityAdjust: Number(nowPlayingSlot.options.bar_fill_opacity_adjust || 0.0)' in stage
-    assert 'cardFillOpacityAdjust: Number(options.card_fill_opacity_adjust || 0.0)' in stage
+    assert 'materialChildOpacityAdjust: Number(nowPlayingSlot.options.barFillOpacityAdjust || 0.0)' in stage
+    assert 'cardFillOpacityAdjust: Number(options.cardFillOpacityAdjust || 0.0)' in stage
 
 
 def test_opacity_roundtrip_clamps_and_preserves_legacy_fields() -> None:
