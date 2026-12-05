@@ -7,9 +7,10 @@ instance as the first parameter to preserve the original interface.
 
 from __future__ import annotations
 
+import contextlib
 import random
 from datetime import datetime, timedelta
-from typing import List, Tuple, TYPE_CHECKING
+from typing import Any, List, Tuple, TYPE_CHECKING
 
 from core.events import EventType
 from core.logging.logger import get_logger, is_perf_metrics_enabled
@@ -150,18 +151,38 @@ def get_rss_stale_minutes(engine: ScreensaverEngine) -> int:
 # Async / sync RSS loading
 # ------------------------------------------------------------------
 
-def drop_retired_rss_images(engine: ScreensaverEngine) -> int:
-    """Remove pool images the coordinator retired (replaced or unable to fill) from the queue."""
-    coordinator = getattr(engine, "rss_coordinator", None)
-    if coordinator is None or not engine.image_queue:
-        return 0
-    removed = 0
-    for path in coordinator.take_retired_paths():
-        try:
-            if engine.image_queue.remove_image(path):
-                removed += 1
-        except Exception as e:
-            logger.debug("[ENGINE] Exception suppressed: %s", e)
+def _merge_lock(engine: ScreensaverEngine):
+    lock = getattr(engine, "_rss_merge_lock", None)
+    return lock if lock is not None else contextlib.nullcontext()
+
+
+def _job_is_current(engine: ScreensaverEngine, coordinator: Any, queue: Any) -> bool:
+    """Whether a job started for ``coordinator`` and ``queue`` may still publish (read under ``_rss_merge_lock``, the
+    lock a source rebuild retires the coordinator under: after it, no job of the old coordinator adds anything)."""
+    return (not coordinator.is_stopped and getattr(engine, "rss_coordinator", None) is coordinator
+            and engine.image_queue is queue)
+
+
+def drop_retired_rss_images(engine: ScreensaverEngine, coordinator: Any = None, queue: Any = None) -> int:
+    """Remove pool images the coordinator retired (replaced or unable to fill) from the queue.
+
+    ``coordinator`` and ``queue``: the ones the calling job was started for (L3-c audit M1). Given, the job's identity is
+    re-checked under ``_rss_merge_lock`` and only that queue is touched; omitted, the engine's current ones are used."""
+    with _merge_lock(engine):
+        if coordinator is None:
+            coordinator = getattr(engine, "rss_coordinator", None)
+            queue = engine.image_queue
+        elif not _job_is_current(engine, coordinator, queue):
+            return 0
+        if coordinator is None or queue is None:
+            return 0
+        removed = 0
+        for path in coordinator.take_retired_paths():
+            try:
+                if queue.remove_image(path):
+                    removed += 1
+            except Exception as e:
+                logger.debug("[ENGINE] Exception suppressed: %s", e)
     if removed:
         logger.info(f"{TAG_RSS} Retired {removed} replaced RSS images from the queue")
     return removed
@@ -214,7 +235,7 @@ def load_rss_images_async(engine: ScreensaverEngine) -> None:
         # First call: inject cached images that warm_cache loaded from disk
         if not _preloaded:
             _preloaded = True
-            cached = engine.rss_coordinator.get_cached_images()
+            cached = coordinator.get_cached_images()
             if cached:
                 rotating = get_rss_rotating_cache_size(engine)
                 if len(cached) > rotating:
@@ -222,9 +243,10 @@ def load_rss_images_async(engine: ScreensaverEngine) -> None:
                     cached = cached[:rotating]
                 to_merge.extend(cached)
         to_merge.extend(new_images)
-        merge_rss_images_from_refresh(engine, to_merge, shuffle=False, retire_stale=False)
+        merge_rss_images_from_refresh(engine, to_merge, shuffle=False, retire_stale=False,
+                                      coordinator=coordinator, queue=queue)
         # Replacements are in: the images they replace leave the queue.
-        drop_retired_rss_images(engine)
+        drop_retired_rss_images(engine, coordinator, queue)
         if was_empty:
             _publish_startup_completion()
 
@@ -341,8 +363,10 @@ def background_refresh_rss(engine: ScreensaverEngine) -> None:
                     return
                 # Publication belongs to this tracked job as well: retirement
                 # must drain cache writes AND merges before source replacement.
-                merge_rss_images_from_refresh(engine, images)
-                drop_retired_rss_images(engine)
+                # The job's own coordinator and queue, re-checked under the merge lock at the point of adding (an
+                # in-place source rebuild has no drain barrier: L3-c audit M1).
+                merge_rss_images_from_refresh(engine, images, coordinator=coordinator, queue=queue)
+                drop_retired_rss_images(engine, coordinator, queue)
             except Exception as e:
                 logger.warning(f"[FALLBACK] Background RSS refresh failed: {e}")
 
@@ -368,18 +392,30 @@ def merge_rss_images_from_refresh(
     *,
     shuffle: bool = True,
     retire_stale: bool = True,
+    coordinator: Any = None,
+    queue: Any = None,
 ) -> None:
-    """Merge refreshed RSS images into the queue under the global cap."""
-    if not images or engine.image_queue is None:
+    """Merge refreshed RSS images into the queue under the global cap.
+
+    ``coordinator`` and ``queue``: the ones the calling job was started for (L3-c audit M1). Given, the merge works on
+    that queue only and re-checks the job's identity under ``_rss_merge_lock`` before reading or adding anything; a source
+    rebuild retires the coordinator under the same lock, so a late job of the old coordinator adds nothing anywhere.
+    Omitted, the engine's current queue is used (no job identity to check)."""
+    if queue is None and coordinator is None:
+        queue = engine.image_queue
+    if not images or queue is None:
         return
 
     cap = get_rss_background_cap(engine)
     if cap <= 0:
         return
 
-    with engine._rss_merge_lock:
+    with _merge_lock(engine):
+        if coordinator is not None and not _job_is_current(engine, coordinator, queue):
+            logger.debug("%s Merge dropped: its coordinator or queue was replaced", TAG_RSS)
+            return
         try:
-            existing = engine.image_queue.get_all_images()
+            existing = queue.get_all_images()
         except Exception as e:
             logger.debug("[ENGINE] Exception suppressed: %s", e)
             existing = []
@@ -430,7 +466,7 @@ def merge_rss_images_from_refresh(
 
         added = 0
         try:
-            added = engine.image_queue.add_images(to_add)
+            added = queue.add_images(to_add)
         except Exception as e:
             logger.debug(f"Background RSS queue add failed: {e}")
             return
@@ -442,13 +478,13 @@ def merge_rss_images_from_refresh(
                 cutoff = datetime.utcnow() - timedelta(minutes=stale_minutes)
 
                 try:
-                    snapshot = engine.image_queue.get_all_images()
+                    snapshot = queue.get_all_images()
                 except Exception as e:
                     logger.debug("[ENGINE] Exception suppressed: %s", e)
                     snapshot = []
 
                 try:
-                    history_paths = set(engine.image_queue.get_history(engine.image_queue.history_size))
+                    history_paths = set(queue.get_history(queue.history_size))
                 except Exception as e:
                     logger.debug("[ENGINE] Exception suppressed: %s", e)
                     history_paths = set()
@@ -474,7 +510,7 @@ def merge_rss_images_from_refresh(
                     max_remove = min(len(stale_paths), added)
                     for path in stale_paths[:max_remove]:
                         try:
-                            if engine.image_queue.remove_image(path):
+                            if queue.remove_image(path):
                                 removed_stale += 1
                         except Exception as e:
                             logger.debug("[ENGINE] Exception suppressed: %s", e)
@@ -490,7 +526,7 @@ def merge_rss_images_from_refresh(
         if engine.event_system and (added > 0 or removed_stale > 0):
             try:
                 try:
-                    final_existing = engine.image_queue.get_all_images()
+                    final_existing = queue.get_all_images()
                 except Exception as e:
                     logger.debug("[ENGINE] Exception suppressed: %s", e)
                     final_existing = []

@@ -142,6 +142,12 @@ def changes_image_sources(key: str) -> bool:
     return str(key).split(".", 1)[0] == "sources" and FLAT_APPEARANCE_KEYS.get(key) != DIALOG_READ
 
 
+def table_names_key(key: str) -> bool:
+    """Whether the classifier's table names a store key (a flat key, or a structured root); a sentinel such as the
+    store-reload key, or any key outside the table, is not named."""
+    return key in FLAT_APPEARANCE_KEYS or key in APPEARANCE_TABLE
+
+
 @dataclass(frozen=True)
 class LiveApplyPlan:
     """What a classified appearance-only close asks of the kept generation (plain data)."""

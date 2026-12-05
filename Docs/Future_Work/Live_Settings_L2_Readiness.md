@@ -606,3 +606,56 @@ Test gaps:
   - A real RSS coordinator or network: the coordinator is a double.
   - A provider switch against a live GSMTC owner: no owner runs in the tests, so the configured-provider branch ran.
   - The next rotation drawing from the new queue on a real display.
+
+## L3-c audit (6 Dec)
+
+Findings, each fixed with a gate and a negative control (`tests/test_settings_live_sources_l3c_audit.py`, plus two provider
+tests in the L3-c file). Every gate was also watched failing under a product mutation, then restored.
+
+- **M1. A late job of the old RSS coordinator could add to the new queue.** The startup callback and the background refresh
+  job checked identity, then called the merge, which read `engine.image_queue` at the point of adding; an in-place rebuild
+  between the two (no drain barrier, unlike the teardown) put the old coordinator's images in the new queue. Fixed: the
+  merge and `drop_retired_rss_images` take the job's own coordinator and queue, work on that queue only, and re-check
+  identity (not stopped, still the engine's coordinator, still the engine's queue) under `_rss_merge_lock`. The rebuild
+  stops the old coordinator and clears the field under that same lock, so once it leaves the lock no old job adds or
+  removes anything. The new queue is installed after that block, outside the lock: no old job can reach it, since each
+  works on its own queue and fails the re-check. Gate: a deterministic interleave, the swap run after the callback's own
+  check and again inside the merge before its lock; neither queue gets the image. Control: the pre-audit route (no job
+  identity) puts it in the new queue.
+- **M2. The close cleared a deferral it had not set.** A flag already set when the session opened meant the running sources
+  were behind the store before it. The session now records it at open (`sources_deferred_at_open`). Choice: such a flag is
+  served at this close, rebuilt in place, or handed on by the rebuild when that fails. When the sources still wait for their
+  first initialisation (`_image_sources_waiting_for_display`), nothing is rebuilt and the flag stays for that
+  initialisation. Control: without the open record, the same close clears the flag and rebuilds nothing.
+- **S1. The store-reload sentinel was not counted.** It now counts as a source change. A net key the classifier's table does
+  not name keeps the deferral standing, and so counts as a change. Choice: an unknown key does not by itself start a source
+  rebuild when nothing was deferred. Such a key makes the close a rebuild anyway (`classify_changes` fails closed).
+- **S2. A stopped coordinator's pass still ran `cleanup()` and `save_state()`.** Its successor may already index the same
+  cache folder. Both are now skipped once `request_stop` has been called (a check of the stop event, no new wait). Effect:
+  files a stopped pass fetched have no index row. The next load picks them up by the mtime fallback and measures them again.
+- **S3. The failure comment in `reinitialize_sources_in_place` was false.** `_build_image_queue` installs its queue before it
+  can fail, so "the previous queue is kept" was not true. Now it is: the old queue is restored, any coordinator the failed
+  attempt started is stopped under the merge lock, and the outcome is logged at error level. What remains running is named
+  in the log: the old queue, with no folder source, no RSS coordinator and no background refresh. A Settings close then
+  takes the rebuild; the route without a session runs on like this until the next source change or start. Not built into a
+  local: `_initialize_sources` and `_build_image_queue` write the engine fields as they go, so a local build would mean
+  splitting the fresh start's own methods.
+- **S4. Provider divergence on a retired owner was silent.** `set_provider_runtime` puts the owner's old provider back on the
+  lease when the shared owner refuses (`set_provider` returns False when retired). The model now reports
+  `live_apply_divergence()` after a provider move, and the family binder raises `LiveApplyUnavailable`. The family apply
+  fails, so the close rebuilds; the store is not written back. Control: without the check, the close keeps the generation
+  with the services on the old provider.
+  - The retire check: the controller's `retire()` unsubscribes synchronously (`stop_event_observation` advances its
+    observation generation and drops the callbacks under its lock). A delivery already posted to the UI thread still passed
+    the owner's fence, because a provider switch does not advance `_owner_generation`. Fixed: the deliveries carry the
+    provider generation, and `_handle_dirty_edge` and `_on_observation_established` reject a mismatch, counted in
+    `stale_event_rejections`. Control: the owner generation alone admits the left provider's edge.
+
+Recorded, not changed:
+
+- A failed appearance apply after a successful source rebuild rebuilds the sources twice: once in place, then in the
+  rebuild's fresh start.
+- One in-flight image from a removed folder may still present once. The prefetcher's in-flight work is invalidated, but an
+  image already handed to a display is not recalled.
+- If `build_image_prefetcher` raises, the old prefetcher is kept, still bound to the old queue, and the function returns
+  True. The failure is logged as a warning only.

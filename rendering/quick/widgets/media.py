@@ -700,9 +700,11 @@ class MediaPresentationModel(QObject):
         self._release_artwork()
 
     def apply_config(self, config: MediaPresentationConfig) -> bool:
+        self._last_apply_moved_provider = False
         if config == self.config:
             return False
         provider_changed = config.provider != self.config.provider
+        self._last_apply_moved_provider = provider_changed
         if provider_changed:
             self._release_artwork()
             self._replace_snapshot(
@@ -735,6 +737,26 @@ class MediaPresentationModel(QObject):
         self._sync_volume_runtime_activation()
         self._sync_system_mute_runtime_activation()
         return True
+
+    def live_apply_divergence(self) -> str | None:
+        """L3-c audit S4: why the runtime services do not run this model's provider (None: they do). A retired shared
+        owner refuses ``set_provider`` and the lease falls back to the owner's old provider; the Settings live apply
+        then fails into the rebuild rather than keep a model and a store naming a provider nothing runs. Asked only of
+        the last ``apply_config`` that moved the provider: a runtime failover (``on_media_runtime_provider_changed``)
+        legitimately runs another provider than the config names."""
+        from core.media.provider_registry import preserve_provider_setting
+
+        if not getattr(self, "_last_apply_moved_provider", False):
+            return None
+        wanted = preserve_provider_setting(self.config.provider)
+        runtime = self._runtime_service
+        if runtime is not None and preserve_provider_setting(runtime.provider) != wanted:
+            return f"the Media runtime kept provider {runtime.provider!r}, the config names {wanted!r}"
+        volume = self._volume_runtime_service
+        configured = getattr(volume, "configured_provider", None)
+        if volume is not None and configured is not None and preserve_provider_setting(configured) != wanted:
+            return f"the app-volume runtime kept provider {configured!r}, the config names {wanted!r}"
+        return None
 
     def apply_style(self, style: MediaPresentationStyle) -> bool:
         if style == self.style:

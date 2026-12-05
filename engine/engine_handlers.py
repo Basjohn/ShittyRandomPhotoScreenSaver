@@ -1011,6 +1011,14 @@ def on_sources_changed(engine: ScreensaverEngine) -> None:
     reinitialize_sources_in_place(engine)
 
 
+def _rss_merge_lock(engine: ScreensaverEngine):
+    lock = getattr(engine, "_rss_merge_lock", None)
+    if lock is None:
+        import contextlib
+        return contextlib.nullcontext()
+    return lock
+
+
 def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
     """Rebuild the image sources, the queue, the prefetcher and the background RSS refresh from the store, on the
     running generation (no display rebuild). True when the queue was rebuilt; False when it was not (logged), and the
@@ -1061,18 +1069,28 @@ def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
         if timer is not None:
             stop_qtimer_safe(engine, timer, description="Background RSS refresh timer")
         engine.folder_sources.clear()
-        old_coordinator = engine.rss_coordinator
-        engine.rss_coordinator = None
-        if old_coordinator is not None:
-            old_coordinator.request_stop()
+        # L3-c audit M1: the old coordinator is retired under the merge lock its jobs re-check their identity under, so
+        # once this block ends no job of the old coordinator adds to or removes from any queue.
+        with _rss_merge_lock(engine):
+            old_coordinator = engine.rss_coordinator
+            engine.rss_coordinator = None
+            if old_coordinator is not None:
+                old_coordinator.request_stop()
+        old_queue = getattr(engine, "image_queue", None)
 
-        if not engine._initialize_sources():
-            # The queue is not rebuilt from nothing (the route without a Settings session keeps the old queue, as it
-            # always did); a Settings close takes the rebuild, whose fresh start decides as at startup.
-            logger.warning("No valid sources after source change")
-            return False
-        if not engine._build_image_queue():
-            logger.warning("Failed to rebuild image queue after source change")
+        if not engine._initialize_sources() or not engine._build_image_queue():
+            # L3-c audit S3: the old queue is kept (``_build_image_queue`` installs its queue before it can fail), and
+            # whatever the failed attempt started is retired the same way. What runs is named: a Settings close takes
+            # the rebuild, whose fresh start decides as at startup; the route without a session runs on like this.
+            with _rss_merge_lock(engine):
+                failed_coordinator = engine.rss_coordinator
+                engine.rss_coordinator = None
+                if failed_coordinator is not None:
+                    failed_coordinator.request_stop()
+                engine.image_queue = old_queue
+            logger.error("[SOURCES] Source change not applied: no valid source or no queue from the stored sources; "
+                         "the previous queue is kept with no folder source, no RSS coordinator and no background "
+                         "refresh (the sources are behind the store until the next source change or start)")
             return False
         logger.info("Image queue rebuilt with updated sources")
         if engine._image_cache is not None and engine.thread_manager:

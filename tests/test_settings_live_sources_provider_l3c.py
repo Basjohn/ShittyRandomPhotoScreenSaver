@@ -142,7 +142,7 @@ def test_negative_control_the_deferral_alone_decides_and_a_reverted_edit_rebuild
     srig.manager.set("sources.folders", start)
     srig.engine._sources_changed_during_settings = True
     _close(srig)
-    assert srig.stops == [{"exit_app": False, "reason": "settings"}]   # a full rebuild for a store naming the running sources
+    assert "sources" in srig.order          # a source rebuild for a store that names the running sources
 
 
 # --- the engine: the in-place rebuild equals a fresh start's source initialisation ----------------------------------
@@ -407,11 +407,31 @@ def test_negative_control_without_the_provider_leaf_the_edit_rebuilds(media_disp
     assert rig_.stops == [{"exit_app": False, "reason": "settings"}]
 
 
-def test_negative_control_a_model_that_does_not_hand_the_provider_on_leaves_the_services_behind(
-        media_displays, monkeypatch):
-    from widgets.media_runtime import MediaRuntimeService
+def _retire_the_shared_owner(manager, monkeypatch, start: str) -> None:
+    """Each Media lease's shared owner as a retired one: ``set_provider`` refuses (``_SharedMediaRuntimeOwner`` returns
+    False when ``_retired``), so ``set_provider_runtime`` puts the owner's old provider back on the lease."""
+    retired = SimpleNamespace(provider=start, set_provider=lambda *_a, **_k: False)
+    for model in _media_models(manager):
+        monkeypatch.setattr(model._runtime_service, "_owner", retired)
+
+
+def test_audit_s4_a_retired_owner_that_keeps_the_old_provider_fails_the_apply_into_the_rebuild(
+        media_displays, monkeypatch, caplog):
     rig_, manager = media_displays
-    monkeypatch.setattr(MediaRuntimeService, "set_provider_runtime", lambda self, *_a, **_k: False)
-    start, target = _provider_session(rig_, manager)
+    _retire_the_shared_owner(manager, monkeypatch, _store_provider(rig_.manager))
+    _start, target = _provider_session(rig_, manager)
+    assert rig_.stops == [{"exit_app": False, "reason": "settings"}]                # the labelled rebuild
+    assert any("the Media runtime kept provider" in r.getMessage() for r in caplog.records)
+    assert rig_.manager.get("widgets.media.provider") == target                     # the store is not healed back
+
+
+def test_negative_control_without_the_divergence_check_the_retired_owner_is_kept_behind_the_store(
+        media_displays, monkeypatch):
+    from rendering.quick.widgets.media import MediaPresentationModel
+    rig_, manager = media_displays
+    start = _store_provider(rig_.manager)
+    _retire_the_shared_owner(manager, monkeypatch, start)
+    monkeypatch.setattr(MediaPresentationModel, "live_apply_divergence", lambda self: None)
+    _start, target = _provider_session(rig_, manager)
     assert rig_.stops == []
-    assert {row[1] for row in _providers(manager)} == {start} != {target}           # the store names another
+    assert {row[1] for row in _providers(manager)} == {start} != {target}           # the ruling broken: store names another

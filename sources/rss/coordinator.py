@@ -326,7 +326,9 @@ class RSSCoordinator:
                     break
             if bootstrap and wanted and not new_images:
                 logger.warning("[RSS_COORD] Empty startup acquisition exhausted bounded source opportunities")
-            if not seed:
+            # L3-c audit S2: a stopped coordinator (retired by a source rebuild or a teardown) neither evicts files nor
+            # writes the cache state: its successor may already be indexing the same cache folder.
+            if not seed and not self._stop.is_set():
                 self._cache.cleanup()
             self._set_state(RSSState.LOADED)
         except _PassStopped:
@@ -337,7 +339,8 @@ class RSSCoordinator:
             self._set_state(RSSState.ERROR)
         finally:
             self._pass_deadline = None
-            self._cache.save_state()
+            if not self._stop.is_set():
+                self._cache.save_state()
             self._release_transports()
             self._pass_lock.release()
         if new_images:
