@@ -2516,9 +2516,21 @@ Context
     is refused and rebuilds. Per-mode edits made with a switch reach the new mode. Two audits; the second found
     the failed-owner keep (fixed, three real-owner tests). As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
     Not proved: the real crossfade and the real expanded coordinator (stand-ins), anything on a display.
-  - [ ] L3-e Fullscreen overlay (S): mostly live.
-  - [ ] L3-c Provider and source (M): photo sources live; Media `set_provider` exists, the Settings
-    trigger is not wired.
+  - [x] L3-e Fullscreen overlay (6 Dec, merged): already live at the kept close through the takeover's own
+    publish after the unpark; no product change. Proved on the real Visualizers tab and the real owner class
+    (style equal to a fresh start's). An overlay edit shows at the close, not while the dialog is open.
+    Not proved: real fade frames, the QML overlay drawing, a display-wide card on a real display.
+  - [x] L3-c Provider and source (6 Dec, merged): a source change is held while the dialog is open and rebuilds
+    the sources, queue, prefetcher and refresh timer in place at the kept close; a failed rebuild is the labelled
+    rebuild with the change handed on. The net changed keys decide, not the engine's flag (a reverted edit
+    rebuilds nothing; a flag set before the session opened, a store reload or an unknown key still count).
+    A Media provider edit reaches the services through the family binder, never written back; a retired owner
+    that keeps its old provider sends the close to the rebuild. Fixed on the way: the refresh timer was never
+    stopped or re-armed, the prefetcher never replaced, a late job of the old feed coordinator could add to the
+    new queue, a stopped feed pass deleted cache files under its successor. Two audits and a re-check.
+    Still a rebuild: `cache.*`, an unknown or whole `sources` write, a store with no change record.
+    Not proved: a real feed coordinator or network, a provider switch against a live media owner, the next
+    rotation drawing from the new queue on a display. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
   - [ ] L3-g Edit commit (M): live except new admissions.
   - [ ] L3-b Visualizer on and off (M): retire exists (`VisualizerHostBinding.retire`), no live admit
     caller.
@@ -2527,9 +2539,17 @@ Context
   - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
     rebuild (operator, 5 Dec); it takes the labelled fallback.
 
-- [ ] Seen nearby, unchecked: `engine_lifecycle.py:811` clears the coordinator without a stop (probably
-  covered by the earlier teardown); during a source change the background refresh timer is neither
-  stopped nor re-armed (its task guards by identity). Check both with L3-c.
+- [x] Seen nearby, checked with L3-c (6 Dec): `engine_lifecycle.py:811` is covered (the teardown stops the
+  coordinator and timer first); the refresh timer defect was real and is fixed.
+- [ ] Side defects (L3-e and L3-c audits, 6 Dec), none chased:
+  - With no Settings session open, an overlay change passes only the display style on; the other overlay
+    options wait for the next publish (`_on_settings_changed`).
+  - A source change with no Settings session whose queue build fails runs on with the old queue and no folder
+    source, feed coordinator or refresh (logged as an error); nothing retries it.
+  - A failed appearance apply after a successful in-place source rebuild rebuilds the sources twice.
+  - One image already loading from a removed folder may still present once after the close.
+  - `build_image_prefetcher` raising keeps the old prefetcher and reports success.
+  - A session opened while the engine is stopped with the source flag set: not checked.
 - [ ] Side defect (L3-d audits): a transition failure while Settings is open has its reconstruction request
   ignored by the engine (`engine_handlers.py:817`), leaving the owner failed until the close check rebuilds. The
   close covers it; decide whether the engine should queue that request for the close instead of dropping it.
