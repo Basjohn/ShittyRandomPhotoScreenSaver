@@ -14,6 +14,7 @@ the same measurement with the live apply stubbed out and require the "differs" g
 from __future__ import annotations
 
 import time
+from datetime import datetime
 from types import SimpleNamespace
 
 import numpy as np
@@ -91,6 +92,10 @@ def scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     settings_manager.set("accessibility.dimming.opacity", 30)
     settings_manager.set("widgets.system_audio_osd.enabled", False)       # the one default family without a live entry
     monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    # One fixed instant for every Clock snapshot: a live apply rebuilds the snapshot from "now", and the minute hand
+    # follows the seconds, so without this the hands move between "before" and any later frame (not a live-apply drift).
+    frozen = datetime.now().replace(microsecond=0)
+    monkeypatch.setattr("rendering.quick.widgets.clock._datetime_in_timezone", lambda _tz=None: frozen)
     from engine.display_manager import DisplayManager
     from rendering.quick.display_unit import QuickDisplayUnit
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
@@ -188,9 +193,12 @@ def test_a_clock_colour_edit_changes_only_the_clock_while_open_and_revert_return
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    "FINDING (5 Dec): after a live apply and its revert the clock's frame is not pixel-identical to the fresh bind's: "
-    "the numerals' subpixel (LCD) antialiasing is grayscale and the hands' shadow edges differ (about 4.6k px, max "
-    "channel step 171, all inside the clock's item). Stable over time and across cycles, so not a fade."))
+    "Qt 6.12 (5 Dec): any paint-node update of a QtRendering (distance-field) Text reuses its glyph nodes, and "
+    "QSGDistanceFieldGlyphNode::recycle() resets them to grayscale antialiasing that QSGInternalTextNode never restores; "
+    "only a never-updated node keeps the render context's subpixel mode. The recoloured numerals return grayscale, "
+    "while the fresh bind's own calendar line (updated once after its first frame) is grayscale too. Needs a text "
+    "render decision (see the plan item), not a live-apply change. The hands' edges were the clock's time moving; the "
+    "scene now freezes it."))
 def test_revert_restores_every_pixel_of_the_clock_area(scene):
     sc = scene
     before, opened, reverted = _revert_cycle(sc)
