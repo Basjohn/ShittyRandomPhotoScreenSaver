@@ -2033,7 +2033,11 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       confirmed that it passed before the camera merge), and two window-surface files run alone had no native
       core loaded (a `native_core_loaded` fixture). Lesson for the lead's reviews: a change to a Studio commit
       route runs the Studio drag, lifecycle and view files before merge, not only the new route's own tests.
-      The whole Studio set, each file alone, is re-run by agent (id below). Was:
+      The whole Studio set re-run by the lead, 5 Dec, each of the 59 files in its own process, no environment
+      changes: every file exits 0, 1201 tests pass, none fail, every process exits. (A Haiku run of the same
+      set, agent `a05b8708a2cd37cf9`, was discarded: its driver set Qt's offscreen platform, which puts the
+      native path on the software renderer and fails 454 tests that pass normally. A run brief must say the
+      tests keep their own windows off screen and the environment is not to be changed.) Was:
       `tests/test_studio_exit_every_mode.py` fails 12 tests and a
       teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
       `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
