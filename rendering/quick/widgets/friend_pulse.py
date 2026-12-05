@@ -491,6 +491,24 @@ class FriendPulsePresentationModel(QObject):
     stateChanged = Signal()
     customGeometryChanged = Signal()
     friendChangePulseRequested = Signal(int)
+    # Colours, fonts and text shadow: they read only the config and style, so a live appearance apply notifies them
+    # alone. ``stateChanged`` would also close an open action menu and clear the change glows (the QML's handler).
+    appearanceChanged = Signal()
+
+    def apply_config(self, config: FriendPulsePresentationConfig) -> bool:
+        """Live appearance entry (the family binder limits which fields may move: never refresh, privacy or capacity)."""
+        if self._retired or config == self.config:
+            return False
+        self.config = config
+        self.appearanceChanged.emit()
+        return True
+
+    def apply_style(self, style: FriendPulsePresentationStyle) -> bool:
+        if self._retired or style == self.style:
+            return False
+        self.style = style
+        self.appearanceChanged.emit()
+        return True
 
     def __init__(
         self,
@@ -1151,75 +1169,75 @@ class FriendPulsePresentationModel(QObject):
     def logoSource(self) -> str:
         return _STEAM_LOGO
 
-    @Property(str, notify=stateChanged)
+    @Property(str, notify=appearanceChanged)
     def fontFamily(self) -> str:
         return self.config.font_family
 
-    @Property(float, notify=stateChanged)
+    @Property(float, notify=appearanceChanged)
     def fontSize(self) -> float:
         return float(self.config.font_size)
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def textColor(self) -> QColor:
         return QColor(*self.config.text_color)
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def mutedTextColor(self) -> QColor:
         color = QColor(*self.config.text_color)
         color.setAlpha(max(90, int(color.alpha() * 0.68)))
         return color
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def accentColor(self) -> QColor:
         return QColor(*self.config.accent_color)
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def rowSurfaceColor(self) -> QColor:
         # The Feed tile's fill: a faint wash of the body ink, not the palette's opaque slab.
         return QColor(*tile_wash(self.config.text_color))
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def rowBorderColor(self) -> QColor:
         # The Feed tile's hairline: the header border (invisible under Borderless).
         return QColor(*self.config.header_border_color)
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def rowInnerBorderColor(self) -> QColor:
         return QColor(*self.config.semantic_palette.metric_inner_border)
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def headerFillColor(self) -> QColor:
         return QColor(*self.config.header_fill_color)
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def headerBorderColor(self) -> QColor:
         return QColor(*self.config.header_border_color)
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def headerTextColor(self) -> QColor:
         return QColor(*self.config.header_text_color)
 
-    @Property(float, notify=stateChanged)
+    @Property(float, notify=appearanceChanged)
     def headerBorderWidth(self) -> float:
         return max(1.0, self.style.card_style.border_width - 3.0)
 
-    @Property(bool, notify=stateChanged)
+    @Property(bool, notify=appearanceChanged)
     def textShadowEnabled(self) -> bool:
         return self.style.text_shadow_enabled
 
-    @Property(bool, notify=stateChanged)
+    @Property(bool, notify=appearanceChanged)
     def textShadowSoft(self) -> bool:
         return self.style.text_shadow_soft
 
-    @Property(QColor, notify=stateChanged)
+    @Property(QColor, notify=appearanceChanged)
     def textShadowColor(self) -> QColor:
         return QColor(self.style.text_shadow_color)
 
-    @Property(float, notify=stateChanged)
+    @Property(float, notify=appearanceChanged)
     def textShadowOffsetX(self) -> float:
         return self.style.text_shadow_offset_x
 
-    @Property(float, notify=stateChanged)
+    @Property(float, notify=appearanceChanged)
     def textShadowOffsetY(self) -> float:
         return self.style.text_shadow_offset_y
 

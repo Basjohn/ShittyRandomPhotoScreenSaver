@@ -398,6 +398,21 @@ class SystemStatsPresentationModel(QObject):
             raise RuntimeError("System Stats shared service failed to start")
         return True
 
+    def apply_config(self, config: SystemStatsPresentationConfig) -> bool:
+        """Live appearance entry (the family binder limits which fields may move)."""
+        if self._retired or config == self.config:
+            return False
+        self.config = config
+        self.stateChanged.emit()
+        return True
+
+    def apply_style(self, style: SystemStatsPresentationStyle) -> bool:
+        if self._retired or style == self.style:
+            return False
+        self.style = style
+        self.stateChanged.emit()
+        return True
+
     def on_system_stats_runtime_snapshot(self, snapshot: Any) -> None:
         if not self.is_active:
             return

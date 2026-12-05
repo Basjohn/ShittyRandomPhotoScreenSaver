@@ -19,15 +19,19 @@ from engine import settings_live_apply as live
 
 @pytest.fixture
 def two_displays(qt_app, settings_manager, monkeypatch, qtbot):
-    yield from _two_displays(qt_app, settings_manager, monkeypatch, qtbot, osd=False)
+    yield from _two_displays(qt_app, settings_manager, monkeypatch, qtbot, unentried=False)
 
 
 @pytest.fixture
-def two_displays_with_osd(qt_app, settings_manager, monkeypatch, qtbot):
-    yield from _two_displays(qt_app, settings_manager, monkeypatch, qtbot, osd=True)
+def two_displays_with_an_unentried_family(qt_app, settings_manager, monkeypatch, qtbot):
+    yield from _two_displays(qt_app, settings_manager, monkeypatch, qtbot, unentried=True)
 
 
-def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, osd: bool):
+#: A family with no live entry (``LIVE_APPLY_COMPONENTS``): Abandonment Issues, behind the shared Steam switch.
+_UNENTRIED = "abandonment_issues"
+
+
+def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bool):
     from engine.display_manager import DisplayManager
     from rendering.quick.display_unit import QuickDisplayUnit
 
@@ -36,7 +40,9 @@ def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, osd: bool):
     screens = list(QGuiApplication.screens())
     monkeypatch.setattr(QGuiApplication, "screens", staticmethod(lambda: [screens[0], screens[0]]))
     settings_manager.set("widgets.clock2.enabled", True)
-    settings_manager.set("widgets.system_audio_osd.enabled", osd)         # the one default family without a live entry
+    if unentried:
+        settings_manager.set("widgets.steam.enabled", True)
+        settings_manager.set(f"widgets.{_UNENTRIED}.enabled", True)
     manager = DisplayManager(settings_manager=settings_manager, runtime_generation=811)
     assert manager.initialize_displays() == 2
     try:
@@ -70,8 +76,6 @@ def _plan_for(settings, key: str, leaf: str, value):
 
 def test_the_family_apply_runs_on_every_display_and_follows_the_store(two_displays, settings_manager):
     manager = two_displays
-    if any("system_audio_osd" in unit.presenter.bound_widget_ids for unit in manager.displays):
-        pytest.skip("the OSD family is still bound in this rig")
     plan = _plan_for(settings_manager, "widgets.clock", "bg_color", _moved_colour("widgets.clock.bg_color"))
     assert {"clock", "clock2", "clock3"} <= set(plan.target_family_ids)
     manager.replace_widgets_snapshots()
@@ -85,8 +89,6 @@ def test_the_family_apply_runs_on_every_display_and_follows_the_store(two_displa
 
 def test_a_widget_bound_on_one_display_only_is_applied_where_it_is_and_skipped_elsewhere(two_displays, settings_manager):
     manager = two_displays
-    if any("system_audio_osd" in unit.presenter.bound_widget_ids for unit in manager.displays):
-        pytest.skip("the OSD family is still bound in this rig")
     first, second = manager.displays
     assert second.presenter.retire_live_custom_layout_item("reddit2") is True
     assert "reddit2" in first.presenter.bound_widget_ids and "reddit2" not in second.presenter.bound_widget_ids
@@ -103,12 +105,12 @@ def test_a_widget_bound_on_one_display_only_is_applied_where_it_is_and_skipped_e
 
 
 def test_a_global_apply_over_a_bound_family_without_an_entry_is_refused_and_touches_nothing(
-        two_displays_with_osd, settings_manager):
-    from rendering.quick.widgets.family_binder import LiveApplyUnavailable
-    manager = two_displays_with_osd
+        two_displays_with_an_unentried_family, settings_manager):
+    from rendering.quick.widgets.family_binder import LIVE_APPLY_COMPONENTS, LiveApplyUnavailable
+    manager = two_displays_with_an_unentried_family
     first = manager.displays[0]
-    if "system_audio_osd" not in first.presenter.bound_widget_ids:
-        pytest.skip("the OSD family is not bound in this rig")
+    assert _UNENTRIED not in LIVE_APPLY_COMPONENTS
+    assert _UNENTRIED in first.presenter.bound_widget_ids
     models = {u: u.presenter.presentation_for_widget_id("clock").model for u in manager.displays}
     styles = {u: m.style for u, m in models.items()}
     settings_manager.set("widgets.global.widget_opacity_adjust", 0.2)

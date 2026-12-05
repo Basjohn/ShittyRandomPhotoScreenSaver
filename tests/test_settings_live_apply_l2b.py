@@ -483,13 +483,14 @@ def test_a_clock_whose_display_mode_moved_since_bind_is_refused_before_anything_
 
 @pytest.mark.qt
 def test_every_family_of_a_global_apply_is_checked_before_the_first_is_touched(qt_app):
-    """A global change over five bound families plus one without an entry changes none of them."""
-    from rendering.quick.widgets.family_binder import LiveApplyUnavailable
-    before = {"clock": {"enabled": True}, "system_stats": {"enabled": True}, "global": _global()}
+    """A global change over the bound families plus one without an entry (Abandonment Issues) changes none of them."""
+    from rendering.quick.widgets.family_binder import LIVE_APPLY_COMPONENTS, LiveApplyUnavailable
+    unentried = "abandonment_issues"
+    assert unentried not in LIVE_APPLY_COMPONENTS
+    before = {"clock": {"enabled": True}, unentried: {"enabled": True}, "steam": {"enabled": True}, "global": _global()}
     runtime, factory, binder, built = _bound(qt_app, 906, "clock", before, _shadows())
     try:
-        if "system_stats" not in built:
-            pytest.skip("system_stats is not admitted in this offscreen rig")
+        assert unentried in built
         presentation = binder.presentation_for_widget_id("clock")
         style_before = presentation.model.style
         with pytest.raises(LiveApplyUnavailable):
