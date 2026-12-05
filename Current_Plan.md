@@ -2578,7 +2578,7 @@ follow-ups with their evidence folders).
               nor the modal owner stops it; a static photo with the Visualizer parked has nothing to present. The
               gate now requires frames between the close and the settle; swaps while open are recorded only
               (`photo_background_open_total`).
-            - [ ] STILL UNPROVEN: a photo transition (and the clock or other widgets) presenting while
+            - [x] STILL UNPROVEN: a photo transition (and the clock or other widgets) presenting while
               Settings is open. The agent could not force a transition inside a cycle. Give the harness a short
               rotation interval in its copied profile, hold one cycle open across a transition, and gate on swaps
               during that cycle. Until then the claim that the photo keeps rotating under Settings is not proven.
@@ -2691,19 +2691,77 @@ follow-ups with their evidence folders).
       holds Display 1 for live runs, the other two slots take work that needs no display and no timing
       (tests, tools, read-only inventories, design prework).
     - Dispatched 5 Dec, second window (operator: "L1 and beyond"; Codex holds the Linux credential fixes):
-      - [ ] L1 live proof remainder, agent `abeaa663fd3df4f72` (Sonnet, own worktree, holds Display 1): a photo
+      - [x] L1 live proof remainder, agent `abeaa663fd3df4f72` (Sonnet, own worktree, holds Display 1): a photo
         transition under open Settings (short rotation in the copied profile, one held-open cycle, a gate with
         a not-proven result when no transition occurs), the browse census of keep or rebuild reasons, Exit
         without sources in a real window if no product hook is needed. Harness and tests only.
-      - [ ] L2 readiness inventory, agent `a7ebf2e3673de2584` (Sonnet, read-only, no display): today's dialog
+        Merged 5 Dec (harness and tests only, 85 passed; lead read the summaries), agent retired. Evidence
+        `.artifacts/evidence/settings/live_settings/20261205_l1_proof/`. New session keys: `hold`, `hold_cycle`,
+        `transition=1`, `census=1`, `tab_first`, `exit=1`.
+        - PROVEN, photo under Settings (`r1_transition`, `timing.interval` 5 s, dialog held open 20.3 s): two
+          crossfades started under the open dialog, one finished inside it (1147 swaps), the image changed
+          twice, the display window made 2572 swaps; Visualizer parked throughout (0 publishes, renders,
+          swaps), current 80 and 121 ms after close. Control `r2_no_rotation_control` reports NOT PROVEN.
+        - PROVEN, Exit without sources (`r5_exit_without_sources`): exit code 0, process gone 0.72 s after
+          the call, `reason=settings_exit_without_sources`, no crash files, no orphan of 6 processes seen.
+          The popup itself was not shown (the Exit branch was called directly).
+        - Census (`r3_census_a`, `r4_census_b`): all 11 tabs visited, every close kept, no reasons. The Themes
+          tab's `persist=False` activation does not force a rebuild by itself. Not covered: pages inside a
+          tab, and clicking a theme card (L2-a's net-change rule covers the click-and-return).
+        - [ ] Not proven: the clock and other widgets updating under an open dialog (no cheap observation).
+        - [ ] `r1` fails the private-memory gate (1052 to 1119 MB, allowance 40): cycle 0 pays the first open
+          (+96 MB), cycle 1 falls 29 MB. Same fault as the resource gate's baseline box: take the baseline
+          after the first cycle. Until then a 2-cycle run cannot pass that gate.
+        - [ ] With `first=15` cycle 0 fails identities on `child_processes` (the engine worker had not started);
+          the harness should wait for the worker, not for a time. `first=20` avoids it.
+        - Noted: the sources tab writes `ui.dialog_geometry` at close (kept; a key with no runtime consumer).
+        - Workflow: a fresh worktree has no native module and no `assets.rcc`, so the first run drew the
+          degraded display. Briefs for live runs say: copy `release/native_module` and
+          `ui/resources/assets.rcc` from the main checkout first, and check the run is not degraded.
+      - [x] L2 readiness inventory, agent `a7ebf2e3673de2584` (Sonnet, read-only, no display): today's dialog
         semantics (when an edit reaches the store, Save, Cancel, `SettingsUndo`), the appearance keys and which
         already have an owner-scoped live entry, what a revert journal needs from the store, the Studios'
         launch route. Output `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The lead rules the L2 design
         from it; the L2 build is dispatched after that, then an Opus Medium audit (live-settings rung).
-      - [ ] Now Playing opacity adjustments (`card_fill_opacity_adjust`, `bar_fill_opacity_adjust`) reported
+      - [x] Now Playing opacity adjustments (`card_fill_opacity_adjust`, `bar_fill_opacity_adjust`) reported
         dropped by `resolve_expanded_overlay_config`: agent `a42118ad8d43f7dc4` (Sonnet, own worktree) verifies
         first, then a failing test and the fix at the one owner. The claim came from the outside colour
         inventory and is unverified until the agent reports.
+        CONFIRMED and fixed, merged 5 Dec (`ae4923faf`): the overlay QML read both under names the resolver
+        never supplied, so both were always 0. The resolver projects them and the QML reads the same names;
+        the new test fails with the projection disabled. No before and after render (not cheap offscreen).
+        Same agent, three tests found red on main, merged 5 Dec, product unchanged: the two raw-profile load
+        tests copied a fixture naming another profile, which `0b2cd2886` now refuses by intent (fixture is
+        installed under the test's own profile); the fade-through test compared a fixed card with half of an
+        800 px offscreen screen (now: smaller than the expanded card). 86 passed. Agent retired.
+      - L2 RULINGS (lead, 5 Dec, from `Docs/Future_Work/Live_Settings_L2_Readiness.md`). What the inventory
+        shows: no Save, Apply or Cancel exists and every edit is persisted per gesture (Escape saves);
+        the store's observer has one choke point but hands out no old value; the runtime reads appearance
+        once per generation, and the live entries that exist (five families' `apply_config`, the scene's
+        menu and material entries, the Visualizer's same-mode activation) have no settings-driven caller.
+        L2 is cut in three:
+        - [ ] L2-a, revert journal and net-change close (agent `a7f3e1045d2441f95`, Sonnet, own worktree;
+          Opus Medium audit after: persistence). The store hands observers each key's old value; the session
+          keeps only the first old value per key (not a settings model, gone at every exit); close counts a
+          key only if its value differs from the start; active Widget theme and catalogue compared by
+          identity from before the dialog is built (readiness D3, D4); `widgets.global.settings_opacity_adjust`
+          joins the no-runtime-consumer keys (D1); `abort_session` clears the dialog pointers (D7); one
+          `revert_session()` entry with no UI caller. A store reload makes the journal not revertible.
+        - [ ] OPERATOR'S DECISION: whether Settings gets a control that reverts the session (and what Escape
+          does; today Escape saves). L2-a builds the entry only.
+        - [ ] L2-b, appearance applied to the kept generation AT CLOSE (after L2-a merges; same files). A
+          classifier of exact keys to owner entries, unknown keys fail closed to the rebuild; a new immutable
+          widgets snapshot replaces the old one; order by risk: scene menu, material and shadow entries, the
+          five families' `apply_config`, the Visualizer's same-mode activation issued after the unpark, HUD
+          glow and dimming, the Widget theme to the runtime last (its typography context property has no
+          setter). Gate: for each family the live-applied projection equals a fresh bind's projection of the
+          same store; an appearance-only session keeps its generation. Opus Medium audit.
+        - [ ] L2-c, the same entries called per coalesced edit while Settings is open (the display is visible
+          behind the dialog). Needs the `emit_change=False` notice gap ruled (readiness D2). After L2-b.
+        - [ ] Readiness D8: popups run a nested `exec()` inside `closeEvent` and elsewhere while the display
+          generation lives. No defect shown; a live run must open one over a running display (L1 proof list).
+        - [ ] Readiness sec. 10: nothing but the dialog's application modality stops on-display Edit during a
+          session, and Edit and Arrange share no layout owner token (odd cases 1 and 2 below).
     - [ ] ODD CASES under a live session (operator, 5 Dec: "have we considered how widget arrange in settings
       will work with live settings? Any other odd cases?"). Neither the design doc nor the L0 map names Arrange.
       Today every one of these is safe only because any runtime key takes the rebuild at close; each needs a

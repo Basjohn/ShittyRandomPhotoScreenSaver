@@ -1,0 +1,299 @@
+# Live Settings L2 readiness: read-only inventory
+
+Status: static reading, 5 Dec 2026, nothing run. Every claim carries `file:line` (paths from the repo root) and is tagged
+PROVED (read the code) or SUSPECTED (inferred, not traced). Companion to `Live_Settings_L0_Impact_Map.md` (cited as L0) and
+`Live_Settings_Transactional_Runtime_2026-11-23.md` (cited as Plan). Nothing here is a design.
+
+## 1. Today's dialog semantics
+
+There is no Save, no Apply and no Cancel button. The dialog has a title-bar close `x` (`ui/settings_dialog.py:180`);
+Enter, Return and Escape all call `close()` (`:2487-2494`), so Escape is a Save-equivalent close. PROVED.
+
+When an edit reaches the store:
+
+| Source | Moment | Cite |
+|---|---|---|
+| Widgets tab and Visualizers tab | per gesture, coalesced to one write 200 ms after input settles; flushed at close | `ui/tabs/widgets_tab.py:1573-1612`, `ui/tabs/visualizers_tab.py:76, 638-672` |
+| Display tab | per gesture, one `settings.set` per key | `ui/tabs/display_tab.py:879-900` |
+| Transitions tab | per gesture, whole `transitions` root | `ui/tabs/transitions_tab.py:1823-1840` |
+| Themes tab (Settings and Widget theme, borderless, favourites) | per click, store write plus process-local activation | `ui/tabs/themes_tab.py:344, 347, 407, 661-676, 803` |
+| Layout Arrange | on its Apply (or "Apply Changes" at leave), one whole-root write | `ui/onboarding/arrange.py:648-655` |
+| Guided Setup | only at Keep/Finish, through `SettingsDraft.commit` | `ui/onboarding/draft.py:157-172` |
+| Close | tab flush then `settings.flush(timeout=2.0)` | `ui/settings_dialog.py:1864-1895` |
+
+PROVED. Every `SettingsManager.set` ends in `self._settings.sync()` (`core/settings/settings_manager.py:1335`), which admits the
+revision to the ordered writer and returns (`core/settings/json_store.py:293-299`). So an edit is durable within about 200 ms
+plus the writer's latency; close only waits for the last revision.
+
+`SettingsUndo` (`ui/settings_undo.py`): memory only, 30 gestures, one deque per dialog (`:23, 48`). It records user gestures
+of sliders and visual editors, `(owner widget, before, after, apply)` (`:27-32, 70-75`), and only for controls that call
+`record_edit` or `gesture_event`: `ui/widgets/visual_controls.py`, `ui/tabs/shared_styles.py`, `ui/tabs/transitions_tab.py`,
+`ui/styled_popup.py`. Undo calls the control's `apply(before)`, "the same way a user edit would" (`:8-9`), so it goes through the
+page's normal save and the store's normal path (coalesced 200 ms on the Widgets and Visualizers tabs). An edit whose owner
+widget died (page rebuilt) is silently dropped (`:86-87`). It is not a restore point: it knows nothing of theme clicks
+(themes_tab does not record), preset files, Arrange, or Studio commits. PROVED.
+
+Crash mid-session: whatever the writer already took stays, with no copy of the pre-session values anywhere. Edits older than
+about 200 ms are on disk; a visual preview is not distinguishable from a Save. Preset files written by Studio or Save Preset As
+are atomic and immediate (`core/settings/visualizer_preset_file.py:298-312, 339-378`). The process-local Settings and Widget
+theme projections are not persisted and are re-derived from the store at the next start (`ui/settings_dialog.py:639-655`).
+PROVED.
+
+A precedent exists: Guided Setup is a draft over the store with `discard()` that also restores both active themes
+(`ui/onboarding/draft.py:8, 174-181`). It is a get/set view, not a journal, and it blocks `set_*`, reset, import and flush
+(`:17, 183-186`).
+
+## 2. Appearance keys, consumers, read time, existing live entries
+
+Canonical names are leaves of `core/settings/default_settings.py`; family keys repeat per widget id (`clock`, `clock2`,
+`clock3`, `media`, `reddit`, `reddit2`, `gmail`, `weather`, `feeds*`, `steam*`, `system_stats`, `system_audio_osd`,
+`abandonment_issues`, `achievement_pulse`, `friend_pulse`).
+
+| Group | Keys | Consumer | Read time | Existing live entry and caller |
+|---|---|---|---|---|
+| Settings theme | `ui.settings_theme_selection`, `ui.settings_borderless`, `ui.theme_favourites`, `widgets.global.settings_opacity_adjust` (`default_settings.py:259-266, 816-828`) | Settings window only (`ui/settings_theme_runtime.py`, module globals; `core/settings/surface_borders.py:21-35`, `surface_opacity.py:46-57`) | live re-projection to subscribed renderers | YES: `set_active_settings_theme` (`settings_theme_runtime.py:65`), `apply_settings_opacity_adjust` (`:127`), `apply_settings_borderless` (`:151`). Callers: `themes_tab.py:348, 661`, `settings_dialog.py:889-895` (store-notice route), `settings_theme_selection.py:14-37` |
+| Widget theme | `widget_theme.selected_id`, `.keep_synced`, `.custom` (`default_settings.py:418-420`) | process-local `_active_theme` (`ui/widget_theme_active.py:17-69`). Runtime readers: `scene_controller.py:203-205` (typography light flag, once per scene), `rendering/quick/widgets/theme_projection.py:24, 173, 251, 260`, `surface_material.py:65, 200`, `system_audio_osd.py:73`, `context_menu.py:145`, `widgets/spotify_visualizer/visualizer_host_binding.py:95-112` | at construct or at style build; nothing in the runtime subscribes | The setter has listeners (`widget_theme_active.py:46-66`) but the only subscribers are Settings UI (`display_tab.py:683`, `widgets_tab_defaults.py:251`). No runtime entry. Setter callers: `themes_tab.py:532 (persist=False), 661, 803`, `widget_theme_selection.py:200`, `screensaver_engine.py:649`, `settings_dialog.py:650`, `draft.py:181` |
+| Card and menu chrome (global) | `widgets.global.surface_material`, `.border_surface_mode`, `.border_surface_opacity_adjust`, `.header_surface_mode`, `.header_surface_opacity_adjust`, `.media_controls_opacity_adjust`, `.widget_opacity_adjust`, `.card_border_width_px`, `.borderless`, `.opacity_base_version` | `DisplayManager._configure_quick_auxiliary` (`engine/display_manager.py:1582-1670`) and each family's bind | once per generation (L0 sec. 2) | YES, unused for edits: scene entries `apply_context_menu_surface_material` (`scene_controller.py:1059`), `apply_visualizer_surface_material` (`:1083`) compare before set and are re-callable. Only caller: `display_manager.py:1664-1670`, once per generation |
+| Shadows | `widgets.shadows.*` (13 leaves, `default_settings.py:948-958`) | `_shadow_values_snapshot` (L0 `display_manager.py:3259-3262`); menu shadow `apply_context_menu_shadow_style` (`scene_controller.py:996`) | once per generation | Entry exists (`:996`), same single caller `display_manager.py:1647` |
+| Context menu palette | derived from the Widget theme | `apply_context_menu_palette_style` (`scene_controller.py:1024`) | once per generation | Entry exists; caller `display_manager.py:1652` only |
+| Ordinary card typography, colours, opacity, border, margin | `widgets.<family>.font_family, font_size, color, bg_color, bg_opacity, border_color, border_opacity, accent_color, show_background, surface_material, margin` (e.g. clock `default_settings.py:502-527`) | `OrdinaryFamilyPresentationBinder.bind` (`rendering/quick/widgets/family_binder.py:277-380`), one-shot guard `:296-297` | once per generation | Presentation-level `apply_config(config, shadow_values)` EXISTS on clock, media, gmail, reddit, weather (`clock.py:1273`, `media.py:1777`, `gmail.py:1197`, `reddit.py:1064`, `weather.py:991`); model `apply_style` exists on the others (`abandonment_issues.py:773`, `achievement_pulse.py:923`). Callers in the runtime: only the clock's own gesture paths (`clock.py:1152, 1226, 1283`, `family_binder.py:463`). No settings-driven caller. PROVED by grep |
+| Corner shape | no store key. Card radius is a constant (`visualizer_host_binding.py:112`, `VISUALIZER_CARD_CORNER_RADIUS`); Settings corner scale follows borderless (`surface_borders.py:41-60`) | n/a | n/a | n/a |
+| HUD presentation | `widgets.spotify_visualizer.fullscreen_overlays.*` (incl. `display_style`) | `refresh_expanded_display_style` (`display_manager.py:3815`) | on change notice | YES: caller is the engine `settings.changed` route (`screensaver_engine.py:2457`, L0 sec. 3); owner retargets with a fade-through (`display_manager.py:3815-3830`) |
+| HUD and input glow | `input.widget_glow_*`, `input.always_show_glyphs`, `input.show_3d_control_hints`, `input.halo_shape`, `accessibility.dimming.*`, `accessibility.pixel_shift.*` | `_configure_quick_auxiliary` (`display_manager.py:1582-1632`) | once per generation | Plain controller setters (`auxiliary.set_dimming`, `configure_widget_glow`); only that caller. Re-callable: SUSPECTED |
+| Visualizer card chrome | derived from Widget theme and `widgets.global.card_border_width_px` | `visualizer_host_binding.py:95-130` builds the card style dict at construct; pushed through `apply_visualizer_presentation` (`scene_controller.py:2621`, owner `quick_display_visualizer_owner.py:1303, 1688`) | at construct and at each activation | Material entry above; style dict has no re-call path found |
+| Visualizer per-mode look | `widgets.spotify_visualizer.<mode>_*` (waveform 141, extruded 139, shockwave 129, bubble 83, devcurve 73, spectrum 60, sphere 52, osc 17, oscilloscope 7, rainbow 2: L0 sec. 2), `scene3d.*_detail` | each mode renderer reads activation parameters (`asdict(settings_model)` plus `scene3d_detail`, `display_manager.py:2063-2064, 2187-2188`); the model is built by `resolve_visualizer_mode_activation` (`settings_manager.py:1619-1645`, memoised) | once per mode or preset activation | Mode and preset cycle: `request_mode_change` (`quick_display_visualizer_owner.py:2029`), `request_preset_change` (`:2053`), caller `_request_quick_visualizer_preset_change` (`display_manager.py:2126-2165`, preset-cycle only). Camera view keys: `_write_quick_visualizer_view` (`display_manager.py:1364`), per leaf |
+| Visualizer common | `enabled`, `monitor`, `position`, `visualizers_enabled`, `expanded_display_requested` | L0 sec. 2 | on notice for overlay and expanded keys, else per generation | partial, as above |
+
+Other routes you named. Edit and Arrange: apply geometry and enable state only (`commit_custom_session`,
+`rendering/custom_layout_commit.py:246-308`), never appearance; PROVED by reading both callers (sec. 9). Theme Studio preview:
+no code exists (L0 `:143`; `ui/studio/theme.py` only derives Studio chrome from the Settings theme, `:1-12`). Visualizer Studio
+preview: its own evaluator and surface; it writes the store through `tab._save_settings_now()` (`ui/studio/settings_link.py:165`)
+and never feeds the running display. Preset crossfade: sec. 4. `_on_settings_changed` (`screensaver_engine.py:2457`): only
+timing, display mode, shuffle, sources and the expanded-display style (L0 sec. 3).
+
+## 3. Smallest owner-scoped apply per group with no live entry
+
+Common frame (the lead's rulings): the bind-once guard (`family_binder.py:296-297`, `display_presenter.py:187-274`) stays;
+a live apply is therefore a presentation-side call that builds the same config the adapter builds at `bind`, from a NEW
+immutable widgets snapshot, and hands it to an existing presentation method. Today `_widgets_config_snapshot` is taken once
+(`display_manager.py:3259-3262`, L0) and `bind_families` closes over it for every geometry resolver
+(`display_manager.py:4697-4720`), so the replacement has to swap that attribute and the resolvers that read it.
+
+| Group | What the apply touches | Risk |
+|---|---|---|
+| Ordinary card appearance (colours, fonts, opacity, border, margin) | per live presentation: rebuild its config via the family adapter, call `apply_config(config, shadow_values)` (the five families) or `apply_style` (rest). Do NOT call `ensure_widget_service` (retires the old provider service, `rendering/widget_runtime_manager.py:186-187`) | the config mixes appearance and provider keys, so a key subset is needed. `margin`, `font_size` change geometry and the retained card size (`apply_config` at `clock.py:1273` also does `update_authored_font_reference`). Cached pixmaps and text layouts: media artwork, clock face, glow. QML property bindings per card (`set_card_style`, `host.py:385`). Stored values equal to the canonical default are implicit Inherit (`system_audio_osd.py:73-75`), so the apply must re-resolve from stored values, never diff the last projected config |
+| Widget theme to runtime | context-menu palette and surface (entries exist), Visualizer card style, then every family's `apply_config` | `WidgetThemeTypography` is a QML context property built once from a light/dark flag (`scene_controller.py:203-205`); no setter was found (SUSPECTED). `resolve_soft_text_shadow` and the legibility panel are computed "once per style build" (`theme_projection.py:21-25`; `SurfaceContrast.js` mirrors a Python table). Visualizer card colours are shader or scene properties, not Python state |
+| Card chrome and shadows | call the three existing scene entries again with values read from the new snapshot | low: entries are idempotent (`scene_controller.py:1059-1100`). Family cards still need `apply_config` for the shadow they projected at bind |
+| HUD glow and dimming | call the existing controller setters from the new snapshot | SUSPECTED re-callable; `configure_widget_glow` also caches a colour via `resolve_widget_glow_color` |
+| Visualizer per-mode look | one same-mode activation (sec. 4) | the engine worker holds its own copy; shader uniforms and the mesh change at the commit; always a fade today |
+| Settings theme | none needed: it is already live and Settings-only | `widgets.global.settings_opacity_adjust` is classified as a runtime key (sec. 8, D1) |
+
+## 4. The parked Visualizer
+
+While parked (`set_settings_session_park(True)`, `engine/display_manager.py:3217-3231`, owner `:428-450`) the logical side, capture
+and tick stop and the last frame stays. At unpark `_apply_park(True)` (`quick_display_visualizer_owner.py:452-483`) only calls
+`unpark_logical_side` or the worker power edge. It reads no store key, so nothing carries a per-mode edit today. PROVED.
+
+Carrier under the lead's ruling: the owner's same-mode activation. `request_preset_change(target_mode, settings_model,
+resolved_activation, technical_cache, logical_kwargs, presentation_kwargs)` (`:2053-2075`) goes to
+`_request_visualizer_activation` (`:2077-2146`), which requires `_started`, `target == current mode` and
+`_mode_transition_phase == "idle"` (`:2091, 2104-2112`), then fades out, commits hidden in `_activate_pending_mode` (`:2148`) with
+one worker transaction, and fades in. Its only caller builds its target from the next preset in the cycle
+(`display_manager.py:2126-2165`); for a reactivation of the stored state the caller would use
+`settings.resolve_visualizer_mode_activation(mode)` (`settings_manager.py:1619-1645`), then `asdict(model)`,
+`_visualizer_presentation_kwargs` (`display_manager.py:2180-2188`) and `build_technical_cache`, all of which exist. Leave
+`on_complete` unset: the existing one persists (`_complete_quick_visualizer_preset_change`, `display_manager.py:2200+`).
+The transition always fades (`:2123-2127`); "fade only where it would visibly jump" has no switch today. The fade's clock
+and phase gates test `_display_power_on` (`:2829, 2897, 2945, 3033, 3056`), so the request must be issued after the unpark;
+whether a request issued while parked would stall is SUSPECTED.
+
+The worker keeps its own copy: `ACTIVATION_KEYS = ("settings_model", "resolved_activation", "technical_cache", "logical_kwargs",
+"presentation_kwargs")` (`widgets/spotify_visualizer/engine_worker_link.py:85`) is sent at `VIS_CONFIGURE` (`:508, 537-543`) and at
+`VIS_SET_MODE`, documented as "the same mode as a preset / settings re-activation" (`:686-692`). `settings_model` is the whole
+model, so common and audio keys travel with it; the main side also keeps a deep copy (`runtime_controller.py:270-278`, L0).
+Only a reactivation refreshes the worker. PROVED.
+
+## 5. State outside the store touched by an appearance edit
+
+| Write | When | Persisted | Reverting by a journal of "value at session start" |
+|---|---|---|---|
+| Settings and Widget theme click | immediately, store write plus activation (`themes_tab.py:661-676, 803`; `settings_theme_selection.py:24-37` has a try/rollback) | store | yes, by key; then `rederive_active_themes` (`settings_theme_selection.py:40-56`) re-derives both process-local themes with `persist=False` |
+| `activate_widget_theme_state(persist=False)` | Themes tab populate (`themes_tab.py:532`), `rederive_active_themes`, startup (`widget_theme_selection.py:222`) | no | n/a: process-local; it notes "outside store" only if the theme differs (`widget_theme_active.py:51-53, 67-68`) |
+| Widget theme catalogue rebuild | each `SettingsDialog.__init__` (`settings_dialog.py:650` to `widget_theme_selection.py:214-215`) | no | n/a; noted if the catalogue differs (`widget_theme_catalog.py:110-115`), during the open phase, before `outside_mark` (`settings_session.py:269`) |
+| Settings theme catalogue | same constructor (`settings_theme_catalog.py:408-418`) | no | n/a; no note is made |
+| Theme files | `save_widget_theme_file` (`ui/widget_theme_io.py:298-326`), `save_settings_theme_file` (`ui/settings_theme_io.py:434-464`) atomic replace; no caller found for the Widget one | file | no: needs a byte-level backup, not a key journal; user-authored content |
+| Visualizer preset files | Save Preset As, patch save, import (`visualizer_preset_file.py:298-378`, `visualizer_preset_transfer.py:53, 140`) | file | no, same reason; the Plan forbids touching authored files for tests (`Plan sec. 4 Configuration`) |
+| Studio commits | `tab._save_settings_now()` (`settings_link.py:165`) | store | yes, by key |
+
+There is no unsaved "browse" of a theme: every click persists. A browse that returns to the start still leaves two "active Widget
+theme changed" notes (each change notes, `widget_theme_active.py:67-68`), so `decide_close` rebuilds although the net change is
+nil (sec. 8, D3). A browse with nothing saved exists only inside Guided Setup, through `SettingsDraft` (`draft.py:42-48, 174-181`).
+
+## 6. Studio from Settings today
+
+- Launch: `open_mode_studio(tab, mode_id, ...)` (`ui/studio/settings_link.py:635-735`). Callers: the Visualizers tab mode button
+  (`ui/tabs/media/spec_mode_builder.py:122`) and the runtime handoff `SettingsDialog.open_initial_studio` (`settings_dialog.py:1742-1757`),
+  scheduled by the session at `settings_session.py:257-258`. A repeat call raises the one active Studio (`settings_link.py:641-644`).
+- No nested `exec()` for the Studio itself: `controller.open()` returns at once with state "opening", Settings stays visible until
+  the first presented frame (`ui/studio/controller.py:1639-1651`). The surface is an application-modal QWindow owned by the display
+  window (`ui/studio/surface.py:296-301`). PROVED.
+- Nested loops that remain: the "Studio Unavailable" popup `StyledPopup(...).exec()` (`settings_link.py:721`), a popup at `:604`, and
+  `surface.pump` calls `app.processEvents()` twice per frame (`surface.py:526-536`; it is a pump used by the Studio's own drive, not
+  by Settings).
+- Conceal: `WindowPresence(dialog, capture_view, restore_view, refresh)` (`settings_link.py:654-658`), natively hides the dialog
+  (`presence.py:1-30`, `conceal :354`, `reveal :371`, `bring_forward :442`). Its docstring is written for `exec()` ("Qt keeps the
+  modal loop untouched", `:1-12`); under an asynchronous `show()` the native hide itself does not end a loop, but nothing here has
+  been run (SUSPECTED fine). A hidden dialog emits no `finished`, so the session stays OPEN while concealed (sec. 9 reasoning).
+- Teardown wiring: `dialog.destroyed` to `close_for_settings_gone` (`settings_link.py:727-730`) and `app.aboutToQuit` to
+  `close_for_quit` (`:732-733`); both are disconnected in `finished` (`:698-713`).
+- What an asynchronous session must give it (Plan sec. 4 rules 1-4): the session must not enter CLOSING while concealed;
+  the Studio's writes arrive through the store and are observed as `widgets.*` keys (so they count as runtime changes at close);
+  preset-file writes arrive as "outside store" notes; the Visualizer stays parked (the Studio evaluates on its own recorded inputs).
+- Theme Studio: no code in the repo (L0 `:143`); `Docs/Contracts.md:9` only names it. `ui/studio/theme.py` is not it.
+
+## 7. What a revert journal needs from the store
+
+Choke point: PROVED single. Every mutation of the stored state calls `JsonSettingsStore._record_change_locked`
+(`json_store.py:426-438`): `setValue` (`:507-530`), `remove` (`:551-555`), `clear` (`:557-560`), `replace_all` (`:570-578`), and
+the load as a sentinel (`:162`). It runs observers (`:417-432`) under the store lock with exact keys, "also for writes that publish
+no notice (`emit_change=False`)" (`:470-474`). `SettingsManager.observe_store_changes` (`settings_manager.py:1528-1533`) is the
+session's hook (`settings_session.py:179`). `emit_change=False` therefore bypasses `settings_changed` and handlers
+(`settings_manager.py:1341, 2408`) but never the observer. PROVED.
+
+Gaps for a journal:
+1. The observer gets keys only. The old value exists at the write (`setValue :526`, `remove :554`, `clear :559`) but is not passed.
+   The observer contract forbids store calls, Qt and logging (`:471-474`), so the old values must be handed in by the store, or
+   captured by an observer-time `peek` that is not allowed. A "value when the session began" is exactly the first old value per key.
+2. Granularity: a root write is reported as exact differing leaves (`state_change_keys`, `:529, 532-536`, `_differing_keys :580-588`),
+   which is what the session already relies on. Whole-root writers: `set("widgets", ...)` (`settings_manager.py:1318-1320`, Widgets,
+   Visualizers, Arrange, Edit, Studio), `set_spotify_visualizer_settings` (`:1647-1674`), `replace_visualizer_runtime_preset_state`
+   (`:1354`, also the Custom-presets root), `reset_visualizers_to_defaults` (`:1676-1697`), `import_from_sst` (`:2508`),
+   `reset_to_defaults`. How `state_change_keys` treats list values (`layout_slots`, favourites) was not read: SUSPECTED coarse.
+3. `load()` replaces the whole state and reports `STORE_RELOADED` with no keys (`json_store.py:162`, `session_changes.py:22`); a
+   journal cannot revert it by key, and `load` inside an open set raises (`:142-145`).
+4. Batches: `change_set` (`settings_manager.py:1540-1568`, `json_store.py:441-461`) delivers notices after commit, but observers
+   fire per write at write time (`json_store.py:432`), so the key set is complete either way.
+5. Other writers during a session are indistinguishable from the dialog: display-side writes (`display_manager.py:2242, 3043, 3095, 4411`,
+   `custom_layout_owner.py:987, 1137, 1274`), `ensure_display_monitor_bindings` and `ensure_widget_monitor_bindings`
+   (`settings_manager.py:2447-2490`), run on topology changes (replayed after the session, `settings_session.py:338-344`).
+   A Cancel that restores every changed key would also undo those. SUSPECTED rare because the dialog is application modal.
+6. Derived writes: `display.show_on_monitors` writes its bindings too (`settings_manager.py:1307-1315`), so a journal by key must
+   include the derived key.
+
+## 8. Defects and hazards seen (cited, not fixed)
+
+- D1 (over-rebuild, PROVED). `widgets.global.settings_opacity_adjust` is read only by the Settings window
+  (`settings_dialog.py:889-895`) but lives under `widgets`, so `has_runtime_consumer` counts it (`core/settings/session_changes.py:55-58`)
+  and a session that only moved the Settings Opacity slider takes the full rebuild at close.
+- D2 (observer vs notice, PROVED, by design). `emit_change=False` writes (`widgets_tab.py:659, 691`, `widgets_tab_defaults.py:160`,
+  `display_manager.py:2242, 3043, 3095, 4411`, `custom_layout_owner.py:987, 1137, 1274`) reach the session but not
+  `settings_changed` listeners such as `_on_settings_capability_changed` (`settings_dialog.py:1505`). L0 open question 9.
+- D3 (net-zero change counted, PROVED). Both activations of an active theme note an outside-store change
+  (`widget_theme_active.py:67-68`; `draft.py:180-181`), and `decide_close` rebuilds on any note (`settings_session.py:462-464`). A Guided
+  Setup Discard or a click-and-return rebuilds although nothing changed. Same shape for store keys: `all_written_keys` is the set
+  of keys written, not of keys whose value differs from the start (`settings_session.py:72-77`).
+- D4 (open-phase theme change unseen, SUSPECTED). The dialog constructor re-activates both themes and the catalogue
+  (`settings_dialog.py:639-655`) before `outside_mark` is taken (`settings_session.py:269`). A change that happens there (a theme
+  file changed on disk since startup) alters process-local state the runtime reads without being noted, so no rebuild follows. Store
+  writes of the open phase are counted (`settings_session.py:76-77`), notes are not.
+- D5 (no per-key old value, PROVED): sec. 7 item 1; the journal cannot be built from the observer as it stands.
+- D6 (stale read, PROVED by L0). `_widgets_config_snapshot` is never refreshed after `initialize_displays` (`display_manager.py:3259-3262`),
+  and `_configure_quick_auxiliary` reads once per generation (`:1582-1670`). Any appearance edit during a kept session is invisible
+  until the rebuild; that is the L2 gap itself.
+- D7 (abort leaves the dialog pointer, SUSPECTED). `abort_session` clears `_settings_session` but not `engine._active_settings_dialog`
+  nor `_settings_dialog_active` (`settings_session.py:347-368`), unlike `_abandon_open` (`:332-334`) and the kept close (`:433-434, 532-533`).
+  The process is exiting at that point; low.
+- D8 (nested loops in close, PROVED). Four popups run `exec()` inside `closeEvent` while the session is OPEN: guided-setup
+  keep/discard (`ui/onboarding/wizard.py:204`), Arrange (`arrange.py:675`), widget-route guard (`ui/widget_display_routes.py:93`),
+  no sources (`settings_dialog.py:1931`). The display runtime keeps running during these loops.
+- D9 (Escape saves, PROVED). `settings_dialog.py:2487-2494`; any Cancel semantics must change this key.
+
+## 9. Settings Arrange: Apply to the store
+
+Route: `SettingsDialog.closeEvent` calls `_resolve_pending_arrange` (`settings_dialog.py:1842, 1276-1281`), which calls the built Layout
+tab's `resolve_pending_arrange` (`ui/onboarding/layout_page.py:53-59`), which calls `ArrangePage.resolve_pending`
+(`ui/onboarding/arrange.py:660-682`): a `StyledPopup(...).exec()` with Apply Changes, Discard Changes, Stay In Arrange; "closing the
+popup is not a decision" and counts as stay (`:676`). Apply is `ArrangePage.apply` (`:648-655`):
+
+```
+self.settings.set("widgets", self.model.apply(base=self.settings.get("widgets")))
+```
+
+- Keys: ONE `settings.set("widgets", <whole root>)`, so one store write and one change set (`settings_manager.py:1299-1327`), published as one
+  whole-root notice (`:1341-1344`). The observer sees the exact differing leaves. The model merges its draft onto the current store root
+  (`arrange_model.py:921-923, 926-940`): `widgets.custom_layout`, `widgets.custom_layout_restore` (through `commit_custom_session`,
+  `:962-963`, which also rewrites per-widget `enabled`, `rendering/custom_layout_commit.py:266-276`), plus, for a loaded slot only,
+  `apply_layout_slot` (`:928-929`), which replaces the root keys `custom_layout`, `custom_layout_restore`, `monitor_bindings`
+  (`core/settings/layout_slots.py:16, 265-267`) and the layout fields of every section in the slot, including `enabled`. Outside a slot
+  load, `enabled` is restored from the base after the commit (`arrange_model.py:932-936`).
+- Owner: the same commit function as on-display Edit. `commit_custom_session` is called by `arrange_model.py:963` and by
+  `custom_layout_owner.py:984, 1136`. The surrounding route differs: Edit writes with `set_widgets_map(widgets, emit_change=False)`
+  then `settings.save()` (`custom_layout_owner.py:987-988, 1137, 1274`) and ends in a rebuild request
+  (`engine_handlers.py:793-962`); Arrange writes with a normal published `set` and requests no reload (`applied` only reaches
+  `widgetsWritten`, `layout_page.py:48`). Two sessions, one commit function. PROVED.
+- "Stay In Arrange": `closeEvent` calls `event.ignore()` and returns before `super().closeEvent` (`settings_dialog.py:1842-1846`,
+  `:1902` is the only path to `QDialog.closeEvent`). `finished` comes from `QDialog` close handling, so it is never emitted on
+  Stay (and not on the other refusals `:1822, 1835, 1840, 1845, 1850, 1855`). The session therefore stays OPEN; `_on_dialog_finished`
+  moves to CLOSING only on `finished` (`settings_session.py:371-382`). The nested `popup.exec()` runs while the state is OPEN. PROVED
+  for the signal path; that `QDialog.closeEvent` is what emits `finished` is Qt behaviour (SUSPECTED, not in repo).
+- Can Apply place a widget the running generation did not admit? Yes. The store admission is capability-based
+  (`_ordinary_enabled_replay_admitted`, `layout_slots.py:315-320`: a slot may restore ON only when its family is allowed;
+  `arrange_model.py:27` uses `is_widget_family_effective`), not generation-based. The running generation bound only what was
+  effective and routed to its screens at `bind` (`family_binder.py:296-340`, L0). A slot load can turn on a widget whose family
+  was off at bind, or route one to a display absent from the generation; nothing runs it until a rebuild. Under L1 the write is a
+  `widgets.*` key, so close rebuilds (`session_changes.py:55-63`). For L2 an Arrange Apply is geometry and enable state,
+  not reversible appearance.
+
+## 10. Edit mode while a Settings session is open
+
+Routes into on-display Edit (`DisplayManager._start_quick_custom_layout_session`, `display_manager.py:2888`): double right click
+(`rendering/quick/input_controller.py:403-410`, connected at `display_manager.py:2457-2459`, handler `:2872-2886`), the context menu
+action `edit_layout` (`:1910-1911`), and the hover Edit glyph and Rotate actions (`:2763, 2808`). No keyboard hotkey calls it
+(grep of callers). PROVED.
+
+What stops two editors today:
+- At open the session cancels an active Edit (`settings_session.py:169-171`, `display_manager.py:2998-3011`). PROVED.
+- Inside the display manager there is no guard against Settings: `_settings_dialog_active` and `_settings_session` are read only
+  in `engine/` (grep), never in `display_manager.py` or `custom_layout_owner.py`. PROVED.
+- The only barrier is application modality of the dialog: `dialog.setModal(True)` (`settings_session.py:243`), which Qt uses to
+  block input to every other window, including the display windows. SUSPECTED sufficient (not exercised; the Studio window is also
+  application modal, `surface.py:296`).
+- The Edit Save reload is ignored while Settings is active (`engine_handlers.py:817-821, 901`), so an Edit that did start would save
+  and the close would rebuild anyway because its writes are `widgets.*` keys (observer sees `emit_change=False`).
+- Within one layout the two editors are not mutually excluded: Edit's Save writes the whole root from its own session
+  (`custom_layout_owner.py:978-987`); Arrange's Apply merges its draft onto the current root and re-commits only the items it changed
+  (`arrange_model.py:942-964`), so the later writer wins per placed widget. The merge comment shows the cross-writer race is known
+  (`:921-923`). There is no lock or "layout owner" token shared by the two.
+
+## 11. Dialogs Settings can open over the live generation
+
+All are popups or tabs inside the dialog; none is a second session. Nested `exec()` marked N.
+
+| Dialog | Cite | Nested exec |
+|---|---|---|
+| Guided Setup (onboarding wizard) | in place of the tabs, `settings_dialog.py:1243-1263` | the panel itself is not a window; its Skip, Leave and pool prompts are N (`onboarding/wizard.py:204`, `basic_pages.py:188`, `wallpaper_pool_popup.py:120`) |
+| Quick Start and Layout tabs | `ui/onboarding/layout_page.py` | no window |
+| Arrange unsaved changes | `arrange.py:675` inside `closeEvent` | N |
+| No-sources popup | `settings_dialog.py:1931` inside `closeEvent` | N |
+| Widget-route guard "Switch For Me / Trust Me Bro" | `ui/widget_display_routes.py:93` inside `closeEvent` and tab leave | N |
+| Import categories, confirmations, info, error, warning | `ui/settings_import.py:96`; static helpers `ui/styled_popup.py:337, 356, 375, 394, 415` | N |
+| Colour picker | `ui/styled_popup.py:748-753` (`dialog.exec()`) | N |
+| Preset slider save and confirm prompts | `ui/tabs/media/preset_slider.py:367, 412, 422, 431` | N |
+| Gmail, Steam prompts and Steam QDialog (`setModal(True)`) | `widgets_tab_gmail.py:437`, `widgets_tab_steam.py:321, 372, 387, 481` | N |
+| File pickers (static `QFileDialog`) | `settings_dialog.py:2053, 2105, 2155, 2306`, `sources_tab.py:422, 590`, `onboarding/basic_pages.py:136`, `preset_slider.py:377`, `widgets_tab_gmail.py:498` | N (blocking static calls) |
+| Menus | `settings_dialog.py:2092, 2225` (`menu.exec`) | N |
+| Visualizer Studio | `settings_link.py:635`; error popups `:604, 721` | the Studio itself no; its popups N |
+| Theme Studio | no code | n/a |
+
+PROVED by grep: no `QMessageBox` or `QInputDialog` is used in `ui/`. Consequence: every one of these loops now runs with the
+display generation alive and its Qt Quick timers running (before L1 the display was destroyed). Single-shots that the session or
+the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them; `_finish_close` is guarded by state
+(`settings_session.py:392`).
+
+## Constraints that most shape L2
+
+1. Every edit persists at once through the normal path, with no stored original: a Cancel needs the journal Plan sec. 3 describes, and the
+   store's observer does not yet carry old values (sec. 7).
+2. The runtime reads appearance at bind (once per generation) and has no settings-driven re-apply call, except five families'
+   `apply_config`, the scene material and menu entries, and the Visualizer same-mode activation, all uncalled for edits (sec. 2).
+3. Close treats any `widgets.*` key and any outside-store note as a rebuild, even a net-zero or Settings-only change (D1, D3).

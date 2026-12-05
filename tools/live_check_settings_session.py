@@ -71,7 +71,16 @@ from tools import live_check_display_guard
 
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
-            "variant": "", "maps": 0}
+            "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0,
+            "census": 0, "tab_first": 0, "exit": 0}
+#: ``exit=1`` ends the last cycle through ``SettingsDialog._on_exit_without_sources`` (the no-sources popup's "Exit" branch,
+#: called directly: the popup itself is never shown) instead of a close; the run is then judged by ``_analyse_exit``.
+#: ``census=1`` makes cycle ``i`` visit the one Settings tab ``(tab_first + i) % tabs`` (instead of ``browse`` tabs) and
+#: records the close's decision (keep or rebuild, with ``decide_close``'s reasons) per cycle: which visits force a rebuild
+#: with nothing saved. Recorded only, never a gate.
+#: ``hold`` (ms) is the dwell of cycle ``hold_cycle`` only (a photo transition needs a dwell of two or more image
+#: intervals, ``--setting=timing.interval=N``); ``transition=1`` makes the run judge that a photo transition presented
+#: inside that held-open dialog (``_gate_photo_transition``) and report "no transition occurred" as not proven.
 #: Memory-split variants (harness only; the product code is untouched): ``dialog`` never parks the Visualizer,
 #: ``park`` parks and unparks for the dwell with no dialog (a control cycle), ``legacy`` routes every request through
 #: today's stop-and-restart path.
@@ -96,7 +105,9 @@ def parse_settings_session(text: str) -> dict:
              "browse": ("browse", int), "first": ("first_s", float), "reopen": ("reopen", int),
              "negative": ("negative", str), "expect": ("expect", str), "timeout": ("cycle_timeout_s", float),
              "control": ("control", int), "grow": ("grow", int),
-             "variant": ("variant", str), "maps": ("maps", int)}
+             "variant": ("variant", str), "maps": ("maps", int), "hold": ("hold_ms", int),
+             "hold_cycle": ("hold_cycle", int), "transition": ("transition", int),
+             "census": ("census", int), "tab_first": ("tab_first", int), "exit": ("exit", int)}
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -365,6 +376,8 @@ class SettingsSessionDriver:
         self._popups: list[dict] = []
         self._retained: list = []
         self._swap_log: dict[int, list[int]] = {}
+        #: Photo transitions the scenes were handed (start/end) and images the display manager reported fully displayed.
+        self._photo: dict[str, list] = {"runs": [], "displayed": []}
         self._swap_hooked: set[int] = set()
         self._cycle_started = 0.0
         self._installed = False
@@ -372,7 +385,14 @@ class SettingsSessionDriver:
 
     # -- installation ------------------------------------------------------------------------------------------------
 
-    def install(self, *, engine_class=None, policy_class=None, barrier_class=None) -> None:
+    def install(self, *, engine_class=None, policy_class=None, barrier_class=None, scene_class=None,
+                manager_class=None, session_module=None) -> None:
+        if session_module is None:
+            from engine import settings_session as session_module
+        if scene_class is None:
+            from rendering.quick.scene_controller import QuickSceneController as scene_class
+        if manager_class is None:
+            from engine.display_manager import DisplayManager as manager_class
         if engine_class is None:
             from engine.screensaver_engine import ScreensaverEngine as engine_class
         if policy_class is None:
@@ -412,7 +432,48 @@ class SettingsSessionDriver:
             driver._event("thaw", result=bool(result), session_open=driver.session_open, phase=driver.phase)
             return result
 
-        patches = [(engine_class, "initialize", initialize_and_schedule),
+        set_run = scene_class.set_transition_run
+
+        def recorded_run(scene, run, *args, **kwargs):
+            result = set_run(scene, run, *args, **kwargs)
+            try:
+                if result:
+                    request = getattr(run, "request", None)
+                    driver._photo["runs"].append(
+                        {"perf_ns": time.perf_counter_ns(), "event": "start" if run is not None else "end",
+                         "run_id": int(getattr(run, "run_id", -1)) if run is not None else None,
+                         "transition_id": str(getattr(request, "transition_id", "")) if run is not None else None,
+                         "duration_ms": int(getattr(request, "duration_ms", 0)) if run is not None else None,
+                         "session_open": driver.session_open})
+            except Exception:                                  # observation only
+                pass
+            return result
+
+        displayed = manager_class._on_image_displayed
+
+        def recorded_displayed(manager, screen_index, image_path, *args, **kwargs):
+            driver._photo["displayed"].append({"perf_ns": time.perf_counter_ns(), "screen": int(screen_index),
+                                               "path": str(image_path), "session_open": driver.session_open})
+            return displayed(manager, screen_index, image_path, *args, **kwargs)
+
+        decide = session_module.decide_close
+
+        def recorded_decision(engine, session, *args, **kwargs):
+            result = decide(engine, session, *args, **kwargs)
+            try:
+                rebuild, sources_changed, reasons = result
+                if driver._current is not None:
+                    driver._current["close_decision"] = {"decision": "rebuild" if rebuild else "keep",
+                                                         "sources_changed": bool(sources_changed),
+                                                         "reasons": [str(r) for r in reasons][:12]}
+            except Exception:                                  # observation only
+                pass
+            return result
+
+        patches = [(session_module, "decide_close", recorded_decision),
+                   (scene_class, "set_transition_run", recorded_run),
+                   (manager_class, "_on_image_displayed", recorded_displayed),
+                   (engine_class, "initialize", initialize_and_schedule),
                    (engine_class, "_freeze_revealed_generation", recorded_reveal),
                    (policy_class, "freeze_stable_generation", recorded_freeze),
                    (policy_class, "thaw_for_runtime_retirement", recorded_thaw)]
@@ -746,13 +807,19 @@ class SettingsSessionDriver:
         dialog = self._dialog_ref() if self._dialog_ref is not None else None
         if record is None or engine is None or dialog is None or record["index"] != index:
             return
-        browse = int(self.spec["browse"])
+        census = bool(int(self.spec.get("census", 0) or 0))
+        browse = 1 if census else int(self.spec["browse"])
         if step < browse:
             buttons = list(getattr(dialog, "tab_buttons", ()) or ())
             target = (step + 1) % max(1, len(buttons))
+            if census:
+                target = (int(self.spec.get("tab_first", 0)) + index) % max(1, len(buttons))
             if buttons:
                 buttons[target].click()                   # the real tab button: lazy tab build, ui.* writes, persisted state
                 record["browsed"].append(target)
+                keys = list(getattr(dialog, "_tab_keys", ()) or ())
+                if census and target < len(keys):
+                    record["tab_key"] = str(keys[target])
             self._later(250, partial(self._browse, index, step + 1))
             return
         if int(self.spec["reopen"]) and not record.get("reopened"):
@@ -781,7 +848,28 @@ class SettingsSessionDriver:
         if record is None or engine is None or record["index"] != index:
             return
         self._negative_inject(engine, record)
-        self._later(int(self.spec["dwell_ms"]), partial(self._close, index))
+        dwell = int(self.spec["dwell_ms"])
+        hold = int(self.spec.get("hold_ms", 0) or 0)
+        if hold > 0 and index == int(self.spec.get("hold_cycle", 1)):
+            dwell = hold
+            record["hold_ms"] = hold
+        if int(self.spec.get("exit", 0) or 0) and index == int(self.spec["cycles"]) - 1:
+            self._later(dwell, partial(self._exit_without_sources, index))
+            return
+        self._later(dwell, partial(self._close, index))
+
+    def _exit_without_sources(self, index: int) -> None:
+        """The popup's "Exit" branch on the real dialog: ``_on_exit_without_sources`` hands off to the product's session
+        exit hook (``engine.settings_session.request_terminal_exit``). The process is expected to end after this."""
+        record = self._current
+        dialog = self._dialog_ref() if self._dialog_ref is not None else None
+        if record is None or dialog is None or record["index"] != index:
+            return
+        record["exit_called"] = {"perf_ns": time.perf_counter_ns(), "wall": time.time(), "at": self._now(),
+                                 "session_exit_hook": callable(getattr(dialog, "_session_exit_hook", None))}
+        self._event("exit_without_sources_called", index=index)
+        self._flush()
+        dialog._on_exit_without_sources()
 
     def _negative_inject(self, engine, record) -> None:
         kind = self.spec["negative"]
@@ -999,7 +1087,7 @@ class SettingsSessionDriver:
     def state(self) -> dict:
         return {"spec": self.spec, "cycles": self.cycles, "events": self.events, "gc_slow_collections": self.gc_collections,
                 "gc_collections_by_phase": self.gc_by_phase, "popups": self._popups, "exit": self.exit,
-                "dialogs_shown": self._dialogs_shown, "window_swaps": self._swap_log}
+                "dialogs_shown": self._dialogs_shown, "window_swaps": self._swap_log, "photo": self._photo}
 
     def _flush(self) -> None:
         if self.state_path is not None:
@@ -1054,7 +1142,8 @@ def _slope(values: list[float]) -> float:
 
 
 def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int | None,
-                             trace_events: list | None = None, samples: list | None = None) -> dict:
+                             trace_events: list | None = None, samples: list | None = None,
+                             exit_evidence: dict | None = None) -> dict:
     """Per-cycle figures, gate verdicts and the run's failures (any failure fails the live check)."""
     failures: list[str] = []
     expect = spec.get("expect", "preserved")
@@ -1063,6 +1152,8 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
     if state is None:
         failures.append("the runner left no settings_session.json (it never armed the cycles)")
         return {"cycles": [], "gates": {}, "failures": failures}
+    if int(spec.get("exit", 0) or 0):
+        return _analyse_exit(state, spec, returncode, exit_evidence, failures)
     cycles = state.get("cycles", [])
     completed = [c for c in cycles if c.get("completed")]
     if len(completed) < int(spec["cycles"]):
@@ -1100,7 +1191,9 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
                "frozen": (before["gc"]["frozen"], after["gc"]["frozen"]),
                "gen2_collections": after["gc"]["collections"][2] - before["gc"]["collections"][2],
                "windows": (before.get("windows_total"), after.get("windows_total")),
-               "barriers": [(b["reason"], b["outcome"], b["elapsed_ms"]) for b in cycle.get("barriers", [])]}
+               "barriers": [(b["reason"], b["outcome"], b["elapsed_ms"]) for b in cycle.get("barriers", [])],
+               "close_decision": cycle.get("close_decision"), "tab_key": cycle.get("tab_key"),
+               "browsed": cycle.get("browsed")}
         if opened:
             row["dialogs_alive_open"] = opened.get("dialogs_alive")
             row["displays_enabled_open"] = [w.get("native", {}).get("enabled") for w in opened.get("windows", [])]
@@ -1114,6 +1207,8 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
                     "private_slope_mb_per_cycle": slope, "private_mb_first_last": (
                         (memory_private[0], memory_private[-1]) if memory_private else None)},
              "A9": {}}
+    gates["browse_census"] = [{"index": r["index"], "tab_key": r["tab_key"], "browsed": r["browsed"],
+                               "writes": r["writes"], "close": r["close_decision"]} for r in rows]
     if expect == "preserved":
         _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, samples, gates)
     else:
@@ -1136,6 +1231,91 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
                    "events": [e for e in state.get("events", []) if e["event"] in
                               ("freeze", "thaw", "reveal_freeze_edge", "collect_retired_generations",
                                "collect_closed_settings_session")]}}
+
+
+#: The saver must end this long after the Exit call (the engine's terminal stop, one GUI turn later, then teardown).
+EXIT_LIMIT_S = 20.0
+CRASH_FILE_SUFFIXES = (".dmp", ".mdmp")
+
+
+def _analyse_exit(state: dict, spec: dict, returncode: int | None, evidence: dict | None, failures: list) -> dict:
+    """``exit=1``: the dialog's "Exit" without sources ended the saver through the product's terminal exit. Judged: the
+    call ran, the process ended normally (interpreter exit hooks ran) within ``EXIT_LIMIT_S`` and before its own run
+    deadline, the engine logged the exit's reason, no crash dump or native fault, no traceback, and no process of the
+    saver's tree is left. The exit code is recorded; anything but 0 fails (the product's terminal exit is a clean quit)."""
+    cycles = state.get("cycles", [])
+    called = next((c["exit_called"] for c in reversed(cycles) if "exit_called" in c), None)
+    exit_row = state.get("exit")
+    evidence = evidence or {}
+    gate = {"returncode": returncode, "called": called, "atexit_ran": exit_row is not None,
+            "completed_cycles": sum(1 for c in cycles if c.get("completed")), "evidence": evidence}
+    if called is None:
+        failures.append("the Exit call never ran (the dialog never reached the no-sources exit)")
+    else:
+        if not called.get("session_exit_hook"):
+            failures.append("the dialog had no session exit hook: Exit would have called sys.exit")
+        if exit_row is None:
+            failures.append("the saver did not end through a normal interpreter exit (its exit hook never ran)")
+        else:
+            gate["call_to_exit_s"] = round(exit_row["wall"] - called["wall"], 2)
+            if gate["call_to_exit_s"] > EXIT_LIMIT_S:
+                failures.append(f"the saver took {gate['call_to_exit_s']} s to end after Exit (limit {EXIT_LIMIT_S:g})")
+        seconds = evidence.get("seconds")
+        if seconds is not None and called["at"] > float(seconds) - 2.0:
+            failures.append(f"Exit was called at {called['at']} s, too close to the run's own end ({seconds} s) to tell them apart")
+    if evidence:
+        if not evidence.get("log_reason"):
+            failures.append("the engine's log never named reason=settings_exit_without_sources (the exit did not go through "
+                            "request_terminal_exit)")
+        if evidence.get("crash_files"):
+            failures.append(f"crash dump file(s) left: {evidence['crash_files']}")
+        if evidence.get("fault_log_extra"):
+            failures.append(f"native fault log has entries beyond enable/close: {evidence['fault_log_extra'][:3]}")
+        if evidence.get("runner_tracebacks"):
+            failures.append(f"{evidence['runner_tracebacks']} traceback or fatal-exception line(s) in the runner's output")
+        if evidence.get("orphans"):
+            failures.append(f"process(es) of the saver's tree still alive after its exit: {evidence['orphans']}")
+    else:
+        failures.append("no exit evidence was collected (logs, crash files, orphan scan)")
+    return {"cycles": [], "gates": {"exit": gate, "verdicts": {"exit": not failures}}, "failures": failures,
+            "expect": "exit"}
+
+
+def exit_evidence(out: Path, seen: dict, *, seconds: float, wait_s: float = 5.0) -> dict:
+    """Parent side, after the runner ended: the logs' exit reason, crash files, native fault log entries, tracebacks, and
+    which processes of the tree (pid -> creation time, seen while it ran) are still alive after ``wait_s``."""
+    import psutil
+
+    out = Path(out)
+    logs = out / "logs"
+    log_text = (logs / "screensaver.log").read_text(encoding="utf-8", errors="replace") if (logs / "screensaver.log").exists() else ""
+    fault = logs / "native_faults.log"
+    fault_lines = [line for line in (fault.read_text(encoding="utf-8", errors="replace").splitlines() if fault.exists() else [])
+                   if line.strip() and "native fault capture enabled" not in line and "native fault capture closed" not in line]
+    runner = out / "runner.txt"
+    runner_text = runner.read_text(encoding="utf-8", errors="replace") if runner.exists() else ""
+    procs = []
+    for pid, created in seen.items():
+        try:
+            process = psutil.Process(int(pid))
+            if abs(process.create_time() - float(created)) < 1.0:
+                procs.append(process)
+        except psutil.Error:
+            continue
+    _gone, alive = psutil.wait_procs(procs, timeout=wait_s)
+    orphans = []
+    for process in alive:
+        try:
+            orphans.append({"pid": process.pid, "name": process.name()})
+        except psutil.Error:
+            orphans.append({"pid": process.pid})
+    crash = sorted(str(p.relative_to(out)) for p in out.rglob("*")
+                   if p.is_file() and (p.suffix.lower() in CRASH_FILE_SUFFIXES or "crash" in p.name.lower())
+                   and "profile" not in p.parts)
+    return {"seconds": seconds, "log_reason": "settings_exit_without_sources" in log_text, "crash_files": crash,
+            "fault_log_extra": fault_lines, "orphans": orphans, "tree_pids_seen": len(seen),
+            "runner_tracebacks": runner_text.count("Traceback (most recent call last)")
+            + runner_text.count("Windows fatal exception")}
 
 
 def _gate_full_stop(completed, rows, a1, changed_cycles) -> None:
@@ -1372,6 +1552,66 @@ def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
                  f"{PRIVATE_BASELINE_ALLOWANCE_MB:g} MB")
 
 
+#: Swaps (frameSwapped of a display window) a transition run must present inside the open dialog to count as drawn.
+TRANSITION_MIN_SWAPS = 3
+
+
+def _gate_photo_transition(completed, state, gates, fail) -> None:
+    """A photo transition presents while Settings is open (``transition=1``): in the held-open cycle's window (after the
+    park settles, before the close) a transition run starts and ends, the display window swaps frames inside the run, and
+    the displayed image changes. No run in the window is NOT PROVEN (a distinct result, also a failed run): the dialog
+    was not open across a rotation, so nothing was shown either way."""
+    photo = state.get("photo") or {}
+    runs, displayed = photo.get("runs", []), photo.get("displayed", [])
+    swaps = [ts for stamps in (state.get("window_swaps") or {}).values() for ts in stamps]
+    held = [c for c in completed if c.get("hold_ms") and "open_perf_ns" in c and "close_perf_ns" in c]
+    result = {"status": "not_proven", "cycle": None}
+    gates["A1"]["photo_transition"] = result
+    if not held:
+        result["reason"] = "no cycle was held open"
+        fail("NOT PROVEN: no cycle was held open for a photo transition (hold=MS, hold_cycle=N)")
+        return
+    cycle = held[0]
+    start, stop = cycle["open_perf_ns"] + int(PARK_SETTLE_MS * 1e6), cycle["close_perf_ns"]
+    in_window = [r for r in runs if r["event"] == "start" and start <= r["perf_ns"] < stop]
+    result.update(cycle=cycle["index"], open_seconds=round((stop - start) / 1e9, 2), runs_started=len(in_window),
+                  hold_ms=cycle.get("hold_ms"))
+    if not in_window:
+        result["reason"] = "no transition occurred"
+        fail("NOT PROVEN: no transition occurred while the dialog was held open (the rotation interval was not "
+             "shorter than the dwell, or the engine does not rotate under Settings)")
+        return
+    rows = []
+    for run in in_window:
+        end = next((e["perf_ns"] for e in runs if e["event"] == "end" and e["perf_ns"] >= run["perf_ns"]), None)
+        until = stop if end is None else min(end, stop)
+        rows.append({"run_id": run["run_id"], "transition_id": run["transition_id"], "duration_ms": run["duration_ms"],
+                     "ended_inside_window": end is not None and end < stop,
+                     "swaps_in_run": sum(1 for ts in swaps if run["perf_ns"] <= ts < until)})
+    changes, last = [], {}
+    for item in sorted(displayed, key=lambda e: e["perf_ns"]):
+        if item["perf_ns"] >= stop:
+            break
+        previous = last.get(item["screen"])
+        if item["perf_ns"] >= start and previous is not None and item["path"] != previous:
+            changes.append({"screen": item["screen"], "path": item["path"],
+                            "after_open_ms": round((item["perf_ns"] - cycle["open_perf_ns"]) / 1e6, 1)})
+        last[item["screen"]] = item["path"]
+    result.update(runs=rows, image_changes=changes, swaps_in_open_window=sum(1 for ts in swaps if start <= ts < stop))
+    ok = True
+    if not any(r["swaps_in_run"] >= TRANSITION_MIN_SWAPS for r in rows):
+        ok = False
+        fail(f"a photo transition started while the dialog was open but the display window presented fewer than "
+             f"{TRANSITION_MIN_SWAPS} frames in any run ({[r['swaps_in_run'] for r in rows]})")
+    if not any(r["ended_inside_window"] for r in rows):
+        ok = False
+        fail("a photo transition started while the dialog was open and never ended before the close")
+    if not changes:
+        ok = False
+        fail("a photo transition ran while the dialog was open but the displayed image did not change")
+    result["status"] = "pass" if ok else "fail"
+
+
 def _runtime_writes(writes: dict) -> list[str]:
     from core.settings.session_changes import keys_needing_runtime_rebuild
 
@@ -1457,6 +1697,8 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
     else:
         _gate_visualizer_park(completed, trace_events, samples, gates, fail)
         _gate_background_and_z(completed, state, rows, gates, fail)
+        if int(spec.get("transition", 0) or 0):
+            _gate_photo_transition(completed, state, gates, fail)
         _gate_resume_and_pacing(completed, trace_events, rows, gates, fail)
     # A9: the no-change half.
     opened_events = [e for e in state.get("events", []) if e["event"] in ("freeze", "reveal_freeze_edge")
@@ -1498,6 +1740,11 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
 
 
 def print_settings_session(summary: dict) -> None:
+    if summary.get("expect") == "exit":
+        print(f"settings session exit: {summary['gates'].get('exit')}")
+        for failure in summary["failures"]:
+            print(f"FAIL settings session: {failure}")
+        return
     for row in summary["cycles"]:
         print(f"settings session cycle {row['index']}: identities after={row['identities_equal_after']} "
               f"open={row['identities_equal_open']}, store marker {row['store_marker'][0]} -> {row['store_marker'][1]}, "
@@ -1505,6 +1752,11 @@ def print_settings_session(summary: dict) -> None:
               f"private {row['private_mb'][0]}->{row['private_mb'][1]} MB, tracked {row['tracked'][0]}->{row['tracked'][1]}, "
               f"frozen {row['frozen'][0]}->{row['frozen'][1]}")
     gates = summary["gates"]
+    for item in gates.get("browse_census", ()):
+        close = item["close"] or {}
+        if item["tab_key"] or close.get("decision") == "rebuild":
+            print(f"settings session census: cycle {item['index']} tab={item['tab_key']} browsed={item['browsed']} "
+                  f"close={close.get('decision')} reasons={close.get('reasons')} writes={item['writes']}")
     print(f"settings session ({summary.get('expect')}): A1 {gates.get('A1', {})}")
     print(f"settings session: A9 {gates.get('A9', {})}")
     if "negative_control" in gates:
