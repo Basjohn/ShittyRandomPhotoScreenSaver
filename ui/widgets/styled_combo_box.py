@@ -11,7 +11,7 @@ from typing import Literal, Optional
 
 from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QColor, QFont
-from PySide6.QtWidgets import QComboBox, QSizePolicy, QWidget
+from PySide6.QtWidgets import QComboBox, QSizePolicy, QStyle, QStyleOptionComboBox, QWidget
 
 from ui.tabs import shared_styles
 from ui.widgets.combo_knob_overlay import ComboKnobController
@@ -35,6 +35,26 @@ def follow_model_width(combo: QComboBox) -> None:
     policy = combo.sizePolicy()
     policy.setHorizontalPolicy(QSizePolicy.Policy.Fixed)
     combo.setSizePolicy(policy)
+
+
+def widen_popup(combo: QComboBox, wanted: int) -> None:
+    """Open ``combo``'s list at ``wanted`` px when that is wider than the field, capped at the screen's available width.
+
+    Qt sizes the list from the field; a field that does not hold its longest entry (a font box showing one family, a
+    bounded box fed with user data) still needs a list that shows every entry whole. An absolute width, never "the
+    current width plus the difference": a fixed width outlives the popup, so an increment grew the list on every open
+    (418, 648, 878 px ... in the real dialog, 5 Dec). Call after ``QComboBox.showPopup``."""
+    container = combo.view().parentWidget()
+    if container is None or wanted <= combo.width():
+        return
+    screen = container.screen()
+    if screen is not None:
+        wanted = min(wanted, screen.availableGeometry().width())
+    container.setFixedWidth(wanted)
+    if screen is not None:
+        available = screen.availableGeometry()
+        left = min(container.x(), available.right() + 1 - container.width())
+        container.move(max(left, available.left()), container.y())
 
 
 class StyledComboBox(QComboBox):
@@ -73,10 +93,31 @@ class StyledComboBox(QComboBox):
         # construction would keep a stale floor above (or below) the model-driven hint.
         return self.sizeHint()
 
+    def use_bounded_width(self, chars: int) -> None:
+        """The width rule for a box fed with user data (game titles): ``chars`` characters wide whatever it holds,
+        by Qt's own idiom, so one very long entry cannot widen the row past its page. The list still opens wide
+        enough for the longest entry (capped at the screen)."""
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(int(chars))
+        self.updateGeometry()
+
+    def has_bounded_width(self) -> bool:
+        return self.sizeAdjustPolicy() == QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+
     def showPopup(self) -> None:  # type: ignore[override]
         """Ensure the popup picks up our stylesheet every time it opens."""
         self._style_popup_view()
         super().showPopup()
+        if self.has_bounded_width():
+            self._widen_popup_to_longest_entry()
+
+    def _widen_popup_to_longest_entry(self) -> None:
+        longest = max((self.fontMetrics().horizontalAdvance(self.itemText(i)) for i in range(self.count())), default=0)
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        fitted = self.style().sizeFromContents(
+            QStyle.ContentsType.CT_ComboBox, option, QSize(longest, self.fontMetrics().height()), self)
+        widen_popup(self, fitted.width())
 
     # ------------------------------------------------------------------
     # Internal helpers

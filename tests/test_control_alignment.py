@@ -207,6 +207,49 @@ def test_font_combo_width_is_the_shown_family_never_cut_and_never_the_longest_in
         _close(host)
 
 
+def test_bounded_combo_keeps_one_width_for_any_entry_and_its_list_shows_the_longest_whole(qt_app):
+    """A box fed with user data is a fixed character count wide whatever it holds; its list still shows every entry
+    whole. Negative control: the shared longest-item rule widens with the same entry."""
+    def fill(combo, text):
+        combo.addItem(text)
+        _pump(qt_app)
+
+    host, _layout, bounded = _row_host(qt_app, lambda p: StyledComboBox(p))
+    plain_host, _plain_layout, plain = _row_host(qt_app, lambda p: StyledComboBox(p))
+    try:
+        bounded.setEditable(True)
+        bounded.use_bounded_width(28)
+        assert bounded.has_bounded_width() and not plain.has_bounded_width()
+        _pump(qt_app)
+        empty_width = bounded.width()
+        fill(bounded, "w" * 27)
+        assert bounded.width() == empty_width
+        long_text = "W" * 120
+        fill(bounded, long_text)
+        assert bounded.width() == empty_width < host.width()
+        assert bounded.minimumWidth() == 0 and bounded.maximumWidth() == QWIDGETSIZE_MAX
+        # Control: the longest-item rule takes the long entry's width.
+        fill(plain, "w" * 27)
+        before = plain.width()
+        fill(plain, long_text)
+        assert plain.width() > before
+        # The list shows the longest entry whole, at the same width on every open, never past the screen.
+        longest = _advance(bounded, long_text)
+        widths = []
+        for _ in range(3):
+            bounded.showPopup()
+            _pump(qt_app)
+            widths.append(bounded.view().parentWidget().width())
+            bounded.hidePopup()
+            _pump(qt_app)
+        screen_width = host.screen().availableGeometry().width()
+        assert len(set(widths)) == 1 and widths[0] > bounded.width()
+        assert widths[0] >= min(longest, screen_width) or widths[0] == screen_width
+    finally:
+        _close(host)
+        _close(plain_host)
+
+
 @pytest.mark.parametrize("spin_class", (QSpinBox, QDoubleSpinBox))
 def test_spin_box_value_starts_at_the_left(qt_app, spin_class):
     host = QWidget()
@@ -277,10 +320,14 @@ def _alignment_offenders(dialog) -> list[str]:
         else:
             longest = max((_advance(combo, combo.itemText(i)) for i in range(combo.count())), default=0)
         combo.ensurePolished()
-        if (combo.minimumWidth() != 0 or combo.maximumWidth() != QWIDGETSIZE_MAX
+        bounded = isinstance(combo, StyledComboBox) and combo.has_bounded_width()
+        if bounded:                      # user-fed box: a fixed character count by policy, never pinned, never longest-item
+            broken = combo.minimumContentsLength() <= 0
+        else:
+            broken = (combo.sizeAdjustPolicy() != QComboBox.SizeAdjustPolicy.AdjustToContents
+                      or combo.sizeHint().width() <= longest)
+        if (broken or combo.minimumWidth() != 0 or combo.maximumWidth() != QWIDGETSIZE_MAX
                 or combo.sizePolicy().horizontalPolicy() != QSizePolicy.Policy.Fixed
-                or combo.sizeAdjustPolicy() != QComboBox.SizeAdjustPolicy.AdjustToContents
-                or combo.sizeHint().width() <= longest
                 or not _row_keeps_left(combo)):
             offenders.append(f"{combo.objectName() or type(combo).__name__} (page {_page_of(combo)}, "
                              f"min {combo.minimumWidth()}, max {combo.maximumWidth()}, hint {combo.sizeHint().width()}, "
