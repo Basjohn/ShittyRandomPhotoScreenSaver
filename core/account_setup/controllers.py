@@ -30,6 +30,7 @@ class SteamConnectionStatus:
     key_ready: bool
     feedback: str | None = None
     feedback_success: bool = False
+    storage_checked: bool = True
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,10 @@ class SteamConnectionController:
     ) -> SteamConnectionStatus:
         """Inspect DPAPI metadata only; this never decrypts or contacts Steam."""
         storage = self._storage_status_reader()
-        if storage.storage_available and storage.has_credentials:
+        if storage.storage_available is None and storage.has_credentials:
+            status = SteamConnectionStatus(storage.message, "pending", True, True,
+                                           storage_checked=False)
+        elif storage.storage_available and storage.has_credentials:
             status = SteamConnectionStatus(
                 "Saved Steam Identity and API Key Are Available.", "connected", True, True,
                 "Connected Successfully" if explicit else None, explicit,
@@ -153,12 +157,16 @@ class GmailConnectionController:
         self._on_status(result)
         return result
 
-    def save_verified_imap(self, backend, email_address, app_password, verification):
-        """GUI-owner commit after a successful test and the caller's lifetime fence."""
+    def prepare_verified_imap(self, request, verification):
+        """Worker-only encryption/persistence after successful network verification."""
         if not isinstance(verification, GmailOperationResult) or not verification.success:
             raise ValueError("Gmail credentials must pass verification before replacement")
-        backend.save_imap_credentials(email_address.strip(), app_password.strip())
-        return verification
+        from core.gmail.imap_credentials import persist_imap_credentials
+        return persist_imap_credentials(request)
+
+    def save_verified_imap(self, backend, prepared):
+        """GUI-owner publication only; no filesystem, crypto or bus work."""
+        return backend.install_prepared_imap(prepared)
 
     def sign_out(self, backend) -> GmailOperationResult:
         backend.sign_out()

@@ -10,6 +10,15 @@ mean and which endpoint families are admitted. It is **not** a feasibility backl
 - Achievement Pulse, Abandonment Issues, Friend Pulse, and Steam Settings are visible without a development flag.
   Games You Follow uses the persisted `steam_progress` identity and is not an unfinished `--devsteam` scaffold.
 - User Steam API keys/profile identifiers are credentials, not settings.
+- Credential persistence accepts Windows DPAPI or Linux AES-GCM backed by the user's Secret Service
+  keyring, only on the matching platform. Linux never persists or accepts plaintext credential blobs.
+  A missing, locked, cancelled or malformed keyring fails closed. The application never unlocks a
+  collection/item or executes a Secret Service prompt. Key transfer requires an encrypted session;
+  finite deadlines bound bus authentication, Hello and credential calls. Decrypt never creates a key.
+  Steam's Linux AES-GCM authenticated purpose is distinct from Gmail IMAP/OAuth; a foreign-purpose blob
+  fails before parsing. GUI presence/status never probes D-Bus or claims a usable keyring from a file's
+  presence. Explicit input validation may admit a worker connection test/save; safe persistence determines
+  actual keyring usability and surfaces failure without replacing credentials.
 - Publisher-key endpoints are excluded from client runtime, even if they would solve a product problem.
 - Unknown/private/unavailable data is a first-class state. Do not infer dates, ownership, friends, or progress from absence.
 - No authenticated Store scraping, cookies, browser automation, Steam Guard handling, or Steam password handling.

@@ -99,7 +99,7 @@ def saved_account_states(settings) -> dict[str, bool]:
     steam = get_storage_status(profile=root)
     app_data = get_app_data_dir(root)
     return {
-        "steam": bool(steam.storage_available and steam.has_credentials),
+        "steam": bool(steam.has_credentials and steam.storage_available is not False),
         "gmail": bool((app_data / "gmail_imap_creds.enc").exists() or (app_data / "gmail_token.enc").exists()),
     }
 

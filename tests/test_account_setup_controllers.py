@@ -90,27 +90,32 @@ def test_gmail_verification_and_gui_commit_are_separate():
     import pytest
     calls = []
     backend = SimpleNamespace(test_imap_credentials=lambda *args: True,
-                              save_imap_credentials=lambda *args: calls.append(args))
+                              install_prepared_imap=lambda prepared: calls.append(prepared))
     controller = controllers.GmailConnectionController()
     verification = controller.test_imap(backend, "user@example.test", "fake app password")
     assert calls == []
-    controller.save_verified_imap(backend, "user@example.test", "fake app password", verification)
-    assert calls == [("user@example.test", "fake app password")]
+    from core.gmail.imap_credentials import ImapSaveRequest, PreparedImapSave
+    from pathlib import Path
+    prepared = PreparedImapSave(ImapSaveRequest(Path("unused.enc"), "user@example.test", "fake app password"))
+    controller.save_verified_imap(backend, prepared)
+    assert calls == [prepared]
     with pytest.raises(ValueError):
-        controller.save_verified_imap(backend, "other@example.test", "wrong", controllers.GmailOperationResult(False,"failed"))
+        controller.prepare_verified_imap(prepared.request, controllers.GmailOperationResult(False,"failed"))
     assert len(calls) == 1
 
 
 def test_gmail_storage_failure_keeps_prior_backend_credentials(qapp, monkeypatch, tmp_path):
     import pytest
     import core.gmail.gmail_backend as module
+    import core.gmail.imap_credentials as storage
     backend = module.GmailBackend()
     backend._imap_email, backend._imap_password = "prior@example.test", "prior password"
     backend._imap_creds_path = tmp_path / "test.enc"
-    def fail(*args): raise OSError("test storage unavailable")
-    monkeypatch.setattr(module, "save_encrypted", fail)
-    with pytest.raises(RuntimeError, match="Encrypted Gmail storage failed"):
-        backend.save_imap_credentials("replacement@example.test", "replacement password")
+    def fail(*args, **kwargs): raise OSError("test storage unavailable")
+    monkeypatch.setattr(storage, "encrypt_user_data", fail)
+    request = backend.begin_imap_save("replacement@example.test", "replacement password")
+    with pytest.raises(OSError, match="test storage unavailable"):
+        storage.persist_imap_credentials(request)
     assert backend._imap_email == "prior@example.test"
     assert backend._imap_password == "prior password"
     backend.deleteLater()

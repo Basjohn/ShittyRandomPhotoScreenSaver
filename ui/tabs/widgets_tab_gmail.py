@@ -7,6 +7,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 import weakref
+import threading
 
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel,
@@ -534,6 +535,7 @@ def _on_gmail_sign_out_clicked(tab: WidgetsTab) -> None:
         _gmail_connection_controller(tab).sign_out(backend)
     except Exception as exc:
         logger.warning("[GMAIL_TAB] Sign-out failed: %s", exc)
+        StyledPopup.show_warning(tab, "Gmail", "Saved credentials could not be removed. Please retry Sign Out.")
     _refresh_gmail_auth_state(tab)
 
 
@@ -580,21 +582,51 @@ def _on_gmail_imap_save(tab: WidgetsTab) -> None:
 
     generation = int(getattr(tab, "_gmail_imap_save_generation", 0)) + 1
     tab._gmail_imap_save_generation = generation
+    lifetime = threading.Event()
+    request = backend.begin_imap_save(email_addr, app_pw, lifetime=lifetime)
+    request_ref = weakref.ref(request)
+    backend_ref = weakref.ref(backend)
+    def cancel_request(*_args):
+        pending = request_ref()
+        if pending is not None:
+            owner = backend_ref()
+            if owner is not None and Shiboken.isValid(owner):
+                owner.finish_imap_save(pending)
+            else:
+                pending.cancel()
+    tab.destroyed.connect(cancel_request)
 
-    def _test_credentials() -> GmailOperationResult:
-        return GmailConnectionController().test_imap(backend, email_addr, app_pw)
+    def _test_credentials():
+        controller = GmailConnectionController()
+        operation = controller.test_imap(backend, email_addr, app_pw)
+        prepared = controller.prepare_verified_imap(request, operation) if operation.success else None
+        return operation, prepared
 
     def _finish(result) -> None:
         def _apply_result() -> None:
-            if getattr(tab, "_gmail_imap_save_generation", None) != generation:
+            if Shiboken.isValid(tab):
+                try:
+                    tab.destroyed.disconnect(cancel_request)
+                except (RuntimeError, TypeError):
+                    pass
+            if not Shiboken.isValid(tab) or not request.current() or getattr(tab, "_gmail_imap_save_generation", None) != generation:
+                backend.finish_imap_save(request)
                 return
             if save_btn is not None:
                 save_btn.setEnabled(True)
-            operation = getattr(result, "result", None)
+            if not getattr(result, "success", False):
+                backend.finish_imap_save(request)
+                if status_label:
+                    status_label.setText("Gmail verification or encrypted storage failed; saved connection was left unchanged.")
+                StyledPopup.show_warning(tab, "Gmail IMAP", "Could not verify and store the connection securely. Please try again.")
+                return
+            bundle = getattr(result, "result", None)
+            operation, prepared = bundle if isinstance(bundle, tuple) and len(bundle) == 2 else (None, None)
             success = bool(getattr(result, "success", False) and isinstance(operation, GmailOperationResult) and operation.success)
             if success:
                 try:
-                    GmailConnectionController().save_verified_imap(backend, email_addr, app_pw, operation)
+                    if not GmailConnectionController().save_verified_imap(backend, prepared):
+                        return
                 except RuntimeError:
                     if status_label:
                         status_label.setText("Encrypted Gmail storage failed; please try again.")
@@ -603,6 +635,7 @@ def _on_gmail_imap_save(tab: WidgetsTab) -> None:
                     status_label.setText(operation.message)
                 StyledPopup.show_success(tab, "Gmail IMAP", "Connection successful!")
             else:
+                backend.finish_imap_save(request)
                 if status_label:
                     status_label.setText("IMAP login failed")
                 StyledPopup.show_warning(
@@ -625,6 +658,11 @@ def _on_gmail_imap_save(tab: WidgetsTab) -> None:
             callback=_finish,
         )
     except Exception as exc:
+        backend.finish_imap_save(request)
+        try:
+            tab.destroyed.disconnect(cancel_request)
+        except (RuntimeError, TypeError):
+            pass
         logger.warning("[GMAIL_TAB] Failed to submit IMAP test task: %s", exc)
         if save_btn is not None:
             save_btn.setEnabled(True)

@@ -109,17 +109,22 @@ that stay true.
   in a shared file.
 - Each Windows owner's platform selection ("Windows still constructs the Windows owner") is pinned in
   `tests/test_platform_selection.py`, which runs everywhere.
-- **The one admitted form of a non-Windows case in a shared file:** a platform-injected case of a shared selection
+- **The general admitted form of a non-Windows case in a shared file:** a platform-injected case of a shared selection
   function (the platform flag patched, e.g. `core.platform_paths.IS_WINDOWS` to `False`), asserting only what that
   pure function selects. It runs on Windows and needs nothing of Linux. Today's only instance is the `[False]` case
   of `test_the_visualizer_runs_on_the_engine_worker_by_default` in `tests/test_platform_selection.py`, the only
   negative control for the Linux engine-worker default that can run on Windows. A test that needs Linux to run
   (a Linux backend, sidecar, path root or real Linux behaviour) is never this form: it lives in `tests/test_linux_*.py`.
+  The explicitly admitted daemon-free shared credential API exception is described below.
 - Tests that pin a Windows contract select it explicitly: the `windows_platform`
   fixture for path roots, or `pytest.mark.skipif(sys.platform != "win32", ...)`
   when the test needs a real Windows API. Never delete or loosen the assertion to
   make Linux pass.
 - Tests must not import Windows-only modules at collection time.
+- Daemon-free shared credential API contracts may inject the platform selector and a fake Secret Service
+  on Windows (`tests/test_credential_protection.py`). Real AES-GCM uses the Linux-marked dependency when
+  available and otherwise skips only those cases; Windows DPAPI/format checks still run. These source
+  contract tests do not establish native Linux D-Bus, keyring prompts or `flock` execution.
 - `tests/conftest.py` isolates both the Windows variables and the XDG roots; a
   test run must never touch a real user profile on either system.
 - Linux test runs go through `tools/linux_pytest.py` (display + GL floor confined
