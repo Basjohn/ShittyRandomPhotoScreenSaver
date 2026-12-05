@@ -2456,11 +2456,24 @@ follow-ups with their evidence folders).
         have today.
       - [ ] The lead's 20-trip run of 5 Dec passed its wallpaper overrides with `--set`, which is Visualizer
         only; the sources were the copied profile's. The memory result stands; use `--setting=KEY=JSON`.
-  - [ ] Audit, operator 5 Dec ("double check that no settings that depended on the old constant rewrite settings
+  - [x] Audit, operator 5 Dec ("double check that no settings that depended on the old constant rewrite settings
     are broken, I believe visualizer technical keys used to"): read-only, Opus Medium, agent `a9728251ffc96df32`.
     Normalisation or stripping done only at serialise time, keys that exist only because a full dump wrote them,
     listeners that relied on whole-root notices, cross-file derived values, and one technical-key edit traced
     end to end (edit, write, notice, running Visualizer and worker, restart, mode switch).
+    Result, 5 Dec (read-only, each route run, not only read): nothing broken. A per-mode technical edit writes
+    only the Visualizer file (the section and the Custom cache in one change set), notifies `widgets` and
+    `visualizer_custom_presets`, reaches the activation payload the worker reads, survives a restart that writes
+    nothing, and a mode switch picks the other mode's own profile. No global mirror of technical keys is left;
+    normalisation runs on every widgets-root write and at load; absent keys are filled and written; retired
+    globals are dropped on load from v2 and from a planted v3 file. Behaviour worth knowing, none new: two
+    processes can pair a newer owner file with an older one (accepted in the contract); the old-geometry
+    migration on a runtime mode switch commits two revisions. Not checked: two live processes, the frozen build,
+    tools that read the files directly, every reader in `visualizer_presets.py`, callers of
+    `set_spotify_visualizer_settings`. Opus Medium behaved well here: bounded, proved by running, no file touched.
+    - [ ] Side defect, red on main and not storage: `tests/test_qtquick_visualizer_technical_sync_contract.py`
+      (2 failed, 1 error; "Quick scene admission is closed", `scene_controller.py:2630`; `node.snapshot` None).
+      With the fade-authority test above, one Sonnet agent when a slot is free.
     The measured half of L0 (round-trip costs, resource census, GC baseline) waits for displays. A harness that
     drives the real dialog without patching `exec` is L1's first deliverable, since none exists.
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
