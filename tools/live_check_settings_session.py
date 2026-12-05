@@ -1240,6 +1240,9 @@ def _gate_background_and_z(completed, state, rows, gates, fail) -> None:
         seconds = max(1e-9, (stop - start) / 1e9)
         before_start = cycle.get("request_perf_ns", start) - int(seconds * 1e9)
         entry = {"index": cycle["index"], "open_seconds": round(seconds, 2), "by_screen": {}}
+        settled = cycle.get("settled_perf_ns")
+        entry["after_close_swaps"] = (sum(1 for stamps in swaps.values() for ts in stamps if stop <= ts < settled)
+                                      if settled else None)
         for screen, stamps in swaps.items():
             opened = sum(1 for ts in stamps if start <= ts < stop)
             before = sum(1 for ts in stamps if before_start <= ts < cycle.get("request_perf_ns", start))
@@ -1250,8 +1253,16 @@ def _gate_background_and_z(completed, state, rows, gates, fail) -> None:
     gates["A1"]["photo_background_swaps"] = health
     if not swaps:
         fail("no display window frameSwapped counter was recorded (the photo background's health is unknown)")
-    elif total_open == 0:
-        fail("no display window presented a frame while any dialog was open (the photo background stopped)")
+    # While the session is open the Visualizer is parked, and it is the only thing that draws every frame: a static
+    # photo between transitions presents nothing, so zero swaps while open is the park working (20261205_r1_repro: 0, 0,
+    # 2 swaps while open on Display 1; the same run with the park off, variant=dialog, 76 to 85 swaps per second, the
+    # rate before the request). The display window being unable to present is judged where it would show: after the
+    # close, the unpark must bring the frames back in every cycle.
+    elif any(entry["after_close_swaps"] == 0 for entry in health):
+        silent = [entry["index"] for entry in health if entry["after_close_swaps"] == 0]
+        fail(f"no display window presented a frame between the close and the settle in cycle(s) {silent} "
+             f"(the photo background did not come back after the Settings session)")
+    gates["A1"]["photo_background_open_total"] = total_open
     z_rows = []
     for cycle in completed:
         z, before_z, after_z = cycle.get("z"), cycle["before"].get("z"), cycle["after"].get("z")
