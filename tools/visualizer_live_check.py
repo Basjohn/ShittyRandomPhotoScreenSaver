@@ -1234,7 +1234,8 @@ def _session_text(spec: dict) -> str:
     names = {"cycles": "cycles", "dwell_ms": "dwell", "settle_ms": "settle", "browse": "browse", "first_s": "first",
              "reopen": "reopen", "negative": "negative", "expect": "expect", "cycle_timeout_s": "timeout",
              "control": "control", "grow": "grow", "variant": "variant", "maps": "maps",
-             "hold_ms": "hold", "hold_cycle": "hold_cycle", "transition": "transition"}
+             "hold_ms": "hold", "hold_cycle": "hold_cycle", "transition": "transition",
+             "census": "census", "tab_first": "tab_first"}
     return ",".join(f"{names[key]}={value}" for key, value in spec.items())
 
 

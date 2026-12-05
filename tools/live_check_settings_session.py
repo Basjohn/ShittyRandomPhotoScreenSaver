@@ -71,7 +71,11 @@ from tools import live_check_display_guard
 
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
-            "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0}
+            "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0,
+            "census": 0, "tab_first": 0}
+#: ``census=1`` makes cycle ``i`` visit the one Settings tab ``(tab_first + i) % tabs`` (instead of ``browse`` tabs) and
+#: records the close's decision (keep or rebuild, with ``decide_close``'s reasons) per cycle: which visits force a rebuild
+#: with nothing saved. Recorded only, never a gate.
 #: ``hold`` (ms) is the dwell of cycle ``hold_cycle`` only (a photo transition needs a dwell of two or more image
 #: intervals, ``--setting=timing.interval=N``); ``transition=1`` makes the run judge that a photo transition presented
 #: inside that held-open dialog (``_gate_photo_transition``) and report "no transition occurred" as not proven.
@@ -100,7 +104,8 @@ def parse_settings_session(text: str) -> dict:
              "negative": ("negative", str), "expect": ("expect", str), "timeout": ("cycle_timeout_s", float),
              "control": ("control", int), "grow": ("grow", int),
              "variant": ("variant", str), "maps": ("maps", int), "hold": ("hold_ms", int),
-             "hold_cycle": ("hold_cycle", int), "transition": ("transition", int)}
+             "hold_cycle": ("hold_cycle", int), "transition": ("transition", int),
+             "census": ("census", int), "tab_first": ("tab_first", int)}
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -379,7 +384,9 @@ class SettingsSessionDriver:
     # -- installation ------------------------------------------------------------------------------------------------
 
     def install(self, *, engine_class=None, policy_class=None, barrier_class=None, scene_class=None,
-                manager_class=None) -> None:
+                manager_class=None, session_module=None) -> None:
+        if session_module is None:
+            from engine import settings_session as session_module
         if scene_class is None:
             from rendering.quick.scene_controller import QuickSceneController as scene_class
         if manager_class is None:
@@ -447,7 +454,22 @@ class SettingsSessionDriver:
                                                "path": str(image_path), "session_open": driver.session_open})
             return displayed(manager, screen_index, image_path, *args, **kwargs)
 
-        patches = [(scene_class, "set_transition_run", recorded_run),
+        decide = session_module.decide_close
+
+        def recorded_decision(engine, session, *args, **kwargs):
+            result = decide(engine, session, *args, **kwargs)
+            try:
+                rebuild, sources_changed, reasons = result
+                if driver._current is not None:
+                    driver._current["close_decision"] = {"decision": "rebuild" if rebuild else "keep",
+                                                         "sources_changed": bool(sources_changed),
+                                                         "reasons": [str(r) for r in reasons][:12]}
+            except Exception:                                  # observation only
+                pass
+            return result
+
+        patches = [(session_module, "decide_close", recorded_decision),
+                   (scene_class, "set_transition_run", recorded_run),
                    (manager_class, "_on_image_displayed", recorded_displayed),
                    (engine_class, "initialize", initialize_and_schedule),
                    (engine_class, "_freeze_revealed_generation", recorded_reveal),
@@ -783,13 +805,19 @@ class SettingsSessionDriver:
         dialog = self._dialog_ref() if self._dialog_ref is not None else None
         if record is None or engine is None or dialog is None or record["index"] != index:
             return
-        browse = int(self.spec["browse"])
+        census = bool(int(self.spec.get("census", 0) or 0))
+        browse = 1 if census else int(self.spec["browse"])
         if step < browse:
             buttons = list(getattr(dialog, "tab_buttons", ()) or ())
             target = (step + 1) % max(1, len(buttons))
+            if census:
+                target = (int(self.spec.get("tab_first", 0)) + index) % max(1, len(buttons))
             if buttons:
                 buttons[target].click()                   # the real tab button: lazy tab build, ui.* writes, persisted state
                 record["browsed"].append(target)
+                keys = list(getattr(dialog, "_tab_keys", ()) or ())
+                if census and target < len(keys):
+                    record["tab_key"] = str(keys[target])
             self._later(250, partial(self._browse, index, step + 1))
             return
         if int(self.spec["reopen"]) and not record.get("reopened"):
@@ -1142,7 +1170,9 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
                "frozen": (before["gc"]["frozen"], after["gc"]["frozen"]),
                "gen2_collections": after["gc"]["collections"][2] - before["gc"]["collections"][2],
                "windows": (before.get("windows_total"), after.get("windows_total")),
-               "barriers": [(b["reason"], b["outcome"], b["elapsed_ms"]) for b in cycle.get("barriers", [])]}
+               "barriers": [(b["reason"], b["outcome"], b["elapsed_ms"]) for b in cycle.get("barriers", [])],
+               "close_decision": cycle.get("close_decision"), "tab_key": cycle.get("tab_key"),
+               "browsed": cycle.get("browsed")}
         if opened:
             row["dialogs_alive_open"] = opened.get("dialogs_alive")
             row["displays_enabled_open"] = [w.get("native", {}).get("enabled") for w in opened.get("windows", [])]
@@ -1156,6 +1186,8 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
                     "private_slope_mb_per_cycle": slope, "private_mb_first_last": (
                         (memory_private[0], memory_private[-1]) if memory_private else None)},
              "A9": {}}
+    gates["browse_census"] = [{"index": r["index"], "tab_key": r["tab_key"], "browsed": r["browsed"],
+                               "writes": r["writes"], "close": r["close_decision"]} for r in rows]
     if expect == "preserved":
         _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, samples, gates)
     else:
@@ -1609,6 +1641,11 @@ def print_settings_session(summary: dict) -> None:
               f"private {row['private_mb'][0]}->{row['private_mb'][1]} MB, tracked {row['tracked'][0]}->{row['tracked'][1]}, "
               f"frozen {row['frozen'][0]}->{row['frozen'][1]}")
     gates = summary["gates"]
+    for item in gates.get("browse_census", ()):
+        close = item["close"] or {}
+        if item["tab_key"] or close.get("decision") == "rebuild":
+            print(f"settings session census: cycle {item['index']} tab={item['tab_key']} browsed={item['browsed']} "
+                  f"close={close.get('decision')} reasons={close.get('reasons')} writes={item['writes']}")
     print(f"settings session ({summary.get('expect')}): A1 {gates.get('A1', {})}")
     print(f"settings session: A9 {gates.get('A9', {})}")
     if "negative_control" in gates:

@@ -336,6 +336,24 @@ def test_a_transition_that_presented_no_frames_or_changed_no_image_fails():
     assert any("did not change" in f for f in result["failures"])
 
 
+def test_the_browse_census_reports_each_cycles_tab_and_close_decision_without_failing_a_keep():
+    cycles = _clean()
+    cycles[0].update(tab_key="themes", browsed=[3], close_decision={"decision": "keep", "sources_changed": False,
+                                                                     "reasons": []})
+    cycles[1].update(tab_key="widgets", browsed=[4], close_decision={"decision": "rebuild", "sources_changed": False,
+                                                                      "reasons": ["widgets.theme"]})
+    result = _run(cycles, spec={**SPEC, "census": 1, "tab_first": 3})
+    census = result["gates"]["browse_census"]
+    assert [(c["tab_key"], c["close"]["decision"]) for c in census[:2]] == [("themes", "keep"), ("widgets", "rebuild")]
+    assert census[1]["close"]["reasons"] == ["widgets.theme"]
+    assert result["failures"] == []
+
+
+def test_parse_takes_the_census_keys():
+    spec = parse_settings_session("cycles=4,census=1,tab_first=2")
+    assert (spec["census"], spec["tab_first"]) == (1, 2)
+
+
 def test_the_transition_gate_is_off_unless_asked():
     cycles = _clean()
     result = analyse_settings_session(_state(cycles), spec=SPEC, returncode=0, trace_events=_events(cycles), samples=None)
