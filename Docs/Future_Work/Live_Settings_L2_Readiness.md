@@ -512,6 +512,17 @@ Findings (one defect class: the store names the new mode while the old one runs,
   fresh start all claim for the incoming profile (tested; the menu read is the negative control). Remaining difference, not
   from this read: when the running owner claimed legacy geometry at construction, that claim wins on both paths, while a
   fresh start from the new store would claim it for the incoming profile.
+- Lifecycle (a later session sets the mode back to the one the controller holds). The close check exempts a plan that
+  switches the mode, and the switch compared the store with `controller.mode_id` alone: equal, the same-mode branch with
+  no leaves kept the generation on an owner held failed (the earlier switch abandoned at its fade-out or waiting-target
+  deadline, or a raised completion, while this session was open) or still switching to the other mode. Fixed: the switch
+  reads `expected_stored_mode`; an owner held failed, or one still switching elsewhere while the store names the running
+  mode, is a logged refusal ("Settings mode switch to X refused: ..."), so the close rebuilds. The exemption stays: the
+  switch is the one owner of that decision for a mode plan, the close check for every other close. A menu switch is
+  unaffected (a mode plan's stored mode differs from the one a menu leaves in the store until its completion). Tested on
+  the real owner for the fade-out deadline, the waiting-target deadline (its phase set by hand, the hidden activation's
+  rendering edges being stubbed) and the in-flight switch, each with the controller-only read as the negative control and
+  each seen failing on the code before the fix.
 
 Test gaps:
 

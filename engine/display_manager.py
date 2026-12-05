@@ -1817,7 +1817,22 @@ class DisplayManager(QObject):
         stored = None if settings is None else settings.get("widgets.spotify_visualizer.mode")
         if running is None or not isinstance(stored, str):
             return False
-        if stored.strip().lower() == str(running):
+        stored = stored.strip().lower()
+        # The owner's own account of the mode the store should name (L3-d lifecycle audit): None while it holds an
+        # activation failed (an earlier switch abandoned while this session was open, whose reconstruction the engine
+        # ignored), an earlier Settings switch's target while that is still in flight. Only an owner that settles on
+        # the stored mode takes the same-mode branch; one held failed, or still switching elsewhere, is refused here
+        # so the close rebuilds and a fresh start resolves the stored mode.
+        expected = getattr(owner, "expected_stored_mode", str(running))
+        if expected is None:
+            logger.warning("[SETTINGS_SESSION] Settings mode switch to %s refused: the Visualizer owner holds a failed "
+                           "activation", stored)
+            return False
+        if stored == str(running):
+            if str(expected) != stored:
+                logger.warning("[SETTINGS_SESSION] Settings mode switch to %s refused: the Visualizer owner is still "
+                               "switching to %s", stored, expected)
+                return False
             return self.request_live_visualizer_reactivation(changed_leaves)
         return self._request_quick_visualizer_mode(stored, settings_requested=True)
 

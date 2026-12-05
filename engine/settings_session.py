@@ -764,8 +764,9 @@ def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, re
 
     A live switch an earlier close requested can end while this session is open (its deadline fires on the parked
     owner; the engine ignores the owner's reconstruction request while Settings owns recreation), and a store write can
-    land on a switch still in flight. A plan that switches the mode itself is exempt: its request completes or is
-    refused into the rebuild. Anything else that leaves the owner off the store is a reason, so the close rebuilds and
+    land on a switch still in flight. A plan that switches the mode itself is exempt: the switch
+    (``request_live_visualizer_mode_switch``) owns that decision, refusing an owner held failed or still switching
+    elsewhere (also when the stored mode is back on the running one), so the apply's refusal rebuilds. Anything else that leaves the owner off the store is a reason, so the close rebuilds and
     the fresh start resolves the stored mode."""
     from engine.settings_live_apply import VISUALIZER_MODE
 

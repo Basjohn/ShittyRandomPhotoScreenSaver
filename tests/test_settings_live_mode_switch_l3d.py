@@ -639,7 +639,84 @@ def test_negative_control_a_without_the_close_check_the_second_session_keeps_a_f
     assert m.rig.stops == [] and owner._mode_transition_phase == "failed"
 
 
-# --- B: the Edit-profile preflight refusal (the real owner) ---------------------------------------------------------------
+# --- lifecycle audit: a later session sets the mode back to the one the controller holds -----------------------------------
+
+def _end_failed_at_the_fade_out(owner):
+    _fire_deadline(owner)                                     # restores the outgoing mode, escalates, held failed
+    assert owner._mode_transition_phase == "failed" and owner.expected_stored_mode is None
+
+
+def _end_failed_waiting_for_the_target(owner):
+    # The hidden target never became presentable: the owner's own deadline with the phase the activation reaches
+    # (set here: the hidden activation's rendering edges are stubbed), the controller still on the outgoing mode.
+    owner._mode_transition_phase = "waiting_target"
+    owner._slow_target_alive = lambda _serial: False
+    _fire_deadline(owner)
+    assert owner._mode_transition_phase == "failed" and owner.expected_stored_mode is None
+
+
+def _still_switching(owner):
+    assert owner._mode_transition_phase == "fading_out"
+
+
+_BACK_ROUTES = {
+    "failed_at_fade_out": (_end_failed_at_the_fade_out, "holds a failed activation"),
+    "failed_waiting_target": (_end_failed_waiting_for_the_target, "holds a failed activation"),
+    "still_switching": (_still_switching, "is still switching to"),
+}
+
+
+def _switch_back_in_the_next_session(m, route, caplog):
+    """Session 1 switches running to target (kept); session 2 opens during the fade, the earlier switch ends (or not)
+    by ``route``, and session 2 sets the mode back to the one the controller holds and closes."""
+    owner = _use_real_owner(m)
+    _mode_only_close(m)
+    _open(m)
+    _BACK_ROUTES[route][0](owner)
+    assert owner._controller.mode_id == m.running
+    with caplog.at_level(logging.WARNING):
+        m.rig.manager.set(_MODE, m.running)
+        _deliver()
+        _close(m.rig)
+    return owner
+
+
+@pytest.mark.parametrize("route", sorted(_BACK_ROUTES))
+def test_a_mode_set_back_to_the_controllers_is_the_labelled_rebuild_when_the_owner_is_not_settled(mrig, caplog, route):
+    m = mrig
+    _switch_back_in_the_next_session(m, route, caplog)
+    assert m.rig.stops == REBUILD
+    reason = _BACK_ROUTES[route][1]
+    assert any("Settings mode switch to" in r.getMessage() and reason in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize("route", sorted(_BACK_ROUTES))
+def test_negative_control_reading_only_the_controller_keeps_the_generation(mrig, monkeypatch, caplog, route):
+    """The pre-fix read (the stored mode against ``controller.mode_id`` alone): equal, so the same-mode branch with no
+    leaves keeps the generation on an owner held failed or still switching away."""
+    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+
+    m = mrig
+    real = owner_module.QuickDisplayVisualizerOwner.expected_stored_mode
+    switch = type(m.manager).request_live_visualizer_mode_switch
+
+    def controller_only(manager, changed_leaves=None):
+        prop = owner_module.QuickDisplayVisualizerOwner.expected_stored_mode
+        monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "expected_stored_mode",
+                            property(lambda self: str(self._controller.mode_id)))
+        try:
+            return switch(manager, changed_leaves)
+        finally:
+            monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "expected_stored_mode", prop)
+
+    monkeypatch.setattr(type(m.manager), "request_live_visualizer_mode_switch", controller_only)
+    owner = _switch_back_in_the_next_session(m, route, caplog)
+    assert owner_module.QuickDisplayVisualizerOwner.expected_stored_mode is real
+    assert m.rig.stops == []
+    assert owner._mode_transition_phase in ("failed", "fading_out")
+
+
+# --- B: the Edit-profile preflight refusal (the real owner)---------------------------------------------------------------
 
 def _refused_preflight(owner):
     def refuse(_target):
