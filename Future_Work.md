@@ -248,3 +248,5 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   round the user's photos).
 - N6.5 The opt-in deformable sheet: low potential until a consumer.
 - N6.6 Lightning, procedural bolt geometry and its light: low potential until a consumer (one effect).
+- Studio shape instrument extras (operator's call, 1B.4): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
+  Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.

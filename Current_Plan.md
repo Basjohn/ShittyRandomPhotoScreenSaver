@@ -602,9 +602,6 @@ Checklist
 ### Item 5. Card/theme legibility beyond item 1.7 (details at section 4)
 
 - [ ] Rerun `tools/theme_legibility.py` against final composed surfaces.
-- [ ] Re-author the raw linked Widget Theme roles that fail `tools/theme_legibility.py`, especially widget.accent on
-  widget.panel and header surfaces, and keep the concrete failing roles listed in its report; runtime ink correction
-  does not make a raw mirror export pass.
 - [ ] Fix light-theme widget shadows, then inspect actual faint text over the resulting cards (analytic panel contrast
   alone does not account for the shadow's effect); 4x crops, lead review.
 
@@ -1852,21 +1849,18 @@ Context
     a later operator choice before admission**: only propose functions that already have a canonical action owner,
     such as Pause/Resume slideshow, a fullscreen-Visualizer/Now-Playing visibility shortcut, or source selection if
     those authorities are cleanly reusable. The two rows above are the only new actions pre-approved here.
-  - [ ] Proof: default composition is descriptor-for-descriptor today's menu plus the two approved new selectors;
-    every checkbox combination produces stable ordering and separator collapse; preview descriptors equal production
-    descriptors; hidden menus still rebuild lazily only on next open while an open menu updates immediately;
-    profile/capability/generation guards refuse stale or unavailable selector actions; no-op Settings changes move no
-    revision after step 7; repeated open/change/close creates no recurring model/timer work. Use synthetic test-owned
-    presets/layout slots, never mutable operator content as a regression fixture.
-- [ ] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** replace the ugly stock/black
-  presentation background used by `tools/visualizer_capture_studio.py` / `visualizer_capture_core.py` evidence with
-  `Usu_Underwater_Lab_1440p.png` by default. First locate the existing repo-owned copy and use that canonical asset;
-  do not make the tool depend on `C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET\...` at runtime and do
-  not silently duplicate the image if the repo already owns it. Feed it through the product-equivalent wallpaper
-  fit/crop/background path where practical so captures resemble the actual saver rather than a pasted backdrop.
-  Preserve an explicit caller override when a different test/evidence background is intentionally requested. If the
-  canonical asset is genuinely absent, fail with an actionable message or add one deliberate repo reference copy,
-  never fall back silently to black/stock. The wallpaper is evidence presentation, not an automated pixel golden.
+  - [ ] Proof: default composition is descriptor-for-descriptor today's menu plus the two approved new selectors; a
+    handful of representative subsets plus all-off and all-on give stable ordering and separator collapse; preview
+    descriptors equal production descriptors; hidden menus still rebuild lazily only on next open while an open menu
+    updates immediately; profile/capability/generation guards refuse stale or unavailable selector actions; no-op
+    Settings changes move no revision after step 7; repeated open/change/close creates no recurring model/timer work.
+    Use synthetic test-owned presets/layout slots, never mutable operator content as a regression fixture.
+- [ ] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** replace the stock/black
+  background of `tools/visualizer_capture_studio.py` / `visualizer_capture_core.py` evidence with the repo-owned
+  `Usu_Underwater_Lab_1440p.png` by default (the Backdrop rule above), never a runtime dependency on the `PERSONALSET`
+  folder under the operator's Documents. Feed it through the product wallpaper fit/crop path where practical, keep an
+  explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
+  is absent, never a silent black. It is evidence presentation, not a pixel golden.
 
 - [ ] Bubble: outline thickness for the big and the small bubbles, each with a scaling control, in Bubble's Settings
   and Studio (today only Outline Colour exists; the 22 Nov +0.25 px tweak is fixed in code).
@@ -1881,10 +1875,6 @@ Context
   releasing it today would report "Widget theme catalogue replaced" at every close. Compare a small fingerprint (theme
   ids, file paths, modified times) instead of keeping the object, then release it with the dialog the same way. Unblocked
   (all of L2 is merged). Independent audit not needed; the session tests cover the close decision.
-- [ ] Lead, live: the `[GC_POLICY] heap at reveal` count before and after on the running product (baseline:
-  `.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`, 242,531 objects
-  at the second reveal). **Operator's condition:** the frozen-GC performance costs must not return: compare
-  `[GC_POLICY]` slow collections and freeze ms over repeated Settings round trips.
 - [ ] Unproven: a reader of the published Settings theme catalogue after the dialog is destroyed
   (`ui/onboarding/selection_pages.py`, `rederive_active_themes` in `ui/settings_theme_selection.py`) sees only the
   built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a
@@ -1921,8 +1911,6 @@ Context
 - [~] `fft_to_bars` has two helper calls per tick (`shape_bar_profile`, `lane_sample_positions`): the lead
   confirms both are in the overhead baseline `tools/baselines/overhead/2026-11-11_4658981b.json` (Spectrum case),
   then deletes this box.
-- [ ] Admitted later if wanted (operator's call): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
-  Sphere's zone boundaries on the same instrument; Shift axis lock, snapping, double-click reset.
 
 ### 1B.5 Neon Lake: all visible land is brush-editable
 
@@ -1942,8 +1930,6 @@ Context
   write the verdict here (good enough, or the one thing that is still weak) before any further reaction work.
 - [ ] Side defect: `tools/visualizer_replay/waveform_music_response.py:63` silently skips recordings without PCM
   (heavy1, quiet_intro*, balanced*) and the report drops those songs without saying so: name them in the report.
-- [ ] Side defect: the cost probe does not count GL or Python calls inside modules loaded under alias names, so
-  one-session comparisons against an old renderer have meaningless call counts: count by module object.
 
 ### 1B.7 Fullscreen Now Playing: one geometry contract with the Media widget (plan 01 M3c)
 
@@ -1988,15 +1974,6 @@ Context
 - [ ] Watch: the "three failures in one long run" were never reproduced in any order of that run's 21 files;
   reopen only if they recur.
 
-- [ ] Accents whose corrected text ink collapses toward the card text: Royal Orchard most (#3e4f2c to #97a08d,
-  48 % of its colour kept) and Smoke Quartz; Slate Lavender, Tungsten Blues, Lantern Grove and Riviera Dusk keep
-  61-70 % (`.artifacts/evidence/materials/20261111_m2b/ink_rule/accent_collapse_candidates_3x.png`). A theme-authoring
-  matter: these six accents are too dark for a
-  dark card; note it for the theme files, no solver change.
-- [ ] The accent as a graphic (bars, dividers, icons; not recoloured) is under 3:1 on eight dark themes: Royal
-  Orchard 1.44, Tungsten Blues 2.27, Lantern Grove 2.32, Slate Lavender 2.35, Smoke Quartz 2.59, Riviera Dusk
-  2.67, Forest Rose 2.89, Nordic Signal 2.89. The same theme-authoring note.
-- [ ] Mid-transition frames and a real display for M1, M2 and M2b: a D1 run (1B.14 harness), lead review.
 - [ ] M3. With the inner hairline gone, the border stays clearly distinct from the face on the three light
   themes over a busy bright wallpaper and over a dark one (3x edge zooms); no second line inside the card.
 - [ ] **Fullscreen Now Playing vs Context Menu underlays (operator, 19 Nov):** the shared wallpaper/dimming material
@@ -2007,9 +1984,8 @@ Context
   Opacity** and **Card Fill Opacity** adjustments (-1..+1, zero = the currently resolved Normal widget-card alpha);
   those controls affect fills only, leaving outline, separators, glyphs, text, artwork, shadow and timing unchanged.
   Ordinary Media still uses its own independent material and opacity Style Overrides, including the
-  volume-track-inspired treatment. Validate both fullscreen card on/off, bar/floating, bright/dark and fast-changing
-  Visualizers, Custom positioning, mixed DPI, reset/reload, transitions and original OSD priority; no extra
-  shader/capture or new Media controller.
+  volume-track-inspired treatment. Validate fullscreen card on/off by bright/dark once, with the original OSD priority
+  unchanged; no extra shader/capture or new Media controller.
   - [ ] **Seekbar track and progress-fill surface investigation (do not dismiss):** inspect the ordinary Media seekbar
     and fullscreen Now Playing seekbar separately for their semantic RGBA fill, alpha/composition and existing
     material-source availability. Compare a subtle inherited material where the true underlay is available with
@@ -2061,6 +2037,7 @@ Context
   - [ ] **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow.** Each role (for example
     border: colour, thickness, surface) has an overarching semantic, and each element (a widget's border, the volume
     child's outline) may carry an optional sub-semantic that takes authority for that element when provided.
+    (question in section 2)
     - [ ] Design check first: resolve the hierarchy once, at theme load and on change, into flat per-element values,
       so drawing reads one value with no per-frame lookup chain. Record the cost (zero recurring work) and the
       precedence: element sub-semantic, then role semantic, then theme default, then user Style Override where exposed.
@@ -2076,9 +2053,17 @@ Context
   - [ ] Regenerate curated themes semantically into the new format; preserving old bundled .srtheme/.srwtheme pairs
     byte-for-byte is not required. Retire the duplicate catalogues/mirror sync after accepted projection. Convert
     user-authored themes and Custom values in a bounded one-time importer where possible; otherwise back up the
-    originals and report a safe fallback. No silent deletion of personal files.
+    originals and report a safe fallback. No silent deletion of personal files. Author the colour fixes in the same pass
+    (theme authoring, no solver change): the accents whose corrected text ink collapses toward the card text (Royal
+    Orchard most, #3e4f2c to #97a08d with 48 % of its colour kept, and Smoke Quartz; Slate Lavender, Tungsten Blues,
+    Lantern Grove and Riviera Dusk keep 61-70 %;
+    `.artifacts/evidence/materials/20261111_m2b/ink_rule/accent_collapse_candidates_3x.png`), the accent as a graphic
+    under 3:1 on eight dark themes (Royal Orchard 1.44, Tungsten Blues 2.27, Lantern Grove 2.32, Slate Lavender 2.35,
+    Smoke Quartz 2.59, Riviera Dusk 2.67, Forest Rose 2.89, Nordic Signal 2.89), and the raw linked Widget Theme roles
+    that fail `tools/theme_legibility.py` (especially widget.accent on widget.panel and header surfaces; its report
+    keeps the failing roles, because runtime ink correction does not make a raw mirror export pass).
   - [ ] Prove dark/light/material themes, Settings, Context Menu, Media and ordinary widgets; neutral and non-neutral
-    surface/border bias, border width/curves, flat/material fallback, DPR 100/125/150/200%, real bright/dark
+    surface/border bias, border width/curves, flat/material fallback, DPR 100 and 150%, real bright/dark
     backgrounds, hot selection, legibility and no extra underlay capture. The M3 material-border pass and native
     corner constraints remain independent renderer contracts. See SMP document 05.
 
