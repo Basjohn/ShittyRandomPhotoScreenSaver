@@ -71,14 +71,14 @@ def main() -> int:
 
     class InspectorOnlyToy(StudioModeAdapter):
         """An inspector-only mode: no viewport, so no OpenGL render node on a Vulkan window."""
-        mode_id = "exit_probe"
+        mode_id = "oscilloscope"          # a mode the native-only shell draws; this one has no viewport
         title = "Exit Probe"
 
         def capabilities(self):
             return StudioCapabilities(viewport=False, camera=False, handles=False)
 
         def schema(self):
-            return StudioSchema("exit_probe", "Exit Probe", (Workspace("look", "Look", ("Gain",)),), (
+            return StudioSchema("oscilloscope", "Exit Probe", (Workspace("look", "Look", ("Gain",)),), (
                 StudioProperty("gain", ("gain",), "Gain", "look", "Gain", SCALAR, 0., 2.),),
                 lambda _key, candidate, _previous: max(0., min(2., float(candidate))))
 

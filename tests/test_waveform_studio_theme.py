@@ -60,7 +60,8 @@ def test_panel_passes_its_own_density_to_the_guard_above_the_existing_window(par
         return alpha
     monkeypatch.setattr(material, "_readable_alpha", guard)
     skin = material.studio_theme(theme)
-    expected = max(.43, theme.color("panel.group.surface").a / 255)
+    # Both the floor and the theme's alpha take the Studio's one material density before the guard sees them.
+    expected = max(.43, theme.color("panel.group.surface").a / 255) * material.MATERIAL_DENSITY
     assert float(skin["panelAlpha"]) == pytest.approx(expected, abs=.00051)
     assert admitted[0][0] == expected
     # The parent is already represented in the guard's actual backdrop poles.
