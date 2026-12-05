@@ -499,7 +499,10 @@ Findings (one defect class: the store names the new mode while the old one runs,
   reconstruction the engine refuses while Settings owns recreation; the close already owns that decision.
 - B. Edit-profile preflight refusal returned to idle silently. Fixed: escalates (the restore still runs first).
 - C. `recover()` restored the outgoing mode with no write. Fixed: escalates after the restore; the engine worker's abandoned
-  commit and its failure during the fade-out are the same class and escalate too.
+  commit and its failure during the fade-out are the same class and escalate too, and so does a broken worker frame
+  contract (`_fail_closed_on_worker_contract`) with a Settings request pending, at once with its own reason rather than
+  at the armed deadline as "deadline:failed" (a menu request there is held failed as before). Each tested on the real
+  owner with a negative control.
 - D. Expanded view, incapable target: the takeover's deferred forward result was dropped. Fixed: a Settings request the
   takeover defers is a refusal (the close rebuilds); the deferred forward is inert afterwards.
 - E. A late completion wrote `mode = target` over a newer stored mode. Fixed: the Settings completion persists only the

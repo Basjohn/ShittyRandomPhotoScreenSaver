@@ -343,9 +343,9 @@ def test_an_in_place_edit_of_a_nested_presentation_input_is_forwarded(qt_app, mo
                                                          success=True))
         gate._event_loop_for(qt_app, 5.0, until=lambda: not link.busy)
 
+    view = _view_snapshot("waveform_ribbon")
     try:
-        link.set_view_source(lambda: (((640.0, 360.0), {}, None, None, None, None),
-                                      logical_edges.presentation_inputs_snapshot(state, "waveform_ribbon")))
+        link.set_view_source(lambda: (view, logical_edges.presentation_inputs_snapshot(state, "waveform_ribbon")))
         assert link.send_view()
         answer()
         state._waveform_ribbon_palette["strand"][0] = 99                     # edited in place
@@ -358,6 +358,14 @@ def test_an_in_place_edit_of_a_nested_presentation_input_is_forwarded(qt_app, mo
             assert palette["strand"] is not state._waveform_ribbon_palette["strand"]
     finally:
         link.close()
+
+
+def _view_snapshot(mode: str) -> tuple:
+    """The view a session's link sends, from the product's own builder (``layout_metrics_snapshot``, what the owner's
+    view source reads), so its shape follows the product's."""
+    from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+
+    return VisualizerRuntimeController(runtime_generation=1, initial_mode=mode).layout_metrics_snapshot
 
 
 def _forwarded_control_attrs(mode: str) -> list[str]:
@@ -427,9 +435,9 @@ def test_a_qt_typed_presentation_input_is_forwarded_plain_or_refused_loudly(qt_a
             return [found for item in value for found in qt_values(item)]
         return [value] if type(value).__module__.startswith("PySide6") else []
 
+    view = _view_snapshot(mode)
     try:
-        link.set_view_source(lambda: (((640.0, 360.0), {}, None, None, None, None),
-                                      logical_edges.presentation_inputs_snapshot(state, mode)))
+        link.set_view_source(lambda: (view, logical_edges.presentation_inputs_snapshot(state, mode)))
         assert link.send_view()
         sent = supervisor.payloads[-1]["presentation"]
         answer()

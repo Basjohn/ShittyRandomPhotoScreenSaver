@@ -2795,6 +2795,12 @@ class QuickDisplayVisualizerOwner:
         else:
             return False
         self._abandon_worker_commit()
+        pending = self._pending_mode_activation
+        if isinstance(pending, dict) and pending.get("rebuild_if_abandoned"):
+            # A Settings close's switch (the store names its target) ends in the reconstruction now, with its own
+            # reason, not at the armed deadline; a menu request keeps being held failed as before.
+            self._pending_mode_activation = None
+            self._escalate_abandoned_request(pending, "engine_worker_contract")
         self._mode_transition_phase = 'failed'
         self._worker_identity = None
         link.retire()

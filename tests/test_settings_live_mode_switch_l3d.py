@@ -758,7 +758,99 @@ def test_c_the_engine_worker_abandoning_the_commit_asks_for_the_reconstruction(m
     assert m.reloads == [] and plain.expected_stored_mode == m.running == m.rig.manager.get(_MODE)
 
 
-# --- D: an expanded view defers the request behind its collapse -----------------------------------------------------------
+def _worker_failed_in_the_fade_out(m):
+    """The real ``_on_engine_worker_failed`` with the Settings request fading out (no commit yet). A second failure
+    (``_worker_failures`` 1 before it) keeps the recovery branch to its in-process fall back, recorded."""
+    owner = _use_real_owner(m)
+    _mode_only_close(m)
+    assert owner._mode_transition_phase == "fading_out"
+    owner._worker = SimpleNamespace(retire=lambda: None)
+    owner._worker_failures = 1
+    owner._hold_for_recovery = lambda _link: None
+    fell_back: list[str] = []
+    owner._fall_back_in_process = lambda reason, **_kwargs: fell_back.append(reason)
+    owner._on_engine_worker_failed("synthetic session end")
+    return owner, fell_back
+
+
+def test_c_the_engine_worker_failing_in_the_fade_out_asks_for_the_reconstruction(mrig, caplog):
+    m = mrig
+    with caplog.at_level(logging.ERROR):
+        owner, fell_back = _worker_failed_in_the_fade_out(m)
+    assert m.reloads == ["visualizer_activation_failed"] and owner._mode_transition_phase == "failed"
+    assert owner._pending_mode_activation is None and fell_back == [] and _held_to_the_ruling(m)
+    assert any("abandoned:engine_worker_failed" in record.getMessage() for record in caplog.records)
+
+
+def test_negative_control_c_without_the_fade_out_escalation_the_worker_failure_runs_the_old_mode(mrig, monkeypatch):
+    m = mrig
+    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+
+    monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_escalate_abandoned_request",
+                        lambda *_args: None)
+    owner, fell_back = _worker_failed_in_the_fade_out(m)
+    assert m.reloads == [] and owner._mode_transition_phase != "failed" and fell_back
+    assert not _held_to_the_ruling(m)
+
+
+class _BrokenContractLink:
+    """A session whose frame capacity contract failed (``_fail_closed_on_worker_contract``'s first case)."""
+
+    def __init__(self):
+        self.capacity_failure_report = {"actual_bytes": 2, "capacity_bytes": 1}
+        self.payload_failure_report = None
+        self.mailbox = None
+        self.retired = False
+
+    def retire(self):
+        self.retired = True
+
+
+def _contract_failure(owner):
+    owner._worker_identity = "l3d-session"
+    link = _BrokenContractLink()
+    assert owner._fail_closed_on_worker_contract(link) and link.retired
+    return link
+
+
+def test_c_a_broken_worker_contract_in_the_fade_out_is_the_labelled_rebuild_at_once(mrig, caplog):
+    """Held failed with no reconstruction request, the Settings switch ended only at the armed deadline as
+    ``deadline:failed``; now at once, with its own reason."""
+    m = mrig
+    owner = _use_real_owner(m)
+    _mode_only_close(m)
+    assert owner._mode_transition_phase == "fading_out"
+    with caplog.at_level(logging.ERROR):
+        _contract_failure(owner)
+    assert m.reloads == ["visualizer_activation_failed"] and owner._mode_transition_phase == "failed"
+    assert owner._pending_mode_activation is None and _held_to_the_ruling(m)
+    assert any("abandoned:engine_worker_contract" in record.getMessage() for record in caplog.records)
+
+
+def test_negative_control_c_without_the_contract_escalation_only_the_deadline_ends_it(mrig, monkeypatch, caplog):
+    m = mrig
+    owner = _use_real_owner(m)
+    monkeypatch.setattr(owner, "_escalate_abandoned_request", lambda *_args: None)
+    _mode_only_close(m)
+    _contract_failure(owner)
+    assert m.reloads == [] and owner._mode_transition_phase == "failed"
+    with caplog.at_level(logging.ERROR):
+        _fire_deadline(owner)                                 # late, under the deadline's reason
+    assert m.reloads == ["visualizer_activation_failed"]
+    assert any("deadline:failed" in record.getMessage() for record in caplog.records)
+
+
+def test_c_a_menu_switch_on_a_broken_worker_contract_is_held_failed_as_before(mrig):
+    m = mrig
+    owner = _use_real_owner(m)
+    assert m.manager._request_quick_visualizer_mode(m.target)
+    pending = owner._pending_mode_activation
+    _contract_failure(owner)
+    assert m.reloads == [] and owner._mode_transition_phase == "failed"
+    assert owner._pending_mode_activation is pending
+
+
+# --- D:an expanded view defers the request behind its collapse -----------------------------------------------------------
 
 class _DeferringTakeover:
     """The coordinator's contract for an expanded view and a target that cannot expand (``mode_requested``): True at
