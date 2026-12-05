@@ -358,6 +358,8 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
         logger.debug("[SETTINGS_SESSION] The dialog could not be owned by a display window", exc_info=True)
     # "Exit" in the no-sources popup must leave through the engine's terminal exit (the tray's Exit), never sys.exit.
     dialog._session_exit_hook = partial(request_terminal_exit, engine)
+    from engine.settings_session_revert import attach_revert_link
+    attach_revert_link(engine, session, dialog)       # Revert Changes exists only on this route (plan L2-d)
     serial = session.serial
     dialog.finished.connect(lambda _result, _engine=engine, _serial=serial: _on_dialog_finished(_engine, _serial))
     h._record_diagnostic_stage("settings_session_show", generation=dialog_generation)
