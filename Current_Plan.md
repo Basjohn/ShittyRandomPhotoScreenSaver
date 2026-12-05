@@ -2747,8 +2747,19 @@ follow-ups with their evidence folders).
           identity from before the dialog is built (readiness D3, D4); `widgets.global.settings_opacity_adjust`
           joins the no-runtime-consumer keys (D1); `abort_session` clears the dialog pointers (D7); one
           `revert_session()` entry with no UI caller. A store reload makes the journal not revertible.
-        - [ ] OPERATOR'S DECISION: whether Settings gets a control that reverts the session (and what Escape
-          does; today Escape saves). L2-a builds the entry only.
+        - [ ] L2-d, "Revert Changes" control (operator, 5 Dec: "Go with your suggestion including the
+          complement"). After L2-b, so a revert visibly returns the display. Decided:
+          - Instant apply stays the model: no Save and Cancel pair, no draft copy of the settings.
+          - Escape and the close button keep meaning close and keep.
+          - One control, disabled until the session has a net change; one confirmation that states the
+            count; it calls `revert_session`. Disabled with the reason shown after an import or a reset.
+          - The confirmation says what it cannot undo where that applies: saved preset and theme files,
+            account sign-ins, cache clears, folder scans.
+          - Wiring must cancel each tab's pending coalesced save before the write-back and re-read the
+            dialog's controls after it (the engine entry does neither).
+          - Label and placement follow the Settings style; the operator judges them from a mock.
+        - [ ] L2-e, the complement: Undo covers theme clicks and Arrange Apply as steps (today `SettingsUndo`
+          records slider and visual-editor gestures only). Undo is for the last step, Revert for the session.
         - [ ] L2-b, appearance applied to the kept generation AT CLOSE (after L2-a merges; same files). A
           classifier of exact keys to owner entries, unknown keys fail closed to the rebuild; a new immutable
           widgets snapshot replaces the old one; order by risk: scene menu, material and shadow entries, the
