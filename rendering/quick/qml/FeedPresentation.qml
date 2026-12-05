@@ -162,9 +162,13 @@ OverlayWidget {
     // strip at the bottom. This
     // is retained geometry only: capacity still derives from the minimum cell
     // height and never republishes rows or performs source work.
+    // A body shorter than one authored cell still shows one row (the capacity
+    // floors at 1): that row takes the body's height, so the tile is drawn whole
+    // inside the body instead of being sliced by its clip. Where capacity is
+    // honest the share is never below the authored cell, as before.
     readonly property real renderedGridCellHeight:
         gridVisibleRows > 0 && gridVisibleRows === gridRowCapacity
-            ? Math.max(gridCellHeight,
+            ? Math.max(0.0,
                 (body.height - gridSpacing * Math.max(0, gridVisibleRows - 1))
                     / gridVisibleRows)
             : gridCellHeight
