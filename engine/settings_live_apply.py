@@ -9,8 +9,8 @@ Two parts, one owner of each:
   the close takes today's full rebuild. One unknown among known ones is a rebuild too.
 * ``apply_live_appearance``: the one apply function the session's close path calls. It swaps in a new immutable widgets
   snapshot, then applies in the order of risk (scene menu, material and shadow entries; the five families' ``apply_config``;
-  the unpark; the Visualizer's same-mode activation of the CURRENT mode when one of its own look leaves changed; the
-  expanded overlays; HUD glow and dimming). It returns None when everything applied and
+  the unpark; the expanded overlays; HUD glow and dimming; last, the Visualizer's same-mode activation of the CURRENT
+  mode when one of its own look leaves changed, or (L3-d) the ordinary mode request to the STORED mode when it changed). It returns None when everything applied and
   the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds. Nothing
   is retained across the call.
 

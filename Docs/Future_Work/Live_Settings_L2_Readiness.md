@@ -441,3 +441,32 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
   it and re-enables the control; a no-notice Widgets-tab write enables it.
 - **Not proved.** No live run over a real display generation (L2-b's live apply is not merged, so the display is not visibly
   returned); the revert also writes the journaled `ui.*` view-state keys back.
+
+## L3-d as built
+
+- **Decision (closest to a fresh start).** A changed `mode` goes through the ordinary runtime mode request
+  (`DisplayManager._request_quick_visualizer_mode`: enabled-set gate, takeover, the owner's retained crossfade with its own
+  rollback, the ordinary completion), entered by `request_live_visualizer_mode_switch`. Its activation is resolved from the
+  store, so the session's edits of the target mode are in it (one fade, no extra same-mode activation). A stored mode equal
+  to the running one is L2-b's same-mode activation. The completion re-writes the same `mode` (a no-op write) and does
+  the menu, orbit, envelope and takeover work a menu switch does.
+- **Classified** (`engine/settings_live_apply.py`): `mode` and the active-mode Rainbow mirrors a mode write moves
+  (`ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS`, read by no activation) are `VISUALIZER_MODE`, held while parked
+  (`PARKED_DEFERRED_GROUPS`) and issued last at close; `preset_references` is a look change of each mode whose entry moved
+  (`preset_<mode>`), so only the running mode's own reference re-activates it; `visualizer_custom_presets.<mode>` (the
+  Custom cache the Visualizers tab writes beside a Custom edit) is `VISUALIZER_STORE_READ`: nothing presents it (activations
+  and a fresh start read the section; the runtime preset cycle reads the store when it runs). `mode_activation`, `enabled`
+  and every other unnamed leaf still rebuild.
+- **Failure.** A refused request (disabled or unavailable mode, a transition in flight, no section) is the labelled rebuild:
+  logged once ("refused the mode switch"), re-parked, then the full rebuild, whose fresh start resolves the stored mode. An
+  admitted request that fails hidden is the owner's: it restores the outgoing mode, or escalates through its
+  `transition_failure_callback` to the generation reconstruction.
+- **Proved** (`tests/test_settings_live_mode_switch_l3d.py`, real manager on two offscreen displays, real session and store,
+  a stand-in owner with the owner's request contract): generation and owner kept, the new mode runs after the unpark; its
+  model equals the fresh-start resolution (`VisualizerHostBinding.construct`'s); a mode change plus a Custom edit of that
+  mode lands on the same, in one request; another mode's edit touches nothing running; a refusal rebuilds from the parked
+  state; the session and the request are released on success and refusal. Each has a negative control, and every positive
+  test fails on the pre-L3-d code.
+- **Not proved.** A real owner's crossfade, its release of the outgoing runtime and its rollback (owner tests cover them, not
+  this path); anything on a real display. Known limit: after an admitted switch the owner rolls back, the store holds the
+  new mode while the old one runs, until the next start or mode request.

@@ -122,9 +122,17 @@ def _mode_edits(settings, mode: str) -> dict:
     pytest.skip(f"no numeric leaf of {mode} moves its model")
 
 
-def _write(settings, edits: dict) -> None:
+def _write(settings, edits: dict, mode: str) -> None:
+    """The writes a Custom edit makes: the section leaves, and the mode's Custom cache beside them (the Visualizers
+    tab's ``visualizer_custom_presets.<mode>``)."""
+    from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+
     for leaf, value in edits.items():
         settings.set(f"{_SECTION}.{leaf}", value)
+    cache = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
+    cache = dict(cache) if isinstance(cache, dict) else {}
+    cache[mode] = {**dict(cache.get(mode) or {}), **edits}
+    settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, cache)
 
 
 @pytest.fixture
@@ -210,7 +218,7 @@ def _mode_and_values_close(m):
     before = asdict(m.rig.manager.resolve_visualizer_mode_activation(m.target)[1])
     _open(m)
     m.rig.manager.set(f"{_SECTION}.mode", m.target)
-    _write(m.rig.manager, edits)
+    _write(m.rig.manager, edits, m.target)
     _deliver()
     _close(m.rig)
     return before
@@ -241,7 +249,7 @@ def test_negative_control_a_switch_resolved_from_the_session_start_misses_the_ed
 def _other_mode_edit_close(m):
     edits = _mode_edits(m.rig.manager, m.target)        # the target is NOT running in this session
     _open(m)
-    _write(m.rig.manager, edits)
+    _write(m.rig.manager, edits, m.target)
     _deliver()
     _close(m.rig)
 
