@@ -1020,7 +1020,14 @@ def on_sources_changed(engine: ScreensaverEngine) -> None:
 
     # Clear existing sources
     engine.folder_sources.clear()
+    # The old coordinator owns IO-lane passes; retire it through its existing stop route
+    # before dropping it, so its in-flight passes abort and its late results are rejected.
+    old_coordinator = engine.rss_coordinator
     engine.rss_coordinator = None
+    if old_coordinator is not None:
+        request_stop = getattr(old_coordinator, "request_stop", None)
+        if callable(request_stop):
+            request_stop()
 
     # Reinitialize sources from updated settings
     if engine._initialize_sources():
