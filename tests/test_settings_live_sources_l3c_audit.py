@@ -4,7 +4,7 @@
   passed its own identity check, then the in-place source rebuild swaps coordinator and queue, then the merge runs).
 * M2: a source change pending since before the session opened is served at this close, never cleared unserved.
 * S1: the store-reload sentinel counts as a source change; a key the classifier does not name keeps the deferral.
-* S2: a coordinator stopped mid-pass neither evicts cache files nor writes the cache state.
+* S2: a coordinator stopped mid-pass evicts no cache file, and still saves its state (atomic whole-file replace).
 * S3: a failed queue build keeps the previous queue, retires what the attempt started and says so.
 * S4: a Media event delivery queued for the provider an owner has just left is rejected (the provider generation).
 
@@ -231,16 +231,16 @@ def _coordinator(tmp_path):
     return coordinator, calls
 
 
-def test_audit_s2_a_coordinator_stopped_mid_pass_skips_cleanup_and_save_state(tmp_path):
+def test_audit_s2_a_coordinator_stopped_mid_pass_skips_cleanup_but_saves_its_state(tmp_path):
     coordinator, calls = _coordinator(tmp_path)
 
     def acquire_then_retired(_endpoints, _wanted, *, attempts=None):
-        coordinator.request_stop()                 # the source rebuild retires it while the pass runs
+        coordinator.request_stop()                 # a source rebuild, a teardown or a shutdown stops it mid-pass
         return iter(())
 
     coordinator._acquire = acquire_then_retired
     assert coordinator.refresh_next_sources() == []
-    assert calls == []
+    assert calls == ["save_state"]                 # no eviction under a successor; its index rows are kept
 
 
 def test_negative_control_s2_a_pass_that_is_not_stopped_cleans_up_and_saves(tmp_path):

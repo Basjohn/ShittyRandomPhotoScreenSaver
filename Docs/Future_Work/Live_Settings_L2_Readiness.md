@@ -630,9 +630,14 @@ tests in the L3-c file). Every gate was also watched failing under a product mut
 - **S1. The store-reload sentinel was not counted.** It now counts as a source change. A net key the classifier's table does
   not name keeps the deferral standing, and so counts as a change. Choice: an unknown key does not by itself start a source
   rebuild when nothing was deferred. Such a key makes the close a rebuild anyway (`classify_changes` fails closed).
-- **S2. A stopped coordinator's pass still ran `cleanup()` and `save_state()`.** Its successor may already index the same
-  cache folder. Both are now skipped once `request_stop` has been called (a check of the stop event, no new wait). Effect:
-  files a stopped pass fetched have no index row. The next load picks them up by the mtime fallback and measures them again.
+- **S2. A stopped coordinator's pass still ran `cleanup()`.** Its successor may already index the same cache folder, and
+  `cleanup()` deletes files. It is now skipped once `request_stop` has been called (a check of the stop event, no new wait).
+  Re-check: the first version also skipped `save_state()`, which went too far. `request_stop` is also set at a shutdown and a
+  full rebuild, so a stopped pass lost its fetched images' index rows, its rejected addresses, and what its session rotation
+  retired. Retired images came back into the pool, and the successor could not rotate again in that process. A stopped pass
+  now saves its state again, as before L3-c. `_write_state` replaces the whole file atomically (unique temp file,
+  `os.replace`): never torn or mixed. The last whole write wins, and a successor writes its own at its pass end. Control:
+  a pass that is not stopped runs both.
 - **S3. The failure comment in `reinitialize_sources_in_place` was false.** `_build_image_queue` installs its queue before it
   can fail, so "the previous queue is kept" was not true. Now it is: the old queue is restored, any coordinator the failed
   attempt started is stopped under the merge lock, and the outcome is logged at error level. What remains running is named

@@ -344,7 +344,12 @@ class OrdinaryFamilyPresentationBinder:
         fresh bind's.
 
         Every target is projected and checked BEFORE the first owner is touched (``LiveApplyUnavailable``: a retired
-        binder, a family with no such entry, a live config that cannot be accounted for, a missing retained card).
+        binder, a family with no such entry, a live config that cannot be accounted for, a missing retained card). One
+        refusal comes AFTER owners were applied: a model whose ``live_apply_divergence`` names an owner that did not
+        follow (L3-c audit: a retired Media owner that kept its provider). Targets before it, and that model's config, are
+        then already moved, so the caller must not keep this generation: it takes the full rebuild. The only caller,
+        ``settings_live_apply.apply_live_appearance``, turns the raise into a reason, and both of its callers rebuild on it
+        (the close directly; the per-edit apply marks the session failed, so its close rebuilds).
         Returns the ids applied.
         """
 
