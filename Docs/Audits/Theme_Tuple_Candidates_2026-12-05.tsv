@@ -1,0 +1,486 @@
+file	line	source expression	classification
+rendering/quick/widgets/friend_pulse.py	313	metric_surface=(25, 90, 128, 92),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/friend_pulse.py	314	metric_border=(102, 192, 244, 205),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/friend_pulse.py	315	metric_inner_border=(102, 192, 244, 92),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/friend_pulse.py	316	metric_separator=(146, 202, 232, 92),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/gmail.py	914	fallback = (200, 200, 200, 255)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/gmail.py	921	fallback = (180, 180, 180, 220)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/gmail.py	928	fallback = (220, 220, 220, 230)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/gmail.py	935	fallback = (180, 180, 180, 200)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/games_you_follow.py	246	"fill=steam_rgba(defaults[""bg_color""], (35, 35, 35, 255)),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/games_you_follow.py	247	"border=steam_rgba(defaults[""border_color""], (255, 255, 255, 255)),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/games_you_follow.py	248	"text=steam_rgba(defaults[""color""], (255, 255, 255, 230)),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/games_you_follow.py	252	"text_color=steam_rgba(defaults[""color""], (255, 255, 255, 230)),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/games_you_follow.py	263	info_surface=(38, 51, 69, 230),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/games_you_follow.py	264	info_border=(102, 192, 244, 230),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/games_you_follow.py	265	info_text=(237, 246, 252, 245),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/abandonment_issues.py	311	info_text=(30, 20, 10, 230),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/abandonment_issues.py	312	artwork_surface=(20, 21, 24, 190),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/abandonment_issues.py	314	artwork_stripe=(255, 255, 255, 38),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/abandonment_issues.py	316	artwork_gradient_middle=(72, 48, 32, 150),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/abandonment_issues.py	317	artwork_gradient_end=(18, 20, 23, 205),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/achievement_pulse.py	316	artwork_surface=(12, 15, 20, 230),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/achievement_pulse.py	320	artwork_border=(199, 213, 224, 255),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/achievement_pulse.py	321	artwork_gradient_start=(105, 115, 124, 255),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/achievement_pulse.py	322	artwork_gradient_middle=(105, 115, 124, 255),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/achievement_pulse.py	323	artwork_gradient_end=(23, 27, 32, 255),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/achievement_pulse.py	1014	return color if color.isValid() else QColor(199, 213, 224, 255)	traced runtime colour or fallback; see source table and theme/model owner
+ui/widget_theme_spec.py	161	"""card.background"": Rgba(35, 35, 35, 76),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	162	"""card.border"": Rgba(255, 255, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	163	"""card.text"": Rgba(255, 255, 255, 230),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	168	"""context.menu.surface"": Rgba(25, 25, 25, 205),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	169	"""context.menu.border"": Rgba(255, 255, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	170	"""context.menu.text"": Rgba(255, 255, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	171	"""context.menu.selected_surface"": Rgba(62, 62, 62, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	172	"""context.menu.disabled_text"": Rgba(120, 120, 130, 150),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	173	"""context.menu.separator"": Rgba(90, 90, 90, 150),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	174	"""context.submenu.surface"": Rgba(25, 25, 25, 205),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	175	"""context.submenu.border"": Rgba(255, 255, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	176	"""context.submenu.text"": Rgba(255, 255, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	177	"""context.submenu.selected_surface"": Rgba(62, 62, 62, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	178	"""context.submenu.checked_text"": Rgba(255, 255, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	179	"""context.submenu.checked_surface"": Rgba(62, 62, 62, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	182	"""context.menu.indicator.border"": Rgba(255, 255, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	183	"""context.menu.indicator.fill"": Rgba(255, 255, 255, 180),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	184	"""context.submenu.indicator.border"": Rgba(255, 255, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/widget_theme_spec.py	185	"""context.submenu.indicator.fill"": Rgba(255, 255, 255, 180),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_dialog.py	151	layout.setContentsMargins(10, 0, 10, 0)	geometry; excluded
+ui/settings_dialog.py	166	title_shadow.setColor(QColor(100, 100, 100, 70))	traced runtime colour or fallback; see source table and theme/model owner
+ui/settings_dialog.py	466	content_layout.setContentsMargins(23, 0, 20, 0)	geometry; excluded
+ui/settings_dialog.py	483	icon_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/settings_dialog.py	1083	main_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/settings_dialog.py	1116	content_layout.setContentsMargins(10, 10, 12, 9)	geometry; excluded
+ui/settings_dialog.py	1125	sidebar_layout.setContentsMargins(10, 10, 10, 10)	geometry; excluded
+ui/settings_dialog.py	1200	self._outer_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/settings_dialog.py	1253	layout.setContentsMargins(10, 10, 12, 9)	geometry; excluded
+ui/settings_dialog.py	2388	self._outer_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+rendering/quick/widgets/system_stats.py	136	metric_surface_color=(35, 46, 62, 188),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/system_stats.py	137	metric_border_color=(151, 187, 214, 128),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/system_stats.py	138	track_color=(8, 14, 22, 176),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/feeds.py	295	"text_color=_rgba(canonical[""color""], (255, 255, 255, 230)),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/feeds.py	300	"background_color=_rgba(canonical[""bg_color""], (35, 35, 35, 255)),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/feeds.py	302	"border_color=_rgba(canonical[""border_color""], (255, 255, 255, 255)),"	traced runtime colour or fallback; see source table and theme/model owner
+ui/settings_about_tab.py	191	layout.setContentsMargins(20, 20, 20, 20)	geometry; excluded
+ui/settings_about_tab.py	199	card_layout.setContentsMargins(24, 12, 24, 24)	geometry; excluded
+ui/settings_about_tab.py	464	label.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+rendering/quick/widgets/surface_material.py	204	fallback=Rgba(255, 255, 255, 230)).color.as_tuple()	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/host.py	162	default_factory=lambda: QColor(16, 16, 16, 179)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/host.py	165	default_factory=lambda: QColor(255, 255, 255, 230)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/host.py	173	shadow_color: QColor = field(default_factory=lambda: QColor(0, 0, 0, 150))	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/host.py	200	default_factory=lambda: QColor(255, 255, 255, 230)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/clock.py	436	analog_shadow_color=QColor(0, 0, 0, 230),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/reddit.py	886	fallback = (200, 200, 200, 220)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	334	"""local.border"": (255, 255, 255, 85),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	335	"""local.separator"": (255, 255, 255, 56),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	337	"""local.muted"": (200, 200, 200, 180),"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	383	"""media.transport.border"", local_roles=local_common, fallback=(255, 255, 255, 85)"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	409	"""media.mute.border"", local_roles={**local_common, ""local.border"": (255, 255, 255, 65)},"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	410	fallback=(255, 255, 255, 65),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	413	"""media.mute.inner_border"", local_roles={**local_common, ""local.border"": (0, 0, 0, 60)},"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	414	fallback=(0, 0, 0, 60),	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/media.py	420	"""media.mute.muted_icon"", local_roles=local_common, fallback=(200, 200, 200, 180)"	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	116	info_surface: tuple[int, int, int, int] = (240, 144, 45, 230)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	117	info_border: tuple[int, int, int, int] = (255, 230, 180, 220)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	118	info_text: tuple[int, int, int, int] = (255, 255, 255, 255)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	119	tooltip_surface: tuple[int, int, int, int] = (43, 43, 43, 255)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	120	tooltip_border: tuple[int, int, int, int] = (154, 154, 154, 200)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	121	tooltip_text: tuple[int, int, int, int] = (255, 255, 255, 255)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	122	artwork_surface: tuple[int, int, int, int] = (12, 15, 20, 230)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	123	artwork_border: tuple[int, int, int, int] = (255, 255, 255, 175)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	124	artwork_stripe: tuple[int, int, int, int] = (255, 255, 255, 38)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	125	artwork_gradient_start: tuple[int, int, int, int] = (105, 115, 124, 255)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	126	artwork_gradient_middle: tuple[int, int, int, int] = (105, 115, 124, 255)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	127	artwork_gradient_end: tuple[int, int, int, int] = (23, 27, 32, 255)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	128	metric_surface: tuple[int, int, int, int] = (199, 213, 224, 69)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	129	metric_border: tuple[int, int, int, int] = (199, 213, 224, 199)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	130	metric_inner_border: tuple[int, int, int, int] = (199, 213, 224, 99)	traced runtime colour or fallback; see source table and theme/model owner
+rendering/quick/widgets/steam_common.py	131	metric_separator: tuple[int, int, int, int] = (199, 213, 224, 110)	traced runtime colour or fallback; see source table and theme/model owner
+ui/settings_theme.py	358	background-color: rgba(0, 0, 0, 0);	structural transparent fill, not independent visible colour
+ui/styled_popup.py	215	main_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/styled_popup.py	219	container_layout.setContentsMargins(16, 12, 16, 16)	geometry; excluded
+ui/styled_popup.py	450	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/styled_popup.py	456	title_layout.setContentsMargins(12, 8, 12, 8)	geometry; excluded
+ui/styled_popup.py	499	content_layout.setContentsMargins(20, 20, 20, 20)	geometry; excluded
+ui/styled_popup.py	590	self._color: QColor = QColor(color) if color is not None else QColor(255, 255, 255, 255)	traced runtime colour or fallback; see source table and theme/model owner
+ui/settings_material_underlay.py	13	DARK_MATERIAL_NEUTRAL = Rgba(30, 30, 32, 255)	traced runtime colour or fallback; see source table and theme/model owner
+ui/settings_material_underlay.py	14	LIGHT_MATERIAL_NEUTRAL = Rgba(224, 225, 228, 255)	traced runtime colour or fallback; see source table and theme/model owner
+ui/settings_theme_spec.py	69	TRANSPARENT = Rgba(0, 0, 0, 0)	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	70	WHITE = Rgba(255, 255, 255, 255)	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	71	BLACK = Rgba(0, 0, 0, 255)	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	385	"""window.dialog_glass"": Rgba(60, 60, 60, 20),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	386	"""window.titlebar.surface"": Rgba(12, 12, 12, 209),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	389	"""window.titlebar.button.hover"": Rgba(62, 62, 62, 204),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	390	"""window.titlebar.button.pressed"": Rgba(50, 50, 50, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	391	"""window.titlebar.close.hover"": Rgba(232, 17, 35, 204),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	394	"""navigation.sidebar.surface"": Rgba(40, 40, 40, 32),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	395	"""navigation.tab.surface"": Rgba(20, 20, 20, 48),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	396	"""navigation.tab.text"": Rgba(204, 204, 204, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	397	"""navigation.tab.hover_surface"": Rgba(62, 62, 62, 120),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	399	"""navigation.tab.selected_surface"": Rgba(62, 62, 62, 140),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	402	"""navigation.subtab.surface"": Rgba(42, 42, 42, 215),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	405	"""navigation.subtab.hover_surface"": Rgba(52, 52, 52, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	406	"""navigation.subtab.selected_surface"": Rgba(58, 58, 58, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	410	"""bucket.closed.surface"": Rgba(50, 50, 50, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	411	"""bucket.closed.text"": Rgba(220, 220, 220, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	412	"""bucket.closed.border"": Rgba(80, 80, 80, 153),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	413	"""bucket.closed.hover_surface"": Rgba(60, 60, 60, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	414	"""bucket.closed.hover_border"": Rgba(100, 100, 100, 204),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	415	"""bucket.open.surface"": Rgba(20, 20, 20, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	417	"""bucket.open.border"": Rgba(100, 100, 100, 204),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	418	"""bucket.open.hover_surface"": Rgba(30, 30, 30, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	425	"""panel.group.surface"": Rgba(60, 60, 60, 115),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	426	"""panel.subsection.surface"": Rgba(60, 60, 60, 102),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	431	"""text.disabled"": Rgba(102, 102, 102, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	432	"""text.secondary"": Rgba(170, 170, 170, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	433	"""text.tertiary"": Rgba(136, 136, 136, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	434	"""text.helper"": Rgba(220, 220, 220, 153),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	435	"""text.helper_disabled"": Rgba(85, 85, 85, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	438	"""control.input.surface"": Rgba(31, 31, 31, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	439	"""control.input.hover_surface"": Rgba(22, 22, 22, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	440	"""control.input.focus_surface"": Rgba(20, 20, 20, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	443	"""control.input.disabled_text"": Rgba(255, 255, 255, 115),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	444	"""control.input.disabled_border"": Rgba(106, 106, 106, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	446	"""control.stepper.hover_surface"": Rgba(77, 77, 77, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	447	"""control.stepper.pressed_surface"": Rgba(45, 45, 45, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	448	"""control.stepper.disabled_surface"": Rgba(106, 106, 106, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	451	"""combo.popup.surface"": Rgba(18, 18, 18, 242),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	453	"""combo.popup.selection_surface"": Rgba(255, 255, 255, 56),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	458	"""tooltip.surface"": Rgba(32, 32, 32, 179),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	464	"""control.list.surface"": Rgba(30, 30, 30, 215),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	466	"""control.list.border"": Rgba(80, 80, 80, 153),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	467	"""control.list.selected_surface"": Rgba(70, 70, 70, 204),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	468	"""control.list.selected_accent"": Rgba(255, 255, 255, 180),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	469	"""control.list.hover_surface"": Rgba(55, 55, 55, 204),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	470	"""control.button.surface"": Rgba(45, 45, 45, 215),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	473	"""control.button.hover_surface"": Rgba(60, 60, 60, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	474	"""control.button.pressed_surface"": Rgba(35, 35, 35, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	475	"""control.button.pressed_border"": Rgba(200, 200, 200, 200),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	478	"""control.setup_action.surface"": Rgba(42, 42, 42, 215),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	481	"""control.setup_action.hover_surface"": Rgba(58, 58, 58, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	482	"""control.setup_action.pressed_surface"": Rgba(70, 70, 70, 225),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	484	"""control.ghost_action.surface"": Rgba(255, 255, 255, 18),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	486	"""control.ghost_action.border"": Rgba(255, 255, 255, 92),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	487	"""control.ghost_action.hover_surface"": Rgba(255, 255, 255, 30),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	488	"""control.ghost_action.hover_border"": Rgba(255, 255, 255, 132),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	489	"""control.ghost_action.pressed_surface"": Rgba(255, 255, 255, 42),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	490	"""control.ghost_action.disabled_text"": Rgba(255, 255, 255, 90),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	491	"""control.ghost_action.disabled_surface"": Rgba(255, 255, 255, 8),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	492	"""control.ghost_action.disabled_border"": Rgba(255, 255, 255, 35),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	494	"""control.mode.surface"": Rgba(35, 35, 35, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	496	"""control.mode.border"": Rgba(241, 241, 241, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	497	"""control.mode.hover_surface"": Rgba(42, 42, 42, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	498	"""control.mode.checked_surface"": Rgba(74, 74, 74, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	499	"""control.mode.checked_border"": Rgba(247, 247, 247, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	500	"""control.mode.disabled_text"": Rgba(122, 122, 122, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	501	"""control.mode.disabled_border"": Rgba(106, 106, 106, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	503	"""control.checkbox.indicator.surface"": Rgba(45, 45, 45, 204),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	504	"""control.checkbox.indicator.highlight_border"": Rgba(90, 90, 90, 191),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	505	"""control.checkbox.indicator.right_shadow_border"": Rgba(0, 0, 0, 179),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	506	"""control.checkbox.indicator.bottom_shadow_border"": Rgba(0, 0, 0, 191),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	507	"""control.checkbox.checked.surface"": Rgba(210, 210, 210, 217),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	508	"""control.checkbox.checked.highlight_border"": Rgba(200, 200, 200, 204),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	509	"""control.checkbox.checked.right_shadow_border"": Rgba(60, 60, 60, 179),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	510	"""control.checkbox.checked.bottom_shadow_border"": Rgba(60, 60, 60, 191),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	516	"""sources.ratio.surface"": Rgba(42, 42, 42, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	517	"""sources.ratio.border"": Rgba(58, 58, 58, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	518	"""sources.ratio.disabled_surface"": Rgba(26, 26, 26, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	519	"""sources.ratio.disabled_border"": Rgba(42, 42, 42, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	520	"""sources.rss_input.surface"": Rgba(20, 20, 20, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	521	"""sources.rss_input.border"": Rgba(80, 80, 80, 153),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	522	"""sources.rss_input.focus_border"": Rgba(200, 200, 200, 200),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	526	"""shadow.direction.surface"": Rgba(32, 32, 32, 235),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	527	"""shadow.direction.border"": Rgba(255, 255, 255, 210),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	528	"""shadow.direction.hover_surface"": Rgba(56, 56, 56, 240),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	530	"""shadow.direction.pressed_surface"": Rgba(18, 18, 18, 245),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	531	"""shadow.direction.checked_surface"": Rgba(255, 255, 255, 58),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	535	"""slider.groove.border"": Rgba(12, 12, 12, 230),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	536	"""slider.groove.top_border"": Rgba(0, 0, 0, 179),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	537	"""slider.groove.bottom_border"": Rgba(70, 70, 70, 64),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	538	"""slider.fill.border"": Rgba(35, 35, 35, 217),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	539	"""slider.fill.top_border"": Rgba(25, 25, 25, 179),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	540	"""slider.fill.bottom_border"": Rgba(80, 80, 80, 64),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	541	"""slider.handle.border"": Rgba(103, 103, 103, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	542	"""slider.handle.hover_border"": Rgba(153, 153, 153, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	543	"""slider.handle.pressed_border"": Rgba(42, 42, 42, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	544	"""slider.handle.disabled_surface"": Rgba(90, 90, 90, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	545	"""slider.handle.active_border"": Rgba(17, 17, 17, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	546	"""slider.recommended_mark"": Rgba(210, 210, 210, 170),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	552	"""about.card.surface"": Rgba(31, 31, 31, 200),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	554	"""about.blurb.text"": Rgba(221, 221, 221, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	555	"""about.hotkeys.text"": Rgba(204, 204, 204, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	556	"""about.link.surface"": Rgba(47, 47, 47, 215),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	559	"""about.link.hover_surface"": Rgba(58, 58, 58, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	560	"""about.link.pressed_surface"": Rgba(38, 38, 38, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	561	"""about.link.pressed_border"": Rgba(200, 200, 200, 200),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	562	"""about.more.surface"": Rgba(40, 40, 45, 200),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	563	"""about.more.text"": Rgba(200, 200, 210, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	564	"""about.more.border"": Rgba(80, 80, 90, 150),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	565	"""about.more.hover_surface"": Rgba(60, 60, 70, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	566	"""about.notice.surface"": Rgba(16, 16, 16, 230),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	572	"""popup.container.surface"": Rgba(25, 25, 30, 235),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	573	"""popup.container.border"": Rgba(80, 80, 90, 180),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	574	"""popup.icon.info"": Rgba(100, 180, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	575	"""popup.icon.warning"": Rgba(255, 200, 80, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	576	"""popup.icon.error"": Rgba(255, 100, 100, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	577	"""popup.icon.success"": Rgba(100, 220, 140, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	578	"""popup.icon.question"": Rgba(180, 180, 255, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	579	"""popup.title.text"": Rgba(240, 240, 245, 240),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	580	"""popup.message.text"": Rgba(200, 200, 210, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	581	"""popup.button.surface"": Rgba(60, 60, 70, 200),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	582	"""popup.button.border"": Rgba(100, 100, 110, 180),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	583	"""popup.button.text"": Rgba(240, 240, 245, 230),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	584	"""popup.button.hover_surface"": Rgba(80, 80, 95, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	585	"""popup.button.pressed_surface"": Rgba(50, 50, 60, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	587	"""popup.input.surface"": Rgba(14, 14, 18, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	588	"""popup.input.border"": Rgba(255, 255, 255, 55),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	590	"""popup.input.focus_border"": Rgba(106, 169, 217, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	596	"""swatch.inner_highlight"": Rgba(255, 255, 255, 30),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	597	"""swatch.inner_shade"": Rgba(0, 0, 0, 35),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	598	"""swatch.border"": Rgba(255, 255, 255, 230),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	599	"""swatch.light_accent"": Rgba(255, 255, 255, 70),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	600	"""swatch.dark_accent"": Rgba(0, 0, 0, 90),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	603	"""color_picker.window"": Rgba(30, 30, 35, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	604	"""color_picker.window_text"": Rgba(220, 220, 225, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	605	"""color_picker.base"": Rgba(45, 45, 50, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	606	"""color_picker.text"": Rgba(220, 220, 225, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	607	"""color_picker.button"": Rgba(55, 55, 65, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	608	"""color_picker.button_text"": Rgba(220, 220, 225, 255),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	613	"""context.menu.surface"": Rgba(25, 25, 25, 205),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	616	"""context.menu.selected_surface"": Rgba(62, 62, 62, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	617	"""context.menu.disabled_text"": Rgba(120, 120, 130, 150),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	618	"""context.menu.separator"": Rgba(90, 90, 90, 150),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	619	"""context.submenu.surface"": Rgba(25, 25, 25, 205),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	622	"""context.submenu.selected_surface"": Rgba(62, 62, 62, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	624	"""context.submenu.checked_surface"": Rgba(62, 62, 62, 220),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	630	"""chrome.size_grip"": Rgba(255, 255, 255, 200),"	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	638	GradientStop(0.0, Rgba(8, 8, 8, 242)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	639	GradientStop(0.35, Rgba(20, 20, 20, 230)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	640	GradientStop(0.65, Rgba(30, 30, 30, 217)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	641	GradientStop(1.0, Rgba(45, 45, 45, 179)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	646	GradientStop(0.0, Rgba(50, 50, 50, 230)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	647	GradientStop(0.5, Rgba(65, 65, 65, 217)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	648	GradientStop(1.0, Rgba(50, 50, 50, 191)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	653	GradientStop(0.0, Rgba(46, 46, 46, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	654	GradientStop(0.85, Rgba(26, 26, 26, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	655	GradientStop(1.0, Rgba(17, 17, 17, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	660	GradientStop(0.0, Rgba(58, 58, 58, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	661	GradientStop(0.85, Rgba(36, 36, 36, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	662	GradientStop(1.0, Rgba(24, 24, 24, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	667	GradientStop(0.0, Rgba(34, 34, 34, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	668	GradientStop(1.0, Rgba(20, 20, 20, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	674	GradientStop(0.0, Rgba(46, 46, 46, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	675	GradientStop(0.85, Rgba(26, 26, 26, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	676	GradientStop(1.0, Rgba(17, 17, 17, 255)),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	690	color=Rgba(0, 0, 0, 120),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	696	color=Rgba(0, 0, 0, 95),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	702	color=Rgba(0, 0, 0, 110),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	708	color=Rgba(0, 0, 0, 60),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	714	color=Rgba(0, 0, 0, 105),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	720	color=Rgba(0, 0, 0, 125),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	726	color=Rgba(0, 0, 0, 140),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	732	color=Rgba(0, 0, 0, 140),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	738	color=Rgba(0, 0, 0, 96),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	744	color=Rgba(0, 0, 0, 110),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	750	color=Rgba(0, 0, 0, 90),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	758	color=Rgba(0, 0, 0, 150),	compiled Settings/Widget role seed or recipe; see seed table
+ui/settings_theme_spec.py	767	tint=Rgba(24, 24, 24, 80),	compiled Settings/Widget role seed or recipe; see seed table
+ui/wallpaper_pool_popup.py	20	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/wallpaper_pool_popup.py	66	choices.setContentsMargins(0, 4, 0, 4)	geometry; excluded
+ui/settings_surface_composition.py	104	return Rgba(0, 0, 0, 0)	structural transparent output or black/white contrast pole; composition math
+ui/settings_surface_composition.py	231	opposite = Rgba(0, 0, 0) if ink_is_light else Rgba(255, 255, 255)   # away from the ink: always legible	structural transparent output or black/white contrast pole; composition math
+ui/settings_import.py	35	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/accessibility_tab.py	81	layout.setContentsMargins(24, 24, 24, 24)	geometry; excluded
+ui/tabs/accessibility_tab.py	115	main_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/accessibility_tab.py	125	layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/display_tab.py	115	layout.setContentsMargins(24, 24, 24, 24)	geometry; excluded
+ui/tabs/display_tab.py	167	main_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/display_tab.py	220	layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/display_tab.py	239	self._monitor_choices_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/display_tab.py	357	page_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/scene3d_tab.py	94	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/scene3d_tab.py	194	layout.setContentsMargins(24, 24, 24, 24)	geometry; excluded
+ui/tabs/scene3d_tab.py	228	main.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/scene3d_tab.py	237	group_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/widgets/continuous_border.py	192	painter.fillPath(path, QColor(0, 0, 0, 51) if light_text else QColor(255, 255, 255, 51))	traced runtime colour or fallback; see source table and theme/model owner
+ui/studio/chrome.py	91	self._surfaceColor = QColor(0, 0, 0, 0)	initial transparent or white renderer state; effective input comes from caller
+ui/studio/chrome.py	92	self._surfaceTopColor = QColor(0, 0, 0, 0)	initial transparent or white renderer state; effective input comes from caller
+ui/studio/chrome.py	93	self._strokeColor = QColor(0, 0, 0, 0)	initial transparent or white renderer state; effective input comes from caller
+ui/studio/chrome.py	94	self._shadowColor = QColor(0, 0, 0, 0)	initial transparent or white renderer state; effective input comes from caller
+ui/studio/chrome.py	152	self._outerBorder = QColor(255, 255, 255)	initial transparent or white renderer state; effective input comes from caller
+ui/widgets/control_shadow.py	261	self._color = QColor(0, 0, 0, 0)	initial transparent or white renderer state; effective input comes from caller
+ui/studio/colour.py	22	channels = [int(text[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]	nonpaint indices, geometry or identity tuple; excluded
+ui/tabs/shared_styles.py	509	margins: tuple[int, int, int, int] = (0, 8, 0, 8),	nonpaint indices, geometry or identity tuple; excluded
+ui/tabs/shared_styles.py	511	content_margins: tuple[int, int, int, int] = (0, 0, 0, 0),	nonpaint indices, geometry or identity tuple; excluded
+ui/tabs/shared_styles.py	535	margins: tuple[int, int, int, int] = (0, 8, 0, 8),	nonpaint indices, geometry or identity tuple; excluded
+ui/tabs/shared_styles.py	537	content_margins: tuple[int, int, int, int] = (0, 0, 0, 0),	nonpaint indices, geometry or identity tuple; excluded
+ui/onboarding/wizard.py	43	layout = QVBoxLayout(self); layout.setContentsMargins(18, 16, 18, 16); layout.setSpacing(12)	geometry; excluded
+ui/tabs/sources_tab.py	174	layout.setContentsMargins(24, 24, 24, 24)	geometry; excluded
+ui/tabs/sources_tab.py	240	rss_input.setContentsMargins(0, 8, 0, 0)	geometry; excluded
+ui/tabs/sources_tab.py	315	self.ratio_label.setContentsMargins(0, 16, 0, 0)	geometry; excluded
+ui/tabs/sources_tab.py	325	frame_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/sources_tab.py	334	slider_column.setContentsMargins(0, 3, 0, 0)	geometry; excluded
+ui/tabs/sources_tab.py	360	outer.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/studio/controller.py	45	rgb = [int(digits[i:i + 2], 16) for i in (0, 2, 4)]	nonpaint indices, geometry or identity tuple; excluded
+ui/tabs/themes_tab.py	84	for size in (16, 20, 24, 32):	geometry; excluded
+ui/tabs/themes_tab.py	198	layout.setContentsMargins(24,24,24,24); layout.setSpacing(16)	geometry; excluded
+ui/tabs/themes_tab.py	215	root=QVBoxLayout(self); root.setContentsMargins(0,0,0,0); root.addWidget(scroll)	geometry; excluded
+ui/tabs/themes_tab.py	239	row=QHBoxLayout(); row.setContentsMargins(0,0,0,0); row.setSpacing(12)	geometry; excluded
+ui/tabs/themes_tab.py	282	page_layout.setContentsMargins(0,0,0,0); page_layout.setSpacing(16)	geometry; excluded
+ui/tabs/themes_tab.py	284	group_layout=QVBoxLayout(group); group_layout.setContentsMargins(18,16,18,18); group_layout.setSpacing(10)	geometry; excluded
+ui/tabs/themes_tab.py	311	page_layout.setContentsMargins(0,0,0,0); page_layout.setSpacing(16)	geometry; excluded
+ui/tabs/themes_tab.py	313	group_layout=QVBoxLayout(group); group_layout.setContentsMargins(18,16,18,18); group_layout.setSpacing(10)	geometry; excluded
+ui/studio/engine_answers.py	166	voice = sum(sum(np.sin(2 * np.pi * f * h * vibrato * local) / h for h in (1, 2, 3, 4))	scene/simulation, replay or data encoding; excluded from UI palette
+ui/tabs/media/builder_scaffold.py	71	row_layout.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/media/builder_scaffold.py	75	content.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/media/builder_scaffold.py	100	host_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/media/builder_scaffold.py	116	toggle_row.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/media/builder_scaffold.py	257	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/onboarding/setup_page.py	297	body = QVBoxLayout(host); body.setContentsMargins(0, 0, 0, 0); body.setSpacing(10)	geometry; excluded
+ui/onboarding/setup_page.py	338	body = QVBoxLayout(host); body.setContentsMargins(0, 0, 0, 0); body.setSpacing(10)	geometry; excluded
+ui/tabs/visualizers_fullscreen_page.py	71	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/visualizers_fullscreen_page.py	76	group_layout.setContentsMargins(18, 18, 18, 18)	geometry; excluded
+ui/tabs/transitions_tab.py	332	row_layout.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/transitions_tab.py	336	content.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	375	layout.setContentsMargins(24, 24, 24, 24)	geometry; excluded
+ui/tabs/transitions_tab.py	422	duration_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	444	direction_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	464	self._specific_group_host_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	489	main_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	515	page_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	522	activation_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	560	random_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	779	layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	1009	blinds_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	1016	flat_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	1031	slats_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	1045	particle_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/transitions_tab.py	1161	burn_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/onboarding/selection_pages.py	95	self.panel = QWidget(); self.panel_layout = QVBoxLayout(self.panel); self.panel_layout.setContentsMargins(0,0,0,0)	geometry; excluded
+ui/onboarding/selection_pages.py	189	preview_column = QVBoxLayout(); preview_column.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/onboarding/selection_pages.py	463	painter.setBrush(QColor(0, 0, 0, 165))	traced runtime colour or fallback; see source table and theme/model owner
+ui/onboarding/selection_pages.py	465	painter.setPen(QColor(245, 247, 250))	traced runtime colour or fallback; see source table and theme/model owner
+ui/onboarding/selection_pages.py	588	layout = QVBoxLayout(box); layout.setContentsMargins(0, 8, 0, 0); layout.setSpacing(10)	geometry; excluded
+ui/onboarding/selection_pages.py	623	layout = QVBoxLayout(box); layout.setContentsMargins(0, 0, 0, 0); layout.setSpacing(4)	geometry; excluded
+ui/studio/extruded_bubble_adapter.py	273	identity: tuple = (0, 1, 1)	nonpaint indices, geometry or identity tuple; excluded
+ui/tabs/widgets_tab.py	555	"""color: rgba(255, 176, 82, 235);"""	fixed notice/link text colour; see Settings table
+ui/tabs/widgets_tab.py	560	"""<span style='color: rgba(255, 176, 82, 235);'>"""	fixed notice/link text colour; see Settings table
+ui/tabs/widgets_tab.py	561	"""<a href='disable-custom' style='color: rgba(255, 176, 82, 255); text-decoration: underline;'>"""	fixed notice/link text colour; see Settings table
+ui/tabs/widgets_tab.py	713	host_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab.py	825	layout.setContentsMargins(24, 20, 24, 20)	geometry; excluded
+ui/tabs/widgets_tab.py	893	main_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab.py	975	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab.py	996	modules_layout.setContentsMargins(0, 12, 0, 0)	geometry; excluded
+ui/tabs/media/preset_slider.py	125	layout.setContentsMargins(0, 2, 0, 2)	geometry; excluded
+ui/tabs/media/preset_slider.py	131	row.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/media/preset_slider.py	145	slider_column.setContentsMargins(0, 3, 0, 0)	geometry; excluded
+ui/studio/framed.py	32	"content_inset=float(style.get(""content_inset"", 0.0)) * scale, background_color=(0, 0, 0, 0),"	initial transparent or white renderer state; effective input comes from caller
+ui/studio/framed.py	33	border_color=(0, 0, 0, 0), shadow_enabled=False, shadow_color=(0, 0, 0, 0), shadow_blur=0.0,	initial transparent or white renderer state; effective input comes from caller
+ui/tabs/visualizers_tab.py	152	root.setContentsMargins(24, 24, 24, 24)	geometry; excluded
+ui/tabs/visualizers_tab.py	181	detail_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/visualizers_tab.py	227	outer.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/visualizers_tab.py	257	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/visualizers_tab.py	263	behavior_layout.setContentsMargins(18, 18, 18, 18)	geometry; excluded
+ui/tabs/visualizers_tab.py	321	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/visualizers_tab.py	327	controls_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/visualizers_tab.py	332	self._mode_body_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/onboarding/common.py	211	self.body.setContentsMargins(16, 12, 16, 12)	geometry; excluded
+ui/onboarding/common.py	221	layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/widgets/theme_filter.py	28	for size in (16, 20, 24, 32):	geometry; excluded
+ui/tabs/widgets_tab_system_audio_osd.py	51	root.setContentsMargins(16, 18, 16, 16)	geometry; excluded
+ui/tabs/widgets_tab_system_audio_osd.py	66	controls.setContentsMargins(0, 0, 0, 6)	geometry; excluded
+ui/tabs/widgets_tab_system_audio_osd.py	149	outer.setContentsMargins(0, 20, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_reddit.py	78	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_reddit.py	82	content.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_reddit.py	109	_rc_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_reddit.py	444	container_layout.setContentsMargins(0, 20, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_media.py	225	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_media.py	229	content.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_media.py	257	_media_ctrl_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_media.py	454	_mbg_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_media.py	615	progress_options_layout.setContentsMargins(18, 0, 0, 4)	geometry; excluded
+ui/tabs/widgets_tab_media.py	757	container_layout.setContentsMargins(0, 20, 0, 0)	geometry; excluded
+ui/onboarding/arrange.py	70	return QRect(0, 0, 1, 1)	geometry; excluded
+ui/widgets/outlined_button.py	112	painter.setBrush(QColor(0, 0, 0, 150))	traced runtime colour or fallback; see source table and theme/model owner
+ui/tabs/widgets_tab_gmail.py	141	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_gmail.py	145	content.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_gmail.py	666	_gc.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_gmail.py	702	imap_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_gmail.py	741	oauth_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_gmail.py	994	text_limit_grid.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_gmail.py	1248	container_layout.setContentsMargins(0, 20, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_steam.py	409	dialog_layout.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_steam.py	424	layout.setContentsMargins(22, 22, 22, 20)	geometry; excluded
+ui/tabs/widgets_tab_steam.py	1144	header_fill_fallback = (11, 16, 22, 230)	Settings compatibility header fallback; runtime uses header roles
+ui/tabs/widgets_tab_steam.py	1145	header_text_fallback = (255, 255, 255, 230)	Settings compatibility header fallback; runtime uses header roles
+ui/tabs/widgets_tab_steam.py	1146	header_border_fallback = (229, 237, 244, 216)	Settings compatibility header fallback; runtime uses header roles
+ui/tabs/widgets_tab_steam.py	1673	root.setContentsMargins(16, 18, 16, 16)	geometry; excluded
+ui/tabs/widgets_tab_steam.py	1687	_steam_controls_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_steam.py	1905	header_fill_fallback = (11, 16, 22, 230)	Settings compatibility header fallback; runtime uses header roles
+ui/tabs/widgets_tab_steam.py	1906	header_text_fallback = (255, 255, 255, 230)	Settings compatibility header fallback; runtime uses header roles
+ui/tabs/widgets_tab_steam.py	1907	header_border_fallback = (229, 237, 244, 216)	Settings compatibility header fallback; runtime uses header roles
+widgets/spotify_visualizer/compact_clip.py	73	"return b"""".join((zigzag >> shift & 0xFF).astype(np.uint8).tobytes() for shift in (0, 8, 16))"	scene/simulation, replay or data encoding; excluded from UI palette
+ui/tabs/widgets_tab_feeds.py	356	grid.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_feeds.py	420	controls.setContentsMargins(0, 0, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_feeds.py	587	root.setContentsMargins(16, 18, 16, 16)	geometry; excluded
+ui/tabs/widgets_tab_feeds.py	624	container_layout.setContentsMargins(0, 20, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_system_stats.py	47	root.setContentsMargins(16, 18, 16, 16)	geometry; excluded
+ui/tabs/widgets_tab_system_stats.py	62	controls.setContentsMargins(0, 0, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_system_stats.py	190	container_layout.setContentsMargins(0, 20, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_weather.py	101	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_weather.py	105	content.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_weather.py	130	_weather_ctrl_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_weather.py	274	_icon_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_weather.py	309	_bg_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_weather.py	392	container_layout.setContentsMargins(0, 20, 0, 0)	geometry; excluded
+ui/studio/qml/StudioShell.qml	1963	"gg.addColorStop(0, Qt.rgba(shell.cAccent.r, shell.cAccent.g, shell.cAccent.b, 0.25 + 0.6 * refl)); gg.addColorStop(1, ""rgba(0,0,0,0)"")"	scene preview alpha gradient; Studio preview boundary
+ui/tabs/widgets_tab_defaults.py	93	_HEADER_FILL_LOCAL_FALLBACK = Rgba(0, 0, 0, 0)	Settings swatch/fallback source; see Settings triage and status table
+ui/tabs/widgets_tab_defaults.py	329	"}.get(state, ""rgba(255, 255, 255, 175)"")"	Settings swatch/fallback source; see Settings triage and status table
+ui/tabs/widgets_tab_defaults.py	574	grid.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	603	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	619	content_layout.setContentsMargins(18, 16, 18, 16)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	658	glyph_row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	678	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	735	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	789	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	809	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	825	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	902	reset_colors_row.setContentsMargins(0, 4, 0, 2)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	1060	button_row.setContentsMargins(0, 6, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	1083	cache_grid.setContentsMargins(0, 4, 0, 4)	geometry; excluded
+ui/tabs/widgets_tab_defaults.py	1097	cache_button_row.setContentsMargins(0, 6, 0, 0)	geometry; excluded
+widgets/spotify_visualizer/bubble_frame_runtime.py	69	big_class_bits: tuple[int, int, int, int] = (0, 0, 0, 0)	scene/simulation, replay or data encoding; excluded from UI palette
+ui/tabs/widgets_tab_clock.py	173	row.setContentsMargins(0, 8, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_clock.py	177	content.setContentsMargins(0, 0, 0, 0)	geometry; excluded
+ui/tabs/widgets_tab_clock.py	202	_clock_ctrl_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_clock.py	296	calendar_controls_layout.setContentsMargins(0, 0, 0, 8)	geometry; excluded
+ui/tabs/widgets_tab_clock.py	362	_analog_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_clock.py	418	_digital_layout.setContentsMargins(0, 0, 0, 12)	geometry; excluded
+ui/tabs/widgets_tab_clock.py	612	container_layout.setContentsMargins(0, 20, 0, 0)	geometry; excluded
+widgets/spotify_visualizer/extruded_bubble_material_paths.py	246	salts=(13,14,15,34) if family=='snow' else (1,3,5,23)	scene/simulation, replay or data encoding; excluded from UI palette
+widgets/spotify_visualizer/feature_replay.py	453	border_width=0., corner_radius=0., content_inset=0., background_color=(0,0,0,0),	scene/simulation, replay or data encoding; excluded from UI palette
+widgets/spotify_visualizer/feature_replay.py	454	border_color=(0,0,0,0), shadow_enabled=False, shadow_color=(0,0,0,0),	scene/simulation, replay or data encoding; excluded from UI palette
+ui/studio/theme.py	140	"primary = token(""text.primary"", (255, 255, 255, 255))[0]"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	145	"panel_colour, panel_alpha = token(""panel.group.surface"", (60, 60, 60, 120))"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	149	def surface(name: str, fallback=(60, 60, 60, 120), over: RGB | None = None) -> RGB:	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	157	"text = _ensure(token(""text.primary"", (255, 255, 255, 255))[0], panel, 4.5, light)"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	158	"dim = _ensure(token(""text.secondary"", (170, 170, 170, 255))[0], panel, 3.0, light)"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	159	"disabled = token(""text.disabled"", (102, 102, 102, 255))[0]"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	160	"border = token(""panel.border"", (255, 255, 255, 255))[0]"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	189	"focus = _ensure(token(""popup.input.focus_border"", (106, 169, 217, 255))[0], panel, 3.0, light)"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	199	"danger = _ensure(token(""popup.icon.error"", (255, 100, 100, 255))[0], panel, 3.0, light)"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	208	"titlebar_colour, titlebar_alpha = token(""window.titlebar.surface"", (12, 12, 12, 209))"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	209	"title_text = _ensure(token(""window.titlebar.text"", (255, 255, 255, 255))[0], header, 4.5, light)"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	229	"_panel_colour, panel_alpha = token(""panel.group.surface"", (60, 60, 60, 120))"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	240	return _material_alpha(token(role, (60,60,60,120))[1])	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	278	"outer_border = token(""chrome.outer_border"", (255, 255, 255, 255))"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	286	_colour, alpha = token(name, (60, 60, 60, 120))	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	294	"""titlebarHover"": role(""window.titlebar.button.hover"", (62, 62, 62, 204), header),"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	295	"""titlebarPressed"": role(""window.titlebar.button.pressed"", (50, 50, 50, 220), header),"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/theme.py	296	"""closeHover"": role(""window.titlebar.close.hover"", (232, 17, 35, 204), header),"	Settings theme-derived Studio projection or missing-role fallback; see Studio boundary
+ui/studio/waveform_adapter.py	434	identity: tuple = (0, 1, 1)	nonpaint indices, geometry or identity tuple; excluded
+widgets/spotify_visualizer/render_state.py	616	big_class_bits: tuple[int, ...] = (0, 0, 0, 0)	scene/simulation, replay or data encoding; excluded from UI palette
+widgets/spotify_visualizer/shaders/waveform_floor_fragment.glsl	674	vec3 groundRight=cross(groundForward,vec3(0,1,0));	scene shader or scene renderer; exclude scene art subject to UI caller review
+widgets/spotify_visualizer/shaders/waveform_ribbon_vertex.glsl	219	vec3 reference=abs(axis.y)<0.95?vec3(0,1,0):vec3(0,0,1);	scene shader or scene renderer; exclude scene art subject to UI caller review
+widgets/spotify_visualizer/shaders/waveform_ribbon_vertex.glsl	326	gl_Position=vec4(2,2,2,1); vWorld=vec3(0); vNormal=vec3(0,0,1); vPhase=0; vAcross=0; vEmission=0;	scene shader or scene renderer; exclude scene art subject to UI caller review
+widgets/spotify_visualizer/shaders/waveform_ribbon_vertex.glsl	550	return surfacePoint(centre-f.z*side,centre+f.z*side,cross(vec3(1,0,0),side),across);	scene shader or scene renderer; exclude scene art subject to UI caller review
+widgets/spotify_visualizer/shaders/waveform_strays_vertex.glsl	207	vec3 reference=abs(axis.y)<0.95?vec3(0,1,0):vec3(0,0,1);	scene shader or scene renderer; exclude scene art subject to UI caller review
