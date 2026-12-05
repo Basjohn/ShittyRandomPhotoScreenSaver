@@ -9,6 +9,7 @@ from PySide6.QtCore import QEvent, QRectF, QSize, QStringListModel, Qt
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QCompleter, QLineEdit, QListView, QSizePolicy, QWidget
 
+from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs import shared_styles
 from ui.widgets.continuous_border import rounded_border_path, stroke_rounded_border, theme_color
@@ -46,7 +47,11 @@ class ThemedCompleterPopup(QListView):
     The one autocomplete popup of Settings (the theme filter, the Weather location)."""
 
     BORDER_WIDTH = 2.0
-    RADIUS = 14.0
+    BASE_RADIUS = 14.0
+
+    @property
+    def RADIUS(self) -> float:  # noqa: N802 - historical name; live with Borderless Settings
+        return settings_corner_radius(self.BASE_RADIUS)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)

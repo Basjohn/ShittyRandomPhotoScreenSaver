@@ -13,6 +13,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QPushButton
 
+from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs import shared_styles
 
@@ -33,6 +34,8 @@ _ROLES = {
 }
 
 BORDER_WIDTH = 2.0  # the compact role's stroke
+# Half the least height of each role's button (a stylesheet cannot clamp a radius): the borderless corner stops here.
+_ROLE_CORNER_CAPS = {"secondary": 14.0, "standard": 15.0, "source": 15.0}
 
 
 class OutlinedButton(QPushButton):
@@ -52,15 +55,20 @@ class OutlinedButton(QPushButton):
         # stand out in its row); the role's family, weight and colours stay.
         transparent = f"border: {width}px solid transparent;"
         size = "" if font_px is None else f" font-size: {int(font_px)}px;"
-        trailing = (
-            f"QPushButton {{ {transparent} border-radius: {radius}px;{size} }}"
-            f" QPushButton:hover {{ {transparent} }}"
-            f" QPushButton:pressed {{ {transparent} }}"
-            f" QPushButton:checked {{ {transparent} }}"
-            f" QPushButton:disabled {{ {transparent} }}"
-        )
+
+        states = (f" QPushButton:hover {{ {transparent} }}"
+                  f" QPushButton:pressed {{ {transparent} }}"
+                  f" QPushButton:checked {{ {transparent} }}"
+                  f" QPushButton:disabled {{ {transparent} }}")
+
+        def trailing(radius=radius, transparent=transparent, size=size, cap=_ROLE_CORNER_CAPS[role]) -> str:
+            # Rendered at every refresh, so the corner follows Borderless Settings live (no reference to self).
+            corner = shared_styles._corner(radius, cap)
+            return f"QPushButton {{ {transparent} border-radius: {corner};{size} }}" + states
+
         if style is None:
-            self.setStyleSheet(trailing)  # colours come from the live root sheet
+            # Colours, font and the corner (live) come from the root sheet's button rule: no radius here.
+            self.setStyleSheet(f"QPushButton {{ {transparent}{size} }}" + states)
         else:
             shared_styles.bind_shared_styles(self, style, trailing_style=trailing)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
@@ -80,6 +88,7 @@ class OutlinedButton(QPushButton):
     def paintEvent(self, event) -> None:  # type: ignore[override]
         super().paintEvent(event)
         _style, radius, width, _css_width, _tokens = _ROLES[self._role]
+        radius = settings_corner_radius(radius, _ROLE_CORNER_CAPS[self._role])
         inset = width / 2.0
         rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
         radius = max(0.0, min(radius - inset, rect.height() / 2.0, rect.width() / 2.0))

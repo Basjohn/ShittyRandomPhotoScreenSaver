@@ -137,9 +137,10 @@ class ForgedWindowEdgeOverlay(QWidget):
 
     def __init__(self, parent: QWidget, edge_state: Callable[[], tuple[bool, QColor]], *,
                  border_width: float = SETTINGS_OUTER_BORDER_WIDTH,
-                 corner_radius: float = SETTINGS_OUTER_CORNER_RADIUS) -> None:
+                 corner_radius: float | Callable[[], float] = SETTINGS_OUTER_CORNER_RADIUS) -> None:
         super().__init__(parent)
         self._border_width = border_width
+        # A number, or a callable read at paint time (the radius follows Borderless Settings live).
         self._corner_radius = corner_radius
         self.setObjectName("forgedWindowEdge")
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -158,12 +159,13 @@ class ForgedWindowEdgeOverlay(QWidget):
     def paintEvent(self, event) -> None:  # noqa: D401 - Qt override
         del event
         maximized, outer_border = self._edge_state()
+        radius = self._corner_radius() if callable(self._corner_radius) else self._corner_radius
         painter = QPainter(self)
         try:
             paint_forged_window_edge(painter, QRectF(self.rect()), float(self.devicePixelRatioF()),
                                      maximized=maximized, outer_border=outer_border,
                                      border_width=self._border_width,
-                                     corner_radius=self._corner_radius)
+                                     corner_radius=radius)
         finally:
             painter.end()
 

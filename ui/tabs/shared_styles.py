@@ -48,8 +48,22 @@ _LIVE_BUCKET_TOGGLES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _SETTINGS_THEME = get_active_settings_theme()
 
 _THEME_QSS_TOKEN_RE = re.compile(
-    r"@@(?P<mode>color|rgba|rgba255|gradient):(?P<token>[a-zA-Z0-9_.-]+)@@"
+    r"@@(?P<mode>color|rgba|rgba255|gradient|radius):(?P<token>[a-zA-Z0-9_.:-]+)@@"
 )
+
+
+def wrapped_tooltip(text: str) -> str:
+    """A long tooltip as rich text, so Qt wraps it to a readable block instead of one line that runs off the
+    display (a plain-text tooltip never wraps)."""
+    import html
+    return f"<p style='white-space: normal;'>{html.escape(text)}</p>"
+
+
+def _corner(radius: float, cap: float | None = None) -> str:
+    """A corner radius in QSS (``8px``): unchanged bordered, rounder when Borderless Settings is on (one source:
+    ``core.settings.surface_borders``). ``cap`` is half the surface's least height, which QSS cannot clamp."""
+    from core.settings.surface_borders import settings_corner_px
+    return settings_corner_px(radius, cap)
 
 
 def _theme_qcolor(
@@ -134,6 +148,9 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
             return render_qss_rgba255(theme.color(token)) if theme is not None else _theme_rgba255(token)
         if mode == "gradient":
             return _theme_gradient(token, theme)
+        if mode == "radius":          # ``@@radius:14@@`` or ``@@radius:8:14@@`` (radius, then its cap)
+            radius, _, cap = token.partition(":")
+            return _corner(float(radius), float(cap) if cap else None)
         raise AssertionError(f"Unhandled theme QSS mode: {mode}")
 
     resolved = _THEME_QSS_TOKEN_RE.sub(replace, template)
@@ -309,9 +326,10 @@ def apply_shared_label_style(label: QLabel, role: str) -> None:
 def _render_shared_style_bundle(
     base_style: str,
     style_roles: tuple[str, ...],
-    trailing_style: str = "",
+    trailing_style: str | Callable[[], str] = "",
 ) -> str:
-    """Compose current shared roles between stable local prefix/suffix QSS."""
+    """Compose current shared roles between stable local prefix/suffix QSS (the suffix may be a callable, called at
+    every render, for a local override that follows a live setting such as the borderless corner)."""
 
     parts = [base_style]
     for role in style_roles:
@@ -319,7 +337,7 @@ def _render_shared_style_bundle(
         if not isinstance(style_sheet, str):
             raise KeyError(f"Unknown shared style role: {role!r}")
         parts.append(style_sheet)
-    parts.append(trailing_style)
+    parts.append(trailing_style() if callable(trailing_style) else trailing_style)
     return "".join(parts)
 
 
@@ -327,7 +345,7 @@ def bind_shared_styles(
     widget: QWidget,
     *style_roles: str,
     base_style: str | None = None,
-    trailing_style: str = "",
+    trailing_style: str | Callable[[], str] = "",
 ) -> None:
     """Apply shared style roles and keep the same widget bundle live.
 
@@ -346,7 +364,7 @@ def bind_shared_styles(
     else:
         resolved_base = str(base_style)
     roles = tuple(style_roles)
-    resolved_trailing = str(trailing_style)
+    resolved_trailing = trailing_style if callable(trailing_style) else str(trailing_style)
     rendered = _render_shared_style_bundle(
         resolved_base,
         roles,
@@ -1074,7 +1092,7 @@ def _build_combobox_popup_view_style(theme: SettingsThemeSpec | None = None) -> 
     QListWidget[customComboPopup='true'] {
         background-color: @@rgba:combo.popup.surface@@;
         border: 2px solid @@color:combo.popup.border@@;
-        border-radius: 14px;
+        border-radius: @@radius:14@@;
         padding: 8px 8px 12px 8px;
         outline: none;
         selection-background-color: @@rgba:combo.popup.selection_surface@@;
@@ -1091,7 +1109,7 @@ def _build_combobox_popup_view_style(theme: SettingsThemeSpec | None = None) -> 
         padding: 4px 6px;
         min-height: 22px;
         margin: 0px 2px;
-        border-radius: 8px;
+        border-radius: @@radius:8:14@@;
         background: transparent;
     }
     QListView[customComboPopup='true']::item:disabled,
@@ -1117,7 +1135,7 @@ def _build_tooltip_style() -> str:
         background-color: @@rgba:tooltip.surface@@;
         color: @@rgba:tooltip.text@@;
         border: 1px solid @@rgba:tooltip.border@@;
-        border-radius: 4px;
+        border-radius: @@radius:4:10@@;
         padding: 5px 10px;
         font-size: 12px;
     }
@@ -1199,7 +1217,7 @@ def _build_subsection_divider_style() -> str:
     return (
         f"background-color: {_theme_rgba255('panel.subsection.surface')};"
         f"border: 2px solid {_theme_qss_color('panel.border')};"
-        "border-radius: 19px;"
+        f"border-radius: {_corner(19)};"
     )
 
 
@@ -1251,7 +1269,7 @@ def _build_nav_pill_style() -> str:
         f" background-color: {_theme_rgba255('control.button.surface')};"
         f" color: {_theme_qss_color('control.button.text')};"
         f" border: 1px solid {_theme_qss_color('control.button.border')};"
-        " border-radius: 8px;"
+        f" border-radius: {_corner(8, 15)};"
         " padding: 6px 18px;"
         " min-width: 70px;"
         " }"
@@ -1277,7 +1295,7 @@ def _build_widget_nav_pill_style() -> str:
         f" {NAV_TAB_FONT_STYLE}"
         f" background-color: {_theme_rgba255('navigation.subtab.surface')};"
         f" color: {_theme_qss_color('navigation.subtab.text')};"
-        " border-radius: 8px; padding: 6px 18px; min-width: 70px;"
+        f" border-radius: {_corner(8, 15)}; padding: 6px 18px; min-width: 70px;"
         f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
         " }"
         "QPushButton:hover {"
@@ -1300,7 +1318,7 @@ def _build_transition_nav_pill_style() -> str:
         f" background-color: {_theme_rgba255('navigation.subtab.surface')};"
         f" color: {_theme_qss_color('navigation.subtab.text')};"
         f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
-        " border-radius: 8px; padding: 5px 14px;"
+        f" border-radius: {_corner(8, 14)}; padding: 5px 14px;"
         " }"
         "QPushButton:hover {"
         f" background-color: {_theme_rgba255('navigation.subtab.hover_surface')};"
@@ -1320,7 +1338,7 @@ def _build_transition_setup_action_style() -> str:
         f" background-color: {_theme_rgba255('control.setup_action.surface')};"
         f" color: {_theme_qss_color('control.setup_action.text')};"
         f" border: 1px solid {_theme_qss_color('control.setup_action.border')};"
-        " border-radius: 8px; padding: 6px 18px; min-width: 90px;"
+        f" border-radius: {_corner(8, 15)}; padding: 6px 18px; min-width: 90px;"
         " }"
         "QPushButton:hover {"
         f" background-color: {_theme_rgba255('control.setup_action.hover_surface')};"
@@ -1349,7 +1367,7 @@ def _build_source_action_button_style() -> str:
         " font-family: 'Jost'; font-size: 12px; font-weight: 500;"
         f" background-color: {_theme_rgba255('control.button.surface')};"
         f" color: {_theme_qss_color('control.button.text')};"
-        " border-radius: 8px; padding: 7px 18px; min-width: 90px;"
+        f" border-radius: {_corner(8, 15)}; padding: 7px 18px; min-width: 90px;"
         f" border: 1px solid {_theme_qss_color('control.button.border')};"
         " }"
         "QPushButton:hover {"
@@ -1373,7 +1391,7 @@ def _build_compact_action_button_style() -> str:
         f" background-color: {_theme_rgba255('control.button.surface')};"
         f" color: {_theme_qss_color('control.button.text')};"
         f" border: 1px solid {_theme_qss_color('control.button.border')};"
-        " border-radius: 7px; padding: 3px 10px; min-height: 22px;"
+        f" border-radius: {_corner(7, 14)}; padding: 3px 10px; min-height: 22px;"
         " }"
         "QPushButton:hover {"
         f" background-color: {_theme_rgba255('control.button.hover_surface')};"
@@ -1408,7 +1426,7 @@ def _build_source_ratio_active_style() -> str:
         "#ratioFrame {"
         f" background-color: {_theme_qss_color('sources.ratio.surface')};"
         f" border: 2px solid {_theme_qss_color('sources.ratio.border')};"
-        " border-radius: 6px; padding: 8px;"
+        f" border-radius: {_corner(6)}; padding: 8px;"
         " }"
     )
 
@@ -1421,7 +1439,7 @@ def _build_source_ratio_disabled_style() -> str:
         "#ratioFrame {"
         f" background-color: {_theme_qss_color('sources.ratio.disabled_surface')};"
         f" border: 2px solid {_theme_qss_color('sources.ratio.disabled_border')};"
-        " border-radius: 6px; padding: 8px;"
+        f" border-radius: {_corner(6)}; padding: 8px;"
         " }"
     )
 
@@ -1475,7 +1493,7 @@ def _build_mode_toggle_button_style() -> str:
         f" background-color: {_theme_qss_color('control.mode.surface')};"
         f" color: {_theme_qss_color('control.mode.text')};"
         f" border: 2px solid {_theme_qss_color('control.mode.border')};"
-        " border-radius: 18px; padding: 10px 20px;"
+        f" border-radius: {_corner(18, 21)}; padding: 10px 20px;"
         " font-weight: 600; min-height: 18px;"
         " }"
         "QPushButton:hover {"
@@ -1497,7 +1515,7 @@ def _build_mode_toggle_button_style() -> str:
 MODE_TOGGLE_BUTTON_STYLE = _build_mode_toggle_button_style()
 
 
-def _build_theme_link_button_style(padding: str = "7px 16px", radius: int = 14) -> str:
+def _build_theme_link_button_style(padding: str = "7px 16px", radius: int = 14, cap: int = 16) -> str:
     """Compact linked-theme control using the same semantic button vocabulary.
 
     The control is intentionally about 20% smaller than the general mode toggle:
@@ -1510,7 +1528,7 @@ def _build_theme_link_button_style(padding: str = "7px 16px", radius: int = 14) 
         f" background-color: {_theme_qss_color('control.mode.surface')};"
         f" color: {_theme_qss_color('control.mode.text')};"
         f" border: 2px solid {_theme_qss_color('control.mode.border')};"
-        f" border-radius: {radius}px; padding: {padding};"
+        f" border-radius: {_corner(radius, cap)}; padding: {padding};"
         " font-weight: 600; min-height: 14px;"
         " }"
         "QPushButton:hover {"
@@ -1543,7 +1561,7 @@ def _build_theme_two_line_button_style() -> str:
     the Linked button's vocabulary with the vertical padding and radius that suit two centred lines."""
 
     return _build_theme_link_button_style(
-        padding=f"{TWO_LINE_PAD_Y}px {TWO_LINE_PAD_X}px", radius=TWO_LINE_RADIUS)
+        padding=f"{TWO_LINE_PAD_Y}px {TWO_LINE_PAD_X}px", radius=TWO_LINE_RADIUS, cap=TWO_LINE_RADIUS + 2)
 
 
 THEME_TWO_LINE_BUTTON_STYLE = _build_theme_two_line_button_style()

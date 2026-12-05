@@ -25,6 +25,7 @@ from core.logging.logger import get_log_dir, get_logger, is_perf_metrics_enabled
 from core.build_profile import is_diagnostic_build
 from core.settings.settings_manager import SettingsManager
 from core.settings.capability_activation import is_widget_family_activated
+from core.settings.surface_borders import settings_corner_radius
 from core.threading.manager import ThreadManager
 from core.settings.visualizer_preset_transfer import (
     export_visualizer_presets_zip,
@@ -98,6 +99,13 @@ from ui.settings_window_edge import (  # noqa: E402
 SETTINGS_DIALOG_BORDER_WIDTH = SETTINGS_OUTER_BORDER_WIDTH + 1.25
 SETTINGS_DIALOG_CORNER_RADIUS = SETTINGS_OUTER_CORNER_RADIUS - 0.25
 SETTINGS_OUTER_BORDER_COLOR = _theme_qcolor("chrome.outer_border")
+
+
+def _dialog_corner_radius() -> float:
+    """The window's corner radius: rounder while Borderless Settings is on (one source: surface_borders)."""
+    return settings_corner_radius(SETTINGS_DIALOG_CORNER_RADIUS)
+
+
 # Four invisible resize grips sit just inside the rounded border (logical px).
 SETTINGS_SIZE_GRIP_INSET = 4
 
@@ -961,6 +969,10 @@ class SettingsDialog(QDialog):
         if not platform_paths.IS_WINDOWS:
             return self._apply_material_underlay(theme)
 
+        # Mode ``off`` has no material behind the window, so its body paints opaque (below); only the
+        # margin outside the rounded edge stays see-through.
+        self._material_underlay = self._opaque_body_underlay(theme)
+        self.update()
         try:
             hwnd = int(self.winId())
             backdrop = theme.backdrop
@@ -995,6 +1007,18 @@ class SettingsDialog(QDialog):
             logger.debug("Native Settings backdrop not available", exc_info=True)
             return False
 
+    @staticmethod
+    def _opaque_body_underlay(theme: SettingsThemeSpec) -> QColor | None:
+        """The window body's opaque base for a theme with no backdrop material (mode ``off``).
+
+        The shell surface's own colour at full alpha, painted beneath everything: the surface above it is then the
+        same colour, so the look is unchanged except that the desktop no longer shows through (unblurred). Any theme
+        with a material gets ``None`` here: its look is the native blur or the platform material underlay."""
+        if theme.backdrop.mode != "off":
+            return None
+        surface = theme.window_surface()
+        return QColor(surface.r, surface.g, surface.b, 255)
+
     def _apply_material_underlay(self, theme: SettingsThemeSpec) -> bool:
         """Paint the opaque material substitute where no native backdrop exists.
 
@@ -1006,7 +1030,7 @@ class SettingsDialog(QDialog):
 
         mode = theme.backdrop.mode
         if mode == "off":
-            self._material_underlay = None
+            self._material_underlay = self._opaque_body_underlay(theme)
         else:
             underlay = material_underlay(theme)
             self._material_underlay = QColor(underlay.r, underlay.g, underlay.b, 255)
@@ -1179,7 +1203,7 @@ class SettingsDialog(QDialog):
         self._forged_edge = ForgedWindowEdgeOverlay(
             self, self._forged_edge_state,
             border_width=SETTINGS_DIALOG_BORDER_WIDTH,
-            corner_radius=SETTINGS_DIALOG_CORNER_RADIUS,
+            corner_radius=_dialog_corner_radius,
         )
         
         self.tab_buttons[self._initial_tab_index].setChecked(True)
@@ -2450,7 +2474,7 @@ class SettingsDialog(QDialog):
         painter = QPainter(self)
         paint_material_underlay(painter, QRectF(self.rect()), maximized=self._is_maximized,
                                 underlay=self._material_underlay,
-                                corner_radius=SETTINGS_DIALOG_CORNER_RADIUS)
+                                corner_radius=_dialog_corner_radius())
         painter.end()
 
     def _forged_edge_state(self) -> tuple[bool, QColor]:

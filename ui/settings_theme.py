@@ -15,6 +15,7 @@ except ImportError:  # pragma: no cover - PySide runtime supplies shiboken6
     Shiboken = None
 
 from core.logging.logger import get_logger
+from core.settings.surface_borders import settings_borderless_only_corner_px, settings_corner_px
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
@@ -114,7 +115,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     background-color: %(titlebar_button_surface)s;
                     color: %(titlebar_text)s;
                     border: none;
-                    border-radius: 4px;
+                    border-radius: %(r_titlebar_button)s;
                     padding: 0px;
                     margin: 0px;
                     font-size: 16px;
@@ -135,7 +136,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     background-color: %(titlebar_button_surface)s;
                     color: %(titlebar_text)s;
                     border: none;
-                    border-radius: 4px;
+                    border-radius: %(r_titlebar_button)s;
                     padding: 0px;
                     margin: 0px;
                     font-size: 18px;
@@ -154,7 +155,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                 #sidebar {
                     background-color: %(sidebar_surface)s;
                     border: 1.75px solid %(panel_border)s;
-                    border-radius: 8px;
+                    border-radius: %(r_sidebar)s;
                 }
 
                 #tabButton {
@@ -163,7 +164,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     text-align: left;
                     padding: 10px 20px;
                     margin: 3px 5px 5px 3px;
-                    border-radius: 6px;
+                    border-radius: %(r_tab)s;
                     border: 1.5px solid %(panel_border)s;
                     font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';
                     font-weight: 600;
@@ -193,7 +194,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                 #contentArea {
                     background-color: %(content_surface)s;
                     border: 1.75px solid transparent;
-                    border-radius: 8px;
+                    border-radius: %(r_content)s;
                     padding: 20px;
                 }
 
@@ -207,7 +208,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     background-color: %(list_surface)s;
                     color: %(list_text)s;
                     border: 2px solid transparent;
-                    border-radius: 8px;
+                    border-radius: %(r_list)s;
                     padding: 4px;
                 }
 
@@ -215,10 +216,12 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     background-color: %(list_selected_surface)s;
                     color: %(list_text)s;
                     border-left: 3px solid %(list_selected_accent)s;
+                    border-radius: %(r_row)s;
                 }
 
                 QListWidget::item:hover {
                     background-color: %(list_hover_surface)s;
+                    border-radius: %(r_row)s;
                 }
 
                 /* Plain inputs need semantic text too; native placeholder
@@ -236,7 +239,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                 QPushButton {
                     background-color: %(button_surface)s;
                     color: %(button_text)s;
-                    border-radius: 8px;
+                    border-radius: %(r_button)s;
                     padding: 7px 18px;
                     font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';
                     font-weight: 500;
@@ -257,7 +260,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                 QGroupBox {
                     background-color: %(group_surface)s;
                     border: 1px solid %(panel_border)s;
-                    border-radius: 18px;
+                    border-radius: %(r_group)s;
                     margin-top: 20px;
                     margin-bottom: 12px;
                     padding: 18px 24px 18px 24px;
@@ -313,7 +316,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     background-color: %(bucket_closed_surface)s;
                     color: %(bucket_closed_text)s;
                     border: 1.5px solid transparent;
-                    border-radius: 3px;
+                    border-radius: %(r_bucket)s;
                     padding: %(bucket_padding)s;
                     font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';
                     font-size: 11px;
@@ -323,7 +326,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                 QToolButton[autoRaise="true"][bucketSize="large"] {
                     padding: %(bucket_large_padding)s;
                     font-size: 15px;
-                    border-radius: 4px;
+                    border-radius: %(r_bucket_large)s;
                 }
                 QToolButton[autoRaise="true"]:hover {
                     background-color: %(bucket_closed_hover_surface)s;
@@ -341,7 +344,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     background-color: %(tooltip_surface)s;
                     color: %(tooltip_text)s;
                     border: 1px solid %(tooltip_border)s;
-                    border-radius: 4px;
+                    border-radius: %(r_tooltip)s;
                     padding: 5px 10px;
                     font-size: 12px;
                 }
@@ -489,6 +492,19 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         "input_text": _theme_rgba(theme, "control.input.text"),
         "input_placeholder": _theme_scaled_alpha(theme, "control.input.text", 0.5),
         "input_disabled_text": _theme_rgba(theme, "control.input.disabled_text"),
+        # Corners: Borderless Settings rounds them, from the one source (core.settings.surface_borders). The caps
+        # are half the least height of the control (a stylesheet cannot clamp a radius itself).
+        "r_titlebar_button": settings_corner_px(4, 10),
+        "r_sidebar": settings_corner_px(8),
+        "r_tab": settings_corner_px(6),
+        "r_content": settings_corner_px(8),
+        "r_list": settings_corner_px(8),
+        "r_row": settings_borderless_only_corner_px(6),
+        "r_button": settings_corner_px(8, 15),
+        "r_group": settings_corner_px(18),
+        "r_bucket": settings_corner_px(3, 10),
+        "r_bucket_large": settings_corner_px(4, 12),
+        "r_tooltip": settings_corner_px(4, 10),
     }
 
 

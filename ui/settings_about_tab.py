@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QPixmap, QImage, QDesktopServices
 
 from core.logging.logger import get_logger
+from core.settings.surface_borders import settings_corner_px
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
@@ -52,7 +53,7 @@ def _about_content_card_style() -> str:
         "#aboutContentCard {"
         f"  background-color: {_theme_rgba255('about.card.surface')};"
         f"  border: 1px solid {_theme_qss_color('about.card.border')};"
-        "  border-radius: 8px;"
+        f"  border-radius: {settings_corner_px(8)};"
         "}"
     )
 
@@ -66,7 +67,7 @@ def _about_link_button_style() -> str:
         "QPushButton {"
         "  padding: 6px 18px;"
         "  font-weight: bold;"
-        "  border-radius: 16px;"
+        f"  border-radius: {settings_corner_px(16, 16)};"
         f"  background-color: {_theme_rgba255('about.link.surface')};"
         f"  color: {_theme_qss_color('about.link.text')};"
         f"  border: 1px solid {_theme_qss_color('about.link.border')};"
@@ -92,7 +93,7 @@ def _about_more_style() -> str:
             font-weight: bold;
             padding: 0;
             border: 1px solid {_theme_rgba255('about.more.border')};
-            border-radius: 4px;
+            border-radius: {settings_corner_px(4, 8)};
             background-color: {_theme_rgba255('about.more.surface')};
             color: {_theme_rgba255('about.more.text')};
         }}
@@ -107,7 +108,7 @@ def _about_notice_style() -> str:
         f"color: {_theme_qss_color('about.notice.text')}; "
         "font-size: 11px; padding: 4px 10px; "
         f"background-color: {_theme_rgba255('about.notice.surface')}; "
-        "border-radius: 6px;"
+        f"border-radius: {settings_corner_px(6, 10)};"
     )
 
 
