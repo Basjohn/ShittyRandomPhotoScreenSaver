@@ -45,7 +45,14 @@ def widen_popup(combo: QComboBox, wanted: int) -> None:
     current width plus the difference": a fixed width outlives the popup, so an increment grew the list on every open
     (418, 648, 878 px ... in the real dialog, 5 Dec). Call after ``QComboBox.showPopup``."""
     container = combo.view().parentWidget()
-    if container is None or wanted <= combo.width():
+    if container is None:
+        return
+    if wanted <= combo.width():
+        # The entries got shorter since a wider open: drop the old fixed width, or the list stays that wide.
+        if container.minimumWidth() == container.maximumWidth():
+            container.setMinimumWidth(0)
+            container.setMaximumWidth(16777215)
+            container.resize(combo.width(), container.height())
         return
     screen = container.screen()
     if screen is not None:

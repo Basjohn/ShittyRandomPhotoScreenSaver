@@ -1419,7 +1419,7 @@ def _build_card_group(
         pinned_game = StyledComboBox()
         pinned_game.setEditable(True)
         pinned_game.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        pinned_game.use_bounded_width(28)           # user data: a long title never widens the row
+        pinned_game.use_bounded_width(20)           # user data: a long title never widens the row
         pinned_game.addItem("Not set", None)
         pinned_game.completer().setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         pinned_game.completer().setFilterMode(Qt.MatchFlag.MatchContains)
