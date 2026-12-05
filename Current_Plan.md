@@ -332,6 +332,9 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
       cast is the theme's `input.spin_combo` shadow: blur 0, offset 6/8, black at 120, the same hard-edged kind
       as the tab, pill and bucket casts, so yes, it repeats on every control. Lead's ruling: a cast must read as
       a shadow on every theme (soft edge, darker than what it falls on, one family of offsets), drop shadows stay.
+      Withdrawn the same day; operator: "The 'shadow' is a bit suspect since the double box has a drop shadow in
+      those examples. We want a drop shadow but it should have the look of bordered." So borderless draws an extra
+      layer under the body; the agent finds and removes it and the borderless cast is the bordered cast (sent).
     - [ ] Bordered combo list (operator's Reddit Source screenshot): the list's top corners show an unstyled
       square frame outside the rounded outline, and its outline is thinner than the field's and uneven. The
       offscreen outline test passes, so the frame is what a real popup window adds.
@@ -2388,7 +2391,7 @@ follow-ups with their evidence folders).
       about 1,525 ms; every trip thawed and re-froze. A full collection at the reveal costs 121-178 ms over
       215k-350k tracked objects and frees at most 135 objects and 0 MB: the cyclic collector has nothing to do
       with the growth.
-    - [ ] **Growth: about 35 MB of RSS per round trip** (timed run 602 to 1,378 MB over 20; census median 41.5 MB,
+    - [x] **Growth: about 35 MB of RSS per round trip** (timed run 602 to 1,378 MB over 20; census median 41.5 MB,
       private 35-38 MB), far above R-175's 2.5-6 MB record. Per trip: about 4,980 tracked Python objects (tuples
       2,082, weakrefs 2,071, dicts 783), 3-5 handles, 4.6 main-thread events; no growth in native QObjects or in
       GL accounting. Every retired display generation keeps a `BackgroundRenderItem` and a `QQuickItem` wrapper
@@ -2399,6 +2402,23 @@ follow-ups with their evidence folders).
       fix, then an Opus Medium audit (retirement and lifetime). L1 keeps the runtime alive, so it removes the
       round trip but not the leak: every remaining restart path would still pay it. Agent `aac288c769bce8a6d`,
       Sonnet, dispatched 5 Dec; L1's design waits for its owner chain.
+      Fixed and merged 5 Dec (lead reviewed the diff, a ten-line change, in place of the Opus audit). Owner:
+      `_edge_receiver` in `rendering/quick/visualizer/native_route.py` made a new QObject class per window edge
+      with the callback in its closure; a class is kept for the process's life, so each one held its edge, the
+      retired generation's Background item and that item's 4K image. Now one module class, the callback on the
+      instance (`tests/test_window_edge_release.py`, failing on the old code). Lead's 20 trips on the fixed code
+      (`.../live_check/20261205_l0_roundtrips_after_edge_fix/`): 797 to 874 MB from trip 2 to trip 20, about
+      4 MB a trip, inside R-175's known residual; total median 6,259 ms. The census probe gained a `referrers`
+      level (backward closure and roots of surviving wrappers).
+      - [ ] Still left per trip, no memory step seen: about 5,500 tracked Python objects (tuples, weakrefs,
+        dicts), 12 `QPanGesture` wrappers, one `MediaArtworkImageProvider` wrapper, one `QWidget` wrapper
+        (Settings dialog side). With L1's resource ledger.
+      - [ ] Side defect, fails on main before this merge: `tests/test_qtquick_visualizer_fade_authority.py::
+        test_owner_scene_fade_eases_from_zero_on_activation` (`AttributeError` `_controller`,
+        `quick_display_visualizer_owner.py:1553`). Test double or owner; fix with the next agent in that file.
+      - [ ] The same class-per-call pattern, once per process or per Studio (no growth per round trip):
+        `rendering/quick/bootstrap.py` (`_StartCompletion`, `_LinuxVulkanFailure`, `_GpuTimingDrain`),
+        `ui/studio/presence.py`. Move to module classes when those files are next touched.
     - [ ] The resource gate's "exact counts not flat" (engine workers, processes, mappings) compares against a
       reading taken before the worker starts; take the baseline after the first reveal.
     The measured half of L0 (round-trip costs, resource census, GC baseline) waits for displays. A harness that
