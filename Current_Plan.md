@@ -2013,8 +2013,18 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       `test_studio_exit_vulkan` negative control no longer crashes at exit;
       `test_spectrum_studio_replay_budget::test_the_studio_sets_the_budget...` frame digest differs; three Studio
       test files print their result and the Python process never exits; the whole Studio set has not been re-run
-      since the repairs. Agent `ac8de74e1db55aeb9` (Sonnet 5.5 Medium, worktree, 5 Dec) diagnoses these three
-      to a root cause. Was:
+      since the repairs. Diagnosed and merged 5 Dec (`5f8f9886f`, agent `ac8de74e1db55aeb9`, worktree retired):
+      the exit negative control's crash was removed by `3b9938b5b` and `8bf041325` (the render-thread slot is gone),
+      so it asserts the live window and host it still proves; the replay-budget reference lacked the motion span
+      the Studio has set since `685fd21fd`, so it takes the same span; six files (not three) never exited because
+      a test session never closed the kept hidden native host (the product closes it on quit), so the session
+      teardown closes it. Found by its run and still failing on main, six files: `test_studio_view_pose_sliders`
+      (1), `test_studio_drag_io_churn` (6, a `camera.orbit` release no longer counts a `tab.save`),
+      `test_waveform_studio_lifecycle` (2), `test_waveform_studio_editors` (1), and
+      `test_studio_exit_single_transition` and `test_studio_mode_switch_bindings` (the Studio refuses to open
+      without a native window). Suspected: the camera save fix (slice 6) changed the route these tests pin, or
+      regressed a view row. Agent `aa201937a042fb248` (Sonnet 5.5 Medium, worktree, 5 Dec) classes each as stale
+      test, product regression or unrelated, with evidence. Was:
       `tests/test_studio_exit_every_mode.py` fails 12 tests and a
       teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
       `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
