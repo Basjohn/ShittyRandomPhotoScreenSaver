@@ -20,6 +20,7 @@ from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 
 __all__ = [
     "CARVED_LEAVES",
+    "CarvedLeaf",
     "MAIN_OWNER",
     "METADATA_PREFIX",
     "TERRAIN_OWNER",
@@ -44,12 +45,29 @@ METADATA_PREFIX = "metadata."
 # own root; ``core.settings.visualizer_presets.VISUALIZER_CUSTOM_STORAGE_KEY`` is the same string, pinned by a test).
 _VISUALIZER_PREFIXES = ("widgets.spotify_visualizer", "visualizer_custom_presets")
 
+class CarvedLeaf(tuple):
+    """One row of the carved-leaf table: the leaf's path (it is that tuple of names) and ``join_needs_parent``.
+
+    ``join_needs_parent`` False: the join makes any missing container on the path (the Visualizer section holding only
+    the sculpt is a valid section). True: the join places the leaf only into a parent that the other payloads already
+    hold as a mapping; otherwise the leaf is not joined, no container is made, and the terrain file is owed so its next
+    write drops the leaf (a Custom cache entry holding only the terrain is not a valid entry).
+    """
+
+    join_needs_parent: bool
+
+    def __new__(cls, path: tuple[str, ...], *, join_needs_parent: bool = False) -> "CarvedLeaf":
+        row = super().__new__(cls, path)
+        row.join_needs_parent = join_needs_parent
+        return row
+
+
 # The carved leaves: exact leaf paths (nested keys of the store's image) stored in the ``terrain`` owner file instead of
 # the Visualizer file. The Shockwave Grid terrain heightmap, in the Visualizer section and in that mode's Custom cache
 # entry (``visualizer_custom_presets.<mode>.<key>``, bare keys). Another large leaf is one more row here.
-CARVED_LEAVES: tuple[tuple[str, ...], ...] = (
-    ("widgets", "spotify_visualizer", "shockwave_grid_terrain"),
-    ("visualizer_custom_presets", "shockwave_grid", "shockwave_grid_terrain"),
+CARVED_LEAVES: tuple[CarvedLeaf, ...] = (
+    CarvedLeaf(("widgets", "spotify_visualizer", "shockwave_grid_terrain")),
+    CarvedLeaf(("visualizer_custom_presets", "shockwave_grid", "shockwave_grid_terrain"), join_needs_parent=True),
 )
 _CARVED_KEYS = tuple(".".join(path) for path in CARVED_LEAVES)
 _VISUALIZER_PATHS: tuple[tuple[str, ...], ...] = tuple(tuple(prefix.split(".")) for prefix in _VISUALIZER_PREFIXES)

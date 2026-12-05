@@ -152,7 +152,8 @@ def join_snapshot(parts: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """The inverse of :func:`split_snapshot`: one nested snapshot from the owner payloads (a root's children merge).
 
     The carved leaves of the terrain payload are put back at their paths; where the Visualizer payload still holds one
-    (a file written before the leaf was carved) the terrain payload's leaf wins.
+    (a file written before the leaf was carved) the terrain payload's leaf wins. A row with ``join_needs_parent`` is
+    put back only into a parent the other payloads hold as a mapping; otherwise it is left out (``unjoined_leaves``).
     """
     joined: dict[str, Any] = {}
     for owner in OWNERS:
@@ -164,9 +165,19 @@ def join_snapshot(parts: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
                 joined[key] = {**existing, **value}
             else:
                 joined[key] = value
-    for path, leaf in carved_leaf_values(parts.get(TERRAIN_OWNER) or {}).items():
-        joined = _with_leaf(joined, path, leaf)
+    terrain = parts.get(TERRAIN_OWNER) or {}
+    left_out = unjoined_leaves(joined, terrain)
+    for path, leaf in carved_leaf_values(terrain).items():
+        if path not in left_out:
+            joined = _with_leaf(joined, path, leaf)
     return joined
+
+
+def unjoined_leaves(joined: Mapping[str, Any], terrain: Mapping[str, Any]) -> list[tuple[str, ...]]:
+    """The carved leaves of the terrain payload the join leaves out of ``joined`` (the join of the other owners): the
+    rows with ``join_needs_parent`` whose parent ``joined`` does not hold as a mapping."""
+    return [path for path in carved_leaf_values(terrain)
+            if path.join_needs_parent and not isinstance(leaf_at(joined, path[:-1]), Mapping)]
 
 
 # --------------------------------------------------------------------------------------------------- envelope bytes
@@ -430,6 +441,10 @@ def load_profile_files(main_path: Path, profile: str) -> LoadedProfile:
         else:
             parts[TERRAIN_OWNER] = terrain_payload["snapshot"]
     result.snapshot = join_snapshot(parts)
+    if any(leaf_at(result.snapshot, path) is not leaf
+           for path, leaf in carved_leaf_values(parts.get(TERRAIN_OWNER) or {}).items()):
+        # A leaf the join left out (its parent is not in the image): the terrain file is behind the image.
+        result.dirty_owners.add(TERRAIN_OWNER)
     return result
 
 
