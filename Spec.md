@@ -214,6 +214,9 @@ The legacy `DisplayWidget` / QRhiWidget / `GLCompositorWidget` physical path is 
 
 ## Settings themes / native backdrop
 
+Static UI paint evidence for unification is indexed in
+`Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md`; it does not assign new roles or establish runtime pixels.
+
 Settings and Widget theme lists include four-colour palette previews and a semantic favourite star. Favourites stay
 above the normal catalogue without selecting or activating another theme; previews and favourite preferences do not
 change theme file schemas. Details: `Docs/Architecture/Settings_Theme_Architecture.md` → Catalogue palette previews.
