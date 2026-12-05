@@ -223,7 +223,7 @@ def format_like_source(payload: Mapping[str, Any], source_text: str) -> str:
             leading = line[: len(line) - len(stripped)]
             indent = leading if "\t" in leading else len(leading)
             break
-    ensure_ascii = all(ord(ch) < 128 for ch in source_text)
+    ensure_ascii = source_text.isascii()
     text = json.dumps(payload, indent=indent, ensure_ascii=ensure_ascii)
     if source_text.endswith("\n") or not source_text:
         text += "\n"
