@@ -132,8 +132,13 @@ def main(argv=None) -> int:
             flat = flat.convertToFormat(QImage.Format.Format_RGB32)
             flat.save(str(out / f"{name}__{stem_name}__{args.dpr:g}x.png"))
             for label, rect in crops:
-                flat.copy(rect.intersected(flat.rect())).save(
-                    str(out / f"{name}__{label}__{stem_name}__{args.dpr:g}x.png"))
+                piece = flat.copy(rect.intersected(flat.rect()))
+                piece.save(str(out / f"{name}__{label}__{stem_name}__{args.dpr:g}x.png"))
+                if "corner" in label:       # judged 8x with nearest sampling: every stepped pixel is visible
+                    from PySide6.QtCore import Qt
+                    piece.scaled(piece.width() * 8, piece.height() * 8, Qt.AspectRatioMode.IgnoreAspectRatio,
+                                 Qt.TransformationMode.FastTransformation).save(
+                        str(out / f"{name}__{label}__x8__{stem_name}__{args.dpr:g}x.png"))
 
     def save(dialog, name, crops=()):
         """``crops``: (label, widget or None, margin) in logical px; ``None`` is the window's top-left corner."""
@@ -150,9 +155,27 @@ def main(argv=None) -> int:
                              widget.width() + 2 * margin, widget.height() + 2 * margin)
                 if label.endswith("corner"):
                     rect = QRect(top_left.x() - 6, top_left.y() - 6, 60, 60)
+                elif label.endswith("corner_br"):      # where a cast falls: the bottom-right corner
+                    rect = QRect(top_left.x() + widget.width() - 54, top_left.y() + widget.height() - 54, 66, 66)
             rects.append((label, QRect(int(rect.x() * scale), int(rect.y() * scale),
                                        int(rect.width() * scale), int(rect.height() * scale))))
         save_image(image, name, rects)
+
+    def save_combo(dialog, name):
+        """Open the first visible combo's list and save the popup window itself (the real top-level)."""
+        from PySide6.QtWidgets import QComboBox
+        combo = next((c for c in dialog.findChildren(QComboBox) if c.isVisible() and c.count() > 1), None)
+        if combo is None:
+            report.setdefault("combo_missing", []).append(name)
+            return
+        combo.showPopup()
+        pump(0.5)
+        popup = combo.view().window()
+        report.setdefault("combos", {})[name] = {"flags": int(popup.windowFlags().value),
+                                                 "width": popup.width(), "height": popup.height()}
+        save_image(popup.grab().toImage(), name)
+        combo.hidePopup()
+        pump(0.3)
 
     def save_tooltip(dialog, widget, name):
         """Show ``widget``'s tooltip the way Qt does and save the tip window itself (the real top-level)."""
@@ -206,8 +229,13 @@ def main(argv=None) -> int:
                     pump(0.7)
                     crops = ()
                     if page == 0:
+                        tab = next((b for b in dialog.findChildren(QPushButton)
+                                    if b.objectName() == "tabButton" and b.isVisible()), None)
                         crops = (("filter", themes.settings_theme_filter, 14), ("window_corner", None, 60),
-                                 ("panel_corner", dialog.findChild(QWidget, "contentArea"), 0))
+                                 ("panel_corner", dialog.findChild(QWidget, "contentArea"), 0),
+                                 ("sidebar_corner", dialog.findChild(QWidget, "sidebar"), 0),
+                                 ("tab_corner", tab, 0), ("tab_corner_br", tab, 0))
+                        crops = tuple(c for c in crops if c[1] is not None or c[0] == "window_corner")
                     save(dialog, f"{stem}__{label}__{state}", crops)
                     if page == 0 and getattr(themes, "borderless_settings_btn", None) is not None:
                         save_tooltip(dialog, themes.borderless_settings_btn, f"{stem}__tooltip__{state}")
@@ -242,6 +270,14 @@ def main(argv=None) -> int:
                     max(0, anchor.mapTo(area.widget(), anchor.rect().topLeft()).y() - SCROLL_ABOVE))
                 pump(1.0)
                 save(dialog, f"{stem}__steam_appearance__{state}")
+                # A page of combos and fields (3D Visualizers): their casts, then a combo's open list.
+                index = dialog._tab_index_for_key("scene3d")
+                dialog._switch_tab(index, animate=False)
+                pump(0.6)
+                dialog.content_stack.widget(index).show_page("visualizers")
+                pump(0.8)
+                save(dialog, f"{stem}__visualizers__{state}")
+                save_combo(dialog, f"{stem}__combo__{state}")
 
             capture_set("off")
             if not args.off_only:
