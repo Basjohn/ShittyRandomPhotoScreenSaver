@@ -69,7 +69,9 @@ def test_settings_frame_only_has_requested_delta_without_affecting_studio() -> N
     assert "SETTINGS_DIALOG_BORDER_WIDTH = SETTINGS_OUTER_BORDER_WIDTH + 1.25" in dialog
     assert "SETTINGS_DIALOG_CORNER_RADIUS = SETTINGS_OUTER_CORNER_RADIUS - 0.25" in dialog
     assert "border_width=SETTINGS_DIALOG_BORDER_WIDTH" in dialog
-    assert "corner_radius=SETTINGS_DIALOG_CORNER_RADIUS" in dialog
+    # The edge reads the radius live (rounder under Borderless Settings) from the same constant.
+    assert "corner_radius=_dialog_corner_radius" in dialog
+    assert "settings_corner_radius(SETTINGS_DIALOG_CORNER_RADIUS)" in dialog
     assert "SETTINGS_OUTER_BORDER_WIDTH = 4.0" in edge
     assert "SETTINGS_OUTER_CORNER_RADIUS = 6.5" in edge
     assert "paint_forged_window_edge(" in studio
