@@ -2546,6 +2546,15 @@ Context
   reaches the real `QCoreApplication.exit`. Give it the suite's exit guard, with the next
   test-touching agent.
 
+- [ ] Side defect, red on main (5 Dec):
+  `tests/test_qtquick_h_cutover.py::test_display_manager_admits_exactly_one_configured_quick_visualizer_owner` expects
+  `fading_out` after a double-click on the Visualizer region and gets `idle` (`admission.handles_semantic_double_click_at`
+  returns True, no mode transition starts). Root cause first: find the commit that changed it and say whether the
+  double-click mode change is broken in the product or the test is stale. Fix the one that is wrong.
+- Rule for test runs (found 5 Dec): never force `QT_QPA_PLATFORM=offscreen` on the suite. It picks its own platform;
+  forced offscreen breaks the native hidden host and leaves closed Quick runtimes in their retiring phase, which reads
+  as leaked windows and false reds (`tests/test_engine_lifecycle.py`, the Studio scene tests).
+
 - [ ] Readiness D8: popups run a nested `exec()` inside `closeEvent` and elsewhere while the display
   generation lives. No defect shown; a live run must open one over a running display (L1 proof list).
 - [ ] Readiness sec. 10: nothing but the dialog's application modality stops on-display Edit during a
