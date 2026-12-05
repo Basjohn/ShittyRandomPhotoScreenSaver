@@ -2413,9 +2413,6 @@ follow-ups with their evidence folders).
       - [ ] Still left per trip, no memory step seen: about 5,500 tracked Python objects (tuples, weakrefs,
         dicts), 12 `QPanGesture` wrappers, one `MediaArtworkImageProvider` wrapper, one `QWidget` wrapper
         (Settings dialog side). With L1's resource ledger.
-      - [ ] Side defect, fails on main before this merge: `tests/test_qtquick_visualizer_fade_authority.py::
-        test_owner_scene_fade_eases_from_zero_on_activation` (`AttributeError` `_controller`,
-        `quick_display_visualizer_owner.py:1553`). Test double or owner; fix with the next agent in that file.
       - [ ] The same class-per-call pattern, once per process or per Studio (no growth per round trip):
         `rendering/quick/bootstrap.py` (`_StartCompletion`, `_LinuxVulkanFailure`, `_GpuTimingDrain`),
         `ui/studio/presence.py`. Move to module classes when those files are next touched.
@@ -2471,9 +2468,6 @@ follow-ups with their evidence folders).
     migration on a runtime mode switch commits two revisions. Not checked: two live processes, the frozen build,
     tools that read the files directly, every reader in `visualizer_presets.py`, callers of
     `set_spotify_visualizer_settings`. Opus Medium behaved well here: bounded, proved by running, no file touched.
-    - [ ] Side defect, red on main and not storage: `tests/test_qtquick_visualizer_technical_sync_contract.py`
-      (2 failed, 1 error; "Quick scene admission is closed", `scene_controller.py:2630`; `node.snapshot` None).
-      With the fade-authority test above, one Sonnet agent when a slot is free.
     The measured half of L0 (round-trip costs, resource census, GC baseline) waits for displays. A harness that
     drives the real dialog without patching `exec` is L1's first deliverable, since none exists.
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
