@@ -3,7 +3,7 @@ store step, plan L2-e).
 
 ``values`` maps store change keys (the exact keys a store observer is handed: a flat key, or ``root.child`` of a
 structured root) to the value each must hold again; ``session_changes.ABSENT`` removes the key. The grouping is the
-one ``engine.settings_session.revert_session`` uses for its journal: one write per structured root (the current root
+one ``engine.settings_session.revert_session`` uses for its journal (it calls this inside its own change set): one write per structured root (the current root
 with each child put back or removed), one per section the manager writes as one transaction, flat keys singly, so a
 child written alone is never overwritten by the manager's normalisation of a sibling. Every write goes through the
 manager's normal path, so its observers (the session journal) and notices see it like any edit.
@@ -17,8 +17,9 @@ from typing import Any
 from core.settings.session_changes import ABSENT
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 
-#: Sections whose manager write takes a partial mapping as one transaction (same set as
-#: ``engine.settings_session.SECTION_WRITE_ROOTS``, which the engine owns).
+#: Sections (not structured roots) whose manager write takes a partial mapping as one transaction and keeps the
+#: monitor bindings it is given: ``SettingsManager.set("display", {...})``. A child written alone could be overwritten by
+#: the manager's own normalisation of a sibling (``display.show_on_monitors`` rewrites ``display.monitor_bindings``).
 SECTION_WRITE_ROOTS = frozenset({"display"})
 
 

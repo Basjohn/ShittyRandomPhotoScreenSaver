@@ -22,8 +22,6 @@ callbacks and service leases. Legacy stays for ``/s``, CONFIG and every build th
 from __future__ import annotations
 
 import time
-from collections.abc import Mapping
-from copy import deepcopy
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -41,7 +39,7 @@ from core.settings.session_changes import (
     same_ignoring_inert_leaves,
 )
 from core.settings.stored_values import same_stored_value
-from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
+from core.settings.store_write_back import SECTION_WRITE_ROOTS, write_back_store_values  # noqa: F401 (re-export)
 from core.threading.manager import ThreadManager
 
 if TYPE_CHECKING:
@@ -59,9 +57,8 @@ PHASE_OPEN = "open"
 PHASE_SESSION = "session"
 
 
-#: Sections (not structured roots) whose manager write takes a partial mapping as one transaction and keeps the
-#: monitor bindings it is given: ``SettingsManager.set("display", {...})``.
-SECTION_WRITE_ROOTS = frozenset({"display"})
+# ``SECTION_WRITE_ROOTS`` (sections the manager writes as one transaction) is owned by ``core.settings.store_write_back``,
+# the one write-back shared with the dialog's Undo.
 
 _UNREAD: Any = object()      # a begin reading that could not be taken: the close then counts it as changed
 
@@ -500,41 +497,13 @@ def revert_session(engine: ScreensaverEngine) -> RevertResult:
     if manager is None or not session.observed:
         return RevertResult(False, "the store keeps no change record")
     pending = dict(session.journal)
-    # One write per structured root (the current root with each journaled child put back or removed) and one per
-    # section the manager writes as one transaction; flat keys singly. A child written alone could be overwritten by the
-    # manager's own normalisation of a sibling (``display.show_on_monitors`` rewrites ``display.monitor_bindings``).
-    roots: dict[str, dict[str, Any]] = {}
-    sections: dict[str, dict[str, Any]] = {}
-    flat: dict[str, Any] = {}
-    for key, start in pending.items():
-        root, _, name = key.partition(".")
-        if name and root in STRUCTURED_SETTINGS_ROOTS:
-            roots.setdefault(root, {})[name] = start
-        elif name and root in SECTION_WRITE_ROOTS and start is not ABSENT:
-            sections.setdefault(root, {})[name] = start
-        else:
-            flat[key] = start
     ordered = sorted(pending)
     unrestored: tuple[str, ...] = ()
     failure = ""
     try:
         with manager.change_set():          # the manager's and the store's one lock, held through the check and the pop
-            for root in sorted(roots):
-                current = manager.get(root, None)
-                mapping = dict(current) if isinstance(current, Mapping) else {}
-                for name, start in roots[root].items():
-                    if start is ABSENT:
-                        mapping.pop(name, None)
-                    else:
-                        mapping[name] = deepcopy(start)
-                manager.set(root, mapping)
-            for section in sorted(sections):
-                manager.set(section, {name: deepcopy(start) for name, start in sections[section].items()})
-            for key in sorted(flat):
-                if flat[key] is ABSENT:
-                    manager.remove(key)
-                else:
-                    manager.set(key, deepcopy(flat[key]))
+            # One write per structured root, one per section, flat keys singly (``write_back_store_values``).
+            write_back_store_values(manager, pending)
             unrestored = tuple(key for key in ordered if not same_stored_value(manager.peek_store_key(key), pending[key]))
             for key in ordered:
                 if key not in unrestored:
