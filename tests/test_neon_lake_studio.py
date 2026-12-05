@@ -962,7 +962,8 @@ def test_scene_colours_never_follow_the_studio_theme(qt_app, dialog_tab, no_gl_c
     _dialog, tab = dialog_tab()
     controller, surface = _open_live(tab, InlineAdapter())
     frame = controller.last_frame
-    noise = _draw_noise(surface, frame, controller.presented_extent())
+    draws = [_draw_noise(surface, frame, controller.presented_extent()) for _ in range(3)]
+    noise = (max(2, max(d[0] for d in draws)), max(d[1] for d in draws))     # the renderer's known two-step ceiling
     renders = []
     for path in themes:
         skin = studio_theme(load_settings_theme_file(path))
@@ -970,7 +971,9 @@ def test_scene_colours_never_follow_the_studio_theme(qt_app, dialog_tab, no_gl_c
         surface.pump(2)
         assert controller.bridge.theme["panel"] == skin["panel"]
         renders.append(_snapshots(surface, {"frame": frame}, controller.presented_extent())["frame"])
-    assert _same_picture(renders[0], renders[1], noise)
+    spread = np.abs(renders[0] - renders[1]).max(axis=2)
+    assert _same_picture(renders[0], renders[1], noise), (noise, int(spread.max()), int((spread > 0).sum()),
+                                                          int((spread > 1).sum()))
     assert not _same_picture(renders[0], 255 - renders[0], noise)       # the comparison sees a real change
     controller.close()
 

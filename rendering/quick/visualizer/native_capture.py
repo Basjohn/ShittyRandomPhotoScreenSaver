@@ -434,6 +434,13 @@ class NativeFrameCapture:
                 offered = route.published != published
             elif self._watch.drew(route):
                 return self._finish(width, height)
+            else:
+                # Published but not drawn yet: the core builds a mode's units a budget per record and records only
+                # on a published packet, so the same frame is offered again until its record draws (the Studio's
+                # live viewport does the same for a paused frame).
+                self._frames.pending = snapshot
+                route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
+                           authority=authority)
             if route.failed:
                 raise RuntimeError(f"the native route failed drawing {identity.mode_id}")
             frames += 1
