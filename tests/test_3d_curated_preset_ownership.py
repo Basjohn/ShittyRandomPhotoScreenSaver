@@ -643,8 +643,9 @@ def test_replay_real_capture_consumes_owned_temporal_state_and_engine_shape(mode
 def test_recorder_applies_source_projection_before_its_engine_configuration(monkeypatch, qt_app):
     from tools.visualizer_replay import record
     from widgets.spotify_visualizer import source_config_applier
-    monkeypatch.setattr("core.settings.settings_manager.SettingsManager", lambda: SimpleNamespace(
-        get=lambda _: deepcopy(_BASE),
+    # The recorder reads a scratch copy of the profile through ``SettingsManager(application=..., storage_base_dir=...)``.
+    monkeypatch.setattr("core.settings.settings_manager.SettingsManager", lambda **_kw: SimpleNamespace(
+        get=lambda _: deepcopy(_BASE), flush=lambda timeout=0.0: True,
     ))
     projected = []
     original = source_config_applier.resolve_mode_source_config
