@@ -328,7 +328,9 @@ class OrdinaryFamilyPresentationBinder:
     ) -> tuple[str, ...]:
         """Present the already-bound families with a NEW snapshot's appearance, through their owners' own entries.
 
-        Not a second ``bind``: nothing is built, retired or re-admitted, and no provider service is touched. For each
+        Not a second ``bind``: nothing is built, retired or re-admitted; a provider service is touched only through the
+        model's own ``apply_config`` (L3-c: Media's provider), and a model that says its owner did not follow
+        (``live_apply_divergence``) fails the apply. For each
         target (``widget_ids`` that are bound here, or every bound id when None) the adapter projects the model a bind of
         the snapshot this binder last presented TO THAT INSTANCE would build (``old``) and one a fresh bind of ``widgets_config`` would
         build (``new``). The fields where ``old`` and ``new`` differ are the accepted appearance change; the target config
@@ -342,7 +344,12 @@ class OrdinaryFamilyPresentationBinder:
         fresh bind's.
 
         Every target is projected and checked BEFORE the first owner is touched (``LiveApplyUnavailable``: a retired
-        binder, a family with no such entry, a live config that cannot be accounted for, a missing retained card).
+        binder, a family with no such entry, a live config that cannot be accounted for, a missing retained card). One
+        refusal comes AFTER owners were applied: a model whose ``live_apply_divergence`` names an owner that did not
+        follow (L3-c audit: a retired Media owner that kept its provider). Targets before it, and that model's config, are
+        then already moved, so the caller must not keep this generation: it takes the full rebuild. The only caller,
+        ``settings_live_apply.apply_live_appearance``, turns the raise into a reason, and both of its callers rebuild on it
+        (the close directly; the per-edit apply marks the session failed, so its close rebuilds).
         Returns the ids applied.
         """
 
@@ -416,6 +423,12 @@ class OrdinaryFamilyPresentationBinder:
             projected.append((identity, model, retained, target_config, new_style, card_style))
         for identity, model, retained, target_config, style, card_style in projected:
             model.apply_config(target_config)
+            # L3-c audit S4: a model whose config moves a runtime owner (Media's provider) says when the owner did not
+            # follow; the apply then fails, so the close takes the rebuild instead of keeping a model the owner disowns.
+            divergence = getattr(model, "live_apply_divergence", None)
+            why = divergence() if callable(divergence) else None
+            if why:
+                raise LiveApplyUnavailable(f"{identity}: {why}")
             if style is not None:
                 model.apply_style(style)
             retained.set_card_style(card_style)

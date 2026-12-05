@@ -49,9 +49,11 @@ FAMILY = "family"                      # one family instance's own appearance le
 VISUALIZER_LOOK = "visualizer_look"    # one same-mode activation of the current mode from the stored section
 VISUALIZER_MODE = "visualizer_mode"    # L3-d: the running mode moves to the stored one (the ordinary mode request)
 VISUALIZER_STORE_READ = "visualizer_store_read"   # L3-d: read from the store when used; nothing to present
-VISUALIZER_HUD = "visualizer_hud"      # the expanded display style (``refresh_expanded_display_style``)
+VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``_publish_expanded_overlays``)
 HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
+SOURCES = "sources"                    # L3-c: the engine's image sources, rebuilt in place at the close (not a display key)
+DIALOG_READ = "dialog_read"            # L3-c: read by the Settings dialog or onboarding only; nothing to present
 
 #: Groups whose Visualizer card inputs are taken at its owner's construction (``card_shadow_kwargs``: border width, shadow,
 #: theme colours) with no re-call path: a generation that has a Visualizer owner cannot take them in place.
@@ -70,6 +72,11 @@ FAMILY_LEAVES = frozenset({
     "color", "bg_color", "bg_opacity", "border_color", "border_opacity", "show_background", "surface_material",
     "header_border_color", "header_fill_color", "header_text_color",
 })
+#: L3-c: family leaves a running owner takes through the same entry (the model's ``apply_config``). Media's ``provider``:
+#: the model hands a moved provider to its Media and app-volume leases (``set_provider_runtime``, which switches the
+#: family's one shared owner through ``set_provider(..., persist=False)``: the store is never written by it), the provider
+#: a fresh bind builds those leases with.
+FAMILY_RUNTIME_LEAVES: dict[str, frozenset[str]] = {"media": frozenset({"provider"})}
 
 #: Visualizer per-mode look keys are the descriptors' own ``setting_prefixes`` plus ``preset_<mode>``; read from the
 #: registry (never copied here) by ``_visualizer_look_leaf``.
@@ -90,7 +97,8 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
         "borderless": CARD_FRAME,
     },
     "widgets.shadows": {"*": SHADOW},
-    **{f"widgets.{widget_id}": {leaf: FAMILY for leaf in FAMILY_LEAVES} for widget_id in sorted(FAMILY_INSTANCES)},
+    **{f"widgets.{widget_id}": {leaf: FAMILY for leaf in FAMILY_LEAVES | FAMILY_RUNTIME_LEAVES.get(widget_id, frozenset())}
+       for widget_id in sorted(FAMILY_INSTANCES)},
     # plus the registry's look leaves; ``mode`` and the active-mode mirrors a mode write moves (no activation reads them);
     # the preset references are a look change of each mode whose entry moved (``_preset_reference_leaves``)
     _VISUALIZER_ROOT: {"fullscreen_overlays": VISUALIZER_HUD, "mode": VISUALIZER_MODE,
@@ -115,7 +123,29 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # activation and a fresh start read the section, and the runtime preset cycle reads the cache from the store when
     # it runs (``DisplayManager._request_quick_visualizer_preset_change``).
     **{f"{VISUALIZER_CUSTOM_STORAGE_KEY}.{mode_id}": VISUALIZER_STORE_READ for mode_id in VISUALIZER_MODE_IDS},
+    # L3-c: every ``sources`` key the engine's source initialisation reads (folders and feeds, the pools, the local
+    # share, the RSS cache, save, refresh and staleness values): one in-place rebuild of the sources at the close. The
+    # store names the section's leaves flat (``sources.wallpaper_pools.enabled``); the whole pool map is named too.
+    **{f"sources.{leaf}": SOURCES for leaf in (
+        "folders", "local_ratio", "rss_background_cap", "rss_feeds", "rss_refresh_minutes", "rss_rotating_cache_size",
+        "rss_save_directory", "rss_save_to_disk", "rss_stale_minutes", "wallpaper_pools", "wallpaper_pools.enabled",
+        "wallpaper_pools.selected", "wallpaper_pools.discovery_order")},
+    # ``guided_setup_silenced``: the dialog's no-source decision and onboarding only; ``mode``: no runtime reader.
+    "sources.guided_setup_silenced": DIALOG_READ,
+    "sources.mode": DIALOG_READ,
 }
+
+
+def changes_image_sources(key: str) -> bool:
+    """Whether a store key can change what the engine's image sources read: every ``sources`` key except the ones the
+    table names as dialog-read (an unknown ``sources`` key counts)."""
+    return str(key).split(".", 1)[0] == "sources" and FLAT_APPEARANCE_KEYS.get(key) != DIALOG_READ
+
+
+def table_names_key(key: str) -> bool:
+    """Whether the classifier's table names a store key (a flat key, or a structured root); a sentinel such as the
+    store-reload key, or any key outside the table, is not named."""
+    return key in FLAT_APPEARANCE_KEYS or key in APPEARANCE_TABLE
 
 
 @dataclass(frozen=True)
@@ -247,6 +277,10 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
 #: applies them through L2-b's path, after the unpark. Every other group's entry is a scene or controller setter that
 #: L2-b already calls before the unpark (chrome, frame, shadow, families) or that touches no Visualizer state (HUD).
 PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER_HUD})
+#: L3-c: what the per-edit drain holds for the close: the parked groups, and the image sources (one rebuild of the
+#: sources and the queue for the session's net change, as the engine's own source route defers while Settings is open,
+#: not one cache clear and folder scan per edit).
+HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES}
 
 
 # --- L3-b: the Visualizer on and off ------------------------------------------------------------------------------------
@@ -320,9 +354,12 @@ def presented_value(key: str, baseline: Any, current: Any, held_groups: frozense
     ``baseline -> current`` is applied: ``current`` when nothing of the change is held, ``baseline`` for a held flat key,
     else ``baseline`` with every changed leaf that is not held taken from ``current`` (a new map; neither input is
     changed). Inert leaves stay as ``baseline`` has them (they are left out of every comparison)."""
+    flat = FLAT_APPEARANCE_KEYS.get(key)
+    if flat is not None:                # a flat key is one group whatever its value (a pool map is not leaf-classified)
+        return baseline if flat in held_groups else current
     leaves = _changed_leaves(key, baseline, current)
     if leaves is None:
-        return baseline if FLAT_APPEARANCE_KEYS.get(key) in held_groups else current
+        return current
     held = {leaf for leaf in leaves if _group_of_leaf(key, leaf) in held_groups}
     if not held:
         return current

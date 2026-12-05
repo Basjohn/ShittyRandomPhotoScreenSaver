@@ -582,3 +582,145 @@ store on the unit a fresh start chooses, its controls an admission from the sess
 without the hold that admits under the open dialog; on/off/on; the family switch; a refused retirement is the logged
 rebuild, its control a swallowed refusal that keeps the owner under a store that names none; the release count and its
 control).
+
+## L3-e as built
+
+- **Finding: already live at the close, no product change.** Every Fullscreen overlay option is one leaf of the Visualizer
+  section (`fullscreen_overlays`; the Visualizers tab writes the whole map), classified `VISUALIZER_HUD` since L2-b. At a
+  kept close, after the unpark, `apply_live_expanded_overlays` runs `_publish_expanded_overlays`, the route a fresh
+  takeover's creation uses: the owner's display style (`set_expanded_display_style`, an in-place fade-through when drawn
+  display-wide, kept for the next expansion when collapsed), the scene's overlay config (every option: corners, offsets,
+  scale, text box, font, Now Playing parts, seek bar, opacity adjustments, hover reveal, child geometry, the Volume OSD
+  placement), the preset name (no reveal) and the Media model.
+- **Still held while the dialog is open** (`PARKED_DEFERRED_GROUPS`): the style fade runs on the owner's transition clock,
+  which does not run while parked, so an overlay edit presents at the close, not per edit. The engine's `settings.changed`
+  route stays off while a session is open (L2-c).
+- **Still a rebuild:** an overlay change whose start value is absent or not a map (fails closed in `classify_changes`), and
+  any close with another unclassified reason.
+- **Proved** (`tests/test_settings_live_overlays_l3e.py`): the real Visualizers tab (never-shown dialog, real store) classifies
+  a display-style, font-size and seek-bar edit made through its own Fullscreen page as `VISUALIZER_HUD` alone; on the real
+  manager with the REAL owner class (rendering edges stubbed as in L3-d), the kept close ends with the owner's style equal to
+  `resolve_display_style` over a fresh `get_widgets_map`, its fade-through begun once and only after the unpark, and the
+  scene's overlay config equal to `resolve_expanded_overlay_config` over the same snapshot. Negative controls: the table
+  without the entry (both gates fail: refusal and rebuild), the overlays apply skipped (the owner keeps the old style under a
+  store naming another), the apply moved before the unpark (the fade begins on a parked owner).
+- **Not proved.** The real fade-through's frames, the QML overlay drawing, and a display-wide card on a real display.
+- **Side defect (not chased).** Without a session, `ScreensaverEngine._on_settings_changed` hands the owner only the display
+  style on a `fullscreen_overlays` change; the other options reach the scene only at the next publish (a takeover's creation,
+  a re-admission, a transfer, a Fullscreen Edit Save).
+
+## L3-c as built
+
+- **Design choice beyond the ruling: the net keys, not the deferral flag, decide a source change.** The engine's source
+  route sets `_sources_changed_during_settings` on any `sources` write while Settings is open. With a change record the close
+  now decides from the NET changed keys (`settings_session._image_sources_changed`): a reverted folder edit or a dialog-only
+  key settles the flag and rebuilds nothing, because the running sources are already what the store names. Without a record
+  the flag still decides (the rebuild, as before).
+- **Sources were not live: now they are.** Before, any source write made the close a full rebuild. Every `sources` key the
+  engine's initialisation reads (`folders`, `local_ratio`, `rss_feeds`, `rss_background_cap`, `rss_refresh_minutes`,
+  `rss_rotating_cache_size`, `rss_save_directory`, `rss_save_to_disk`, `rss_stale_minutes`, the pool leaves and the whole
+  pool map) is the `SOURCES` group; `sources.mode` and `sources.guided_setup_silenced` are `DIALOG_READ` (no runtime reader).
+  `SOURCES` is held while open (`HELD_FOR_CLOSE_GROUPS`, the per-edit drain's hold), and the kept close runs ONE in-place
+  rebuild (`engine_handlers.reinitialize_sources_in_place`) while the Visualizer is still parked, before the snapshot and the
+  unpark. Its steps are a fresh start's (`_initialize_image_sources` with a change pending, then
+  `_start_rss_background_refresh_if_needed`); the engine's no-session source route uses the same function.
+- **Released owners** (reference counting only): the prefetcher's in-flight work is invalidated (`clear_inflight`), the cache
+  cleared, the prefetcher replaced and the old one dropped; the old RSS coordinator stopped through `request_stop` (late
+  results rejected by identity) and dropped; the refresh timer stopped and deleted through `stop_qtimer_safe`, the teardown's
+  route. All of this runs before anything is rebuilt, so it holds on success and on failure.
+- **The refresh timer defect: real, fixed.** The source route neither stopped nor re-armed `_rss_refresh_timer`: a removed RSS
+  source kept a timer, an added one got none, and a changed `rss_refresh_minutes` never reached it
+  (`start_rss_background_refresh_if_needed` returns early while a timer exists). It is now stopped, then re-armed from the
+  new coordinator and the stored interval, or not armed when no RSS source remains.
+- **Side defect found and fixed: the prefetcher was never replaced.** `if engine._image_cache` tested a cache the route had
+  just cleared; `ImageCache` has `__len__`, so it was falsy and the new prefetcher was skipped every time (the same test
+  skipped clearing an already-empty cache). Identity checks now.
+- **`engine_lifecycle.py:811` (the coordinator cleared without a stop): not a defect.** `teardown_display_runtime` has already
+  stopped it (`request_stop`) and its timer before that line clears the field.
+- **The `cache.max_concurrent` concern: withdrawn.** `build_image_prefetcher` reads it with the fresh start's clamp.
+- **Media provider: now reaches `set_provider` from Settings.** `widgets.media.provider` is a family leaf of the Media
+  instance (`FAMILY_RUNTIME_LEAVES`). The binder moves it, then the model's `apply_config` hands it to its Media and
+  app-volume leases (`set_provider_runtime`): with a running owner, `set_provider(..., persist=False)`, which retires the
+  old controller; without one, the configured provider. The store is never written by it. Media is not parked, so the
+  change applies per edit while open, and at the close for anything outstanding.
+- **Still a rebuild:** a failed in-place source rebuild (no valid source, or no queue from the stored sources), logged
+  "Sources not reinitialized in place ...; full rebuild", with the source change handed on to the fresh start; an unknown
+  `sources` key or a whole-`sources` write (not classified); a store with no change record; any close with another
+  unclassified reason. A cache budget change (`cache.*`) is not a source key and still rebuilds.
+- **Proved** (`tests/test_settings_live_sources_provider_l3c.py`, 15 tests):
+  - Every stored `sources` key classifies.
+  - The close: a source edit keeps the generation, with the rebuild once, parked, before the snapshot. It does so beside an
+    appearance edit too. A failed rebuild is the labelled rebuild with the change handed on. A dialog-only key or a
+    reverted edit settles the flag and rebuilds nothing.
+  - The engine: with the REAL engine methods, the in-place rebuild equals a fresh start from the same store. That covers
+    folders, queue contents, ratio, coordinator settings, prefetcher, and the refresh timer's state and interval.
+  - The engine, releases: the old timer is stopped and deleted, and the old coordinator is stopped once. The prefetcher is
+    replaced. With no source left, the rebuild fails.
+  - The provider: on the real two-display manager, a session's provider edit leaves every display's Media model and both
+    services on the provider a fresh bind reads from the store. The generation is kept and the store is not rewritten.
+  - Negative controls: the table without `sources.folders`, then without `provider` (each rebuilds); the flag deciding
+    alone (a reverted edit rebuilds); the old timer left in place (a refresh with no feed); a model that does not hand the
+    provider on (the services stay behind the store).
+  - Product mutations watched failing, then restored: the timer stop removed, and the close's source rebuild skipped.
+- **Not proved:**
+  - A real RSS coordinator or network: the coordinator is a double.
+  - A provider switch against a live GSMTC owner: no owner runs in the tests, so the configured-provider branch ran.
+  - The next rotation drawing from the new queue on a real display.
+
+## L3-c audit (6 Dec)
+
+Findings, each fixed with a gate and a negative control (`tests/test_settings_live_sources_l3c_audit.py`, plus two provider
+tests in the L3-c file). Every gate was also watched failing under a product mutation, then restored.
+
+- **M1. A late job of the old RSS coordinator could add to the new queue.** The startup callback and the background refresh
+  job checked identity, then called the merge, which read `engine.image_queue` at the point of adding; an in-place rebuild
+  between the two (no drain barrier, unlike the teardown) put the old coordinator's images in the new queue. Fixed: the
+  merge and `drop_retired_rss_images` take the job's own coordinator and queue, work on that queue only, and re-check
+  identity (not stopped, still the engine's coordinator, still the engine's queue) under `_rss_merge_lock`. The rebuild
+  stops the old coordinator and clears the field under that same lock, so once it leaves the lock no old job adds or
+  removes anything. The new queue is installed after that block, outside the lock: no old job can reach it, since each
+  works on its own queue and fails the re-check. Gate: a deterministic interleave, the swap run after the callback's own
+  check and again inside the merge before its lock; neither queue gets the image. Control: the pre-audit route (no job
+  identity) puts it in the new queue.
+- **M2. The close cleared a deferral it had not set.** A flag already set when the session opened meant the running sources
+  were behind the store before it. The session now records it at open (`sources_deferred_at_open`). Choice: such a flag is
+  served at this close, rebuilt in place, or handed on by the rebuild when that fails. When the sources still wait for their
+  first initialisation (`_image_sources_waiting_for_display`), nothing is rebuilt and the flag stays for that
+  initialisation. Control: without the open record, the same close clears the flag and rebuilds nothing.
+- **S1. The store-reload sentinel was not counted.** It now counts as a source change. A net key the classifier's table does
+  not name keeps the deferral standing, and so counts as a change. Choice: an unknown key does not by itself start a source
+  rebuild when nothing was deferred. Such a key makes the close a rebuild anyway (`classify_changes` fails closed).
+- **S2. A stopped coordinator's pass still ran `cleanup()`.** Its successor may already index the same cache folder, and
+  `cleanup()` deletes files. It is now skipped once `request_stop` has been called (a check of the stop event, no new wait).
+  Re-check: the first version also skipped `save_state()`, which went too far. `request_stop` is also set at a shutdown and a
+  full rebuild, so a stopped pass lost its fetched images' index rows, its rejected addresses, and what its session rotation
+  retired. Retired images came back into the pool, and the successor could not rotate again in that process. A stopped pass
+  now saves its state again, as before L3-c. `_write_state` replaces the whole file atomically (unique temp file,
+  `os.replace`): never torn or mixed. The last whole write wins, and a successor writes its own at its pass end. Control:
+  a pass that is not stopped runs both.
+- **S3. The failure comment in `reinitialize_sources_in_place` was false.** `_build_image_queue` installs its queue before it
+  can fail, so "the previous queue is kept" was not true. Now it is: the old queue is restored, any coordinator the failed
+  attempt started is stopped under the merge lock, and the outcome is logged at error level. What remains running is named
+  in the log: the old queue, with no folder source, no RSS coordinator and no background refresh. A Settings close then
+  takes the rebuild; the route without a session runs on like this until the next source change or start. Not built into a
+  local: `_initialize_sources` and `_build_image_queue` write the engine fields as they go, so a local build would mean
+  splitting the fresh start's own methods.
+- **S4. Provider divergence on a retired owner was silent.** `set_provider_runtime` puts the owner's old provider back on the
+  lease when the shared owner refuses (`set_provider` returns False when retired). The model now reports
+  `live_apply_divergence()` after a provider move, and the family binder raises `LiveApplyUnavailable`. The family apply
+  fails, so the close rebuilds; the store is not written back. Control: without the check, the close keeps the generation
+  with the services on the old provider.
+  - The retire check: the controller's `retire()` unsubscribes synchronously (`stop_event_observation` advances its
+    observation generation and drops the callbacks under its lock). A delivery already posted to the UI thread still passed
+    the owner's fence, because a provider switch does not advance `_owner_generation`. Fixed: the deliveries carry the
+    provider generation, and `_handle_dirty_edge` and `_on_observation_established` reject a mismatch, counted in
+    `stale_event_rejections`. Control: the owner generation alone admits the left provider's edge.
+
+Recorded, not changed:
+
+- A failed appearance apply after a successful source rebuild rebuilds the sources twice: once in place, then in the
+  rebuild's fresh start.
+- One in-flight image from a removed folder may still present once. The prefetcher's in-flight work is invalidated, but an
+  image already handed to a display is not recalled.
+- If `build_image_prefetcher` raises, the old prefetcher is kept, still bound to the old queue, and the function returns
+  True. The failure is logged as a warning only.

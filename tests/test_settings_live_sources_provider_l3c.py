@@ -1,0 +1,437 @@
+"""L3-c: a Settings session that changes the photo sources or the Media widget's provider keeps the running generation.
+
+Sources: every ``sources`` key the engine's source initialisation reads is the ``SOURCES`` group, held while the dialog
+is open (the engine's own source route defers while Settings is open) and applied at the kept close by ONE in-place
+rebuild of the sources, the queue, the prefetcher and the background refresh
+(``engine_handlers.reinitialize_sources_in_place``); a failed rebuild is the labelled rebuild with the change handed on.
+Provider: ``widgets.media.provider`` is a family leaf of the Media instance; the binder's config move reaches the model's
+``apply_config``, which hands the provider to its Media and app-volume runtime services.
+
+Gates, each with a negative control:
+
+* the close: a source edit keeps the generation and rebuilds the sources once, while parked, before the unpark; a
+  dialog-only source key and a reverted edit rebuild nothing; a failed in-place rebuild takes the rebuild with the
+  change handed on;
+* the engine: what the in-place rebuild leaves running (folders, queue, ratio, coordinator settings, prefetcher, refresh
+  timer) equals what a fresh start's source initialisation configures from the same store, built by the REAL engine
+  methods; the old refresh timer is stopped and deleted, the old coordinator stopped once;
+* the provider: on the REAL display manager (two offscreen displays), a session's provider edit leaves every display's
+  Media model and both runtime services on the provider a fresh bind reads from the store, and keeps the generation.
+
+Stored values are test-owned (temporary folders, a synthetic feed address that is never fetched: the coordinator is a
+double); expectations come from the store and the fresh-start route, never pinned values.
+"""
+from __future__ import annotations
+
+import types
+from types import SimpleNamespace
+
+import pytest
+
+from engine import engine_handlers as h
+from engine import settings_live_apply as live
+from tests.test_settings_live_apply_l2b import live_rig  # noqa: F401  (fixture)
+from tests.test_settings_live_apply_l2b_manager import _two_displays
+from tests.test_settings_live_edit_l2c import _deliver
+from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
+
+
+# --- the classification ---------------------------------------------------------------------------------------------
+
+def _stored_source_keys(settings) -> list[str]:
+    """The flat ``sources`` keys this store holds (the store names the section's leaves flat, pools per leaf)."""
+    section = settings.get("sources")
+    keys = []
+    for leaf, value in dict(section).items():
+        if isinstance(value, dict):
+            keys.extend(f"sources.{leaf}.{inner}" for inner in value)
+        else:
+            keys.append(f"sources.{leaf}")
+    return keys
+
+
+def test_every_stored_source_key_is_the_sources_group_or_dialog_read(settings_manager):
+    keys = _stored_source_keys(settings_manager)
+    assert keys
+    for key in keys:
+        assert live.FLAT_APPEARANCE_KEYS.get(key) in {live.SOURCES, live.DIALOG_READ}, key
+        assert live.changes_image_sources(key) == (live.FLAT_APPEARANCE_KEYS[key] == live.SOURCES), key
+    assert live.changes_image_sources("sources") and live.changes_image_sources("sources.synth_unknown")
+    assert not live.changes_image_sources("widgets.media")
+
+
+# --- the close ------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def srig(live_rig, monkeypatch):  # noqa: F811
+    """L2-b's ordering rig; the in-place source rebuild records its turn in the order and returns ``srig.rebuilds``."""
+    rig_ = live_rig
+    rig_.rebuilds = True
+    monkeypatch.setattr(h, "reinitialize_sources_in_place", lambda engine: rig_.order.append("sources") or rig_.rebuilds)
+    return rig_
+
+
+def _source_session(rig_, tmp_path, *, key="sources.folders", value=None):
+    rig_.open()
+    rig_.manager.set(key, [str(tmp_path / "synth_photos")] if value is None else value)
+    rig_.engine._sources_changed_during_settings = True       # what the engine's own source route does while open
+    _deliver()
+    assert "sources" not in rig_.order                         # held while open: nothing rebuilds per edit
+    _close(rig_)
+
+
+def test_a_source_edit_keeps_the_generation_and_rebuilds_the_sources_once_while_parked(srig, tmp_path):
+    _source_session(srig, tmp_path)
+    assert srig.stops == []
+    assert srig.order == ["park", "sources", "snapshot", "unpark"]
+    assert srig.engine._sources_changed_during_settings is False
+    assert srig.engine._settings_session is None and srig.engine._settings_dialog_active is False
+
+
+def test_a_source_edit_beside_an_appearance_edit_applies_both_in_place(srig, tmp_path):
+    srig.open()
+    srig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    srig.manager.set("sources.local_ratio", int(srig.manager.get("sources.local_ratio")) % 100 + 1)
+    srig.engine._sources_changed_during_settings = True
+    _close(srig)
+    assert srig.stops == [] and srig.order[:3] == ["park", "sources", "snapshot"] and "unpark" in srig.order
+
+
+def test_negative_control_without_the_sources_entry_a_source_edit_rebuilds(srig, tmp_path, monkeypatch):
+    monkeypatch.setattr(live, "FLAT_APPEARANCE_KEYS",
+                        {k: v for k, v in live.FLAT_APPEARANCE_KEYS.items() if k != "sources.folders"})
+    _source_session(srig, tmp_path)
+    assert srig.stops == [{"exit_app": False, "reason": "settings"}] and srig.order == ["park"]
+
+
+def test_a_failed_in_place_rebuild_is_the_labelled_rebuild_with_the_change_handed_on(srig, tmp_path, caplog):
+    srig.rebuilds = False
+    _source_session(srig, tmp_path)
+    assert srig.stops == [{"exit_app": False, "reason": "settings"}] and srig.order == ["park", "sources"]
+    (restart,) = srig.continued()
+    assert restart.args[-1] is True and srig.engine._sources_changed_during_settings is True
+    assert any("Sources not reinitialized in place" in r.getMessage() for r in caplog.records)
+
+
+def test_a_dialog_only_source_key_settles_the_deferral_and_rebuilds_nothing(srig, tmp_path):
+    current = srig.manager.get("sources.guided_setup_silenced")
+    _source_session(srig, tmp_path, key="sources.guided_setup_silenced", value=not bool(current))
+    assert srig.stops == [] and "sources" not in srig.order
+    assert srig.engine._sources_changed_during_settings is False   # the running sources are what the store names
+
+
+def test_a_reverted_source_edit_settles_the_deferral_and_rebuilds_nothing(srig, tmp_path):
+    start = srig.manager.get("sources.folders")
+    srig.open()
+    srig.manager.set("sources.folders", [str(tmp_path / "synth_photos")])
+    srig.manager.set("sources.folders", start)
+    srig.engine._sources_changed_during_settings = True
+    _close(srig)
+    assert srig.stops == [] and "sources" not in srig.order
+    assert srig.engine._sources_changed_during_settings is False
+
+
+def test_negative_control_the_deferral_alone_decides_and_a_reverted_edit_rebuilds(srig, tmp_path, monkeypatch):
+    """Before L3-c the deferral flag alone decided: the same reverted edit took the full rebuild."""
+    from engine import settings_session as s
+    monkeypatch.setattr(s, "_image_sources_changed",
+                        lambda engine, session, net_keys: bool(engine._sources_changed_during_settings))
+    start = srig.manager.get("sources.folders")
+    srig.open()
+    srig.manager.set("sources.folders", [str(tmp_path / "synth_photos")])
+    srig.manager.set("sources.folders", start)
+    srig.engine._sources_changed_during_settings = True
+    _close(srig)
+    assert "sources" in srig.order          # a source rebuild for a store that names the running sources
+
+
+# --- the engine: the in-place rebuild equals a fresh start's source initialisation ----------------------------------
+
+class _Coordinator:
+    """The RSS coordinator where the network would be touched: its settings and its stop route."""
+
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+        self.stop_calls = 0
+        self.is_stopped = False
+        self.state = None
+        self.source_count = len(kwargs.get("feed_urls") or ())
+
+    def request_stop(self):
+        self.stop_calls += 1
+        self.is_stopped = True
+
+    def warm_cache(self):
+        return 0
+
+    def get_cached_images(self):
+        return []
+
+    def settings(self):
+        k = self.kwargs
+        return (tuple(k["feed_urls"] or ()), k["pool_selection"], k["save_to_disk"], k["save_directory"],
+                k["target_total_images"])
+
+
+class _Threads:
+    """The thread manager's scheduling surface: recurring timers are real (never started windows), recorded."""
+
+    def __init__(self):
+        self.timers = []
+
+    def schedule_recurring(self, interval_ms, callback):
+        from PySide6.QtCore import QTimer
+        timer = QTimer()
+        timer.setInterval(int(interval_ms))
+        timer.timeout.connect(callback)
+        timer.start()
+        self.timers.append(timer)
+        return timer
+
+    def single_shot(self, *_a, **_k):
+        pass
+
+
+class _EngineStandIn(SimpleNamespace):
+    """Weak-referenceable (the prefetcher holds its engine weakly)."""
+
+    __slots__ = ("__weakref__",)
+
+
+def _engine(settings):
+    """An engine stand-in whose source methods are the REAL ``ScreensaverEngine`` ones."""
+    from engine.screensaver_engine import ScreensaverEngine as E
+
+    engine = _EngineStandIn(
+        settings_manager=settings, thread_manager=_Threads(), resource_manager=None, display_manager=None,
+        folder_sources=[], image_queue=None, rss_coordinator=None, _image_cache=None, _prefetcher=None,
+        _rss_refresh_timer=None, _sources_changed_during_settings=False, _image_sources_waiting_for_display=True,
+        _image_ban_store=None, _running=True, _shutting_down=False, _prefetch_ahead=2, _runtime_generation=1,
+        error_occurred=SimpleNamespace(emit=lambda *_a: None), states=[], rss_loads=0)
+    for name in ("_initialize_image_sources", "_initialize_rss_source", "_initialize_sources", "_build_image_queue",
+                 "_initialize_cache_prefetcher", "_start_rss_background_refresh_if_needed"):
+        setattr(engine, name, types.MethodType(getattr(E, name), engine))
+    engine._wallpaper_required_size = lambda: (1920, 1080)
+    engine._display_selection_suspended = lambda: False
+    engine._background_refresh_rss = lambda: None
+    engine._load_rss_images_async = lambda: setattr(engine, "rss_loads", engine.rss_loads + 1)
+    engine._transition_state = lambda state: engine.states.append(state.name)
+    engine._is_state = lambda *_s: False
+    return engine
+
+
+def _fresh_start(settings):
+    """A fresh start's source initialisation (``start``: the image sources, then the background refresh)."""
+    engine = _engine(settings)
+    engine._sources_changed_during_settings = True
+    assert engine._initialize_image_sources()
+    engine._start_rss_background_refresh_if_needed()
+    return engine
+
+
+def _running(engine):
+    queue, coordinator, prefetcher, timer = (engine.image_queue, engine.rss_coordinator, engine._prefetcher,
+                                             engine._rss_refresh_timer)
+    return {
+        "folders": [str(source.folder_path) for source in engine.folder_sources],
+        "queue": sorted(str(meta.local_path) for meta in queue.get_all_images()),
+        "local_ratio": queue.get_local_ratio(),
+        "coordinator": None if coordinator is None else coordinator.settings(),
+        "rss_loads": engine.rss_loads,
+        "prefetcher": None if prefetcher is None else (
+            prefetcher._cache is engine._image_cache, prefetcher._max_pending_requests,
+            prefetcher._max_pending_scaled_bytes),
+        "timer": None if timer is None else (timer.isActive(), timer.interval()),
+    }
+
+
+@pytest.fixture
+def sources_store(qt_app, settings_manager, tmp_path, monkeypatch):
+    """A test-owned source configuration: two photo folders, no feed and no pool to start with."""
+    import engine.engine_rss as engine_rss
+    import engine.screensaver_engine as screensaver_engine
+
+    monkeypatch.setattr(screensaver_engine, "RSSCoordinator", _Coordinator)
+    monkeypatch.setattr(engine_rss, "random", SimpleNamespace(randint=lambda _a, _b: 0))   # the refresh jitter
+    folders = []
+    for name in ("synth_a", "synth_b"):
+        folder = tmp_path / name
+        folder.mkdir()
+        for index in range(2):
+            (folder / f"{name}_{index}.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+        folders.append(str(folder))
+    settings_manager.set("sources.folders", [folders[0]])
+    settings_manager.set("sources.rss_feeds", [])
+    settings_manager.set("sources.wallpaper_pools.enabled", False)
+    settings_manager.set("sources.rss_save_to_disk", False)
+    yield settings_manager, folders, tmp_path
+    qt_app.processEvents()
+
+
+def _add_a_feed(settings, folders, tmp_path):
+    settings.set("sources.folders", [folders[1]])
+    settings.set("sources.rss_feeds", ["https://synthetic.invalid/l3c.rss"])
+    settings.set("sources.rss_refresh_minutes", int(settings.get("sources.rss_refresh_minutes")) + 3)
+    settings.set("sources.local_ratio", int(settings.get("sources.local_ratio")) % 100 + 1)
+    settings.set("sources.rss_save_to_disk", True)
+    settings.set("sources.rss_save_directory", str(tmp_path / "synth_saved"))
+
+
+def test_the_in_place_rebuild_equals_a_fresh_start_and_arms_the_refresh_it_configures(sources_store):
+    settings, folders, tmp_path = sources_store
+    engine = _fresh_start(settings)
+    assert engine.rss_coordinator is None and engine._rss_refresh_timer is None
+    _add_a_feed(settings, folders, tmp_path)
+    assert h.reinitialize_sources_in_place(engine) is True
+    fresh = _fresh_start(settings)
+    assert _running(engine) == _running(fresh)
+    assert _running(engine)["timer"] is not None and _running(engine)["timer"][0]       # armed by the change
+    assert _running(engine)["prefetcher"] is not None and _running(engine)["coordinator"] is not None
+    assert engine.states == ["REINITIALIZING", "RUNNING"]
+
+
+def test_the_in_place_rebuild_stops_the_old_timer_and_coordinator_and_drops_the_refresh_with_the_feed(
+        sources_store, qt_app):
+    from PySide6.QtCore import QCoreApplication, QEvent
+    settings, folders, tmp_path = sources_store
+    _add_a_feed(settings, folders, tmp_path)
+    engine = _fresh_start(settings)
+    old_timer, old_coordinator, old_prefetcher = engine._rss_refresh_timer, engine.rss_coordinator, engine._prefetcher
+    assert old_timer is not None and old_timer.isActive()
+    destroyed = []
+    old_timer.destroyed.connect(lambda *_a: destroyed.append(True))
+    settings.set("sources.rss_feeds", [])
+    settings.set("sources.folders", [folders[0]])
+    engine.rss_loads = 0                                           # count the loads this rebuild starts
+    assert h.reinitialize_sources_in_place(engine) is True
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert destroyed == [True]                                     # ``stop_qtimer_safe``: stopped, then deleteLater
+    assert old_coordinator.stop_calls == 1 and engine.rss_coordinator is None
+    assert old_prefetcher is not None and engine._prefetcher is not None and engine._prefetcher is not old_prefetcher
+    assert _running(engine) == _running(_fresh_start(settings))    # no feed: no refresh timer, as a fresh start
+
+
+def test_negative_control_a_rebuild_that_leaves_the_timer_keeps_a_dead_refresh(sources_store, monkeypatch):
+    """The pre-L3-c route: the timer neither stopped nor re-armed (simulated by restoring the old field on return)."""
+    settings, folders, tmp_path = sources_store
+    _add_a_feed(settings, folders, tmp_path)
+    engine = _fresh_start(settings)
+    old_timer = engine._rss_refresh_timer
+    real = h.reinitialize_sources_in_place
+
+    def without_the_timer(engine_):
+        import engine.engine_lifecycle as lifecycle
+        monkeypatch.setattr(lifecycle, "stop_qtimer_safe", lambda *_a, **_k: None)
+        engine_._start_rss_background_refresh_if_needed = lambda: None
+        try:
+            return real(engine_)
+        finally:
+            engine_._rss_refresh_timer = old_timer
+    settings.set("sources.rss_feeds", [])
+    assert without_the_timer(engine) is True
+    assert old_timer.isActive() and engine.rss_coordinator is None                  # a refresh with no feed behind it
+    assert _running(engine) != _running(_fresh_start(settings))
+
+
+def test_no_valid_source_fails_the_in_place_rebuild(sources_store):
+    settings, _folders, tmp_path = sources_store
+    engine = _fresh_start(settings)
+    settings.set("sources.folders", [])
+    assert h.reinitialize_sources_in_place(engine) is False
+    assert engine.states == ["REINITIALIZING", "RUNNING"]
+
+
+# --- the Media provider ---------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def media_displays(rig, qt_app, settings_manager, monkeypatch, qtbot):  # noqa: F811
+    """The journal rig over the REAL display manager (two offscreen displays) with the Media widget bound."""
+    settings_manager.set("widgets.media.enabled", True)
+    generator = _two_displays(qt_app, settings_manager, monkeypatch, qtbot, unentried=False)
+    manager = next(generator)
+    rig.engine.display_manager = manager
+    try:
+        yield rig, manager
+    finally:
+        _deliver()
+        next(generator, None)
+
+
+def _other_provider(current: str) -> str:
+    from core.media.provider_registry import MEDIA_PROVIDER_REGISTRY
+    return next(provider for provider in MEDIA_PROVIDER_REGISTRY if provider != current)
+
+
+def _media_models(manager):
+    models = [unit.presenter.presentation_for_widget_id("media") for unit in manager.displays]
+    assert all(models), "the Media widget is bound on every display"
+    return [presentation.model for presentation in models]
+
+
+def _store_provider(settings) -> str:
+    from core.settings.models._widget_settings import MediaWidgetSettings
+    return MediaWidgetSettings.from_mapping(settings.get_widgets_map()["media"]).provider
+
+
+def _providers(manager):
+    return [(m.config.provider, m._runtime_service.provider, m._volume_runtime_service.configured_provider)
+            for m in _media_models(manager)]
+
+
+def _provider_session(rig_, manager):
+    start = _store_provider(rig_.manager)
+    assert {p for row in _providers(manager) for p in row} == {start}
+    rig_.open()
+    target = _other_provider(start)
+    rig_.manager.set("widgets.media.provider", target)
+    _deliver()
+    _close(rig_)
+    return start, target
+
+
+def test_a_provider_edit_reaches_the_media_runtime_on_every_display_and_keeps_the_generation(media_displays):
+    rig_, manager = media_displays
+    _start, target = _provider_session(rig_, manager)
+    assert rig_.stops == [] and rig_.engine.display_manager is manager
+    fresh = _store_provider(rig_.manager)               # what a fresh bind's services and model read
+    assert fresh == target
+    assert _providers(manager) == [(fresh, fresh, fresh)] * len(manager.displays)
+    assert rig_.manager.get("widgets.media.provider") == target                     # never written back
+
+
+def test_negative_control_without_the_provider_leaf_the_edit_rebuilds(media_displays, monkeypatch):
+    rig_, manager = media_displays
+    monkeypatch.setitem(live.APPEARANCE_TABLE, "widgets.media",
+                        {k: v for k, v in live.APPEARANCE_TABLE["widgets.media"].items() if k != "provider"})
+    _provider_session(rig_, manager)
+    assert rig_.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def _retire_the_shared_owner(manager, monkeypatch, start: str) -> None:
+    """Each Media lease's shared owner as a retired one: ``set_provider`` refuses (``_SharedMediaRuntimeOwner`` returns
+    False when ``_retired``), so ``set_provider_runtime`` puts the owner's old provider back on the lease."""
+    retired = SimpleNamespace(provider=start, set_provider=lambda *_a, **_k: False)
+    for model in _media_models(manager):
+        monkeypatch.setattr(model._runtime_service, "_owner", retired)
+
+
+def test_audit_s4_a_retired_owner_that_keeps_the_old_provider_fails_the_apply_into_the_rebuild(
+        media_displays, monkeypatch, caplog):
+    rig_, manager = media_displays
+    _retire_the_shared_owner(manager, monkeypatch, _store_provider(rig_.manager))
+    _start, target = _provider_session(rig_, manager)
+    assert rig_.stops == [{"exit_app": False, "reason": "settings"}]                # the labelled rebuild
+    assert any("the Media runtime kept provider" in r.getMessage() for r in caplog.records)
+    assert rig_.manager.get("widgets.media.provider") == target                     # the store is not healed back
+
+
+def test_negative_control_without_the_divergence_check_the_retired_owner_is_kept_behind_the_store(
+        media_displays, monkeypatch):
+    from rendering.quick.widgets.media import MediaPresentationModel
+    rig_, manager = media_displays
+    start = _store_provider(rig_.manager)
+    _retire_the_shared_owner(manager, monkeypatch, start)
+    monkeypatch.setattr(MediaPresentationModel, "live_apply_divergence", lambda self: None)
+    _start, target = _provider_session(rig_, manager)
+    assert rig_.stops == []
+    assert {row[1] for row in _providers(manager)} == {start} != {target}           # the ruling broken: store names another
