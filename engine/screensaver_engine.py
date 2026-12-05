@@ -755,7 +755,10 @@ class ScreensaverEngine(QObject):
         from engine.engine_rss import get_rss_startup_target_total
         from sources.rss.pools import read_pool_selection
 
+        previous = self.rss_coordinator
         self.rss_coordinator = None
+        if previous is not None and not previous.is_stopped:
+            previous.request_stop()
         rss_feeds = self.settings_manager.get('sources.rss_feeds')
         pool_selection = read_pool_selection(self.settings_manager)
         if not rss_feeds and not pool_selection.active_ids:
