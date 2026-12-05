@@ -2435,7 +2435,10 @@ follow-ups with their evidence folders).
       (so no double cost), and it resumes at close with rebased clocks, a fenced first frame and a fade. Gate
       additions: its counters and GPU time are flat while the session is open; after 50 cycles the settled
       pacing figures and memory sit within the run's own baseline; the first frame after each resume is current.
-      What a parked Visualizer shows (held frame, dimmed or not) is ruled when the agent reports.
+      What a parked Visualizer shows: its last frame, slightly dimmed (operator, 5 Dec: "Last frame a bit dimmed
+      is a good idea if it can be clean."). Sent to the agent: drawn by the existing presenter on the held frame,
+      no work once the fade has settled, no seam at the card's edge, resume ends on a current frame; if it cannot
+      be clean inside L1, the plain held frame and a named follow-up.
   - [ ] Audit, operator 5 Dec ("double check that no settings that depended on the old constant rewrite settings
     are broken, I believe visualizer technical keys used to"): read-only, Opus Medium, agent `a9728251ffc96df32`.
     Normalisation or stripping done only at serialise time, keys that exist only because a full dump wrote them,
