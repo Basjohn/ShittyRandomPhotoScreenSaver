@@ -317,27 +317,36 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     translucent (alpha 255 in the body, 1 in the margin, with a negative control).
   - Tooltip: the two Borderless tooltips are rich text and wrap (239 px). The agent could not reproduce the
     single unwrapped line offscreen, so that is fixed by construction, not shown against the fault.
-  - [ ] Not yet seen on the real dialog: the new corners with real blur, the tooltip wrap, the opaque Matte
-    window. With the next real-window check.
-  - [ ] Settings look, round 2 (operator, 5 Dec, three messages with screenshots). One Sonnet agent, worktree;
-    the lead judges every capture over the dark and the bright wallpaper and checks the popup on a real window.
-    Agent `a2d45788f9e6ca2b2`, Sonnet, dispatched 5 Dec.
-    - [ ] Jagged corners with Borderless Settings on ("the rounder borderless corners is fine though the corners
-      appear jagged"). Lead's zooms of Matte Graphite at 1.5x show stepped corners on the sidebar panel, the
-      navigation tabs and the window edge; the painted fields are smooth. Lead's reading, to be proved: a style
-      sheet's `border-radius` without a border clips its fill with an unsmoothed clip, and the border stroke
-      used to hide it.
-    - [ ] The cast under a field reads as a second box, not a shadow ("Why is there a double box under the
-      combobox instead of just the drop shadow? Is this a repeated issue? We need design consistency."). The
-      cast is the theme's `input.spin_combo` shadow: blur 0, offset 6/8, black at 120, the same hard-edged kind
-      as the tab, pill and bucket casts, so yes, it repeats on every control. Lead's ruling: a cast must read as
-      a shadow on every theme (soft edge, darker than what it falls on, one family of offsets), drop shadows stay.
-      Withdrawn the same day; operator: "The 'shadow' is a bit suspect since the double box has a drop shadow in
-      those examples. We want a drop shadow but it should have the look of bordered." So borderless draws an extra
-      layer under the body; the agent finds and removes it and the borderless cast is the bordered cast (sent).
-    - [ ] Bordered combo list (operator's Reddit Source screenshot): the list's top corners show an unstyled
-      square frame outside the rounded outline, and its outline is thinner than the field's and uneven. The
-      offscreen outline test passes, so the frame is what a real popup window adds.
+  - [ ] Not yet seen on the real dialog: the tooltip wrap and the opaque Matte window. (The corners, casts and
+    combo lists were seen on Display 1 on 5 Dec, below.)
+  - Settings look, round 2 (operator, 5 Dec): done, merged `a768aaa84`, lead's real-window fixes `5fab0b104` and
+    `39598f318`. Agent `a2d45788f9e6ca2b2` (Sonnet), retired. Evidence:
+    `.artifacts/evidence/settings/borderless_settings/20261205_look2/` (offscreen, before and after) and
+    `20261205_look2_real_window/` (Display 1, three themes, both wallpapers, bordered and borderless).
+    - Jagged corners and the "second box" were one cause, and the lead's clip reading was wrong: Borderless makes
+      the decorative border transparent, a style sheet fills only to the middle of a non-opaque border, and the
+      cast was still cut from the full rectangle, so a ring of bare backdrop sat between fill and cast. The cast
+      is now the bordered cast (same offset, far edge, colour) cut by the visible fill, in both painters
+      (`fitted_cast_path`, `fill_band` in `ui/widgets/control_shadow.py`). No theme or shadow token changed.
+    - Combos, both modes: the cast fell from the widget rectangle, which is taller than the drawn pill by the
+      style's margins (about 8 px); it now falls from the visible frame (`visible_body`).
+    - Combo list: the popup window gives up the native drop shadow and is frameless, the view's border only
+      reserves the width, and one stroke (`ComboPopupOutline`) draws the outline at the field's border width.
+      The frameless flag and the solid surface (`@@solid:` macro) are the lead's: on the real window the list
+      kept an opaque black backing outside its rounded shape (black squares, large in Borderless), which no
+      offscreen capture shows. Rule kept: a popup change is judged on a real window.
+    - Selected list row: its accent line is the left border and curved with the rounder Borderless row (operator,
+      5 Dec); the row's left corners are now square, the line straight.
+    - Found by the same real-window run, the lead's own Font fix: the Font list grew by the difference on every
+      open (418 to 2964 px), because a fixed width outlives the popup. The width is now absolute, with a
+      repeated-open test that fails on the old code.
+    - The operator's installed Dashboard was running topmost on Display 1 during the check; a real-window capture
+      must raise its own windows above it (done in the scratch driver) or it grabs the Dashboard.
+    - [ ] Left by the agent: `_body_radius` assumes fields and combos are pills (half the height) though some
+      style radii are 17 to 20; the Studio chrome cast (`ui/studio/chrome.py`) still uses the unfitted
+      `cast_shadow_path`. Check both when the Studio is next captured in Borderless.
+    - [ ] Not run: `tests/test_settings_*` as a whole after this merge (the agent's broad run was stopped at
+      55 %, its failures unread). With the next chunked suite.
 - Side defects: `test_a_latched_button_reads_clearly_inset` and
   `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) failed in the
   Borderless agent's related-files run but pass alone and after the dialog tests the triage agent tried
@@ -882,7 +891,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         first, then the title goes to one line, then summary and meta are left out whole (a second defect found
         on the way: the title painted over the meta line). Evidence
         `.artifacts/evidence/widgets/card_overflow/20261205_fit/`.
-      Next: Settings look round 2 and L1 (both with agents), then L1's audit.
+      Next: L1 (agent running), then L1's audit. Settings look round 2 is merged.
       Design ruled by the lead, 5 Dec (replaces "stored once" above; build agent `a1b825e91d7c489ae`, Sonnet 5.5
       Medium, worktree, dispatched 5 Dec 02:25Z):
       - A third owner, `terrain`, file `settings_v3.terrain.json`, same envelope as the Visualizer file (it names
