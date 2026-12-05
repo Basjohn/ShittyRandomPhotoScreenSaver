@@ -2367,6 +2367,8 @@ follow-ups with their evidence folders).
     it belongs on both, so it lands here when the unification leaves a single page.
     Named by the operator on 4 Dec: the unified page carries two buttons, "Borderless Settings" and "Borderless
     Widgets", each a two-line label in one button (the treatment built with the Borderless Settings box in section 1).
+  - The next box's inventory half (read-only table: file, line, value, element, covering role if any; no product
+    edits, no new roles): held by the operator's Codex session since 5 Dec (own branch from `main`); no agent here takes it. The lead reviews what comes back before any merge.
   - [ ] **Semantic completeness audit alongside unification (operator, 18 Nov):** inventory presently hardcoded colours, alpha, tint and *reasonably independent* material surfaces across Settings, ordinary widgets and fullscreen overlays; give missing eligible elements typed roles **where the element genuinely has an authored surface/ink purpose**, especially the Media Control Bar (distinct from the Media card), volume child, branded headers, seekbar track/fill and overlay controls. Seed every new role with the **effective visual value the element renders today**, including existing style overrides, so the default unified theme is visually unchanged unless the operator explicitly requests a change. Preserve fullscreen Now Playing’s two fill-opacity biases as neutral-zero adjustments on the resolved Normal semantic alpha, not new standalone colour authority or preset metadata. Preserve shared renderer/semantic ownership and per-element inheritance/Normal overrides; avoid indiscriminate material passes for decorative lines, tiny fills or already-correct surfaces. Prove baseline parity with before/after pixels before re-authoring aesthetics.
   - [ ] **Media application-volume child border thickness becomes semantic at M4 (operator, 19 Nov):** introduce an authored, typed `media.volume.outline.width` thickness role shared by both the vertical track and its filled-level outline, and use the current **2.5 logical px** as the unified-theme baseline. The Widgets → Media → Volume Control **Outline Width** setting, added before M4, must then become an explicit override of that role; an untouched/default value must inherit the theme instead of freezing all users at 2.5 px. Preserve non-default user-authored widths across migration, including zero (intentional no outline). Keep the material-border 20% alpha adjustment and the single-stroke clipping behavior independent of thickness. Confirm round-trip, theme switch/reset, DPI scaling, both alignment sides, Normal/material states and no new renderer or capture.
   - [ ] **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow.** Each role (for example
@@ -2836,6 +2838,7 @@ Every `[~]` box in this plan that says "D1 run", "Studio run on D1" or "Frozen r
 
 ### 1B.16 Tooling (Docs/Reference/Tooling.md)
 
+- Held by the operator's Codex session since 5 Dec (own branch from `main`); no agent here takes it. The lead reviews what comes back before any merge; Codex reports on the two retire candidates, the lead deletes.
 - [ ] Candidates to retire (Tooling.md's table; the operator keeps useful tools, so the lead judges each and deletes
   only what is dead and superseded, recording the reason): high confidence `verify_compile.py` (repo root) and
   `.github/tools/linux_smoke_dist.py` (a stale copy no workflow runs); the medium and low rows stay unless a caller
@@ -3034,6 +3037,7 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
 
 ### 1D.9 Linux credential encryption, port from the archived branch (Opus Medium, low priority; Linux is best effort)
 
+- Held by the operator's Codex session since 5 Dec (own branch from `main`); no agent here takes it. The lead reviews what comes back before any merge; credential storage, so an audit before merge.
 - [ ] The Linux branch was deleted on 13 Nov and archived as tag `archive/linux-branch-2026-11-05`. Its one unported
   piece: Linux credentials through a per-user key in the Secret Service keyring (`core/secret_service_key.py`,
   the `core/windows/dpapi.py` rework, no plaintext fallback). Port it onto today's `dpapi.py` without changing
