@@ -820,3 +820,38 @@ close that skips the stage, an admission out of build order. A disable leaves no
 services); control: the stage skipped. On/off/on replaces nothing; control: no hold. A refused admission and a refused
 retirement are the logged rebuild; control: a swallowed refusal. The release count and its control; the collection
 after the retire. Watched failing under a product mutation: skipping the payload hydration fails the CUSTOM gate.
+
+## L3-g as built
+
+The Edit commit route (`QuickCustomLayoutOwner.save` → `commit_custom_session` → `_live_commit_topology_reason` →
+`_promote_live_geometry_commit`), one route, no second one.
+
+- New admissions: none reach an Edit Save on today's code, so none were routed. Every session item is admitted from a
+  bound widget with `baseline_enabled` from the store (`_admit_ordinary_items`) or `True` (the Visualizer and its parked
+  profiles). `current_enabled` is only ever set to False (`apply_remove_action`), back to the baseline
+  (`restore_baseline`) or to its own earlier value (Undo). A bound widget whose store says off needs the store to change
+  under a running generation, which the Settings close now applies (L3-a, L3-b) or rebuilds, and the dialog is modal.
+  `_presence_change_live_commit_is_coherent` still refuses a `baseline_enabled` False item (unreachable).
+- What an Edit Save still rebuilt for, found on today's code: an ordinary widget moved to another display by its
+  gesture and then closed (X) in the same Edit. `_presence_change_live_commit_is_coherent` refused any presence item
+  whose display moved, so the Save asked for `save_continue`, though the store it had just written turns the widget off;
+  until then the moved card stayed on the other display, its family still bound to the first. Now
+  (`_retires_a_moved_ordinary_item`) such an item, when the move is exact (the source presenter still owns the family
+  and the target host holds that very retained item), is a retirement: it is skipped by the topology pass and the
+  promotion retires it through its source presenter (`retire_live_custom_layout_item`), which retires the moved card
+  where it is. Its stored display and route are values of a widget that is off.
+- Still a rebuild, and why: a Visualizer moved and then closed (its owner transfer is atomic in the gesture, so a live
+  retire is likely sound, but no rig drives it: not changed); an inexact ordinary move; a monitor route that differs on
+  an item that kept its display (moved away and back: the commit narrows the stored route, which changes where a fresh
+  start shows the widget; not analysed further); a slot transaction's explicit deferral; a corrupt retained runtime.
+
+Release: the retired family, its model and its retained item die by Qt's deferred deletion and reference counting, with
+no collection (weakrefs, collector disabled, after the posted deferred deletes).
+
+Not proved: pixels; the Visualizer case; more than one item moved and closed in one Save.
+
+Tests: `tests/test_custom_layout_live_commit_l3g.py` (4), on the two-display Edit rig (two real clock displays, the
+real owner, a real store; the clock is test-routed to the first display). Moved then closed: no reload, the store says
+off, nothing of the clock remains on either display. Controls: without the new case the Save asks for `save_continue`
+and the card remains; an inexact move keeps the existing classification. The release count. Watched failing under a
+product mutation (the case disabled): the gate and the release test fail with `save_continue`.
