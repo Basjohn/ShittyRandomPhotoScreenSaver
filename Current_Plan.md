@@ -851,8 +851,7 @@ Context
   its line numbers predate the edits), an agent drafts and the lead decides:
   - [ ] Findings written as boxes (the R-175 block, 7.1's "Open:" lines, 1B.8's theme-authoring numbers): one step each,
     the figures to their evidence document.
-  - [ ] "Learned levels still in other modes" (section 3): per mode, the root-cause, contract, fix, guard and evidence
-    steps.
+  - [x] "Learned levels still in other modes" (section 3): withdrawn 6 Dec, see there.
   - [ ] 1.7a's first two boxes against M1, M2 and M2b: delete what those landed.
 ### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
 
@@ -3276,7 +3275,8 @@ engineering decisions based on the project and architecture?"). The operator may
 - **Decided:** the hierarchical sub-semantics stay in the unified theme, on the condition already written in
   their box: resolved once at theme load and on change into flat per-element values, zero recurring work.
 - **Operator (6 Dec):** music reactivity is not changed or touched; the reactive proofs already exist. The
-  learned-levels list in section 3 is a record only. No reactivity work starts without the operator asking.
+  learned-levels box of 7 Nov in section 3 is withdrawn as stale. No reactivity work starts unless the
+  operator asks.
 - **Decided:** after a live mode switch from Settings, a custom Visualizer rectangle stored in the old
   single-profile form follows to the new mode, as a restart does: a live change must end where a fresh start
   from the same store would. The menu switch is NOT changed by this. (defect box in 1B.8, not started)
@@ -3304,19 +3304,10 @@ engineering decisions based on the project and architecture?"). The operator may
 - The lead decides, and decides no, whether a matched-GPU repeat game60 pair sizes the frame-age gain (§1 8b P2; game60
   is capped and operator-gated; gates 3/4 and their measurement limits are in the design record).
 
-- [ ] **Learned levels still in other modes (lead audit, 7 Nov; operator: "Adaptivity is the enemy"):**
-  **ON HOLD, not to be worked (operator, 6 Dec: reactivity is not changed or touched; the reactive proofs
-  already exist). Kept as a record only.** Move each to
-  absolute audibility and fixed scales, mode by mode, with continuous-play evidence. The bus presence ratio
-  (`musical_weight`, a 6 s running level) still gates:
-  - [ ] Spline Curve (`devcurve_frame_runtime.py`); it also divides its body by a remembered peak
-    (`devcurve_runtime.py`, 20 s memory, not opt-in), and its accents read a lane "above its own recent mean"
-    (reactivity guide §13D, guide pass 8 Nov).
-  - [ ] Extruded Bubble (`extruded_bubble_frame_runtime.py`).
-  - [ ] Neon Lake (`logical_frame_capture.py`, `rendering/gl_programs/shockwave_grid_program.py`).
-  - [ ] Oscilloscope.
-  - [ ] Sphere.
-  - [ ] `tools/labs/waveform_ribbon_recorded_input.py` still uses `musical_weight` and no longer matches production.
+- [x] Withdrawn (6 Dec): "Learned levels still in other modes" was a lead audit of 7 Nov, a month stale.
+  Reactivity has since been accepted on its proofs and is not changed or touched (operator, 6 Dec). Nothing
+  in that list is work. The one tool note kept: `tools/labs/waveform_ribbon_recorded_input.py` no longer
+  matches production (a lab tool, no product effect).
 - [ ] **Vocal-band scorer into the music-response tool (8 Nov):** the PCM vocal-band (300-3400 Hz) series behind the
   mid-led routing evidence and guide §2C lives only in scratch (`lead_audit/vocal_band.py`); add it to
   `tools/visualizer_replay/waveform_music_response.py` as a lane so it survives scratch pruning.
