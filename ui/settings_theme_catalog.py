@@ -30,7 +30,7 @@ from ui.settings_theme_io import (
     discover_settings_theme_files,
     load_settings_theme_file,
 )
-from ui.settings_theme_runtime import set_active_settings_theme
+from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
 from ui.settings_theme_spec import (
     DEFAULT_DARK_SETTINGS_THEME,
     SettingsThemeSpec,
@@ -415,6 +415,32 @@ def activate_persisted_settings_theme(
     )
 
 
+def release_settings_theme_catalog(catalog: SettingsThemeCatalog) -> bool:
+    """Retire ``catalog`` with the Settings dialog that built it (its ``destroyed`` edge).
+
+    Every theme file's spec is parsed into the catalogue (tens of thousands of objects); its readers are Settings
+    surfaces only, and every dialog rebuilds it from disk before its first widget. Kept past the dialog, it sat in the
+    heap frozen at the display reveal, and under a live Settings session in the heap every full collection rescans.
+    The published catalogue shrinks to the built-in entry plus the active theme's entry (already held by the runtime),
+    so the active theme still resolves. Only the catalogue that is still published is replaced: a newer dialog's
+    catalogue is never released by an older dialog's teardown. Returns whether it was released.
+    """
+
+    global _current_settings_theme_catalog
+
+    if catalog is not _current_settings_theme_catalog:
+        return False
+    active = get_active_settings_theme()
+    builtin = catalog.builtin_default
+    kept = tuple(entry for entry in catalog.entries[1:] if entry.theme is active)[:1]
+    _current_settings_theme_catalog = SettingsThemeCatalog(
+        entries=(builtin, *kept),
+        issues=(),
+        canonical_default_path=catalog.canonical_default_path,
+    )
+    return True
+
+
 __all__ = [
     "BUILTIN_DEFAULT_THEME_ID",
     "CANONICAL_DEFAULT_THEME_FILENAME",
@@ -431,6 +457,7 @@ __all__ = [
     "get_current_settings_theme_catalog",
     "persist_settings_theme_selection",
     "read_persisted_theme_id",
+    "release_settings_theme_catalog",
     "resolve_persisted_settings_theme",
     "resolve_theme_selection",
 ]
