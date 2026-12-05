@@ -26,7 +26,9 @@ from PySide6.QtCore import QCoreApplication, QEvent
 from core.settings.default_contract import require_canonical_default
 from tests.test_studio_exit_every_mode import light_adapter
 
-FIRST, SECOND = "spectrum", "sphere"          # the operator's switch; spectrum carries the shape (lanes) instrument
+pytestmark = pytest.mark.usefixtures("native_core_loaded")     # a real Studio window needs the process core: load it in a lone run
+
+FIRST, SECOND = "spectrum", "sphere"        # the operator's switch; spectrum carries the shape (lanes) instrument
 
 
 @pytest.fixture

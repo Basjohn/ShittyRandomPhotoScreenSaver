@@ -102,13 +102,20 @@ def _surfaces(store, **kwargs):
 
 
 def _count_saves(monkeypatch, settings_manager):
+    """The durable Visualizer writes: a whole-map save (the tab's) or a view-only commit's store view write."""
     saves = []
     original = settings_manager.set_widgets_map
+    original_view = settings_manager.write_visualizer_view
 
     def counted(widgets, **kwargs):
         saves.append(widgets["spotify_visualizer"])
         return original(widgets, **kwargs)
+
+    def counted_view(mode, values):
+        saves.append(dict(values))
+        return original_view(mode, values)
     monkeypatch.setattr(settings_manager, "set_widgets_map", counted)
+    monkeypatch.setattr(settings_manager, "write_visualizer_view", counted_view)
     return saves
 
 
@@ -382,6 +389,8 @@ def test_view_pose_is_preview_only_unless_the_camera_checkbox_allows_the_orbit(
     controller.bridge.orbitBy(40.0, 0.0)
     controller.bridge.endOrbit()
     assert len(saves) == 1 and controller.session.committed_values[turn] != pytest.approx(before)
+    settings_manager.flush(timeout=5.0)
+    assert _stored(settings_manager)[turn] == pytest.approx(controller.session.committed_values[turn])   # persisted
     assert controller.evaluation_values()[f"{MODE}_scene_scale"] == pytest.approx(1.4)   # zoom stays preview
     controller.close()
 
@@ -504,6 +513,8 @@ def test_navigation_zoom_dolly_pan_reset_and_keep_view(qt_app, dialog_tab, setti
     assert saves == []                                         # navigation alone never saves
     controller.bridge.keepView()
     assert len(saves) == 1 and controller.session.committed_values[nav.zoom.key] == pytest.approx(nav.zoom.bounds[1])
+    settings_manager.flush(timeout=5.0)
+    assert _stored(settings_manager)[nav.zoom.key] == pytest.approx(nav.zoom.bounds[1])    # the kept lens is stored
     assert controller.evaluation_values()[nav.dolly.key] > dolly0     # dolly/pan stay preview views
     controller.bridge.resetCamera()                             # (double-click does the same)
     values = controller.evaluation_values()

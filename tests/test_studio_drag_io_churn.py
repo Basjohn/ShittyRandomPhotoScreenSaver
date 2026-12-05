@@ -260,6 +260,12 @@ def _per_move(counts, moves: int):
     return churn
 
 
+def _durable_saves(counts) -> int:
+    """The release's durable settings writes: the tab's one save, or, for a commit of view keys only (an orbit release,
+    Keep View), the store's one view write (``VisualizerSettingsStore._commit_view_only``). Never both."""
+    return counts.get("tab.save", 0) + counts.get("settings.write_visualizer_view", 0)
+
+
 def _drive(controller, surface, counter, begin, moves, release):
     before = (controller.session.commit_count, dict(controller.session.committed_values))
 
@@ -292,8 +298,8 @@ def test_no_drag_instrument_writes_while_moving_and_each_release_commits_once(op
         released = {**released, "value": (held, controller.session.committed_values[prop.path[0]])}
         if moving:
             churn[name] = moving
-        saves = released.get("tab.save", 0)
-        # At most one commit, through the tab's one save; a lasting change always committed. (A commit the canonical
+        saves = _durable_saves(released)
+        # At most one commit, through one durable save (the tab's, or a view-only commit's view write); a lasting change always committed. (A commit the canonical
         # save normalizes back, or a preview view the camera policy keeps unsaved, is allowed: whether a value holds
         # is its owner's contract, not this test's.)
         ok = commits <= 1 and saves == commits and (not changed or (commits == 1 and released.get("settings.revision")))
@@ -339,7 +345,7 @@ def test_camera_transport_and_brush_drags_write_nothing_while_moving(opened, mod
         if name == "brush.stroke":
             strokes[name] = (commits, released.get("tab.save", 0), changed)
         elif name.startswith("camera.") or name.startswith("transport."):
-            assert commits <= 1 and released.get("tab.save", 0) == commits, (mode, name, released)
+            assert commits <= 1 and _durable_saves(released) == commits, (mode, name, released)
     assert churn == {}, f"{mode}: writes while dragging: {churn}"
     for name, (commits, saves, changed) in strokes.items():
         assert changed and (commits, saves) == (1, 1), f"{mode}: {name} should save once on release"

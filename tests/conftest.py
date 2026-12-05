@@ -464,6 +464,25 @@ def native_core():
     bootstrap.close_native_hidden_host()
 
 
+@pytest.fixture(scope="module")
+def native_core_loaded():
+    """For a module that opens a Studio on a real window (``StudioWindowSurface``) without first drawing through a
+    hidden host: the process's core is loaded, as the first hidden host loads it (a run of the module alone would
+    otherwise find none and the window would be the degraded display). The probe host is closed at once; the core stays
+    with the process."""
+    from rendering.quick import bootstrap
+
+    try:
+        if bootstrap.native_core() is None:
+            bootstrap.native_hidden_host(64, 64)
+            bootstrap.close_native_hidden_host()
+        core = bootstrap.native_core()
+    except Exception as exc:  # noqa: BLE001 - a checkout without the built module
+        pytest.skip(f"no native core: {exc}")
+    yield core
+    bootstrap.close_native_hidden_host()
+
+
 # ---------------------------------------------------------------------------
 # Benign cross-test Qt scene-graph teardown slot-miss filter
 # ---------------------------------------------------------------------------
