@@ -321,6 +321,7 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     window. With the next real-window check.
   - [ ] Settings look, round 2 (operator, 5 Dec, three messages with screenshots). One Sonnet agent, worktree;
     the lead judges every capture over the dark and the bright wallpaper and checks the popup on a real window.
+    Agent `a2d45788f9e6ca2b2`, Sonnet, dispatched 5 Dec.
     - [ ] Jagged corners with Borderless Settings on ("the rounder borderless corners is fine though the corners
       appear jagged"). Lead's zooms of Matte Graphite at 1.5x show stepped corners on the sidebar panel, the
       navigation tabs and the window edge; the painted fields are smooth. Lead's reading, to be proved: a style
@@ -2396,7 +2397,8 @@ follow-ups with their evidence folders).
       33,177,600, one 3840x2160 RGBA image. Lead's hypothesis, unproven: one 4K image stays with each retired
       generation. Diagnosis by one Sonnet agent (name the owner that holds it, one variable per A/B), then the
       fix, then an Opus Medium audit (retirement and lifetime). L1 keeps the runtime alive, so it removes the
-      round trip but not the leak: every remaining restart path would still pay it.
+      round trip but not the leak: every remaining restart path would still pay it. Agent `aac288c769bce8a6d`,
+      Sonnet, dispatched 5 Dec; L1's design waits for its owner chain.
     - [ ] The resource gate's "exact counts not flat" (engine workers, processes, mappings) compares against a
       reading taken before the worker starts; take the baseline after the first reveal.
     The measured half of L0 (round-trip costs, resource census, GC baseline) waits for displays. A harness that
