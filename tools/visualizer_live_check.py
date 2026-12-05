@@ -1005,7 +1005,7 @@ def _prepare_profile(out: Path, mode: str | None, preset: int | None, overrides:
 #: ``settings_v2.json`` the run never migrated) is kept as ``run_<stem><tag>.<rest>`` (``run_settings_v3_dashboard
 #: .visualizer.json``).
 RUN_SETTINGS = (("SRPSS", ""), ("SRPSS_Dashboard", "_dashboard"))
-PROFILE_FILES = ("settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json", "settings_v3.terrain.json")
+from tools.profile_copy import PROFILE_FILES  # noqa: E402  (the one list of the profile's files; stdlib-only at import)
 
 
 def retire_profile_copy(out: Path) -> list[Path]:
