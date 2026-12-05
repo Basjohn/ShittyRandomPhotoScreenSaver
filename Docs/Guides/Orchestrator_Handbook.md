@@ -6,10 +6,18 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
-**Current roster (operator, 5 Dec 2026; overrides the table below while it stands):** Sonnet builds and does the
-general work; Opus 5.5 Medium only audits, and only strong targets (persistence, crash safety, migration, security,
-live-settings rungs); the lead slices, rules design and judges visuals. At most three agents at once, not counting one
-that only runs or captures. Codex delegation is paused.
+**Current roster (operator, 5 Dec 2026, revised the same day after a builder trial; overrides the table below while
+it stands):** Opus 5.5 Medium builds the design-heavy work, where a wrong decision costs an audit round (live-settings
+rungs from L3 on, persistence, lifecycle, anything with an owner or ordering question), and audits strong targets
+(persistence, crash safety, migration, security, live-settings rungs). Sonnet builds bounded mechanical work, tests,
+tools, harnesses, docs and inventories. The lead slices, rules design and judges visuals. A builder never audits its
+own rung. At most three agents at once, not counting one that only runs, captures, drives a harness or records; from
+75 % of the 5-hour window, one working agent; at 90 % it hands off for a successor. An agent idle for 30 minutes gets
+a fresh successor briefed from its branch and report. Codex delegation is paused.
+
+Trial that led to the revision (5 Dec): on the L2 rungs Sonnet's build needed three rounds and two audit passes
+(three wrong keeps, then a regression of its own); Opus Medium's three rungs had one must-fix between them and each
+merged after one fix round, with side defects reported unasked. It costs more per round and takes fewer rounds.
 
 **Models and effort levels are never written in `Current_Plan.md`** (operator, 5 Dec 2026). A plan box names the
 work, its risk and whether an independent audit is required. Which model takes it is decided at dispatch from this
