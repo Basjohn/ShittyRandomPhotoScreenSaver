@@ -733,7 +733,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       writer path). Not verified: the installers until the next build; the probe's `--launch` path; I1 to I5 have
       tests in `tests/test_settings_change_set.py` but no negative controls, and whether I2 drives
       `apply_layout_slot` itself is unchecked (both go to the slice 4 audit).
-    - [ ] Slice 4 audit (fresh Opus 5.5 Medium, independent of both; operator, 5 Dec: "use Opus Medium for audits
+    - [ ] Slice 4 audit (agent `aa77369ccbd6593f4`, dispatched 5 Dec after the 4b merge; fresh Opus 5.5 Medium, independent of both; operator, 5 Dec: "use Opus Medium for audits
       on strong targets going forward, this will also show us its behaviour and reliability", so the lead records
       here how the audit behaved: what it found, anything wrong or invented): the audit bar's receipts checked against the
       diff, with a mutation per crash-table row (remove C0, swap C3 and C4, skip the fsync, drop an owner from the
@@ -794,7 +794,8 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       Studio itself made. (B) a commit whose change is view keys only goes to `write_visualizer_view` (leaf keys,
       leaf notices), not the tab save. (C) the three listeners read the leaves they use, not the `widgets` root.
       C is also L0-L7 groundwork: a listener that copies a root per notice cannot be live. Dispatched after 4b
-      merges (`ui/studio/settings_link.py` is in both).
+      merges (`ui/studio/settings_link.py` is in both). Fix agent `a77f2ac57506cb16f` (Sonnet 5.5 Medium,
+      worktree, 5 Dec), one commit per part with a test seen failing on the old code, before and after numbers.
     - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
       caller (slice 2 names the restore owner, then it goes); the Settings-tab save writes the Custom cache and the
       section as two revisions (slice 3's change set); `_ensure_widgets_defaults` stores the raw `widgets` root
@@ -1913,7 +1914,10 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       the slots no longer reach the shell. The two logging tests opened a made-up mode the native-only shell
       refuses (29 Nov, `5a023f75b`); they run a real Spectrum session. `tests/test_studio_switch_rows_click.py`
       imported a helper that no longer exists (could not be collected). Not checked: the visible window path on
-      a real exit (same shell code). Was:
+      a real exit (same shell code). The Studio test files run after the fix (28 minutes, under load from two
+      other jobs): 48 failed, 18 errors, 1132 passed; log `D:\Temp\Scratch\SRPSS\studio_run.log`. Agent
+      `a0702475ac3ff0109` (Sonnet 5.5 Medium, worktree, 5 Dec) classes each: caused by the fix, failing before
+      it (stale test or product defect), pollution (the made-up `toy_mode` users), or load. Was:
       `tests/test_studio_exit_every_mode.py` fails 12 tests and a
       teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
       `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
