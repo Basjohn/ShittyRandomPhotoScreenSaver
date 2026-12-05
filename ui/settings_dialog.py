@@ -1164,7 +1164,7 @@ class SettingsDialog(QDialog):
         sidebar_layout.addStretch()
         # Revert Changes at the bottom of the sidebar (plan L2-d; hidden unless a live session attaches).
         self._build_revert_control()
-        sidebar_layout.addWidget(self.revert_changes_box)
+        sidebar_layout.addLayout(self.revert_changes_row)
         
         # Right content area with stacked widget
         from ui.widgets.continuous_border import OutlinedStackedWidget
@@ -1949,18 +1949,19 @@ class SettingsDialog(QDialog):
         A blocked revert keeps the button disabled and gives the session's reason as its tooltip (Qt shows tooltips on
         disabled widgets) and accessible description: at the minimum height there is no row left for a caption."""
         from ui.widgets.outlined_button import OutlinedButton
-        box = QWidget(self)
-        box.setObjectName("revertChangesBox")
-        layout = QVBoxLayout(box)
-        layout.setContentsMargins(3, 0, 5, 0)        # the #tabButton margin (3px left, 5px right)
+        # A row of the sidebar's own layout, not a wrapper widget: the button's parent is the sidebar, so its cast
+        # (the tab buttons' one, ``control_shadow``) falls in the sidebar's margin as theirs does, with no room added.
+        row = QVBoxLayout()
+        row.setContentsMargins(3, 0, 5, 0)           # the #tabButton margin (3px left, 5px right)
         self.revert_changes_btn = OutlinedButton("Revert Changes", role="secondary",
                                                  font_weight=TabButton.TEXT_WEIGHT_CSS)
         self.revert_changes_btn.setObjectName("revertChangesButton")
+        self.revert_changes_btn.setProperty("settingsNavCast", True) # the sidebar buttons' cast (control_shadow)
         self.revert_changes_btn.setEnabled(False)
+        self.revert_changes_btn.setVisible(False)
         self.revert_changes_btn.clicked.connect(self._on_revert_changes_clicked)
-        layout.addWidget(self.revert_changes_btn)
-        box.setVisible(False)
-        self.revert_changes_box = box
+        row.addWidget(self.revert_changes_btn)
+        self.revert_changes_row = row
         self._revert_link = None
         self._revert_popup = None
         self._revert_confirmed_count = None     # the count the open confirmation states
@@ -1969,7 +1970,7 @@ class SettingsDialog(QDialog):
         """The live Settings session's link (``engine/settings_session_revert.py``): the control appears and follows it."""
         self._revert_link = link
         link.stateChanged.connect(self._sync_revert_control)
-        self.revert_changes_box.setVisible(True)
+        self.revert_changes_btn.setVisible(True)
         self._sync_revert_control()
 
     def _sync_revert_control(self) -> None:

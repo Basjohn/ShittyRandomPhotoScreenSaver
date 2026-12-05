@@ -129,13 +129,13 @@ def test_cancel_drops_a_pending_coalesced_widgets_save_and_flush_writes_it(rig):
 # --- the route: the control exists only with a session -----------------------------------------------------------------
 
 def test_without_a_session_the_control_is_absent(settings_manager, tmp_path):
-    """Legacy route (`/s`, CONFIG): nobody calls `attach_session_revert`, the box stays hidden."""
+    """Legacy route (`/s`, CONFIG): nobody calls `attach_session_revert`, the button stays hidden."""
     QApplication.instance() or QApplication([])
     from core.animation import AnimationManager
     settings_manager.set("sources.folders", [str(tmp_path)])
     dialog = _never_shown_dialog_class()(settings_manager, AnimationManager())
     try:
-        assert dialog.revert_changes_box.isHidden() and not dialog.revert_changes_btn.isEnabled()
+        assert dialog.revert_changes_btn.isHidden() and not dialog.revert_changes_btn.isEnabled()
     finally:
         dialog._closing = True
         dialog.deleteLater()
@@ -146,9 +146,38 @@ def test_the_session_attaches_the_control_disabled_until_a_net_change(rig):
     """`attach_revert_link` in `_build_and_show`; `RevertState.available` needs a count."""
     rig.open()
     dialog = rig.dialog
-    assert not dialog.revert_changes_box.isHidden()
+    assert not dialog.revert_changes_btn.isHidden()
     assert not dialog.revert_changes_btn.isEnabled()
     assert "Nothing has changed" in dialog.revert_changes_btn.toolTip()
+
+
+def test_the_control_casts_the_sidebar_buttons_shadow_and_dims_its_text_when_disabled(rig):
+    """`settingsNavCast` in `control_shadow.py` (the tab buttons' `NAV_TAB_SHADOW`, cast into the sidebar like
+    theirs) and the disabled text rule in `OutlinedButton`'s trailing style (the theme's disabled text role)."""
+    from PySide6.QtGui import QColor, QPalette
+    from ui.settings_theme_runtime import get_active_settings_theme
+    from ui.widgets import control_shadow
+
+    rig.open()
+    dialog = rig.dialog
+    button, tab = dialog.revert_changes_btn, dialog.tab_buttons[0]
+    sidebar = tab.parentWidget()
+    helper = getattr(button, "_settings_cast_shadow_helper", None)
+    tab_helper = getattr(tab, "_settings_cast_shadow_helper", None)
+    assert helper is not None and tab_helper is not None
+    assert helper.config is tab_helper.config is control_shadow.NAV_TAB_SHADOW
+    assert button.parentWidget() is sidebar and helper.overlay.parentWidget() is sidebar
+    # The cast takes no layout room (the sidebar has none to spare at the dialog's minimum height): the button's row
+    # is the button's own height.
+    row = dialog.revert_changes_row
+    row.invalidate()
+    assert row.minimumSize().height() <= button.sizeHint().height()
+
+    button.ensurePolished()
+    enabled_text = button.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.ButtonText)
+    disabled = QColor(*get_active_settings_theme().color("control.ghost_action.disabled_text").as_tuple())
+    assert button.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText) == disabled
+    assert enabled_text != disabled
 
 
 def test_the_enabled_state_follows_the_journal_through_the_store_observer(rig):

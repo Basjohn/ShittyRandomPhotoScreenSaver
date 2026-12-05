@@ -20,7 +20,8 @@ from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
 from ui.settings_theme_catalog import (
-    SETTINGS_THEME_SELECTION_KEY, get_current_settings_theme_catalog, resolve_persisted_settings_theme,
+    SETTINGS_THEME_SELECTION_KEY, get_current_settings_theme_catalog, release_settings_theme_catalog,
+    resolve_persisted_settings_theme,
 )
 from ui.settings_theme_io import discover_settings_theme_files
 from ui.settings_theme_paths import resolve_settings_themes_directory
@@ -61,10 +62,12 @@ def _theme_objects() -> Counter:
     return Counter(type(o).__name__ for o in gc.get_objects() if type(o) in (Rgba, SettingsThemeSpec))
 
 
-def _open_and_close(manager, themes_dir) -> int:
+def _open_and_close(manager, themes_dir, while_open: list | None = None) -> int:
     dialog = SettingsDialog(manager, AnimationManager(), themes_directory=themes_dir)
     QCoreApplication.processEvents()
     entries = len(get_current_settings_theme_catalog().entries)
+    if while_open is not None:
+        while_open.append(_theme_objects())
     dialog.close()
     QCoreApplication.processEvents()
     dialog.deleteLater()
@@ -74,15 +77,26 @@ def _open_and_close(manager, themes_dir) -> int:
 
 
 def test_theme_catalogue_is_released_with_the_dialog_and_the_active_theme_stays(manager, themes_dir):
+    # Every count is relative to the heap before this test's own dialog: earlier tests in the same process may
+    # leave theme objects alive, and those are not this dialog's catalogue. Their pending deletions run first, so
+    # nothing of theirs leaves the heap during this dialog's close and passes for its release, and a catalogue one
+    # of them left published goes through the product's own release entry, so this dialog's does not replace it.
+    QCoreApplication.processEvents()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    release_settings_theme_catalog(get_current_settings_theme_catalog())
     before = _theme_objects()
-    open_entries = _open_and_close(manager, themes_dir)
+    while_open: list = []
+    open_entries = _open_and_close(manager, themes_dir, while_open)
     assert open_entries > 2, "the open dialog published every theme file"
     active = get_active_settings_theme()
     first = _theme_objects()
 
-    # Only the active theme's spec outlives the dialog (the built-in default existed before the first open).
+    # The open dialog's catalogue left the heap with it: every parsed spec but the active theme's (the built-in
+    # default is not parsed). Measured from the open dialog, so an earlier test's active theme that this dialog
+    # replaced counts on neither side ...
+    assert while_open[0]["SettingsThemeSpec"] - first["SettingsThemeSpec"] >= open_entries - 2
+    # ... and only the active theme's spec outlives it (the built-in default existed before the first open).
     assert first["SettingsThemeSpec"] - before["SettingsThemeSpec"] <= 1
-    assert first["SettingsThemeSpec"] < open_entries
     # The active theme still resolves from what stays published.
     catalog = get_current_settings_theme_catalog()
     assert len(catalog.entries) < open_entries
