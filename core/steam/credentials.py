@@ -108,9 +108,9 @@ class SteamCredentialInputStatus:
 
 @dataclass(frozen=True)
 class SteamCredentialStorageStatus:
-    """Non-secret storage status safe for settings UI surfaces."""
+    """Non-secret status; availability None means unchecked, never unavailable."""
 
-    storage_available: bool
+    storage_available: bool | None
     has_credentials: bool
     message: str
 
@@ -328,8 +328,12 @@ def disconnect_account(*, profile: ProfileRef = None) -> None:
 
 def get_storage_status(*, profile: ProfileRef = None) -> SteamCredentialStorageStatus:
     """Return a non-secret status for settings UI without decrypting secrets."""
-    available = False if IS_LINUX else steam_storage_available()
+    available = None if IS_LINUX else steam_storage_available()
     has_credentials = get_steam_credentials_file(profile).exists()
+    if available is None:
+        return SteamCredentialStorageStatus(None, has_credentials,
+            "Saved Steam credentials are present; keyring availability is unchecked." if has_credentials
+            else "Secret Service availability is unchecked; Test and Save verifies storage on a worker.")
     if not available:
         return SteamCredentialStorageStatus(
             storage_available=False,

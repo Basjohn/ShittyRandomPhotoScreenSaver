@@ -37,7 +37,9 @@ class SetupPage(Page):
             from ui.onboarding.state import saved_account_states
             for account, saved in saved_account_states(settings).items():
                 if saved:
-                    titles[account] = f"{account.title()}  ·  CONNECTED"
+                    from core.platform_paths import IS_LINUX
+                    label = "SAVED (UNCHECKED)" if account == "steam" and IS_LINUX else "CONNECTED"
+                    titles[account] = f"{account.title()}  ·  {label}"
         for dependency in self.dependencies:
             toggle, container, layout = build_bucket_toggle(self.body, titles.get(dependency, dependency.title()), expanded=False, large=True)
             built = [False]
@@ -70,7 +72,14 @@ class SetupPage(Page):
         self._retired.set()
         request = getattr(self, "_gmail_save_request", None)
         if request is not None:
-            request.cancel()
+            owner_ref = getattr(self, "_gmail_save_backend", None)
+            owner = owner_ref() if owner_ref is not None else None
+            if owner is not None and isValid(owner):
+                owner.finish_imap_save(request)
+            else:
+                request.cancel()
+            self._gmail_save_request = None
+            self._gmail_save_backend = None
         for field in self._password_inputs:
             if isValid(field):
                 field.clear()
@@ -411,12 +420,21 @@ class SetupPage(Page):
                 entered_email, entered_password = email.text().strip(), password.text().strip()
                 request = backend.begin_imap_save(entered_email, entered_password, lifetime=self._retired)
                 self._gmail_save_request = request
+                self._gmail_save_backend = weakref.ref(backend)
                 status.setText("Testing a secure connection to Gmail…")
                 def done(result):
+                    if getattr(self, "_gmail_save_request", None) is request:
+                        self._gmail_save_request = None
+                        self._gmail_save_backend = None
                     save.setEnabled(True)
+                    if not result.success:
+                        backend.finish_imap_save(request)
+                        status.setText("Could not verify and store the Gmail connection securely. Please try again.")
+                        return
                     bundle = result.result if result.success else None
                     operation, prepared = bundle if isinstance(bundle, tuple) and len(bundle) == 2 else (None, None)
                     if operation is None or not operation.success:
+                        backend.finish_imap_save(request)
                         status.setText("Gmail did not accept the connection. Check your address and App Password."); return
                     try:
                         if not GmailConnectionController().save_verified_imap(backend, prepared):
@@ -431,7 +449,14 @@ class SetupPage(Page):
                     operation = controller.test_imap(backend, entered_email, entered_password)
                     prepared = controller.prepare_verified_imap(request, operation) if operation.success else None
                     return operation, prepared
-                self._worker(verify_and_store, done)
+                try:
+                    self._worker(verify_and_store, done)
+                except Exception:
+                    backend.finish_imap_save(request)
+                    self._gmail_save_request = None
+                    self._gmail_save_backend = None
+                    save.setEnabled(True)
+                    status.setText("Could not start secure Gmail setup. Please try again.")
             backend.ensure_initialized(backend.get_bootstrap_thread_manager(), initialized)
         save = action("Save && Test", save_credentials)
         actions = self._labelled_row("")

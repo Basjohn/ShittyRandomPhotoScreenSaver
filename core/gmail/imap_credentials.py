@@ -91,6 +91,11 @@ class ImapSaveRequest:
     def cancel(self) -> None:
         # GUI cancellation never waits on disk, crypto or a worker mutex.
         self.cancelled.set()
+        self.release()
+
+    def release(self) -> None:
+        self.email = ""
+        self.password = ""
 
 
 @dataclass(frozen=True, repr=False)
@@ -117,13 +122,23 @@ def persist_imap_credentials(request: ImapSaveRequest) -> PreparedImapSave:
             if not request.current():
                 # A cancellation that arrived during replacement is resolved on
                 # this worker, before releasing the shared file/publication gate.
-                if request.path.read_bytes() == protected:
-                    if previous is None:
-                        request.path.unlink()
-                    elif IS_LINUX:
-                        atomic_write_bytes(request.path, previous)
-                    else:
-                        request.path.write_bytes(previous)
+                try:
+                    if request.path.read_bytes() == protected:
+                        if previous is None:
+                            request.path.unlink()
+                        elif IS_LINUX:
+                            atomic_write_bytes(request.path, previous)
+                        else:
+                            request.path.write_bytes(previous)
+                except Exception as rollback:
+                    logger.error("[GMAIL_BACKEND] Cancelled IMAP save rollback failed (%s)", type(rollback).__name__)
+                    try:
+                        if request.path.read_bytes() == protected:
+                            request.path.unlink()
+                    except Exception as cleanup:
+                        logger.critical("[GMAIL_BACKEND] Cancelled IMAP credential cleanup failed; saved file needs removal (%s)", type(cleanup).__name__)
+                        raise RuntimeError("Cancelled IMAP credential cleanup failed") from None
+                    raise RuntimeError("Cancelled IMAP save rollback failed; replacement was removed") from None
                 raise RuntimeError("IMAP save was cancelled during publication")
     return PreparedImapSave(request)
 

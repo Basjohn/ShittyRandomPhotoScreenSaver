@@ -80,6 +80,18 @@ def test_purpose_bound_aes_rejects_cross_file_substitution(linux, collection, so
             dpapi.decrypt_user_data(blob, purpose=destination)
 
 
+def test_old_unbound_aad_is_not_silently_retried(linux, monkeypatch):
+    import base64
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    key, nonce = b"k" * 32, b"n" * 12
+    monkeypatch.setattr(keyring, "user_key", lambda **kwargs: key)
+    old = b"sskey::" + base64.b64encode(nonce + AESGCM(key).encrypt(nonce, b"old-unbound", b"SRPSS credential v1"))
+    for purpose in ["steam", "gmail-imap", "gmail-oauth"]:
+        with pytest.raises(InvalidTag):
+            dpapi.decrypt_user_data(old, purpose=purpose)
+
+
 def test_windows_refuses_sskey_without_attempting_keyring(monkeypatch, tmp_path):
     monkeypatch.setattr(dpapi, "_PLATFORM", "win32")
     def forbidden(**kwargs):
@@ -107,8 +119,15 @@ def test_steam_gui_status_and_input_validation_are_bus_free(linux, monkeypatch, 
         pytest.fail("GUI status must not make a D-Bus roundtrip")
     monkeypatch.setattr(credentials, "steam_storage_available", forbidden)
     status = credentials.get_storage_status()
-    assert status.has_credentials and not status.storage_available
+    assert status.has_credentials and status.storage_available is None
     assert credentials.validate_credential_input("fakeApiKey0123456789", "fake_profile").can_test
+    from core.account_setup.controllers import SteamConnectionController
+    projected = SteamConnectionController(storage_status_reader=lambda: status).inspect_saved_connection(None)
+    assert not projected.storage_checked and projected.identity_ready and projected.key_ready
+    assert projected.state != "connected"
+    from ui.onboarding import state
+    monkeypatch.setattr("core.settings.storage_paths.get_app_data_dir", lambda profile=None: tmp_path)
+    assert state.saved_account_states(SimpleNamespace())["steam"]
 
 
 def test_imap_io_is_worker_only_and_state_commit_is_gui(linux, collection, tmp_path, monkeypatch):
@@ -132,13 +151,7 @@ def test_imap_io_is_worker_only_and_state_commit_is_gui(linux, collection, tmp_p
     assert backend._imap_password is None and changes == []
     assert backend.install_prepared_imap(prepared)
     assert backend._imap_password == "fake_password" and changes == [owner_thread]
-
-
-class Queue:
-    def __init__(self):
-        self.tasks = []
-    def submit_io_task(self, function, *args, **kwargs):
-        self.tasks.append((function, args))
+    assert backend._imap_save_request is None and request.password == "" and request.email == ""
 
 
 def test_immediate_clear_cannot_delete_a_later_save(linux, collection, tmp_path):
@@ -202,9 +215,58 @@ def test_new_save_or_retirement_invalidates_prior_worker(linux, collection, tmp_
     prepared = storage.persist_imap_credentials(current)
     current.cancel()
     assert not backend.install_prepared_imap(prepared)
+    assert old.password == "" and current.password == ""
+
+
+def test_failed_request_release_does_not_cancel_a_newer_request(tmp_path):
+    from core.gmail.gmail_backend import GmailBackend
+    backend = GmailBackend()
+    backend._imap_creds_path = tmp_path / "imap.enc"
+    failed = backend.begin_imap_save("fake@example.test", "failed_password")
+    backend.finish_imap_save(failed)
+    assert backend._imap_save_request is None and failed.password == ""
+    newer = backend.begin_imap_save("new@example.test", "new_password")
+    backend.finish_imap_save(failed)
+    assert backend._imap_save_request is newer and newer.current()
+    backend.cancel_imap_save()
+    assert newer.password == "" and backend._imap_save_request is None
 
 
 def test_steam_roundtrip_fixture_is_portable_to_linux(linux, tmp_path, caplog, monkeypatch):
     from tests import test_steam_credentials as steam_tests
     monkeypatch.setattr(steam_tests, "PROTECTED_PREFIX", b"sskey::")
     steam_tests.test_steam_credentials_roundtrip_and_metadata_do_not_leak_secret(tmp_path, caplog)
+
+
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_cancelled_rollback_failure_is_loud_and_removes_owned_new_file(linux, collection, tmp_path, monkeypatch, caplog, cleanup_fails):
+    path = tmp_path / "imap.enc"
+    path.write_bytes(b"prior ciphertext")
+    request = storage.ImapSaveRequest(path, "fake@example.test", "fake_password")
+    original_write = storage.atomic_write_bytes
+    writes = []
+    sentinel = "fake secret must never be in logs"
+    def fail_rollback(target, payload):
+        writes.append(payload)
+        if len(writes) == 1:
+            original_write(target, payload)
+            request.cancel()
+        else:
+            raise OSError(sentinel)
+    monkeypatch.setattr(storage, "atomic_write_bytes", fail_rollback)
+    if cleanup_fails:
+        original_unlink = type(path).unlink
+        def fail_unlink(target, *args, **kwargs):
+            if target == path:
+                raise OSError(sentinel)
+            return original_unlink(target, *args, **kwargs)
+        monkeypatch.setattr(type(path), "unlink", fail_unlink)
+    with pytest.raises(RuntimeError, match="rollback|cleanup"):
+        storage.persist_imap_credentials(request)
+    assert "rollback failed (OSError)" in caplog.text
+    assert sentinel not in caplog.text
+    if cleanup_fails:
+        assert "saved file needs removal (OSError)" in caplog.text
+        assert path.read_bytes().startswith(b"sskey::")
+    else:
+        assert not path.exists()

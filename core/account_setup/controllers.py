@@ -30,6 +30,7 @@ class SteamConnectionStatus:
     key_ready: bool
     feedback: str | None = None
     feedback_success: bool = False
+    storage_checked: bool = True
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,10 @@ class SteamConnectionController:
     ) -> SteamConnectionStatus:
         """Inspect DPAPI metadata only; this never decrypts or contacts Steam."""
         storage = self._storage_status_reader()
-        if storage.storage_available and storage.has_credentials:
+        if storage.storage_available is None and storage.has_credentials:
+            status = SteamConnectionStatus(storage.message, "pending", True, True,
+                                           storage_checked=False)
+        elif storage.storage_available and storage.has_credentials:
             status = SteamConnectionStatus(
                 "Saved Steam Identity and API Key Are Available.", "connected", True, True,
                 "Connected Successfully" if explicit else None, explicit,

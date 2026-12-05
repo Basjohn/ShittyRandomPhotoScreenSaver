@@ -259,6 +259,15 @@ def _apply_steam_connection_status(tab: "WidgetsTab", status: SteamConnectionSta
     """Project presentation-neutral controller output into the retained tab controls."""
     _set_connection_checks(tab, identity_ready=status.identity_ready, key_ready=status.key_ready)
     _set_connection_status(tab, status.message, state=status.state)
+    if not status.storage_checked:
+        for name in ("steam_identity_check", "steam_api_key_check"):
+            label = getattr(tab, name, None)
+            if label is not None:
+                label.setText("Saved (unchecked)")
+                label.setStyleSheet(f"{STATUS_LABEL_STYLE} color: {STATUS_ATTENTION_COLOR};")
+        access = getattr(tab, "steam_access_status", None)
+        if access is not None:
+            access.setText("Saved credentials; keyring availability is unchecked.")
     if status.feedback is not None:
         _set_saved_connection_feedback(tab, status.feedback, success=status.feedback_success)
 

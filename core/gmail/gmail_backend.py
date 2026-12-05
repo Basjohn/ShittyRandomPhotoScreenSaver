@@ -356,9 +356,17 @@ class GmailBackend(QObject):
             return False
         self._imap_email = request.email
         self._imap_password = request.password
+        self._imap_save_request = None
+        request.release()
         self._imap_client = None
         self.auth_state_changed.emit()
         return True
+
+    def finish_imap_save(self, request: ImapSaveRequest) -> None:
+        """Release a failed/abandoned request without touching a newer request."""
+        request.cancel()
+        if self._imap_save_request is request:
+            self._imap_save_request = None
 
     def clear_imap_credentials(self) -> None:
         """Remove stored IMAP credentials."""
