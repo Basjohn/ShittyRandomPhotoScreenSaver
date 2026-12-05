@@ -1989,8 +1989,8 @@ Context
 - [ ] The Widget theme catalogue (115 themes, about 7,200 objects, 6,290 `Rgba`) is still held after close.
   `engine/settings_session.py` reads it before the dialog is built and compares the object with `==` at close, so
   releasing it today would report "Widget theme catalogue replaced" at every close. Compare a small fingerprint (theme
-  ids, file paths, modified times) instead of keeping the object, then release it with the dialog the same way. After
-  L2-b merges (same file). Independent audit not needed; the session tests cover the close decision.
+  ids, file paths, modified times) instead of keeping the object, then release it with the dialog the same way. Unblocked
+  (L2-b is merged); take it once L2-c and L2-d, which touch the same file, are merged. Independent audit not needed; the session tests cover the close decision.
 - [ ] Lead, live: the `[GC_POLICY] heap at reveal` count before and after on the running product (baseline:
   `.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`, 242,531 objects
   at the second reveal). **Operator's condition:** the frozen-GC performance costs must not return: compare
@@ -2520,7 +2520,8 @@ Context
 #### L2-c: the same entries called per coalesced edit while Settings is open
 
 - [ ] L2-c, the same entries called per coalesced edit while Settings is open (the display is visible
-  behind the dialog). Needs the `emit_change=False` notice gap ruled (readiness D2). After L2-b.
+  behind the dialog). Ruled (readiness D2): follow the store's observer, so `emit_change=False`
+  writes are applied too. The Visualizer stays parked for the whole session: its look leaves wait for close.
 
 #### L2-d: Revert Changes control
 

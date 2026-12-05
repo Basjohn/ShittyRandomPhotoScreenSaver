@@ -42,7 +42,7 @@ class OutlinedButton(QPushButton):
     """A shared-style Settings button with a seam-free painted border."""
 
     def __init__(self, text: str = "", parent=None, *, role: str = "secondary",
-                 font_px: int | None = None) -> None:
+                 font_px: int | None = None, font_weight: int | None = None) -> None:
         super().__init__(text, parent)
         if role not in _ROLES:
             raise ValueError(f"unknown OutlinedButton role: {role!r}")
@@ -52,9 +52,12 @@ class OutlinedButton(QPushButton):
         # so padding, size hints and the surface fill are unchanged; paintEvent
         # strokes it. A widget's own sheet outranks the root sheet's hover border.
         # ``font_px`` enlarges one button's text over its role's (a launcher meant to
-        # stand out in its row); the role's family, weight and colours stay.
+        # stand out in its row); the role's family, weight and colours stay. ``font_weight`` gives one button the
+        # weight of the controls beside it (Revert Changes takes the sidebar buttons' weight).
         transparent = f"border: {width}px solid transparent;"
         size = "" if font_px is None else f" font-size: {int(font_px)}px;"
+        if font_weight is not None:
+            size += f" font-weight: {int(font_weight)};"
 
         states = (f" QPushButton:hover {{ {transparent} }}"
                   f" QPushButton:pressed {{ {transparent} }}"

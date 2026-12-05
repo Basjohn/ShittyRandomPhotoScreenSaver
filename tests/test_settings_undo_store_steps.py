@@ -23,6 +23,7 @@ from ui.settings_theme_runtime import get_active_settings_theme, set_active_sett
 from ui.settings_undo import settings_undo_for
 from ui.styled_popup import StyledPopup
 from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
+from tests.test_settings_session_l2d_revert import rig  # noqa: F401 (the L2-d live-session fixture)
 
 pytestmark = pytest.mark.qt
 
@@ -316,7 +317,9 @@ def test_undo_then_a_later_edit_then_redo_is_refused_and_the_redo_history_is_dro
     assert not owner.can_redo
 
 
-def test_undo_after_a_session_revert_is_refused(dialog):
+def test_undo_after_the_bare_engine_revert_is_refused(dialog):
+    """Through the engine entry alone (no dialog wiring clears the history) the step is still refused: the store no
+    longer holds what it left."""
     from types import SimpleNamespace
 
     owner_dialog, manager = dialog
@@ -449,3 +452,64 @@ def test_settle_runs_before_the_check_and_the_dialog_callables_are_held_weakly(d
     owner._settle = lambda: (lambda: manager.set("synth_l2e.settled", 2))     # a pending save of the same key
     assert not owner.undo()
     assert manager.peek_store_key("synth_l2e.settled") == 2
+
+
+def test_after_the_dialogs_revert_the_undo_history_is_empty(rig):
+    """Through the dialog's Revert Changes (L2-d) the history is cleared: there is no step left to refuse."""
+    rig.open()
+    dialog, manager = rig.dialog, rig.manager
+    tab = _open_tab(dialog, "themes")
+    owner = settings_undo_for(tab)
+    tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+    assert owner.can_undo
+    result = dialog.revert_session_changes()
+    rig.drain()
+    assert result.reverted
+    saved = _saved(manager)
+    assert not owner.can_undo and not owner.undo() and _saved(manager) == saved
+
+
+# --- a tab's pending coalesced save at Undo time is settled first ----------------------------------------------------
+
+def _pending_clock_edit(dialog, manager):
+    """A Widgets-tab Clock edit still in its 200 ms coalescer (not in the store): returns the typed value."""
+    tab = dialog._get_tab_instance("widgets")
+    tab.ensure_programmatic_widget_sections_built("clock")
+    start = bool(manager.get("widgets.clock.enabled"))
+    tab.clock_enabled.blockSignals(True)
+    tab.clock_enabled.setChecked(not start)
+    tab.clock_enabled.blockSignals(False)
+    tab._save_settings()
+    assert manager.get("widgets.clock.enabled") == start
+    return not start
+
+
+def test_a_pending_save_of_the_steps_section_is_written_first_and_refuses_the_step(dialog):
+    from PySide6.QtTest import QTest
+
+    owner_dialog, manager = dialog
+    arrange = _layout_arrange(owner_dialog)
+    owner = settings_undo_for(arrange)
+    _drag(arrange)
+    assert arrange.apply()
+    assert "widgets.clock" in owner._undo[-1].after              # the Apply wrote the Clock section
+    typed = _pending_clock_edit(owner_dialog, manager)
+    assert not owner.undo()                                       # the flushed edit is newer than the step
+    QTest.qWait(400)                                              # past the coalescer: nothing lands late
+    assert manager.get("widgets.clock.enabled") == typed
+
+
+def test_a_pending_save_of_another_section_and_the_undo_both_hold(dialog):
+    from PySide6.QtTest import QTest
+
+    owner_dialog, manager = dialog
+    tab = _open_tab(owner_dialog, "themes")
+    owner = settings_undo_for(tab)
+    theme_id = _current_id(tab.theme_list)
+    tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+    assert not any(key.startswith("widgets.clock") for key in owner._undo[-1].after)
+    typed = _pending_clock_edit(owner_dialog, manager)
+    assert owner.undo()
+    QTest.qWait(400)
+    assert manager.get("widgets.clock.enabled") == typed          # the re-read did not throw the typed edit away
+    assert _current_id(tab.theme_list) == theme_id

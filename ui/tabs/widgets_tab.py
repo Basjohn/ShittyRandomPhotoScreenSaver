@@ -1595,14 +1595,27 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             previous.cancel()
         self._save_coalesce_handle = self._schedule_owned_single_shot(self._SAVE_COALESCE_MS, _save)
 
-    def flush_pending_changes(self) -> None:
-        """Commit a coalesced edit now (Settings close/durability boundary)."""
+    def flush_pending_changes(self, *, force: bool = False) -> None:
+        """Commit a coalesced edit now (Settings close/durability boundary). ``force``: write the controls even though
+        the edit was cancelled (a refused Revert Changes gives back what it dropped)."""
         handle = getattr(self, "_save_coalesce_handle", None)
         if handle is not None:
             handle.cancel()
             self._save_coalesce_handle = None
-        if getattr(self, "_save_coalesce_pending", False) and not getattr(self, "_loading", False):
+        if (force or getattr(self, "_save_coalesce_pending", False)) and not getattr(self, "_loading", False):
             self._save_settings_now()
+
+    def cancel_pending_changes(self) -> bool:
+        """Drop a coalesced edit that has not reached the store (Revert Changes, before its write-back). True when an
+        edit was pending."""
+        was_pending = bool(getattr(self, "_save_coalesce_pending", False))
+        handle = getattr(self, "_save_coalesce_handle", None)
+        if handle is not None:
+            handle.cancel()
+            self._save_coalesce_handle = None
+        self._save_coalesce_token = getattr(self, "_save_coalesce_token", 0) + 1
+        self._save_coalesce_pending = False
+        return was_pending
 
     def _save_settings_now(self, token: int | None = None) -> None:
         """Perform the actual settings save (called by coalesce timer)."""

@@ -162,6 +162,12 @@ class SettingsUndo(QObject):
             write_back_store_values(self.settings, getattr(step, field))
         return ""
 
+    def clear(self) -> None:
+        """Forget every step (Revert Changes: no step from before it may write over what it returned)."""
+        self._undo.clear()
+        self._redo.clear()
+        self.generation += 1             # a gesture the revert interrupted records nothing either
+
     def _step(self, source: deque, target: deque, field: str) -> bool:
         while source:
             edit = source[-1]
