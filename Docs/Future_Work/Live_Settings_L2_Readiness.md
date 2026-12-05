@@ -297,3 +297,31 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
 2. The runtime reads appearance at bind (once per generation) and has no settings-driven re-apply call, except five families'
    `apply_config`, the scene material and menu entries, and the Visualizer same-mode activation, all uncalled for edits (sec. 2).
 3. Close treats any `widgets.*` key and any outside-store note as a rebuild, even a net-zero or Settings-only change (D1, D3).
+
+## L2-b as built
+
+- The classifier is plain data in `engine/settings_live_apply.py` (`APPEARANCE_TABLE`, `FLAT_APPEARANCE_KEYS`); the one apply
+  function is `apply_live_appearance`, called by the close path in `engine/settings_session.py`. Anything the table does not
+  name, a mixed session, an outside-store note, a changed source or any apply failure takes the full rebuild (one warning).
+- Applied live: scene menu and Visualizer frame material, shadow and card chrome (global leaves, `widgets.shadows`); the five
+  families' colour, background, border, surface and header leaves; the Visualizer's per-mode look via a same-mode activation
+  after the unpark; its fullscreen overlay style; widget glow, halo and dimming.
+- Deviation: families are re-presented through the model's `apply_config` and `apply_style` plus the retained card's
+  `set_card_style`, not the presentation-level `apply_config`, which cannot equal a fresh bind (opacity base, surface material).
+- Stayed rebuild: family `font_size`, `font_family`, `margin` (retained size) and all content keys; families without model
+  entries (feeds, steam, system stats, pulse families, abandonment, OSD); `widget_theme.*` (`WidgetThemeTypography.light` is
+  constant and the Visualizer card takes its colours at construction); `card_border_width_px`, `borderless` and shadows while a
+  Visualizer card is admitted; `accessibility.pixel_shift.*`; other `widgets.global` and Visualizer common keys; custom presets.
+- After the audit: a base section's edit reaches the instances that inherit it (the inverse of `STYLE_SECTION`: clock2 and
+  clock3 from `widgets.clock`, reddit2 from `widgets.reddit`). The family apply builds its target from the LIVE config with only the
+  fields the change moved replaced (old and new projections compared); a committed CUSTOM font size (the Clock's) stays, and any
+  other live field that differs from the bound snapshot refuses. `fullscreen_overlays` goes through `_publish_expanded_overlays`
+  (every option, not the style alone). A failure after the unpark parks again before the fallback rebuild. A dimming change
+  refreshes the context menus. The same-mode activation shares the ordinary completion (`_finish_quick_visualizer_activation`,
+  menus, edit envelope, takeover announcement and `mode_activated`) and is issued only when a changed look leaf is the current
+  mode's. A failing plan is no plan. The activation is the LAST step (after the overlays and HUD, which read the store and
+  never the activation), so a failure earlier leaves no admitted activation for the re-park to strand. The Clock's `display_mode`
+  belongs to the mode toggle: the apply keeps the live value and accepts it while it equals the new snapshot's (a toggle moves the
+  live model and the store, so the bound snapshot is stale by design); it refuses only when the live value and the store differ.
+  Known limit: any bound family without a live entry (the System Audio OSD is bound by default)
+  makes a global chrome, border or shadow change refuse, so those keys still rebuild for a default profile.

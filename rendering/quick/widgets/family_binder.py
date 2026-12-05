@@ -105,6 +105,26 @@ def _attach_runtime_service(
     return service is not None
 
 
+#: Component ids whose retained presentation has the owner entry ``apply_config(config, shadow_values, border_width=)``
+#: (clock, media, gmail, reddit, weather). The other families have only a model-level ``apply_style``: no live entry.
+LIVE_APPLY_COMPONENTS = frozenset({"clocks", "media", "gmail", "reddit", "weather"})
+
+
+#: Config fields a committed CUSTOM size payload writes into the model (the Clock's font size, ``clock_config_with_size_payload``).
+#: A live apply keeps them as they are. The other four families keep their payload (content extent, child geometry) in
+#: the model's own state, outside ``config``.
+PAYLOAD_OWNED_FIELDS: dict[str, frozenset[str]] = {"clocks": frozenset({"font_size"})}
+
+
+#: Config fields another owner moves (the Clock's display mode belongs to its mode switch): a live apply that would move
+#: one is refused, whatever the classifier said.
+OTHER_OWNERS_FIELDS: dict[str, frozenset[str]] = {"clocks": frozenset({"display_mode"})}
+
+
+class LiveApplyUnavailable(RuntimeError):
+    """A live appearance apply cannot present a family faithfully; the caller falls back to the full rebuild."""
+
+
 @runtime_checkable
 class BoundFamilyPresentation(Protocol):
     """Minimal structural contract the binder needs to hold and retire an item."""
@@ -201,6 +221,7 @@ class OrdinaryFamilyPresentationBinder:
         self._bound: list[BoundFamilyPresentation] = []
         self._bound_widget_ids: list[str] = []
         self._bound_once = False
+        self._bound_config: Mapping[str, object] | None = None
         self._retired = False
 
     @property
@@ -274,6 +295,112 @@ class OrdinaryFamilyPresentationBinder:
             )
         return True
 
+    def apply_live_appearance(
+        self,
+        widgets_config: Mapping[str, object] | None,
+        shadow_values: Mapping[str, object],
+        widget_ids: Sequence[str] | None = None,
+    ) -> tuple[str, ...]:
+        """Present the already-bound families with a NEW snapshot's appearance, through their owners' own entries.
+
+        Not a second ``bind``: nothing is built, retired or re-admitted, and no provider service is touched. For each
+        target (``widget_ids`` that are bound here, or every bound id when None) the adapter projects the model a bind of
+        the snapshot this binder last presented would build (``old``) and one a fresh bind of ``widgets_config`` would
+        build (``new``). The fields where ``old`` and ``new`` differ are the accepted appearance change; the target config
+        is the LIVE config with exactly those fields replaced, so what a committed CUSTOM size payload wrote into the live
+        model (``PAYLOAD_OWNED_FIELDS``) stays. A live field that differs from ``old`` for any other reason, or on a field
+        the change also moves, is not accounted for and the apply is refused. The target is handed to the owners' existing
+        entries in the order the presentation's own ``apply_config`` uses: the model's ``apply_config`` and ``apply_style``,
+        then the retained card's ``set_card_style``. The presentation-level ``apply_config`` is NOT used: it projects the
+        style itself and does not carry the surface material or the effective opacity base, so its result differs from a
+        fresh bind's.
+
+        Every target is projected and checked BEFORE the first owner is touched (``LiveApplyUnavailable``: a retired
+        binder, a family with no such entry, a live config that cannot be accounted for, a missing retained card).
+        Returns the ids applied.
+        """
+
+        from dataclasses import fields, is_dataclass, replace
+
+        if self._retired:
+            raise LiveApplyUnavailable("the family binder is retired")
+        config: Mapping[str, object] = widgets_config if isinstance(widgets_config, Mapping) else {}
+        wanted = None if widget_ids is None else {str(item) for item in widget_ids}
+        targets = [(identity, presentation) for identity, presentation
+                   in zip(self._bound_widget_ids, self._bound) if wanted is None or identity in wanted]
+        if targets and self._bound_config is None:
+            raise LiveApplyUnavailable("the family binder has not bound a snapshot to compare with")
+
+        def project(adapter: Any, identity: str, snapshot: Mapping[str, object], shadows: Mapping[str, object]):
+            fresh = adapter.presentation_model(
+                widget_id=identity, widgets_config=snapshot, shadow_values=shadows,
+                display_identity=self._display_identity, runtime_generation=self._runtime_generation,
+            )
+            try:
+                return fresh.config, fresh.style, adapter.presentation_card_style(fresh)
+            finally:
+                self._dispose_projection(fresh)
+
+        projected: list[tuple[str, Any, Any, Any, Any, Any]] = []
+        for identity, presentation in targets:
+            adapter = next((candidate for candidate in self._adapters
+                            if candidate.presentation_component(identity) is not None), None)
+            component = None if adapter is None else adapter.presentation_component(identity)
+            model = getattr(presentation, "model", None)
+            retained = self._host.presentation_for_model_identity(identity)
+            if (component not in LIVE_APPLY_COMPONENTS or not callable(getattr(model, "apply_config", None))
+                    or not callable(getattr(model, "apply_style", None))
+                    or not callable(getattr(retained, "set_card_style", None))):
+                raise LiveApplyUnavailable(f"{identity}: its family has no live apply entries")
+            old_config, _old_style, _old_card = project(adapter, identity, self._bound_config, self._shadow_values)
+            new_config, new_style, card_style = project(adapter, identity, config, shadow_values)
+            live_config = model.config
+            if not (is_dataclass(live_config) and type(live_config) is type(old_config) is type(new_config)):
+                raise LiveApplyUnavailable(f"{identity}: its config cannot be compared field by field")
+            owned = PAYLOAD_OWNED_FIELDS.get(component, frozenset())
+            other_owners = OTHER_OWNERS_FIELDS.get(component, frozenset())
+            moved: dict[str, object] = {}
+            for field in fields(new_config):
+                name = field.name
+                old_value, new_value, live_value = (getattr(old_config, name), getattr(new_config, name),
+                                                    getattr(live_config, name))
+                if name in other_owners:
+                    # Another owner (a mode toggle) moves this field in the live model AND writes it to the store, so the
+                    # bound snapshot is stale by design. Accept while the live value already is the new snapshot's; the
+                    # target keeps the live value either way. Refuse only when the store and the live model disagree.
+                    if old_value != new_value and live_value != new_value:
+                        raise LiveApplyUnavailable(f"{identity}: {name} is another owner's and the live model "
+                                                   "does not hold the store's value")
+                    continue
+                if old_value != new_value:
+                    if live_value != old_value:
+                        raise LiveApplyUnavailable(f"{identity}: {name} moved in the live model and in the store")
+                    moved[name] = new_value
+                elif live_value != old_value and name not in owned:
+                    raise LiveApplyUnavailable(f"{identity}: {name} differs from the bound snapshot for a reason the "
+                                               "apply cannot account for")
+            target_config = replace(live_config, **moved) if moved else live_config
+            projected.append((identity, model, retained, target_config, new_style, card_style))
+        for identity, model, retained, target_config, style, card_style in projected:
+            model.apply_config(target_config)
+            model.apply_style(style)
+            retained.set_card_style(card_style)
+        self._shadow_values = dict(shadow_values)
+        self._bound_config = config
+        return tuple(item[0] for item in projected)
+
+    @staticmethod
+    def _dispose_projection(model: Any) -> None:
+        """A detached projection model (never activated) is released at once."""
+
+        for name in ("retire", "deleteLater"):
+            fn = getattr(model, name, None)
+            if callable(fn):
+                try:
+                    fn()
+                except Exception:
+                    logger.debug("[FAMILY_BINDER] A projection model refused %s", name, exc_info=True)
+
     def bind(self, widgets_config: Mapping[str, object] | None) -> tuple[str, ...]:
         """Build every admitted family instance once for this display generation.
 
@@ -292,6 +419,7 @@ class OrdinaryFamilyPresentationBinder:
         config: Mapping[str, object] = (
             widgets_config if isinstance(widgets_config, Mapping) else {}
         )
+        self._bound_config = config
         # Two-phase display-family assembly. Phase 1 resolves/builds/owns every
         # admitted retained presentation in the stable adapter order WITHOUT
         # activating any of them. Phase 2 then activates each successfully built

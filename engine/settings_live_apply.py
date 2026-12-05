@@ -1,0 +1,254 @@
+"""L2-b: a Settings session whose net change is appearance only updates the KEPT display generation in place.
+
+Two parts, one owner of each:
+
+* ``APPEARANCE_TABLE`` + ``classify_changes``: plain data naming, per EXACT store change key and (where the store reports a
+  root map such as ``widgets.global`` or ``widgets.clock``) per leaf, which owner entry presents it. This table is the
+  only place the key names live; the appliers below read groups, never key names. A key or leaf the table does not name,
+  a key that has no start value, or a value that cannot be compared FAILS CLOSED: ``classify_changes`` answers no plan and
+  the close takes today's full rebuild. One unknown among known ones is a rebuild too.
+* ``apply_live_appearance``: the one apply function the session's close path calls. It swaps in a new immutable widgets
+  snapshot, then applies in the order of risk (scene menu, material and shadow entries; the five families' ``apply_config``;
+  the unpark; the Visualizer's same-mode activation of the CURRENT mode when one of its own look leaves changed; the
+  expanded overlays; HUD glow and dimming). It returns None when everything applied and
+  the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds. Nothing
+  is retained across the call.
+
+The Widget theme is never classified here: its typography input (``WidgetThemeTypography``, a ``constant`` ``light``
+property built once per scene factory, no setter or notify) and the Visualizer card's colours (taken at construction) have no
+in-place path, so ``widget_theme.*`` keys fall to the rebuild by being absent from the table (and the session's
+``widget_theme_changes`` reasons already force it).
+
+Plan: Current_Plan.md section 1B.8 "L2-b"; inventory: Docs/Future_Work/Live_Settings_L2_Readiness.md.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from core.logging.logger import get_logger
+from core.settings.session_changes import ABSENT, INERT_LEAVES, UNREADABLE
+from core.settings.stored_values import same_stored_value
+
+logger = get_logger(__name__)
+
+# --- groups: what each kind of change asks of the generation ---------------------------------------------------------
+CHROME = "chrome"                      # menu and Visualizer frame material, then every bound family's card
+CARD_FRAME = "card_frame"              # border width and the borderless latch: every family card AND the Visualizer card
+SHADOW = "shadow"                      # the menu shadow, then every bound family's card (and the Visualizer card's shadow)
+FAMILY = "family"                      # one family instance's own appearance leaves
+VISUALIZER_LOOK = "visualizer_look"    # one same-mode activation of the current mode from the stored section
+VISUALIZER_HUD = "visualizer_hud"      # the expanded display style (``refresh_expanded_display_style``)
+HUD_INPUT = "hud_input"                # widget glow and halo
+HUD_DIMMING = "hud_dimming"            # dimming
+
+#: Groups whose Visualizer card inputs are taken at its owner's construction (``card_shadow_kwargs``: border width, shadow,
+#: theme colours) with no re-call path: a generation that has a Visualizer owner cannot take them in place.
+NEEDS_NO_VISUALIZER_CARD = frozenset({CARD_FRAME, SHADOW})
+#: Groups that re-present the bound families (the five that own an ``apply_config`` entry; any other bound family refuses).
+RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY})
+#: Groups that touch the scene's menu and Visualizer frame entries.
+RESTYLES_SCENE = frozenset({CHROME, CARD_FRAME, SHADOW})
+
+#: The five families with a presentation-level ``apply_config`` (clock, media, gmail, reddit, weather).
+FAMILY_INSTANCES = frozenset({"clock", "clock2", "clock3", "media", "gmail", "reddit", "reddit2", "weather"})
+#: Appearance leaves of a family section whose live result equals a fresh bind (the binder checks that equality too).
+#: Not here, so a rebuild: ``font_size``, ``font_family`` and ``margin`` (they change the card's retained size, and the
+#: committed size payload is hydrated after bind), every content key and every other key of the section.
+FAMILY_LEAVES = frozenset({
+    "color", "bg_color", "bg_opacity", "border_color", "border_opacity", "show_background", "surface_material",
+    "header_border_color", "header_fill_color", "header_text_color",
+})
+
+#: Visualizer per-mode look keys are the descriptors' own ``setting_prefixes`` plus ``preset_<mode>``; read from the
+#: registry (never copied here) by ``_visualizer_look_leaf``.
+_VISUALIZER_ROOT = "widgets.spotify_visualizer"
+
+#: ``{change key: {leaf: group}}`` for the root maps the store names one level down. ``"*"`` stands for every leaf of the
+#: map (``widgets.shadows`` is read whole by ``ShadowSettings``). Leaves in ``INERT_LEAVES`` are left out of the comparison.
+APPEARANCE_TABLE: dict[str, dict[str, str]] = {
+    "widgets.global": {
+        "surface_material": CHROME,
+        "border_surface_mode": CHROME,
+        "border_surface_opacity_adjust": CHROME,
+        "header_surface_mode": CHROME,
+        "header_surface_opacity_adjust": CHROME,
+        "media_controls_opacity_adjust": CHROME,
+        "widget_opacity_adjust": CHROME,
+        "card_border_width_px": CARD_FRAME,
+        "borderless": CARD_FRAME,
+    },
+    "widgets.shadows": {"*": SHADOW},
+    **{f"widgets.{widget_id}": {leaf: FAMILY for leaf in FAMILY_LEAVES} for widget_id in sorted(FAMILY_INSTANCES)},
+    _VISUALIZER_ROOT: {"fullscreen_overlays": VISUALIZER_HUD},       # plus the registry's look leaves
+}
+
+#: ``{flat store key: group}`` for keys the store reports unchanged in shape (not a structured root).
+FLAT_APPEARANCE_KEYS: dict[str, str] = {
+    "input.widget_glow_on_hover": HUD_INPUT,
+    "input.widget_glow_on_click": HUD_INPUT,
+    "input.widget_glow_intensity": HUD_INPUT,
+    "input.widget_glow_distance": HUD_INPUT,
+    "input.widget_glow_color": HUD_INPUT,
+    "input.widget_glow_jedi_mode": HUD_INPUT,
+    "input.always_show_glyphs": HUD_INPUT,
+    "input.show_3d_control_hints": HUD_INPUT,
+    "input.halo_shape": HUD_INPUT,
+    "accessibility.dimming.enabled": HUD_DIMMING,
+    "accessibility.dimming.opacity": HUD_DIMMING,
+}
+
+
+@dataclass(frozen=True)
+class LiveApplyPlan:
+    """What a classified appearance-only close asks of the kept generation (plain data)."""
+
+    groups: frozenset[str]
+    family_ids: frozenset[str]          # instances a FAMILY change reaches (the section's own and the ones inheriting it)
+    keys: tuple[str, ...]               # the net changed store keys it covers
+    visualizer_leaves: frozenset[str] = frozenset()    # the changed per-mode look leaves of the Visualizer section
+
+    @property
+    def restyles_families(self) -> bool:
+        return bool(self.groups & RESTYLES_FAMILIES)
+
+    @property
+    def restyles_scene(self) -> bool:
+        return bool(self.groups & RESTYLES_SCENE)
+
+    @property
+    def needs_no_visualizer_card(self) -> bool:
+        return bool(self.groups & NEEDS_NO_VISUALIZER_CARD)
+
+    @property
+    def target_family_ids(self) -> frozenset[str] | None:
+        """The instances to restyle; None: every bound family (a global change)."""
+        return None if self.groups & (RESTYLES_FAMILIES - {FAMILY}) else self.family_ids
+
+
+def _visualizer_look_leaf(name: str) -> bool:
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+
+    for descriptor in iter_all_visualizer_mode_descriptors():
+        if name == f"preset_{descriptor.mode_id}" or any(name.startswith(prefix) for prefix in descriptor.setting_prefixes):
+            return True
+    return False
+
+
+def visualizer_leaf_belongs_to_mode(leaf: str, mode_id: str) -> bool:
+    """Whether a Visualizer look leaf is one of ``mode_id``'s (its descriptor's prefixes, or its ``preset_<mode>``)."""
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+
+    return any(descriptor.mode_id == mode_id
+               and (leaf == f"preset_{mode_id}" or any(leaf.startswith(prefix) for prefix in descriptor.setting_prefixes))
+               for descriptor in iter_all_visualizer_mode_descriptors())
+
+
+def _instances_reached_by(section: str) -> set[str]:
+    """``section`` and every instance whose appearance is that section's (``STYLE_SECTION``'s inverse: clock2 and clock3
+    take ``widgets.clock``'s style leaves, reddit2 takes ``widgets.reddit``'s). One table, read from its owner."""
+    from rendering.quick.widgets.surface_material import STYLE_SECTION
+
+    return {section, *(instance for instance, base in STYLE_SECTION.items() if base == section)}
+
+
+def _group_of_leaf(key: str, leaf: str) -> str | None:
+    rules = APPEARANCE_TABLE.get(key)
+    if rules is None:
+        return None
+    if leaf in rules:
+        return rules[leaf]
+    if "*" in rules:
+        return rules["*"]
+    if key == _VISUALIZER_ROOT and _visualizer_look_leaf(leaf):
+        return VISUALIZER_LOOK
+    return None
+
+
+def _changed_leaves(key: str, start: Any, current: Any) -> list[str] | None:
+    """Leaf names whose stored value differs (``ABSENT`` for a missing leaf); None when the values are not two maps."""
+    if not (isinstance(start, Mapping) and isinstance(current, Mapping)):
+        return None
+    inert = INERT_LEAVES.get(key, frozenset())
+    names = (set(start) | set(current)) - inert
+    return sorted(str(name) for name in names
+                  if not same_stored_value(start.get(name, ABSENT), current.get(name, ABSENT)))
+
+
+def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyPlan | None, str]:
+    """``({net changed key: (start value, current value)})`` -> ``(plan, "")`` or ``(None, why it rebuilds)``.
+
+    Every key must be named by the table (a flat key, or a root map whose every changed leaf is named); the first thing
+    the table does not know ends the classification.
+    """
+    groups: set[str] = set()
+    families: set[str] = set()
+    visualizer_leaves: set[str] = set()
+    for key, (start, current) in sorted(changes.items()):
+        flat = FLAT_APPEARANCE_KEYS.get(key)
+        if flat is not None:            # a flat key's group needs no value: the apply re-reads the store
+            groups.add(flat)
+            continue
+        if key not in APPEARANCE_TABLE:
+            return None, f"{key}: not an appearance key the table names"
+        if start is ABSENT or start is UNREADABLE or current is UNREADABLE:
+            return None, f"{key}: no comparable start or current value"
+        leaves = _changed_leaves(key, start, current)
+        if leaves is None:
+            return None, f"{key}: not a pair of maps, so it cannot be compared leaf by leaf"
+        for leaf in leaves:
+            group = _group_of_leaf(key, leaf)
+            if group is None:
+                return None, f"{key}.{leaf}: not an appearance leaf the table names"
+            groups.add(group)
+            if group == FAMILY:
+                families |= _instances_reached_by(key.split(".", 1)[1]) & FAMILY_INSTANCES
+            elif group == VISUALIZER_LOOK:
+                visualizer_leaves.add(leaf)
+    if not groups:
+        return None, "no appearance leaf changed"
+    return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes)), frozenset(visualizer_leaves)), ""
+
+
+def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[], Any]) -> str | None:
+    """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
+
+    ``resume`` unparks the Visualizer: called exactly once, after the scene and family entries and before the
+    Visualizer's activation (a request issued while parked would wait on a display clock that is not running). The
+    activation is the last step.
+    """
+    from rendering.quick.widgets.family_binder import LiveApplyUnavailable
+
+    stage = "start"
+    try:
+        if plan.needs_no_visualizer_card and manager.has_visualizer_card():
+            return "a Visualizer card is admitted and takes its border width and shadow at construction"
+        stage = "snapshot"
+        manager.replace_widgets_snapshots()
+        if plan.restyles_scene:
+            stage = "scene chrome"
+            manager.apply_live_card_chrome()
+        if plan.restyles_families:
+            stage = "families"
+            manager.apply_live_family_appearance(plan.target_family_ids)
+        stage = "unpark"
+        resume()
+        if VISUALIZER_HUD in plan.groups:
+            stage = "visualizer hud"
+            manager.apply_live_expanded_overlays()
+        if plan.groups & {HUD_INPUT, HUD_DIMMING}:
+            stage = "hud presentation"
+            manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
+        # Last on purpose: an admitted activation cannot be withdrawn, so nothing that can still fail runs after it. The
+        # overlays and the HUD read the store (the active preset's name included), never the activation's progress.
+        if VISUALIZER_LOOK in plan.groups:
+            stage = "visualizer activation"
+            if not manager.request_live_visualizer_reactivation(plan.visualizer_leaves):
+                return "the Visualizer owner refused the same-mode activation"
+    except LiveApplyUnavailable as exc:
+        return f"{stage}: {exc}"
+    except Exception as exc:
+        logger.debug("[SETTINGS_SESSION] Live appearance apply failed at %s", stage, exc_info=True)
+        return f"{stage}: {type(exc).__name__}: {exc}"
+    return None
