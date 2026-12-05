@@ -207,6 +207,10 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
         for role, color in list(colors.items()):
             if is_decorative_border_role(role):
                 colors[role] = Rgba(color.r, color.g, color.b, 0)
+    # With or without edges, the resting dots and combo knob stay visible on the resting field fill (the hover and
+    # pressed colours are the theme's own unless Borderless moved a fill).
+    _readable_steppers(colors, native, [role for role in STEPPER_FIELD_ROLES if colors.get(role) is not None],
+                       roles=RESTING_STEPPER_ROLES)
     return colors, native
 
 
@@ -277,15 +281,17 @@ def _readable_fields(raw, colors, native):
 BORDERLESS_STEPPER_ROLES = ("control.stepper.surface", "control.stepper.hover_surface",
                             "control.stepper.pressed_surface")
 BORDERLESS_STEPPER_CONTRAST = 3.0
+STEPPER_FIELD_ROLES = ("control.input.surface",)
+RESTING_STEPPER_ROLES = ("control.stepper.surface",)
 
 
-def _readable_steppers(colors, native, moved):
+def _readable_steppers(colors, native, moved, roles=None):
     def worst(candidate, trial):
         return min(contrast_ratio(composite_over(candidate, surface), surface)
                    for role in moved for pole in (0, 255)
                    for surface in (_surface(native, trial, (*_SUBSECTION, role), pole),))
 
-    for role in BORDERLESS_STEPPER_ROLES:
+    for role in roles or BORDERLESS_STEPPER_ROLES:
         stepper = colors.get(role)
         if stepper is None or worst(stepper, colors) >= BORDERLESS_STEPPER_CONTRAST:
             continue

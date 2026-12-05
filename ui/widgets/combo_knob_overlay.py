@@ -24,7 +24,6 @@ class ComboKnobOverlay(QWidget):
     _DOT_DIAMETER = _SPINBOX_DOT_DIAMETER * _DOT_SCALE
     _RIGHT_PADDING = 14.0
     _VERTICAL_MARGIN = 3.0
-    _VERTICAL_OFFSET = 5.5
     _MIN_CLEARANCE = 2.0
     _CLIP_GUARD = 1.0  # pixel padding so antialiased edge never hits widget bounds
 
@@ -178,17 +177,13 @@ class ComboKnobController(QObject):
         )
         diameter = max(8.0, diameter)  # guard for very small combos
 
-        is_hero_width = host_rect.width() >= 180
-        if is_hero_width:
-            dynamic_offset = self._overlay._VERTICAL_OFFSET
-        else:
-            dynamic_offset = min(
-                self._overlay._VERTICAL_OFFSET - 3.0,
-                max(1.5, host_rect.height() * 0.075),
-            )
-
+        # Centred on the visible body (the widget is taller than its drawn pill by the style's margins). It used to
+        # be the widget's centre less an offset guessed from the width, which left the dot about 2 px low on a
+        # narrow combo and 1 px high on a wide one.
+        from ui.widgets.control_shadow import visible_body
+        body = visible_body(host)
         x_host = host_rect.width() - diameter - self._overlay._RIGHT_PADDING
-        y_host = (host_rect.height() - diameter) / 2 - dynamic_offset
+        y_host = body.top() + (body.height() - diameter) / 2
 
         parent = self._overlay.parentWidget()
         if parent is None:

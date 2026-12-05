@@ -222,12 +222,15 @@ def _corner(radius: float) -> float:
 def _body_radius(widget: QWidget, height: float) -> float:
     """The corner radius of the widget's visible body (its fill), which is the shape its shadow is cast from.
 
-    Fields are pills. A bucket header knows its own radius. Any other control reads the ``border-radius`` its own
+    A field has the radius its shared style sheet draws (``shared_styles.field_radius_px``, the one source); one the
+    shared sheets do not style is a pill. A bucket header knows its own radius. Any other control reads the ``border-radius`` its own
     stylesheet gives it (the shared button styles all set one) and otherwise has the root button radius. Never more
     than half the height, as the stylesheet itself cannot draw one."""
     from core.settings.surface_borders import settings_corner_radius
     if isinstance(widget, (QLineEdit, QAbstractSpinBox, QComboBox)):
-        return height / 2.0
+        from ui.tabs.shared_styles import field_radius_px
+        styled = field_radius_px(widget)
+        return height / 2.0 if styled is None else min(styled, height / 2.0)
     radius = None
     bucket_radius = getattr(widget, "body_radius", None)
     if callable(bucket_radius):

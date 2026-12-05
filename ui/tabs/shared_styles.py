@@ -48,7 +48,7 @@ _LIVE_BUCKET_TOGGLES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _SETTINGS_THEME = get_active_settings_theme()
 
 _THEME_QSS_TOKEN_RE = re.compile(
-    r"@@(?P<mode>solid|color|rgba|rgba255|gradient|radius):(?P<token>[a-zA-Z0-9_.:-]+)@@"
+    r"@@(?P<mode>fieldradius|solid|color|rgba|rgba255|gradient|radius):(?P<token>[a-zA-Z0-9_.:-]+)@@"
 )
 
 
@@ -131,6 +131,29 @@ def _theme_gradient(token: str, theme: SettingsThemeSpec | None = None) -> str:
     return ",\n        ".join(parts)
 
 
+# The corner radius each field style sheet draws, by kind. The cast shadow of a field is cut to the same number
+# (``field_radius_px``), so a field and its cast always have the same corners. They were written twice before
+# (literals here, "fields are pills" in the cast), and the cast's corners disagreed with the field's (5 Dec).
+FIELD_RADIUS_PX = {
+    "spin": 18, "line": 18, "theme_filter": 14,
+    "combo": 18, "combo.regular": 20, "combo.compact": 17, "combo.mini": 16, "combo.hero": 20,
+}
+
+
+def field_radius_px(widget) -> float | None:
+    """The radius the shared style sheets draw ``widget``'s body with, or None for a widget they do not style."""
+    from PySide6.QtWidgets import QAbstractSpinBox, QComboBox, QLineEdit
+    if isinstance(widget, QComboBox):
+        if widget.property("customCombo") is not True:
+            return None
+        return float(FIELD_RADIUS_PX.get(f"combo.{widget.property('comboSize')}", FIELD_RADIUS_PX["combo"]))
+    if isinstance(widget, QAbstractSpinBox):
+        return float(FIELD_RADIUS_PX["spin"])
+    if isinstance(widget, QLineEdit):
+        return float(FIELD_RADIUS_PX["theme_filter" if widget.objectName() == "themeFilterInput" else "line"])
+    return None
+
+
 def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
     """Resolve semantic colour placeholders while leaving QSS structure untouched."""
 
@@ -146,6 +169,8 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
             return f"rgba({value.r}, {value.g}, {value.b}, {_unit_alpha_text(value.a)})"
         if mode == "rgba255":
             return render_qss_rgba255(theme.color(token)) if theme is not None else _theme_rgba255(token)
+        if mode == "fieldradius":     # ``@@fieldradius:combo.regular@@``: the one source, FIELD_RADIUS_PX
+            return f"{FIELD_RADIUS_PX[token]}px"
         if mode == "solid":           # the colour as it reads over black, fully opaque
             value = theme.color(token) if theme is not None else _SETTINGS_THEME.color(token)
             return f"rgb({value.r * value.a // 255}, {value.g * value.a // 255}, {value.b * value.a // 255})"
@@ -735,7 +760,7 @@ def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
         font-weight: 600;
         background-color: @@color:control.input.surface@@;
         border: 2px solid @@color:control.input.border@@;
-        border-radius: 18px;
+        border-radius: @@fieldradius:spin@@;
     }
 
     /* Standalone line edits share the rounded input skin (the right padding
@@ -749,7 +774,7 @@ def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
         font-weight: 600;
         background-color: @@color:control.input.surface@@;
         border: 2px solid @@color:control.input.border@@;
-        border-radius: 18px;
+        border-radius: @@fieldradius:line@@;
     }
 
     /* QAbstractSpinBox exposes a real alignment property. Qt's QSS text-align
@@ -968,7 +993,7 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
         letter-spacing: 0.4px;
         color: @@color:control.input.text@@;
         border: 2px solid @@color:control.input.border@@;
-        border-radius: 18px;
+        border-radius: @@fieldradius:combo@@;
         background-color: @@color:control.input.surface@@;
         /* Always the list popup (what the Windows styles use): menu-style popups (Fusion on
            Linux) add opaque scroller strips outside the rounded popup view. */
@@ -1005,7 +1030,7 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     QComboBox[customCombo='true'][comboSize='regular'] {
         min-height: 38px;
         padding: 4px 60px 4px 18px;
-        border-radius: 20px;
+        border-radius: @@fieldradius:combo.regular@@;
         margin-top: 1px;
         margin-bottom: 10px;
     }
@@ -1013,7 +1038,7 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     QComboBox[customCombo='true'][comboSize='compact'] {
         min-height: 34px;
         padding: 3px 52px 3px 16px;
-        border-radius: 17px;
+        border-radius: @@fieldradius:combo.compact@@;
         font-size: 9.75pt;
         margin-top: 2px;
         margin-bottom: 12px;
@@ -1022,7 +1047,7 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     QComboBox[customCombo='true'][comboSize='mini'] {
         min-height: 32px;
         padding: 2px 46px 2px 14px;
-        border-radius: 16px;
+        border-radius: @@fieldradius:combo.mini@@;
         font-size: 9pt;
         margin-top: 2px;
         margin-bottom: 12px;
@@ -1031,7 +1056,7 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     QComboBox[customCombo='true'][comboSize='hero'] {
         min-height: 38px;
         padding: 3px 54px 5px 20px;
-        border-radius: 20px;
+        border-radius: @@fieldradius:combo.hero@@;
         font-size: 10.5pt;
         margin-top: 1px;
         margin-bottom: 10px;
@@ -1591,7 +1616,7 @@ def _build_theme_filter_input_style() -> str:
         color: @@color:control.input.text@@;
         background-color: @@color:control.input.surface@@;
         border: 2px solid transparent;
-        border-radius: 14px;
+        border-radius: @@fieldradius:theme_filter@@;
         padding: 0px 8px 0px 14px;
         font-family: 'Jost';
         font-weight: 600;
