@@ -9,8 +9,8 @@ saver, Settings or Dashboard process using it): there is no cross-process lock.
 try it first). The profile is loaded through the store (a finished or unfinished redo record is replayed in memory),
 the whole image is written to ``settings_v2.json`` with the owner-file serialiser (``core.settings.owner_files
 .serialize_owner``: the ``main`` envelope with the whole snapshot as its one partition and ``version`` 2) through the
-writer's atomic replace, and only after that write is durable are ``settings_v3.json``, ``settings_v3.visualizer.json``
-and ``settings_v3.commit.json`` removed. A profile that failed to load cleanly is refused (nothing is written), and so
+writer's atomic replace, and only after that write is durable are ``settings_v3.json``, ``settings_v3.visualizer.json``,
+``settings_v3.terrain.json`` and ``settings_v3.commit.json`` removed (the image is the join of all the owner files). A profile that failed to load cleanly is refused (nothing is written), and so
 is one with no v3 file. An existing ``settings_v2.json`` is replaced by the store's image: it is the older copy.
 """
 from __future__ import annotations

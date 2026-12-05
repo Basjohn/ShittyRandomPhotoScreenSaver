@@ -107,6 +107,7 @@ Type: filesandordirs; Name: "{localappdata}\SRPSS\onefile"
 Type: files; Name: "{userappdata}\SRPSS\settings_v2.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS\settings_v3.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS\settings_v3.visualizer.json"; Tasks: resetsettings
+Type: files; Name: "{userappdata}\SRPSS\settings_v3.terrain.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS\settings_v3.commit.json"; Tasks: resetsettings
 
 ; Remove superseded screen saver filenames.
