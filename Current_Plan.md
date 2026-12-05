@@ -3274,9 +3274,8 @@ engineering decisions based on the project and architecture?"). The operator may
   from the start through the shared audio source owner (`core/media/audio_shared_source.py`), never as a rebuild.
 - **Decided:** the hierarchical sub-semantics stay in the unified theme, on the condition already written in
   their box: resolved once at theme load and on change into flat per-element values, zero recurring work.
-- **Decided:** every mode in the learned-levels list of section 3 moves to absolute audibility and fixed
-  scales. The list is a code audit (what still reads a learned or remembered level), and the operator's rule
-  is "Adaptivity is the enemy": there is no filter by ear or by trace. Traces are the evidence for each move.
+- **Operator (6 Dec):** music reactivity is not changed or touched; the reactive proofs already exist. The
+  learned-levels list in section 3 is a record only. No reactivity work starts without the operator asking.
 - **Decided:** after a live mode switch from Settings, a custom Visualizer rectangle stored in the old
   single-profile form follows to the new mode, as a restart does: a live change must end where a fresh start
   from the same store would. The menu switch is brought to the same rule. (defect box in 1B.8)
@@ -3305,7 +3304,8 @@ engineering decisions based on the project and architecture?"). The operator may
   is capped and operator-gated; gates 3/4 and their measurement limits are in the design record).
 
 - [ ] **Learned levels still in other modes (lead audit, 7 Nov; operator: "Adaptivity is the enemy"):**
-  (decision in section 2: every listed mode, no filter) Move each to
+  **ON HOLD, not to be worked (operator, 6 Dec: reactivity is not changed or touched; the reactive proofs
+  already exist). Kept as a record only.** Move each to
   absolute audibility and fixed scales, mode by mode, with continuous-play evidence. The bus presence ratio
   (`musical_weight`, a 6 s running level) still gates:
   - [ ] Spline Curve (`devcurve_frame_runtime.py`); it also divides its body by a remembered peak
