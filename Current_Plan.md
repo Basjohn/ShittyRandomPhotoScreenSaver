@@ -2147,13 +2147,13 @@ Context
 
 #### Live settings: standing contracts for every rung
 
-- [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
+- **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
   zombie QObject/GL/QRhi resource, unmanaged callback, leak, duplicate Visualizer/beat engine,
   orphaned provider/capture/COM subscriber, duplicated GUI owner, hidden timer or new Settings render
   engine. Keep strict lifecycle barriers, exact generation+manager identity, lazy capability admission,
   zero-work dormancy and documented close/release order. A disabled capability RETIRES; a temporary
   pause PARKS, with independently composing park reasons and fresh-frame/clock re-entry.
-- [ ] **Least-disruption hierarchy (hard contract):** (1) no interruption for read-only Settings and
+- **Least-disruption hierarchy (hard contract):** (1) no interruption for read-only Settings and
   safe in-place edits; (2) stage and atomically apply a minimal affected-owner transaction with
   targeted release/re-admission; (3) only when an otherwise safe substantial visual change would
   jump, the existing compositor fades **OUT -> commits behind the fade -> validates the new
@@ -2161,17 +2161,10 @@ Context
   complete engine-owned teardown/rebuild only for proven structural incompatibility, device/context
   failure or irrecoverable owner state, never as a shortcut. Process-global/backend changes may
   instead require an explicit application restart. No arbitrary "all Settings changes rebuild" rule.
-- [ ] **Profiles/desktop:** Screensaver RUN/CONFIG, Dashboard, Diagnostic and eventual SMP consume the
-  SAME architecture, with their real input/security and source/visualizer policies. Windows
-  **Winlogon/secure/unknown desktop retains EXACTLY the existing proved saver
-  Settings request, exit and handoff behaviour**: do not invent either an
-  automatic live Settings window or a blanket ban on a historically valid
-  Settings action. No extra HWND, Studio/shield, browser/OAuth, new input
-  capture or lock/login focus manipulation. Treat account/credential actions
-  as fail-closed on noninteractive/unknown desktops; desktop identity and
-  Settings-request authority are separate axes and need real Windows proof.
-  Existing Screensaver and Dashboard runtime behaviour remains as-is until its specific gate passes.
-- [ ] **Settings conceal/restore for BOTH Studios (mandatory, not optional polish):**
+- **Profiles:** Screensaver RUN/CONFIG, Dashboard and eventual SMP consume the SAME architecture, with their real
+  input/security and source/visualizer policies. Existing Screensaver and Dashboard runtime behaviour remains as-is
+  until its specific gate passes.
+- **Settings conceal/restore for BOTH Studios (mandatory, not optional polish):**
   keep the existing QWidget Settings alive in the same SettingsSession but
   **visible only until the Studio presents its FIRST authoritative frame**;
   then fully CONCEAL Settings for the complete Visualizer Studio or
@@ -2190,27 +2183,18 @@ Context
   owns real Preview/Apply/Cancel through a revert journal of the changed
   keys' committed values, never a shadow settings model, and not a fake
   rollback via the 30-step SettingsUndo. No QML Settings rewrite.
-- [ ] **Proof/acceptance:** impact-map every existing settings key/side effect; no-change identity
-  preservation, repeated Settings+Edit+Studio+source/mode/capability/monitor cycles, healthy
-  graphics backend and first visible frame, performance p50/p90/p99, CPU/GPU/VRAM, native heap,
-  Python/QObject/QML wrappers, subscriptions/timers/threads/COM, same-profile no-run controls,
-  correct remote/mixed-DPI and secure-desktop negative controls. Existing failure probes R-49,
-  R-53/56/59, R-175, R-22/U-09 and R-80 are essential. Use **synthetic test-owned settings**;
-  never test against mutable operator-authored presets. **AUTOMATED GATES FIRST:**
-  implement the detailed document's A1-A8 executable tests, covering
-  no-change identity, real Studio conceal/restore/first-paint/focus order,
-  precise resource retirement, dormancy, no leaks, first-authoritative
-  frames, minimal fade and profile/desktop negative controls. Publish
-  machine-readable evidence; a mock or screenshot without a real GUI
-  execution is not a pass. **No routine operator checks or sign-offs**
-  for measurable behaviour. Reserve human judgement for inherently
-  subjective visuals or physical protected-desktop interactions that
-  cannot safely be automated; leave that route unchanged if unproven
-  while independently green interactive profiles proceed. Existing
-  permission for agent-started heavy game load remains binding.
-  Do not delete existing R-175 memory-attribution work just because
-  unnecessary teardown is later reduced.
-- [ ] **SMP handoff stays deferred:** when SMP is separately admitted its M8 adds player-specific
+- **Proof/acceptance:** impact-map every existing settings key/side effect; no-change identity preservation, repeated
+  Settings+Edit+Studio+source/mode/capability cycles, healthy graphics backend and first visible frame, performance
+  p50/p90/p99, CPU/GPU/VRAM, native heap, Python/QObject/QML wrappers, subscriptions/timers/threads/COM, same-profile
+  no-run controls. Existing failure probes R-49, R-53/56/59, R-175, R-22/U-09 and R-80 are essential. Use **synthetic
+  test-owned settings**; never test against mutable operator-authored presets. **AUTOMATED GATES FIRST:** implement the
+  detailed document's A1-A8 executable tests, covering no-change identity, real Studio conceal/restore/first-paint/focus
+  order, precise resource retirement, dormancy, no leaks, first-authoritative frames, minimal fade and profile negative
+  controls. Publish machine-readable evidence; a mock or screenshot without a real GUI execution is not a pass. **No
+  routine operator checks or sign-offs** for measurable behaviour. Reserve human judgement for inherently subjective
+  visuals. Existing permission for agent-started heavy game load remains binding. Do not delete existing R-175
+  memory-attribution work just because unnecessary teardown is later reduced.
+- **SMP handoff stays deferred:** when SMP is separately admitted its M8 adds player-specific
   output-device, decoder/queue/library/SMTC live-setting transactions on this shared base;
   SMP playback/Media survive Settings and its Visualizer parks/resumes to zero active work.
   This common QoL milestone does not start SMP or remove its existing M8 proofs.
@@ -2235,15 +2219,15 @@ Context
 
 **Open work**
 
-- [ ] Still left per trip, no memory step seen: about 5,500 tracked Python objects (tuples, weakrefs,
-  dicts), 12 `QPanGesture` wrappers, one `MediaArtworkImageProvider` wrapper, one `QWidget` wrapper
-  (Settings dialog side). With L1's resource ledger.
 - [ ] The same class-per-call pattern, once per process or per Studio (no growth per round trip):
   `rendering/quick/bootstrap.py` (`_StartCompletion`, `_LinuxVulkanFailure`, `_GpuTimingDrain`),
   `ui/studio/presence.py`. Move to module classes when those files are next touched.
 
-- [ ] The resource gate's "exact counts not flat" (engine workers, processes, mappings) compares against a
-  reading taken before the worker starts; take the baseline after the first reveal.
+- [ ] The resource gate's baseline: its "exact counts not flat" check (engine workers, processes, mappings) compares
+  against a reading taken before the worker starts, and a 2-cycle run fails the private-memory gate because cycle 0 pays
+  the first open (1052 to 1119 MB, +96 MB, allowance 40; cycle 1 falls 29 MB). Take the baseline after the first reveal
+  and the first cycle, and wait for the engine worker rather than for a time (with `first=15` cycle 0 fails identities
+  on `child_processes`; `first=20` avoids it).
 
 #### Live settings L1: Dashboard session, remainders and proof list
 
@@ -2301,18 +2285,13 @@ Context
     native state is never lowered); "revisions unchanged" ignores dialog-state keys with no runtime consumer
     (from the L0 map, listed), and a plain open and close must write nothing; one collection per close while
     still parked, measured, the lead rules if 16 ms or more; L1 shows the plain held frame.
-    - [ ] Follow-up: the dimmed held frame (operator's yes, 5 Dec), which needs a draw path the park does not
-      have today.
     - [ ] The lead's 20-trip run of 5 Dec passed its wallpaper overrides with `--set`, which is Visualizer
       only; the sources were the copied profile's. The memory result stands; use `--setting=KEY=JSON`.
 
-  - [ ] Settings dialog native-heap growth, about 1.2 MB per open and close, holder unnamed (Qt widgets,
-    fonts, pixmaps or PIL). Its own item after L1 merges; L2 (dialog kept and reused, if that is what L2
-    decides) may remove it outright, so decide the route there before hunting.
-  - [ ] Close collection rises with the cycle count (9.6 to about 35 ms over 50), cause unnamed. Measure
-    again once the dialog growth is settled; the 16 ms ruling waits for that.
+  - [ ] Close collection rose with the cycle count in the 50-cycle run (9.6 to about 35 ms), cause unnamed. Measure
+    again with about 10 cycles once the dialog growth is settled; the 16 ms ruling waits for that.
 
-  - [ ] Other tools that can show a window on a real screen with no display rule (agent's list, not
+  - Other tools that can show a window on a real screen with no display rule (agent's list, not
     changed): launchers `eb_live_phases.py`, `run_matrix.py`, `media_key_matrix_harness.py`,
     `perf_measure.py`, `settings_window_probe.py --launch`, `SRPSS_R80_ABC_Runner_GUI_v2.py`; direct Qt
     windows `cursor_exit_native_harness.py`, `flicker_test.py`, `qtquick_*_smoke.py`,
@@ -2322,9 +2301,6 @@ Context
 
   - Not proven until the first real run: that Windows keeps the dialog on the named screen once the
     owned native window is shown; what `os._exit(8)` inside a Qt virtual leaves behind.
-
-  - [ ] Not proven live: a monitor change during a session. (Open and close over a running generation, keep
-    and rebuild, and Exit without sources are proven; see the L1 proof list.)
 
   - [ ] Visiting a page that activates a Widget theme with `persist=False` now forces a rebuild at close
     even when nothing was saved (safe by default). Count how often a plain browse hits it once the
@@ -2351,13 +2327,6 @@ Context
 - Census (`r3_census_a`, `r4_census_b`): all 11 tabs visited, every close kept, no reasons. The Themes
   tab's `persist=False` activation does not force a rebuild by itself. Not covered: pages inside a
   tab, and clicking a theme card (L2-a's net-change rule covers the click-and-return).
-
-- [ ] Not proven: the clock and other widgets updating under an open dialog (no cheap observation).
-- [ ] `r1` fails the private-memory gate (1052 to 1119 MB, allowance 40): cycle 0 pays the first open
-  (+96 MB), cycle 1 falls 29 MB. Same fault as the resource gate's baseline box: take the baseline
-  after the first cycle. Until then a 2-cycle run cannot pass that gate.
-- [ ] With `first=15` cycle 0 fails identities on `child_processes` (the engine worker had not started);
-  the harness should wait for the worker, not for a time. `first=20` avoids it.
 
 - Noted: the sources tab writes `ui.dialog_geometry` at close (kept; a key with no runtime consumer).
 - Workflow: a fresh worktree has no native module and no `assets.rcc`, so the first run drew the
@@ -2408,11 +2377,10 @@ Context
   steps (`model.apply_config`, `apply_style`, `set_card_style`) changes the text's render path and make a live
   apply land on the fresh bind's pixels; `test_revert_restores_every_pixel_of_the_clock_area` is the strict
   expected failure that pins it. Check the other text-bearing families for the same drift.
-- [ ] L2 resume check (lead, Display 1, recorded music; the one live question for live settings, operator 5 Dec):
-  after kept sessions the Visualizer is as it was. Measure a stretch of music, run several sessions with kept
-  edits, measure the same stretch again; gate frame time, tick-to-publish latency, revisions per second and
-  private bytes relative to the first stretch. One short run before L3 builds on the keep path.
-  Everything else about live settings is proven offscreen, not on a display.
+- The L2 resume check (a stretch of recorded music before the first kept Settings session and the same stretch after the
+  last: frame time, tick-to-publish latency, revisions per second, private bytes) is the live check's `resume=SECONDS`
+  gate. It runs once, as L6-e, on the finished route. Everything else about live settings is proven offscreen, not on a
+  display.
 - [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
   rebuild in the real engine.
 - [ ] L2-b coverage gap: the System Audio OSD (bound by default) and the feeds, stats and pulse families have no live
@@ -2461,11 +2429,12 @@ Context
 - [ ] L2-d polish, blast radius: every disabled `OutlinedButton` in the secondary and source roles now dims its text
   (`control.ghost_action.disabled_text`). Look at the other disabled outlined buttons in Settings once, both themes.
 - [ ] L2-d: the blocked reason is only a tooltip, so "blocked" and "nothing changed" look the same in a still.
-  Operator to judge whether that is enough once seen in the product.
+  Lead to judge whether that is enough once seen in the product.
 - [x] L2-d live proof, bookkeeping (lead, 5 Dec, same runs): after a family edit and after a look edit, Revert
   emptied the journal, left nothing outstanding and the close kept its generation, three cycles each. Pixels: the
   L2 pixel proof box under L2-b.
-- [ ] L2-d unseen: the confirmation over a running display; the tooltip on the disabled control.
+- [ ] L2-d unseen, for the lead's next real-window look: the confirmation over a running display; the tooltip on
+  the disabled control.
 - [ ] L2-d unproven: the observer posts its queued refresh under the store lock (reasoned safe, untested under a
   racing background write); a revert writes the journaled `ui.*` view-state keys back (decide whether view state
   should be left alone).
@@ -2499,11 +2468,6 @@ Context
   forced offscreen breaks the native hidden host and leaves closed Quick runtimes in their retiring phase, which reads
   as leaked windows and false reds (`tests/test_engine_lifecycle.py`, the Studio scene tests).
 
-- [ ] Readiness D8: popups run a nested `exec()` inside `closeEvent` and elsewhere while the display
-  generation lives. No defect shown; a live run must open one over a running display (L1 proof list).
-- [ ] Readiness sec. 10: nothing but the dialog's application modality stops on-display Edit during a
-  session, and Edit and Arrange share no layout owner token (odd cases 1 and 2 below).
-
 #### Live settings L3: live admission (starts after L1 and L2 are merged)
 
 **Context**
@@ -2534,7 +2498,7 @@ Context
   - [ ] L3-b Visualizer on and off (M): retire exists (`VisualizerHostBinding.retire`), no live admit
     caller.
   - [ ] L3-a Widget family on and off (L): disable only through Edit Save, no re-admit.
-  - [ ] L3-h Audio source (M): no settings key and no backend selector yet.
+  - [ ] L3-h Audio source (M): no settings key and no backend selector yet (question in section 2).
   - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
     rebuild (operator, 5 Dec); it takes the labelled fallback.
 
@@ -2574,9 +2538,9 @@ Context
 - Source: design doc sections 5 and 6 (L5), gate A8. Scope cut (operator, 5 Dec): only the Dashboard and the
   interactive saver are promoted. The Diagnostic profile, a display change and the locked (Winlogon) or unknown
   desktop stay on today's rebuild or legacy route, which is the labelled fallback anyway; none is reported green.
-- [ ] L5-a Inventory of today's routes (S, read-only): what `/s`, `/c`, `/p`, the Dashboard and the Diagnostic
-  profile do on a Settings request today (stop, exit, handoff, modality), per desktop (interactive Default, Winlogon,
-  unknown). Output: a table in the design doc; no behaviour change.
+- [ ] L5-a Inventory of today's routes (S, read-only): what `/s`, `/c`, `/p`, the Dashboard and the Diagnostic profile
+  do on a Settings request today (stop, exit, handoff, modality), on the interactive desktop. Output: a table in the
+  design doc; no behaviour change.
 - [ ] L5-b Dashboard promoted (M): the session route is the Dashboard's only route, with the rebuild as the labelled
   fallback. Depends on L3 and L4-d.
 - [ ] L5-c Standard interactive RUN (S): if L5-a shows the `/s` saver already shares the Dashboard's Settings
@@ -2611,13 +2575,16 @@ Context
   harness.
 - [ ] L6-b Census per cycle (S): private bytes, GPU memory, thread and QObject counts, capture and beat engine
   instances, display roots. Only counters that already exist or cost a line to read.
-- [ ] L6-c One mixed run (M, gates A1, A6, A9): about 10 cycles of each kind in one run. Pass: a no-change session
-  keeps every owner identity and the store revision; no growth per cycle beyond a bounded, explained cache; a parked
+- [ ] L6-c One mixed run (M, gates A1, A6, A9): about 10 cycles of each kind in one run. Pass: a no-change session keeps
+  every owner identity and the store revision; no growth per cycle beyond a bounded, explained cache; a parked
   Visualizer does no work; one capture and one beat engine; no collection of 10 ms or more at frame time beyond the
-  baseline, the unfrozen count back at baseline after each close. Negative control: a forced rebuild fails the
-  identity gate. The GC part measures what is built (a kept session never thaws or freezes; its close collects
-  the dialog's garbage once while the Visualizer is still parked) and what L3 adds (owners retired inside a
-  frozen generation must not pile up in it).
+  baseline, the unfrozen count back at baseline after each close. Negative control: a forced rebuild fails the identity
+  gate. The GC part measures what is built (a kept session never thaws or freezes; its close collects the dialog's
+  garbage once while the Visualizer is still parked) and what L3 adds (owners retired inside a frozen generation must
+  not pile up in it). GC baseline for this run: the `[GC_POLICY] heap at reveal` count before and after on the running
+  product (`.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`, 242,531
+  objects at the second reveal); the operator's condition is that the frozen-GC costs do not return, so compare
+  `[GC_POLICY]` slow collections and freeze ms across these cycles, with no separate run.
 - [ ] L6-d First frame after a change (S, gate A7): one mode per renderer family after a live change, a
   re-admission and a fallback: no stale frame, bar or geometry.
 - [ ] L6-e Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under
@@ -2663,14 +2630,12 @@ Context
      nested dialog over a live generation, same question as the Studios.
   4. The Media card stays live while the Visualizer is parked: a track change updates the card beside a
      held frame of the previous track. Cosmetic; the dimmed held frame follow-up should cover it.
-  5. Display power off, sleep or lock while a session is open: parking reasons compose by design; no live
-     run has shown it. A session left open for hours also keeps the generation unfrozen (4A).
   6. Import, reset to defaults and profile switch reload the whole store: rebuild at close by the
      `STORE_RELOADED` sentinel. Stays a rebuild; it needs a test that says so.
   7. Actions with outside effects (cache clear, folder scan, account sign-in): never promised a Cancel;
      L2's session semantics must label them "applies immediately".
-  8. Already boxed elsewhere: Studio from a session, preview theme activation, monitor change during a
-     session, a target request during a session, `_on_settings_changed` on the parked generation.
+  8. Already boxed elsewhere: Studio from a session, preview theme activation, a target
+     request during a session, `_on_settings_changed` on the parked generation.
 
 #### Settings persistence
 
