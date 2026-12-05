@@ -52,6 +52,11 @@ def resolve_expanded_overlay_config(section: Mapping[str, Any] | None, *, card_t
         if "seek_bar" in options:
             # Seek Bar (plan 1B.7g, default off): the Media card's seek bar (MediaSeekBar.qml) as a Now Playing part.
             projected["seekBar"] = bool(options["seek_bar"])
+        for key, name in (("card_fill_opacity_adjust", "cardFillOpacityAdjust"),
+                          ("bar_fill_opacity_adjust", "barFillOpacityAdjust")):
+            if key in options:
+                # Now Playing's card and Media Bar fill density adjustments (already clamped by the normaliser).
+                projected[name] = float(options[key])
         if "hover_reveal" in options:
             # Show On Hover: the pointer resting where Now Playing is placed fades it back in (QML HoverHandler edges).
             projected["hoverReveal"] = bool(options["hover_reveal"])
