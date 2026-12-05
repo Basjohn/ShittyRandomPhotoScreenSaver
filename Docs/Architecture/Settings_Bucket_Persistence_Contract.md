@@ -186,6 +186,7 @@ cover both owners unchanged. Order: read record, replay in memory (section 2), r
 | Found | Meaning |
 |---|---|
 | main missing | `settings_v2.json` if present is the image (migrate, section 4), else a fresh profile; a present `visualizer` file is an orphan and is moved to `backups/` as `*.orphan-<utc>`, never read |
+| main is an older-format file of another profile | main alone is refused (`profile_mismatch`, moved to `backups/` as `*.corrupt-<utc>`) and starts at defaults; the `visualizer` file is read as usual, never treated as an orphan |
 | main `version` below 3 | one-file layout: migrate (section 4) |
 | one-file profile whose `profile` field differs | refused as an unreadable profile: defaults, load-failure flag, file never moved or rewritten. The Dashboard profile's earlier name `Screensaver_MC` is accepted |
 | main 3, visualizer missing | visualizer owner at canonical defaults (as a missing file today), main untouched, logged |

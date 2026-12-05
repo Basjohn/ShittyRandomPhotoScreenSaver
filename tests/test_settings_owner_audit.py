@@ -499,3 +499,20 @@ def test_a_v2_whose_profile_differs_is_refused_and_left_untouched(tmp_path):
     store = _store(tmp_path)
     assert store.value("plain.value") is None and store.had_load_failure()
     assert (tmp_path / "settings_v2.json").read_bytes() == before
+
+
+def test_another_profiles_older_main_refuses_main_only_and_keeps_this_profiles_visualizer_file(tmp_path):
+    """Slice 4 audit, R1: an older-format main of another profile at the v3 path was refused together with this
+    profile's intact Visualizer file (queued as an orphan). Only the file that was not adopted is refused."""
+    from core.settings.owner_files import load_profile_files
+    paths = owner_paths(tmp_path / "settings_v3.json")
+    paths[MAIN_OWNER].write_bytes(serialize_owner(MAIN_OWNER, profile="SomeoneElse", partition={"plain": {"value": 1}},
+                                                  version=2))
+    kept = serialize_owner(VISUALIZER_OWNER, profile=PROFILE, partition={CUSTOM: {"mine": {"value": 7}}})
+    paths[VISUALIZER_OWNER].write_bytes(kept)
+    loaded = load_profile_files(paths[MAIN_OWNER], PROFILE)
+    assert loaded.failures == {MAIN_OWNER: "profile_mismatch"}
+    assert [move.path for move in loaded.moves] == [paths[MAIN_OWNER]]
+    assert loaded.dirty_owners == {MAIN_OWNER}
+    assert loaded.snapshot == {CUSTOM: {"mine": {"value": 7}}}
+    assert paths[VISUALIZER_OWNER].read_bytes() == kept

@@ -333,13 +333,13 @@ def load_profile_files(main_path: Path, profile: str) -> LoadedProfile:
     payload, error = _parse_envelope(main_bytes)
     version = payload.get("version") if payload is not None else None
     if payload is not None and not (isinstance(version, int) and not isinstance(version, bool) and version >= LAYOUT_VERSION):
-        orphan_visualizer()
-        if not _one_file_profile_matches(payload, profile):
-            refuse(MAIN_OWNER, "profile_mismatch")
-            result.dirty_owners.update(OWNERS)
+        if _one_file_profile_matches(payload, profile):
+            orphan_visualizer()
+            adopt_one_file(payload, main_path)
             return result
-        adopt_one_file(payload, main_path)
-        return result
+        # Another profile's one-file profile at this path: only main is refused (rule 4). This profile's own
+        # Visualizer file beside it is read as usual, never set aside for a file that was not adopted.
+        payload, error = None, "profile_mismatch"
     parts: dict[str, Mapping] = {}
     if payload is not None and payload.get("profile", profile) != profile:
         payload, error = None, "profile_mismatch"

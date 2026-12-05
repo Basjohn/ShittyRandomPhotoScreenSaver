@@ -733,7 +733,20 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       writer path). Not verified: the installers until the next build; the probe's `--launch` path; I1 to I5 have
       tests in `tests/test_settings_change_set.py` but no negative controls, and whether I2 drives
       `apply_layout_slot` itself is unchecked (both go to the slice 4 audit).
-    - [ ] Slice 4 audit (agent `aa77369ccbd6593f4`, dispatched 5 Dec after the 4b merge; fresh Opus 5.5 Medium, independent of both; operator, 5 Dec: "use Opus Medium for audits
+    - [x] Slice 4 audit, merged 5 Dec (`404863fcf` plus the lead's R1 fix). 40 mutations, each reverted. Fixed with
+      a test: an unreadable redo record that could not be moved to `backups/` refused every later save (now set
+      aside best-effort); the Visualizer schema migration took two revisions, not the one the contract claimed
+      (now one change set). Nine mutations no test caught are covered (fsync, the Windows and POSIX durability
+      steps, two profile checks, I1, I2 through the real layout-slot path, I3). Rulings on what it reported: R1
+      fixed by the lead (another profile's older-format main at the v3 path refuses main only; this profile's
+      Visualizer file is read, never set aside; contract load table row added); R2 accepted (another profile's v2
+      file in this folder is left untouched, the profile starts at defaults, error logged); R3 accepted (C6 record
+      removal is best-effort); R4 accepted, low (`tools/profile_copy.py` leaves out the redo record). 285 focused
+      settings tests pass on main. Not checked: real OS durability (fakes only), two real processes, the
+      installers (the next full build). **How the Opus 5.5 Medium audit behaved:** nothing invented, a
+      reproduction for every finding, it changed nothing that touched a ruling and stopped inside its context
+      budget; it found two real defects a Sonnet build and a Sonnet audit had left. Was:
+      Slice 4 audit (agent `aa77369ccbd6593f4`, dispatched 5 Dec after the 4b merge; fresh Opus 5.5 Medium, independent of both; operator, 5 Dec: "use Opus Medium for audits
       on strong targets going forward, this will also show us its behaviour and reliability", so the lead records
       here how the audit behaved: what it found, anything wrong or invented): the audit bar's receipts checked against the
       diff, with a mutation per crash-table row (remove C0, swap C3 and C4, skip the fsync, drop an owner from the
@@ -1930,7 +1943,17 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       a real exit (same shell code). The Studio test files run after the fix (28 minutes, under load from two
       other jobs): 48 failed, 18 errors, 1132 passed; log `D:\Temp\Scratch\SRPSS\studio_run.log`. Agent
       `a0702475ac3ff0109` (Sonnet 5.5 Medium, worktree, 5 Dec) classes each: caused by the fix, failing before
-      it (stale test or product defect), pollution (the made-up `toy_mode` users), or load. Was:
+      it (stale test or product defect), pollution (the made-up `toy_mode` users), or load. Result (5 Dec, merged
+      `6d7a72cb6`, `839f4528d`): none came from the fix. Stale tests repaired (made-up modes the native-only shell
+      refuses, one frame-trace check, one density check). Product defect fixed by the lead: the Studio snapshot
+      capture offered a published frame once, so some modes never drew (11 tests, "did not draw within 600
+      frames"); it now re-offers until the record draws, as the live viewport does. The Neon Lake theme check was
+      intermittent on renderer draw noise (2/255 on one or two pixels against a single noise sample of 1); it
+      samples three times. 211 tests of the affected files pass. Still open, undiagnosed:
+      `test_studio_exit_vulkan` negative control no longer crashes at exit;
+      `test_spectrum_studio_replay_budget::test_the_studio_sets_the_budget...` frame digest differs; three Studio
+      test files print their result and the Python process never exits; the whole Studio set has not been re-run
+      since the repairs. Was:
       `tests/test_studio_exit_every_mode.py` fails 12 tests and a
       teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
       `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
