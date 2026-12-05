@@ -319,5 +319,9 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
   (every option, not the style alone). A failure after the unpark parks again before the fallback rebuild. A dimming change
   refreshes the context menus. The same-mode activation shares the ordinary completion (`_finish_quick_visualizer_activation`,
   menus, edit envelope, takeover announcement and `mode_activated`) and is issued only when a changed look leaf is the current
-  mode's. A failing plan is no plan. Known limit: any bound family without a live entry (the System Audio OSD is bound by default)
+  mode's. A failing plan is no plan. The activation is the LAST step (after the overlays and HUD, which read the store and
+  never the activation), so a failure earlier leaves no admitted activation for the re-park to strand. The Clock's `display_mode`
+  belongs to the mode toggle: the apply keeps the live value and accepts it while it equals the new snapshot's (a toggle moves the
+  live model and the store, so the bound snapshot is stale by design); it refuses only when the live value and the store differ.
+  Known limit: any bound family without a live entry (the System Audio OSD is bound by default)
   makes a global chrome, border or shadow change refuse, so those keys still rebuild for a default profile.

@@ -358,14 +358,21 @@ class OrdinaryFamilyPresentationBinder:
             if not (is_dataclass(live_config) and type(live_config) is type(old_config) is type(new_config)):
                 raise LiveApplyUnavailable(f"{identity}: its config cannot be compared field by field")
             owned = PAYLOAD_OWNED_FIELDS.get(component, frozenset())
+            other_owners = OTHER_OWNERS_FIELDS.get(component, frozenset())
             moved: dict[str, object] = {}
             for field in fields(new_config):
                 name = field.name
                 old_value, new_value, live_value = (getattr(old_config, name), getattr(new_config, name),
                                                     getattr(live_config, name))
+                if name in other_owners:
+                    # Another owner (a mode toggle) moves this field in the live model AND writes it to the store, so the
+                    # bound snapshot is stale by design. Accept while the live value already is the new snapshot's; the
+                    # target keeps the live value either way. Refuse only when the store and the live model disagree.
+                    if old_value != new_value and live_value != new_value:
+                        raise LiveApplyUnavailable(f"{identity}: {name} is another owner's and the live model "
+                                                   "does not hold the store's value")
+                    continue
                 if old_value != new_value:
-                    if name in OTHER_OWNERS_FIELDS.get(component, frozenset()):
-                        raise LiveApplyUnavailable(f"{identity}: {name} is another owner's (a mode switch owns that)")
                     if live_value != old_value:
                         raise LiveApplyUnavailable(f"{identity}: {name} moved in the live model and in the store")
                     moved[name] = new_value

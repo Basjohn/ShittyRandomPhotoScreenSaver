@@ -61,7 +61,8 @@ def test_the_secondary_really_moves_when_the_base_is_edited(qt_app):
     before = {**{i: {"enabled": True} for i in ids}, "global": _global()}
     after = {**before, "clock": {"enabled": True, "bg_color": _moved("clock", "bg_color")}}
     binder, stale = _same_as_fresh(qt_app, ids, before, after, generation=912)
-    assert binder is not None and stale["clock2"] is not None
+    moved_style = binder.presentation_for_widget_id("clock2").model.style
+    assert moved_style != stale["clock2"]           # the secondary really changed; `_same_as_fresh` proved it equals a fresh bind
 
 
 @pytest.mark.qt
@@ -110,6 +111,78 @@ def test_media_keeps_its_custom_content_extent_through_an_appearance_apply(qt_ap
         assert extent_before is not None
         binder.apply_live_appearance(after, _shadows(), ["media"])
         assert model._content_extent == extent_before
+    finally:
+        _close_runtime(qt_app, runtime, factory)
+
+
+def _model_payload_state(model):
+    return (getattr(model, "_content_extent", None), dict(getattr(model, "_custom_child_geometry", {})),
+            getattr(model, "_custom_column_order", None))
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("widget_id", ["gmail", "reddit", "weather"])
+def test_model_state_outside_the_config_survives_an_appearance_apply(qt_app, widget_id):
+    """Content extent, child geometry and column order live in the family model, not in `config`; an apply must not
+    reset them (media has its own test above)."""
+    from rendering.quick.column_rails import COLUMN_RAIL_IDS
+    before = {widget_id: {"enabled": True}, "global": _global()}
+    after = {widget_id: {"enabled": True, "bg_color": _moved(widget_id, "bg_color")}, "global": _global()}
+    runtime, factory, binder, built = _bound(qt_app, 930, widget_id, before, _shadows())
+    try:
+        if widget_id not in built:
+            pytest.skip(f"{widget_id} is not admitted in this offscreen rig")
+        model = binder.presentation_for_widget_id(widget_id).model
+        payload: dict[str, object] = {"content_extent": (700.0, 420.0)}
+        roles = list(getattr(model, "_custom_child_roles", None) or getattr(model, "_custom_child_geometry", {}))
+        assert roles
+        payload["child_geometry"] = {roles[0]: {"width_scale": 1.3, "height_scale": 1.2}}
+        if widget_id in COLUMN_RAIL_IDS:
+            payload["column_rails"] = list(reversed(COLUMN_RAIL_IDS[widget_id]))
+        default_state = _model_payload_state(model)
+        binder._host.presentation_for_model_identity(widget_id).apply_custom_layout_size_payload(payload)
+        state = _model_payload_state(model)
+        assert state[0] is not None and state != default_state          # the payload really landed
+        if widget_id in COLUMN_RAIL_IDS:
+            assert state[2] == tuple(payload["column_rails"])
+        binder.apply_live_appearance(after, _shadows(), [widget_id])
+        assert _model_payload_state(model) == state
+    finally:
+        _close_runtime(qt_app, runtime, factory)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("store_follows", [True, False])
+def test_a_clock_mode_toggle_during_the_generation_does_not_block_an_apply(qt_app, store_follows):
+    """A mode toggle moves the live `display_mode` (and writes the display's override to the store), so the bound snapshot
+    is stale on that field by design. The apply must still go through in place and keep the toggled mode; clock2 and
+    clock3 are reached through an edit of the base section."""
+    ids = ("clock", "clock2", "clock3")
+    before = {**{i: {"enabled": True} for i in ids}, "global": _global()}
+    runtime, factory, binder, built = _bound(qt_app, 940, "clock", before, _shadows())
+    try:
+        for widget_id in ids:
+            if widget_id not in built:
+                pytest.skip(f"{widget_id} is not admitted in this offscreen rig")
+        toggled: dict[str, str] = {}
+        background_before = {i: binder.presentation_for_widget_id(i).model.config.background_color for i in ids}
+        for widget_id in ids:
+            presentation = binder.presentation_for_widget_id(widget_id)
+            mode = presentation.model.config.display_mode
+            other = "digital" if mode == "analog" else "analog"
+            assert presentation.set_display_mode(other)
+            toggled[widget_id] = other
+        after = {**before, "clock": {"enabled": True, "bg_color": _moved("clock", "bg_color")}}
+        if store_follows:
+            for widget_id, mode in toggled.items():
+                after[widget_id] = {**after[widget_id], "display_mode": mode}
+        applied = binder.apply_live_appearance(after, _shadows(), list(ids))
+        assert set(applied) == set(ids)
+        for widget_id in ids:
+            model = binder.presentation_for_widget_id(widget_id).model
+            assert model.config.display_mode == toggled[widget_id]
+        for widget_id in ids:       # the edit itself was applied (clock2 and clock3 inherit the base's stored key)
+            assert binder.presentation_for_widget_id(widget_id).model.config.background_color != background_before[widget_id]
     finally:
         _close_runtime(qt_app, runtime, factory)
 

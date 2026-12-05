@@ -215,7 +215,8 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
     """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
 
     ``resume`` unparks the Visualizer: called exactly once, after the scene and family entries and before the
-    Visualizer's activation (a request issued while parked would wait on a display clock that is not running).
+    Visualizer's activation (a request issued while parked would wait on a display clock that is not running). The
+    activation is the last step.
     """
     from rendering.quick.widgets.family_binder import LiveApplyUnavailable
 
@@ -233,16 +234,18 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
             manager.apply_live_family_appearance(plan.target_family_ids)
         stage = "unpark"
         resume()
-        if VISUALIZER_LOOK in plan.groups:
-            stage = "visualizer activation"
-            if not manager.request_live_visualizer_reactivation(plan.visualizer_leaves):
-                return "the Visualizer owner refused the same-mode activation"
         if VISUALIZER_HUD in plan.groups:
             stage = "visualizer hud"
             manager.apply_live_expanded_overlays()
         if plan.groups & {HUD_INPUT, HUD_DIMMING}:
             stage = "hud presentation"
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
+        # Last on purpose: an admitted activation cannot be withdrawn, so nothing that can still fail runs after it. The
+        # overlays and the HUD read the store (the active preset's name included), never the activation's progress.
+        if VISUALIZER_LOOK in plan.groups:
+            stage = "visualizer activation"
+            if not manager.request_live_visualizer_reactivation(plan.visualizer_leaves):
+                return "the Visualizer owner refused the same-mode activation"
     except LiveApplyUnavailable as exc:
         return f"{stage}: {exc}"
     except Exception as exc:

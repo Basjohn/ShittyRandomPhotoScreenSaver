@@ -203,7 +203,7 @@ def test_a_family_only_session_restyles_only_that_instance_and_skips_the_scene(l
     assert rig.order == ["park", "snapshot", ("families", ["clock3"]), "unpark"]
 
 
-def test_the_visualizer_activation_is_issued_after_the_unpark_and_the_hud_after_it(live_rig):
+def test_the_visualizer_activation_is_issued_after_the_unpark_and_after_the_hud_steps(live_rig):
     """The `resume()` call between the families and the Visualizer in `apply_live_appearance`."""
     rig = live_rig
     rig.open()
@@ -213,8 +213,8 @@ def test_the_visualizer_activation_is_issued_after_the_unpark_and_the_hud_after_
     rig.manager.set("input.halo_shape", "synth")
     _close(rig)
     assert rig.stops == []
-    assert rig.order == ["park", "snapshot", "unpark", "activation", "overlays", ("hud", False)]
-    assert rig.order.index("unpark") < rig.order.index("activation")
+    assert rig.order == ["park", "snapshot", "unpark", "overlays", ("hud", False), "activation"]
+    assert rig.order.index("unpark") < rig.order.index("activation")    # and the activation is the last word
 
 
 def test_a_halo_only_session_does_not_refresh_menus(live_rig):
@@ -295,6 +295,9 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
     # parks again; a failure before it never unparked.
     unparked = "unpark" in rig.order
     assert unparked == (where in {"activation", "hud"})
+    if where == "hud":
+        # An admitted activation cannot be withdrawn by the re-park, so none is issued before the HUD step has succeeded.
+        assert "activation" not in rig.order
     assert rig.park[-1] is True                               # the last word on the park is "parked", on every path
     assert rig.park == ([True, False, True] if unparked else [True])
     if unparked:
