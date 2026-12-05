@@ -50,24 +50,27 @@ def load_imap_credentials(path: Path) -> tuple[str | None, str | None]:
         except FileNotFoundError:
             return None, None
         if IS_LINUX and blob.startswith(b"plain::"):
-            # The legacy plaintext is deliberately adopted only at this IMAP seam.
-            # Keep the shared writer lock across read/encrypt/replace or deletion.
+            # The legacy plaintext is adopted only at this IMAP seam, and is NEVER
+            # used as a credential on Linux. The file is replaced only by a
+            # successful, read-back-verified encrypted write; whenever protection
+            # is unavailable (locked keyring, no daemon, deadline, busy lock) it
+            # stays exactly where it is and migration is retried at the next load.
             try:
                 plaintext = blob[len(b"plain::"):]
                 data = json.loads(plaintext.decode("utf-8"))
                 if not isinstance(data, dict) or not data.get("email") or not data.get("app_password"):
                     raise ValueError("invalid legacy IMAP credentials")
                 protected = encrypt_user_data(plaintext, purpose=PURPOSE)
+                if decrypt_user_data(protected, purpose=PURPOSE) != plaintext:
+                    raise RuntimeError("encrypted IMAP credentials failed verification")
                 if path.read_bytes() != blob:
                     raise RuntimeError("IMAP file changed during migration")
                 atomic_write_bytes(path, protected)
+                if path.read_bytes() != protected:
+                    raise RuntimeError("encrypted IMAP credentials failed read-back")
                 logger.info("[GMAIL_BACKEND] Migrated legacy Linux IMAP credentials to protected storage")
             except Exception as exc:
-                # Cooperating writers cannot replace while locked. Compare again
-                # to preserve an externally replaced file as an extra guard.
-                if path.exists() and path.read_bytes() == blob:
-                    path.unlink()
-                    logger.warning("[GMAIL_BACKEND] Removed insecure legacy Linux IMAP credentials (%s)", type(exc).__name__)
+                logger.warning("[GMAIL_BACKEND] Legacy Linux IMAP credentials kept unused until protection is available (%s)", type(exc).__name__)
                 return None, None
         else:
             plaintext = decrypt_user_data(blob, purpose=PURPOSE)

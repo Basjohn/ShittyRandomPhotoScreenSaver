@@ -121,12 +121,16 @@ without the safe path below.
 - **Linux legacy `plain::` Gmail IMAP credentials** (`core/gmail/imap_credentials.py`).
   The worker bootstrap adopts the historical IMAP JSON payload only at this explicit boundary,
   under the same per-file lock used by saves and deletion. An available unlocked keyring permits
-  atomic replacement with purpose-bound `sskey::` encryption. If safe encryption is unavailable,
-  remove the still-matching insecure source and return disconnected; never leave a known plaintext
-  password indefinitely. Lock contention fails closed without deleting another writer's file.
-  *Blocked:* passing this plaintext through the general decrypt API, reading it forever without
-  migration/removal, or stat/compare/unlink without the shared writer lock. Fixtures cover successful
-  adoption, unavailable keyring removal and preservation of a replaced file.
+  atomic replacement with purpose-bound `sskey::` encryption, and the replacement is read back and
+  verified. The plaintext file is never deleted because protection is unavailable: while migration
+  cannot succeed (locked keyring, no daemon, the bus deadline, a busy lock, missing `cryptography`)
+  the file stays untouched, is refused for use (the account reads as disconnected; plaintext is never
+  a credential on Linux) and migration is retried at the next load. It is replaced only by a
+  successful, verified encrypted write. Lock contention fails closed without touching the file.
+  *Blocked:* passing this plaintext through the general decrypt API, using it as a credential,
+  deleting it on a transient failure, or stat/compare/replace without the shared writer lock.
+  Fixtures cover successful adoption, every unavailable-protection kind keeping the file, retry
+  after recovery and preservation of a replaced file.
 - **Linux AES-GCM purpose binding** (`core/windows/dpapi.py`, credential callers).
   Steam, Gmail IMAP and Gmail OAuth use distinct stable authenticated purposes. The audited pre-release
   global-AAD `sskey::` shape is deliberately not retried on authentication failure: a universal-AAD

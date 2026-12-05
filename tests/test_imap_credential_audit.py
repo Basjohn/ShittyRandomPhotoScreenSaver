@@ -13,18 +13,54 @@ from core.gmail import imap_credentials as storage
 from tests.test_credential_protection import collection, linux, Item, Collection  # noqa: F401
 
 
-def test_linux_plain_imap_migrates_or_is_removed(linux, collection, tmp_path, monkeypatch):
+LEGACY_IMAP = b'plain::{"email":"fake@example.test","app_password":"fake_password"}'
+
+
+def test_linux_plain_imap_migrates_with_verified_encrypted_write(linux, collection, tmp_path):
     path = tmp_path / "imap.enc"
-    original = b'plain::{"email":"fake@example.test","app_password":"fake_password"}'
-    path.write_bytes(original)
+    path.write_bytes(LEGACY_IMAP)
     assert storage.load_imap_credentials(path) == ("fake@example.test", "fake_password")
     assert path.read_bytes().startswith(b"sskey::")
     assert b"fake_password" not in path.read_bytes()
     assert storage.load_imap_credentials(path) == ("fake@example.test", "fake_password")
-    path.write_bytes(original)
-    collection.items[0].locked = True
+
+
+@pytest.mark.parametrize("failure", [
+    keyring.SecretServiceUnavailable("locked"), TimeoutError("deadline"),
+    ImportError("no cryptography"), OSError("bus"),
+])
+def test_linux_plain_imap_is_kept_unused_while_protection_is_unavailable(linux, collection, tmp_path, monkeypatch, failure):
+    path = tmp_path / "imap.enc"
+    path.write_bytes(LEGACY_IMAP)
+    real = storage.encrypt_user_data
+    def unavailable(*args, **kwargs):
+        raise failure
+    monkeypatch.setattr(storage, "encrypt_user_data", unavailable)
+    # Never used as a credential, and never deleted because protection is unavailable.
     assert storage.load_imap_credentials(path) == (None, None)
-    assert not path.exists()
+    assert path.read_bytes() == LEGACY_IMAP
+    assert storage.load_imap_credentials(path) == (None, None)
+    assert path.read_bytes() == LEGACY_IMAP
+    # The next load retries and succeeds once protection is back.
+    monkeypatch.setattr(storage, "encrypt_user_data", real)
+    assert storage.load_imap_credentials(path) == ("fake@example.test", "fake_password")
+    assert path.read_bytes().startswith(b"sskey::")
+
+
+def test_linux_plain_imap_with_locked_keyring_is_kept(linux, collection, tmp_path):
+    path = tmp_path / "imap.enc"
+    path.write_bytes(LEGACY_IMAP)
+    collection.items = [Item(locked=True)]
+    assert storage.load_imap_credentials(path) == (None, None)
+    assert path.read_bytes() == LEGACY_IMAP
+
+
+def test_linux_plain_imap_is_not_replaced_by_unverifiable_ciphertext(linux, collection, tmp_path, monkeypatch):
+    path = tmp_path / "imap.enc"
+    path.write_bytes(LEGACY_IMAP)
+    monkeypatch.setattr(storage, "encrypt_user_data", lambda *args, **kwargs: b"sskey::not-decryptable")
+    assert storage.load_imap_credentials(path) == (None, None)
+    assert path.read_bytes() == LEGACY_IMAP
 
 
 def test_linux_plain_migration_preserves_concurrent_replacement(linux, tmp_path, monkeypatch):
