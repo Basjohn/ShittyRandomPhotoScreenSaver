@@ -195,7 +195,13 @@ Steps
    Grid's basin mesh, Waveform's floor PNG/slope decode, and Waveform's reduced draw rate. Use
    `Docs/Future_Work/Native_Core_Vulkan_Audit.md`, the operator-session I/G6 findings, and N5.4's timing box below.
    - [ ] Reproduce the remaining swap gap with the same recording/settings; separate GUI resource work, route wait and
-     native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched.
+     native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched. Method
+     (N5.4's Layer T, `7b0663cf5`): the 23 Nov comparison measured 50.0 / 77.2 / 51.4 draws per second across
+     Vulkan/OpenGL/Vulkan with the same settings and recording, Vulkan beginning about 51 Qt cycles per second from
+     about 90 GUI requests; trace delivery of `QEvent.UpdateRequest` to the same `QQuickWindow` beside the native item's
+     request, swap and next Qt frame-begin, and attribute the wait before any scheduling change (evidence indexed in
+     `Docs/Reference/Benchmarks.md`; reference figures under "Resume here"). The first-entry resource work is part of
+     it: Waveform's floor PNG/slope decode still runs on the GUI edge and Shockwave Grid builds its basin mesh there.
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
    the Studio). Designed for L0-L7 from
    the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its
@@ -271,21 +277,12 @@ Context
 
 Checklist
 
-- [ ] Not viewed at 20 characters (the agent viewed 28: 384 px); the list's width for a long title was measured only at
-  the offscreen screen cap. Look on a real window when Display 1 is free.
-- [ ] Not yet seen on the real dialog: the tooltip wrap and the opaque Matte window. (The corners, casts and combo lists
-  were seen on Display 1 on 5 Dec, below.)
-- [ ] The Studio chrome cast (`ui/studio/chrome.py`) still uses the unfitted `cast_shadow_path`. Check when the Studio
-  is next captured in Borderless.
-- [ ] Not rechecked on a real window (Display 1 was held by the L1 agent); geometry and colour only, no popup involved.
-  Look once when Display 1 is next free.
+- [ ] Lead, one real-window pass in Borderless when Display 1 is free (the corners, casts and combo lists were seen on 5
+  Dec): the combo list at 20 characters (the agent viewed 28: 384 px; the width for a long title was measured only at
+  the offscreen screen cap), the tooltip wrap, the opaque Matte window, geometry and colour, and the Studio chrome cast
+  (`ui/studio/chrome.py`, still the unfitted `cast_shadow_path`).
 - [ ] Not run: `tests/test_settings_*` as a whole after this merge (the agent's broad run was stopped at 55 %, its
   failures unread). With the next chunked suite.
-- [ ] Side defect watch: `test_a_latched_button_reads_clearly_inset` and
-  `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) failed in the
-  Borderless agent's related-files run but pass alone and after the dialog tests the triage agent tried:
-  order-dependent, predecessor unknown. Reopen with the chunked suite's log naming the test that ran before them; the
-  4.5 floor is not touched.
 - [ ] `D:\Temp\Scratch\SRPSS\worktrees` holds five `agent-*` folders of worktrees that no longer exist (not made this
   session; list and ask before removing).
 
@@ -336,16 +333,16 @@ Checklist
   - [ ] Round 2 residuals (8.6 folded in, same mechanism; exact lobe sharing and opaque-cover rejection are landed): (a)
     attribute the time outside the timed command buffer (present path, waits, other passes: ETW/GPU trace with Windows'
     own tools); (b) every full-screen 4K layer that is static or hidden between Visualizer frames: skip what the mode's
-    output covers opaquely (exact), fold static layers, drop clears a pass fully overwrites (exact); (c) the mode
-    straight into Qt's render pass instead of through the 4K RGBA8 surface (a rounding change that removes an 8-bit
-    quantisation, the Vulkan uplift rule: stills and a diff map to the operator at merge); (d) any further provably
-    exact Devcurve per-pixel cut after the landed shared-lobe sampling; a 2x2 lobe skip is lossy and waits for 8.9. No
-    mode is "too complex" for a 4090: every figure is our code's.
+    output covers opaquely (exact), fold static layers, drop clears a pass fully overwrites (exact); (c) any further
+    provably exact Devcurve per-pixel cut after the landed shared-lobe sampling; a 2x2 lobe skip is lossy and waits for
+    8.9. No mode is "too complex" for a 4090: every figure is our code's.
   - [~] Composite zero-texel discard is built and merged with step 6; Awaiting Validation: native_stream_player identity
     and a live A/B when the operator admits that run. No new build is needed for this candidate.
-  - [ ] Lever (c), the mode straight into Qt's pass: evaluate against `composite.h`'s reasons; step 6 is merged. Dimming
-    folded into the background draw: rejected (1 LSB on Vulkan at 12 of 16 values).
-  - [ ] Native core / Vulkan audit: follow its latest operator-session I5 and displays-on H findings; use nvidia-smi for
+  - [ ] Lever (c), the mode straight into Qt's pass instead of through the 4K RGBA8 surface (a rounding change that
+    removes an 8-bit quantisation, the Vulkan uplift rule: stills and a diff map to the operator at merge):
+    evaluate against `composite.h`'s reasons; step 6 is merged. Dimming folded into the background draw:
+    rejected (1 LSB on Vulkan at 12 of 16 values).
+  - Native core / Vulkan audit: follow its latest operator-session I5 and displays-on H findings; use nvidia-smi for
     cross-API comparisons. The earlier PDH-derived Vulkan/OpenGL overhead is disproved. Remaining GPU and first-frame
     work is routed in Resume here and 8.4; no repeat of the rejected resolve-change experiment.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
@@ -387,6 +384,7 @@ Checklist
     versus tier-derived sample requests, compare 2x against 4x for the operator, and preserve exact old Auto behaviour
     before any default change. Switching methods preserves the user's last subordinate choice for each method but never
     makes Native MSAA and temporal reconstruction simultaneously effective on the same scene input.
+    (question in section 2)
   - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a VRS
     route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**: protected
     lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires. Initial
@@ -395,12 +393,14 @@ Checklist
     admitted for that mode; otherwise the row reports a concise unavailable reason while preserving the stored VRS
     choice. On OpenGL or unsupported Vulkan hardware likewise retain the stored choice and report the effective
     unavailable/off reason; never manufacture an OpenGL VRS twin.
+    (question in section 2)
   - [ ] **8.10e Later quality controls use the same registry path only when they matter** (reflection, shadow,
     volumetric/atmosphere, soft-layer resolution, surface quality, later per-mode reconstruction where separately
     admitted). **Frame Generation is not part of this quality architecture** and 3D Transitions do not gain
     DLSS/FSR/reconstruction controls without a newly measured transition-specific problem and operator approval. Mesh
     shaders, subgroup operations, raw Vulkan, descriptor indexing, attachment load/store policy and other implementation
     mechanisms are **not** user controls merely because they exist.
+    (question in section 2)
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and depth):
   split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). With it the
   63 fps draw rate (N5.5's box).
@@ -422,7 +422,6 @@ Checklist
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
-- [ ] 8.6 Nothing hidden under an opaque expanded card draws (the 0.7-1.0 ms around it).
 - [ ] 8.7 Tools the boxes need: reuse the completed resource/player mappings and selected native readiness; remaining
   mode-specific admission is still required before claiming all-nine-mode accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the GPU
@@ -451,7 +450,7 @@ Checklist
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink. The route
   instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
-- [ ] Resume in the latest order: step 7 Settings persistence and live settings (1B.8's live-settings headings own the
+- Resume in the latest order: step 7 Settings persistence and live settings (1B.8's live-settings headings own the
   next actions). Reuse accepted reference sets and proof tooling for affected changes only. The lead owns checkpoints
   and next dispatch.
   - Roster and audit choice: the Orchestrator Handbook, section 1. At most three agents at once, not counting one
@@ -459,7 +458,7 @@ Checklist
   - Usage: check allowance before each dispatch; lean on agents from 75 % of the 5-hour window, brakes at 85 % and
     90 %. Recording/replay wall time is separate from usage allowance; do not stop a useful capture merely because it
     takes time.
-- [ ] After step 7 Settings passes, use the native Vulkan audit's latest
+- After step 7 Settings passes, use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
   window overhead; PDH under-reports OpenGL. Bubble is landed. Remaining: EB visible/hidden attribution and fused
   near-lens fade (8.4), switch GUI/resource gaps (step 6), then Neon Lake's reflected-sky work (8.3 round 2). Retakes
@@ -467,7 +466,7 @@ Checklist
 - [ ] Python-renderer deletion residuals: Mist/Floor `preview_hidden` native support; Bubble P frame 0 against a valid
   replacement store; stale `test_qtquick_runtime_reality` expectation for removed `visualizer_telemetry`. The Python
   renderer deletion is landed; neither its implementation nor recording recovery remains live work.
-- [ ] Working rules (operator, 21 Nov; handbook 7a and section 3-4, proof guide section 3): critical path only; related
+- Working rules (operator, 21 Nov; handbook 7a and section 3-4, proof guide section 3): critical path only; related
   work to the agent that holds it, unrelated to a fresh one; regression guards only after acceptance; unattended runs at
   once; briefs name the owning checklists, merges check the report bullet by bullet against the cited evidence; ABI
   numbers reserved at dispatch; main built once per batch of C++ merges. Turned cards (operator, 28 Nov): rotation is a
@@ -478,19 +477,13 @@ Checklist
     no message); not the Group Wave squares (numeric overflow, fixed). Attribute with the next OpenGL route work.
   - [ ] Watch: the quiet-GPU `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state before and
     after, margins against 0.05 ms) with Waveform now drawing natively.
-  - [ ] N5.4's deferred Display 1 timing proof (Layer T, `7b0663cf5`). The 23 Nov comparison measured 50.0 / 77.2 / 51.4
-    draws per second across Vulkan/OpenGL/Vulkan with the same settings and recording. Vulkan began about 51 Qt cycles
-    per second from about 90 GUI requests. Trace delivery of `QEvent.UpdateRequest` to the same `QQuickWindow` beside
-    the native item's request, swap and next Qt frame-begin. Use the split to attribute the wait before any scheduling
-    change. The port order and the post-port optimization sequence govern this follow-up. Evidence is indexed in
-    `Docs/Reference/Benchmarks.md`.
 
 - Reference for the N5.4 box: step 4 (29 Nov, Display 1, no load, `anything_mixed2`): Waveform draws 52.6 a second on
   Vulkan (swap gap 19.8 ms median, 6.3 % late) against 83.6 on OpenGL (11.46 ms), both from 90 revisions a second.
   Sphere on the same Vulkan loop draws 89.8 (4803 draws of 4805 publishes, 11.13 ms), so the wait is Waveform's route,
   not Vulkan's frame driver. Evidence `visualizers/{waveform_ribbon,sphere}/step4_d1/20261129_t_*`.
 
-- [ ] Background track: N5.2f's box keeps the D1 hitch rows (section 1 Order step 4) and the non-indirect fallback form.
+- Background track: N5.2f's box keeps the D1 hitch rows (section 1 Order step 4) and the non-indirect fallback form.
 - [ ] Transition warm-up side defects (N5.2h fix 7):
   - [ ] OpenGL is loaded at saver start (2547 OpenGL constant objects at reveal) by an owner that is not a transition.
     Find the importer; drop it if the product does not need PyOpenGL there.
@@ -498,8 +491,6 @@ Checklist
     strict warm-unit test); run starts are ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
   - [ ] Decide on the record-only Python GL code still kept in `fullscreen_pass_check.py:504` and
     `transition_route_check.py:462/529/1314` (keep as record, or delete).
-  - [ ] The GL warmer's audit lows, if its fix round left any: unbounded stop wait, no device-loss stop, exit without
-    `aboutToQuit`, stop thread unchecked.
   - [ ] Watch: 16 startup GL program-cache entries match no core program (likely Qt Quick's own).
   - [ ] Burn's shipped media strip predates the current Burn transition: regenerate it with
     `tools/native_transition_capture.py`.
@@ -512,9 +503,9 @@ Checklist
   `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
 - [~] `--perf` overlay on Vulkan (operator, 21 Nov): the Visualizer's overlay showed no fps, rev or age when the saver
   ran on Vulkan (`--vulkan`). Step 4 (29 Nov): the live check reads the HUD text on Vulkan for Waveform and Sphere
-  (`perf_hud_text`, HUD age 13.3 ms median; `[PERF_HUD]` lines in `screensaver_perf.log`). Left: the operator's look at
-  the overlay on Vulkan.
-- [ ] The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
+  (`perf_hud_text`, HUD age 13.3 ms median; `[PERF_HUD]` lines in `screensaver_perf.log`). Left: the lead's look at
+  the overlay on Vulkan, closing it on that readback.
+- The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
 
 #### Open work by slot
 
@@ -527,6 +518,7 @@ Checklist
 
 - [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it, for the operator's
   pick: its remaining high and medium findings and the Build Foundry's port from Tkinter to PySide6.
+  (question in section 2: the Build Foundry port)
 - [~] Defect (operator, 14 Nov): a Studio window's taskbar icon in frozen builds is Windows' default box. The static
   cause is unproven (likely an icon Qt could not decode). Lead: check the next GitHub frozen build's `[ICON]` startup
   line, any no-icon warning for a shown Studio window, and the taskbar.
@@ -543,12 +535,6 @@ Checklist
   at the halo's owner, with a test.
 - [ ] Material density, composed-stack readability and Studio surfaces: section 1A, item 1.7 (with 1.7a, 1.7b).
 - [ ] Native Settings corners: section 1A, item 1.9. Keep their acceptance and reversible checkpoints separate.
-- [ ] Circle selector for direction controls (operator, 22 Nov; much later, with the Studio work): Bubble's gradient
-  direction and the other direction controls use the circular visual control, `DirectionMapper` /
-  `DirectionChoiceMapper` in `ui/widgets/visual_controls.py` (NOT Bubble's old gradient control, which it replaces),
-  adapted for Qt Quick where the Studios need it. It allows custom positions, and where the element makes sense a
-  two-node "pie" range: e.g. specular with two pie points creates speculars anywhere between them. Defaults stay exactly
-  as now (presets untouched); Settings spec system owns the values.
 - [ ] Studio stall, clip selection and sidecar log (contract: `Docs/Reference/Visualizer_Studio.md`; the control-hints
   test runs on a never-shown window), D1 run (1B.14 harness) with the lead's checks:
   - [ ] Edit Reaction Mode while Waveform plays (the Studio keeps responding; the sidecar log shows the replay).
@@ -599,9 +585,6 @@ Checklist
 - [ ] Now Playing on D1 (1B.14 harness), drag and hover driven by messages, lead review of the frame trace and grabbed
   frames: Show On Hover (`now_playing.hover_reveal`) and Now Playing's parts as the block's children in Fullscreen Edit
   (`now_playing.child_geometry`): the child lock, a part drag and the hover re-fade on the real display.
-- [ ] Side defect (8 Nov): `tests/test_qtquick_system_audio_osd.py::test_osd_colour_inheritance_respects_active_widget_
-  theme_and_authored_overrides` fails when run after `tests/test_visualizers_fullscreen_mode_pill.py` in one process
-  (passes alone; reproduced on the base): Widget Theme state leaks between the files.
 - [ ] M4 (plan 01 `02_E0_Covered_Display_Admission.md`): the GPU/render-thread measurement with photo changes on the
   other display.
 - [ ] M4: the two-monitor look, as a D1 run (1B.14 harness, Expanded Visualizer on D1 with a hidden D0-side owner); what
@@ -746,7 +729,7 @@ Context
     manager/store/writer authority and preserve the active Studio editing contract.
     - [ ] Slice 3 leftover: the store lock is held for the whole body of the Visualizers tab save (measure before
       changing; L0-L7 reworks that save).
-    - [ ] **Operator's direction for the Settings work (5 Dec, verbatim):** "Make sure settings is still moving in the
+    - **Operator's direction for the Settings work (5 Dec, verbatim):** "Make sure settings is still moving in the
       overall correct direction where we achieve safe live settings for eventual SMP, minimize teardowns to when
       strictly needed (visualizer can pause or fade out and fade in), fix pointless writes of huge unrelated sections
       and of course the root, the camera position saving stall in 3D modes without losing that functionality." Mapping:
@@ -766,17 +749,17 @@ Context
   map reaches `display`.
 - [ ] Slice 6 not verified: curated Keep View, Extruded Spectrum, the real profile and drive, the real dialog's listener
   time (read counts only), the feel on the real Studio (lead, next real-window check).
-- [ ] Not verified for the storage work (no one has checked): two real processes on one profile, real power loss, an
-  installed older build, real OS durability (fakes only), the downgrade with a real older build, Studio undo through the
-  UI, the installers' v3 reset lines (the next full build; no installer is compiled on GitHub), the probe's `--launch`
-  path, and in the frozen build the installers, the Studio, the updater and a long run.
+- [ ] Not verified for the storage work: an installed older build reading the profile (the downgrade with a real
+  older build), Studio undo through the UI and the installers' v3 reset lines (the next full build; no installer is
+  compiled on GitHub). Real power loss and two real processes are not run: the fault tests inject faults in
+  `_atomic_replace_durable`.
     - [ ] Slice 1 leftover: confirm whether `_ensure_widgets_defaults` still stores the raw `widgets` root without
       normalising; fix it there if so.
-  - [ ] Preserve and maintain `Spec.md` and its linked visualizer/transition contracts throughout the Settings changes
+  - Preserve and maintain `Spec.md` and its linked visualizer/transition contracts throughout the Settings changes
     (operator, 2 Dec). Keep canonical keys, units, authoring semantics, capability/schema ownership and implementation
     guidance coherent with the final store; update affected documentation in the same slice. Storage optimisation must
     preserve visualizer/transition adjustment and implementation workflows.
-  - [ ] Shape it for L0-L7 (operator, 29 Nov: keep the coming changes in mind, for efficiency and to avoid problems;
+  - Shape it for L0-L7 (operator, 29 Nov: keep the coming changes in mind, for efficiency and to avoid problems;
     `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`). SettingsManager stays the one source of
     truth. A write that changes nothing writes nothing and moves no revision (L0-L7's A1 asserts revisions unchanged
     across no-change Settings cycles). One committed change set is one revision and one atomic write even when it spans
@@ -784,21 +767,21 @@ Context
     canonical keys, so the planner can classify them without diffing the file. Room for the durable preview/Apply/Cancel
     record and persisted restart requests (the Graphics Backend row) without a second store. Opening Settings never
     rewrites defaults, presets or user-authored files. Writes coalesced on the one writer.
-  - [ ] **Bounded self-validation ladder for every persistence slice (operator, 4 Dec):** keep this short and mechanical rather than turning each slice into a second project. Before edit, inventory
-    the exact callers/direct file readers and state the one canonical authority chain: `SettingsManager`
-    semantic/notification owner → `JsonSettingsStore` in-memory state+revision → `OrderedSettingsPersistence`
-    ordered/coalesced durable writer. During edit, cross only the boundary named by the slice; no second serializer,
-    writer, revision source, shadow Settings model or per-feature persistence path. Before handoff: inspect the diff,
-    `git diff --check`, search for new direct JSON/file writes and duplicate key ownership, run the slice's focused
-    tests plus negative controls, and give one compact receipt. Required negative classes over the whole milestone are:
-    unchanged set = zero revision/zero bytes written; one committed change set = one revision with exact changed keys;
-    cross-owner fault injection exposes all-old or all-new, never mixed; old-one-file → new layout migration plus
-    bounded reverse/rollback recovery; failed flush/error remains visible; untouched owner bytes remain byte-identical;
-    profile roots remain isolated. Measure the same synthetic real-sized workload before/after. No performance gain may
-    come from weakening atomicity, backups, recovery or notification semantics. Update affected
-    `Spec.md`/architecture/guide text in the same slice. An independent audit rereads this ladder and reruns its
-    negatives before merge. If ownership/semantics are ambiguous, stop that slice with the ambiguity named instead of inventing a
-    repair.
+  - **Bounded self-validation ladder for every persistence slice (operator, 4 Dec):** keep this short and mechanical
+    rather than turning each slice into a second project. Before edit, inventory the exact callers/direct file readers
+    and state the one canonical authority chain: `SettingsManager` semantic/notification owner → `JsonSettingsStore`
+    in-memory state+revision → `OrderedSettingsPersistence` ordered/coalesced durable writer. During edit, cross only
+    the boundary named by the slice; no second serializer, writer, revision source, shadow Settings model or per-feature
+    persistence path. Before handoff: inspect the diff, `git diff --check`, search for new direct JSON/file writes and
+    duplicate key ownership, run the slice's focused tests plus negative controls, and give one compact receipt.
+    Required negative classes over the whole milestone are: unchanged set = zero revision/zero bytes written; one
+    committed change set = one revision with exact changed keys; cross-owner fault injection exposes all-old or all-new,
+    never mixed; old-one-file → new layout migration plus bounded reverse/rollback recovery; failed flush/error remains
+    visible; untouched owner bytes remain byte-identical; profile roots remain isolated. Measure the same synthetic
+    real-sized workload before/after. No performance gain may come from weakening atomicity, backups, recovery or
+    notification semantics. Update affected `Spec.md`/architecture/guide text in the same slice. An independent audit
+    rereads this ladder and reruns its negatives before merge. If ownership/semantics are ambiguous, stop that slice
+    with the ambiguity named instead of inventing a repair.
 
 #### Other hygiene
 
@@ -829,30 +812,30 @@ Context
   `test_foundry_nav_and_eb_postport_20261119.py` deserve inspection, not presumed guilt without reading. Protect the
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
-- [ ] Hidden cross-test dependency on an earlier test's `tmp_path` (lead, 7 Nov): with pytest's
-  `tmp_path_retention_policy = failed`, `test_3d_curated_preset_ownership.py::...promotes_missing_owned_temporal_
-  and_profile_keys...[shockwave_grid]` (0.7 vs 0.23) and two or three `test_settings_dialog.py` tab-restore tests fail;
-  each passes with the default retention, so something process-scoped keeps a path into an earlier test's `tmp_path` (a
-  cached preset tree or storage root). The setting was reverted. Find the cache and give each test its own root; this
-  may also hide state leaking between tests.
+- [ ] State that leaks between tests in one process: one root-cause box (lead, 7 and 28 Nov; each test passes alone).
+  (1) With pytest's `tmp_path_retention_policy = failed`,
+  `test_3d_curated_preset_ownership.py::...promotes_missing_owned_temporal_and_profile_keys...[shockwave_grid]` (0.7 vs
+  0.23) and two or three `test_settings_dialog.py` tab-restore tests fail, so something process-scoped keeps a path into
+  an earlier test's `tmp_path` (a cached preset tree or storage root; the setting was reverted). (2)
+  `test_qtquick_child_lock_scene.py::test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometry`
+  fails after the 80 files that name `themes_tab`/`widgets_tab_defaults`/`widget_descriptors` (`customLayoutClose-clock`
+  visible but not enabled). (3)
+  `test_qtquick_system_audio_osd.py::test_osd_colour_inheritance_respects_active_widget_theme_and_authored_overrides`
+  fails after `test_visualizers_fullscreen_mode_pill.py` (Widget Theme state leaks). (4)
+  `test_a_latched_button_reads_clearly_inset` and
+  `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) fail in a
+  related-files run; predecessor unknown, so reopen with the chunked suite's log naming the test that ran before them;
+  the 4.5 floor is not touched. Find the earlier tests that leave process state, give each test its own root and fix it
+  at that owner. Every other copy of this defect in the plan is this box.
 - [ ] Layer L declaration for Waveform Ribbon (`UNPROVEN_HERE`): its box is N5.2h's side defect "Milestone reds of 29
   Nov" in item 8b. Cheap or Medium; no long takes.
 - [ ] Studio failing-teardown abort (29 Nov): `test_studio_exit_every_mode[waveform_ribbon]` aborted once under load
   ("Cannot make QOpenGLContext current in a different thread"). The test now releases the surface and evaluator on the
   GUI thread. Cause unproved: the next full isolated suite confirms or reopens it.
-- [ ] Order-dependent failure (lead, 28 Nov): `test_qtquick_child_lock_scene.py::
-  test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometry` passes alone but fails after the 80
-  files that name `themes_tab`/`widgets_tab_defaults`/`widget_descriptors` (twice): `customLayoutClose-clock` is visible
-  but not enabled. Find the earlier test leaving process state (likely the same class as the `tmp_path` box above), fix
-  it at that owner.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14, AC-15 and AC-16 (same checklist).
 - [ ] The rest of the plan staleness audit of 12 Nov (`D:\Temp\Scratch\SRPSS\research\20261112\plan_staleness_audit.md`;
   its line numbers predate the edits), an agent drafts and the lead decides:
-  - [ ] One owner for the border material (1.7b, 1B.8's M3 and M4, 1B.9's last box) and for 1.9 against 1B.9.
-  - [ ] One root-cause box for the state that leaks between test files in one process (item 3's side defect, section 3's
-    "Isolate active Widget Theme state", the M3c context-menu and gesture reds, 1C.3's crash).
-  - [ ] Section 3's "Found while ... (record, not yet admitted)" blocks: admit each or move it to `Future_Work.md`.
   - [ ] Findings written as boxes (the R-175 block, 7.1's "Open:" lines, 1B.8's theme-authoring numbers): one step each,
     the figures to their evidence document.
   - [ ] "Learned levels still in other modes" (section 3): per mode, the root-cause, contract, fix, guard and evidence

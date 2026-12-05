@@ -225,3 +225,12 @@ explicit request.
 The former "optional EB Orthographic appearance parity" entry is withdrawn: Orthographic was removed from the whole
 project ("its awful everywhere"). Perspective is the only projection for EB, Waveform and all future 3D modes;
 there is nothing to reopen here.
+
+## Moved from the plan, 5 Dec 2026
+
+Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only with a named consumer.
+
+- Circle selector for direction controls (operator, 22 Nov; much later, with the Studio work): Bubble's gradient
+  direction and the other direction controls use the circular `DirectionMapper` / `DirectionChoiceMapper`
+  (`ui/widgets/visual_controls.py`) adapted for Qt Quick, with custom positions and, where it makes sense, a two-node
+  "pie" range. Defaults stay as now; the Settings spec system owns the values.
