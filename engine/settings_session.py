@@ -752,9 +752,39 @@ def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[b
             logger.warning("[SETTINGS_SESSION] Appearance plan failed serial=%s: %s; full rebuild", session.serial, exc,
                            exc_info=True)
             session.live_plan, session.live_refusal = None, f"the plan failed: {type(exc).__name__}: {exc}"
+        if not sources_changed and (not reasons or session.live_plan is not None):
+            _refuse_a_kept_visualizer_off_the_store(engine, session, reasons)
     finally:
         session.discard_journal()      # the decision is the journal's last use on every path
     return bool(reasons) or sources_changed, sources_changed, reasons
+
+
+def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, reasons: list[str]) -> None:
+    """L3-d audit: a close that would keep the generation keeps it only when the Visualizer settles on the stored mode.
+
+    A live switch an earlier close requested can end while this session is open (its deadline fires on the parked
+    owner; the engine ignores the owner's reconstruction request while Settings owns recreation), and a store write can
+    land on a switch still in flight. A plan that switches the mode itself is exempt: its request completes or is
+    refused into the rebuild. Anything else that leaves the owner off the store is a reason, so the close rebuilds and
+    the fresh start resolves the stored mode."""
+    from engine.settings_live_apply import VISUALIZER_MODE
+
+    plan = session.live_plan
+    if plan is not None and VISUALIZER_MODE in plan.groups:
+        return
+    check = getattr(getattr(engine, "display_manager", None), "live_visualizer_store_mismatch", None)
+    if not callable(check):
+        return
+    try:
+        mismatch = check()
+    except Exception as exc:
+        mismatch = f"the Visualizer could not be compared with the store: {type(exc).__name__}: {exc}"
+    if mismatch is None:
+        return
+    logger.warning("[SETTINGS_SESSION] Visualizer off the stored mode at close serial=%s: %s; full rebuild",
+                   session.serial, mismatch)
+    reasons.append(f"<{mismatch}>")
+    session.live_plan, session.live_refusal = None, mismatch
 
 
 def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],
