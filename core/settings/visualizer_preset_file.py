@@ -332,7 +332,7 @@ def preset_setting_changes(mode: str, index: int, payload: Mapping[str, Any], ed
 def save_changes_to_preset(mode: str, index: int, changes: Mapping[str, Any], *,
                            starting_view: Mapping[str, Any] | None = None) -> PresetSaveResult:
     """Write ``changes`` (and the starting view, when given) into curated preset ``index``'s own file,
-    preserving its authored shape, then reload the mode's presets. Raises :class:`PresetFileReadOnly`
+    preserving its authored shape, then replace that preset in the catalogue. Raises :class:`PresetFileReadOnly`
     when the location cannot be written and ``FileNotFoundError`` when the slot has no file."""
     from core.utils.atomic_files import atomic_write_bytes
 
@@ -368,7 +368,10 @@ def save_changes_to_preset(mode: str, index: int, changes: Mapping[str, Any], *,
         raise PresetFileReadOnly(path) from exc
     logger.info("[VIS_PRESETS] wrote preset file mode=%s index=%d path=%s (patched keys: %s)",
                 mode, index, path, ", ".join(written_keys))
-    vp.reload_presets(mode)
+    # The catalogue takes this one preset from the payload just written (its load-check above is the one admission);
+    # a whole-mode read is only the fallback when that cannot be exactly what a reload gives.
+    if not vp.replace_preset_from_saved_payload(mode, index, path, patched, resolved):
+        vp.reload_presets(mode)
     return PresetSaveResult(path, tuple(written_keys), True)
 
 

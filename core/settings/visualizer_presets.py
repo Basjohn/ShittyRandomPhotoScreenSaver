@@ -665,9 +665,11 @@ def _parse_preset_payload(
     *,
     prefer_filename_index: bool = False,
     prefer_filename_name: bool = False,
+    resolved: Mapping[str, Any] | None = None,
 ) -> tuple[int, VisualizerPreset] | None:
-    """Parse either curated JSON or SST snapshot payloads into presets."""
-    combined = resolve_preset_payload_settings(mode, payload)
+    """Parse either curated JSON or SST snapshot payloads into presets (``resolved``: the payload's
+    :func:`resolve_preset_payload_settings` result, when the caller already holds it)."""
+    combined = resolve_preset_payload_settings(mode, payload) if resolved is None else dict(resolved)
     if not combined:
         return None
 
@@ -934,6 +936,39 @@ def reload_presets_if_changed(mode: str) -> bool:
         return False
     logger.info("[VIS_PRESETS] %s presets changed on disk since they were loaded; reloading", mode)
     reload_presets(mode)
+    return True
+
+
+def replace_preset_from_saved_payload(mode: str, index: int, path: Path, payload: Mapping[str, Any],
+                                      resolved: Mapping[str, Any]) -> bool:
+    """After a preset file was written, make the catalogue hold that one preset as a full reload would, without
+    reading the mode again. ``payload`` is what was written to ``path`` and ``resolved`` its
+    :func:`resolve_preset_payload_settings` result. The list is replaced (not changed in place: ``catalogue_token``)
+    and the recorded folder state follows that one file, so other changes in the folder still show at the next open.
+    Returns False, with the catalogue untouched, when this cannot be exactly what a reload gives (the caller then
+    reloads the mode): the slot is not the one the file loads as, a snapshot override exists, or the folder state
+    is not recorded."""
+    presets = _PRESETS.get(mode)
+    slots = _PRESET_SOURCE_SLOTS.get(mode, [])
+    paths = _PRESET_SOURCE_PATHS.get(mode, [])
+    state = _LOADED_FOLDER_STATE.get(mode)
+    if (not presets or mode in _PENDING_MODES or not state or not 0 <= index < len(slots)
+            or index >= len(paths) or paths[index] != path or index >= len(presets) - 1):
+        return False
+    try:
+        if any(_snapshot_presets_root().glob("*.json")):
+            return False
+        parsed = _parse_preset_payload(path, payload, mode, prefer_filename_index=True, prefer_filename_name=True,
+                                       resolved=resolved)
+        entry = (path.name, path.stat().st_size, path.stat().st_mtime_ns)
+    except Exception:
+        return False
+    if parsed is None or parsed[0] != slots[index]:
+        return False
+    rebuilt = list(presets)
+    rebuilt[index] = parsed[1]
+    _PRESETS[mode] = rebuilt
+    _LOADED_FOLDER_STATE[mode] = tuple(sorted([item for item in state if item[0] != path.name] + [entry]))
     return True
 
 
