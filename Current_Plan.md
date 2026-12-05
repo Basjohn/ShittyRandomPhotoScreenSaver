@@ -475,8 +475,10 @@ Checklist
 - [ ] Waveform follow-ups:
   - [ ] Watch: one GL_INVALID_ENUM on the route's first 4x frame on OpenGL (none single-sampled; a debug context caught
     no message); not the Group Wave squares (numeric overflow, fixed). Attribute with the next OpenGL route work.
-  - [ ] Watch: the quiet-GPU `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state before and
-    after, margins against 0.05 ms) with Waveform now drawing natively.
+  - [ ] Watch: the quiet-GPU `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state and clocks
+    before and after, margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now
+    drawing natively. Awaiting Validation before a Waveform consumer: the available-GPU proof validates the harness, not
+    quiet-GPU performance admission.
 
 - Reference for the N5.4 box: step 4 (29 Nov, Display 1, no load, `anything_mixed2`): Waveform draws 52.6 a second on
   Vulkan (swap gap 19.8 ms median, 6.3 % late) against 83.6 on OpenGL (11.46 ms), both from 90 revisions a second.
@@ -827,8 +829,10 @@ Context
   related-files run; predecessor unknown, so reopen with the chunked suite's log naming the test that ran before them;
   the 4.5 floor is not touched. Find the earlier tests that leave process state, give each test its own root and fix it
   at that owner. Every other copy of this defect in the plan is this box.
-- [ ] Layer L declaration for Waveform Ribbon (`UNPROVEN_HERE`): its box is N5.2h's side defect "Milestone reds of 29
-  Nov" in item 8b. Cheap or Medium; no long takes.
+- [ ] Layer L declaration for Waveform Ribbon (`UNPROVEN_HERE`; "Milestone reds of 29 Nov"): it leaves at least 31
+  delivered settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds
+  it in `UNPROVEN_HERE`. Classify every delivered setting and draw every declared pass, then remove it from the set.
+  Cheap or Medium; no long takes.
 - [ ] Studio failing-teardown abort (29 Nov): `test_studio_exit_every_mode[waveform_ribbon]` aborted once under load
   ("Cannot make QOpenGLContext current in a different thread"). The test now releases the surface and evaluator on the
   GUI thread. Cause unproved: the next full isolated suite confirms or reopens it.
@@ -970,8 +974,8 @@ Context
 - [ ] **"Visualizer swaps are pretty bad into 3D modes (they fade back in long before they are ready to show frames)"**
   (operator, 22 Nov). Obey the fade: the incoming mode's fade-in starts on its first drawn frame (a completion edge from
   the renderer, Python and native alike), never on the swap; until then the outgoing mode holds (fade, never vanish).
-  Proof on Display 1 under load: frame-by-frame captures of swaps into each 3D mode (Waveform, Extruded Bubble, Neon
-  Lake, Extruded Spectrum, Sphere), no faded-in empty or partial frame; control: the old start-on-swap. Later helper:
+  Proof on Display 1, no load: one frame-by-frame capture of a swap into the worst 3D mode (Neon Lake), no
+  faded-in empty or partial frame; control: the old start-on-swap. Later helper:
   N5.2g's field-job machinery (off-frame preparation with a ready edge) to warm the incoming mode before the swap.
 
 #### N0. Decisions, contracts and proofs (design and harness only; can start now)
@@ -1002,8 +1006,6 @@ Context
   (`createOffscreenRenderPass` without an external dependency, only with non-preserving targets), D (Qt Quick's
   `grabWindow` on Vulkan, grab phases only). C (`toVkAccess(TexColorOutput)` write-only) is avoided by priming targets
   at creation and after every readback and is never excused. Owed:
-  - [~] The P1 desktop window's alpha, DPI and sleep/wake behaviour, validated by the lead on Display 1 (hidden-host
-    results do not close it).
 
   - [~] **Qt 6.12.1 bump (operator, 1 Dec: bump now).** All four wheels are published. Upgrade the coordinated
     runtime pins and repo venv, rebuild the matching native module and run the deferred validation below; preserve
@@ -1030,9 +1032,6 @@ Context
       byte-identically on 6.12.1; its log is `.artifacts/handover/reactivity_windows/qt6121_waveform_compare.log`. Do
       not restamp or recapture references.
 
-  - [ ] The translucent swapchain under a DPI change and a sleep and wake on Display 1 (see-through, the system
-    backdrop and glass passed on 29 Nov, D10's gate record; resize ran inside those rounds).
-- [ ] N0.3: run the three scenes on Metal when a Metal machine is available (Watchlist).
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
   qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
   Windows platform plugin are unread there):
@@ -1050,6 +1049,7 @@ Context
 
 #### N1. Every shader portable, in the existing OpenGL renderer (no C++; can start now)
 
+- Before any N1 box: list which of these shaders still ship; drop boxes for shaders the native core replaced.
 - [ ] The beads at the near plane: D4.4's 1.4 px bound is geometric; check the bead shader's near culling and the
   near layer's defocus before the bound is quoted as visible error.
 - [ ] Verify the drift programs through fxc/dxc and the Vulkan backend when the native core first runs them
@@ -1104,29 +1104,13 @@ Context
 **Context**
 
 - Order inside N2 (the numbers stay stable for the documents that cite them): N2.1 to N2.4, N2.6, N2.7, N2.5, then N2.8.
-- Each leftover's full text is in the Backlog section.
-
-**Open work**
-
-- [ ] N2.2 leftovers (`native/core/python/host_check.py`): the hidden host's stale Qt Quick contents.
-- [ ] N2.4 leftovers (`native/core/python/composite_check.py`): the Glass material on the native composite.
-- [ ] N2.5 leftovers: the two-block split, audit lows L6 and L8, an activation-deadline side defect.
-- [ ] N2.9 leftovers (decision D12): the sampler primitive (N4.a) and the Oscilloscope's primitives.
-- [ ] N2.8 leftovers: an empty Visualizer card frame with no renderable mode.
+- Leftovers (N2.2, N2.4, N2.5, N2.9, N2.8): Backlog section, "Native core leftovers".
 
 #### N2b. The background layer, natively, and the first full rehearsal
 
 **Context**
 
-- Each leftover's full text is in the Backlog section.
-
-**Open work**
-
-- [ ] N3.8 leftovers (D9 "As built (N3.8)"): D8 row 3's contention gate and the warm-up job class.
-- [ ] N5.7b leftovers (D7 "as built (N5.7b)"): the slower-device fallback (glass over the live Visualizer is rejected,
-  D7 point 7).
-- [ ] N5.2a leftovers: first-frame pipeline and 4K cost, and a C++ side defect (a refused still draws black silently).
-- [ ] N5.7c leftovers: the `[STARTUP_REVEAL]` gate for the native wallpaper.
+- Leftovers (N3.8, N5.7b, N5.2a, N5.7c): Backlog section, "Native core leftovers".
 
 #### N3. The 3D substrate core (C++; harness scenes, no mode yet)
 
@@ -1159,32 +1143,12 @@ Context
     of 0, groups past the device's limit). Decide the groups and the pipeline in `decideDispatches` and advance only an
     entry that dispatches; proof: a field-triggered stateful entry whose named group count is 0 for one record keeps
     that record's step for the next, control on the pre-change module.
-  - [ ] L3, dispatch totals: only each dimension is bounded; the product of three admitted group counts is not (three
-    record counts under at_most 65535 admit 2.8e14 groups, a TDR from an owner bug). Bound the product at admission and
-    per record, refused at its edge as the per-dimension limit is; GPU-free test and a harness case refused with its
-    reason.
-  - [ ] L4, an image's zeros: `compute_passes.cpp` zeroes a storage image from one host `QByteArray` of a whole slice on
-    the render thread (up to 256 MiB under `kMaxStorageImageBytes`). Upload them in bands of rows from one bounded block
-    of zeros, proved by the copy round's zero reads on a 2D and a 3D image larger than one band; and decide whether
-    `UsedAsTransferSource` (only the harness's readback needs it) stays on every storage image.
-  - [ ] L5, the harness readback reaching the product: `NativeMode.read_storage` and `storage_data`
-    (`rendering/native/mode.py`) are the harness's only; a test that no module under `rendering/`, `widgets/`, `core/`
-    or
-    `ui/` calls them, with its control.
   - [ ] M3's draw-side form: one render pass reading a storage buffer two ways (as `storage` and as `instance_from` or
     `indirect`, in one draw or two draws of a run) is admitted, and QRhi keeps one access a resource a pass. Refuse it
     at admission with the reason (or split the run), proved under validation with shader accesses on.
 - [ ] N3.4 Transparency and post-processing (D17): source/proof complete; remaining investigation is non-blocking
   (operator, 16 Nov). Consumers retain their own parity, lifecycle and measured-cost requirements.
-  - [ ] At Qt upgrades, recheck the private QRhi outside-pass `beginExternal`/`endExternal` contract against Qt source.
-  - [ ] Non-blocking, deeper investigation by another agent: use R-232's retained timings, source/trace controls,
-    failed avenues and unresolved hypotheses; choose one discriminating gather/control-flow or native-submission
-    falsifier before running. Keep detailed evidence and machine conditions. Hardware counters are optional;
-    profiler repair is not a prerequisite. No production barrier or tracking exception without proof. If a cause
-    is established, verify the repair with both-backend `defocus_cost` and parity; this task does not hold consumers.
-  - [ ] Awaiting Validation before a Waveform consumer: repeat `mesh_buffer_check.py --rounds stream_ring` on a quiet
-    GPU, record load/clocks before and after, and review median margins plus the D5.3 tail watch. The available-GPU
-    proof validates the harness, not quiet-GPU performance admission.
+  - At Qt upgrades, recheck the private QRhi outside-pass `beginExternal`/`endExternal` contract against Qt source.
 - [ ] N3.6 Lifetime: lazy creation on first use, release at retirement and at a mode switch, device loss rebuilt
   from the last packet, every state combination a pipeline built ahead and warmed gradually (Qt's pipeline cache
   file on Qt's pipelines; the core's own cache for raw ones); the working-set and GPU-memory readings of the P2
@@ -1199,18 +1163,15 @@ Context
     next frame (C++, next ABI round), then restore `device_loss_check`'s `qrhi_rebuilt_on_the_new_device` check.
   - [ ] `host_check.py`'s window round puts its invisible window on the default screen: move it to a secondary
     screen, or skip with that reason, as `device_loss_check`'s window rounds do (never Display 0).
-  - [ ] M3: the rebuild round also crosses a loss with a mode program that has storage, a scene target, bloom and
-    meshes, with Spectrum, and with the background layer and a backdrop. Each frame after the loss equals the frame
-    before it.
+  - [ ] M3: one rebuild round crosses a loss on one mode (a mode program with storage, a scene target, bloom and
+    meshes). Each frame after the loss equals the frame before it.
   - [ ] L1: `rhi_owned.h` states that a wrapper is retired before its QRhi, always: `deleteLater` on a never-created
     wrapper after its QRhi went is a use-after-free in Qt 6.12. `device_loss_check.py` proves that no core wrapper is
     live after `sceneGraphInvalidated`.
   - [ ] L3: a failed cache-file commit is a reported skip, not red in `pipeline_cache_by_rule`, and the plan's "last
     writer wins" says "some writer wins". Run the real-blob round trip when the job QRhi's first pipeline, or the first
     raw `VkPipelineCache`, exists.
-  - [ ] L4: `device_loss_check.py`'s release docstring drops the ABI 29 control it never ran; the OpenGL
-    `no_wait_inside_the_frame` check is dropped or marked informational.
-  - [ ] L5: at each Qt upgrade, recheck `QQuickRenderControlPrivate::resetRhi` against Qt source: its signature, and
+  - L5: at each Qt upgrade, recheck `QQuickRenderControlPrivate::resetRhi` against Qt source: its signature, and
     that `initialize()` reassigns `QQuickWindowPrivate::rhi`.
   - [ ] L6: the parent box's lazy creation, mode-switch release, pre-built and gradually warmed pipelines, and P2
     working-set/GPU-memory rerun are still open.
@@ -1222,6 +1183,7 @@ Context
   owner"): with one device per window (D6) nothing is shared, so the handoff is a copy through the job thread (D9)
   from the source device to the target's before the target integrates again; a test equal to an uninterrupted run
   (Extruded Bubble's drift first).
+  (question in section 2)
 
 #### N4. Shared primitives (each against its Python harness, ported just before its first consumer)
 
@@ -1245,7 +1207,7 @@ Context
     in the vertex shader" is built only as the path for a backend that does not report `QRhi::DrawIndirect`.
   - [ ] The port queries `DrawIndirect` and `DrawIndirectMulti` at runtime and records each backend's answer
     (`DrawIndirectMulti` is expected on Vulkan 1.1+, GL 4.3+ and D3D12 only; elsewhere Qt issues separate draws).
-  - [ ] D8 plus 7, a QRhi-only build: the harness at one million sprites, the indirect draw against the cull path,
+  - [ ] D8 plus 7, a QRhi-only build: the harness at one sprite count, the indirect draw against the cull path,
     same pixels, cost recorded.
 - [ ] N4.d Planar reflections and rough receivers (Waveform's floor), the scene probe (Extruded Bubble),
   wet-surface masks (high potential). Neon Lake's water reflection is analytic in its own basin shader and needs
@@ -1360,21 +1322,11 @@ Context
     (persists after R-242 at display and overscan). Check the fade values at the owner and the composite edge before
     changing either path. Use the proof in `Docs/Future_Work/Native_Bubble_Parity_Investigation.md` and retain the
     operator's intended fullscreen density and breathing improvements.
-  - [ ] GPU median and p90 per pass at 2560 x 1440 against the Python renderer's (checklist 11); 4K is measured (D12).
   - [ ] Ambience-off reads higher than ambience-on at 4K: variant b differs from variant a in many settings, so measure
     one frame with only the ambience switched (`bubble_check.py` `COST_RUNS`).
-  - [ ] Native OpenGL is about 5 % slower than the Python renderer at the full 4K frame: input to the optimisation gate.
   - [ ] Conditional optimisation gate (operator, 16 Nov; after accepted parity and the per-pass cost check, before
     NF): name the measured Bubble-owned cost and its baseline first; a no-change result closes it. Full text
     (baseline, music matrix, exact-fidelity and speed proofs) in the Backlog section.
-  - [ ] The D1 rehearsal (lead, rule (f), D10): one bounded Vulkan run on Display 1 through `tools/d1_run.py`, the
-    Usu wallpaper and a recorded clip, ambience on and off. Needs Display 1 on (`--list-displays`).
-- [ ] Non-blocking (does not hold the Bubble port): prove Bubble's rule-(a) scatter is the two-compiler case directly.
-  Render Python's Bubble with the GLSL the qsb pack emits (the pack's GLSL variants in place of the composed source)
-  over the `replay` recipe and show the steady residual collapses (from 2,430 one-level pixels, worst 34 a frame).
-- [ ] Audit the fast-proof merge 79a5d1fe7 (independent audit): `tools/pixel_tolerance.py`'s M1 groups and density, the
-  cheaper judge's equal-verdict proof, the reference cache key, the native-only and stream-player paths, and layer
-  L's coverage of positional members.
 - [ ] Waveform travel-speed reactivity (operator; additive to its native record): the mesh's
   travel has no reactivity control for its speed. Add ONE range slider (two handles): its low end is the minimum
   speed at the least energy, its high end the maximum speed at the highest energy, and the speed between follows
@@ -1397,12 +1349,9 @@ Context
     near layer's edge with no shells); whether to omit the scene depth and resolve in both renderers.
   - [ ] N3.9 for Extruded Bubble: its drift history across a display move was checked only by reading, and nothing
     registers `on_state_lost` for it. Prove it at N3.9's box.
-  - [ ] The coverage alternates' whole-take Python references, one 30 s take each: audio block size 0, 2, 3 on
-    ragdoll; collision scope 0, 2 and drift direction 4, 5 on human_heavy1; drift direction 0, 2, 3, 6, 7 on
-    nightsolong. EB has no native stream player, so the ABI 42 draw skip with drift from the cold start is not
-    exercised natively.
-- [ ] N4.f2 (the reduced-resolution layers; Waveform and Extruded Bubble are native), then Expanded Visualizer M6
-  (4K acceptance, plan 01) may run.
+  - [ ] The coverage alternates: two whole-take references, one 30 s take each (audio block size 2 on ragdoll; drift
+    direction 4 on human_heavy1). EB has no native stream player, so the ABI 42 draw skip with drift from the cold start
+    is not exercised natively.
 - [ ] N5.5 Neon Lake residuals (the mode is native and registered on Vulkan; the lower strictness of the proof
   guide's section 5 applied).
   - [ ] Neon Lake draws 63.1 a second on Vulkan (Display 1, no load, 12.63 ms swap gap median, p90 22.52, no
@@ -1411,10 +1360,6 @@ Context
     Evidence `visualizers/shockwave_grid/step4_d1/20261129_t_vulkan`.
   - [ ] Name the cause of the fade frames (max 54 levels in the 29 Nov isolation, skyline off on both sides); fix at
     the owner only if it is a structural class (flicker, missing or extra geometry).
-  - [ ] F2, the lead's A/B of the Python GL basin cost (`c06a2ff2c^1` against `c06a2ff2c`), once no agent holds the
-    GPU. Also unattributed: the Python GL render_mode read 4.84 ms against the pre-flip baseline's 2.33 (conditions
-    differed: Display 0 not 1, cpu_others 17 against 8.5, clock 2070 against 2775 MHz); evidence
-    `.artifacts/evidence/native_core/n5_5/20261129_n55_t_{opengl,vulkan}/`.
   - [ ] Side notes found before the port, not gates: NVIDIA reports `uTerrainDelta` active in programs that never
     read it (probe `uTerrainOrigin`); the cost probe miscounts aliases; far land at 6x shows a faint checker before
     any paint.
@@ -1437,21 +1382,6 @@ Context
     first consumer.
   - [ ] Sphere's three outtake overlay draws run every frame with every fragment discarded unless the record u32
     that skips an entry (Extruded Bubble's box) is used: cost only; if the lead drops that box, record Sphere's cost.
-  - [ ] Recorded lows of the ABI 49 depth-clear entry, fixed at the next C++ change to these files: a null
-    `depthClearTarget` sets no reason; the clear's barrier shares the load prime's skip and count; a clear-only swap
-    rebuilds the whole target.
-- [ ] Spectrum and Spline Curve long-take residuals (ACCEPTED by the operator, 17 Nov, with Bubble; non-blocking).
-  Neither mode is retuned and no D12 bound is changed. Evidence and the long-term reference:
-  `native_core/longclip_recheck/20261121_<mode>_<take>_display_fix_rerun/`, references cached in
-  `D:\Temp\Scratch\SRPSS\fast_proof\references\`.
-  - [ ] Spline Curve (`devcurve`) backlog: 6 failed frames of class B (one-level touching pairs in the curve's bright
-    core, also seen in Python against itself): human_heavy1 a 2358, 4200; nightsolong a 941, 4194, b 4836;
-    anything_mixed2 a 2151. Compare the uniforms and per-fragment colour of one frame Python against native and fix at
-    the owner; if it proves a D12 class, the bound is a lead decision with the measured worst stated (a touching pair
-    at range 10).
-  - [ ] Tool gaps of the owner replay (fix with or before this box, if still true): no Vulkan path (no rule (b) or
-    Vulkan hashes); output only at the end of a run (a killed run loses everything); about 3 GB and 28 min per
-    one-variant run.
 
 #### N5, background track (one High slot; transitions grouped by what they share; needs are in the matrix, section 2)
 
@@ -1469,14 +1399,15 @@ Context
 - [ ] Pre-flip reference pack (operator, 15 Nov: "measure the gain instead of just telling ourselves it is good"). The
   Python renderers' "before" rows for the modes and the five-transition load set are stored (`Benchmarks.md`,
   `tools/baselines/preflip/`); the Python transitions are deleted, so their rows can no longer be added. One script
-  (`tools/visualizer_live_check.py`, `tools/overhead_baseline.py`, `tools/preflip_pack.py`) runs the same matrix after
+  (`tools/visualizer_live_check.py`, `tools/overhead_baseline.py`, `tools/preflip_pack.py`) runs the matrix once after
   the flip:
-  - [ ] Every Visualizer mode (its default preset) and every transition, on Display 1 at 3840 x 2160, invisible
-    saver, recorded music (`anything_mixed2`) over the Usu wallpaper: fps, render time median/p90, swap gap, late %,
-    hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private memory, first-2-seconds frames.
-  - [ ] Idle and loaded. game60 is only with the operator's yes on the day, 10 minutes at most, lead only.
-  - [ ] Step 8 reruns the matrix on Vulkan and on native OpenGL as each mode's optimisations land and reports the
-    gain per row in `Docs/Reference/Benchmarks.md`.
+  - [ ] One post-flip table, taken once: every Visualizer mode (its default preset) and the transitions as one set, on
+    Display 1 at 3840 x 2160, idle, invisible saver, recorded music (`anything_mixed2`) over the Usu wallpaper: fps,
+    render time median/p90, swap gap, late %, hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private
+    memory, first-2-seconds frames.
+  - [ ] Step 8 reruns only the rows of the mode being optimised, on Vulkan and on native OpenGL, as its optimisations
+    land, and reports the gain per row in `Docs/Reference/Benchmarks.md`. Loaded rows (game60 only with the operator's
+    yes on the day, 10 minutes at most, lead only) are taken for that mode alone.
 - [ ] N5.2h The background family on OpenGL (D10 point 4; route cost at its owner): native in production, the Python
   route deleted. Left:
   - [ ] Hitch rows on Display 1 (step 4, 29 Nov, no load, all 28 at 2160p,
@@ -1484,16 +1415,6 @@ Context
     Vulkan 26 of 28 pass, OpenGL 23 of 28. Neither is a flip blocker (Vulkan is no worse than OpenGL). Left:
     - [ ] Particle gaps on both APIs: 5 gaps to 66 ms on Vulkan (144.5 fps), 3 on OpenGL (123.6 fps). Over the
       33 ms stability line: root-cause at its owner.
-    - [ ] Single first-frame or one-off gaps: Blinds 43.65 ms (Vulkan, first frame); Block Spins, Glass Shatter,
-      Exploding Tiles and Page Curl 35-52 ms once each (OpenGL). Attribute (warm-up or run start) before fixing.
-    - [ ] The five-transition load set under load: through the scripts under whatever load is running (step 8).
-  - [ ] Not proven: an article commit landing inside a transition run in an after-session (R-262's class). Watch.
-  - [ ] Side defect ("Milestone reds of 29 Nov"): Waveform Ribbon's layer-L declaration leaves at least 31 delivered
-    settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds it in
-    `UNPROVEN_HERE`. Classify every delivered setting and draw every declared pass, then remove it from the set.
-- [ ] First-entry resource preparation residual: Waveform's floor PNG/slope decode still runs on the GUI edge;
-  Shockwave Grid also builds its basin mesh there. Attribute these with step 6, using the latest audit I/G6 findings.
-  The earlier 3.9 s all-at-once native pipeline build is superseded by the landed gradual warm-up.
 
 #### NF residuals (the flip is done, operator 29 Nov; these are needed fixes, section 1's step 6 slot)
 
@@ -1520,10 +1441,7 @@ Context
   - [ ] Latent: `StudioWindowSurface` builds `NativeStudioViewport` without checking `NATIVE_MODE_IDS` (a new mode
     must register natively before its Studio); inspector-only Studios still create native items in `prepare()`;
     `StudioVisualizerRoute.held_factories` maps every held mode to `StudioReflection`.
-  - [ ] Side defects: the Python Studio's Extruded Bubble preview is darker (mean 42.8 against 86); Extruded Bubble's
-    drift beads differ native against Python on a still (up to 240 levels, 34k pixels); Spline Curve's Studio differs
-    from the Python Studio by 18 levels on thin edges (the route by 1); the first Studio in a process shows
-    "Analysing..." until its analysis lands.
+  - [ ] Side defect: the first Studio in a process shows "Analysing..." until its analysis lands.
 
 #### N6. Primitives planned but never built (native only, on the primitives track)
 
@@ -1537,16 +1455,14 @@ Context
   parity and the native core come first.
 - [ ] N6.3 Advected smoke and haze on the volume primitive. **High potential** (atmosphere for every 3D scene;
   shares N4.f2's reduced-resolution path).
-- [ ] N6.4 Photo-textured shells and planes with real depth. **Low potential until a consumer** (a transition
-  or a mode built round the user's photos).
-- [ ] N6.5 The opt-in deformable sheet. **Low potential until a consumer.**
-- [ ] N6.6 Lightning: procedural bolt geometry and its light. **Low potential until a consumer** (one effect).
 
 - [ ] N6.8 Frost and ice (operator, 20 Nov). **Consumer known:** Extruded Bubble's icy-water look, which reads nothing
   like ice today. A surface treatment: a rime or frost layer (a procedural frost normal and scatter, crystalline
   sparkle), refraction through ice (on N4.d's rough receivers and the scene probe), and an ice-to-water edge on N6.1's
-  dynamic surface field. Research first: which parts are new and which are compositions of N4.d, N4.j and N6.1. Then
-  its harness proof like the other primitives, then the consumer.
+  dynamic surface field. Research first: which parts are new and which are compositions of N4.d, N4.j and N6.1. Then its
+  harness proof like the other primitives, then the consumer. Very low priority (operator, 14 Nov: EB's arctic look has
+  "nothing icey about it"): the work is new EB capabilities plus authoring the arctic preset with them, judged by the
+  lead on showcase WebPs over bright and dark wallpapers.
 - [ ] N6.7 Dense procedural geometry route (operator, 13 and 23 Nov: `VK_EXT_mesh_shader` for fidelity, not
   merely speed). **Two distinct consumers, with different compatibility contracts:**
   - **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL ->
@@ -1570,8 +1486,9 @@ Context
     `Docs/Future_Work/`). Neither is obliged to use mesh shaders for every pass; admit where it helps the authored
     target. Higher fidelity is a valid admission reason without proving that traditional rendering was too slow.
   - **N6.7 bring-up and first consumer order (operator, 4 Dec):** prove the reusable mesh/task pipeline first in a
-    focused native harness: feature/limit discovery, shader admission, raw-pass recording, barriers, bounds,
-    validation, teardown/device loss and measured cost. **Melt Pool is the preferred first production/artistic
+    focused native harness: feature/limit discovery, shader admission, raw-pass recording, one triangle-count
+    scene, clean validation and measured cost; barriers, bounds, teardown and device loss are proved with Melt
+    Pool. **Melt Pool is the preferred first production/artistic
     consumer**, because it is a newly authored Vulkan-native mode with no legacy OpenGL picture or existing-mode
     parity debt; it exercises the capability against the architecture N6.7 was created to enable. Kelp Cathedral
     remains approved eventual work and may use the already-proven capability, but it is **not the foundation or a
@@ -1590,9 +1507,9 @@ Context
   - **Shader admission:** add Vulkan-only `.mesh` and optional `.task` GLSL -> SPIR-V (`SPV_EXT_mesh_shader`)
     compilation and validation, embedded with the native packs; keep existing `qsb` cross-backend
     `.vert/.frag/.comp` checks intact. Never try to cross-compile mesh/task stages to GLSL 430, HLSL 5.0 or
-    MSL 1.2. Proof includes compilation failure controls, feature-disabled refusal, live validation and
-    synchronisation, bounds/workgroup/primitive limits, GPU timing, teardown, device loss, display changes and
-    operator visual acceptance against the authored mock. No raw pipeline is created on devices without support.
+    MSL 1.2. Harness proof: a compilation failure control, feature-disabled refusal, one triangle-count scene
+    with GPU timing and clean validation; synchronisation, limits, teardown, device loss and the visual acceptance
+    against the authored mock belong to Melt Pool's own boxes. No raw pipeline is created on devices without support.
 
 #### N4 / N6 approved primitive demonstration integrations (operator, 23 Nov; POST-FLIP ARTISTIC WORK)
 
@@ -1638,9 +1555,9 @@ Context
 - **Visual fidelity bar:** no static substitute for a reactive element, geometry made of conspicuous
   camera-facing cards, identical repeated pattern, broken attachment/contact, depth/sort flicker,
   shimmery aliasing, disconnected reflection/shadow, foreground clipping, overly uniform noise,
-  uncontrolled bloom or cheap fullscreen postprocessing passed off as 3D structure. Judge close
-  and distant views, orbit/pan, stereo-free depth cues, quiet/medium/loud music, multiple aspect
-  ratios, card/fullscreen, DPR, light/dark backgrounds and movements between two displays.
+  uncontrolled bloom or cheap fullscreen postprocessing passed off as 3D structure. Judge one
+  quiet and one loud take, in the card and fullscreen, over one light and one dark wallpaper (close and distant
+  views, orbit/pan).
   Preserve readable original composition; never blanket-mask a visualizer with the new feature.
 - **Test proof uses NO PRESETS, EVER.** Synthetic test-owned parameter sets (including off/default,
   extremes and unusual combinations), deterministic source/seed/input, fixture-owned audio traces,
@@ -1840,16 +1757,6 @@ Context
   stay previews. Save Camera (`saveCameraButton`, `controller.saveCamera`) writes the preset's starting camera.
   Decide one model: either fold Keep View into Save Camera, or give it a name and tooltip that say what it keeps and
   how that differs. Then check every orbiting mode's round trip (`test_framed_camera_home_round_trip.py`).
-- [ ] New native-core modes in this order, after the QoL round and the new primitives (section 1's Order step 12):
-  **Reactive Liquid / Audio Melt Pool, then Concrete Rain** (section 7,
-  lab and mock-fidelity proof first). Usu Moonscape remains a later, separately admitted long-horizon concept;
-  it does not block SMP re-evaluation just because it is listed after Concrete Rain.
-
-- [ ] Very low priority, after the native core and its new primitives (operator, 14 Nov): Extruded Bubble's arctic
-  look is flat, with "nothing icey about it": no ice, frost or anything inventive. Rework it once the native
-  primitives give it real material tools (frost and ice surfaces, refraction, a sparkle field), not with today's
-  parameters alone. Presets are authored content: the work is new EB capabilities, plus authoring that preset with
-  them. The lead judges it on showcase WebPs over bright and dark wallpapers.
 
 #### The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 10)
 

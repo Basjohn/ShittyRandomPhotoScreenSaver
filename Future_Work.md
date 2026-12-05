@@ -234,3 +234,17 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   direction and the other direction controls use the circular `DirectionMapper` / `DirectionChoiceMapper`
   (`ui/widgets/visual_controls.py`) adapted for Qt Quick, with custom positions and, where it makes sense, a two-node
   "pie" range. Defaults stay as now; the Settings spec system owns the values.
+- Metal scenes (N0.3): run the three native harness scenes on Metal when a Metal machine is available; the product has
+  no Metal target.
+- Dispatch-total bound (N3.3 L3): only each dimension of a compute dispatch is bounded, not the product of three
+  admitted group counts (2.8e14 groups, a device timeout from an owner bug). Bound the product at admission and per
+  record, refused at its edge, with a GPU-free test.
+- Storage-image zeroing in bands (N3.3 L4): `compute_passes.cpp` zeroes a storage image from one host `QByteArray` of a
+  whole slice on the render thread (up to 256 MiB). Upload zeros in bands of rows from one bounded block, and decide
+  whether `UsedAsTransferSource` stays on every storage image.
+- Harness readback ban (N3.3 L5): a test that no module under `rendering/`, `widgets/`, `core/` or `ui/` calls
+  `NativeMode.read_storage` or `storage_data` (the harness's only), with its control.
+- N6.4 Photo-textured shells and planes with real depth: low potential until a consumer (a transition or a mode built
+  round the user's photos).
+- N6.5 The opt-in deformable sheet: low potential until a consumer.
+- N6.6 Lightning, procedural bolt geometry and its light: low potential until a consumer (one effect).
