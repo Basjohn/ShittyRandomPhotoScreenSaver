@@ -122,9 +122,10 @@ redo record on the existing writer thread. Authority chain unchanged:
 | Owner | File (profile folder) | Holds |
 |---|---|---|
 | `main` | `settings_v3.json` (path owner stays `determine_storage_path`, `json_store.py`) | every key except the next row, plus `metadata` |
-| `visualizer` | `settings_v3.visualizer.json` | `widgets.spotify_visualizer` (the section inside the `widgets` root) and the root `visualizer_custom_presets` (`visualizer_presets.py:59`) |
+| `visualizer` | `settings_v3.visualizer.json` | `widgets.spotify_visualizer` (the section inside the `widgets` root) and the root `visualizer_custom_presets` (`visualizer_presets.py:59`), except the carved leaves of the next row |
+| `terrain` | `settings_v3.terrain.json` | the carved leaves (slice 5, 5 Dec): exact leaf paths in the one carved-leaf table beside `owner_of` (`change_set.py`). Today two rows: the Shockwave Grid heightmap in the section, `widgets.spotify_visualizer.shockwave_grid_terrain`, and the same leaf in that mode's Custom cache entry, `visualizer_custom_presets.shockwave_grid.shockwave_grid_terrain` (mode id `shockwave_grid`; the Custom cache is `visualizer_custom_presets.<mode>.<key>` with bare keys). Another large leaf later is one more row, not a new mechanism |
 
-- Envelope, both files: `{version: 3, profile, snapshot}`; `visualizer` adds `owner: "visualizer"`; only `main` has
+- Envelope, every owner file: `{version: 3, profile, snapshot}`; `visualizer` adds `owner: "visualizer"` and `terrain` adds `owner: "terrain"`; only `main` has
   `metadata` (store-level dict, one owner: schema marks, choice stamp). No revision field in either file: today's
   file has none (`persistence.py:408-413`), `state_revision` stays in memory and is the only revision source.
 - The `widgets` root is stored split at write time and re-joined at load; the store, the manager and every key name
@@ -292,6 +293,72 @@ queried by key, never answers `get`, carries no revision and is never read after
 `backups/*.corrupt-<utc>`, `*.orphan-<utc>`: written by the writer thread (one move each), read only by an operator;
 the store never loads them. `settings_v2.json` is only read. The temp files `.settings_v3*.<pid>.tmp` are the
 existing mechanism. No file adds a revision source, a manifest or a second store.
+
+### Third owner: terrain (slice 5, 5 Dec, ruled)
+
+Why: on the real profile the Visualizer file is 648 KB (about 6 ms per write), 536 KB of it one value held twice, the
+Shockwave Grid terrain heightmap (section and Custom cache). The heightmap changes only when the terrain is sculpted;
+every mode switch, preset change and Studio commit rewrote it. Storage only: the store's in-memory image, every reader
+and every notice key are unchanged; one store, one writer thread, no second serialiser, no cross-process lock,
+`settings_v2.json` only read, `LAYOUT_VERSION` stays 3 (a bump would make every v3 `main` read as a one-file profile and
+set its Visualizer file aside).
+
+- **Carved leaves.** One table of exact leaf paths in `core/settings/change_set.py`, beside `owner_of` (`CARVED_LEAVES`;
+  `owner_of` names a key equal to or under a carved path `terrain`). `split_snapshot` lifts the carved leaves out of the
+  Visualizer payload into the terrain payload at the same nested path (containers on the path are copied, values are
+  shared, the input is never changed, empty containers are kept so the join is the identity); `join_snapshot` puts them
+  back, the terrain payload winning where the Visualizer payload still holds a leaf. The two copies (section, Custom
+  cache) are stored as two leaves: no reference or de-duplication encoding, which would be a second storage shape to
+  keep correct for ever to save 268 KB on a write that happens only when the terrain is sculpted.
+- **Dirty rule (by value, not by key).** The writer's owner set is the store's dirty owner set. `terrain` is owed a write
+  only when a carved leaf's stored value changed (`same_stored_value`) since the store last owed it, whatever key the
+  caller named (the Custom cache is written as a whole root, the section as one child). `visualizer` is owed by the
+  keys as before, except that a change the carved leaves alone account for owes it nothing: a Visualizer write that
+  leaves the carved leaves alone never touches the terrain file, and a terrain-only change never touches the
+  Visualizer file. When in doubt the owner is marked (over-write, never under-write). The change set's `keys` and
+  `owners` are unchanged (named by the key, so `visualizer`); only the writer's dirty set learns the value rule.
+- **Commit.** The existing record discipline with up to three owners, in `OWNERS` order `main`, `visualizer`,
+  `terrain`; one owner changed is the single-owner path (S1..S3), two or three are one cross-owner commit (C1..C6, the
+  record naming every owner owed, C4/C5 generalised to "each owner file in turn"). C0 precedes every commit, as now.
+  Crash table rows: a crash after C3 and before the last owner replace leaves any mix of new and old owner files and
+  the record; replay (digest-guarded per owner) gives all-new. Before C3 all-old. A terrain-only commit is S1..S3 on
+  its own file, the other two owners byte-identical.
+- **Load** (extends the load table; every rule is per owner file, the terrain file is read as the Visualizer file is).
+
+| Found | Meaning |
+|---|---|
+| terrain file missing | the carved leaves are absent from the image; canonical defaults apply, as for any absent leaf. Main and visualizer untouched. Nothing owed |
+| terrain unparseable, no snapshot, `owner` not `terrain` or `profile` differs | that owner only: moved to `backups/` as `*.corrupt-<utc>`, its leaves absent (defaults), load-failure flag for `terrain`, `terrain` owed. A refused terrain file needs no main reset |
+| terrain file beside no readable v3 main (main missing, or a one-file `main`) | an orphan like the Visualizer file: moved to `backups/` as `*.orphan-<utc>`, never read. Main refused as another profile's older-format file does not orphan it |
+| v3 Visualizer file that still holds carved leaves (every profile written before this slice) | read as is; `visualizer` and `terrain` are owed, so the next flush moves them in one commit. Where both files hold a leaf the terrain file wins (its leaf is the later one). Load writes nothing |
+| one-file profile (`settings_v2.json`, or a `main` below v3) | the image holds the leaves; all three owners are owed, one cross-owner commit |
+| redo record names `terrain` | replayed per digest like any owner |
+
+- **Reverse, copy, reset.** `tools/settings_reverse_split.py` loads through the store (the join includes the terrain
+  file), writes the one-file profile, and removes the terrain file with the Visualizer file and the record only after
+  that write is durable. `tools/profile_copy.py` copies the terrain file with the set. The installers' reset lines
+  delete `settings_v3.terrain.json` beside the others.
+- **Second part of the slice: tab switches.** Switching Settings tabs wrote `ui.last_tab_key` and `ui.last_tab_index` as
+  two calls outside a change set (two revisions, two writes of `main`). They are one change set: one revision, one
+  write, no write when neither changed.
+
+Test table rows (class, hostile condition, seam, expected):
+
+| Class | Hostile condition | Seam | Expected |
+|---|---|---|---|
+| carve | split then join of snapshots with both carved leaves, one, none, empty containers, non-mapping parents | pure functions | join(split(x)) == x, input unchanged, leaves only in the terrain payload, values shared, every key placed where `owner_of` says |
+| terrain wins | Visualizer payload and terrain payload both hold a leaf | `join_snapshot` | the terrain payload's leaf |
+| dirty by value | change a non-carved Visualizer key; change only a carved leaf (section, cache, both); change the Custom cache as a whole root with equal leaves | store `setValue`, writer request owners, file bytes | `{visualizer}`; `{terrain}`; `{terrain}` / `{visualizer}`; untouched owners byte-identical |
+| unchanged = zero | repeat write of an equal leaf | store revision, writes started | nothing moves |
+| three-owner commit | one change set touching main, visualizer and a carved leaf | writer metrics, files, record | one write, one cross-owner commit, record gone |
+| crash at each step | stop at C2..C5 with three owners | seam (`_atomic_replace_durable`, temp write), fresh store | all-old before C3, all-new from C3 |
+| terrain-only crash | stop at S2, S3 of the terrain file | same | other owners byte-identical, terrain old or new |
+| coalescing | pending {terrain} then {main, visualizer} | writer with a blocked in-flight write | one commit of the union |
+| foreign record | record from another pid naming terrain, digests old/new/neither | files placed | C0 finishes or skips |
+| load table | terrain missing, corrupt, wrong owner, wrong profile, orphan, legacy Visualizer file still holding leaves, both files holding one | files placed, fresh store | per the load table above |
+| migration | one-file profile with a heightmap | fresh store, first flush | three files, the one-file source byte-equal |
+| reverse and copy | migrated profile with a terrain file | tools on temp bases | one-file profile equal to the image; terrain file gone; copy carries it |
+| tab switch | switch tabs twice, same tab again | real manager and store | one revision per real change, none for a repeat |
 
 ### Implementation audit bar
 
