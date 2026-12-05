@@ -10,6 +10,7 @@
 - **Names:** [Naming Reference](Docs/Reference/Naming.md) (generated, `tools/naming_reference.py --write`) maps every product name to its persisted id and every other spelling in code, with the grep hazards. Read it before searching for a mode, transition or widget by name: Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`.
 
 - **Tools and harnesses:** [Tooling](Docs/Reference/Tooling.md) lists scripts under `tools/`, `scripts/` and `native/core/python/`, plus historical P1 evidence, with their flags, owners and outputs; [Harness Index](Docs/Reference/Harness_Index.md) routes recurring acceptance commands and the core's bounded translucent proof.
+  [Workflow pin and dead-tool evidence](Docs/Audits/Workflow_Pins_And_Dead_Tools_2026-12-05.md) records verified action refs, SDK provenance and the two operator-owned retirement candidates.
   [Scoped reactivity commands](Docs/Guides/Fast_Reactivity_Baselines.md#181-select-the-work-explicitly) plan or compare one affected case; the same guide owns durable reference compatibility across driver, Windows and ABI updates, and intentional reading replacement.
   [Spectrum filter reproduction](Docs/Diagnostics/Spectrum_Filter_Reproduction.md) separates frozen-input response,
   native visual diagnostics and outstanding perceived-latency acceptance.
