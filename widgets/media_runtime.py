@@ -861,13 +861,19 @@ class _SharedMediaRuntimeOwner:
         owner_ref = weakref.ref(self)
         owner_generation = self._owner_generation
         runtime_generation = self._runtime_generation
+        # L3-c audit S4: a provider switch keeps the owner generation, and the retired controller's
+        # ``stop_event_observation`` fences only callbacks not yet posted. A delivery already queued on the UI thread is
+        # fenced by the provider generation too, so it never speaks for the new provider's observation.
+        provider_generation = self._provider_generation
 
         def _on_dirty(reason: str) -> None:
             # Native WinRT thread -> hop to the UI thread + fence by generation.
             def _deliver() -> None:
                 owner = owner_ref()
                 if owner is not None:
-                    owner._handle_dirty_edge(str(reason), owner_generation)
+                    owner._handle_dirty_edge(
+                        str(reason), owner_generation, provider_generation
+                    )
 
             _deliver._srpss_runtime_generation = runtime_generation
             ThreadManager.run_on_ui_thread(_deliver)
@@ -877,7 +883,7 @@ class _SharedMediaRuntimeOwner:
                 owner = owner_ref()
                 if owner is not None:
                     owner._on_observation_established(
-                        bool(ok), str(detail), owner_generation
+                        bool(ok), str(detail), owner_generation, provider_generation
                     )
 
             _deliver._srpss_runtime_generation = runtime_generation
@@ -914,9 +920,16 @@ class _SharedMediaRuntimeOwner:
         self._event_observation_active = False
 
     def _on_observation_established(
-        self, ok: bool, detail: str, owner_generation: int
+        self,
+        ok: bool,
+        detail: str,
+        owner_generation: int,
+        provider_generation: int | None = None,
     ) -> None:
         if self._retired or not self._running or owner_generation != self._owner_generation:
+            return
+        if provider_generation is not None and provider_generation != self._provider_generation:
+            self._stale_event_rejections += 1
             return
         self._event_observation_active = bool(ok)
         self._event_observation_degraded = not bool(ok)
@@ -933,12 +946,16 @@ class _SharedMediaRuntimeOwner:
                 detail,
             )
 
-    def _handle_dirty_edge(self, reason: str, owner_generation: int) -> None:
+    def _handle_dirty_edge(
+        self, reason: str, owner_generation: int, provider_generation: int | None = None
+    ) -> None:
         """Coalesce one native dirty edge into the single shared refresh path."""
 
         if self._retired or not self._running:
             return
-        if owner_generation != self._owner_generation:
+        if owner_generation != self._owner_generation or (
+            provider_generation is not None and provider_generation != self._provider_generation
+        ):
             self._stale_event_rejections += 1
             return
         self._event_counts[reason] = self._event_counts.get(reason, 0) + 1

@@ -344,7 +344,8 @@ def test_a_store_that_keeps_no_change_record_rebuilds(monkeypatch):
 
 def test_a_sources_change_deferred_during_the_session_rebuilds_and_is_handed_on(rig):
     rig.open()
-    rig.engine._sources_changed_during_settings = True       # engine_handlers defers a source change into this flag
+    rig.observer(["sources.folders"])                         # the write the engine's source route defers (L3-c: the
+    rig.engine._sources_changed_during_settings = True       # net key decides; this store cannot be read, so no plan)
     rig.dialog.finished.emit(0)
     rig.drain()
     assert rig.stops == [{"exit_app": False, "reason": "settings"}]
@@ -450,6 +451,7 @@ def test_a_source_change_landing_during_the_destruction_wait_rebuilds(rig, qtbot
     rig.open()
     rig.dialog.finished.emit(0)
     rig.drain()
+    rig.observer(["sources.folders"])                # the session still records until the decision (L3-c: the net key)
     eng._sources_changed_during_settings = True      # deferred by the still-active `_settings_dialog_active` gate
     _pump(qtbot, lambda: bool(rig.stops))
     assert rig.stops == [{"exit_app": False, "reason": "settings"}]

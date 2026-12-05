@@ -62,9 +62,14 @@ class EngineDouble:
         self.rss_coordinator = replacement
         return True
 
+    def _build_image_queue(self):
+        # L3-c audit S3: a failed build keeps the old queue and retires what it started; these tests need a success.
+        self.image_queue = QueueDouble()
+        return True
+
     @staticmethod
-    def _build_image_queue():
-        return False
+    def _start_rss_background_refresh_if_needed():
+        pass
 
 
 def test_source_change_stops_the_old_coordinator_exactly_once():

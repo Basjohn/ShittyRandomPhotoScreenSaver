@@ -1008,71 +1008,104 @@ def on_sources_changed(engine: ScreensaverEngine) -> None:
         return
 
     logger.info("Sources changed, reinitializing...")
+    reinitialize_sources_in_place(engine)
 
-    # Save current state to restore after reinitialization
+
+def _rss_merge_lock(engine: ScreensaverEngine):
+    lock = getattr(engine, "_rss_merge_lock", None)
+    if lock is None:
+        import contextlib
+        return contextlib.nullcontext()
+    return lock
+
+
+def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
+    """Rebuild the image sources, the queue, the prefetcher and the background RSS refresh from the store, on the
+    running generation (no display rebuild). True when the queue was rebuilt; False when it was not (logged), and the
+    caller that needs the store's sources running then takes a rebuild.
+
+    The same steps as a fresh start's source initialisation (``ScreensaverEngine._initialize_image_sources`` with a
+    source change pending, then ``_start_rss_background_refresh_if_needed``), so what runs afterwards is what a fresh
+    start from the same store configures. Every replaced owner is released on every path, before anything is rebuilt
+    (reference counting only; nothing here relies on the garbage collector):
+
+    * the prefetcher's in-flight work is invalidated (``clear_inflight``: its generation advances, its active batch is
+      cancelled), the cache is cleared, then the prefetcher is replaced and the old one dropped;
+    * the old RSS coordinator is stopped through its own stop route (``request_stop``: in-flight passes abort, late
+      results are rejected by identity) and dropped;
+    * the background refresh timer is stopped and deleted (``stop_qtimer_safe``, the teardown's own route) and re-armed
+      from the new coordinator and the stored interval, or not at all when no RSS source remains. Before L3-c it was
+      neither stopped nor re-armed here: a removed RSS source kept a dead timer, an added one had none, and a changed
+      ``sources.rss_refresh_minutes`` never reached it.
+
+    State transition: RUNNING -> REINITIALIZING -> RUNNING (not a shutdown: async RSS loading continues).
+    """
+    from engine.engine_lifecycle import stop_qtimer_safe
+    from engine.screensaver_engine import EngineState
+
     was_running = engine._running
-
-    # Transition to REINITIALIZING state
-    # This is NOT a shutdown - _shutting_down will return False
-    # allowing async RSS loading to proceed
     if was_running:
         engine._transition_state(EngineState.REINITIALIZING)
+    rebuilt = False
+    try:
+        # Invalidate prefetch ownership before clearing the cache. A callback that
+        # completes on either side of this boundary must be rejected or cleared,
+        # never repopulate the new source generation after cache.clear().
+        # ``is not None``, never truthiness: ``ImageCache`` has ``__len__``, so an empty cache is falsy (before L3-c the
+        # cache this function had just cleared made the prefetcher's replacement below never run).
+        if engine._prefetcher is not None:
+            try:
+                engine._prefetcher.clear_inflight()
+            except Exception as e:
+                logger.debug(f"Failed to clear prefetcher inflight: {e}")
+        if engine._image_cache is not None:
+            try:
+                engine._image_cache.clear()
+                logger.info("Image cache cleared due to source change")
+            except Exception as e:
+                logger.debug(f"Failed to clear image cache: {e}")
+        timer = getattr(engine, "_rss_refresh_timer", None)
+        engine._rss_refresh_timer = None
+        if timer is not None:
+            stop_qtimer_safe(engine, timer, description="Background RSS refresh timer")
+        engine.folder_sources.clear()
+        # L3-c audit M1: the old coordinator is retired under the merge lock its jobs re-check their identity under, so
+        # once this block ends no job of the old coordinator adds to or removes from any queue.
+        with _rss_merge_lock(engine):
+            old_coordinator = engine.rss_coordinator
+            engine.rss_coordinator = None
+            if old_coordinator is not None:
+                old_coordinator.request_stop()
+        old_queue = getattr(engine, "image_queue", None)
 
-    # Invalidate prefetch ownership before clearing the cache. A callback that
-    # completes on either side of this boundary must be rejected or cleared,
-    # never repopulate the new source generation after cache.clear().
-    if engine._prefetcher:
-        try:
-            engine._prefetcher.clear_inflight()
-        except Exception as e:
-            logger.debug(f"Failed to clear prefetcher inflight: {e}")
-
-    # Clear image cache - old cached images may no longer be valid
-    if engine._image_cache:
-        try:
-            engine._image_cache.clear()
-            logger.info("Image cache cleared due to source change")
-        except Exception as e:
-            logger.debug(f"Failed to clear image cache: {e}")
-
-    # Clear existing sources
-    engine.folder_sources.clear()
-    # The old coordinator owns IO-lane passes; retire it through its existing stop route
-    # before dropping it, so its in-flight passes abort and its late results are rejected.
-    old_coordinator = engine.rss_coordinator
-    engine.rss_coordinator = None
-    if old_coordinator is not None:
-        old_coordinator.request_stop()
-
-    # Reinitialize sources from updated settings
-    if engine._initialize_sources():
-        # Rebuild the queue with new sources
-        if engine._build_image_queue():
-            logger.info("Image queue rebuilt with updated sources")
-
-            # Reset prefetcher for new queue
-            if hasattr(engine, '_prefetcher') and engine._prefetcher:
-                try:
-                    engine._prefetcher.clear_inflight()
-                except Exception as e:
-                    logger.debug("[ENGINE] Exception suppressed: %s", e)
-
-            # Re-create prefetcher only if cache is available
-            if engine._image_cache and engine.thread_manager:
-                try:
-                    from engine.image_pipeline import build_image_prefetcher
-                    engine._prefetcher = build_image_prefetcher(engine)
-                    logger.info("Prefetcher restarted with updated queue")
-                except Exception as e:
-                    logger.warning(f"Failed to restart prefetcher: {e}")
-            elif not engine._image_cache:
-                logger.debug("Skipping prefetcher restart — image cache not initialized yet")
-        else:
-            logger.warning("Failed to rebuild image queue after source change")
-    else:
-        logger.warning("No valid sources after source change")
-
-    # Restore to RUNNING state if we were running before
-    if was_running:
-        engine._transition_state(EngineState.RUNNING)
-        logger.info("Sources reinitialization complete, engine back to RUNNING")
+        if not engine._initialize_sources() or not engine._build_image_queue():
+            # L3-c audit S3: the old queue is kept (``_build_image_queue`` installs its queue before it can fail), and
+            # whatever the failed attempt started is retired the same way. What runs is named: a Settings close takes
+            # the rebuild, whose fresh start decides as at startup; the route without a session runs on like this.
+            with _rss_merge_lock(engine):
+                failed_coordinator = engine.rss_coordinator
+                engine.rss_coordinator = None
+                if failed_coordinator is not None:
+                    failed_coordinator.request_stop()
+                engine.image_queue = old_queue
+            logger.error("[SOURCES] Source change not applied: no valid source or no queue from the stored sources; "
+                         "the previous queue is kept with no folder source, no RSS coordinator and no background "
+                         "refresh (the sources are behind the store until the next source change or start)")
+            return False
+        logger.info("Image queue rebuilt with updated sources")
+        if engine._image_cache is not None and engine.thread_manager:
+            try:
+                from engine.image_pipeline import build_image_prefetcher
+                engine._prefetcher = build_image_prefetcher(engine)
+                logger.info("Prefetcher restarted with updated queue")
+            except Exception as e:
+                logger.warning(f"Failed to restart prefetcher: {e}")
+        elif engine._image_cache is None:
+            logger.debug("Skipping prefetcher restart — image cache not initialized yet")
+        engine._start_rss_background_refresh_if_needed()
+        rebuilt = True
+        return True
+    finally:
+        if was_running:
+            engine._transition_state(EngineState.RUNNING)
+            logger.info("Sources reinitialization %s, engine back to RUNNING", "complete" if rebuilt else "failed")

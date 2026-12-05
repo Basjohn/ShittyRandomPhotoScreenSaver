@@ -95,6 +95,7 @@ class SettingsSession:
         self.observed = False
         self.finished_early = False        # the dialog finished while OPENING: the open ends the session instead
         self.outside_mark = 0              # position in core.settings.session_changes' notes when the session opened
+        self.sources_deferred_at_open = False   # L3-c audit M2: the engine's source flag when the session opened
         self.writes: dict[str, set[str]] = {PHASE_OPEN: set(), PHASE_SESSION: set()}
         self._remove_observer = None
         # The revert journal: key -> its value when the session began (the FIRST old value handed to ``record``;
@@ -375,6 +376,8 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
         _serial, dialog_generation, str(target or "").strip(), request_start,
         id(manager), int(getattr(manager, "_runtime_generation", -1)),
     )
+    # L3-c audit M2: a source change already pending when the session opens is not this session's to settle.
+    session.sources_deferred_at_open = bool(getattr(engine, "_sources_changed_during_settings", False))
     engine._settings_session = session
     engine._settings_dialog_active = True       # the existing admission gate: duplicate requests, source deferral, CUSTOM reload
     logger.info("[SETTINGS_SESSION] open serial=%s generation=%s target=%s", session.serial, dialog_generation,
@@ -745,18 +748,61 @@ def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[b
             reasons.append(f"<a live apply failed: {session.live_failed}>")
         reasons.extend(session.widget_theme_changes())
         reasons.extend(outside_store_changes_since(session.outside_mark))
-        sources_changed = bool(getattr(engine, "_sources_changed_during_settings", False))
+        sources_changed = _image_sources_changed(engine, session, net_keys)
         try:
             _plan_live_apply(engine, session, net_keys, reasons, sources_changed)
         except Exception as exc:         # a failed plan is "no plan": the close rebuilds, as it did before L2-b
             logger.warning("[SETTINGS_SESSION] Appearance plan failed serial=%s: %s; full rebuild", session.serial, exc,
                            exc_info=True)
             session.live_plan, session.live_refusal = None, f"the plan failed: {type(exc).__name__}: {exc}"
-        if not sources_changed and (not reasons or session.live_plan is not None):
+        if session.live_plan is not None or not (reasons or sources_changed):
             _refuse_a_kept_visualizer_off_the_store(engine, session, reasons)
     finally:
         session.discard_journal()      # the decision is the journal's last use on every path
     return bool(reasons) or sources_changed, sources_changed, reasons
+
+
+def _image_sources_changed(engine, session: SettingsSession, net_keys: list[str]) -> bool:
+    """L3-c: whether the close must rebuild the engine's image sources. The engine's source route defers every
+    ``sources`` write while Settings is open (``_sources_changed_during_settings``); with a change record the NET keys
+    decide instead (a reverted folder edit, or a dialog-only key such as ``sources.mode``, leaves the running sources
+    what the store names), and the deferral is then settled here. Without a record the deferral stands.
+
+    L3-c audit: a store reload counts as a source change (S1). The deferral is settled only when the session set it
+    (M2: a flag already set at the open means the running sources were behind the store before this session; it is
+    handed on, never cleared unserved) and every net key is one the classifier names (S1: an unknown key or a sentinel
+    leaves it standing, and the close then takes the rebuild with it)."""
+    from engine.settings_live_apply import changes_image_sources, table_names_key
+
+    deferred = bool(getattr(engine, "_sources_changed_during_settings", False))
+    if not session.observed:
+        return deferred
+    if getattr(engine, "_image_sources_waiting_for_display", False):
+        # No source initialisation has run for this generation yet (no display, or a suspended selection): the one that
+        # will run reads the store and consumes the flag. Nothing is rebuilt here; a source write keeps the flag set.
+        if deferred:
+            logger.info("[SETTINGS_SESSION] Source change handed on serial=%s: the image sources wait for their first "
+                        "initialisation", session.serial)
+        return False
+    if any(key == STORE_RELOADED or changes_image_sources(key) for key in net_keys):
+        return True
+    if not deferred:
+        return False
+    unknown = sorted(key for key in net_keys if not table_names_key(key))
+    if unknown:
+        logger.info("[SETTINGS_SESSION] Deferred source change kept serial=%s: net keys the classifier does not name %s",
+                    session.serial, unknown[:6])
+        return True
+    if session.sources_deferred_at_open:
+        # The running sources were behind the store before this session opened: served here (rebuilt in place at this
+        # close, or the rebuild with the flag handed on), never cleared unserved.
+        logger.info("[SETTINGS_SESSION] Source change pending since before the session serial=%s: served at this close",
+                    session.serial)
+        return True
+    engine._sources_changed_during_settings = False
+    logger.info("[SETTINGS_SESSION] Deferred source change settled serial=%s: no source key the engine reads is net "
+                "changed", session.serial)
+    return False
 
 
 def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, reasons: list[str]) -> None:
@@ -791,13 +837,30 @@ def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, re
 def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],
                      sources_changed: bool) -> None:
     """Whether the rebuild this close would take can be an in-place appearance apply instead (L2-b): only when every
-    reason is a net changed store key (no unrecorded store, no Widget theme change, no outside-store note, no sources
-    change) and the exact keys and leaves classify as appearance. Reads the journal, which the caller discards after."""
-    from engine.settings_live_apply import LiveApplyPlan, classify_changes
+    reason is a net changed store key (no unrecorded store, no Widget theme change, no outside-store note) and the exact
+    keys and leaves classify as appearance. A sources change (L3-c) adds the ``SOURCES`` group: the in-place apply
+    rebuilds the image sources first. Reads the journal, which the caller discards after."""
+    from engine.settings_live_apply import SOURCES
+
+    from engine.settings_live_apply import LiveApplyPlan
 
     session.live_plan, session.live_refusal = None, ""
-    if sources_changed:
-        return
+    _plan_appearance(engine, session, net_keys, reasons)
+    plan = session.live_plan
+    if plan is None and sources_changed and not reasons:
+        # L3-c audit M2: a source change pending since before the session, with nothing else changed, is served here.
+        plan = LiveApplyPlan(frozenset(), frozenset(), ())
+    if plan is None:
+        return                             # the rebuild, which hands any source change on to the fresh start
+    # The SOURCES group is the decision's, not the classifier's: added when the sources must be rebuilt (a pending change
+    # has no net key), removed when they must not (the image sources wait for their first initialisation).
+    groups = plan.groups | {SOURCES} if sources_changed else plan.groups - {SOURCES}
+    session.live_plan = LiveApplyPlan(groups, plan.family_ids, plan.keys, plan.visualizer_leaves)
+
+
+def _plan_appearance(engine, session: SettingsSession, net_keys: list[str], reasons: list[str]) -> None:
+    from engine.settings_live_apply import LiveApplyPlan, classify_changes
+
     if not reasons:
         if session.live_applies:
             # L2-c: nothing is net changed, but live applies swapped the widgets snapshot while open, possibly to a value
@@ -846,8 +909,11 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
     """The appearance-only close (L2-b): collect the dialog's garbage, then ONE apply call on the kept generation
     (``engine.settings_live_apply.apply_live_appearance``), which unparks the Visualizer at its own point in the order.
     ``(collect_ms, resumed)`` when it all applied; None when anything refused or failed (logged once, with the reason):
-    the caller then takes the full rebuild, which replaces whatever the apply had already presented."""
-    from engine.settings_live_apply import apply_live_appearance
+    the caller then takes the full rebuild, which replaces whatever the apply had already presented.
+
+    L3-c: a plan with ``SOURCES`` rebuilds the engine's image sources first, while the Visualizer is still parked (the
+    sources touch no display state; the next rotation draws from the new queue)."""
+    from engine.settings_live_apply import SOURCES, apply_live_appearance
 
     manager = getattr(engine, "display_manager", None)
     plan = session.live_plan
@@ -856,6 +922,8 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
                        "session's; full rebuild", session.serial)
         return None
     collect_ms = _collect_closed_dialog(engine)
+    if SOURCES in plan.groups and not _reinitialize_sources(engine, session):
+        return None
     resumed = {"value": False, "ran": False}
 
     def resume() -> None:
@@ -875,6 +943,28 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
                 logger.debug("[SETTINGS_SESSION] Re-park before the fallback failed", exc_info=True)
         return None
     return collect_ms, resumed["value"]
+
+
+def _reinitialize_sources(engine, session: SettingsSession) -> bool:
+    """L3-c: the image sources, queue, prefetcher and background refresh rebuilt in place from the store
+    (``engine_handlers.reinitialize_sources_in_place``). False (logged once): the close takes the labelled rebuild with
+    the source change handed on, so the fresh start initialises the store's sources."""
+    from engine import engine_handlers as h
+
+    try:
+        rebuilt = bool(h.reinitialize_sources_in_place(engine))
+        why = "no valid sources or no queue from the stored sources"
+    except Exception as exc:
+        logger.debug("[SETTINGS_SESSION] Source rebuild raised", exc_info=True)
+        rebuilt, why = False, f"{type(exc).__name__}: {exc}"
+    if not rebuilt:
+        engine._sources_changed_during_settings = True
+        logger.warning("[SETTINGS_SESSION] Sources not reinitialized in place serial=%s: %s; full rebuild",
+                       session.serial, why)
+        return False
+    engine._sources_changed_during_settings = False
+    logger.info("[SETTINGS_SESSION] Sources reinitialized in place serial=%s", session.serial)
+    return True
 
 
 def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: float) -> None:
