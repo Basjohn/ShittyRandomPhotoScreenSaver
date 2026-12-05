@@ -20,6 +20,11 @@ from ui.studio.schema import (QUIET_PEAK, SCALAR, SWITCH, ResponseCell, Response
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
+# The shell is native-only: it draws only modes the native Visualizer route has, so the test-only mode wears two real
+# mode ids (flat 2D ones). Its frames are read where the controller evaluated them; nothing draws them.
+TOY_MODE = "oscilloscope"
+TOY_OTHER = "spectrum"
+
 
 @dataclass(frozen=True)
 class ToyFrame:
@@ -57,7 +62,7 @@ class ToyEvaluator:
 
 class ToyAdapter(StudioModeAdapter):
     """A flat 2D mode: a live preview, but no camera and no scene handles."""
-    mode_id = "toy_mode"
+    mode_id = TOY_MODE
     title = "Toy Studio"
     navigation_calls = 0
     handle_calls = 0
@@ -85,7 +90,7 @@ class ToyAdapter(StudioModeAdapter):
                                   (ResponseTarget("glow", "Glow", "How bright it glows.",
                                                   (ResponseCell("in", "toy_gain", "toy_gain"),), "toy_glow"),),
                                   (0., 2.), (0., 2.))
-        return StudioSchema("toy_mode", "Toy Studio", (Workspace("look", "Look", ("Glow",)),), (
+        return StudioSchema(TOY_MODE, "Toy Studio", (Workspace("look", "Look", ("Glow",)),), (
             StudioProperty("toy_gain", ("toy_gain",), "Gain", "look", "Glow", SCALAR, 0., 2.),
             StudioProperty("toy_glow", ("toy_glow",), "Glow", "look", "Glow", QUIET_PEAK, 0., 1.),
             StudioProperty("toy_on", ("toy_on",), "Enabled", "look", "Glow", SWITCH),
@@ -152,7 +157,7 @@ def test_a_non_waveform_mode_runs_the_whole_shell(toy_studio):
     assert controller.open()
     surfaces[0].pump(2)
     assert presence.concealed and controller.bridge.title == "Toy Studio"
-    assert controller.bridge.modes == [{"id": "toy_mode", "title": "Toy Studio"}]
+    assert controller.bridge.modes == [{"id": TOY_MODE, "title": "Toy Studio"}]
     assert surfaces[0].viewport.extent == (300., 300.)
     assert surfaces[0].viewport.width() == pytest.approx(surfaces[0].viewport.height())
     assert isinstance(controller.last_frame, ToyFrame)
@@ -259,35 +264,35 @@ def test_the_registry_and_mode_switch_rebuild_the_session_without_revealing_sett
     from ui.studio.controller import StudioController
     from ui.studio.surface import HiddenStudioSurface
     monkeypatch.setattr(registry, "_ENTRIES", dict(registry._ENTRIES))
-    registry.register_studio_adapter("toy_mode", __name__ + ":ToyAdapter")
-    assert {e.mode_id for e in registry.studio_modes()} >= {"waveform_ribbon", "toy_mode"}
-    assert isinstance(registry.create_adapter("toy_mode"), ToyAdapter)
+    registry.register_studio_adapter(TOY_MODE, __name__ + ":ToyAdapter")
+    assert {e.mode_id for e in registry.studio_modes()} >= {"waveform_ribbon", TOY_MODE}
+    assert isinstance(registry.create_adapter(TOY_MODE), ToyAdapter)
 
     class OtherToy(ToyAdapter):
-        mode_id = "toy_other"
+        mode_id = TOY_OTHER
         title = "Other Toy"
 
-    stores = {"toy_mode": ToyStore(), "toy_other": ToyStore()}
+    stores = {TOY_MODE: ToyStore(), TOY_OTHER: ToyStore()}
     surfaces = []
     presence = Presence()
 
     def factory(controller):
         surfaces.append(HiddenStudioSurface(controller, size=(800, 500), present_on_show=False))
         return surfaces[-1]
-    controller = StudioController(ToyAdapter(), stores["toy_mode"], presence, factory,
+    controller = StudioController(ToyAdapter(), stores[TOY_MODE], presence, factory,
                                   mode_switcher=lambda mode: (OtherToy(), stores[mode]),
-                                  modes=lambda: (("toy_mode", "Toy"), ("toy_other", "Other Toy")))
+                                  modes=lambda: ((TOY_MODE, "Toy"), (TOY_OTHER, "Other Toy")))
     controller.open()
     surfaces[-1].pump()
-    controller.bridge.switchMode("toy_other")
-    assert controller.adapter.mode_id == "toy_mode"              # the picker only asks; the controller's edge switches
+    controller.bridge.switchMode(TOY_OTHER)
+    assert controller.adapter.mode_id == TOY_MODE              # the picker only asks; the controller's edge switches
     from PySide6.QtCore import QCoreApplication
     QCoreApplication.processEvents()
     assert presence.concealed and presence.reveals == 0          # no Settings flash between modes
     surfaces[-1].pump()
-    assert controller.adapter.mode_id == "toy_other" and controller.bridge.modeId == "toy_other"
+    assert controller.adapter.mode_id == TOY_OTHER and controller.bridge.modeId == TOY_OTHER
     assert surfaces[0].retired and len(surfaces) == 2
     controller.bridge.commitValue("toy_gain", 0, 0.5)
-    assert stores["toy_other"].commits and not stores["toy_mode"].commits     # saves go to the active mode
+    assert stores[TOY_OTHER].commits and not stores[TOY_MODE].commits     # saves go to the active mode
     controller.close()
     assert presence.reveals == 1 and StudioController.active() is None

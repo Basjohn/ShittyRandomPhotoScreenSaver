@@ -10,36 +10,36 @@ from __future__ import annotations
 
 from PySide6.QtCore import QCoreApplication, QMetaMethod
 
-from tests.test_waveform_studio_second_mode import Presence, ToyAdapter, ToyStore
+from tests.test_waveform_studio_second_mode import TOY_MODE, TOY_OTHER, Presence, ToyAdapter, ToyStore
 import pytest
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
 
 class OtherToy(ToyAdapter):
-    mode_id = "toy_other"
+    mode_id = TOY_OTHER
     title = "Other Toy"
 
 
 def _switched_studio():
     from ui.studio.controller import StudioController
     from ui.studio.surface import HiddenStudioSurface
-    stores = {"toy_mode": ToyStore(), "toy_other": ToyStore()}
+    stores = {TOY_MODE: ToyStore(), TOY_OTHER: ToyStore()}
     surfaces: list = []
 
     def factory(controller):
         surfaces.append(HiddenStudioSurface(controller, size=(800, 500), present_on_show=False))
         return surfaces[-1]
-    adapters = {"toy_mode": ToyAdapter, "toy_other": OtherToy}
-    controller = StudioController(ToyAdapter(), stores["toy_mode"], Presence(), factory,
+    adapters = {TOY_MODE: ToyAdapter, TOY_OTHER: OtherToy}
+    controller = StudioController(ToyAdapter(), stores[TOY_MODE], Presence(), factory,
                                   mode_switcher=lambda mode: (adapters[mode](), stores[mode]),
-                                  modes=lambda: (("toy_mode", "Toy"), ("toy_other", "Other Toy")))
+                                  modes=lambda: ((TOY_MODE, "Toy"), (TOY_OTHER, "Other Toy")))
     assert controller.open()
     surfaces[-1].pump()
     old = controller.bridge
-    controller.request_mode_switch("toy_other")
+    controller.request_mode_switch(TOY_OTHER)
     surfaces[-1].pump()
-    assert controller.bridge is not old and controller.adapter.mode_id == "toy_other"
+    assert controller.bridge is not old and controller.adapter.mode_id == TOY_OTHER
     assert controller.state == "presented"
     return controller, old, stores, surfaces
 
@@ -48,7 +48,7 @@ def _new_session_state(controller, stores):
     session = controller.session
     return {"mode": controller.adapter.mode_id, "state": controller.state, "active": type(controller).active(),
             "values": dict(session.values), "undo": session.undo_label, "redo": session.redo_label,
-            "dirty": session.dirty, "gesture": session.gesture_active, "commits": list(stores["toy_other"].commits),
+            "dirty": session.dirty, "gesture": session.gesture_active, "commits": list(stores[TOY_OTHER].commits),
             "playing": controller.transport.playing, "time": controller.transport.time,
             "fixture": controller.evaluator.fixture.id, "pose": dict(controller._pose),
             "surface": controller.surface, "bridge": controller.bridge,
@@ -93,12 +93,12 @@ def test_every_kind_of_slot_on_a_retired_bridge_leaves_the_next_session_alone(qt
         old.requestClose()
         old.requestCloseFrom("escape")
         old.closeRequested.emit()                  # the signal itself no longer reaches the controller's close
-        old.switchMode("toy_mode")
+        old.switchMode(TOY_MODE)
         QCoreApplication.processEvents()
         surfaces[-1].pump()
         after = _new_session_state(controller, stores)
         assert after == before
-        assert not stores["toy_mode"].commits, "the retired mode's store is not written either"
+        assert not stores[TOY_MODE].commits, "the retired mode's store is not written either"
         # The retired bridge still reads (its shell's bindings may re-evaluate until its engine is gone).
         assert old.detached and isinstance(old.presetLabel, str) and isinstance(old.modes, list)
     finally:
@@ -112,7 +112,7 @@ def test_the_active_bridge_still_acts(qt_app):
         bridge = controller.bridge
         assert not bridge.detached
         bridge.commitValue("toy_gain", 0, 1.5)
-        assert stores["toy_other"].commits == [frozenset({"toy_gain"})]
+        assert stores[TOY_OTHER].commits == [frozenset({"toy_gain"})]
         bridge.requestCloseFrom("escape")
         assert controller.state == "closed"
     finally:

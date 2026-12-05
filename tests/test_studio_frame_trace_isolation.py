@@ -69,7 +69,17 @@ def test_an_engine_answer_studio_renders_under_frame_trace_and_writes_nothing_to
     assert snapshot_ran, f"{mode}: the preview never took its step-state snapshot (the test would prove nothing)"
     # The offline replay is not a presentation: nothing of it reaches the live trace.
     assert evaluator._controller.logical_mailbox._frame_trace is None
-    assert admitted_frame_trace._written == 0 and admitted_frame_trace._count == 0
+    # The Studio's own viewport is the native route, which records its update requests as the screensaver's does; the
+    # replay's own events (the logical mailbox's publishes, the render and swap stamps) never appear.
+    from core.performance import frame_trace
+    sink = admitted_frame_trace
+    with sink._lock:
+        assert sink._written == 0 and sink._dropped == 0     # nothing drained: the ring still holds every record
+        size = frame_trace._RECORD.size
+        start = (sink._write_index - sink._count) % sink._capacity
+        events = {frame_trace._RECORD.unpack_from(sink._storage, ((start + i) % sink._capacity) * size)[1]
+                  for i in range(sink._count)}
+    assert events <= {int(frame_trace.FrameTraceEvent.NATIVE_ROUTE_UPDATE_REQUEST)}, sorted(events)
 
 
 def test_a_failed_start_leaves_nothing_half_started_and_retries(qt_app, mode_dialog, no_gl_checks, monkeypatch):
