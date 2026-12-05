@@ -783,6 +783,12 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       Full build, 5 Dec 02:12Z: both products built on GitHub from `4a3d28cab` (5.1.5), receipts in
       `build_evidenceuild_runner_{dashboard,screensaver}_20261205_033020_721837.log`. Not run yet (displays
       off). It does not prove the installers' v3 reset lines: no installer is compiled on GitHub.
+      Second full build, 5 Dec 05:1xZ, after slice 5 and the camera commit regression fix: both products built
+      on GitHub from `ad0ab9859` (5.1.5), receipts `build_evidenceuild_runner_{dashboard,screensaver}_20261205_063034_254621.log`
+      (the first build's receipts were cleared by it). This is the build to run when displays are back; not run.
+      Waiting for displays: the lead's real-window checks (Borderless Settings, paused Voxel Sphere Studio,
+      Studio density 0.70, camera save feel, the terrain file on the real profile's first save), then L0's
+      measured half and L1.
       Design ruled by the lead, 5 Dec (replaces "stored once" above; build agent `a1b825e91d7c489ae`, Sonnet 5.5
       Medium, worktree, dispatched 5 Dec 02:25Z):
       - A third owner, `terrain`, file `settings_v3.terrain.json`, same envelope as the Visualizer file (it names
