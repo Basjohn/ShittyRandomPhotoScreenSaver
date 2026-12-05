@@ -1599,8 +1599,8 @@ class DisplayManager(QObject):
                     settings.get_application_name(),
                 )
             )
-        auxiliary.configure_pixel_shift(settings.get_bool("accessibility.pixel_shift.enabled"), pixel_shift_rate)
         self._apply_quick_hud_presentation(unit)
+        auxiliary.configure_pixel_shift(settings.get_bool("accessibility.pixel_shift.enabled"), pixel_shift_rate)
         self._apply_quick_card_chrome(unit)
 
     def _apply_quick_hud_presentation(self, unit: QuickDisplayUnit) -> list[bool]:
@@ -1699,7 +1699,7 @@ class DisplayManager(QObject):
     def apply_live_card_chrome(self) -> None:
         """Re-project the menu and Visualizer frame chrome on every display. Raises when a scene refuses."""
 
-        for unit in list(self.displays):
+        for unit in self._live_quick_units():
             if False in self._apply_quick_card_chrome(unit):
                 raise RuntimeError("a scene refused the card chrome (its admission is closed)")
 
@@ -1708,17 +1708,26 @@ class DisplayManager(QObject):
         Raises ``LiveApplyUnavailable`` (family_binder) when a family cannot be presented faithfully. Returns the count."""
 
         applied = 0
-        for unit in list(self.displays):
+        for unit in self._live_quick_units():
             applied += len(unit.presenter.apply_live_appearance(
                 self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids))
         return applied
 
-    def apply_live_hud_presentation(self) -> None:
+    def apply_live_hud_presentation(self, refresh_menus: bool = False) -> None:
         """Re-project dimming, halo and widget glow on every display. The controllers' setters answer "changed", not
-        "applied", so only an exception (a refused value) is a failure here."""
+        "applied", so only an exception (a refused value) is a failure here. ``refresh_menus``: the context menus show
+        the dimming check, so a dimming change refreshes them as the menu's own toggle does."""
 
-        for unit in list(self.displays):
+        for unit in self._live_quick_units():
             self._apply_quick_hud_presentation(unit)
+        if refresh_menus:
+            self._refresh_all_quick_context_menus()
+
+    def apply_live_expanded_overlays(self) -> None:
+        """Publish the stored ``fullscreen_overlays`` to the scene (every option, the active preset's name, the media
+        model), which includes the display style refresh: the one route a fresh bind's takeover creation also uses."""
+
+        self._publish_expanded_overlays()
 
     def has_visualizer_card(self) -> bool:
         """Whether a Visualizer owner is admitted (its card chrome is taken at construction and has no re-call)."""
@@ -1726,12 +1735,15 @@ class DisplayManager(QObject):
         owner = self._quick_visualizer_owner
         return owner is not None and not owner.is_retired
 
-    def request_live_visualizer_reactivation(self) -> bool:
+    def request_live_visualizer_reactivation(self, changed_leaves=None) -> bool:
         """Re-activate the CURRENT mode from the store through the owner's same-mode activation (a fade-through).
 
-        Issued by the Settings session's close after the unpark. True when nothing needs it (no owner admitted) or the
-        owner admitted the request; False when the owner refused (not started, a transition in flight, no stored
-        section, an unresolvable activation), which the caller treats as "could not apply".
+        Issued by the Settings session's close after the unpark. ``changed_leaves``: the Visualizer look leaves the
+        session changed; when none of them is the current mode's the store already holds them for that mode's next
+        activation and nothing fades (None: activate regardless). True when nothing needs it (no owner admitted, or no
+        leaf of the current mode) or the owner admitted the request; False when the owner refused (not started, a
+        transition in flight, no stored section, an unresolvable activation), which the caller treats as "could not
+        apply". The completion is the ordinary activation's own (``_finish_quick_visualizer_activation``).
         """
 
         owner = self._quick_visualizer_owner
@@ -1742,6 +1754,11 @@ class DisplayManager(QObject):
         mode = getattr(getattr(owner, "controller", None), "mode_id", None)
         if settings is None or not callable(resolve_activation) or mode is None:
             return False
+        if changed_leaves is not None:
+            from engine.settings_live_apply import visualizer_leaf_belongs_to_mode
+
+            if not any(visualizer_leaf_belongs_to_mode(str(leaf), str(mode)) for leaf in changed_leaves):
+                return True
         resolved = resolve_activation(str(mode))
         if resolved is None:
             return False
@@ -1755,7 +1772,42 @@ class DisplayManager(QObject):
             technical_cache=build_technical_cache(None, model),
             logical_kwargs=asdict(model),
             presentation_kwargs=self._visualizer_presentation_kwargs(model, str(mode)),
+            on_complete=(
+                lambda completed_mode, expected_owner=owner, expected_mode=str(mode):
+                self._complete_live_visualizer_reactivation(
+                    completed_mode, expected_owner=expected_owner, expected_mode=expected_mode)
+            ),
         ))
+
+    def _complete_live_visualizer_reactivation(self, mode_id: str, *, expected_owner: Any, expected_mode: str) -> None:
+        """A same-mode activation the Settings close asked for finished: the store already holds what it presented, so
+        only the shared completion runs (no persistence)."""
+
+        owner = self._quick_visualizer_owner
+        if (owner is not expected_owner or owner is None or owner.is_retired
+                or str(mode_id) != expected_mode or owner.controller.mode_id != expected_mode):
+            logger.warning("[VIS_PRESETS] Dropped stale live reactivation completion mode=%s expected=%s",
+                           mode_id, expected_mode)
+            return
+        self._finish_quick_visualizer_activation()
+        self._announce_quick_visualizer_activation_to_takeover()
+
+    def _finish_quick_visualizer_activation(self) -> None:
+        """What every completed same-mode activation does after its state is persisted (or already stored)."""
+
+        # Motion was rebased by the hidden activation transaction before its first capture. Completion must not
+        # restart it at the authored pose.
+        self._quick_view_orbit_pending = None
+        self._refresh_all_quick_context_menus()
+        self._refresh_quick_visualizer_edit_content_envelope()
+
+    def _announce_quick_visualizer_activation_to_takeover(self) -> None:
+        """An activation advances the activation id; the takeover (and an expanded view) stays and hears it."""
+
+        coordinator = _takeover_coordinator(self)
+        if coordinator is not None:
+            self._announce_expanded_overlay_preset()
+            coordinator.mode_activated()
 
     def _quick_context_transition_state(
         self,
@@ -2382,14 +2434,10 @@ class DisplayManager(QObject):
                 "Settings authority has no atomic visualizer preset persistence"
             )
         persist(target.visualizer_config, target.custom_presets)
-        # Motion was rebased by the hidden activation transaction before its
-        # first capture. Completion must not restart it at the authored pose.
-        self._quick_view_orbit_pending = None
         self._widgets_config_snapshot["spotify_visualizer"] = deepcopy(
             target.visualizer_config
         )
-        self._refresh_all_quick_context_menus()
-        self._refresh_quick_visualizer_edit_content_envelope()
+        self._finish_quick_visualizer_activation()
         logger.info(
             "[VIS_PRESETS] Persisted Quick preset mode=%s source=%s target=%s custom_cache_changed=%s",
             target.mode,
@@ -2397,11 +2445,7 @@ class DisplayManager(QObject):
             target.target_index,
             target.custom_presets_changed,
         )
-        # A preset activation advances the activation id; the takeover (and an expanded view) stays.
-        coordinator = _takeover_coordinator(self)
-        if coordinator is not None:
-            self._announce_expanded_overlay_preset()
-            coordinator.mode_activated()
+        self._announce_quick_visualizer_activation_to_takeover()
 
     def _route_quick_media_transport(self, source: QuickDisplayUnit, key: str) -> bool:
         """Route a shortcut to one live Media owner, regardless of focused screen.

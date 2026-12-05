@@ -9,7 +9,8 @@ Two parts, one owner of each:
   the close takes today's full rebuild. One unknown among known ones is a rebuild too.
 * ``apply_live_appearance``: the one apply function the session's close path calls. It swaps in a new immutable widgets
   snapshot, then applies in the order of risk (scene menu, material and shadow entries; the five families' ``apply_config``;
-  the unpark; the Visualizer's same-mode activation; HUD glow and dimming). It returns None when everything applied and
+  the unpark; the Visualizer's same-mode activation of the CURRENT mode when one of its own look leaves changed; the
+  expanded overlays; HUD glow and dimming). It returns None when everything applied and
   the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds. Nothing
   is retained across the call.
 
@@ -104,8 +105,9 @@ class LiveApplyPlan:
     """What a classified appearance-only close asks of the kept generation (plain data)."""
 
     groups: frozenset[str]
-    family_ids: frozenset[str]          # instances named by FAMILY changes
+    family_ids: frozenset[str]          # instances a FAMILY change reaches (the section's own and the ones inheriting it)
     keys: tuple[str, ...]               # the net changed store keys it covers
+    visualizer_leaves: frozenset[str] = frozenset()    # the changed per-mode look leaves of the Visualizer section
 
     @property
     def restyles_families(self) -> bool:
@@ -132,6 +134,23 @@ def _visualizer_look_leaf(name: str) -> bool:
         if name == f"preset_{descriptor.mode_id}" or any(name.startswith(prefix) for prefix in descriptor.setting_prefixes):
             return True
     return False
+
+
+def visualizer_leaf_belongs_to_mode(leaf: str, mode_id: str) -> bool:
+    """Whether a Visualizer look leaf is one of ``mode_id``'s (its descriptor's prefixes, or its ``preset_<mode>``)."""
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+
+    return any(descriptor.mode_id == mode_id
+               and (leaf == f"preset_{mode_id}" or any(leaf.startswith(prefix) for prefix in descriptor.setting_prefixes))
+               for descriptor in iter_all_visualizer_mode_descriptors())
+
+
+def _instances_reached_by(section: str) -> set[str]:
+    """``section`` and every instance whose appearance is that section's (``STYLE_SECTION``'s inverse: clock2 and clock3
+    take ``widgets.clock``'s style leaves, reddit2 takes ``widgets.reddit``'s). One table, read from its owner."""
+    from rendering.quick.widgets.surface_material import STYLE_SECTION
+
+    return {section, *(instance for instance, base in STYLE_SECTION.items() if base == section)}
 
 
 def _group_of_leaf(key: str, leaf: str) -> str | None:
@@ -165,6 +184,7 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
     """
     groups: set[str] = set()
     families: set[str] = set()
+    visualizer_leaves: set[str] = set()
     for key, (start, current) in sorted(changes.items()):
         flat = FLAT_APPEARANCE_KEYS.get(key)
         if flat is not None:            # a flat key's group needs no value: the apply re-reads the store
@@ -183,10 +203,12 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
                 return None, f"{key}.{leaf}: not an appearance leaf the table names"
             groups.add(group)
             if group == FAMILY:
-                families.add(key.split(".", 1)[1])
+                families |= _instances_reached_by(key.split(".", 1)[1]) & FAMILY_INSTANCES
+            elif group == VISUALIZER_LOOK:
+                visualizer_leaves.add(leaf)
     if not groups:
         return None, "no appearance leaf changed"
-    return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes))), ""
+    return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes)), frozenset(visualizer_leaves)), ""
 
 
 def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[], Any]) -> str | None:
@@ -213,14 +235,14 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         resume()
         if VISUALIZER_LOOK in plan.groups:
             stage = "visualizer activation"
-            if not manager.request_live_visualizer_reactivation():
+            if not manager.request_live_visualizer_reactivation(plan.visualizer_leaves):
                 return "the Visualizer owner refused the same-mode activation"
         if VISUALIZER_HUD in plan.groups:
             stage = "visualizer hud"
-            manager.refresh_expanded_display_style()
+            manager.apply_live_expanded_overlays()
         if plan.groups & {HUD_INPUT, HUD_DIMMING}:
             stage = "hud presentation"
-            manager.apply_live_hud_presentation()
+            manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
     except LiveApplyUnavailable as exc:
         return f"{stage}: {exc}"
     except Exception as exc:

@@ -652,7 +652,12 @@ def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[b
         reasons.extend(session.widget_theme_changes())
         reasons.extend(outside_store_changes_since(session.outside_mark))
         sources_changed = bool(getattr(engine, "_sources_changed_during_settings", False))
-        _plan_live_apply(engine, session, net_keys, reasons, sources_changed)
+        try:
+            _plan_live_apply(engine, session, net_keys, reasons, sources_changed)
+        except Exception as exc:         # a failed plan is "no plan": the close rebuilds, as it did before L2-b
+            logger.warning("[SETTINGS_SESSION] Appearance plan failed serial=%s: %s; full rebuild", session.serial, exc,
+                           exc_info=True)
+            session.live_plan, session.live_refusal = None, f"the plan failed: {type(exc).__name__}: {exc}"
     finally:
         session.discard_journal()      # the decision is the journal's last use on every path
     return bool(reasons) or sources_changed, sources_changed, reasons
@@ -714,15 +719,23 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
                        "session's; full rebuild", session.serial)
         return None
     collect_ms = _collect_closed_dialog(engine)
-    resumed = {"value": False}
+    resumed = {"value": False, "ran": False}
 
     def resume() -> None:
+        resumed["ran"] = True
         resumed["value"] = bool(manager.set_settings_session_park(False))
 
     reason = apply_live_appearance(manager, plan, resume)
     if reason is not None:
         logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s keys=%s: %s; full rebuild",
                        session.serial, list(plan.keys)[:12], reason)
+        if resumed["ran"]:
+            # The ordinary changed close stops with the Visualizer parked: the fallback rebuild starts from that state,
+            # not from an unparked (possibly mid-activation) owner.
+            try:
+                manager.set_settings_session_park(True)
+            except Exception:
+                logger.debug("[SETTINGS_SESSION] Re-park before the fallback failed", exc_info=True)
         return None
     return collect_ms, resumed["value"]
 

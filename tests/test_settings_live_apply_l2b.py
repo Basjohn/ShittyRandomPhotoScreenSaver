@@ -33,9 +33,21 @@ def test_a_known_leaf_of_a_known_map_classifies_to_its_group():
     assert plan.groups == {live.CHROME} and plan.target_family_ids is None and plan.restyles_scene
 
 
-def test_a_family_leaf_names_the_instance_and_restyles_only_it():
+def test_a_secondary_instances_own_leaf_names_only_that_instance_and_skips_the_scene():
     plan, _ = _plan(**{"widgets.clock2": ({"color": [1, 2, 3, 4]}, {"color": [9, 2, 3, 4]})})
     assert plan.groups == {live.FAMILY} and plan.target_family_ids == frozenset({"clock2"}) and not plan.restyles_scene
+
+
+def test_a_base_section_leaf_reaches_every_instance_that_inherits_it():
+    """The instances come from the inverse of `STYLE_SECTION` (clock2 and clock3 take `widgets.clock`'s style leaves,
+    reddit2 takes `widgets.reddit`'s): no second copy of the names."""
+    from rendering.quick.widgets.surface_material import STYLE_SECTION
+    for base in sorted(set(STYLE_SECTION.values())):
+        plan, _ = _plan(**{f"widgets.{base}": ({"color": [1, 2, 3, 4]}, {"color": [9, 2, 3, 4]})})
+        assert plan.target_family_ids == frozenset({base, *(i for i, b in STYLE_SECTION.items() if b == base)}), base
+        assert len(plan.target_family_ids) > 1
+    plan, _ = _plan(**{"widgets.media": ({"color": [1, 2, 3, 4]}, {"color": [9, 2, 3, 4]})})
+    assert plan.target_family_ids == frozenset({"media"})
 
 
 def test_an_unknown_leaf_fails_closed():
@@ -104,9 +116,31 @@ def test_every_table_group_is_a_known_group_and_no_applier_holds_a_key_name():
     for rules in live.APPEARANCE_TABLE.values():
         assert set(rules.values()) <= groups
     assert set(live.FLAT_APPEARANCE_KEYS.values()) <= groups
-    import inspect
-    source = inspect.getsource(live.apply_live_appearance)
-    assert '"widgets' not in source and '"input' not in source and '"accessibility' not in source
+
+
+def test_the_applier_reads_groups_never_key_names(monkeypatch):
+    """A key the table maps to CHROME is applied as chrome: the applier knows the group, not the key."""
+    monkeypatch.setitem(live.APPEARANCE_TABLE, "synth_root", {"*": live.CHROME})
+    plan, why = _plan(**{"synth_root": ({"a": 1}, {"a": 2})})
+    assert plan is not None and plan.groups == {live.CHROME}, why
+    calls: list[str] = []
+    manager = SimpleNamespace(
+        has_visualizer_card=lambda: False, replace_widgets_snapshots=lambda: calls.append("snapshot"),
+        apply_live_card_chrome=lambda: calls.append("chrome"),
+        apply_live_family_appearance=lambda ids=None: calls.append("families"))
+    assert live.apply_live_appearance(manager, plan, lambda: calls.append("resume")) is None
+    assert calls == ["snapshot", "chrome", "families", "resume"]
+
+
+def test_a_visualizer_leaf_belongs_to_exactly_the_mode_whose_prefix_it_has():
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+    first, second = iter_all_visualizer_mode_descriptors()[:2]
+    mine = f"{first.setting_prefixes[0]}synth"
+    assert live.visualizer_leaf_belongs_to_mode(mine, first.mode_id)
+    assert live.visualizer_leaf_belongs_to_mode(f"preset_{first.mode_id}", first.mode_id)
+    assert not live.visualizer_leaf_belongs_to_mode(f"preset_{first.mode_id}", second.mode_id)
+    plan, _ = _plan(**{"widgets.spotify_visualizer": ({mine: 1}, {mine: 2})})
+    assert plan.visualizer_leaves == frozenset({mine})
 
 
 # --- the close path ------------------------------------------------------------------------------------------------------
@@ -120,9 +154,9 @@ def live_rig(rig):  # noqa: F811
     manager.replace_widgets_snapshots = lambda: order.append("snapshot")
     manager.apply_live_card_chrome = lambda: order.append("chrome")
     manager.apply_live_family_appearance = lambda ids=None: order.append(("families", None if ids is None else sorted(ids)))
-    manager.request_live_visualizer_reactivation = lambda: order.append("activation") or True
-    manager.refresh_expanded_display_style = lambda: order.append("hud_style") or False
-    manager.apply_live_hud_presentation = lambda: order.append("hud")
+    manager.request_live_visualizer_reactivation = lambda leaves=None: order.append("activation") or True
+    manager.apply_live_expanded_overlays = lambda: order.append("overlays")
+    manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
     manager.set_settings_session_park = lambda on: order.append("park" if on else "unpark") or rig.park.append(bool(on)) or True
     rig.order = order
     rig.live_manager = manager
@@ -156,7 +190,7 @@ def test_an_appearance_only_session_keeps_the_generation_and_applies_in_order(li
     rig.manager.set("accessibility.dimming.opacity", 44)
     _close(rig)
     assert rig.stops == [] and rig.engine.display_manager is manager        # the same generation, never stopped
-    assert rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark", "hud"]
+    assert rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark", ("hud", True)]   # dimming: menus refresh
     assert rig.engine._settings_session is None and rig.engine._settings_dialog_active is False
 
 
@@ -179,8 +213,16 @@ def test_the_visualizer_activation_is_issued_after_the_unpark_and_the_hud_after_
     rig.manager.set("input.halo_shape", "synth")
     _close(rig)
     assert rig.stops == []
-    assert rig.order == ["park", "snapshot", "unpark", "activation", "hud_style", "hud"]
+    assert rig.order == ["park", "snapshot", "unpark", "activation", "overlays", ("hud", False)]
     assert rig.order.index("unpark") < rig.order.index("activation")
+
+
+def test_a_halo_only_session_does_not_refresh_menus(live_rig):
+    rig = live_rig
+    rig.open()
+    rig.manager.set("input.halo_shape", "synth")
+    _close(rig)
+    assert rig.order == ["park", "snapshot", "unpark", ("hud", False)]
 
 
 def test_an_unknown_key_rebuilds_and_nothing_is_applied(live_rig):
@@ -237,7 +279,7 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
     elif where == "families":
         manager.apply_live_family_appearance = boom
     elif where == "activation":
-        manager.request_live_visualizer_reactivation = lambda: False           # a refusal, not an exception
+        manager.request_live_visualizer_reactivation = lambda leaves=None: False     # a refusal, not an exception
     else:
         manager.apply_live_hud_presentation = boom
     rig.open()
@@ -249,6 +291,31 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
     assert rig.stops == [{"exit_app": False, "reason": "settings"}]
     warnings = [r for r in caplog.records if "not applied in place" in r.getMessage()]
     assert len(warnings) == 1
+    # The fallback rebuild starts from the state an ordinary changed close stops in: parked. A failure after the unpark
+    # parks again; a failure before it never unparked.
+    unparked = "unpark" in rig.order
+    assert unparked == (where in {"activation", "hud"})
+    assert rig.park[-1] is True                               # the last word on the park is "parked", on every path
+    assert rig.park == ([True, False, True] if unparked else [True])
+    if unparked:
+        assert rig.order[-1] == "park" and rig.order.index("unpark") < len(rig.order) - 1
+
+
+def test_a_failing_plan_is_no_plan_and_the_close_rebuilds(live_rig, monkeypatch, caplog):
+    """An exception while planning must not escape `decide_close` (the session would stay set): rebuild."""
+    rig = live_rig
+
+    def boom(_changes):
+        raise RuntimeError("synth classifier failure")
+
+    monkeypatch.setattr(live, "classify_changes", boom)
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    with caplog.at_level("WARNING"):
+        _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+    assert rig.engine._settings_session is None
+    assert [r for r in caplog.records if "plan failed" in r.getMessage()]
 
 
 def test_a_visualizer_card_blocks_the_keys_it_takes_at_construction(live_rig):
@@ -353,13 +420,19 @@ def _card_properties(presentation):
 
 @pytest.mark.qt
 @pytest.mark.parametrize("widget_id", _FAMILIES)
-@pytest.mark.parametrize("kind", ["colours", "opacity_and_border", "global_chrome"])
+@pytest.mark.parametrize("kind", ["colours", "opacity_and_border", "global_chrome", "border_width", "borderless"])
 def test_a_live_applied_family_equals_a_fresh_bind_of_the_same_store(qt_app, widget_id, kind):
     """`apply_live_appearance` presents what `bind` of the new store would: model config and style, and the card's QML
-    properties (the materials and the effective opacity included)."""
+    properties (the materials, the border width, the borderless latch and the effective opacity included)."""
     before = {widget_id: {"enabled": True}, "global": _global()}
     if kind == "global_chrome":
         after = {widget_id: {"enabled": True}, "global": _global(**_chrome_moves())}
+    elif kind == "border_width":
+        width = require_canonical_default("widgets.global.card_border_width_px")
+        after = {widget_id: {"enabled": True}, "global": _global(card_border_width_px=float(width) + 3.0)}
+    elif kind == "borderless":
+        latch = bool(require_canonical_default("widgets.global.borderless"))
+        after = {widget_id: {"enabled": True}, "global": _global(borderless=not latch)}
     else:
         leaves = ("color", "bg_color") if kind == "colours" else ("bg_opacity", "border_color", "border_opacity")
         after = {widget_id: {"enabled": True, **{leaf: _moved(widget_id, leaf) for leaf in leaves}}, "global": _global()}
