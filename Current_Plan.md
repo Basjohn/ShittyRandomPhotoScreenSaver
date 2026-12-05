@@ -170,8 +170,7 @@ Checklist
 
 Context
 
-- The remaining promoted order is **step 7 Settings persistence** (the Windows packaging closure that preceded it passed
-  5 Dec). Keep the Settings flow contiguous. The admitted Linux port is complete and no longer appears in this order.
+- The remaining promoted order is **step 7 Settings persistence**. Keep the Settings flow contiguous. The admitted Linux port is complete and no longer appears in this order.
 - The intermittent cursor report is on the Watchlist after its automated fix (operator, 2 Dec). Further mode fixes use
   the accepted reactivity reference sets for affected-case comparisons. Step 7 retains its Studio prerequisite.
 - The older step 6/8 parallel queue resumes after this promoted sequence; their live checklists and proof budgets are
@@ -203,7 +202,7 @@ Steps
    - [ ] Reproduce the remaining swap gap with the same recording/settings; separate GUI resource work, route wait and
      native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched.
 7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
-   the Studio; 4 Dec: immediately after the Windows packaging closure, which has since passed). Designed for L0-L7 from
+   the Studio). Designed for L0-L7 from
    the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its
    tests and an invisible saver check; a compiled run only when the operator calls one.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
@@ -410,14 +409,14 @@ Checklist
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and depth):
   split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). With it the
   63 fps draw rate (N5.5's box).
-  - [ ] Round 2 (fresh Opus Medium successor from the journal): the reflected sky is a function of direction, so
+  - [ ] Round 2 (a successor from the journal): the reflected sky is a function of direction, so
     evaluate it once a frame into a direction-parameterised sky map the glass and water sample (and the sky background
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30 Nov):
   at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before any
-  optimisation. After the Windows packaging closure and step 7 Settings pass, ahead of 8.3 round 2 in the remaining GPU
+  optimisation. After step 7 Settings passes, ahead of 8.3 round 2 in the remaining GPU
   queue.
   - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds a
     4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
@@ -458,17 +457,16 @@ Checklist
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink. The route
   instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
-- [ ] Resume in the latest order: Windows packaging closure, then step 7 Settings persistence; their checklists above
-  own next actions. Reuse accepted reference sets and proof tooling for affected changes only. The lead owns checkpoints
-  and next dispatch. Current Codex roster (operator, 30 Nov): at most one Sol 6.1 High for complex work, one Terra 6.1
-  High for critical audits, and one Terra 6.1 Medium for general/mechanical/document work, plus the lead. The 4 Dec
-  degraded-agent override additionally permits Sonnet for bounded implementation/audit and Haiku for the explicitly
-  mechanical/steward roles above when those agents are available and genuinely useful. The orchestration handbook
-  remains unchanged; these explicit session rules override older model assignments. Preserve the operator's 30 Nov usage
-  instruction: the GPU work's 90% weekly brake was lifted; checkpoint into main and document remaining work at 95% used
-  (latest operator instruction). Recording/replay wall time is separate from model allowance; do not stop a useful
-  capture merely because it takes time. Check allowance before each dispatch.
-- [ ] After the Windows packaging closure and step 7 Settings pass, use the native Vulkan audit's latest
+- [ ] Resume in the latest order: step 7 Settings persistence and live settings (1B.8's live-settings headings own the
+  next actions). Reuse accepted reference sets and proof tooling for affected changes only. The lead owns checkpoints
+  and next dispatch.
+  - Roster (operator, 5 Dec): Sonnet builds; Opus 5.5 Medium audits strong targets only (persistence, crash safety,
+    migration, security, live-settings rungs); the lead slices, rules design and judges visuals. At most three agents
+    at once, not counting one that only runs or captures. Codex delegation is paused.
+  - Usage: check allowance before each dispatch; lean on agents from 75 % of the 5-hour window, brakes at 85 % and
+    90 %. Recording/replay wall time is separate from model allowance; do not stop a useful capture merely because it
+    takes time.
+- [ ] After step 7 Settings passes, use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
   window overhead; PDH under-reports OpenGL. Bubble is landed. Remaining: EB visible/hidden attribution and fused
   near-lens fade (8.4), switch GUI/resource gaps (step 6), then Neon Lake's reflected-sky work (8.3 round 2). Retakes
@@ -476,11 +474,6 @@ Checklist
 - [ ] Python-renderer deletion residuals: Mist/Floor `preview_hidden` native support; Bubble P frame 0 against a valid
   replacement store; stale `test_qtquick_runtime_reality` expectation for removed `visualizer_telemetry`. The Python
   renderer deletion is landed; neither its implementation nor recording recovery remains live work.
-- [ ] Retire the six retained worktrees after copying any evidence the plan cites into the main checkout's
-  `.artifacts/`: `C:/Users/Basjohn/.codex/worktrees/` `dashboard-naming`, `eb-compute-binding-limit` (N5.6 evidence, 1.5
-  MB), `eb-optical-reference`, `native-mat3-packing`, `native-viz-timing`, and
-  `.claude/worktrees/agent-ac5f7832a73527151` (earlier N5.6 core and drift journal; its scratch is under
-  `D:/Temp/Scratch/SRPSS/worktrees/agent-ac5f7832a73527151/`). All are clean, detached and merged into main.
 - [ ] Working rules (operator, 21 Nov; handbook 7a and section 3-4, proof guide section 3): critical path only; related
   work to the agent that holds it, unrelated to a fresh one; regression guards only after acceptance; unattended runs at
   once; briefs name the owning checklists, merges check the report bullet by bullet against the cited evidence; ABI
@@ -532,9 +525,8 @@ Checklist
 
 #### Open work by slot
 
-- The latest sequence above owns dispatch: step 7 Settings persistence (the Windows packaging closure has passed).
-- Use the operator's Codex roster in Resume here; the lead audits every slice, with Terra 6.1 High only where critical
-  risk justifies an independent audit.
+- The latest sequence above owns dispatch: step 7 Settings persistence.
+- Use the roster in Resume here; the lead audits every slice, with an Opus Medium audit only for strong targets.
 
 ### Item 0. Operator defects of 11 Nov: section 1B (backlog; its own internal order; see section 1's Order)
 
@@ -744,8 +736,7 @@ Context
 
 #### Settings persistence: checklist
 
-- [ ] **Settings persistence in proportion to the change (operator, 29 Nov; after N5.8, the Studio's migration; 4 Dec:
-  immediately after the Windows packaging closure).** Every write re-serialises the whole `settings_v2.json` (795 KB, a
+- [ ] **Settings persistence in proportion to the change (operator, 29 Nov; after N5.8, the Studio's migration).** Every write re-serialises the whole `settings_v2.json` (795 KB, a
   711-key Visualizer section): the writer's `json.dumps` holds the GIL about 6 ms per write and grows with the file. The
   store is one encapsulated owner (`core/settings/json_store.py`: keys to values, one writer thread). Keep that
   authority and its ordered writer; establish the manager/store change-set boundary before splitting persistence by
@@ -760,11 +751,8 @@ Context
     boundary](Docs/Architecture/Settings_Bucket_Persistence_Contract.md#storage-change-boundary). `set_many` is not
     currently a single transaction; splitting files alone does not provide a recoverable cross-owner commit. Keep one
     manager/store/writer authority and preserve the active Studio editing contract.
-    - [ ] Slice 3 side defects (found by the audit, none blocking; each goes with the slice that touches its owner):
-      `ui/studio/settings_link.py:194` `_draft_config` writes the Custom cache outside a change set (slice 4b); the
-      store lock is held for the whole body of the Visualizers tab save (measure before changing; L0-L7 reworks that
-      save); a peer manager on the same store gets its notice from the committing manager's set, not its own (stated in
-      the contract by 4b); the `sync()` early return has no test (4a adds it with the dirty owner set).
+    - [ ] Slice 3 leftover: the store lock is held for the whole body of the Visualizers tab save (measure before
+      changing; L0-L7 reworks that save).
     - [ ] **Operator's direction for the Settings work (5 Dec, verbatim):** "Make sure settings is still moving in the
       overall correct direction where we achieve safe live settings for eventual SMP, minimize teardowns to when
       strictly needed (visualizer can pause or fade out and fade in), fix pointless writes of huge unrelated sections
@@ -789,12 +777,8 @@ Context
   installed older build, real OS durability (fakes only), the downgrade with a real older build, Studio undo through the
   UI, the installers' v3 reset lines (the next full build; no installer is compiled on GitHub), the probe's `--launch`
   path, and in the frozen build the installers, the Studio, the updater and a long run.
-    - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
-      caller (slice 2 names the restore owner, then it goes); the Settings-tab save writes the Custom cache and the
-      section as two revisions (slice 3's change set); `_ensure_widgets_defaults` stores the raw `widgets` root without
-      normalising and `_write_migration_backup` writes non-atomically (slice 4); `tools/settings_window_probe.py`,
-      `tools/waveform_studio_capture.py` and `tools/visualizer_replay/record.py` open the operator's real profile (slice
-      4 moves them to a copied or temporary base).
+    - [ ] Slice 1 leftover: confirm whether `_ensure_widgets_defaults` still stores the raw `widgets` root without
+      normalising; fix it there if so.
   - [ ] Preserve and maintain `Spec.md` and its linked visualizer/transition contracts throughout the Settings changes
     (operator, 2 Dec). Keep canonical keys, units, authoring semantics, capability/schema ownership and implementation
     guidance coherent with the final store; update affected documentation in the same slice. Storage optimisation must
@@ -1337,8 +1321,6 @@ Context
 
 **Context**
 
-- Slots (lead, 12 Nov): the first port of each kind, and the heavy 3D ports, go to Opus High; the simple modes go to
-  Opus Medium, proved frame by frame against the Python renderer with the identity harnesses.
 - A difference that is not byte for byte goes back to the lead to judge.
 - An audit reruns the port's negative controls and one take per backend from the cited evidence; it never repeats the
   full parity sweep.
@@ -1963,20 +1945,6 @@ Context
   operator's "gate/verify only when absolutely neccessery"): 0.70 stands, it is the about 30 percent the operator
   asked for; the lead moves the one number only if a card stops reading as material.
 
-- [ ] Side defects seen while proving it (cheap slot unless noted):
-  `tests/test_studio_scene_theme_independence.py::test_the_scene_is_the_same_under_a_dark_and_a_light_theme[sphere]`
-  fails on main with and without this change (the sphere scene reports `preparing`, never `live`, in the
-  test's wait; cause not looked at, so it may be a product defect: Sonnet, root cause first);
-  Diagnosis: not a wait budget. A paused Studio publishes one
-  frame; Voxel Sphere's build has 4 pipeline units and the core makes them under a 2 ms per-record budget
-  (`kWarmRecordBudgetNs`, `native/core/src/mode_content.cpp`), so record 1 leaves 1 unit pending and the core
-  does not draw until the build is whole. The core's ask for the next record (`askWarmRecord`, ABI 53 H1)
-  yields no second record under the hidden host in 60 s; a seek or play makes it `live` within 2 to 5 pumps.
-  Settled: a product defect on any host. The core's ask is never issued (`job_frame_requests` stays 0) because
-  the Studio's frame says `playing=True` while the transport is paused, and `NativeViewport._after_rendering`
-  asks only for a window frame, which does not make the native item record again. A real window is masked
-  only by a resize, DPR or theme change, or play; a slower machine or cold cache could stall any mode.
-
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
   widths; the visible-window path on a real exit was not checked (same shell code as the tested route).
@@ -2030,8 +1998,8 @@ Context
   Evidence: `.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`
   (`[GC_POLICY] heap at reveal`). **Operator's condition:** the frozen-GC performance costs must not return
   after the change. The reveal freeze and the post-barrier collection stay as they are, so prove that: compare
-  `[GC_POLICY]` slow collections and freeze ms before and after over repeated Settings round trips. Land it at or
-  before Live Settings L1: under a live session these objects would be rescanned by every gen2 instead of
+  `[GC_POLICY]` slow collections and freeze ms before and after over repeated Settings round trips. It was due at or
+  before Live Settings L1, which has merged, so it is overdue: do it before L2-c. Under a live session these objects would be rescanned by every gen2 instead of
   frozen (Live Settings plan section 4A).
 
 ## 1B. Operator defects and requests (11 Nov; backlog under section 1's Order, in this internal order)
@@ -2863,7 +2831,7 @@ Context
 - [ ] Re-render the showcase WebP at Water Lines 0 with `tools/release_media.py` (Preset 3 at 0 on the heavy
   recording) and review it.
 
-### 1C.10 Neon Lake round 3 (operator, 11 Nov evening; one Opus High agent when a slot is free, in this order)
+### 1C.10 Neon Lake round 3 (operator, 11 Nov evening; in this order)
 
 **Context**
 
@@ -2981,7 +2949,7 @@ Context
 
 ## 1D. Operator requests (12 Nov, evening)
 
-### 1D.13 Side defects found at its merge (15 Nov; Opus Medium when a slot is free of native work)
+### 1D.13 Side defects found at its merge (15 Nov)
 
 - [ ] Two tests fail only inside one long same-process pytest run (2,413 tests over 14 minutes), and pass alone:
   `tests/test_waveform_pulse_rim.py::test_pulse_rim_off_is_pixel_identical_to_the_light_pass_without_it` and
@@ -3018,7 +2986,7 @@ Context
   tighter,
   or detach the result safely.
 
-### 1D.9 Linux credential encryption, port from the archived branch (Opus Medium, low priority; Linux is best effort)
+### 1D.9 Linux credential encryption (ported and merged; leftovers; Linux is best effort)
 
 **Context**
 
