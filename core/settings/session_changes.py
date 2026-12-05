@@ -58,6 +58,23 @@ class _Absent:
 #: ``previous[key]`` for a key the write created. Compare with ``is``.
 ABSENT = _Absent()
 
+
+class _Unreadable(_Absent):
+    """What ``peek_store_key`` answers when the store cannot say what a key holds (never equal to a real value)."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "<unreadable>"
+
+    def __reduce__(self) -> str:
+        return "UNREADABLE"
+
+
+#: ``peek_store_key`` for a store that cannot say. Not ``ABSENT``: a journal key that started absent must not look
+#: unchanged just because the store went silent. Compare with ``is``.
+UNREADABLE = _Unreadable()
+
 _outside_lock = threading.Lock()
 #: Bounded: a count of every note plus the latest reasons, so a long-lived process keeps nothing per note.
 _outside_count = 0

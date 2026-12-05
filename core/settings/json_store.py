@@ -70,6 +70,41 @@ def _next_persistence_owner_key() -> int:
         return next(_OWNER_KEY_COUNTER)
 
 
+class PreviousValues(Mapping):
+    """What a change observer is given for ``previous``: each changed key's value before the write, read-only and lazy.
+
+    ``in``, ``keys()``, iteration and ``len`` cost nothing per value; ``previous[key]`` returns a COPY of that one
+    value (``session_changes.ABSENT``: the key did not exist), so a reader that needs a key's value pays for that key
+    only. Valid only during the observer call (the state it reads is the one the write replaced). One object is shared
+    by every observer of a write: read it, never change it.
+    """
+
+    __slots__ = ("_keys", "_state", "_meta")
+
+    def __init__(self, keys: Iterable[str], state: Mapping[str, Any], meta: Mapping[str, Any]) -> None:
+        self._keys = tuple(keys)
+        self._state = state
+        self._meta = meta
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._keys
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._keys)
+
+    def __len__(self) -> int:
+        return len(self._keys)
+
+    def __getitem__(self, key: str) -> Any:
+        if key not in self._keys:
+            raise KeyError(key)
+        if key.startswith(METADATA_PREFIX):
+            value = self._meta.get(key[len(METADATA_PREFIX):], ABSENT)
+        else:
+            value = JsonSettingsStore._state_leaf(self._state, key)
+        return deepcopy(value)
+
+
 class JsonSettingsStore:
     """File-backed replacement for the subset of QSettings we relied on."""
 
@@ -437,19 +472,10 @@ class JsonSettingsStore:
         return ABSENT
 
     def _previous_values(self, keys: list, before_state: Mapping[str, Any] | None,
-                         before_meta: Mapping[str, Any] | None = None) -> Dict[str, Any]:
-        """Per changed key, its value before the write (``ABSENT``: it did not exist), a copy the observer may keep.
-        A key the write sites could not resolve is ``ABSENT`` here only when it truly was absent in ``before_state``."""
-        state = before_state if before_state is not None else {}
-        meta = before_meta if before_meta is not None else {}
-        previous: Dict[str, Any] = {}
-        for key in keys:
-            if key.startswith(METADATA_PREFIX):
-                value = meta.get(key[len(METADATA_PREFIX):], ABSENT)
-            else:
-                value = self._state_leaf(state, key)
-            previous[key] = deepcopy(value)
-        return previous
+                         before_meta: Mapping[str, Any] | None = None) -> "PreviousValues":
+        """The lazy mapping an observer is given: key -> its value before the write (see ``PreviousValues``)."""
+        return PreviousValues(keys, before_state if before_state is not None else {},
+                              before_meta if before_meta is not None else {})
 
     def _record_change_locked(self, keys: Iterable[str], before_state: Mapping[str, Any] | None = None,
                               before_meta: Mapping[str, Any] | None = None) -> None:
@@ -505,7 +531,8 @@ class JsonSettingsStore:
     def observe_changes(self, observer) -> Any:
         """Call ``observer(keys, previous)`` for every real change, under the store lock, on the writing thread (so it
         must only record: no store call, no Qt, no logging). The keys are exact, also for writes that publish no notice
-        (``emit_change=False``). ``previous`` maps each key to its value before the write, a copy the observer may keep
+        (``emit_change=False``). ``previous`` is a lazy read-only ``PreviousValues``: ``previous[key]`` is a copy of that
+        key's value before the write, made when read and valid ONLY during this call (read it, never change it)
         (``session_changes.ABSENT``: the key did not exist); a load passes ``{}`` with the ``STORE_RELOADED`` key.
         Returns the function that removes the observer."""
         with self._lock:

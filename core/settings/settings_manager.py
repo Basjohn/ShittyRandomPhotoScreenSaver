@@ -1536,11 +1536,11 @@ class SettingsManager(QObject):
 
     def peek_store_key(self, key: str) -> Any:
         """The stored value a store change key names (``JsonSettingsStore.peek_state_key``), ``session_changes.ABSENT``
-        when it does not exist, and ``ABSENT`` also from a store that cannot say. For comparing only: never changed."""
+        when it does not exist, and ``session_changes.UNREADABLE`` from a store that cannot say. For comparing only."""
         peek = getattr(self._settings, "peek_state_key", None)
         if not callable(peek):
-            from core.settings.session_changes import ABSENT
-            return ABSENT
+            from core.settings.session_changes import UNREADABLE
+            return UNREADABLE
         return peek(key)
 
     def _store_changed_since(self, revision: tuple[int, int] | None) -> bool:
