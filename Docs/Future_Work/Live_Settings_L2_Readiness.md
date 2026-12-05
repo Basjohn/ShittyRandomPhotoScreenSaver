@@ -297,3 +297,18 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
 2. The runtime reads appearance at bind (once per generation) and has no settings-driven re-apply call, except five families'
    `apply_config`, the scene material and menu entries, and the Visualizer same-mode activation, all uncalled for edits (sec. 2).
 3. Close treats any `widgets.*` key and any outside-store note as a rebuild, even a net-zero or Settings-only change (D1, D3).
+
+## L2-b as built
+
+- The classifier is plain data in `engine/settings_live_apply.py` (`APPEARANCE_TABLE`, `FLAT_APPEARANCE_KEYS`); the one apply
+  function is `apply_live_appearance`, called by the close path in `engine/settings_session.py`. Anything the table does not
+  name, a mixed session, an outside-store note, a changed source or any apply failure takes the full rebuild (one warning).
+- Applied live: scene menu and Visualizer frame material, shadow and card chrome (global leaves, `widgets.shadows`); the five
+  families' colour, background, border, surface and header leaves; the Visualizer's per-mode look via a same-mode activation
+  after the unpark; its fullscreen overlay style; widget glow, halo and dimming.
+- Deviation: families are re-presented through the model's `apply_config` and `apply_style` plus the retained card's
+  `set_card_style`, not the presentation-level `apply_config`, which cannot equal a fresh bind (opacity base, surface material).
+- Stayed rebuild: family `font_size`, `font_family`, `margin` (retained size) and all content keys; families without model
+  entries (feeds, steam, system stats, pulse families, abandonment, OSD); `widget_theme.*` (`WidgetThemeTypography.light` is
+  constant and the Visualizer card takes its colours at construction); `card_border_width_px`, `borderless` and shadows while a
+  Visualizer card is admitted; `accessibility.pixel_shift.*`; other `widgets.global` and Visualizer common keys; custom presets.

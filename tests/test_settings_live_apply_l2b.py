@@ -65,8 +65,9 @@ def test_one_unknown_leaf_beside_known_leaves_of_one_map_rebuilds():
 def test_the_widget_theme_is_never_classified():
     """No in-place path: WidgetThemeTypography.light is constant and the Visualizer card takes its colours at construction."""
     for key in ("widget_theme.selected_id", "widget_theme.keep_synced", "widget_theme.custom", "widget_theme"):
-        plan, _ = _plan(**{key: ("a", "b")})
-        assert plan is None, key
+        for pair in (("a", "b"), ({"selected_id": "a"}, {"selected_id": "b"})):
+            plan, _ = _plan(**{key: pair})
+            assert plan is None, key
 
 
 def test_a_root_map_that_started_absent_or_is_not_a_map_fails_closed():
