@@ -3105,6 +3105,12 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
 
 ### 1D.9 Linux credential encryption, port from the archived branch (Opus Medium, low priority; Linux is best effort)
 
+- Audit correction owner: Codex, isolated branch `experimental/linux-credential-audit-fixes`, based on current
+  `main` plus the audited port. Sol 6.1 Medium implements the six corrections below; Terra 6.1 Medium checks
+  dependency/caller details and Terra 6.1 High audits the final change. Keep Windows DPAPI bytes and legacy reads
+  unchanged. Verify with focused offscreen regressions, observed negative controls and Windows source comparison;
+  no builds, live keyring prompts or refresh/vsync/pacer changes. The separate Windows token migration below
+  remains with its existing owner. Native Linux Secret Service acceptance remains best effort and unclaimed.
 - Codex delivered `origin/experimental/linux-secret-service-port` (`844387e5e`, 5 Dec). NOT MERGED. Opus 5.5 Medium
   audit (agent `afcff8d4c68d99215`, read-only, 136k tokens, 4 min; behaviour: read only, ran nothing, marked proved
   and suspected, said what it did not cover, e.g. the keyring library's source is not installed here): Windows is
