@@ -293,7 +293,7 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
   go to the box below.
 - [ ] Borderless and light-theme defects from the real-dialog check (operator watched D1, 5 Dec: "Light theme filter
   box looks like a double, can the borderless settings have a much more curved border radius? Also boxes like font
-  seem much wider."). One Sonnet agent, worktree; lead reviews captures over both wallpapers at 1x and 1.5x.
+  seem much wider."). One Sonnet agent, worktree (`ac696229b3597a22d`, dispatched 5 Dec); lead reviews captures over both wallpapers at 1x and 1.5x.
   - [ ] Theme filter field on a light theme (Pearl Blush Frosted) shows a second, offset copy of its box and of its
     placeholder text, bordered and borderless alike. Root cause first (suspect: the field's drop shadow drawn from
     its whole painting, text included, and seen through its translucent fill). The shadow is the body's only; the
@@ -834,7 +834,21 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         Settings run; "QWindow-based QOffscreenSurface outside the gui thread" at a Studio mode switch;
         "QRhiGles2: Failed to make context current" at Studio close; `[FEEDS][DISCOVERY]` fetches in a
         `--noupdates` Settings run.
-      Next: the defects box under Borderless Settings, the frozen build on D1, L0's measured half, L1.
+      - The frozen second build on D1, 5 Dec, from a scratch copy of the real profile (the process given that
+        copy as its roaming folder): Dashboard 30 s, exit 0; Screensaver `/s` 30 s, exit 0, on D1 only;
+        Diagnostic screensaver 40 s, exit 0, first wallpaper 5 s after start, reveal complete at 8 s, no error
+        or Qt message in its log. Each wrote the three v3 files beside the untouched `settings_v2.json`
+        (Screensaver 113,058 / 112,471 / 536,078 B). Not covered: the installers, the Studio and the updater in
+        the frozen build, a long run.
+        Lead's mistake: Git Bash turned the `/s` argument into `S:/`, so four launches opened the frozen
+        Settings dialog on display 0 instead of the saver on D1 (scratch profile; nothing of the operator's
+        written). A product launched from Bash with a slash switch runs with `MSYS_NO_PATHCONV=1`.
+      - [ ] Side defects, operator's screenshot from the Dashboard on D1, 5 Dec ("text comes out of the left
+        widget and the borders cut instead of wrapping in the second"): the Friend Pulse card's Unavailable
+        state lets its last line ("Connect Steam in Settings to see the friend roster.") run over the card's
+        bottom border; the Anime News card cuts its two story tiles off at the bottom (their lower border is
+        gone) where the tiles should fit the card. One Sonnet agent, worktree.
+      Next: the defects box under Borderless Settings, L0's measured half, L1.
       Design ruled by the lead, 5 Dec (replaces "stored once" above; build agent `a1b825e91d7c489ae`, Sonnet 5.5
       Medium, worktree, dispatched 5 Dec 02:25Z):
       - A third owner, `terrain`, file `settings_v3.terrain.json`, same envelope as the Visualizer file (it names
