@@ -194,7 +194,15 @@ def test_font_combo_width_is_the_shown_family_never_cut_and_never_the_longest_in
         combo.showPopup()
         _pump(qt_app)
         assert combo.view().parentWidget().width() >= widths["long"] > combo.width()
+        first_open = combo.view().parentWidget().width()
         combo.hidePopup()
+        # The list is that width on every open: it grew by the difference each time in the real dialog (5 Dec).
+        for _ in range(3):
+            combo.showPopup()
+            _pump(qt_app)
+            assert combo.view().parentWidget().width() == first_open
+            combo.hidePopup()
+            _pump(qt_app)
     finally:
         _close(host)
 

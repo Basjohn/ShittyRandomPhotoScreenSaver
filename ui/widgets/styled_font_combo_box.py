@@ -79,11 +79,15 @@ class StyledFontComboBox(QFontComboBox):
         container = self.view().parentWidget()
         if container is None:
             return
-        missing = QComboBox.sizeHint(self).width() - self.width()
-        if missing <= 0:
+        wanted = QComboBox.sizeHint(self).width()
+        if wanted <= self.width():
             return
-        container.setFixedWidth(container.width() + missing)   # Qt fixes this width itself on every open
         screen = container.screen()
+        if screen is not None:
+            wanted = min(wanted, screen.availableGeometry().width())
+        # An absolute width, never "the current width plus the difference": a fixed width outlives the popup, so
+        # an increment grew the list on every open (418, 648, 878 px ... in the real dialog, 5 Dec).
+        container.setFixedWidth(wanted)
         if screen is not None:
             available = screen.availableGeometry()
             left = min(container.x(), available.right() + 1 - container.width())
