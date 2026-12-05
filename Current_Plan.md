@@ -51,24 +51,19 @@ Live, ordered work only.
 - Visual work is judged on rendered pixels against its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim
   of "fixed" needs the failure reproduced first.
 
-### Temporary degraded-agent safety override (operator, 4 Dec; supersedes older model labels while active)
+### Agents
 
-- Opus 5.5 is not trusted to reinterpret architecture. It may implement only bounded, pre-decomposed slices whose brief
-  names the canonical owner, invariants, permitted boundary, negative controls and stop conditions.
-- It does **not** autonomously rewrite storage/lifecycle/concurrency architecture, bulk-delete/rename a subsystem,
-  change migration semantics, relax a proof/tolerance or invent a new SSOT to make a task pass.
-- Before handoff it rereads its owning plan box, inspects its own diff, runs the smallest focused tests plus every named
-  negative control, searches callers/owners for a duplicate path, and reports exact changed files and evidence; an
-  unresolved assumption is reported instead of guessed through.
-- For Settings/storage/lifecycle slices, the lead or a Sonnet agent independently audits that receipt and reruns the
-  negative controls before merge.
-- Sonnet is preferred for bounded implementation, source inventory, test design and independent audit when it can
-  genuinely carry the slice.
-- Haiku is mechanical support only: caller/inventory sweeps, doc/plan consistency, running already-defined checks and
-  evidence-receipt comparison.
-- A Haiku **order steward** may reread `Current_Plan.md` plus `tools/agent_handover.py` before dispatch/merge and flag
-  sequence, hold, scope or invariant drift; it has no architecture, acceptance or merge authority.
-- This is a guard against model degradation, not a reason to bloat every task or repeat the full suite after every edit.
+- Which agent takes which work, audit choice and containment rules live in `Docs/Guides/Orchestrator_Handbook.md`
+  (sections 1 and 1a), never in this plan. Plan boxes name the work, its risk and whether an independent audit is
+  required; they never name a model or an effort level.
+- Every agent, before handoff: rereads its owning plan box, inspects its own diff, runs the smallest focused tests plus
+  every named negative control, searches callers/owners for a duplicate path, and reports exact changed files and
+  evidence; an unresolved assumption is reported instead of guessed through.
+- No agent autonomously rewrites storage/lifecycle/concurrency architecture, bulk-deletes or renames a subsystem,
+  changes migration semantics, relaxes a proof/tolerance or invents a new SSOT to make a task pass.
+- Settings/storage/lifecycle slices get an independent audit of the receipt, with the negative controls rerun, before
+  merge.
+- This is not a reason to bloat every task or repeat the full suite after every edit.
 
 ### Linux compatibility
 
@@ -422,8 +417,7 @@ Checklist
     4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
     saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
     extrusion, near-lens defocus, volumetric shafts, MSAA at 4K, transparency) and the known traps behind each, mapped
-    to our passes with measured shares, not estimates. Cheap slot (Sonnet) for the literature, the lead or an Opus agent
-    for the capture.
+    to our passes with measured shares, not estimates. The literature is cheap work; the capture needs the lead or a strong agent.
   - [ ] Defect (operator, 30 Nov, Vulkan, E1's D1 run): a bubble near the lens should blur and fade out, but when it has
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
@@ -433,7 +427,7 @@ Checklist
   mode-specific admission is still required before claiming all-nine-mode accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the GPU
   clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
-  - [ ] The exact-optimisation proof on Vulkan (Sonnet a66b012d1d3e18969): `owner_render_parity --native --api vulkan`
+  - [ ] The exact-optimisation proof on Vulkan : `owner_render_parity --native --api vulkan`
     refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
 - [ ] 8.9 Lossy levers last, each with stills for the operator. **First Vulkan-specific candidate: Variable Rate Shading
@@ -460,11 +454,10 @@ Checklist
 - [ ] Resume in the latest order: step 7 Settings persistence and live settings (1B.8's live-settings headings own the
   next actions). Reuse accepted reference sets and proof tooling for affected changes only. The lead owns checkpoints
   and next dispatch.
-  - Roster (operator, 5 Dec): Sonnet builds; Opus 5.5 Medium audits strong targets only (persistence, crash safety,
-    migration, security, live-settings rungs); the lead slices, rules design and judges visuals. At most three agents
-    at once, not counting one that only runs or captures. Codex delegation is paused.
+  - Roster and audit choice: the Orchestrator Handbook, section 1. At most three agents at once, not counting one
+    that only runs or captures.
   - Usage: check allowance before each dispatch; lean on agents from 75 % of the 5-hour window, brakes at 85 % and
-    90 %. Recording/replay wall time is separate from model allowance; do not stop a useful capture merely because it
+    90 %. Recording/replay wall time is separate from usage allowance; do not stop a useful capture merely because it
     takes time.
 - [ ] After step 7 Settings passes, use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
@@ -526,7 +519,7 @@ Checklist
 #### Open work by slot
 
 - The latest sequence above owns dispatch: step 7 Settings persistence.
-- Use the roster in Resume here; the lead audits every slice, with an Opus Medium audit only for strong targets.
+- The lead audits every slice; an independent audit only for strong targets.
 
 ### Item 0. Operator defects of 11 Nov: section 1B (backlog; its own internal order; see section 1's Order)
 
@@ -672,8 +665,8 @@ Context
   isolation). Every crash test raises inside `_atomic_replace_durable` or the temp write and reloads with a fresh store;
   skipping code to simulate a crash proves nothing. Dispatch gate: the focused settings and persistence test files and
   `tools/settings_write_baseline.py --reps 3`; no saver run, no build.
-- Audits of strong targets use Opus Medium (operator, 5 Dec: "use Opus Medium for audits on strong targets going
-  forward, this will also show us its behaviour and reliability").
+- Strong targets (persistence, crash safety, migration, security, live-settings rungs) get an independent audit
+  before merge.
 - Operator's rule for a launched product in Git Bash: a slash switch such as `/s` needs `MSYS_NO_PATHCONV=1`, or Git
   Bash rewrites it into a path.
 
@@ -791,8 +784,7 @@ Context
     canonical keys, so the planner can classify them without diffing the file. Room for the durable preview/Apply/Cancel
     record and persisted restart requests (the Graphics Backend row) without a second store. Opening Settings never
     rewrites defaults, presets or user-authored files. Writes coalesced on the one writer.
-  - [ ] **Bounded self-validation ladder for every persistence slice (operator, 4 Dec; especially when Opus 5.5 executes
-    it):** keep this short and mechanical rather than turning each slice into a second project. Before edit, inventory
+  - [ ] **Bounded self-validation ladder for every persistence slice (operator, 4 Dec):** keep this short and mechanical rather than turning each slice into a second project. Before edit, inventory
     the exact callers/direct file readers and state the one canonical authority chain: `SettingsManager`
     semantic/notification owner → `JsonSettingsStore` in-memory state+revision → `OrderedSettingsPersistence`
     ordered/coalesced durable writer. During edit, cross only the boundary named by the slice; no second serializer,
@@ -804,9 +796,8 @@ Context
     bounded reverse/rollback recovery; failed flush/error remains visible; untouched owner bytes remain byte-identical;
     profile roots remain isolated. Measure the same synthetic real-sized workload before/after. No performance gain may
     come from weakening atomicity, backups, recovery or notification semantics. Update affected
-    `Spec.md`/architecture/guide text in the same slice. A Sonnet/lead audit rereads this ladder and reruns its
-    negatives before merge; Haiku may compare caller inventories, plan order and receipts but does not decide
-    architecture. If ownership/semantics are ambiguous, stop that slice with the ambiguity named instead of inventing a
+    `Spec.md`/architecture/guide text in the same slice. An independent audit rereads this ladder and reruns its
+    negatives before merge. If ownership/semantics are ambiguous, stop that slice with the ambiguity named instead of inventing a
     repair.
 
 #### Other hygiene
@@ -857,7 +848,7 @@ Context
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14, AC-15 and AC-16 (same checklist).
 - [ ] The rest of the plan staleness audit of 12 Nov (`D:\Temp\Scratch\SRPSS\research\20261112\plan_staleness_audit.md`;
-  its line numbers predate the edits), Sonnet drafts and the lead decides:
+  its line numbers predate the edits), an agent drafts and the lead decides:
   - [ ] One owner for the border material (1.7b, 1B.8's M3 and M4, 1B.9's last box) and for 1.9 against 1B.9.
   - [ ] One root-cause box for the state that leaks between test files in one process (item 3's side defect, section 3's
     "Isolate active Widget Theme state", the M3c context-menu and gesture reds, 1C.3's crash).
@@ -1398,7 +1389,7 @@ Context
 - [ ] Non-blocking (does not hold the Bubble port): prove Bubble's rule-(a) scatter is the two-compiler case directly.
   Render Python's Bubble with the GLSL the qsb pack emits (the pack's GLSL variants in place of the composed source)
   over the `replay` recipe and show the steady residual collapses (from 2,430 one-level pixels, worst 34 a frame).
-- [ ] Audit the fast-proof merge 79a5d1fe7 (Opus Medium): `tools/pixel_tolerance.py`'s M1 groups and density, the
+- [ ] Audit the fast-proof merge 79a5d1fe7 (independent audit): `tools/pixel_tolerance.py`'s M1 groups and density, the
   cheaper judge's equal-verdict proof, the reference cache key, the native-only and stream-player paths, and layer
   L's coverage of positional members.
 - [ ] Waveform travel-speed reactivity (operator; additive to its native record): the mesh's
@@ -2485,7 +2476,7 @@ Context
 
 - Reference: `Docs/Future_Work/Live_Settings_L2_Readiness.md` (today's dialog semantics: when an edit reaches the
   store, Save, Cancel, `SettingsUndo`; the appearance keys and which already have an owner-scoped live entry; what a
-  revert journal needs from the store; the Studios' launch route). Each L2 build gets an Opus Medium audit
+  revert journal needs from the store; the Studios' launch route). Each L2 build gets an independent audit
   (live-settings rung).
 - L2 RULINGS (lead, 5 Dec, from `Docs/Future_Work/Live_Settings_L2_Readiness.md`). What the inventory shows: no Save,
   Apply or Cancel exists and every edit is persisted per gesture (Escape saves); the store's observer has one choke
@@ -2506,7 +2497,7 @@ Context
   five families' `apply_config`, the Visualizer's same-mode activation issued after the unpark, HUD
   glow and dimming, the Widget theme to the runtime last (its typography context property has no
   setter). Gate: for each family the live-applied projection equals a fresh bind's projection of the
-  same store; an appearance-only session keeps its generation. Opus Medium audit.
+  same store; an appearance-only session keeps its generation. Independent audit.
 
 #### L2-c: the same entries called per coalesced edit while Settings is open
 
@@ -2545,7 +2536,7 @@ Context
 
 - [ ] Side defect (5 Dec):
   `tests/test_extruded_bubble_studio.py::test_evaluator_frames_equal_the_production_runtime[transient]`
-  reaches the real `QCoreApplication.exit`. Give it the suite's exit guard; Sonnet, with the next
+  reaches the real `QCoreApplication.exit`. Give it the suite's exit guard, with the next
   test-touching agent.
 
 - [ ] Readiness D8: popups run a nested `exec()` inside `closeEvent` and elsewhere while the display
@@ -2651,7 +2642,7 @@ Context
 - [ ] Window border material: the border ring takes 1.7b's border-material treatment (one rule for cards and
   windows), inside the +2 px budget (unused: the border stays 4 px).
 
-### 1B.10 Presets (Opus Medium, low priority, when nothing more significant waits; the lead judges the pixels)
+### 1B.10 Presets (low priority, when nothing more significant waits; the lead judges the pixels)
 
 **Context**
 
@@ -2998,8 +2989,8 @@ Context
 - Record: `Docs/Audits/Linux_Credential_Audit_Corrections_2026-12-05.md`.
 
 - [ ] Windows credential publication: Steam credentials and the direct OAuth token write still use a fixed
-  `.tmp` path. Move both to the IMAP save's temp-sibling-and-replace commit point. Sonnet builds, Opus Medium
-  audits (persistence).
+  `.tmp` path. Move both to the IMAP save's temp-sibling-and-replace commit point. Independent
+  audit (persistence).
 - [ ] `load_encrypted` in `core/windows/dpapi.py` still returns `plain::` bytes to its other callers. List the
   callers; refuse where no legacy reader needs them.
 - [ ] Settings shows the login-failure popup after a cancelled IMAP save. No popup for a cancel.
@@ -3221,7 +3212,7 @@ Context
 
 **Context**
 
-- **Agents and slots:** `Docs/Guides/Orchestrator_Handbook.md` section 1 is the one source (roster, models, audits).
+- **Agents and slots:** `Docs/Guides/Orchestrator_Handbook.md` section 1 is the one source.
 - The plan holds every task in detail before dispatch: a brief is its plan item, and a report is checked against the
   item's boxes (operator, 11 Nov evening).
 - Closing before opening (operator, 12 Nov): a slot takes no new work while its last report is unreviewed or unmerged,
@@ -3232,15 +3223,8 @@ Context
 - Landed slices live in `Docs/Reference/Architecture_Checklist.md` (AC-01 to AC-12, A-xx audit ids),
   `Docs/Audits/Settings_SSOT_Audit_2026-11-07.md` (AC-17 to AC-23), `Docs/Reference/Benchmarks.md` ("Recorded sessions")
   and the Historical Bugs records.
-- **Dispatch guard while the degraded-agent override is active:** decomposition is part of the brief, not left for the
-  implementer to infer.
-- For a risky task, the lead records one owner/invariant set and one acceptance receipt per slice; Opus 5.5 gets
-  implementation-sized slices only.
-- Sonnet can own or audit bounded source work.
-- Haiku may be used as a cheap independent **drift/receipt steward**: before a dispatch and again before merge it
-  compares the planned slice against this section's global order, active holds, changed-file boundary and named negative
-  controls, and reports only mismatches.
-- It does not expand scope, invent missing requirements or certify a merge.
+- **Dispatch guard:** decomposition is part of the brief, not left for the implementer to infer. For a risky task,
+  the lead records one owner/invariant set and one acceptance receipt per slice.
 - This is intentionally lean: existing focused tests and contracts remain the proof, not a new bureaucracy layer.
 
 - [ ] **Learned levels still in other modes (lead audit, 7 Nov; operator: "Adaptivity is the enemy"):** move each to

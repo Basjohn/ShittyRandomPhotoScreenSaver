@@ -6,6 +6,15 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
+**Current roster (operator, 5 Dec 2026; overrides the table below while it stands):** Sonnet builds and does the
+general work; Opus 5.5 Medium only audits, and only strong targets (persistence, crash safety, migration, security,
+live-settings rungs); the lead slices, rules design and judges visuals. At most three agents at once, not counting one
+that only runs or captures. Codex delegation is paused.
+
+**Models and effort levels are never written in `Current_Plan.md`** (operator, 5 Dec 2026). A plan box names the
+work, its risk and whether an independent audit is required. Which model takes it is decided at dispatch from this
+section.
+
 - **The lead** orchestrates, audits, reviews and plans. It owns `Current_Plan.md`, this handbook and the agent
   rules, merges every branch, pushes, and is the visual judge (renders it can make itself are never handed to the
   operator). Use the strongest reasoning model actually available and treat `Current_Plan.md`'s current roster as
