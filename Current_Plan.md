@@ -2731,7 +2731,9 @@ Context
   keeps every owner identity and the store revision; no growth per cycle beyond a bounded, explained cache; a parked
   Visualizer does no work; one capture and one beat engine; no collection of 10 ms or more at frame time beyond the
   baseline, the unfrozen count back at baseline after each close. Negative control: a forced rebuild fails the
-  identity gate. The GC part depends on the GC policy redesign (plan section 4A).
+  identity gate. The GC part measures what is built (a kept session never thaws or freezes; its close collects
+  the dialog's garbage once while the Visualizer is still parked) and what L3 adds (owners retired inside a
+  frozen generation must not pile up in it).
 - [ ] L6-d First frame after a change (S, gate A7): one mode per renderer family after a live change, a
   re-admission and a fallback: no stale frame, bar or geometry.
 - [ ] L6-e Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under
