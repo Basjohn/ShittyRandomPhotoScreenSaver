@@ -309,15 +309,23 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
   signal handlers), and an Arrange Apply (`ArrangePage.apply`, the one `settings.set("widgets", ...)`). `persist=False`
   activations write no key, so they are no step; Discard in Arrange writes nothing, so it is no step.
 - Undo writes the "before" values (Redo the "after" values, Redo existed already) in one change set through
-  `core/settings/store_write_back.py` (the grouping of `revert_session`: one write per structured root, `display` as one
-  section, flat keys singly, `ABSENT` removed), then the dialog's `_reload_all_tab_settings` (the reset/import edge: it re-derives
-  both active themes and reloads every built tab), then the step's owner: Arrange's `reread_store` drops a pending draft and
-  rebuilds its model from the store.
-- "Stay In Arrange" then Undo: the draft was built on the state being undone, so Undo drops it and Arrange shows the store
-  (keeping it would leave a draft whose Discard brings the undone layout back). Arrange draft gestures are not Undo steps today.
+  `core/settings/store_write_back.py`, the one write-back `revert_session` also calls inside its own change set (one write per
+  structured root, `display` as one section, flat keys singly, `ABSENT` removed). Then the dialog's `_reload_all_tab_settings`
+  (the reset/import edge: it re-derives both active themes and reloads every built tab), then the step's owner (Arrange's
+  `reread_store` rebuilds its model from the store).
+- Stale steps are refused. A step restores whole child sections (`widgets.clock`, `widget_theme.<child>`), so it runs only while
+  every key still holds the step's expected side ("after" for Undo, "before" for Redo), checked under the same change set as
+  the write. Otherwise (a later tab edit that is not a step, Reset, Import, Revert, another thread) nothing is written, the step
+  is dropped (a refused Redo drops the whole redo history, built on it) and the refusal is logged once at info: the dialog has
+  no transient notice.
+- While any Arrange draft is unapplied, no store step runs (Undo and Redo of store steps are refused and the step stays), so
+  "Stay In Arrange" then Undo keeps the draft and the step; once the draft is applied or discarded, Undo runs. User work is
+  never dropped silently. Arrange draft gestures are not Undo steps today.
+- `SettingsUndo` holds the dialog's `reread` and `settle` weakly. `settle` (flush pending coalesced tab saves) runs before the
+  check; its dialog wiring arrives with L2-d's `settle_pending_tab_saves()`.
 - Proved by `tests/test_settings_undo_store_steps.py` on the real dialog: the store and both active themes return exactly, the
-  lists and the Arrange canvas re-read, and a session journal (`SettingsSession.record`) sees no net change after undoing the
-  only change.
+  lists and the Arrange canvas re-read, a session journal (`SettingsSession.record`) sees no net change after undoing the only
+  change, and each refusal above leaves the later edit in place.
 
 ## L2-b as built
 

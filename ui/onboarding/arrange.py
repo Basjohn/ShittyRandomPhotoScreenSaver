@@ -659,10 +659,8 @@ class ArrangePage(Page):
         return True
 
     def reread_store(self):
-        """An Undo/Redo of an Apply rewrote the stored widgets: a pending draft was built on the state just undone, so it
-        is dropped (Discard would otherwise bring that state back) and the canvas shows the store again."""
-        if self.model is not None and self.model.pending:
-            self.model.discard()
+        """An Undo/Redo of an Apply rewrote the stored widgets: the canvas shows the store again. Undo never runs a store
+        step while a draft is unapplied (``ui/settings_undo``), so this rebuilds the model from the store."""
         self.refresh()
 
     def discard(self):

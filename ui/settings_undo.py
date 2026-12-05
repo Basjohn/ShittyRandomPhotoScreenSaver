@@ -15,22 +15,34 @@ captured from the store itself: while the click runs, the store's change observe
 that key's value before the first write; afterwards each key's stored value is read. Undo writes the "before" values
 back (Redo the "after" values) through ``SettingsManager`` in one change set, so the session journal sees them as any
 edit, then the dialog re-reads its controls (the reset/import reload edge, which also re-derives the active themes) and
-the step's own owner follows (Arrange drops its draft and shows the store). Only keys whose value really changed are
-kept; a click that changed nothing is no step. Writes of another thread during the click are not part of it.
+the step's own owner follows (Arrange shows the store). Only keys whose value really changed are kept; a click that
+changed nothing is no step. Writes of another thread during the click are not part of it.
+
+A store step puts back whole child sections (``widgets.clock``, ``widget_theme.<child>``), so it is applied only while
+the store still holds exactly what the step left there: every key must equal the step's "after" side for an Undo (its
+"before" side for a Redo). Anything else wrote those keys since (a tab edit that is not a step, a Card Surface edit, a
+Reset, an Import, a Revert, another thread), so the step is refused: nothing is written, the step is dropped (for a
+Redo the whole redo history, which was built on it), and the refusal is logged once at info (the dialog has no
+transient notice). While an Arrange draft is unapplied no store step runs at all (it would rewrite the layout under
+the draft); the step stays and the refusal is logged. Pending coalesced tab saves are settled first (``settle``).
 """
 from __future__ import annotations
 
 import threading
+import weakref
 from collections import deque
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
-from functools import partial
 from typing import Any, Callable, Iterator
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QWidget
+
+from core.logging.logger import get_logger
+
+logger = get_logger(__name__)
 
 SETTINGS_UNDO_DEPTH = 30
 SETTINGS_UNDO_ATTR = "settings_undo"
@@ -42,6 +54,33 @@ class _Edit:
     before: Any
     after: Any
     apply: Callable[[Any], None]
+
+
+@dataclass(frozen=True)
+class _StoreStep:
+    """A store step: store key -> value before the click (``before``) and after it (``after``); ``ABSENT``: no key."""
+    owner: QWidget
+    before: dict
+    after: dict
+    restored: Callable[[], None] | None
+
+
+_STORE_STEP_HELD = "an unapplied Arrange draft is open"
+
+
+def _weak_callable(function: Callable[[], None] | None) -> Callable[[], Callable[[], None] | None]:
+    """A getter for ``function`` that does not keep a bound method's object alive (the dialog owns this owner)."""
+    if function is None:
+        return lambda: None
+    if getattr(function, "__self__", None) is not None:
+        return weakref.WeakMethod(function)
+    return lambda: function
+
+
+def _unapplied_arrange_draft(dialog) -> bool:
+    from ui.onboarding.arrange import ArrangePage
+    return any(_alive(page) and page.model is not None and page.model.pending
+               for page in dialog.findChildren(ArrangePage))
 
 
 def _alive(widget) -> bool:
@@ -56,10 +95,13 @@ class SettingsUndo(QObject):
     """A Settings dialog's undo/redo of user edits (see the module doc)."""
 
     def __init__(self, dialog: QWidget, depth: int = SETTINGS_UNDO_DEPTH, *, settings=None,
-                 reread: Callable[[], None] | None = None) -> None:
+                 reread: Callable[[], None] | None = None, settle: Callable[[], None] | None = None) -> None:
         super().__init__(dialog)
         self.settings = settings     # the dialog's SettingsManager: store steps are taken on it only
-        self._reread = reread        # the dialog's re-read of its controls after a store step is put back
+        # Held weakly (the dialog owns this object): the dialog's re-read of its controls after a store step is put
+        # back, and its settle of pending coalesced tab saves before a store step is checked and written.
+        self._reread = _weak_callable(reread)
+        self._settle = _weak_callable(settle)
         self._undo: deque[_Edit] = deque(maxlen=depth)
         self._redo: deque[_Edit] = deque(maxlen=depth)
         self._applying = False
@@ -89,6 +131,13 @@ class SettingsUndo(QObject):
         self._undo.append(_Edit(owner, before, after, apply))
         self._redo.clear()
 
+    def record_store_step(self, owner: QWidget, before: dict, after: dict,
+                          restored: Callable[[], None] | None = None) -> None:
+        if self._applying or before == after:
+            return
+        self._undo.append(_StoreStep(owner, before, after, restored))
+        self._redo.clear()
+
     def undo(self) -> bool:
         return self._step(self._undo, self._redo, "before")
 
@@ -99,24 +148,54 @@ class SettingsUndo(QObject):
     def applying(self) -> bool:
         return self._applying
 
-    def restore_store_values(self, restored: Callable[[], None] | None, values: dict) -> None:
-        """A store step's ``apply``: write ``values`` back, then the dialog and the step's owner re-read the store."""
+    def _write_store_step(self, step: _StoreStep, field: str) -> str:
+        """Put ``step``'s ``field`` side back, only if every key still holds the other side; "" when written, else why
+        not. The check and the write share one change set (the manager's and the store's lock)."""
         from core.settings.store_write_back import write_back_store_values
-        write_back_store_values(self.settings, values)
-        if self._reread is not None:
-            self._reread()
-        if restored is not None:
-            restored()
+        from core.settings.stored_values import same_stored_value
+        expected = step.after if field == "before" else step.before
+        with self.settings.change_set():
+            moved = sorted(key for key, value in expected.items()
+                           if not same_stored_value(self.settings.peek_store_key(key), value))
+            if moved:
+                return "changed since: " + ", ".join(moved[:6]) + (" ..." if len(moved) > 6 else "")
+            write_back_store_values(self.settings, getattr(step, field))
+        return ""
 
     def _step(self, source: deque, target: deque, field: str) -> bool:
         while source:
-            edit = source.pop()
+            edit = source[-1]
             if not _alive(edit.owner):
-                continue                 # its page was rebuilt or closed: that edit is gone
+                source.pop()             # its page was rebuilt or closed: that edit is gone
+                continue
+            store = isinstance(edit, _StoreStep)
+            if store:
+                settle = self._settle()
+                if settle is not None:
+                    settle()
+                if _unapplied_arrange_draft(self.parent()):
+                    logger.info("[SETTINGS_UNDO] %s refused: %s; the step is kept",
+                                "Undo" if field == "before" else "Redo", _STORE_STEP_HELD)
+                    return False
+            source.pop()
             self._applying = True
             self.generation += 1
             try:
-                edit.apply(getattr(edit, field))
+                if store:
+                    refusal = self._write_store_step(edit, field)
+                    if refusal:
+                        if field == "after":
+                            source.clear()           # every later redo was built on the refused one
+                        logger.info("[SETTINGS_UNDO] %s refused, the settings it would restore were %s; the step is "
+                                    "dropped", "Undo" if field == "before" else "Redo", refusal)
+                        return False
+                    reread = self._reread()
+                    if reread is not None:
+                        reread()
+                    if edit.restored is not None:
+                        edit.restored()
+                else:
+                    edit.apply(getattr(edit, field))
             finally:
                 self._applying = False
             target.append(edit)
@@ -184,8 +263,8 @@ def store_step(widget, settings, *, restored: Callable[[], None] | None = None) 
         return
     changed = sorted(key for key in before if not same_stored_value(before[key], after[key]))
     if changed:
-        owner.record(widget, {key: deepcopy(before[key]) for key in changed},
-                     {key: deepcopy(after[key]) for key in changed}, partial(owner.restore_store_values, restored))
+        owner.record_store_step(widget, {key: deepcopy(before[key]) for key in changed},
+                                {key: deepcopy(after[key]) for key in changed}, restored)
 
 
 _PRESSES = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.KeyPress)

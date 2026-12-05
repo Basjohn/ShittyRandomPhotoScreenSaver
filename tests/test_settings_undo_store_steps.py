@@ -7,6 +7,8 @@ is never shown.
 """
 from __future__ import annotations
 
+import logging
+
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QRect, Qt
 from PySide6.QtWidgets import QApplication
@@ -211,21 +213,43 @@ def test_arrange_apply_is_one_step_and_arrange_rereads_the_store(dialog):
         remove()
 
 
-def test_stay_in_arrange_then_undo_drops_the_draft_and_shows_the_store(dialog, monkeypatch):
+def test_stay_in_arrange_then_undo_is_refused_and_keeps_the_draft_and_the_step(dialog, monkeypatch, caplog):
+    """Ruling: user work is never lost silently. With an unapplied draft open no store step runs; the step stays."""
     owner_dialog, manager = dialog
     arrange = _layout_arrange(owner_dialog)
     owner = settings_undo_for(arrange)
-    widgets_before, placed_before = manager.get("widgets"), _placement(arrange)
+    widgets_before = manager.get("widgets")
     _drag(arrange)
     assert arrange.apply()
+    widgets_applied = manager.get("widgets")
     _drag(arrange)                                                 # a second draft, built on the applied state
+    draft_placement = _placement(arrange)
     monkeypatch.setattr(StyledPopup, "exec", lambda popup: setattr(popup, "_result_value", "stay") or 1)
     owner_dialog.isVisible = lambda: True
     assert owner_dialog.close() is False and arrange.model.pending  # Stay In Arrange
-    assert owner.undo()                    # (the refused close saved the dialog geometry under ``ui``: not a step)
+    with caplog.at_level(logging.INFO, logger="ui.settings_undo"):
+        assert not owner.undo()
+    assert "refused" in caplog.text and "Arrange draft" in caplog.text
+    assert same_stored_value(manager.get("widgets"), widgets_applied)   # nothing written
+    assert arrange.model.pending and _placement(arrange) == draft_placement and owner.can_undo
+    arrange.discard()                                              # the operator settles the draft: Undo runs
+    assert owner.undo()
     assert same_stored_value(manager.get("widgets"), widgets_before)
-    assert not arrange.model.pending and _placement(arrange) == placed_before
     assert same_stored_value(arrange.model._committed, manager.get("widgets"))
+
+
+def test_an_unapplied_draft_holds_a_theme_step_too(dialog):
+    owner_dialog, manager = dialog
+    tab = _open_tab(owner_dialog, "themes")
+    owner = settings_undo_for(tab)
+    tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+    assert owner.can_undo
+    arrange = _layout_arrange(owner_dialog)
+    _drag(arrange)
+    saved = _saved(manager)                                        # after the tab switch (it stores the last tab)
+    assert not owner.undo() and owner.can_undo and _saved(manager) == saved
+    arrange.discard()
+    assert owner.undo() and _saved(manager) != saved
 
 
 def test_cancel_in_arrange_is_no_step(dialog):
@@ -235,3 +259,193 @@ def test_cancel_in_arrange_is_no_step(dialog):
     _drag(arrange)
     arrange.discard()
     assert not owner.can_undo
+
+
+# --- a store step is applied only while the store still holds what it left -----------------------------------------
+
+def _step_child(owner):
+    """A ``widgets.<child>`` key the last store step wrote, and that child's first bool leaf other than ``enabled``."""
+    for key in owner._undo[-1].after:
+        root, _, child = key.partition(".")
+        section = owner._undo[-1].after[key]
+        if root == "widgets" and isinstance(section, dict):
+            leaf = next((name for name, value in section.items() if isinstance(value, bool) and name != "enabled"), None)
+            if leaf is not None:
+                return child, leaf
+    raise AssertionError("the Apply wrote no widget section with a bool leaf")
+
+
+def _tab_edit(manager, child, leaf):
+    """A later edit of the same section that is not an Undo step (a Widgets-page checkbox save writes the root)."""
+    widgets = manager.get("widgets")
+    widgets[child][leaf] = not widgets[child][leaf]
+    manager.set("widgets", widgets)
+    return widgets[child][leaf]
+
+
+def test_a_later_tab_edit_survives_an_undo_which_is_refused_and_dropped(dialog, caplog):
+    owner_dialog, manager = dialog
+    arrange = _layout_arrange(owner_dialog)
+    owner = settings_undo_for(arrange)
+    _drag(arrange)
+    assert arrange.apply()
+    child, leaf = _step_child(owner)
+    edited = _tab_edit(manager, child, leaf)
+    saved = _saved(manager)
+    with caplog.at_level(logging.INFO, logger="ui.settings_undo"):
+        assert not owner.undo()
+    assert f"widgets.{child}" in caplog.text and "dropped" in caplog.text
+    assert manager.get("widgets")[child][leaf] == edited and _saved(manager) == saved
+    assert not owner.can_undo and not owner.can_redo
+
+
+def test_undo_then_a_later_edit_then_redo_is_refused_and_the_redo_history_is_dropped(dialog):
+    owner_dialog, manager = dialog
+    arrange = _layout_arrange(owner_dialog)
+    owner = settings_undo_for(arrange)
+    _drag(arrange)
+    assert arrange.apply()
+    child, leaf = _step_child(owner)
+    _drag(arrange)
+    assert arrange.apply()                                         # a second Apply: its redo is built on the first
+    assert owner.undo() and owner.undo()
+    edited = _tab_edit(manager, child, leaf)
+    saved = _saved(manager)
+    assert not owner.redo()
+    assert manager.get("widgets")[child][leaf] == edited and _saved(manager) == saved
+    assert not owner.can_redo
+
+
+def test_undo_after_a_session_revert_is_refused(dialog):
+    from types import SimpleNamespace
+
+    owner_dialog, manager = dialog
+    tab = _open_tab(owner_dialog, "themes")
+    owner = settings_undo_for(tab)
+    session, remove = _journal(manager)
+    try:
+        session.state, session.observed = session_module.OPEN, True
+        tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+        assert owner.can_undo
+        result = session_module.revert_session(SimpleNamespace(_settings_session=session, settings_manager=manager))
+        assert result.reverted and not result.unrestored
+        saved = _saved(manager)
+        assert not owner.undo()
+        assert _saved(manager) == saved and not owner.can_undo
+    finally:
+        remove()
+
+
+def test_undo_after_a_reset_is_refused(dialog):
+    owner_dialog, manager = dialog
+    tab = _open_tab(owner_dialog, "themes")
+    owner = settings_undo_for(tab)
+    tab.theme_list.setCurrentRow(_other_row(tab.theme_list, _settings_theme_ok(tab)))
+    assert owner.can_undo
+    manager.reset_to_defaults()
+    owner_dialog._reload_all_tab_settings()
+    saved = _saved(manager)
+    assert not owner.undo()
+    assert _saved(manager) == saved and not owner.can_undo
+
+
+# --- the link toggle, a key that started absent, the thread filter ---------------------------------------------------
+
+def test_the_link_toggle_is_one_step(dialog):
+    owner_dialog, manager = dialog
+    tab = _open_tab(owner_dialog, "themes")
+    owner = settings_undo_for(tab)
+    button = tab.widget_keep_synced
+    linked, saved_before = button.isChecked(), _saved(manager)
+    button.setChecked(not linked)
+    assert button.isChecked() is (not linked), "the catalogue offers no pair to link this theme to"
+    saved_after = _saved(manager)
+    assert saved_after != saved_before and owner.can_undo
+    assert owner.undo()
+    assert _saved(manager) == saved_before and button.isChecked() is linked     # the button re-read the store
+    assert owner.redo()
+    assert _saved(manager) == saved_after and button.isChecked() is (not linked)
+
+
+def test_a_key_that_started_absent_is_removed_by_undo_and_restored_by_redo(dialog):
+    from core.settings.session_changes import ABSENT
+    from ui.settings_undo import store_step
+
+    owner_dialog, manager = dialog
+    tab = _open_tab(owner_dialog, "themes")
+    owner = settings_undo_for(tab)
+    assert manager.peek_store_key("synth_l2e.fresh") is ABSENT
+    with store_step(tab, manager):
+        manager.set("synth_l2e.fresh", 7)
+    assert owner._undo[-1].before == {"synth_l2e.fresh": ABSENT}
+    assert owner.undo() and manager.peek_store_key("synth_l2e.fresh") is ABSENT
+    assert owner.redo() and manager.peek_store_key("synth_l2e.fresh") == 7
+
+
+def test_a_write_from_another_thread_during_the_click_is_not_part_of_the_step(dialog):
+    import threading
+    from ui.settings_undo import store_step
+
+    owner_dialog, manager = dialog
+    tab = _open_tab(owner_dialog, "themes")
+    owner = settings_undo_for(tab)
+    with store_step(tab, manager):
+        manager.set("synth_l2e.mine", 1)
+        worker = threading.Thread(target=manager.set, args=("synth_l2e.other", 2))
+        worker.start()
+        worker.join()
+    assert set(owner._undo[-1].before) == {"synth_l2e.mine"}
+    assert owner.undo()
+    assert manager.peek_store_key("synth_l2e.other") == 2
+
+
+# --- the shared write-back keeps its groups ---------------------------------------------------------------------------
+
+def test_the_write_back_groups_structured_roots_sections_and_flat_keys():
+    """``write_back_store_values``: one write per structured root, one per section, flat keys singly, ABSENT removed."""
+    from contextlib import contextmanager
+    from core.settings.session_changes import ABSENT
+    from core.settings.store_write_back import write_back_store_values
+
+    class _Manager:
+        def __init__(self):
+            self.calls = []
+
+        @contextmanager
+        def change_set(self):
+            self.calls.append("begin")
+            yield
+            self.calls.append("end")
+
+        def get(self, key, default=None):
+            return {"kept": 1, "gone": 2} if key == "widgets" else default
+
+        def set(self, key, value):
+            self.calls.append(("set", key, value))
+
+        def remove(self, key):
+            self.calls.append(("remove", key))
+
+    manager = _Manager()
+    write_back_store_values(manager, {"widgets.new": 3, "widgets.gone": ABSENT, "display.alpha": 1, "display.beta": 2,
+                                      "synth.flat": 4, "synth.gone": ABSENT})
+    assert manager.calls == ["begin", ("set", "widgets", {"kept": 1, "new": 3}),
+                             ("set", "display", {"alpha": 1, "beta": 2}),
+                             ("set", "synth.flat", 4), ("remove", "synth.gone"), "end"]
+
+
+def test_settle_runs_before_the_check_and_the_dialog_callables_are_held_weakly(dialog):
+    """``settle`` (pending tab saves, wired with L2-d) runs before a store step is checked: a write it makes to the
+    step's keys refuses the step. ``reread`` and ``settle`` do not keep the dialog alive."""
+    import weakref
+    from ui.settings_undo import store_step
+
+    owner_dialog, manager = dialog
+    tab = _open_tab(owner_dialog, "themes")
+    owner = settings_undo_for(tab)
+    assert isinstance(owner._reread, weakref.WeakMethod)
+    with store_step(tab, manager):
+        manager.set("synth_l2e.settled", 1)
+    owner._settle = lambda: (lambda: manager.set("synth_l2e.settled", 2))     # a pending save of the same key
+    assert not owner.undo()
+    assert manager.peek_store_key("synth_l2e.settled") == 2
