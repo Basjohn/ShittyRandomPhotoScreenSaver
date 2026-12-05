@@ -275,3 +275,137 @@ def test_runtime_key_writes_and_any_write_with_browse_zero_fail_a1():
     cycles[0]["writes_observed"] = True
     assert any("browse=0" in f for f in _run(cycles, spec={**SPEC, "browse": 0})["failures"])
     assert not any("browse=0" in f for f in _run(cycles, spec={**SPEC, "browse": 2})["failures"])
+
+
+# -- a photo transition presenting while the dialog is held open ----------------------------------------------------
+
+TRANSITION_SPEC = {**SPEC, "transition": 1}
+
+
+def _held(runs=True, changed=True, swaps="default", hold=True):
+    """Three clean cycles; cycle 1 held open, with a transition run inside its window and the displayed images."""
+    cycles = _clean()
+    if hold:
+        cycles[1]["hold_ms"] = 3_000
+    base = cycles[1]["open_perf_ns"]
+    photo = {"runs": [], "displayed": [{"perf_ns": 1 * MS, "screen": 0, "path": "a.jpg", "session_open": False}]}
+    if runs:
+        photo["runs"] = [{"perf_ns": base + 1_500 * MS, "event": "start", "run_id": 7, "transition_id": "t",
+                          "duration_ms": 1000, "session_open": True},
+                         {"perf_ns": base + 2_500 * MS, "event": "end", "run_id": None, "transition_id": None,
+                          "duration_ms": None, "session_open": True}]
+        photo["displayed"].append({"perf_ns": base + 2_500 * MS, "screen": 0, "path": "b.jpg" if changed else "a.jpg",
+                                   "session_open": True})
+    state = _state(cycles, window_swaps=_swaps(cycles) if swaps == "default" else swaps)
+    state["photo"] = photo
+    return cycles, analyse_settings_session(state, spec=TRANSITION_SPEC, returncode=0, trace_events=_events(cycles),
+                                            samples=None)
+
+
+def test_parse_takes_the_hold_and_transition_keys():
+    spec = parse_settings_session("cycles=2,hold=20000,hold_cycle=1,transition=1")
+    assert (spec["hold_ms"], spec["hold_cycle"], spec["transition"]) == (20000, 1, 1)
+
+
+def test_a_transition_in_the_held_dialog_with_swaps_and_a_changed_image_passes():
+    _cycles, result = _held()
+    assert result["failures"] == []
+    gate = result["gates"]["A1"]["photo_transition"]
+    assert gate["status"] == "pass" and gate["runs_started"] == 1 and gate["image_changes"]
+
+
+def test_no_transition_in_the_held_dialog_is_not_proven_and_never_a_pass():
+    _cycles, result = _held(runs=False)
+    gate = result["gates"]["A1"]["photo_transition"]
+    assert gate["status"] == "not_proven" and gate["reason"] == "no transition occurred"
+    assert any(f.startswith("NOT PROVEN: no transition occurred") for f in result["failures"])
+
+
+def test_a_run_without_a_hold_cycle_is_not_proven():
+    _cycles, result = _held(hold=False)
+    assert result["gates"]["A1"]["photo_transition"]["status"] == "not_proven"
+    assert any(f.startswith("NOT PROVEN") for f in result["failures"])
+
+
+def test_a_transition_that_presented_no_frames_or_changed_no_image_fails():
+    _c, result = _held(swaps={1: []})
+    assert result["gates"]["A1"]["photo_transition"]["status"] == "fail"
+    assert any("fewer than" in f for f in result["failures"])
+    _c, result = _held(changed=False)
+    assert result["gates"]["A1"]["photo_transition"]["status"] == "fail"
+    assert any("did not change" in f for f in result["failures"])
+
+
+def test_the_browse_census_reports_each_cycles_tab_and_close_decision_without_failing_a_keep():
+    cycles = _clean()
+    cycles[0].update(tab_key="themes", browsed=[3], close_decision={"decision": "keep", "sources_changed": False,
+                                                                     "reasons": []})
+    cycles[1].update(tab_key="widgets", browsed=[4], close_decision={"decision": "rebuild", "sources_changed": False,
+                                                                      "reasons": ["widgets.theme"]})
+    result = _run(cycles, spec={**SPEC, "census": 1, "tab_first": 3})
+    census = result["gates"]["browse_census"]
+    assert [(c["tab_key"], c["close"]["decision"]) for c in census[:2]] == [("themes", "keep"), ("widgets", "rebuild")]
+    assert census[1]["close"]["reasons"] == ["widgets.theme"]
+    assert result["failures"] == []
+
+
+def test_parse_takes_the_census_keys():
+    spec = parse_settings_session("cycles=4,census=1,tab_first=2")
+    assert (spec["census"], spec["tab_first"]) == (1, 2)
+
+
+def _exit_run(*, returncode=0, hook=True, atexit_ran=True, call_to_exit=1.0, **evidence):
+    base = {"seconds": 70.0, "log_reason": True, "crash_files": [], "fault_log_extra": [], "orphans": [],
+            "runner_tracebacks": 0}
+    base.update(evidence)
+    cycle = {"index": 0, "exit_called": {"perf_ns": 1, "wall": 1000.0, "at": 24.0, "session_exit_hook": hook}}
+    state = {"cycles": [cycle], "events": [], "popups": [], "gc_slow_collections": []}
+    if atexit_ran:
+        state["exit"] = {"at": 25.0, "wall": 1000.0 + call_to_exit}
+    return analyse_settings_session(state, spec={**SPEC, "cycles": 1, "exit": 1}, returncode=returncode,
+                                    exit_evidence=base)
+
+
+def test_a_clean_exit_without_sources_passes_and_each_fault_fails_it():
+    assert _exit_run()["failures"] == []
+    assert any("exited with code 3" in f for f in _exit_run(returncode=3)["failures"])
+    assert any("no session exit hook" in f or "sys.exit" in f for f in _exit_run(hook=False)["failures"])
+    assert any("normal interpreter exit" in f for f in _exit_run(atexit_ran=False)["failures"])
+    assert any("to end after Exit" in f for f in _exit_run(call_to_exit=60.0)["failures"])
+    assert any("request_terminal_exit" in f for f in _exit_run(log_reason=False)["failures"])
+    assert any("crash dump" in f for f in _exit_run(crash_files=["logs/x.dmp"])["failures"])
+    assert any("native fault log" in f for f in _exit_run(fault_log_extra=["Windows fatal exception"])["failures"])
+    assert any("traceback" in f for f in _exit_run(runner_tracebacks=1)["failures"])
+    assert any("still alive" in f for f in _exit_run(orphans=[{"pid": 5}])["failures"])
+    assert any("too close" in f for f in _exit_run(seconds=25.0)["failures"])
+
+
+def test_exit_evidence_finds_crash_files_fault_entries_and_a_surviving_process(tmp_path):
+    import os
+
+    import psutil
+
+    from tools.live_check_settings_session import exit_evidence
+
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "screensaver.log").write_text("x reason=settings_exit_without_sources", encoding="utf-8")
+    (logs / "native_faults.log").write_text("native fault capture enabled\nWindows fatal exception: access violation\n"
+                                            "native fault capture closed\n", encoding="utf-8")
+    (logs / "saver.dmp").write_text("", encoding="utf-8")
+    (tmp_path / "runner.txt").write_text("Traceback (most recent call last)\n", encoding="utf-8")
+    me = os.getpid()
+    found = exit_evidence(tmp_path, {me: psutil.Process(me).create_time(), 2_000_000_000: 1.0}, seconds=70.0, wait_s=0.1)
+    assert found["log_reason"] and found["crash_files"] == [os.path.join("logs", "saver.dmp")]
+    assert found["fault_log_extra"] == ["Windows fatal exception: access violation"]
+    assert [o["pid"] for o in found["orphans"]] == [me] and found["runner_tracebacks"] == 1
+
+
+def test_parse_takes_the_exit_key():
+    assert parse_settings_session("cycles=1,exit=1")["exit"] == 1
+
+
+def test_the_transition_gate_is_off_unless_asked():
+    cycles = _clean()
+    result = analyse_settings_session(_state(cycles), spec=SPEC, returncode=0, trace_events=_events(cycles), samples=None)
+    assert "photo_transition" not in result["gates"]["A1"]
