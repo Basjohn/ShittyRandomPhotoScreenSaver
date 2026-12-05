@@ -2523,28 +2523,25 @@ Context
   behind the dialog). Ruled (readiness D2): follow the store's observer, so `emit_change=False`
   writes are applied too. The Visualizer stays parked for the whole session: its look leaves wait for close.
 
-#### L2-d: Revert Changes control
+#### L2-d: Revert Changes control (merged 5 Dec; leftovers)
 
-- [ ] Ruling 7, owed by L2-d: the dialog's `closeEvent` flushes pending tab saves with an inline
-  loop over the tabs' `flush_pending_changes()`. Extract it into one dialog method used by the
-  close and by revert (flush or cancel pending coalesced saves before the write-back, re-read the
-  controls after).
-- [ ] Unproven, prove inside L2-d's work: a revert against a real dialog; `manager.set(root, map)`
-  for structured roots other than `ui` and `widgets.global`; a revert of `display.*` leaves that
-  started absent (they go through the flat path, not the one section write); a real background
-  write racing the revert.
-
-- [ ] L2-d, "Revert Changes" control (operator, 5 Dec: "Go with your suggestion including the
-  complement"). After L2-b, so a revert visibly returns the display. Decided:
-  - Instant apply stays the model: no Save and Cancel pair, no draft copy of the settings.
-  - Escape and the close button keep meaning close and keep.
-  - One control, disabled until the session has a net change; one confirmation that states the
-    count; it calls `revert_session`. Disabled with the reason shown after an import or a reset.
-  - The confirmation says what it cannot undo where that applies: saved preset and theme files,
-    account sign-ins, cache clears, folder scans.
-  - Wiring must cancel each tab's pending coalesced save before the write-back and re-read the
-    dialog's controls after it (the engine entry does neither).
-  - Label and placement follow the Settings style; the operator judges them from a mock.
+- L2-d: MERGED 5 Dec. Reference: "L2-d as built" in `Docs/Future_Work/Live_Settings_L2_Readiness.md`. Operator's
+  placement (5 Dec): "Sidebar. Push up Quick Start, make all the tab buttons 5% smaller and a revert at the bottom".
+  As built: every sidebar button takes its height from `TabButton._HEIGHT`; Quick Start sits under the tabs behind a
+  12 px gap (16 px did not fit at the 760 px minimum); `Revert Changes` is at the bottom, disabled until the session
+  has a net change, with one confirmation that states the count. Instant apply stays the model; Escape and the close
+  button keep meaning close and keep. The dialog's `settle_pending_tab_saves(cancel=False)` is the one flush or cancel
+  of the tabs' pending saves (close and revert use it). A successful revert clears the Undo history. The control
+  follows the store's observer; a reset or an import blocks it with the reason in the tooltip.
+- [ ] L2-d polish (in work): the disabled control dims its text like other disabled buttons; it carries the sidebar
+  buttons' cast; the theme catalogue release test stops depending on test order.
+- [ ] L2-d: the blocked reason is only a tooltip, so "blocked" and "nothing changed" look the same in a still.
+  Operator to judge whether that is enough once seen in the product.
+- [ ] L2-d live proof (lead, Display 1): a revert visibly returns the display (needs L2-c merged); the confirmation
+  over a running display; the tooltip on the disabled control.
+- [ ] L2-d unproven: the observer posts its queued refresh under the store lock (reasoned safe, untested under a
+  racing background write); a revert writes the journaled `ui.*` view-state keys back (decide whether view state
+  should be left alone).
 
 #### L2-e: Undo covers theme clicks and Arrange Apply
 
