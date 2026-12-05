@@ -13,6 +13,68 @@ the owners the live settings work changed (display manager, engine handlers, fee
 family binder, Visualizer host binding and owner). The filter is wide on purpose; a few non-Settings commits
 land in section 3 rather than a Settings commit hiding in section 4.
 
+## 0. Open at the hand-over: found by the audits, NOT fixed
+
+Everything of live settings L3 that was built is on `main`: L3-d, L3-e, L3-c, L3-b, L3-a, L3-g. The last
+merge (L3-a, L3-g and the L3-b leftovers) went in on the operator's instruction as soon as its mechanical
+audit reported, with no fix round. Both of its audits found no must-fix. These are their open findings, plus
+what is still open from the earlier rungs. None of this has been run on a real display. The merge test set
+(live settings, sessions, binder, Edit commit, feeds, media, no-visible-windows) passed on `main`: 960 tests.
+
+**L3-a (widget family or instance on and off), should-fix:**
+
+1. A live-admitted card paints, and takes clicks, above cards that were bound at start-up. `_adopt_item`
+   (`rendering/quick/widgets/host.py` about line 870) makes the new root the host's last child; the binder
+   list and stack order are right, the painting order is not. Differs from a fresh start wherever cards
+   overlap (custom layouts, shadow and glow bleed). The as-built doc's "same stack order" is true for layout
+   only.
+2. Several admits in one close build and activate one widget at a time (`family_binder.py`
+   `admit_live_widget`, looped from `_reconcile_live_families` in `engine/display_manager.py`). A fresh bind
+   is deliberately two-phase: all builds, then all activations. A build or activation that fails is a logged
+   rebuild on the live route, where a fresh bind skips or keeps the widget inactive.
+3. The freeze retry at the end of a kept close (`settings_session.py`, `_freeze_revealed_generation`) can
+   freeze retired widgets before Qt delivers their deferred deletes. Reference counting still frees them;
+   any cyclic remnant would stay until the generation ends. Only when the reveal fell inside that session.
+4. A silent path the doc calls a rebuild: if a live unit's presenter is retired or has no binder,
+   `admitted_widget_ids` returns an empty list and the reconcile ends with no error and no log. Neither
+   auditor could reach that state in real use. Cheap fix: raise there.
+5. The reconcile's "bound" set is the presenter's geometry-binding list, not the binder's; doc and docstring
+   say the binder's.
+6. Two product mutations are caught by no test: admitting before retiring, and `retire_widget` keeping the
+   widget's presented inputs (the existing check is vacuous). No test mixes a retire and an admit on one
+   display in one session.
+7. The tests start from the repo's default store (media, clock and clock2 bound; the `clock3` switch read).
+   Operator-mutable values: they will break if those defaults change.
+8. Not proved: a Media flip with a running Visualizer (retire-first, admit-last is by reading only); families
+   that use the network (only Clocks and Media were toggled); two displays with a reconcile failing part-way;
+   pixels.
+
+**L3-g (Edit commit):**
+
+9. The brief's premise was false on today's code: no Edit Save can carry a new admission. What was built is
+   one case: a widget moved to the other display and then closed is retired live instead of forcing a rebuild
+   (`rendering/quick/custom_layout_owner.py`, `_retires_a_moved_ordinary_item`).
+10. Not analysed: that Save writes the moved item's new display and route into the store for a widget that is
+    off; a moved duplicate item; a Visualizer moved then closed; several widgets moved and closed in one Save;
+    a shared (all-displays) widget moved away and back possibly narrowing its stored route.
+
+**Start-up path touched by the L3-a merge (`rendering/quick/display_presenter.py`, about 270 lines):** the
+mechanical audit compared old and new line by line and found the fresh bind unchanged in calls, arguments,
+order and errors. Its listed differences: the committed resolvers are kept on the presenter instead of being
+locals; geometry reads `self._display_bounds` instead of the argument (same object unless bounds change
+during the synchronous build, not proved impossible); a per-widget re-sort that is a no-op on a fresh bind.
+
+**L3-b leftovers (`visualizer_host_binding.py`, `_release_failed_construct`):** a cleanup step that fails is
+logged as a warning and skipped. If `owner.retire` or the detach itself raises, the unit can still hold an
+owner the manager's record no longer names, and the rebuild's teardown can then block as before.
+
+**Still open from the earlier rungs (details in section 2):** nothing of L3 proved on a display; L3-c's
+net-keys decision and L3-b's moved collection are design choices to question; three failure-path log calls
+were changed to log text instead of the exception object; `mode_activation` and
+`expanded_display_requested` rebuild with a Visualizer flip although the new owner reads them.
+
+**Not built:** L3-h (audio source: no key or selector exists) and L3-f (display placement: a rebuild).
+
 ## 1. What the lead got wrong in these two days
 
 1. **Took the operator's primary display in a test.** A pixel-test fixture built a real display window and
@@ -82,9 +144,9 @@ each has a test with a negative control, but they alter paths that run without a
 **Known red or open on main:** `tests/test_visualizer_owner_production_path.py` fails for `spectrum` (replay
 digest differs at frame 91; cause not verified). The side-defect boxes under 1B.8 list the rest.
 
-**In flight when this was written:** one builder in its own worktree on L3-a (widget family on and off) and
-L3-g (Edit commit), plus a first commit of two small leftovers from the L3-b re-check. Nothing of it is on
-`main`. It has not been audited. L3-h (audio source) and L3-f (display placement) are not built.
+**In flight:** nothing. L3-a, L3-g and the L3-b leftovers were merged after this section was first written;
+their open findings are in section 0. Sections 3 and 4 were generated before that merge and the commits
+after it: `git log` from `188db0810` onward has the rest.
 
 **Plan commits of 6 December that changed decisions rather than recorded work:** `6f0dcede2`, `85ebfafcc`,
 `b2d6db72c`, `188db0810`, `b93c70887` (the legacy rectangle box narrowed) and `3949d6d05`. Six of the

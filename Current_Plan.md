@@ -2530,7 +2530,10 @@ Context
     Still a rebuild: `cache.*`, an unknown or whole `sources` write, a store with no change record.
     Not proved: a real feed coordinator or network, a provider switch against a live media owner, the next
     rotation drawing from the new queue on a display. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
-  - [ ] L3-g Edit commit (M): live except new admissions.
+  - [x] L3-g Edit commit (6 Dec, merged; audited, no fix round): no Edit Save can carry a new admission on
+    today's code, so nothing was routed. Built: a widget moved to the other display and then closed is retired
+    live through its source presenter when the move is exact, instead of the rebuild. Still a rebuild: a
+    Visualizer moved then closed, an inexact move, a route change on a widget that kept its display.
   - [x] L3-b Visualizer on and off (6 Dec, merged): the switch is held while the dialog is open; the kept close
     retires or admits the owner through the binding a fresh start uses (one shared admit routine), built parked
     and reached by the resume. With a flip only the mode and per-mode look keys ride along; `monitor`,
@@ -2541,7 +2544,28 @@ Context
     freed by reference counting over three on/off cycles (a logged exception object had kept it alive, fixed).
     Two audits and a re-check. Not proved: release on the engine-worker path (needs a worker process), the
     worker's stop-then-configure ordering, pixels. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
-  - [ ] L3-a Widget family on and off (L): disable only through Edit Save, no re-admit.
+  - [x] L3-a Widget family on and off (6 Dec, merged; audited, no fix round): a family or instance flip is
+    held while the dialog is open; the kept close retires through the Edit-disable route and admits through a
+    one-widget bind sharing the fresh bind's resolvers and wiring. A Media flip replaces the Visualizer around
+    it. Any refusal is the logged rebuild. Still a rebuild: the shared Steam switch, `spotify_volume`,
+    `mute_button`, a flip with a key the table does not name. Tested against a second real start from the
+    same store; Clocks and Media only. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
+  - [ ] L3-a and L3-g audit findings, open (6 Dec; no must-fix; full text at the top of
+    `Ifuckeduptodaychangelog.md`):
+    - [ ] A live-admitted card paints and takes clicks above start-up cards (`widgets/host.py` `_adopt_item`
+      appends the root); differs from a fresh start where cards overlap.
+    - [ ] Several admits in one close build and activate one at a time; a fresh bind builds all, then
+      activates all.
+    - [ ] The freeze retry at the end of a kept close can freeze retired widgets before their deferred
+      deletes are delivered.
+    - [ ] A live unit whose presenter is retired or unbound is skipped silently by the reconcile (not
+      reachable by either auditor); make it raise.
+    - [ ] The reconcile's bound set is the geometry-binding list; doc and docstring say the binder's.
+    - [ ] No test pins retire-before-admit or the dropped presented inputs; none mixes a retire and an admit.
+    - [ ] The L3-a tests start from the repo's default store (operator-mutable): give them a test-owned store.
+    - [ ] `_release_failed_construct`: a cleanup step that raises is only warned; the unit can keep an owner.
+    - [ ] Not proved: a Media flip with a running Visualizer, network families, two displays failing
+      part-way, pixels; L3-g's stored route for an off widget, duplicates, several moves in one Save.
   - Not built: L3-h audio source. No settings key and no backend selector exist; source selection is SMP's
     feature and is built live from the start there (decision in section 2).
   - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
