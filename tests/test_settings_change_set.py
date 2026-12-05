@@ -316,6 +316,43 @@ def test_I1_the_visualizer_monitor_and_its_binding_are_one_revision(manager):
     keys = store.last_change_set.keys
     assert SECTION in keys
     assert {"widgets.monitor_bindings"} >= set(keys) - {SECTION, "metadata.visualizer_schema_version"}
+    # Slice 4 audit: the binding stored with that revision is the one the new monitor needs (the key check above
+    # holds even when the binding was never reconciled).
+    from core.settings.monitor_routes import BINDINGS_KEY, current_screen_identities, numbered_route
+    binding = (manager.get("widgets").get(BINDINGS_KEY) or {}).get("spotify_visualizer")
+    route = numbered_route(section["monitor"])
+    if route is None:
+        assert binding is None
+    elif current_screen_identities():
+        assert isinstance(binding, dict) and binding.get("monitor") == route
+    # And back onto a numbered route: that one revision binds it (a dropped reconcile leaves it unbound).
+    section = deepcopy(manager.get(SECTION))
+    section["monitor"] = monitor if numbered_route(monitor) else 1
+    widgets = manager.get("widgets")
+    widgets["spotify_visualizer"] = section
+    before = _revision(manager)
+    manager.set("widgets", widgets)
+    assert _revision(manager) == before + 1
+    binding = (manager.get("widgets").get(BINDINGS_KEY) or {}).get("spotify_visualizer")
+    if current_screen_identities():
+        assert isinstance(binding, dict) and binding.get("monitor") == numbered_route(section["monitor"])
+
+
+def test_a_monitor_selection_set_is_one_revision_with_its_derived_bindings(manager):
+    """Slice 4 audit: ``set('display.show_on_monitors')`` writes the selection and the bindings it derives; one
+    ``set`` is one change set, so both move in one revision."""
+    from core.settings.display_selection import normalize_selection
+
+    store = _store(manager)
+    _settle(manager)
+    current = normalize_selection(manager.get("display.show_on_monitors"))
+    target = [1] if current != [1] else "ALL"
+    before = _revision(manager)
+    manager.set("display.show_on_monitors", target)
+    assert normalize_selection(manager.get("display.show_on_monitors")) == target
+    assert _revision(manager) == before + 1
+    assert "display.show_on_monitors" in store.last_change_set.keys
+    _settle(manager)
 
 
 def test_I2_a_layout_slot_apply_writes_its_section_copy_in_one_revision(manager):
@@ -330,6 +367,36 @@ def test_I2_a_layout_slot_apply_writes_its_section_copy_in_one_revision(manager)
     manager.set_widgets_map(widgets)
     assert _revision(manager) == before + 1
     assert SECTION in store.last_change_set.keys
+
+
+def test_I2_apply_layout_slot_restores_the_section_and_its_main_side_in_one_revision(manager):
+    """Slice 4 audit: the real slot path (``apply_layout_slot`` into ``get_widgets_map`` then ``set_widgets_map``, as
+    the number-key load does) writes the section's slot fields and the main-owned slot roots as one revision."""
+    from core.settings.layout_slots import apply_layout_slot, get_layout_slot_payload, save_layout_slot
+
+    store = _store(manager)
+    _settle(manager)
+    widgets = manager.get_widgets_map()
+    assert save_layout_slot(widgets, 1)
+    manager.set_widgets_map(widgets)
+    slot_section = get_layout_slot_payload(manager.get_widgets_map(), 1)["widgets"]["spotify_visualizer"]
+    field = next(k for k, v in slot_section.items() if isinstance(v, bool))
+    # Move away from the slot on both owners: a section slot field and a main-owned slot root.
+    widgets = manager.get_widgets_map()
+    widgets["spotify_visualizer"] = {**widgets["spotify_visualizer"], field: not slot_section[field]}
+    widgets["custom_layout"] = {**dict(widgets.get("custom_layout") or {}), "i2_probe": {"widget": "clock"}}
+    manager.set_widgets_map(widgets)
+    _settle(manager)
+    assert manager.get(SECTION)[field] is (not slot_section[field])
+    before = _revision(manager)
+    widgets = manager.get_widgets_map()
+    assert apply_layout_slot(widgets, 1)
+    manager.set_widgets_map(widgets, emit_change=False)
+    assert _revision(manager) == before + 1
+    assert store.last_change_set.owners == frozenset({MAIN_OWNER, VISUALIZER_OWNER})
+    assert manager.get(SECTION)[field] is slot_section[field]
+    assert "i2_probe" not in (manager.get("widgets").get("custom_layout") or {})
+    _settle(manager)
 
 
 def test_I3_the_schema_migration_is_idempotent_and_stamps_with_its_data_in_one_revision(manager):
@@ -355,6 +422,7 @@ def test_I3_the_schema_migration_is_idempotent_and_stamps_with_its_data_in_one_r
     # The first run's own change set carried the data and its stamp together (one revision, never the stamp apart).
     assert first is not None and f"metadata.{stamp}" in first.keys
     assert set(first.keys) <= {f"metadata.{stamp}", SECTION, VISUALIZER_CUSTOM_STORAGE_KEY}
+
 
 def test_I4_reset_is_one_revision_and_keeps_the_custom_cache(manager):
     store = _store(manager)
