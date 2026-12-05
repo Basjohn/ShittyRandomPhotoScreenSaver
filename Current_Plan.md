@@ -2546,6 +2546,8 @@ follow-ups with their evidence folders).
           `tools/live_check_settings_session.py` refuse to start a visible run unless `--display` names a
           screen that is not the primary one; the Settings dialog and any rebuilt display generation are
           placed by the same rule; a test proves the refusal. Until this is merged no agent runs these tools.
+          Agent `a2e63038da9ee4798` (Sonnet, own worktree, offscreen only, dispatched 5 Dec on the operator's
+          "Dispatch now"); the lead does the first real run.
         - Rule for every brief: name the exact flag (`--display 1`), and prefer offscreen capture; a live
           window is used only when the thing measured needs a real swap chain.
       - [x] Lead's review of the diff, 5 Dec. Park path accepted. Five lifecycle points went back and were
@@ -2589,9 +2591,8 @@ follow-ups with their evidence folders).
         - Not proven: nothing of L1 has run in a real window since the fixes. The live proof (open and close over
           a running generation, keep and rebuild, Exit without sources, a monitor change during a session) waits
           for the harness guard box above.
-        - [ ] `core/settings/session_changes.py` keeps every outside-store note in a list for the life of the
-          process (one short string per theme activation or preset save). Bound it (a counter plus the last
-          few reasons) when the file is next touched.
+        - [x] Debt closed the same day (operator: "We do not like debt"): the outside-store notes were an
+          unbounded list for the life of the process; now a count plus the latest reasons, with a test.
         - [ ] Visiting a page that activates a Widget theme with `persist=False` now forces a rebuild at close
           even when nothing was saved (safe by default). Count how often a plain browse hits it once the
           live harness runs; L3 decides whether preview activation should count.

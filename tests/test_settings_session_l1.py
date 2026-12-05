@@ -315,3 +315,17 @@ def test_importing_a_visualizer_preset_tree_is_noted(tmp_path, monkeypatch):
     mark = outside_store_change_mark()
     transfer._replace_curated_tree(tmp_path, target_root=tmp_path)
     assert _notes_after(mark) == ["visualizer preset tree replaced by an import"]
+
+
+def test_notes_outside_the_store_are_counted_without_being_kept_for_the_life_of_the_process():
+    from core.settings import session_changes as sc
+
+    mark = sc.outside_store_change_mark()
+    kept = sc._outside_recent.maxlen
+    for index in range(kept * 3):
+        sc.note_runtime_state_changed_outside_store(f"note {index}")
+    since = sc.outside_store_changes_since(mark)
+    assert len(sc._outside_recent) == kept                    # nothing accumulates per note
+    assert since and len(since) <= kept + 1                   # still a rebuild reason, however many were made
+    assert since[-1] == f"note {kept * 3 - 1}"
+    assert sc.outside_store_changes_since(sc.outside_store_change_mark()) == []

@@ -10,6 +10,7 @@ with the same evidence; every other key counts, so an unknown key can only cause
 from __future__ import annotations
 
 import threading
+from collections import deque
 from collections.abc import Iterable
 
 #: Top-level store keys that only dialog windows read. ``ui`` is the whole list today.
@@ -21,25 +22,34 @@ NO_RUNTIME_CONSUMER_ROOTS = frozenset({"ui"})
 STORE_RELOADED = "<store reloaded>"
 
 _outside_lock = threading.Lock()
-_outside_reasons: list[str] = []
+#: Bounded: a count of every note plus the latest reasons, so a long-lived process keeps nothing per note.
+_outside_count = 0
+_outside_recent: deque[str] = deque(maxlen=16)
 
 
 def note_runtime_state_changed_outside_store(reason: str) -> None:
     """Say that state the runtime reads changed without a store write (a preset file, a theme catalogue, the active
     Widget theme). An open Settings session treats any such note made after it opened as a rebuild."""
     with _outside_lock:
-        _outside_reasons.append(str(reason))
+        global _outside_count
+        _outside_count += 1
+        _outside_recent.append(str(reason))
 
 
 def outside_store_change_mark() -> int:
     """A position in the notes; ``outside_store_changes_since`` returns what was noted after it."""
     with _outside_lock:
-        return len(_outside_reasons)
+        return _outside_count
 
 
 def outside_store_changes_since(mark: int) -> list[str]:
     with _outside_lock:
-        return _outside_reasons[int(mark):]
+        made = _outside_count - int(mark)
+        if made <= 0:
+            return []
+        kept = list(_outside_recent)[-made:]
+        older = made - len(kept)
+        return ([f"<{older} earlier changes outside the store>"] if older else []) + kept
 
 
 def has_runtime_consumer(key: str) -> bool:
