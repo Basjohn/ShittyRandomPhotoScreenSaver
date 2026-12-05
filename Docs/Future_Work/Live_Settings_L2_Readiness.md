@@ -537,6 +537,92 @@ Test gaps:
    configure), presentation kwargs included.
 5. Gate 1's snapshot assertion held regardless of the switch (the close swaps the snapshot from the store). Removed.
 
+## L3-b as built
+
+Turning the Visualizer on or off in a Settings session is applied by the close; the generation is kept.
+
+- Classification (`engine/settings_live_apply.py`, its own block): group `VISUALIZER_PRESENCE` for the section's own
+  switches (`widgets.spotify_visualizer.enabled`, `.visualizers_enabled`) and `widgets.family_activation.visualizers`.
+  When the section's switches flip, a changed leaf the table names as the mode or a per-mode look joins the presence
+  group (the new owner takes them from the store at `construct`); every other leaf keeps its own class, so the overlays
+  stay `VISUALIZER_HUD` and a leaf the table does not name still rebuilds (audit M1, below).
+  `widgets.family_activation.media` is not this group (it turns the Media widget off too); it rebuilds until L3-a.
+- While the dialog is open a presence change blocks the per-edit path like a refused key
+  (`settings_live_edit._holds_presence_for_the_close`), so no snapshot swap hands the geometry resolvers or the binding an
+  owner the display does not show. The close classifies the net change again; on, off, on in one session is no change.
+- The close (`apply_live_appearance`, stage "presence", after the families, before the unpark):
+  `DisplayManager.apply_live_presence` retires the admitted owner through the Edit-disable seam
+  (`_commit_quick_visualizer_presence(False)`, i.e. `VisualizerHostBinding.retire`) and admits one from the swapped
+  snapshot with `_admit_quick_visualizer`'s gates and unit choice over the live units, then `VisualizerHostBinding.construct`.
+  The new owner starts parked (the session is parked) and the session's resume reaches it; after the unpark
+  `finish_live_presence` runs `_expanded_display_ready` as a fresh start does. A construct refusal is a fresh start's
+  refusal, so the end state is the store's either way. A refused or unconfirmed retirement raises: the logged rebuild.
+- A plan with the presence group drops the mode and look groups (the new owner carries them) and is exempt from the
+  close's kept-owner check (`_plan_replaces_the_visualizer`): nothing of the old owner is kept to ask.
+
+Still a rebuild: the Media family's activation (L3-a), a presence plan with a `CARD_FRAME` or `SHADOW` change while an
+owner is admitted (the existing card check refuses first: the card takes them at construction), and anything else the
+table does not name. A `CHROME` change with a presence change is live: the scene chrome stage (menu and the Visualizer
+frame material) runs before the presence stage, and a new owner is constructed from the swapped snapshot.
+
+Release: the retired owner is detached from its unit, its routes, Media binding, layout observer, stack obstacles and
+input admissions are cleared and the routing record dropped (`retire`, `release_routes`), so reference counting frees it
+with no collection. That matters: the generation's start-up owner is in the frozen set, which `gc.collect` skips, so a
+cycle through it would never be freed. Owners admitted live are not frozen; anything of theirs a cycle holds is the
+ordinary generational collector's, and the next close's collection, never a new collector call or timer. Proved for the
+routing and host references (four on/off cycles with the collector disabled, every retired owner gone by weakref; a unit
+that keeps the detached owner is the negative control). `release_routes` may persist a held orbit (the Edit-disable
+path's existing store write of the orbit, not of the switch).
+
+Not proved: the real owner's engine-worker path (the in-process real owner is proved since the audit, S5), pixels (the pixel route needs the native core this worktree lacks: a pixel gate is
+owed), and the monitor bindings a fresh start writes (`ensure_widget_monitor_bindings`), which the live admission does not
+call; it reads the bindings the store holds.
+
+Tests: `tests/test_settings_live_visualizer_presence_l3b.py` (classification and its table control; off retires and keeps
+the generation, its control a reconcile that keeps the owner; on admits exactly what `construct` configures from the
+store on the unit a fresh start chooses, its controls an admission from the session-start snapshot and a per-edit path
+without the hold that admits under the open dialog; on/off/on; the family switch; a refused retirement is the logged
+rebuild, its control a swallowed refusal that keeps the owner under a store that names none; the release count and its
+control).
+
+## L3-b audit (6 Dec)
+
+- M1 (must). With the switch flipping, every other changed leaf joined the presence group, so leaves the table does not
+  name (`monitor`, `position`, `mode_activation`, `expanded_display_requested`) hot-applied. Fixed: a leaf joins only when
+  the table names it as `VISUALIZER_MODE` or `VISUALIZER_LOOK` (`_CARRIED_BY_A_NEW_VISUALIZER`); anything else keeps its
+  own class. Tested with the four real leaves and a synthetic one; the pre-audit rule is the control.
+- S1. A `construct` that raised after the attach (authored layout, input admissions, menus) left the retired owner on the
+  unit, so the following rebuild failed in `QuickDisplayUnit.retire` (a second owner retire answers False). Fixed in the
+  `except`: detach from the unit and drop the scene's unowned admission, as `retire` does. Also the start-up path.
+  Tested at each of the three points on both routes; the fix mutated out fails all six.
+- S2. The close collected the dialog's garbage before the apply, and a freeze retry at the end of the close could freeze
+  what a live retire left. Fixed by order, not a new call: a presence plan moves the close's one collection to the
+  resume, which the apply calls after the presence stage and while the Visualizer is parked
+  (`_collects_after_the_retire`). Every other plan keeps the collection first. Tested (retire, collect, unpark; one
+  collection); collection-first is the control.
+- S3. The live admission was a copy of the start-up one. Now `_admit_quick_visualizer(..., defer_expanded_ready=True)`
+  itself: same gates, unit choice, outcome record and "exception" outcome; a gate's refusal before construct is now
+  recorded as the outcome too (the live route logs it).
+- S4. Tests added: the expanded display evaluated after the unpark (control: no finish), the presence stage before the
+  unpark (control: the stage moved after it, observed by order), only a presence plan exempt from the kept-owner check
+  (control: an exemption for every plan keeps a mismatched owner), "no unit chosen" and "family not effective" ending
+  with no owner as a fresh start would, with their log lines (control: both family gates bypassed admits one), and a
+  construct raising at the stage level as the logged rebuild (S1's live tests).
+- S5. The real owner is built here (offscreen, through the real `construct`; with no process supervisor its first
+  configure runs in process). It was not freed after a live retire: the engine-worker configure failure logged the
+  exception object, whose traceback frames hold the owner through the link's `on_lost`, for as long as a handler keeps
+  the record (pytest's capture does; the app's queue drops it after writing). Fixed: the message is logged, not the
+  exception. Tested: three real on/off cycles with the collector disabled, every retired owner gone by weakref; logging
+  `exc` again fails it; a unit that keeps the detached owner is the second control.
+  Not proved: the engine-worker path (a configured `EngineWorkerLink`, its `start(on_failed=...)` closure, the
+  `set_view_source` lambda after `link.retire()`), which needs a process supervisor spawning a worker process; the
+  double- and middle-click admission closures are cleared by `retire` on both routes and covered by the in-process test;
+  the shared beat engine is not owned by the owner.
+- S6. Notes, not changed: the `[VIS_ROUTING]` trace is emitted once per generation, so a live admission is not traced
+  there (the live route logs its own line); the engine worker's stop of the old session is sent without waiting before
+  the new owner's configure (ordering unproved); a deferred topology change during the session can make the live unit
+  choice differ from a fresh start's until the deferred replay rebuilds.
+
 ## L3-e as built
 
 - **Finding: already live at the close, no product change.** Every Fullscreen overlay option is one leaf of the Visualizer

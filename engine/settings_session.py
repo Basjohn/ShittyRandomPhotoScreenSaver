@@ -819,6 +819,8 @@ def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, re
     plan = session.live_plan
     if plan is not None and VISUALIZER_MODE in plan.groups:
         return
+    if _plan_replaces_the_visualizer(plan):
+        return
     check = getattr(getattr(engine, "display_manager", None), "live_visualizer_store_mismatch", None)
     if not callable(check):
         return
@@ -832,6 +834,14 @@ def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, re
                    session.serial, mismatch)
     reasons.append(f"<{mismatch}>")
     session.live_plan, session.live_refusal = None, mismatch
+
+
+def _plan_replaces_the_visualizer(plan) -> bool:
+    """L3-b: a plan that turns the Visualizer on or off retires the kept owner and admits one from the store (or none),
+    so no kept owner is left to compare with the store."""
+    from engine.settings_live_apply import VISUALIZER_PRESENCE
+
+    return plan is not None and VISUALIZER_PRESENCE in plan.groups
 
 
 def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],
@@ -905,6 +915,16 @@ def _collect_closed_dialog(engine) -> float | None:
     return (time.perf_counter() - started) * 1000
 
 
+def _collects_after_the_retire(plan) -> bool:
+    """L3-b audit S2: a plan that retires an owner moves the close's one collection from before the apply to the
+    resume, which the apply calls after the presence stage and while the Visualizer is still parked. The collection then
+    also sees whatever the retire left, before a freeze retry at the end of the close could freeze it for the
+    generation's life. Every other plan keeps the collection first."""
+    from engine.settings_live_apply import PRESENCE_GROUPS
+
+    return bool(plan.groups & PRESENCE_GROUPS)
+
+
 def _apply_appearance_in_place(engine, session: SettingsSession):
     """The appearance-only close (L2-b): collect the dialog's garbage, then ONE apply call on the kept generation
     (``engine.settings_live_apply.apply_live_appearance``), which unparks the Visualizer at its own point in the order.
@@ -921,12 +941,16 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
         logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s: the display generation is not the "
                        "session's; full rebuild", session.serial)
         return None
-    collect_ms = _collect_closed_dialog(engine)
+    after_retire = _collects_after_the_retire(plan)
+    collect_ms = None if after_retire else _collect_closed_dialog(engine)
     if SOURCES in plan.groups and not _reinitialize_sources(engine, session):
         return None
     resumed = {"value": False, "ran": False}
 
     def resume() -> None:
+        nonlocal collect_ms
+        if after_retire:
+            collect_ms = _collect_closed_dialog(engine)     # L3-b audit S2: the same one collection, after the retire
         resumed["ran"] = True
         resumed["value"] = bool(manager.set_settings_session_park(False))
 

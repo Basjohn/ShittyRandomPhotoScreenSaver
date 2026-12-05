@@ -2416,8 +2416,10 @@ class QuickDisplayVisualizerOwner:
         try:
             link = self._open_engine_worker_session(inputs, supervisor)
         except Exception as exc:
+            # The message, not the exception: a log record that keeps ``exc`` keeps its traceback's frames, which hold
+            # this owner (``on_lost``), for as long as any handler retains the record (L3-b audit S5).
             logger.warning("[SPOTIFY_VIS][ENGINE_WORKER] Configure failed (%s); this activation runs in process "
-                           "mode=%s", exc, controller.mode_id)
+                           "mode=%s", str(exc), controller.mode_id)
             return False
         link_module.configure_presentation_side(
             controller, activation=inputs, playing=playing, refresh_presentation=self._refresh_backdrop,

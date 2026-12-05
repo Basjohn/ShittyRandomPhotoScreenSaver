@@ -1862,6 +1862,51 @@ class DisplayManager(QObject):
             return f"the Visualizer settles on {settling} while the store names {stored}"
         return None
 
+    # --- L3-b/L3-a: owners turned on or off, applied by the Settings close -------------------------------------------
+    def apply_live_presence(self, plan: Any) -> tuple[str, ...]:
+        """Retire the owners ``plan`` turns off and admit the ones it turns on, from the current snapshot, while the
+        Visualizer is parked (the Settings close calls it before the unpark). Returns what was admitted, for
+        ``finish_live_presence`` after the unpark. Raises when an owner refuses its retirement (the caller rebuilds);
+        an admission the owner's own gates refuse is the fresh start's refusal, so the end state is the store's."""
+
+        from engine.settings_live_apply import VISUALIZER_PRESENCE
+
+        if self._retired:
+            raise RuntimeError("the manager is retired")
+        admitted: list[str] = []
+        if VISUALIZER_PRESENCE in plan.groups and self._reconcile_live_visualizer():
+            admitted.append(VISUALIZER_PRESENCE)
+        return tuple(admitted)
+
+    def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
+        """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
+        evaluated after the unpark (a restore issued while parked would wait on a clock that is not running)."""
+
+        from engine.settings_live_apply import VISUALIZER_PRESENCE
+
+        if VISUALIZER_PRESENCE in admitted:
+            self._expanded_display_ready()
+
+    def _reconcile_live_visualizer(self) -> bool:
+        """Retire the admitted Visualizer (the Edit-disable seam, ``VisualizerHostBinding.retire``), then admit one
+        from the snapshot as a fresh start does. Nothing of the old owner is kept: every value of the new one is the
+        store's. True when an owner was admitted."""
+
+        if self._quick_visualizer_owner is not None and not self._commit_quick_visualizer_presence(False):
+            raise RuntimeError("the Visualizer owner refused its retirement")
+        return self._admit_live_visualizer(list(self._live_quick_units()))
+
+    def _admit_live_visualizer(self, units: list[QuickDisplayUnit]) -> bool:
+        """The start-up admission itself (``_admit_quick_visualizer``: gates, unit choice, ``construct``, the outcome
+        record, an "exception" outcome when construct raises) over the live units; it differs only in leaving the
+        expanded-display evaluation to ``finish_live_presence`` and in writing no monitor bindings (a fresh start's
+        ``ensure_widget_monitor_bindings`` runs before its snapshot; the live route reads the bindings the store holds)."""
+
+        admitted = self._admit_quick_visualizer(units, defer_expanded_ready=True)
+        logger.info("[SETTINGS_SESSION] Live Visualizer admission: %s",
+                    "admitted" if admitted else self._quick_visualizer_construct_reject_reason)
+        return admitted
+
     def _complete_live_visualizer_reactivation(self, mode_id: str, *, expected_owner: Any, expected_mode: str) -> None:
         """A same-mode activation the Settings close asked for finished: the store already holds what it presented, so
         only the shared completion runs (no persistence)."""
@@ -3765,12 +3810,18 @@ class DisplayManager(QObject):
     def _admit_quick_visualizer(
         self,
         participants: list[QuickDisplayUnit],
+        *,
+        defer_expanded_ready: bool = False,
     ) -> bool:
         """Admit one owner on its participating assigned display.
 
         CUSTOM and Media-derived routes use the same admission boundary. An
         unavailable assignment stays suppressed until a topology replacement
         returns it; ALL chooses the first participating display.
+
+        ``defer_expanded_ready`` (L3-b, the Settings close's live admission): the
+        same gates, unit choice, construct and outcome record, but the expanded
+        display's evaluation is left to the caller (it runs after the unpark).
         """
 
         if self._quick_visualizer_owner is not None:
@@ -3790,6 +3841,9 @@ class DisplayManager(QObject):
                 reason = None
             elif reason is None:
                 reason = self._quick_visualizer_construct_reject_reason
+            elif result is not None:
+                # A gate's refusal before construct is the outcome too (L3-b audit: the live route reports it).
+                self._set_quick_visualizer_construct_outcome(result, reason)
             self._log_quick_visualizer_routing_trace(
                 participants,
                 chosen=chosen,
@@ -3834,7 +3888,10 @@ class DisplayManager(QObject):
                 ),
             )
         try:
-            admitted = self._construct_quick_visualizer_owner_on(chosen)
+            if defer_expanded_ready:
+                admitted = bool(_visualizer_host_binding(self).construct(chosen))
+            else:
+                admitted = self._construct_quick_visualizer_owner_on(chosen)
         except Exception as exc:
             if self._quick_visualizer_construct_result != "exception":
                 self._set_quick_visualizer_construct_outcome(
