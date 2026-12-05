@@ -1432,6 +1432,13 @@ def _measure(args, out: Path, clip: Path | None) -> int:
             spec=args.settings_session, returncode=runner.returncode,
             trace_events=read_trace_events_safe(trace), samples=power_samples or None)
         (out / "settings_session_summary.json").write_text(json.dumps(session, indent=1, default=str), encoding="utf-8")
+        # summary.json: the run's one headline record (the gates, the failures, the options), as every other run writes.
+        (out / "summary.json").write_text(json.dumps({
+            "kind": "settings_session", "mode": args.mode, "seconds": args.seconds, "expect": session.get("expect"),
+            "spec": args.settings_session, "runner_returncode": runner.returncode, "passed": not session["failures"],
+            "failures": session["failures"], "gates": session.get("gates"),
+            "process_samples": len(power_samples or ()), "detail": "settings_session_summary.json"},
+            indent=1, default=str), encoding="utf-8")
         print_settings_session(session)
         if session["failures"]:
             print(f"FAILED: {len(session['failures'])} Settings session failure(s); see "

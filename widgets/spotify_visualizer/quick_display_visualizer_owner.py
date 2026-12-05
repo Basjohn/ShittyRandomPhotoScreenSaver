@@ -196,9 +196,20 @@ def _note_in_process_path() -> None:
         logger.info("[PLATFORM] Visualizer engine worker: this platform's default is the in-process path")
 
 
+#: Why the Visualizer's logical side may be parked (``set_park_reason``): the console displays are off, a Settings
+#: session is open over the running displays, or the display is covered (named for the design's third reason; nothing
+#: sets it yet). It is parked while any is present.
+PARK_REASON_DISPLAY_POWER = "display_power"
+PARK_REASON_SETTINGS_SESSION = "settings_session"
+PARK_REASON_COVERED = "covered"
+PARK_REASONS = (PARK_REASON_DISPLAY_POWER, PARK_REASON_SETTINGS_SESSION, PARK_REASON_COVERED)
+
+
 class QuickDisplayVisualizerOwner:
     """Own + bind one visualizer controller for one Quick display generation."""
 
+    # Parking reasons present now (empty: running); the instance value starts empty.
+    _park_reasons: frozenset = frozenset()
     # Console display power defaults (on); __init__ and set_display_power own the instance values.
     _display_power_on = True
     _engine_released_for_display_power = False
@@ -407,7 +418,40 @@ class QuickDisplayVisualizerOwner:
 
         if self._retired:
             return False
-        on = bool(on)
+        return self.set_park_reason(PARK_REASON_DISPLAY_POWER, not bool(on))
+
+    @property
+    def park_reasons(self) -> frozenset[str]:
+        """The reasons the Visualizer is parked now (empty: it runs)."""
+        return self._park_reasons
+
+    def set_settings_session_park(self, parked: bool) -> bool:
+        """The open Settings session's parking reason (``DisplayManager.set_settings_session_park`` calls this)."""
+        return self.set_park_reason(PARK_REASON_SETTINGS_SESSION, bool(parked))
+
+    def set_park_reason(self, reason: str, active: bool) -> bool:
+        """Add or clear one parking reason; the Visualizer is parked exactly while any reason is present.
+
+        Reasons compose: it parks when the first is added and resumes only when the last is cleared, so closing a
+        Settings session does not unpark displays that are off. Adding a present reason or clearing an absent one
+        changes nothing. An unknown reason is refused (``ValueError``). Whether the state changed.
+        """
+        if reason not in PARK_REASONS:
+            raise ValueError(f"unknown Visualizer parking reason {reason!r}; known: {PARK_REASONS}")
+        if self._retired:
+            return False
+        reasons = set(self._park_reasons)
+        before = frozenset(reasons)
+        reasons.add(reason) if active else reasons.discard(reason)
+        reasons = frozenset(reasons)
+        if reasons == before:
+            return False
+        self._park_reasons = reasons
+        return self._apply_park(not reasons)
+
+    def _apply_park(self, on: bool) -> bool:
+        """Park (``on`` False) or resume the logical side from the composed reasons; the display-power body that
+        used to be ``set_display_power``'s, unchanged. ``_display_power_on`` is "not parked for any reason"."""
         if on == self._display_power_on:
             return False
         controller = self._controller
@@ -1216,7 +1260,9 @@ class QuickDisplayVisualizerOwner:
         displays hold no overlay (no fade animation runs while the displays are off); waking brings them back.
         """
 
-        drawn = bool(not self._retired and self._display_power_on and self._expanded_drawn())
+        # Display power alone drops the overlays; a Settings park holds the frame (and its overlays) as drawn.
+        drawn = bool(not self._retired and PARK_REASON_DISPLAY_POWER not in self._park_reasons
+                     and self._expanded_drawn())
         if drawn == self._expanded_overlays_drawn:
             return
         runtime = self._presentation_runtime

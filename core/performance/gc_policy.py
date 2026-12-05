@@ -268,6 +268,30 @@ class RuntimeGCPolicy:
         )
         return unreachable
 
+    def collect_closed_settings_session(self) -> int | None:
+        """Reclaim the closed Settings dialog's cyclic garbage while the runtime it was opened over keeps running.
+
+        The Dashboard keeps its display generation (and its freeze) through a Settings session, so only the dialog's
+        own objects, created after the freeze, can be garbage. A collection skips the frozen set, so it scans the
+        unfrozen heap only. Called once per close, after the dialog's destruction barrier and while the session's
+        Visualizer park still holds, before the resume; never a freeze or thaw. A no-op (``None``) while the policy is
+        inactive. Its cost is logged per close (``[GC_POLICY] ... settings_session ms=``).
+        """
+        with self._lock:
+            if not self._active:
+                return None
+        started_ns = time.perf_counter_ns()
+        unreachable = gc.collect()
+        elapsed_ms = max(0.0, (time.perf_counter_ns() - started_ns) / 1_000_000.0)
+        logger.info(
+            "[GC_POLICY] Collected %d unreachable objects of the closed Settings dialog event=settings_session "
+            "frozen=%s ms=%.1f",
+            unreachable,
+            self._frozen,
+            elapsed_ms,
+        )
+        return unreachable
+
     def stop(self) -> bool:
         with self._lock:
             if not self._active:

@@ -3211,6 +3211,23 @@ class DisplayManager(QObject):
                     "ON" if on else "OFF", generation, changed)
         return changed
 
+    def set_settings_session_park(self, parked: bool) -> bool:
+        """Park (or resume) the Visualizer for an open Settings session; nothing else about the displays changes.
+
+        One reason in the owner's composed set (``QuickDisplayVisualizerOwner.set_park_reason``): the Visualizer's
+        logical side and capture park, its last frame stays on screen, and the photo background, the other widgets,
+        the frame pacers and display power are untouched. Clearing it resumes only if no other reason remains.
+        Returns whether the Visualizer's state changed (False: no owner, a retired manager, or no change).
+        """
+        owner = self._quick_visualizer_owner
+        if owner is None or self._retired:
+            return False
+        try:
+            return bool(owner.set_settings_session_park(bool(parked)))
+        except Exception:
+            logger.exception("[SETTINGS_SESSION] Visualizer park edge failed parked=%s", parked)
+            return False
+
     def is_selection_suspended(self) -> bool:
         """No selected physical screen is present in this generation."""
         return self._selection_suspended

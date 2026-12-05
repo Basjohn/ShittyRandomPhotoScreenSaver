@@ -60,7 +60,7 @@ from pathlib import Path
 
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0}
-NEGATIVES = ("", "rebuild", "freeze", "collect", "retain")
+NEGATIVES = ("", "rebuild", "freeze", "collect", "retain", "unpark")
 EXPECTS = ("preserved", "full-stop")
 SLOW_GC_MS = 10.0
 #: Private bytes may grow by this much per cycle (a linear fit over the cycles after the warm-up) before A1's memory
@@ -123,6 +123,32 @@ def _native_window(hwnd: int) -> dict:
     return {"exists": bool(user32.IsWindow(hwnd)), "visible": bool(user32.IsWindowVisible(hwnd)),
             "enabled": bool(user32.IsWindowEnabled(hwnd)), "topmost": bool(style & 0x8), "layered": bool(style & 0x80000),
             "region_empty": kind == 1}
+
+
+def native_z_info(dialog_hwnd: int, display_hwnds: list) -> dict:
+    """Windows' owner chain, z-order (top first, only the watched windows) and foreground window for the dialog."""
+    if sys.platform != "win32" or not dialog_hwnd:
+        return {}
+    import ctypes
+
+    user32 = ctypes.WinDLL("user32")
+    user32.GetWindow.restype = ctypes.c_void_p
+    user32.GetWindow.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    user32.GetTopWindow.restype = ctypes.c_void_p
+    user32.GetTopWindow.argtypes = [ctypes.c_void_p]
+    user32.GetForegroundWindow.restype = ctypes.c_void_p
+    watched = {int(dialog_hwnd): "dialog", **{int(h): f"display:{h}" for h in display_hwnds if h}}
+    order, node, guard = [], user32.GetTopWindow(None), 0
+    while node and guard < 4000:
+        if int(node) in watched:
+            order.append(watched[int(node)])
+        node = user32.GetWindow(node, 2)            # GW_HWNDNEXT
+        guard += 1
+    owner = int(user32.GetWindow(dialog_hwnd, 4) or 0)         # GW_OWNER
+    foreground = int(user32.GetForegroundWindow() or 0)
+    return {"dialog_owner": owner, "owner_is_display": owner in {int(h) for h in display_hwnds if h},
+            "z_order_top_first": order, "foreground": foreground,
+            "foreground_is": watched.get(foreground, "other" if foreground else "none")}
 
 
 def _find_named(root, class_name: str) -> list:
@@ -201,6 +227,11 @@ def process_identities(engine) -> dict:
     return result
 
 
+def _ident(value) -> int | None:
+    """``id(value)``, or None for None (``id(None)`` is a real, truthy number)."""
+    return None if value is None else id(value)
+
+
 def counters(engine) -> dict:
     manager = getattr(engine, "display_manager", None)
     store = None
@@ -214,8 +245,8 @@ def counters(engine) -> dict:
             "store_change_marker": store,
             "settings_dialog_active": bool(getattr(engine, "_settings_dialog_active", False)),
             "pending_barrier": getattr(engine, "_pending_runtime_destruction_barrier", None) is not None,
-            "active_dialog": id(getattr(engine, "_active_settings_dialog", None)) or None,
-            "settings_session": id(getattr(engine, "_settings_session", None)) or None}
+            "active_dialog": _ident(getattr(engine, "_active_settings_dialog", None)),
+            "settings_session": _ident(getattr(engine, "_settings_session", None))}
 
 
 def ownership(engine, dialog_generation=None) -> dict:
@@ -307,6 +338,8 @@ class SettingsSessionDriver:
         self._dialog_ref = None
         self._popups: list[dict] = []
         self._retained: list = []
+        self._swap_log: dict[int, list[int]] = {}
+        self._swap_hooked: set[int] = set()
         self._cycle_started = 0.0
         self._installed = False
         self._gc_started_ns = 0
@@ -497,6 +530,7 @@ class SettingsSessionDriver:
             self._later(250, self._start_cycle)
             return
         self.install_dialog_patches()
+        self._hook_swaps(engine)
         index = len(self.cycles)
         self._cycle_started = time.monotonic()
         record = {"index": index, "fired_at": self._now(), "browsed": [], "requests": 0, "popups": 0}
@@ -504,6 +538,14 @@ class SettingsSessionDriver:
         self._current = record
         self.phase = "idle"
         record["before"] = self._snapshot(engine, f"before{index}")
+        record["writes"] = {}
+        self._remove_write_observer()
+
+        def observe(keys, _record=record, _driver=self):
+            _record["writes"].setdefault(_driver.phase, []).extend(sorted(str(k) for k in keys))
+
+        self._write_observer_remove = engine.settings_manager.observe_store_changes(observe)
+        record["writes_observed"] = self._write_observer_remove is not None
         if self.memory_probe is not None:
             self.phase = "probe"
             record["before_census"] = self._census(engine, f"{index}:before")
@@ -516,6 +558,29 @@ class SettingsSessionDriver:
         self._flush()
         self._later(int(self.spec["cycle_timeout_s"] * 1000), partial(self._timeout, index))
         self._later(300, partial(self._poll_ready, index, "shown"))
+
+    _write_observer_remove = None
+
+    def _hook_swaps(self, engine) -> None:
+        """Count every display window's ``frameSwapped``: Qt's own present counter for the photo background (and
+        everything else drawn in that window). Observation only; one slot per window for the run."""
+        for row_unit in list(getattr(getattr(engine, "display_manager", None), "displays", ()) or ()):
+            try:
+                window = row_unit.runtime.window
+                screen = int(row_unit.screen_index)
+                key = _pointer(window)
+                if key is None or key in self._swap_hooked:
+                    continue
+                self._swap_hooked.add(key)
+                log = self._swap_log.setdefault(screen, [])
+                window.frameSwapped.connect(lambda _log=log: _log.append(time.perf_counter_ns()))
+            except Exception as exc:
+                self._event("swap_hook_failed", error=repr(exc))
+
+    def _remove_write_observer(self) -> None:
+        remove, self._write_observer_remove = self._write_observer_remove, None
+        if remove is not None:
+            remove()
 
     def _timeout(self, index: int) -> None:
         record = self._current
@@ -568,6 +633,8 @@ class SettingsSessionDriver:
         record["open"] = self._snapshot(engine, f"open{index}")
         dialog = self._dialog_ref() if self._dialog_ref is not None else None
         if dialog is not None:
+            record["z"] = native_z_info(int(dialog.winId()),
+                                        [row.get("hwnd") for row in display_identities(engine)])
             record["open"]["windows"] = self._display_enabled_states(engine)
             record["open"]["dialogs_alive"] = self._dialog_instances()
         self._flush()
@@ -640,6 +707,10 @@ class SettingsSessionDriver:
             key = "display.sharpen_downscale"
             manager.set(key, not bool(manager.get(key)))
             manager.flush(timeout=5.0)
+        elif kind == "unpark":
+            # The Visualizer is un-parked while the dialog is open: an unparked run must show its work and GPU time
+            # moving, and the park gate must catch it.
+            engine.display_manager.set_settings_session_park(False)
         elif kind == "freeze":
             policy = getattr(engine, "_gc_policy", None)
             if policy is not None:
@@ -677,6 +748,7 @@ class SettingsSessionDriver:
         if record is None or engine is None or record["index"] != index:
             return
         self.session_open = False
+        self._remove_write_observer()
         self.phase = "settled"
         record["settled_perf_ns"] = time.perf_counter_ns()
         record["after"] = self._snapshot(engine, f"after{index}", dialog_generation=record.get("dialog_at_close"))
@@ -708,10 +780,23 @@ class SettingsSessionDriver:
                 "displays": display_identities(engine), "process": process_identities(engine),
                 "counters": counters(engine), "memory": self._memory(),
                 "ownership": ownership(engine, dialog_generation), "gc": gc_record(engine),
-                "windows_total": self._window_count()}
+                "windows_total": self._window_count(), "z": self._foreground(engine)}
         snap["snapshot_ms"] = round((time.perf_counter() - started) * 1000.0, 1)
         self.phase = self_phase
         return snap
+
+    @staticmethod
+    def _foreground(engine) -> dict:
+        try:
+            import ctypes
+
+            user32 = ctypes.WinDLL("user32")
+            user32.GetForegroundWindow.restype = ctypes.c_void_p
+            hwnds = {int(row.get("hwnd") or 0): f"display:{row.get('screen_index')}" for row in display_identities(engine)}
+            fg = int(user32.GetForegroundWindow() or 0)
+            return {"foreground": fg, "foreground_is": hwnds.get(fg, "other" if fg else "none")}
+        except Exception:
+            return {}
 
     @staticmethod
     def _window_count() -> dict:
@@ -750,7 +835,7 @@ class SettingsSessionDriver:
     def state(self) -> dict:
         return {"spec": self.spec, "cycles": self.cycles, "events": self.events, "gc_slow_collections": self.gc_collections,
                 "gc_collections_by_phase": self.gc_by_phase, "popups": self._popups, "exit": self.exit,
-                "dialogs_shown": self._dialogs_shown}
+                "dialogs_shown": self._dialogs_shown, "window_swaps": self._swap_log}
 
     def _flush(self) -> None:
         if self.state_path is not None:
@@ -838,7 +923,9 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
         row = {"index": cycle["index"], "identities_equal_after": same_after, "identities_equal_open": same_open,
                "differences_after": diff_after[:6], "differences_open": diff_open[:6],
                "store_marker": (before["counters"].get("store_change_marker"), after["counters"].get("store_change_marker")),
-               "store_marker_unchanged": marker_equal, "total_ms": cycle.get("total_ms"),
+               "store_marker_unchanged": marker_equal, "writes": cycle.get("writes", {}),
+               "writes_observed": cycle.get("writes_observed", False),
+               "runtime_writes": _runtime_writes(cycle.get("writes", {})), "total_ms": cycle.get("total_ms"),
                "generation": (before["counters"].get("engine_runtime_generation"),
                               after["counters"].get("engine_runtime_generation")),
                "dialog_generation": dialog.get("generation"), "dialog_modal": dialog.get("modal"),
@@ -895,7 +982,14 @@ def _gate_full_stop(completed, rows, a1, changed_cycles) -> None:
 
 
 #: Frame-trace event kinds (``core.performance.frame_trace.FrameTraceEvent``; the live check reads them as numbers too).
+PLACEHOLDER_SHELLS = 3
+CLOSE_COLLECTION_LIMIT_MS = 67.0         # today's legacy collect_retired_generations; a close above it fails
+CLOSE_COLLECTION_RULING_MS = 16.0        # one 60 Hz frame: a close at or above it goes to the lead (recorded, not failed)
 EV_PUBLISH, EV_CONSUME, EV_SWAP, EV_RENDER_MODE_BEGIN = 1, 4, 6, 12
+# The native route (Vulkan and OpenGL native modes) records its resolved logical revision at its draw and swap.
+EV_NATIVE_LOGICAL_DRAW, EV_NATIVE_LOGICAL_SWAP = 86, 87
+SWAP_KINDS = (EV_SWAP, EV_NATIVE_LOGICAL_SWAP)
+CONSUME_KINDS = (EV_CONSUME, EV_NATIVE_LOGICAL_DRAW)
 #: The session's park settles within this long of the dialog's first show (the park's own reply, one frame in flight).
 PARK_SETTLE_MS = 700.0
 #: Pacing windows (ns): the baseline before the first request and the window after the last cycle's settle.
@@ -956,7 +1050,7 @@ def publish_to_swap_ms(events, start_ns: int, stop_ns: int) -> list[float]:
     for ts, kind, _screen, revision, *_rest in events:
         if kind == EV_PUBLISH:
             published.setdefault(revision, ts)
-        elif kind == EV_SWAP and start_ns <= ts < stop_ns and revision in published:
+        elif kind in SWAP_KINDS and start_ns <= ts < stop_ns and revision in published:
             first_swap.setdefault(revision, ts)
     return [(ts - published[revision]) / 1e6 for revision, ts in first_swap.items()]
 
@@ -967,6 +1061,49 @@ def percentiles(values: list[float]) -> dict:
     ordered = sorted(values)
     pick = lambda q: ordered[min(len(ordered) - 1, int(q * (len(ordered) - 1) + 0.5))]
     return {"n": len(ordered), "p50": round(pick(0.5), 2), "p90": round(pick(0.9), 2), "p99": round(pick(0.99), 2)}
+
+
+def _gate_background_and_z(completed, state, rows, gates, fail) -> None:
+    """The photo background keeps presenting while the dialog is open (the windows' own ``frameSwapped`` counter), and
+    the dialog is owned by a display window and above it, with the foreground window recorded around the session."""
+    swaps = {int(k): v for k, v in (state.get("window_swaps") or {}).items()}
+    health, total_open = [], 0
+    for cycle in completed:
+        if "open_perf_ns" not in cycle or "close_perf_ns" not in cycle:
+            continue
+        start = cycle["open_perf_ns"] + int(PARK_SETTLE_MS * 1e6)
+        stop = cycle["close_perf_ns"]
+        seconds = max(1e-9, (stop - start) / 1e9)
+        before_start = cycle.get("request_perf_ns", start) - int(seconds * 1e9)
+        entry = {"index": cycle["index"], "open_seconds": round(seconds, 2), "by_screen": {}}
+        for screen, stamps in swaps.items():
+            opened = sum(1 for ts in stamps if start <= ts < stop)
+            before = sum(1 for ts in stamps if before_start <= ts < cycle.get("request_perf_ns", start))
+            entry["by_screen"][screen] = {"open": opened, "before_same_length": before,
+                                          "open_per_s": round(opened / seconds, 1), "before_per_s": round(before / seconds, 1)}
+            total_open += opened
+        health.append(entry)
+    gates["A1"]["photo_background_swaps"] = health
+    if not swaps:
+        fail("no display window frameSwapped counter was recorded (the photo background's health is unknown)")
+    elif total_open == 0:
+        fail("no display window presented a frame while any dialog was open (the photo background stopped)")
+    z_rows = []
+    for cycle in completed:
+        z, before_z, after_z = cycle.get("z"), cycle["before"].get("z"), cycle["after"].get("z")
+        if not z:
+            continue
+        z_rows.append({"index": cycle["index"], "owner_is_display": z.get("owner_is_display"),
+                       "z_order_top_first": z.get("z_order_top_first"), "foreground_before": (before_z or {}).get("foreground_is"),
+                       "foreground_open": z.get("foreground_is"), "foreground_after": (after_z or {}).get("foreground_is"),
+                       "dialog_topmost": (cycle.get("dialog", {}).get("native") or {}).get("topmost")})
+        if not z.get("owner_is_display"):
+            fail(f"cycle {cycle['index']}: the dialog is not owned by a display window (owner {z.get('dialog_owner')})")
+        order = z.get("z_order_top_first") or []
+        owner_name = f"display:{z.get('dialog_owner')}"
+        if "dialog" in order and owner_name in order and order.index(owner_name) < order.index("dialog"):
+            fail(f"cycle {cycle['index']}: the dialog is below its owner display window {order}")
+    gates["A1"]["dialog_z_order"] = z_rows
 
 
 def _gate_visualizer_park(completed, events, samples, gates, fail) -> None:
@@ -1014,7 +1151,7 @@ def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
         close = cycle.get("close_perf_ns")
         if close is None:
             continue
-        first = next(((ts, revision) for ts, kind, _s, revision, *_r in events if kind == EV_CONSUME and ts >= close
+        first = next(((ts, revision) for ts, kind, _s, revision, *_r in events if kind in CONSUME_KINDS and ts >= close
                       and revision in published), None)
         if first is None:
             fail(f"cycle {cycle['index']}: no Visualizer frame was consumed after the close (it never resumed)")
@@ -1060,6 +1197,12 @@ def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
                  f"{PRIVATE_BASELINE_ALLOWANCE_MB:g} MB")
 
 
+def _runtime_writes(writes: dict) -> list[str]:
+    from core.settings.session_changes import keys_needing_runtime_rebuild
+
+    return keys_needing_runtime_rebuild(key for keys in writes.values() for key in keys)
+
+
 def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, samples, gates) -> None:
     fail = a1["failures"].append
     for row in rows:
@@ -1068,8 +1211,15 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
             fail(f"cycle {index}: identities differ with the dialog open: {row['differences_open']}")
         if not row["identities_equal_after"]:
             fail(f"cycle {index}: identities differ after the close: {row['differences_after']}")
-        if not row["store_marker_unchanged"]:
-            fail(f"cycle {index}: SettingsManager revisions moved {row['store_marker'][0]} -> {row['store_marker'][1]}")
+        # Only a write with a runtime consumer is a failure (core/settings/session_changes.py: the ``ui`` bucket is
+        # dialog state). A marker that moved with no observed write cannot be attributed, so it fails too.
+        if row["runtime_writes"]:
+            fail(f"cycle {index}: writes with a runtime consumer during the session {row['runtime_writes']}")
+        elif not row["store_marker_unchanged"] and not (row["writes_observed"] and row["writes"]):
+            fail(f"cycle {index}: SettingsManager revisions moved {row['store_marker'][0]} -> {row['store_marker'][1]} "
+                 f"with no attributed write")
+        if int(spec.get("browse", 0) or 0) == 0 and row["writes"]:
+            fail(f"cycle {index}: a plain open and close (browse=0) wrote to the store {row['writes']}")
         if row.get("dialogs_alive_open") not in (1, None):
             fail(f"cycle {index}: {row['dialogs_alive_open']} Settings dialogs alive while open")
         reopen = row.get("reopen")
@@ -1083,8 +1233,14 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
         index = cycle["index"]
         if after.get("windows_total") != before.get("windows_total"):
             fail(f"cycle {index}: windows/widgets {before.get('windows_total')} -> {after.get('windows_total')}")
+        # Pre-existing, identical on today's legacy path (negative control run): the lazy tabs not yet built at close
+        # leave their placeholder QWidget wrappers (no native object) behind. Up to PLACEHOLDER_SHELLS of them per
+        # dialog are recorded, not failed; anything else, or any native object, is a survivor.
         survivors = [label for label, entry in (cycle.get("census") or {}).get("retired_survivors", {}).items()
-                     if label.startswith("dialog:") and (entry.get("qobject_wrappers_alive") or entry.get("native_total"))]
+                     if label.startswith("dialog:") and (
+                         entry.get("native_total")
+                         or set(entry.get("qobject_wrappers_alive") or ()) - {"QWidget"}
+                         or (entry.get("qobject_wrappers_alive") or {}).get("QWidget", 0) > PLACEHOLDER_SHELLS)]
         if survivors:
             fail(f"cycle {index}: dialog generation(s) {survivors} still have objects alive after the close")
         left = {k: v for k, v in after["ownership"].get("scheduled_by_generation", {}).items()
@@ -1125,6 +1281,7 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
         fail("no frame trace: the parked Visualizer, the resume and the pacing could not be judged")
     else:
         _gate_visualizer_park(completed, trace_events, samples, gates, fail)
+        _gate_background_and_z(completed, state, rows, gates, fail)
         _gate_resume_and_pacing(completed, trace_events, rows, gates, fail)
     # A9: the no-change half.
     opened_events = [e for e in state.get("events", []) if e["event"] in ("freeze", "reveal_freeze_edge")
@@ -1132,7 +1289,17 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
     for event in opened_events:
         a9["failures"].append(f"a GC freeze ran while a Settings session was open ({event['event']} at {event['at']} s, "
                               f"phase {event.get('phase')})")
-    slow_open = [c for c in state.get("gc_slow_collections", []) if c.get("session_open")]
+    # The ONE collection a close makes (while the park holds, after the dialog's barrier) is the design's, judged by
+    # its own per-close gate below; any other collection of 10 ms or more while a session is open fails.
+    slow_open = [c for c in state.get("gc_slow_collections", [])
+                 if c.get("session_open") and c.get("phase") != "collect_closed_settings_session"]
+    close_ms = [e["ms"] for e in state.get("events", []) if e["event"] == "collect_closed_settings_session"]
+    if close_ms and len(close_ms) != len(completed):
+        a9["failures"].append(f"{len(close_ms)} close collections for {len(completed)} closes (one per close)")
+    if close_ms and max(close_ms) >= CLOSE_COLLECTION_LIMIT_MS:
+        a9["failures"].append(f"a close collection took {max(close_ms)} ms (limit {CLOSE_COLLECTION_LIMIT_MS:g}, today's "
+                              f"legacy collect_retired_generations 67 ms)")
+    gates["A9"]["close_collection_16ms_or_more"] = [ms for ms in close_ms if ms >= CLOSE_COLLECTION_RULING_MS]
     for item in slow_open:
         a9["failures"].append(f"a {item['ms']} ms collection (gen {item['generation']}, phase {item['phase']}) ran "
                               f"while a Settings session was open")
@@ -1140,10 +1307,14 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
     for cycle, row in zip(completed, rows):
         extra = row["tracked"][1] - row["tracked"][0]
         returns.append(extra)
-        if extra > TRACKED_RETURN_TOLERANCE:
+        # The first open imports the Settings modules and fills the theme/style caches (warm-up, recorded); every later
+        # close must return to its baseline.
+        if extra > TRACKED_RETURN_TOLERANCE and cycle["index"] >= WARMUP_CYCLES:
             a9["failures"].append(f"cycle {cycle['index']}: the unfrozen tracked count is {extra} above its pre-open "
                                   f"level after the close (tolerance {TRACKED_RETURN_TOLERANCE})")
-        if row["frozen"][1] != row["frozen"][0]:
+        # A freeze would RAISE the frozen count; objects of the frozen set freed by reference counting (a cache
+        # replaced, a first-open import's temporaries) lower it and are not a freeze.
+        if row["frozen"][1] > row["frozen"][0]:
             a9["failures"].append(f"cycle {cycle['index']}: the frozen count moved {row['frozen'][0]} -> {row['frozen'][1]}")
     gates["A9"].update({"tracked_after_minus_before": returns, "slow_collections": len(state.get("gc_slow_collections", [])),
                         "slow_collections_while_open": len(slow_open),

@@ -112,6 +112,7 @@ class JsonSettingsStore:
         # record of the last committed revision.
         self._open_keys: Optional[set] = None
         self._change_ops = 0
+        self._change_observers: list = []
         self._last_change_set: Optional[ChangeSet] = None
         self.load()
 
@@ -416,6 +417,8 @@ class JsonSettingsStore:
         if not keys:
             return
         self._change_ops += 1
+        for observer in self._change_observers:
+            observer(keys)
         if self._open_keys is not None:
             self._open_keys.update(keys)
             return
@@ -452,6 +455,19 @@ class JsonSettingsStore:
         replaces the whole state)."""
         with self._lock:
             return self._last_change_set
+
+    def observe_changes(self, observer) -> Any:
+        """Call ``observer(keys)`` for every real change, under the store lock, on the writing thread (so it must
+        only record: no store call, no Qt, no logging). The keys are exact, also for writes that publish no notice
+        (``emit_change=False``). Returns the function that removes the observer."""
+        with self._lock:
+            self._change_observers.append(observer)
+
+        def remove() -> None:
+            with self._lock:
+                if observer in self._change_observers:
+                    self._change_observers.remove(observer)
+        return remove
 
     def change_marker(self) -> tuple[int, int]:
         """Moves whenever a write changes the stored state, also inside an open set (where the revision waits)."""

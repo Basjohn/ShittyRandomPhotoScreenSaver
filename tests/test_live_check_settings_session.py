@@ -75,13 +75,32 @@ def _events(cycles, *, park=True, stale=False, slow_after=False):
     return events
 
 
-def _state(cycles, gc_slow=(), events=()):
-    return {"cycles": cycles, "events": list(events), "gc_slow_collections": list(gc_slow), "popups": []}
+def _swaps(cycles, *, stop_during_open=False):
+    """The display window's own frameSwapped stamps: 60/s throughout, or none while any dialog is open."""
+    done = [c for c in cycles if "settled_perf_ns" in c]
+    end = done[-1]["settled_perf_ns"] + 14_000 * MS
+    spans = [(c["open_perf_ns"], c["close_perf_ns"]) for c in done]
+    return {1: [t for t in range(0, end, 16 * MS)
+                if not (stop_during_open and any(a <= t < b for a, b in spans))]}
+
+
+def _state(cycles, gc_slow=(), events=(), window_swaps="default"):
+    swaps = _swaps(cycles) if window_swaps == "default" else window_swaps
+    return {"cycles": cycles, "events": list(events), "gc_slow_collections": list(gc_slow), "popups": [],
+            "window_swaps": swaps}
 
 
 def _run(cycles, spec=None, **kwargs):
-    return analyse_settings_session(_state(cycles), spec=spec or SPEC, returncode=0,
+    return analyse_settings_session(_state(cycles, window_swaps=kwargs.get("window_swaps", "default")),
+                                    spec=spec or SPEC, returncode=0,
                                     trace_events=kwargs.get("trace_events", _events(cycles)), samples=None)
+
+
+def _with_z(cycle, **z):
+    z = {"owner_is_display": True, "dialog_owner": 7, "z_order_top_first": ["dialog", "display:7"],
+         "foreground_is": "other", **z}
+    cycle["z"] = z
+    return cycle
 
 
 def _clean():
@@ -204,3 +223,43 @@ def test_trace_helpers_count_the_visualizers_work_in_a_window():
     assert visualizer_activity(events, 100, 1000)["publishes"] == 1
     assert publish_to_swap_ms(events, 0, 100) == [pytest.approx(6e-6)]
     assert copy.deepcopy(events) == events
+
+
+def test_unpark_is_a_negative_control_the_park_gate_catches():
+    cycles = _clean()
+    summary = analyse_settings_session(_state(cycles), spec={**SPEC, "negative": "unpark"}, returncode=0,
+                                       trace_events=_events(cycles, park=False), samples=None)
+    assert summary["gates"]["negative_control"]["detected"] is True
+    assert "A1" in summary["gates"]["negative_control"]["gate_failed"]
+    assert parse_settings_session("negative=unpark")["negative"] == "unpark"
+
+
+def test_a_missing_or_stopped_photo_background_fails_a1():
+    cycles = _clean()
+    assert any("frameSwapped" in f for f in _run(cycles, window_swaps={})["failures"])
+    stopped = _swaps(cycles, stop_during_open=True)
+    assert any("photo background stopped" in f for f in _run(cycles, window_swaps=stopped)["failures"])
+
+
+def test_a_dialog_not_owned_by_or_below_a_display_window_fails_a1():
+    cycles = _clean()
+    _with_z(cycles[0], owner_is_display=False, dialog_owner=None)
+    assert any("not owned by a display window" in f for f in _run(cycles)["failures"])
+    cycles = _clean()
+    _with_z(cycles[1], z_order_top_first=["display:7", "dialog"])
+    assert any("below its owner" in f for f in _run(cycles)["failures"])
+    cycles = _clean()
+    _with_z(cycles[2])
+    assert _run(cycles)["failures"] == []
+
+
+def test_runtime_key_writes_and_any_write_with_browse_zero_fail_a1():
+    cycles = _clean()
+    cycles[1]["writes"] = {"session": ["timing.interval"]}
+    cycles[1]["writes_observed"] = True
+    assert any("runtime consumer" in f for f in _run(cycles)["failures"])
+    cycles = _clean()
+    cycles[0]["writes"] = {"session": ["ui.last_tab_key"]}
+    cycles[0]["writes_observed"] = True
+    assert any("browse=0" in f for f in _run(cycles, spec={**SPEC, "browse": 0})["failures"])
+    assert not any("browse=0" in f for f in _run(cycles, spec={**SPEC, "browse": 2})["failures"])

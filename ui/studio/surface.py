@@ -294,6 +294,10 @@ class StudioWindowSurface(QObject):
         # Settings may be in a modal exec(); the Studio must not be blocked by it, and it is the sole
         # authoring surface while open.
         window.setModality(Qt.WindowModality.ApplicationModal)
+        # Under a live Settings session the Studio is owned by the same display window as Settings (not by Settings,
+        # which it conceals), so it stays above the displays and hides with them; empty outside a session.
+        from ui.settings_owner import own_window
+        own_window(window)
         window.setMinimumSize(QSize(960, 600))
         # Closing must not stall the Settings window it returns to: with non-persistent graphics the
         # scene graph, the Studio's GL resources and its context are released inside hide(), i.e.

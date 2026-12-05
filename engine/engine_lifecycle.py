@@ -589,6 +589,10 @@ def stop(
             )
             return
         engine._terminal_shutdown_requested = True
+        if getattr(engine, "_settings_session", None) is not None:
+            from engine.settings_session import abort_session
+
+            abort_session(engine)       # a live Settings session ends with the process, without a close decision
         cancel_barrier = getattr(
             pending_barrier, "cancel_for_terminal_shutdown", None
         )
