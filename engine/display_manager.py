@@ -1599,14 +1599,19 @@ class DisplayManager(QObject):
                     settings.get_application_name(),
                 )
             )
-        self._apply_quick_hud_presentation(unit)
+        # The fresh-bind order, unchanged by the live entries' extraction: dimming, pixel shift, halo and glow, chrome.
+        self._apply_quick_dimming(unit)
         auxiliary.configure_pixel_shift(settings.get_bool("accessibility.pixel_shift.enabled"), pixel_shift_rate)
+        self._apply_quick_halo_and_glow(unit)
         self._apply_quick_card_chrome(unit)
 
     def _apply_quick_hud_presentation(self, unit: QuickDisplayUnit) -> list[bool]:
         """Dimming, halo shape and widget glow from the store (one display). Re-callable: the controllers' setters
         compare before they publish. Returns each setter's answer (False: a closed admission, not applied)."""
 
+        return self._apply_quick_dimming(unit) + self._apply_quick_halo_and_glow(unit)
+
+    def _apply_quick_dimming(self, unit: QuickDisplayUnit) -> list[bool]:
         settings = self.settings_manager
         if settings is None:
             return []
@@ -1626,8 +1631,15 @@ class DisplayManager(QObject):
                     settings.get_application_name(),
                 )
             )
-        answers = [auxiliary.set_dimming(dimming_enabled, dimming_opacity / 100.0)]
-        answers.append(auxiliary.set_halo_shape(settings.get("input.halo_shape")))
+        answer = auxiliary.set_dimming(dimming_enabled, dimming_opacity / 100.0)
+        return [bool(answer) if isinstance(answer, bool) else True]
+
+    def _apply_quick_halo_and_glow(self, unit: QuickDisplayUnit) -> list[bool]:
+        settings = self.settings_manager
+        if settings is None:
+            return []
+        auxiliary = unit.runtime.auxiliary_controller
+        answers = [auxiliary.set_halo_shape(settings.get("input.halo_shape"))]
 
         from core.settings.models import InputSettings
         from ui.widget_glow_style import resolve_widget_glow_color
@@ -1789,15 +1801,13 @@ class DisplayManager(QObject):
             logger.warning("[VIS_PRESETS] Dropped stale live reactivation completion mode=%s expected=%s",
                            mode_id, expected_mode)
             return
+        self._quick_view_orbit_pending = None      # as the ordinary completion: motion was rebased by the activation
         self._finish_quick_visualizer_activation()
         self._announce_quick_visualizer_activation_to_takeover()
 
     def _finish_quick_visualizer_activation(self) -> None:
         """What every completed same-mode activation does after its state is persisted (or already stored)."""
 
-        # Motion was rebased by the hidden activation transaction before its first capture. Completion must not
-        # restart it at the authored pose.
-        self._quick_view_orbit_pending = None
         self._refresh_all_quick_context_menus()
         self._refresh_quick_visualizer_edit_content_envelope()
 
@@ -2434,6 +2444,9 @@ class DisplayManager(QObject):
                 "Settings authority has no atomic visualizer preset persistence"
             )
         persist(target.visualizer_config, target.custom_presets)
+        # Motion was rebased by the hidden activation transaction before its
+        # first capture. Completion must not restart it at the authored pose.
+        self._quick_view_orbit_pending = None
         self._widgets_config_snapshot["spotify_visualizer"] = deepcopy(
             target.visualizer_config
         )

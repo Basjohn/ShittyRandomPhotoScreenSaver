@@ -188,18 +188,20 @@ def test_the_hud_apply_follows_the_store_and_a_dimming_change_refreshes_the_menu
     assert [checked(u) for u in manager.displays] == [not initial, not initial]
 
 
-def test_a_fresh_binds_auxiliary_order_is_hud_then_pixel_shift_then_card_chrome(two_displays, monkeypatch):
-    """The split of `_configure_quick_auxiliary` leaves a fresh bind's order as it was: dimming, halo and glow, then the
-    pixel shift, then the card chrome."""
+def test_a_fresh_binds_auxiliary_order_is_the_original(two_displays, monkeypatch):
+    """The split of `_configure_quick_auxiliary` leaves a fresh bind's order as it was on main: dimming, pixel shift,
+    halo, glow, then the card chrome."""
     manager = two_displays
     unit = manager.displays[0]
     seen: list[str] = []
-    monkeypatch.setattr(manager, "_apply_quick_hud_presentation", lambda u: seen.append("hud") or [])
+    auxiliary = unit.runtime.auxiliary_controller
+    monkeypatch.setattr(auxiliary, "set_dimming", lambda *a: seen.append("dimming") or True)
+    monkeypatch.setattr(auxiliary, "configure_pixel_shift", lambda *a: seen.append("pixel_shift") or True)
+    monkeypatch.setattr(auxiliary, "set_halo_shape", lambda *a: seen.append("halo") or True)
+    monkeypatch.setattr(unit.runtime.input_controller, "configure_widget_glow", lambda **k: seen.append("glow") or True)
     monkeypatch.setattr(manager, "_apply_quick_card_chrome", lambda u: seen.append("chrome") or [])
-    monkeypatch.setattr(unit.runtime.auxiliary_controller, "configure_pixel_shift",
-                        lambda *a: seen.append("pixel_shift") or True)
     manager._configure_quick_auxiliary(unit)
-    assert seen == ["hud", "pixel_shift", "chrome"]
+    assert seen == ["dimming", "pixel_shift", "halo", "glow", "chrome"]      # `git show main:engine/display_manager.py`
 
 
 # --- the Visualizer: activation, completion, overlays ----------------------------------------------------------------------
@@ -263,21 +265,29 @@ def test_the_activation_completion_is_the_ordinary_ones_shared_work_and_announce
 
 
 def test_the_ordinary_completion_uses_the_same_shared_work(two_displays, monkeypatch):
-    """One function, not a copy: both completions call `_finish_quick_visualizer_activation`."""
+    """The REAL shared helpers run on both paths; only what they reach (menus, envelope, overlay announce, the
+    coordinator) is recorded, and both completions produce the same work in the same order."""
     manager = two_displays
-    calls: list[str] = []
-    monkeypatch.setattr(manager, "_finish_quick_visualizer_activation", lambda: calls.append("finish"))
-    monkeypatch.setattr(manager, "_announce_quick_visualizer_activation_to_takeover", lambda: calls.append("announce"))
+    seen: list[str] = []
+    monkeypatch.setattr(manager, "_refresh_all_quick_context_menus", lambda: seen.append("menus"))
+    monkeypatch.setattr(manager, "_refresh_quick_visualizer_edit_content_envelope", lambda: seen.append("envelope"))
+    monkeypatch.setattr(manager, "_announce_expanded_overlay_preset", lambda: seen.append("announce"))
+    manager._expanded_display_coordinator = SimpleNamespace(mode_activated=lambda: seen.append("mode_activated"))
     mode, _mine, _theirs = _two_modes()
     owner = _owner(mode, [])
     manager._quick_visualizer_owner = owner
+    manager._quick_view_orbit_pending = ("x", {"a": 1.0})
     manager._complete_live_visualizer_reactivation(mode, expected_owner=owner, expected_mode=mode)
+    live_work = list(seen)
+    seen.clear()
     target = SimpleNamespace(mode=mode, visualizer_config={"mode": mode}, custom_presets={}, source_index=0,
                              target_index=0, custom_presets_changed=False)
     persisted: list = []
     manager.settings_manager.replace_visualizer_runtime_preset_state = lambda config, presets: persisted.append(config)
+    manager._quick_view_orbit_pending = ("x", {"a": 1.0})
     manager._complete_quick_visualizer_preset_change(mode, expected_owner=owner, target=target)
-    assert calls == ["finish", "announce", "finish", "announce"] and len(persisted) == 1
+    assert len(persisted) == 1 and manager._quick_view_orbit_pending is None
+    assert live_work and seen == live_work
 
 
 def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(two_displays, settings_manager):
