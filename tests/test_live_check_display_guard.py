@@ -100,6 +100,44 @@ def test_the_live_check_refuses_before_anything_is_created(monkeypatch, tmp_path
     assert reached == [1]
 
 
+def test_the_hidden_runner_entry_is_gated_like_the_parent(monkeypatch, tmp_path):
+    primary, other = _two_screens()
+    _facts(monkeypatch, "windows", [primary, other], primary)
+    import tools.visualizer_live_check as live_check
+
+    started = []
+    monkeypatch.setattr(live_check, "_runner", lambda *args, **kwargs: started.append(args))
+    run = ["--runner", "--mode", "bubble", "--clip", "none"]
+    assert live_check.main(run) == guard.EXIT_REFUSED                        # no display named
+    assert live_check.main([*run, "--display", "0"]) == guard.EXIT_REFUSED   # the primary
+    assert started == []                                                      # the runner never began
+    assert live_check.main([*run, "--display", "1"]) == 0
+    assert len(started) == 1
+
+
+def test_the_runner_gate_leaves_no_application_for_the_products_bootstrap():
+    """The runner builds the product next, and its Qt Quick bootstrap refuses to run once a QGuiApplication exists
+    (the first real run with the gate in the runner: exit 1, "must run before QApplication creation")."""
+    import os
+    import subprocess
+    import sys
+
+    script = (
+        "import os\n"
+        "os.environ['QT_QPA_PLATFORM'] = 'offscreen'\n"
+        "from PySide6.QtGui import QGuiApplication\n"
+        "from tools import live_check_display_guard as guard\n"
+        "assert guard.guard_runner_entry(None, tool='t') is None\n"
+        "assert QGuiApplication.instance() is None\n"
+        "assert guard.guard_visible_run(None, tool='t') is None\n"
+        "assert QGuiApplication.instance() is not None\n"
+        "print('ok')\n")
+    root = Path(__file__).resolve().parents[1]
+    done = subprocess.run([sys.executable, "-c", script], cwd=root, capture_output=True, text=True, timeout=120,
+                          env={**os.environ, "PYTHONPATH": str(root)})
+    assert done.returncode == 0 and done.stdout.strip() == "ok", done.stderr[-800:]
+
+
 # -- 2. every display generation stays on the named display ----------------------------------------------------------
 
 def test_the_runner_is_given_the_named_display(tmp_path):

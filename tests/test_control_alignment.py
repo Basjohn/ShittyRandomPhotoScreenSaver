@@ -191,6 +191,7 @@ def test_font_combo_width_is_the_shown_family_never_cut_and_never_the_longest_in
         combo.setCurrentIndex(short_index)
         _pump(qt_app)
         # The list still fits every name whole.
+        keep_off_screen(combo.view().window())
         combo.showPopup()
         _pump(qt_app)
         assert combo.view().parentWidget().width() >= widths["long"] > combo.width()
@@ -235,6 +236,7 @@ def test_bounded_combo_keeps_one_width_for_any_entry_and_its_list_shows_the_long
         assert plain.width() > before
         # The list shows the longest entry whole, at the same width on every open, never past the screen.
         longest = _advance(bounded, long_text)
+        keep_off_screen(bounded.view().window())
         widths = []
         for _ in range(3):
             bounded.showPopup()

@@ -20,6 +20,7 @@ from rendering.quick.state import (
     capture_display_identity,
 )
 from rendering.quick.window import QuickDisplayWindow
+from tests._invisible_windows import keep_off_screen
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +63,7 @@ def test_linux_places_window_before_native_host_without_weakening_screen_loss(
         window._on_window_screen_changed(None)
         assert len(losses) == 1
         assert window.binding_loss is losses[0]
+        keep_off_screen(window)
         with pytest.raises(RuntimeError, match="topology-displaced"):
             window.show_on_screen()
     finally:
@@ -89,6 +91,7 @@ def test_show_uses_wayland_output_fullscreen_without_changing_other_platforms(
         screen_index=0, runtime_generation=1, screen=qt_app.primaryScreen(), policy=QuickWindowPolicy(),
     )
     try:
+        keep_off_screen(window)
         window.show_on_screen()
         assert queued == [expected]
         assert window._desired_visible

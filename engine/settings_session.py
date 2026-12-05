@@ -531,10 +531,10 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     finally:
         engine._settings_session = None
         engine._settings_dialog_active = False
-    # A session opened before the reveal made _freeze_revealed_generation return early and nobody retried it: once, now
-    # that the session is gone and the dialog's garbage is collected (a no-op when the generation is already frozen).
+    # Only when this session made the reveal's freeze return early (the engine records it at that early return): once,
+    # now that the session is gone and the dialog's garbage is collected. Never a blanket call at every kept close.
     freeze_revealed = getattr(engine, "_freeze_revealed_generation", None)
-    if callable(freeze_revealed):
+    if callable(freeze_revealed) and getattr(engine, "_reveal_freeze_skipped_for_session", False):
         try:
             freeze_revealed()
         except Exception:

@@ -75,13 +75,16 @@ def _events(cycles, *, park=True, stale=False, slow_after=False):
     return events
 
 
-def _swaps(cycles, *, stop_during_open=False):
-    """The display window's own frameSwapped stamps: 60/s throughout, or none while any dialog is open."""
+def _swaps(cycles, *, stop_during_open=False, stop_after_close=False):
+    """The display window's own frameSwapped stamps: 60/s throughout, none while any dialog is open, or none from a
+    cycle's close to its settle."""
     done = [c for c in cycles if "settled_perf_ns" in c]
     end = done[-1]["settled_perf_ns"] + 14_000 * MS
     spans = [(c["open_perf_ns"], c["close_perf_ns"]) for c in done]
+    after = [(c["close_perf_ns"], c["settled_perf_ns"]) for c in done]
     return {1: [t for t in range(0, end, 16 * MS)
-                if not (stop_during_open and any(a <= t < b for a, b in spans))]}
+                if not (stop_during_open and any(a <= t < b for a, b in spans))
+                and not (stop_after_close and any(a <= t < b for a, b in after))]}
 
 
 def _state(cycles, gc_slow=(), events=(), window_swaps="default"):
@@ -234,11 +237,20 @@ def test_unpark_is_a_negative_control_the_park_gate_catches():
     assert parse_settings_session("negative=unpark")["negative"] == "unpark"
 
 
-def test_a_missing_or_stopped_photo_background_fails_a1():
+def test_a_missing_photo_background_counter_or_one_that_never_returns_after_a_close_fails_a1():
     cycles = _clean()
     assert any("frameSwapped" in f for f in _run(cycles, window_swaps={})["failures"])
-    stopped = _swaps(cycles, stop_during_open=True)
-    assert any("photo background stopped" in f for f in _run(cycles, window_swaps=stopped)["failures"])
+    silent = _swaps(cycles, stop_after_close=True)
+    assert any("did not come back" in f for f in _run(cycles, window_swaps=silent)["failures"])
+
+
+def test_no_frames_while_the_session_is_open_is_the_parked_visualizer_not_a_failure():
+    # Live, Display 1, bubble (20261205_r1_repro): 0, 0 and 2 swaps while open, 76 to 85 per second with the park off
+    # and before the request: the parked Visualizer is the window's only animator. Judged by the return after the close.
+    cycles = _clean()
+    summary = _run(cycles, window_swaps=_swaps(cycles, stop_during_open=True))
+    assert not any("presented a frame" in f or "did not come back" in f for f in summary["failures"])
+    assert summary["gates"]["A1"]["photo_background_open_total"] == 0
 
 
 def test_a_dialog_not_owned_by_or_below_a_display_window_fails_a1():

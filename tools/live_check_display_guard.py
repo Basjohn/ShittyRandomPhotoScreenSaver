@@ -83,6 +83,27 @@ def guard_visible_run(display: int | None, *, tool: str) -> int | None:
     return EXIT_REFUSED
 
 
+def release_application() -> None:
+    """Delete the application :func:`read_screens` created, when it did: the product's own bootstrap must find no
+    ``QGuiApplication`` (``configure_quick_graphics`` refuses to run after one exists)."""
+    global _app_keepalive
+    if _app_keepalive is None:
+        return
+    import shiboken6
+
+    application, _app_keepalive = _app_keepalive, None
+    shiboken6.delete(application)
+
+
+def guard_runner_entry(display: int | None, *, tool: str) -> int | None:
+    """The hidden runner's gate (the process that goes on to build the product): the parent's rule, then no
+    application is left behind for the product's bootstrap to trip over."""
+    try:
+        return guard_visible_run(display, tool=tool)
+    finally:
+        release_application()
+
+
 def screen_for_display(display: int | None):
     """The runner's screen for the named display, or None on an offscreen platform without one.
 
