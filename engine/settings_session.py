@@ -122,6 +122,9 @@ class SettingsSession:
         self.live_failed = ""
         self.live_disabled = ""
         self.live_applies = 0
+        # ``(key, outstanding keys)`` while a key the classifier refuses blocks the per-edit apply: a drain that writes
+        # neither that key nor a key outside the set cannot change the outcome and is skipped without reading the store.
+        self.live_blocked: tuple[str, frozenset[str]] | None = None
         self.live_poster = None
         self._live_post = None
         self._live_lock = threading.Lock()
@@ -208,7 +211,10 @@ class SettingsSession:
         """``{key: (what the display presents, what is stored)}`` for the keys of ``keys`` with a runtime consumer whose
         stored value the display does not show. The display shows ``presented[key]`` after a live apply, else the
         session's start value (the journal). A key with no start value counts (``UNREADABLE``: it never classifies);
-        a key that is neither presented nor journaled (a revert restored it and the display never left it) does not."""
+        a key that is neither presented nor journaled (a revert restored it and the display never left it) does not.
+
+        ``presented`` (and the values returned here) hold the store's own objects by reference, not copies. That is safe
+        only because the store never mutates a stored value in place: every write replaces the object under its key."""
         changes: dict[str, tuple[Any, Any]] = {}
         for key in keys_needing_runtime_rebuild(keys):
             if key in self.presented:
@@ -272,6 +278,7 @@ class SettingsSession:
         self.unjournaled.clear()
         self.presented.clear()
         self.live_outstanding.clear()
+        self.live_blocked = None
         self.begin_widget_theme = self.begin_widget_catalog = _UNREAD
 
     def end(self) -> None:
@@ -755,8 +762,17 @@ def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reas
     """Whether the rebuild this close would take can be an in-place appearance apply instead (L2-b): only when every
     reason is a net changed store key (no unrecorded store, no Widget theme change, no outside-store note, no sources
     change) and the exact keys and leaves classify as appearance. Reads the journal, which the caller discards after."""
+    from engine.settings_live_apply import LiveApplyPlan, classify_changes
+
     session.live_plan, session.live_refusal = None, ""
-    if not reasons or sources_changed:
+    if sources_changed:
+        return
+    if not reasons:
+        if session.live_applies:
+            # L2-c: nothing is net changed, but live applies swapped the widgets snapshot while open, possibly to a value
+            # a later edit took back (a held look leaf read into the snapshot by a chrome drain, then reverted). The empty
+            # plan replaces the snapshot from the final store and unparks, so a kept generation never keeps a stale one.
+            session.live_plan = LiveApplyPlan(frozenset(), frozenset(), ())
         return
     if len(net_keys) != len(reasons):
         session.live_refusal = "a reason other than a changed store key: " + "; ".join(reasons[len(net_keys):][:3])
@@ -765,8 +781,6 @@ def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reas
     if not callable(peek):
         session.live_refusal = "the store cannot be read for the current values"
         return
-    from engine.settings_live_apply import LiveApplyPlan, classify_changes
-
     # Each key is compared with what the display PRESENTS (L2-c: a live apply's value, else the start value), so what
     # the per-edit path already applied is neither applied again nor missed. Nothing outstanding: the empty plan (the
     # snapshot and the unpark only) keeps the generation.
@@ -858,11 +872,12 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
 
     # L2-b: a close whose whole net change is appearance is applied to the kept generation; any refusal is logged once
     # and the full rebuild below runs unchanged.
+    # A close with no reason carries a plan only when live applies ran (L2-c): its empty plan refreshes the snapshot, and
+    # if even that refuses, the full rebuild is the one route known to end the stale state.
     applied_live = None
-    if rebuild and session.live_plan is not None:
+    if session.live_plan is not None:
         applied_live = _apply_appearance_in_place(engine, session)
-        if applied_live is not None:
-            rebuild = False
+        rebuild = applied_live is None
 
     if rebuild:
         # Today's full-stop route, unchanged: the session ends first so the replacement generation freezes normally.

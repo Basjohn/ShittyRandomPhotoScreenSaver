@@ -291,7 +291,8 @@ def test_the_revert_write_back_alone_returns_the_display(lrig):
     assert rig.order[4:] == ["snapshot", ("families", ["clock3"]), ("hud", True)]
     assert session.live_outstanding == set() and session.live_applies == 2
     _close(rig)
-    assert rig.stops == [] and rig.order[7:] == ["unpark"]                # nothing changed: the plain kept close
+    # Nothing changed, but live applies ran: the close's empty plan (the snapshot from the final store, the unpark).
+    assert rig.stops == [] and rig.order[7:] == ["snapshot", "unpark"]
 
 
 def test_a_revert_closed_before_its_drain_is_applied_by_the_close(lrig):
@@ -333,6 +334,85 @@ def test_a_drain_after_the_close_does_nothing(lrig):
     live_edit.drain(rig.engine, session.serial)
     _deliver()
     assert rig.order == order
+
+
+def test_a_stale_drain_never_reaches_the_next_session(lrig):
+    """`session.serial != serial` in `drain`: the first session's drain, run after a second session opened, neither takes
+    the second session's keys nor applies anything."""
+    rig = lrig
+    rig.open()
+    first = rig.engine._settings_session
+    rig.manager.set("widgets.clock3.bg_color", _clock3_colour())     # its drain is posted, not yet delivered
+    _close(rig)
+    rig.open()
+    second = rig.engine._settings_session
+    assert second is not first and second.serial != first.serial
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    order = list(rig.order)
+    live_edit.drain(rig.engine, first.serial)
+    assert rig.order == order and second._live_pending == {"widgets.global"}    # nothing taken, nothing applied
+    _deliver()                                                       # the first poster's post runs too: still nothing
+    assert rig.order[len(order):] == ["snapshot", "chrome", ("families", None)]   # only the second session's own drain
+    _close(rig)
+
+
+def test_a_drain_against_a_replaced_generation_applies_nothing_and_stops(lrig):
+    """`_manager_is_the_sessions` in `_apply_outstanding`: a display generation that is not the session's is never
+    touched, and the per-edit path stops for the session (the close decides, as it does for a replaced generation)."""
+    rig = lrig
+    rig.open()
+    session = rig.engine._settings_session
+    manager = rig.engine.display_manager
+    manager._runtime_generation = session.runtime_generation + 1
+    try:
+        rig.manager.set("widgets.clock3.bg_color", _clock3_colour())
+        _deliver()
+        assert rig.order == ["park"] and session.live_disabled and session.live_applies == 0
+    finally:
+        manager._runtime_generation = session.runtime_generation
+
+
+def test_a_blocked_drain_skips_the_store_read_until_the_blocking_key_or_a_new_key_is_written(lrig, monkeypatch):
+    """`session.live_blocked` in `_apply_outstanding`: while an unknown key blocks, a drain over keys already outstanding
+    does not read the store; writing the blocking key (or a new key) reads it again."""
+    rig = lrig
+    rig.open()
+    session = rig.engine._settings_session
+    zone = rig.manager.get("widgets.clock.timezone")
+    rig.manager.set("widgets.clock.timezone", "synth/zone")
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    _deliver()
+    assert session.live_blocked is not None and session.live_blocked[0] == "widgets.clock"
+    reads = []
+    real = session.outstanding_changes
+    monkeypatch.setattr(session, "outstanding_changes", lambda peek, keys: reads.append(set(keys)) or real(peek, keys))
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.3)     # already outstanding: skipped
+    _deliver()
+    assert reads == [] and rig.order == ["park"]
+    rig.manager.set("accessibility.dimming.opacity", 44)            # a new key: read again, still blocked
+    _deliver()
+    assert len(reads) == 1 and rig.order == ["park"]
+    rig.manager.set("widgets.clock.timezone", zone)                 # the blocking key: read again, now applied
+    _deliver()
+    assert len(reads) == 3 and session.live_blocked is None          # (the second read: the recorded presented)
+    assert rig.order == ["park", "snapshot", "chrome", ("families", None), ("hud", True)]
+
+
+def test_an_error_after_the_apply_ran_makes_the_close_rebuild(lrig, monkeypatch):
+    """`session.live_applies != applies_before` in `drain`: the display shows an apply `presented` may not name."""
+    rig = lrig
+    rig.open()
+    session = rig.engine._settings_session
+
+    def boom(*_a, **_k):
+        raise RuntimeError("synth bookkeeping failure")
+    monkeypatch.setattr(live, "presented_value", boom)
+    rig.manager.set("widgets.clock3.bg_color", _clock3_colour())
+    _deliver()
+    assert rig.order == ["park", "snapshot", ("families", ["clock3"])]
+    assert session.live_disabled and session.live_failed
+    _close(rig)
+    assert rig.stops == REBUILD
 
 
 def test_an_open_phase_write_is_drained_once_the_session_is_open(lrig):
@@ -441,6 +521,215 @@ def test_two_sequential_applies_equal_a_fresh_bind_of_the_final_store(qt_app, wi
     finally:
         _close_runtime(qt_app, fresh_runtime, fresh_factory)
         _close_runtime(qt_app, runtime, factory)
+
+
+@pytest.mark.qt
+def test_a_targeted_apply_leaves_another_familys_baseline_where_it_was(qt_app):
+    """F2: `_presented_inputs` in `OrdinaryFamilyPresentationBinder.apply_live_appearance`. The snapshot a targeted apply
+    carries can hold a second family's newer value (written between the drain's read and the snapshot swap); that family
+    was not presented, so its later apply must still be compared with what it shows. Both end equal to a fresh bind."""
+    before = {"clock": {"enabled": True}, "media": {"enabled": True}, "global": _global()}
+    raced = {"clock": {"enabled": True, "color": _moved("clock", "color")},
+             "media": {"enabled": True, "color": _moved("media", "color")}, "global": _global()}
+    runtime, factory, binder, built = _bound(qt_app, 933, "clock", before, _shadows())
+    fresh_runtime, fresh_factory, fresh_binder, fresh_built = _bound(qt_app, 934, "clock", raced, _shadows())
+    try:
+        if not {"clock", "media"} <= set(built) or not {"clock", "media"} <= set(fresh_built):
+            pytest.skip("clock and media are not both admitted in this offscreen rig")
+        clock_plan, _ = live.classify_changes({"widgets.clock": (before["clock"], raced["clock"])})
+        media_plan, _ = live.classify_changes({"widgets.media": (before["media"], raced["media"])})
+        assert "clock" in binder.apply_live_appearance(raced, _shadows(), clock_plan.target_family_ids)
+        assert "media" not in clock_plan.target_family_ids
+        assert "media" in binder.apply_live_appearance(raced, _shadows(), media_plan.target_family_ids)
+        for identity in built:
+            live_model = binder.presentation_for_widget_id(identity).model
+            fresh_model = fresh_binder.presentation_for_widget_id(identity).model
+            assert live_model.config == fresh_model.config, identity
+            assert live_model.style == fresh_model.style, identity
+    finally:
+        _close_runtime(qt_app, fresh_runtime, fresh_factory)
+        _close_runtime(qt_app, runtime, factory)
+
+
+def _skip_osd(manager):
+    if any("system_audio_osd" in unit.presenter.bound_widget_ids for unit in manager.displays):
+        pytest.skip("the OSD family is still bound in this rig")
+
+
+def test_a_second_key_written_between_the_read_and_the_snapshot_swap_is_applied_by_the_next_drain(real_rig, monkeypatch):
+    """F2 through the session: the seam is `replace_widgets_snapshots` (the swap the drain's apply starts with). The
+    write it makes there lands in the targeted apply's snapshot without being part of its plan; the next drain applies it
+    instead of finding the family's baseline already moved."""
+    rig, manager = real_rig
+    _skip_osd(manager)
+    start = _clock_configs(manager)
+    rig.open()
+    session = rig.engine._settings_session
+    real_swap = manager.replace_widgets_snapshots
+    raced = {"done": False}
+
+    def swap():
+        if not raced["done"]:
+            raced["done"] = True
+            rig.manager.set("widgets.clock.color", _moved("clock", "color"))
+        real_swap()
+    monkeypatch.setattr(manager, "replace_widgets_snapshots", swap)
+    rig.manager.set("widgets.clock2.bg_color", _clock3_colour())        # targets clock2 only
+    assert session.live_applies == 0
+    _deliver()
+    _deliver()
+    assert raced["done"] and session.live_failed == "" and session.live_applies == 2
+    assert all(c != o for c, o in zip(_clock_configs(manager), start))          # clock took the raced key
+    assert session.live_outstanding == set()
+    _close(rig)
+    assert rig.stops == [] and rig.engine.display_manager is manager
+
+
+def _f1_trace(rig, manager, steps):
+    """F1's trace: a look leaf to V' (held), chrome to C' (its drain's snapshot now holds V'), chrome back, V back."""
+    for step in steps:
+        step()
+        _deliver()
+
+
+def test_a_kept_close_after_live_applies_replaces_a_stale_snapshot(real_rig):
+    """F1: `if session.live_applies:` in `_plan_live_apply`. Nothing is net changed and nothing is stale against
+    `presented`, but the chrome drain read the held look leaf into the snapshot; the close's empty plan replaces it."""
+    rig, manager = real_rig
+    _skip_osd(manager)
+    key, value = _look_edit()
+    leaf = key.rsplit(".", 1)[1]
+    rig.open()
+    start_look = rig.manager.get(key)
+    start_chrome = rig.manager.get("widgets.global.widget_opacity_adjust")
+    _f1_trace(rig, manager, [
+        lambda: rig.manager.set(key, value),
+        lambda: rig.manager.set("widgets.global.widget_opacity_adjust", 0.2),
+        lambda: rig.manager.set("widgets.global.widget_opacity_adjust", start_chrome),
+        lambda: rig.manager.set(key, start_look),
+    ])
+    assert manager._widgets_config_snapshot["spotify_visualizer"][leaf] == value        # the stale V'
+    _close(rig)
+    assert rig.stops == [] and rig.engine.display_manager is manager
+    assert manager._widgets_config_snapshot["spotify_visualizer"] == rig.manager.get_widgets_map()["spotify_visualizer"]
+    assert manager._widgets_config_snapshot == rig.manager.get_widgets_map()
+
+
+def test_the_same_trace_through_store_step_undo_replaces_the_stale_snapshot(real_rig, qt_app):
+    """F1 with the writes back made by L2-e's Undo (`SettingsUndo._write_store_step`), not by direct sets."""
+    from PySide6.QtWidgets import QWidget
+    from ui.settings_undo import SettingsUndo, store_step
+    rig, manager = real_rig
+    _skip_osd(manager)
+    key, value = _look_edit()
+    rig.open()
+    host = QWidget()                     # never shown: the undo owner's window
+    owner = SettingsUndo(host, settings=rig.manager)
+
+    def step(write):
+        def run():
+            with store_step(host, rig.manager):
+                write()
+        return run
+    try:
+        _f1_trace(rig, manager, [
+            step(lambda: rig.manager.set(key, value)),
+            step(lambda: rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)),
+            owner.undo,
+            owner.undo,
+        ])
+        assert not owner.can_undo
+        assert manager._widgets_config_snapshot["spotify_visualizer"] != rig.manager.get_widgets_map()["spotify_visualizer"]
+        _close(rig)
+        assert rig.stops == [] and manager._widgets_config_snapshot == rig.manager.get_widgets_map()
+    finally:
+        host.deleteLater()
+
+
+def test_no_apply_entry_writes_to_the_store(real_rig):
+    """Every entry the drains and the close call reads the store only: an observer added after the test's writes hears
+    nothing through the drains and the kept close."""
+    rig, manager = real_rig
+    _skip_osd(manager)
+    rig.open()
+    rig.manager.set("widgets.clock.bg_color", _moved("clock", "bg_color"))
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    rig.manager.set("accessibility.dimming.opacity", 44)
+    rig.manager.set("input.halo_shape", "synth")
+    rig.manager.set(*_look_edit())
+    rig.manager.set("widgets.spotify_visualizer.fullscreen_overlays.font_size",
+                    int(require_canonical_default("widgets.spotify_visualizer.fullscreen_overlays.font_size")) + 6)
+    heard: list = []
+    remove = rig.manager.observe_store_changes(lambda keys, previous=None: heard.extend(keys))
+    try:
+        _deliver()
+        assert rig.engine._settings_session.live_applies == 1
+        _close(rig)
+    finally:
+        remove()
+    assert rig.stops == [] and heard == []
+
+
+# --- P: the settings notice does not start a style fade on the parked Visualizer --------------------------------------------
+
+_OVERLAY_KEY = "widgets.spotify_visualizer.fullscreen_overlays.font_size"
+
+
+def _notice(engine, key):
+    from types import SimpleNamespace
+    from engine.screensaver_engine import ScreensaverEngine
+    ScreensaverEngine._on_settings_changed(engine, SimpleNamespace(data={"key": key}))
+
+
+def test_the_overlay_notice_does_not_refresh_the_style_while_a_session_is_open(lrig):
+    """The `_settings_session` guard in `ScreensaverEngine._on_settings_changed`."""
+    rig = lrig
+    calls = []
+    rig.live_manager.refresh_expanded_display_style = lambda: calls.append("refresh") or True
+    for key in ("widgets", "widgets.spotify_visualizer", _OVERLAY_KEY):
+        _notice(rig.engine, key)
+    assert len(calls) == 3                                           # no session: the route runs
+    rig.open()
+    for key in ("widgets", "widgets.spotify_visualizer", _OVERLAY_KEY):
+        _notice(rig.engine, key)
+    assert len(calls) == 3                                           # an open session: never
+    _close(rig)
+    _notice(rig.engine, _OVERLAY_KEY)
+    assert len(calls) == 4
+
+
+def test_the_overlay_style_at_a_kept_close_is_what_a_fresh_bind_publishes(real_rig):
+    """The second half: the notice is dropped while open, and the close's Visualizer HUD group hands the owner and the
+    scene what `_publish_expanded_overlays` (a takeover's creation) resolves from the final store."""
+    from types import SimpleNamespace
+    from core.settings.fullscreen_overlays import resolve_display_style
+    from tests.test_settings_live_apply_l2b_manager import _two_modes
+    from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
+    rig, manager = real_rig
+    _skip_osd(manager)
+    heard: list = []
+    manager._quick_visualizer_owner = SimpleNamespace(
+        is_retired=False, controller=SimpleNamespace(mode_id=_two_modes()[0]),
+        set_expanded_display_style=lambda style: heard.append(style) or True,
+        set_settings_session_park=lambda parked: heard.append(("park", parked)) or True)
+    manager._quick_visualizer_unit = manager.displays[0]
+    try:
+        rig.open()
+        rig.manager.set(_OVERLAY_KEY, int(require_canonical_default(_OVERLAY_KEY)) + 6)
+        _notice(rig.engine, _OVERLAY_KEY)
+        _deliver()
+        assert heard == [("park", True)]                             # no style call while parked
+        _close(rig)
+        assert rig.stops == []
+        section = rig.manager.get("widgets.spotify_visualizer")
+        styles = [entry for entry in heard if not isinstance(entry, tuple)]
+        assert heard.index(("park", False)) < heard.index(styles[0])     # after the unpark
+        assert styles[-1] == resolve_display_style(section.get("fullscreen_overlays"))
+        scene = manager.displays[0].runtime.scene_controller
+        assert dict(scene._visualizer_overlay_config) == dict(resolve_expanded_overlay_config(section))
+    finally:
+        manager._quick_visualizer_owner = None
+        manager._quick_visualizer_unit = None
 
 
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: E402,F401  (fixture)

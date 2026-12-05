@@ -15,7 +15,9 @@ One drain, on the GUI thread, for the open session only:
   outstanding. A key with no runtime consumer is not looked at.
 * it goes through L2-b's classifier unchanged. Anything it does not name, or a mix, is not applied and touches nothing:
   it stays outstanding, so later edits wait too (their apply would otherwise carry a snapshot holding the unapplied
-  change), until it is reverted or the dialog closes, where the close decides as today. A Widget theme change waits too.
+  change), until it is reverted or the dialog closes, where the close decides as today. While such a key blocks, a
+  drain that writes neither it nor a new key is skipped before any store read (``live_blocked``). A Widget theme change
+  waits too (read after the classifier, the cheaper check).
 * the Visualizer stays parked: the groups that need it running (``PARKED_DEFERRED_GROUPS``: the same-mode activation and
   the expanded overlays) are held for the close; nothing here unparks or activates. A frame or shadow change the
   admitted Visualizer card refuses (it takes them at construction) is held as well.
@@ -75,12 +77,27 @@ def drain(engine: Any, serial: int) -> None:
     keys = session.take_live_keys()
     if session.state != OPEN:
         return                             # closing: the close decides from the same journal and presented values
+    applies_before = session.live_applies
     try:
         _apply_outstanding(engine, session, keys)
-    except Exception as exc:               # nothing of the apply ran (it catches its own): stop, the close decides
+    except Exception as exc:
+        # The planning or the bookkeeping raised (``apply_live_appearance`` catches its own errors). When it raised
+        # after this drain's apply ran (recording ``presented``), the display may show values ``presented`` does not
+        # name, so the close must rebuild; before it, nothing was applied and the close decides as L2-b's.
+        if session.live_applies != applies_before:
+            session.live_failed = session.live_failed or f"the per-edit bookkeeping failed: {type(exc).__name__}: {exc}"
         session.live_disabled = f"the per-edit planning failed: {type(exc).__name__}: {exc}"
         logger.warning("[SETTINGS_SESSION] Per-edit appearance apply stopped serial=%s: %s", session.serial,
                        session.live_disabled, exc_info=True)
+
+
+def _refused_key(changes, why: str) -> str | None:
+    """The change key the classifier's refusal names (it reports the first key it cannot place, as ``key: ...`` or
+    ``key.leaf: ...``); None when the refusal names no single key."""
+    for key in sorted(changes, key=len, reverse=True):
+        if why.startswith(f"{key}:") or why.startswith(f"{key}."):
+            return key
+    return None
 
 
 def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) -> None:
@@ -98,21 +115,31 @@ def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) ->
     if not callable(peek) or not _manager_is_the_sessions(manager, session):
         session.live_disabled = "no store to read or the display generation is not the session's"
         return
+    blocked = session.live_blocked
+    if blocked is not None and blocked[0] not in keys and set(keys) <= blocked[1]:
+        # The key the classifier refused is unchanged since and nothing new is outstanding: the outcome is the same, so
+        # neither the store nor the classifier is read again.
+        return
+    session.live_blocked = None
     changes = session.outstanding_changes(peek, set(keys) | session.live_outstanding)
     session.live_outstanding = set(changes)
     if not changes:
         return
-    if session.widget_theme_changes():
-        return                             # the families would project the new theme: the close rebuilds for it
-    plan, why = classify_changes(changes)
+    plan, why = classify_changes(changes)          # the cheap plain-data check first
     if plan is None:
+        blocker = _refused_key(changes, why)
+        if blocker is not None:
+            session.live_blocked = (blocker, frozenset(changes))
         logger.debug("[SETTINGS_SESSION] Edit not applied live serial=%s: %s", session.serial, why)
         return
     live_plan = without_groups(plan, PARKED_DEFERRED_GROUPS)
     if live_plan is None:
         return                             # only what the close applies after the unpark
+    if session.widget_theme_changes():
+        return                             # the families would project the new theme: the close rebuilds for it
     if live_plan.needs_no_visualizer_card and manager.has_visualizer_card():
         return                             # the card takes its frame and shadow at construction: the close decides
+    session.live_applies += 1              # counted before it runs: a drain that raises after it knows it ran
     reason = apply_live_appearance(manager, live_plan, lambda: None)      # the Visualizer stays parked
     if reason is not None:
         session.live_failed = session.live_disabled = reason
@@ -122,6 +149,5 @@ def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) ->
     for key, (shown, current) in changes.items():
         session.presented[key] = presented_value(key, shown, current, PARKED_DEFERRED_GROUPS)
     session.live_outstanding = set(session.outstanding_changes(peek, changes))
-    session.live_applies += 1
     logger.debug("[SETTINGS_SESSION] Edit applied live serial=%s groups=%s held=%s", session.serial,
                  sorted(live_plan.groups), sorted(session.live_outstanding))

@@ -530,7 +530,10 @@ class JsonSettingsStore:
 
     def observe_changes(self, observer) -> Any:
         """Call ``observer(keys, previous)`` for every real change, under the store lock, on the writing thread (so it
-        must only record: no store call, no Qt, no logging). The keys are exact, also for writes that publish no notice
+        must only record: no store call, no logging, no Qt call that runs anything). The one thing allowed beyond
+        recording is POSTING a queued signal emission or event to another thread's loop, which runs nothing here and
+        cannot call back into the store (the Settings session's L2-c drain post and L2-d's link do exactly this; a
+        direct or blocking connection, or any call that can reach the store, would run under this lock). The keys are exact, also for writes that publish no notice
         (``emit_change=False``). ``previous`` is a lazy read-only ``PreviousValues``: ``previous[key]`` is a copy of that
         key's value before the write, made when read and valid ONLY during this call (read it, never change it)
         (``session_changes.ABSENT``: the key did not exist); a load passes ``{}`` with the ``STORE_RELOADED`` key.
