@@ -2023,8 +2023,17 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       `test_waveform_studio_lifecycle` (2), `test_waveform_studio_editors` (1), and
       `test_studio_exit_single_transition` and `test_studio_mode_switch_bindings` (the Studio refuses to open
       without a native window). Suspected: the camera save fix (slice 6) changed the route these tests pin, or
-      regressed a view row. Agent `aa201937a042fb248` (Sonnet 5.5 Medium, worktree, 5 Dec) classes each as stale
-      test, product regression or unrelated, with evidence. Was:
+      regressed a view row. Classed and merged 5 Dec (agent `aa201937a042fb248`, worktree retired; the six files
+      and six neighbours pass on main, each run alone). One regression from slice 6, fixed: the view write stored
+      pose keys with "Include current camera view" off, where the tab save kept the saved pose
+      (`ui/studio/settings_link.py` `_commit_view_only` now declines that case, so the tab save runs; no real row
+      could reach it). Stale: the drag and lifecycle tests counted only the tab save; they count either durable
+      route and still assert nothing written while moving and one write per release. Unrelated: the response
+      editor paint check assumed an opaque panel (the Studio density change of 5 Dec made it translucent; not
+      confirmed that it passed before the camera merge), and two window-surface files run alone had no native
+      core loaded (a `native_core_loaded` fixture). Lesson for the lead's reviews: a change to a Studio commit
+      route runs the Studio drag, lifecycle and view files before merge, not only the new route's own tests.
+      The whole Studio set, each file alone, is re-run by agent (id below). Was:
       `tests/test_studio_exit_every_mode.py` fails 12 tests and a
       teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
       `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
