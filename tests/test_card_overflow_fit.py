@@ -136,7 +136,8 @@ def test_friend_pulse_quiet_state_fits_every_content_extent(qt_app, extent):
 
 # --------------------------------------------------------------------------- Feed Grid
 
-def _news_root(*, widget_id="feeds_news_anime", extent=None, view_mode="grid", show_images=True, stories=12):
+def _news_root(*, widget_id="feeds_news_anime", extent=None, view_mode="grid", show_images=True, stories=12,
+               summary="", art_dir=None):
     from core.feeds.models import FeedDocument, FeedHealth, FeedItem, FeedRefreshResult, FeedSnapshot
     from rendering.quick.widgets.feeds import FeedPresentationConfig, FeedPresentationModel, FeedPresentationStyle
     from ui.font_registration import ensure_custom_fonts
@@ -150,10 +151,22 @@ def _news_root(*, widget_id="feeds_news_anime", extent=None, view_mode="grid", s
     model._active = True  # Test-only consumer admission; no runtime/network owner.
     now = time()
     items = tuple(FeedItem(str(i), f"Story number {i} with a title long enough to need its ellipsis in the tile",
-                           f"https://example.test/{i}", author="MyAnimeList") for i in range(stories))
+                           f"https://example.test/{i}", author="MyAnimeList",
+                           summary=summary) for i in range(stories))
+    local = ()
+    if art_dir is not None:
+        from PySide6.QtGui import QImage
+        image = QImage(64, 36, QImage.Format.Format_ARGB32)
+        image.fill(0xff808080)
+        paths = []
+        for i in range(stories):
+            path = Path(art_dir) / f"a{i}.png"
+            assert image.save(str(path))
+            paths.append((str(i), path.as_uri()))
+        local = tuple(paths)
     model.on_feed_runtime_result(FeedRefreshResult(
         "available", FeedSnapshot(FeedDocument("MyAnimeList", "https://example.test", "rss20", items), now),
-        FeedHealth(last_success_at=now)), from_cache=False)
+        FeedHealth(last_success_at=now), local_artwork_by_item=local), from_cache=False)
     if extent is not None:
         model.set_content_extent(*extent)
     engine, component, root = _load("FeedPresentation.qml", "feedModel", model)
@@ -222,6 +235,87 @@ def test_feed_list_rows_fit_the_body_too(qt_app, extent, view_mode):
         for row in column.childItems():
             if row.isVisible() and row.height() > 0.0:
                 assert row.mapToItem(body, 0.0, row.height()).y() <= body.height() + EPS
+    finally:
+        root.setParentItem(None)
+        root.deleteLater()
+        qt_app.processEvents()
+
+
+LONG_SUMMARY = ("The full announcement runs on for several sentences so that a summary of three lines is "
+                "available to fill whatever room the tile has left after its title and before its meta line.")
+
+
+def _text_content_height(item) -> float:
+    found = 0.0
+    for child in item.childItems():
+        value = child.property("contentHeight")
+        if value is not None:
+            found = max(found, float(value))
+        found = max(found, _text_content_height(child))
+    return found
+
+
+def _visible_runs(root):
+    found = []
+    for child in root.childItems():
+        if not child.isVisible():
+            continue
+        if child.objectName() == "shadowedText":
+            found.append(child)
+        found.extend(_visible_runs(child))
+    return found
+
+
+def _assert_tile_text_never_overlaps(tile, label):
+    """No two visible text items of one tile intersect and each stays above the tile's inner bottom."""
+    texts = []
+    for item in _visible_runs(tile):
+        if item.height() > 0.0:
+            top = item.mapToItem(tile, 0.0, 0.0).y()
+            # The painted run, not just its box: a Text taller than a short box still paints all its lines.
+            painted = max(item.height(), _text_content_height(item))
+            texts.append((str(item.property("text"))[:12], top, top + painted))
+    inner_bottom = tile.height() - 1.0
+    for kind, top, bottom in texts:
+        assert bottom <= inner_bottom + EPS, (label, kind, bottom, inner_bottom)
+        assert top >= -EPS, (label, kind, top)
+    for a in range(len(texts)):
+        for b in range(a + 1, len(texts)):
+            ka, ta, ba = texts[a]
+            kb, tb, bb = texts[b]
+            assert ba <= tb + EPS or bb <= ta + EPS, (label, ka, ta, ba, kb, tb, bb)
+
+
+@pytest.mark.parametrize("width", [600, 420])
+@pytest.mark.parametrize("variant", ["images", "no_image_summary", "images_summary"])
+def test_feed_grid_tile_text_never_overlaps_across_a_height_sweep(qt_app, tmp_path, variant, width):
+    owners, model, root = _news_root(
+        extent=(width, 230), show_images=variant != "no_image_summary",
+        summary="" if variant == "images" else LONG_SUMMARY,
+        art_dir=tmp_path if variant != "no_image_summary" else None)
+    try:
+        measured = 0
+        for height in range(180, 560, 5):
+            model.set_content_extent(width, height)
+            root.setWidth(model.preferredWidth)
+            root.setHeight(model.preferredHeight)
+            qt_app.processEvents()
+            for i in range(12):
+                tile = _item(root, f"feedGridCard{i}")
+                if tile is not None and tile.isVisible():
+                    _assert_tile_text_never_overlaps(tile, (variant, width, height, i))
+                    measured += 1
+        assert measured
+        # The operator's case: a card at 230 px with no image keeps its title and summary whole.
+        if variant == "no_image_summary":
+            model.set_content_extent(width, 230)
+            root.setWidth(model.preferredWidth)
+            root.setHeight(model.preferredHeight)
+            qt_app.processEvents()
+            tile = _item(root, "feedGridCard0")
+            shown = [str(run.property("text")) for run in _visible_runs(tile)]
+            assert any(text.startswith("Story number 0") for text in shown), shown
+            assert LONG_SUMMARY in shown, shown
     finally:
         root.setParentItem(None)
         root.deleteLater()

@@ -106,6 +106,14 @@ OverlayWidget {
         ? Math.ceil(subtitleMetrics.height) : 0.0
     // NEWS rows name their publisher beside the age; the list rail widens to
     // that text. CUSTOM rows keep the fixed age rail.
+    // One line of a Grid tile's title (bold, the model's font size): the least text a tile keeps.
+    FontMetrics {
+        id: titleMetrics
+        font.family: feedRoot.feedModel.fontFamily
+        font.pixelSize: feedRoot.feedModel.fontSize
+        font.bold: true
+    }
+    readonly property real titleLineHeight: Math.ceil(titleMetrics.height)
     FontMetrics {
         id: metaMetrics
         font.family: feedRoot.feedModel.fontFamily
@@ -682,7 +690,20 @@ OverlayWidget {
                         ? "white" : feedRoot.feedModel.headerBorderColor
                     border.width: gridHover.hovered && canActivate
                         ? feedRoot.scaleAwareStrokeWidth(1.25) : feedRoot.scaleAwareStrokeWidth(1.0)
-                    readonly property bool hasArt: visible && feedImageSource.length > 0
+                    // A tile shorter than its authored cell lays its own content out to the
+                    // height it has, by priority: the image gives up height first (and is
+                    // dropped when it cannot keep 24 px above one title line), then the
+                    // title keeps one elided line, then the summary and the meta line are
+                    // omitted whole. Nothing is ever drawn over another line or below the
+                    // tile's inner bottom.
+                    readonly property bool hasArt: visible && feedImageSource.length > 0 && artFits
+                    readonly property bool artFits: contentBottom - artworkMargin - textGap
+                        - feedRoot.titleLineHeight >= 24.0
+                    readonly property real metaReserve: 26.0
+                    readonly property bool metaVisible:
+                        height - metaReserve - contentMargin >= feedRoot.titleLineHeight
+                    readonly property bool titleFits:
+                        textHeight >= feedRoot.titleLineHeight - 0.5
                     readonly property bool canActivate: visible
                         && feedRoot.feedModel.interactionEnabled
                         && feedUrl.length > 0
@@ -692,7 +713,8 @@ OverlayWidget {
                     // The age rail owns the final 26 px. Artwork may move/resize
                     // freely inside the remaining card surface but never paints
                     // through that stable semantic footer.
-                    readonly property real contentBottom: Math.max(contentMargin, height - 26.0)
+                    readonly property real contentBottom: Math.max(contentMargin,
+                        height - (metaVisible ? metaReserve : contentMargin))
                     readonly property real canonicalArtworkWidth:
                         Math.max(1.0, width - artworkMargin * 2.0)
                     readonly property real canonicalArtworkHeight:
@@ -702,7 +724,8 @@ OverlayWidget {
                         canonicalArtworkWidth * feedRoot.childWidthScale("artwork")
                     )) : 0.0
                     readonly property real artworkHeight: hasArt ? Math.max(24.0, Math.min(
-                        Math.max(24.0, contentBottom - artworkMargin),
+                        Math.max(24.0, contentBottom - artworkMargin - textGap
+                            - feedRoot.titleLineHeight),
                         canonicalArtworkHeight * feedRoot.childHeightScale("artwork")
                     )) : 0.0
                     readonly property real authoredArtworkX: feedRoot.headerFlipped
@@ -853,6 +876,7 @@ OverlayWidget {
 
                             ShadowedText {
                                 id: gridTitle
+                                visible: gridCard.titleFits
                                 textFormat: Text.PlainText
                                 x: gridCard.textX
                                 y: gridCard.textTop
@@ -911,6 +935,7 @@ OverlayWidget {
 
                             ShadowedText {
                                 id: gridAge
+                                visible: gridCard.metaVisible
                                 textFormat: Text.PlainText
                                 x: gridCard.contentMargin
                                 y: gridCard.height - 24.0
