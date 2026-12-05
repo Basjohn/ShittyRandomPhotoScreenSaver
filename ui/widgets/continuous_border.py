@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QListWidget, QStackedWidget, QStyle, QStyleOptionToolButton, QStylePainter, QToolButton, QWidget,
 )
 
+from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme import BUCKET_LARGE_PADDING, BUCKET_PADDING
 from ui.settings_theme_runtime import get_active_settings_theme
 
@@ -79,7 +80,12 @@ class BucketToggle(QToolButton):
         return self.property("bucketSize") == "large"
 
     def _radius(self) -> float:
-        return 4.0 if self._large() else 3.0
+        # Same numbers as the root sheet's bucket rules (the fill) so the outline and the fill agree.
+        return settings_corner_radius(4.0, 12.0) if self._large() else settings_corner_radius(3.0, 10.0)
+
+    def body_radius(self) -> float:
+        """The radius of the header's fill (its shadow is cast from it)."""
+        return self._radius()
 
     def _title_shift(self) -> int:
         return _BUCKET_LARGE_TITLE_SHIFT if self._large() else _BUCKET_TITLE_SHIFT
@@ -142,7 +148,11 @@ class OutlinedListWidget(QListWidget):
     """A Settings list whose rounded frame is painted as one continuous path."""
 
     BORDER_WIDTH = 1.5
-    RADIUS = 8.0
+    BASE_RADIUS = 8.0
+
+    @property
+    def RADIUS(self) -> float:  # noqa: N802 - the historical public name; now live with Borderless Settings
+        return settings_corner_radius(self.BASE_RADIUS)
 
     def event(self, event) -> bool:  # type: ignore[override]
         # QAbstractScrollArea paints its own frame from event(), not paintEvent()
@@ -154,7 +164,12 @@ class OutlinedListWidget(QListWidget):
 
 
 CONTENT_BORDER_WIDTH = 1.75
-CONTENT_RADIUS = 8.0
+BASE_CONTENT_RADIUS = 8.0
+
+
+def content_radius() -> float:
+    """The content area's (and sidebar's) corner radius: live with Borderless Settings."""
+    return settings_corner_radius(BASE_CONTENT_RADIUS)
 
 
 def paint_content_frame(widget: QWidget, *, veil: bool = False) -> None:
@@ -171,11 +186,11 @@ def paint_content_frame(widget: QWidget, *, veil: bool = False) -> None:
         light_text = text.lightnessF() >= 0.5
         inset = CONTENT_BORDER_WIDTH
         inner = QRectF(widget.rect()).adjusted(inset, inset, -inset, -inset)
-        radius = max(0.0, CONTENT_RADIUS - inset)
+        radius = max(0.0, content_radius() - inset)
         path = QPainterPath()
         path.addRoundedRect(inner, radius, radius)
         painter.fillPath(path, QColor(0, 0, 0, 51) if light_text else QColor(255, 255, 255, 51))
-    stroke_rounded_border(widget, theme_color("panel.border"), CONTENT_BORDER_WIDTH, CONTENT_RADIUS, painter)
+    stroke_rounded_border(widget, theme_color("panel.border"), CONTENT_BORDER_WIDTH, content_radius(), painter)
     painter.end()
 
 
@@ -195,7 +210,11 @@ class PopupSurface(QWidget):
     ``panel.border`` stroke the Settings content area paints.
     """
 
-    RADIUS = 10.0
+    BASE_RADIUS = 10.0
+
+    @property
+    def RADIUS(self) -> float:  # noqa: N802 - historical public name; live with Borderless Settings
+        return settings_corner_radius(self.BASE_RADIUS)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -205,9 +224,10 @@ class PopupSurface(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         inset = CONTENT_BORDER_WIDTH / 2.0
+        radius = min(self.RADIUS, self.height() / 2.0)
         rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
         path = QPainterPath()
-        path.addRoundedRect(rect, self.RADIUS - inset, self.RADIUS - inset)
+        path.addRoundedRect(rect, max(0.0, radius - inset), max(0.0, radius - inset))
         painter.fillPath(path, theme_color("popup.container.surface"))
-        stroke_rounded_border(self, theme_color("panel.border"), CONTENT_BORDER_WIDTH, self.RADIUS, painter)
+        stroke_rounded_border(self, theme_color("panel.border"), CONTENT_BORDER_WIDTH, radius, painter)
         painter.end()

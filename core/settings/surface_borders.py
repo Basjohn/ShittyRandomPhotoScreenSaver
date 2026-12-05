@@ -34,6 +34,34 @@ def project_settings_borderless(value: object) -> bool:
     return True
 
 
+# Borderless Settings rounds what lost its border (and is not already a pill) by this factor. It is the ONE source of
+# the borderless corner: every renderer that has such a corner asks ``settings_corner_radius`` for it, whether it is
+# a style sheet, a painted outline or a shadow cast, so they always agree and the bordered state is untouched.
+BORDERLESS_RADIUS_SCALE = 2.0
+
+
+def settings_corner_radius(radius: float, cap: float | None = None) -> float:
+    """``radius`` as the Settings window draws it now: unchanged when bordered, ``BORDERLESS_RADIUS_SCALE`` times
+    rounder when borderless. ``cap`` is the most the surface can show (half its least height): a style sheet cannot
+    clamp a radius itself (one beyond half the height draws a square corner), so a surface whose height is known
+    passes it. Never cuts a bordered radius."""
+    if not _settings_borderless:
+        return radius
+    rounder = radius * BORDERLESS_RADIUS_SCALE
+    return rounder if cap is None else max(radius, min(rounder, cap))
+
+
+def settings_borderless_only_corner_px(radius: float) -> str:
+    """A corner only the borderless look has: square (``0px``) while bordered, ``radius`` once the border is gone.
+    For surfaces that are square today (list rows), so there is no bordered radius to scale."""
+    return f"{radius:g}px" if _settings_borderless else "0px"
+
+
+def settings_corner_px(radius: float, cap: float | None = None) -> str:
+    """``settings_corner_radius`` spelled for a style sheet (``8px``)."""
+    return f"{settings_corner_radius(radius, cap):g}px"
+
+
 def is_decorative_border_role(token: str) -> bool:
     """A theme colour role that draws a decorative edge (not focus feedback, not swatch content)."""
     if "border" not in token and "outline" not in token:
