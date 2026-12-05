@@ -882,7 +882,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         first, then the title goes to one line, then summary and meta are left out whole (a second defect found
         on the way: the title painted over the meta line). Evidence
         `.artifacts/evidence/widgets/card_overflow/20261205_fit/`.
-      Next: Settings look round 2, the round-trip growth below, L1.
+      Next: Settings look round 2 and L1 (both with agents), then L1's audit.
       Design ruled by the lead, 5 Dec (replaces "stored once" above; build agent `a1b825e91d7c489ae`, Sonnet 5.5
       Medium, worktree, dispatched 5 Dec 02:25Z):
       - A third owner, `terrain`, file `settings_v3.terrain.json`, same envelope as the Visualizer file (it names
@@ -2421,6 +2421,11 @@ follow-ups with their evidence folders).
         `ui/studio/presence.py`. Move to module classes when those files are next touched.
     - [ ] The resource gate's "exact counts not flat" (engine workers, processes, mappings) compares against a
       reading taken before the worker starts; take the baseline after the first reveal.
+  - [ ] L1, Dashboard first (agent `a3ef5d2643a3c37ba`, Sonnet, dispatched 5 Dec; an Opus Medium audit follows):
+    first the harness that drives the real Settings path without patching `exec` (run on today's code it is gate
+    A1's negative control), then the engine-owned asynchronous session with no `exec()`: a no-change open and
+    close keeps displays, owners and the Visualizer; a changed setting still takes the full rebuild at close; the
+    `/s` saver and CONFIG stay on the legacy route. Gates A1 (50 no-change cycles) and A9's no-change half.
     The measured half of L0 (round-trip costs, resource census, GC baseline) waits for displays. A harness that
     drives the real dialog without patching `exec` is L1's first deliverable, since none exists.
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
