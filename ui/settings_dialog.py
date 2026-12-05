@@ -843,8 +843,10 @@ class SettingsDialog(QDialog):
 
     def _visualizers_tab_eligibility(self) -> tuple[bool, str]:
         """Return capability admission + user-facing reason without owning it."""
-        widgets = self._settings.get("widgets")
-        widgets = widgets if isinstance(widgets, dict) else {}
+        # The two activation leaves only: never the whole widgets root (a deep copy per call).
+        # An absent leaf stays absent, so the family's canonical default decides it as before.
+        stored = {family: self._settings.get(f"widgets.family_activation.{family}") for family in ("media", "visualizers")}
+        widgets = {"family_activation": {family: value for family, value in stored.items() if value is not None}}
         if not is_widget_family_activated(widgets, "media"):
             return False, "Enable Media In Widgets"
         if not is_widget_family_activated(widgets, "visualizers"):
@@ -873,11 +875,17 @@ class SettingsDialog(QDialog):
             tab.set_family_capability_available(available)
 
     def _on_settings_capability_changed(self, key: str, _value: object) -> None:
-        if str(key or "") == "widgets" or str(key or "").startswith("widgets."):
+        # Each reads only the leaves it shows, and only for a notice that can have changed them (a Visualizer leaf
+        # notice, one per saved camera value, changes neither).
+        from core.settings.notice_keys import notice_touches
+        opacity_key = "widgets.global.settings_opacity_adjust"
+        if notice_touches(key, opacity_key):
             from core.settings.surface_opacity import resolve_opacity_adjust
             from ui.settings_theme_runtime import apply_settings_opacity_adjust
 
-            apply_settings_opacity_adjust(resolve_opacity_adjust(self._settings.get("widgets"), "settings"))
+            apply_settings_opacity_adjust(resolve_opacity_adjust(
+                {"global": {"settings_opacity_adjust": self._settings.get(opacity_key)}}, "settings"))
+        if any(notice_touches(key, f"widgets.family_activation.{family}") for family in ("media", "visualizers")):
             self._refresh_visualizers_tab_eligibility()
     
     def _setup_window(self) -> None:

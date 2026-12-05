@@ -4,7 +4,8 @@
 Visualizers Settings owner: it hydrates from the same resolved mode config the
 mode body loads, and commits by loading the values into that body and running the
 body's own Custom transition and save (``_force_visualizer_preset_to_custom`` then
-``_save_settings_now``). No settings map is written directly; the one preset-file write is the
+``_save_settings_now``); a commit of view keys only (Keep View, an orbit release) is the store's view write
+instead (``_commit_view_only``). No settings map is written directly; the one preset-file write is the
 explicit, confirmed Save To <Preset> (:meth:`VisualizerSettingsStore.save_to_preset`) through the
 shape-preserving preset-file owner (``core.settings.visualizer_preset_file``).
 """
@@ -160,8 +161,51 @@ class VisualizerSettingsStore:
             self._draft = True
             return self.snapshot()
         tab._force_visualizer_preset_to_custom(self._mode)
-        tab._save_settings_now()
+        if not self._commit_view_only(config, changed):
+            tab._save_settings_now()
         return self.snapshot()
+
+    def _commit_view_only(self, config: Mapping[str, Any], changed: frozenset[str]) -> bool:
+        """Store a commit whose changed keys are all view keys (Keep View, an orbit release with Include View) as
+        the view write the live orbit uses: the view's leaves in one revision, one notice per changed leaf, with
+        no whole-section normalisation and no whole-root ``widgets`` notice (camera save stall, ruling B).
+
+        What the tab save also did for such a commit on Custom, and is kept here: the Custom cache's snapshot of the
+        mode holds the lens and eye-offset keys (not the pose, which snapshots exclude), so a lens key the write
+        changes is patched into that one snapshot (an orbit can change the admitted eye offset). False (nothing written) when the commit is not view-only or the stores are
+        not in the shape this narrow write needs: the tab save then runs as before."""
+        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+        from core.settings.visualizer_view_orbit import get_visualizer_view_pose_keys, visualizer_view_keys
+        settings = self._tab._settings
+        keys = visualizer_view_keys(self._mode)
+        pose = set(get_visualizer_view_pose_keys(self._mode))
+        if (not changed or not keys or not set(changed) <= set(keys) or not pose <= set(config)
+                or not callable(getattr(settings, "write_visualizer_view", None))):
+            return False
+        slider = self._tab._get_visualizer_preset_slider(self._mode)
+        if slider is None or slider.preset_index() != slider.custom_index():
+            return False
+        view = {key: config[key] for key in keys if key in config}
+        from core.settings.framed_camera import spec_for_mode
+        camera = spec_for_mode(self._mode)
+        if camera is not None and camera.key("camera_position") in view:
+            # The tab save admitted the eye offset against the pose just aimed (its camera editor); so does this.
+            from ui.tabs.media import framed_camera_editor as fce
+            position = camera.key("camera_position")
+            view[position] = list(fce.admit_offset(self._tab, self._mode, view[position]))
+        lens_keys = [key for key in view if key not in pose]
+        cache = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY) if lens_keys else None
+        snapshot = cache.get(self._mode) if isinstance(cache, dict) else None
+        if lens_keys and not isinstance(snapshot, dict):
+            return False
+        with settings.change_set():                  # the view and the cache snapshot: one revision
+            stored = settings.write_visualizer_view(self._mode, view)
+            if not stored:
+                return False
+            lens = {key: stored[key] for key in lens_keys if key in stored and snapshot.get(key) != stored[key]}
+            if lens:
+                settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, {**cache, self._mode: {**snapshot, **lens}})
+        return True
 
     def _load_into_settings(self, config: Mapping[str, Any]) -> None:
         """Load ``config`` into the mode body's value cache (technical values included) and the shared families with

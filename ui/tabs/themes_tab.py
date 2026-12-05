@@ -41,6 +41,7 @@ from ui.widget_theme_selection import (
     synced_widget_theme_id_for_settings,
 )
 from core.settings.default_contract import WIDGETS_BORDERLESS_KEY, resolve_widgets_borderless
+from core.settings.notice_keys import notice_touches
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import style_group_box
 
@@ -327,7 +328,7 @@ class ThemesTab(QWidget):
             "Border Width and colours are kept. Reset All Colours to Theme, editing the "
             "border width or changing a surface choice under Widgets > General > Style Overrides releases it."
         )
-        self.borderless_btn.setChecked(resolve_widgets_borderless(self._settings.get("widgets")))
+        self.borderless_btn.setChecked(resolve_widgets_borderless({"global":{"borderless":self._settings.get(WIDGETS_BORDERLESS_KEY)}}))
         self.borderless_btn.toggled.connect(self._on_borderless_toggled)
         self.widget_theme_filter=ThemeFilterField(self.widget_theme_list,height_buddy=self.widget_keep_synced)
         group_layout.addLayout(self._link_row(self.widget_keep_synced,self.widget_theme_filter,after_link=self.borderless_btn))
@@ -357,7 +358,7 @@ class ThemesTab(QWidget):
             del blocker
 
     def _on_store_changed(self, key, _value) -> None:
-        if key == "*" or key == "widgets" or key.startswith("widgets."):
+        if notice_touches(key, WIDGETS_BORDERLESS_KEY):
             self._sync_borderless_button()
         if key == "*" or key == "ui" or key == SETTINGS_BORDERLESS_KEY:
             self._sync_borderless_settings_button()
@@ -366,7 +367,7 @@ class ThemesTab(QWidget):
         button=getattr(self,"borderless_btn",None)
         if button is None:
             return
-        latched=resolve_widgets_borderless(self._settings.get("widgets"))
+        latched=resolve_widgets_borderless({"global":{"borderless":self._settings.get(WIDGETS_BORDERLESS_KEY)}})
         if button.isChecked()!=latched:
             blocker=QSignalBlocker(button)
             button.setChecked(latched)
