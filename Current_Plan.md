@@ -2106,7 +2106,8 @@ Context
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
 
 - Where the ladder stands (5 Dec): L0 (static and measured halves), L1 (the Dashboard session with the parked
-  Visualizer) and all of L2 (a to e) are merged; L2's decisions are proven live and its pixels offscreen. L3 is in scope in full (operator, 5 Dec) and
+  Visualizer) and all of L2 (a to e) are merged; L2's decisions are proven live, its pixels offscreen and its
+  resume live (below). L3 is in scope in full (operator, 5 Dec) and
   can start; today's full rebuild stays only as the labelled fallback. L4 to L7 are boxed below
   (operator, 5 Dec: "Break them down into boxes if possible at this stage").
 - Scope (operator, 5 Dec): the Settings work exists to (1) fix settings faults (large rewrites, churn, waste) and
@@ -2115,7 +2116,8 @@ Context
   widget's configuration); a display change may rebuild. The lead decides Dashboard scope inside that. So the
   L2-b coverage gap (families with no live entry) and the Widget theme through the fade come early, and nothing is
   built for the Diagnostic profile, display placement or the locked desktop.
-- Order from here: the L2 resume check and the text rendering defect, the L2-b coverage gap, L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
+- Order from here: the text rendering defect, the L2-b coverage gap, L3 (its own order), L4-a and L4-b (the
+  fade and the fallback L3 leans
   on can start beside L3's later boxes), L5, L6, L7. Each heading below owns its rung: a new finding goes under its
   rung's heading, never into a new section.
 - L0 map (`Docs/Future_Work/Live_Settings_L0_Impact_Map.md`): every Settings open is one fixed full stop
@@ -2387,10 +2389,15 @@ Context
   steps (`model.apply_config`, `apply_style`, `set_card_style`) changes the text's render path and make a live
   apply land on the fresh bind's pixels; `test_revert_restores_every_pixel_of_the_clock_area` is the strict
   expected failure that pins it. Check the other text-bearing families for the same drift.
-- The L2 resume check (a stretch of recorded music before the first kept Settings session and the same stretch after the
-  last: frame time, tick-to-publish latency, revisions per second, private bytes) is the live check's `resume=SECONDS`
-  gate. It runs once, as L6-e, on the finished route. Everything else about live settings is proven offscreen, not on a
-  display.
+- [x] L2 resume check (lead, 5 Dec, Display 1, recorded music, the live check's `resume=10` gate; evidence
+  `D:/Temp/Scratch/SRPSS/evidence/settings/live_settings/20261205_l2_live/resume_6cycles_nostill`): after six kept
+  sessions with a clock colour and dimming edit, over the same 10 s of the recording, the Visualizer is as it was:
+  frame time p50 11.32 to 11.20 ms and p99 23.85 to 21.25 ms, tick-to-publish p50 6.96 to 6.37 ms and p90 8.52 to
+  7.64 ms, 90.0 revisions per second both times, private memory 1167 to 1194 MB. A three-session run agreed on
+  every timing figure. The 27 MB is not attributed (one-off first open, or the dialog's known growth per open).
+- Run the resume gate with `still=0`: the stills live in the same process tree and added about 295 MB to the
+  "after" figure in the first run, failing the gate for the harness's own memory. It runs once more, as L6-e, on
+  the finished route. Everything else about live settings is proven offscreen, not on a display.
 - [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
   rebuild in the real engine.
 - [ ] L2-b coverage gap: the System Audio OSD (bound by default) and the feeds, stats and pulse families have no live
