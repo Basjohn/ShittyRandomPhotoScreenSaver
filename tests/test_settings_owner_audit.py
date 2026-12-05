@@ -489,10 +489,13 @@ def test_a_v2_with_a_non_dict_or_hostile_shape_does_not_crash_the_load(tmp_path)
     assert _image(_store(tmp_path)) == _image(store)
 
 
-def test_a_v2_whose_profile_differs_is_still_migrated_note_only(tmp_path):
+def test_a_v2_whose_profile_differs_is_refused_and_left_untouched(tmp_path):
+    """Slice 4b closed the note this test first recorded: another profile's one-file profile is never adopted."""
     _v2_bytes(tmp_path, {"plain": {"value": 1}})
     data = json.loads((tmp_path / "settings_v2.json").read_text())
     data["profile"] = "SomeoneElse"
     (tmp_path / "settings_v2.json").write_text(json.dumps(data))
+    before = (tmp_path / "settings_v2.json").read_bytes()
     store = _store(tmp_path)
-    assert store.value("plain.value") == 1      # the one-file path ignores the profile field; recorded, not asserted as a defect
+    assert store.value("plain.value") is None and store.had_load_failure()
+    assert (tmp_path / "settings_v2.json").read_bytes() == before
