@@ -30,5 +30,5 @@ def test_a_routed_setting_survives_activation_in_the_prepared_profile(tmp_path):
     wanted = not drawn.get(key)
     _, overrides = split_mode_settings("shockwave_grid", [(key, wanted)], {})
     root = _prepare_profile(tmp_path / "run", "shockwave_grid", 1, overrides, appdata_root=appdata)
-    raw = json.loads((root / "SRPSS_Dashboard/settings_v2.json").read_text())["snapshot"]["widgets"]["spotify_visualizer"]
+    raw = json.loads((root / "SRPSS_Dashboard/settings_v3.visualizer.json").read_text())["snapshot"]["widgets"]["spotify_visualizer"]
     assert resolve_visualizer_activation_payload(raw, mode="shockwave_grid").resolved_config[key] == wanted

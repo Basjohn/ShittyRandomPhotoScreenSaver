@@ -43,7 +43,8 @@ meets it before the operator does.
 * **Output** goes to ``.artifacts/evidence/visualizers/<mode>/live_check/<YYYYMMDD>_<label>/``
   (``tools/artifact_paths.py``; an explicit ``--out`` inside the repository must follow that layout). The profile
   copy lives only while the run needs it: at the end of every run, failures included, its settings are kept beside
-  the results as ``run_settings_v2.json`` (``SRPSS``) and ``run_settings_v2_dashboard.json`` (``SRPSS_Dashboard``) and the
+  the results as ``run_settings_v3.json`` and ``run_settings_v3.visualizer.json`` (``SRPSS``; ``..._dashboard`` for
+  ``SRPSS_Dashboard``; a one-file profile the run never migrated keeps its ``run_settings_v2`` name) and the
   ``profile/`` copy (Steam image cache, backups, encrypted credentials) is deleted.
 * **Report** (``summary.json`` and a table, steady window only: startup and teardown are reported apart): logical
   tick time and its share of its thread's time, revisions/s, the age chain (publish -> sync -> render -> swap, the
@@ -964,16 +965,23 @@ def _prepare_profile(out: Path, mode: str | None, preset: int | None, overrides:
         raise FileNotFoundError(f"Dashboard settings profile missing in {appdata}")
     if mode is None:
         return out / "profile"
-    path = out / "profile" / settings_folder / "settings_v2.json"
-    data = json.loads(path.read_text(encoding="utf-8"))
-    visualizer = data["snapshot"]["widgets"]["spotify_visualizer"]
+    # The copy is edited through the store's public calls (the profile is the v3 owner files, or a one-file profile
+    # the manager migrates): never by reading or writing a profile file here.
+    from core.settings import SettingsManager
+    from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+    folder = profile / settings_folder
+    if not any((folder / name).is_file() for name in ("settings_v3.json", "settings_v2.json")):
+        raise FileNotFoundError(f"settings profile missing in {folder}")
+    application = "Dashboard" if settings_folder == "SRPSS_Dashboard" else "Screensaver"
+    manager = SettingsManager(application=application, storage_base_dir=profile)
+    visualizer = dict(manager.get("widgets.spotify_visualizer") or {})
     visualizer["mode"] = mode
     if preset is not None:
         visualizer[f"preset_{mode}"] = preset - 1
     if overrides:
         from core.settings.visualizer_presets import (
             resolve_visualizer_activation_payload, get_custom_preset_index,
-            build_normalized_custom_snapshot, VISUALIZER_CUSTOM_STORAGE_KEY,
+            build_normalized_custom_snapshot,
         )
         # Curated artwork owns its settings and would overwrite raw --set values
         # at activation. Resolve it first, then use the real Custom authority in
@@ -981,15 +989,23 @@ def _prepare_profile(out: Path, mode: str | None, preset: int | None, overrides:
         visualizer.update(resolve_visualizer_activation_payload(visualizer,mode=mode).resolved_config)
         visualizer.update(overrides)
         visualizer[f"preset_{mode}"] = get_custom_preset_index(mode)
-        cache = dict(visualizer.get(VISUALIZER_CUSTOM_STORAGE_KEY,{}))
+        cache = dict(manager.get(VISUALIZER_CUSTOM_STORAGE_KEY) or {})
         cache[mode] = build_normalized_custom_snapshot(mode,visualizer)
-        visualizer[VISUALIZER_CUSTOM_STORAGE_KEY] = cache
-    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    else:
+        cache = dict(manager.get(VISUALIZER_CUSTOM_STORAGE_KEY) or {})
+    # The section and the Custom cache are one change set, one commit across the two owner files.
+    manager.replace_visualizer_runtime_preset_state(visualizer, cache)
+    if not manager.flush(timeout=10.0):
+        raise RuntimeError("the copied profile's settings did not reach disk")
     return out / "profile"
 
 
 # The profile folders' settings, kept beside the results once the copy is deleted.
-RUN_SETTINGS = (("SRPSS", "run_settings_v2.json"), ("SRPSS_Dashboard", "run_settings_v2_dashboard.json"))
+#: Per profile folder, the tag its kept files carry; each profile file found (the v3 owner files, or a one-file
+#: ``settings_v2.json`` the run never migrated) is kept as ``run_<stem><tag>.<rest>`` (``run_settings_v3_dashboard
+#: .visualizer.json``).
+RUN_SETTINGS = (("SRPSS", ""), ("SRPSS_Dashboard", "_dashboard"))
+PROFILE_FILES = ("settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json")
 
 
 def retire_profile_copy(out: Path) -> list[Path]:
@@ -1000,12 +1016,16 @@ def retire_profile_copy(out: Path) -> list[Path]:
     """
     profile = out / "profile"
     kept: list[Path] = []
-    for folder, name in RUN_SETTINGS:
-        source = profile / folder / "settings_v2.json"
-        if source.is_file():
-            target = out / name
-            shutil.copyfile(source, target)
-            kept.append(target)
+    for folder, tag in RUN_SETTINGS:
+        for file_name in PROFILE_FILES:
+            source = profile / folder / file_name
+            if file_name == "settings_v2.json" and (profile / folder / "settings_v3.json").is_file():
+                continue                                    # the older copy of a profile that now is the v3 set
+            if source.is_file():
+                stem, _, rest = file_name.partition(".")
+                target = out / f"run_{stem}{tag}.{rest}"
+                shutil.copyfile(source, target)
+                kept.append(target)
     if profile.exists():
         shutil.rmtree(profile)
     return kept

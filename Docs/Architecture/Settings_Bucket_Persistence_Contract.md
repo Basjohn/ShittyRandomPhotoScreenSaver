@@ -99,20 +99,19 @@ The planned implementation and proof proceed in these bounded slices:
 
 ### Storage design (4 Dec, ruled)
 
-**Lead's rulings; where the text below differs, these hold, and slice 4 rewrites the affected rows when it lands:**
+**Rulings in force:**
 
-- **Unchanged** means `same_stored_value` (strict, type-preserving) at every gate, the store's included (question 1,
-  option B).
+- **Unchanged** means `same_stored_value` (strict, type-preserving) at every gate, the store's included.
 - **No cross-process lock**; the stale-view residual of section 7 is accepted. C0 (finish a foreign redo record)
   precedes every commit, single-owner commits included.
-- **File names:** the split layout is `settings_v3.json` (`main`), `settings_v3.visualizer.json` and
-  `settings_v3.commit.json`. Migration reads `settings_v2.json` and never modifies or deletes it: it is the pre-split
-  copy, so step M0 and the `pre_split` backup go, and so does the "main `version` 2 beside a `visualizer` file is an
-  orphan" rule. Once `settings_v3.json` exists the v2 file is ignored. An older build keeps reading its complete,
-  older v2 profile. The reverse tool writes `settings_v2.json` from the store and removes the v3 set. The installers'
-  reset deletes the v3 set too.
+- **File names:** the layout is `settings_v3.json` (`main`), `settings_v3.visualizer.json` and
+  `settings_v3.commit.json`. `settings_v2.json` is the older one-file profile: it is only ever read, never modified,
+  moved or deleted, and it is the pre-split copy (no migration backup is made). Once `settings_v3.json` exists the v2
+  file is ignored. An older build keeps reading its complete v2 profile. `tools/settings_reverse_split.py` writes
+  `settings_v2.json` from the store and then removes the v3 set. The installers' reset deletes the v3 set and the v2
+  file.
 
-Draft for slice 2; slices 3 and 4 are briefed from it once the lead rules. Facts come from the slice 1 inventory
+Facts come from the baseline inventory
 (`.artifacts/evidence/settings/write_baseline/20261204_slice1_baseline/owner_inventory.md`, cited "inv. W/R/T n").
 Fixed inputs held: two owner files, single-owner commit by one atomic replace, cross-owner commit by one durable
 redo record on the existing writer thread. Authority chain unchanged:
@@ -122,8 +121,8 @@ redo record on the existing writer thread. Authority chain unchanged:
 
 | Owner | File (profile folder) | Holds |
 |---|---|---|
-| `main` | `settings_v2.json` (unchanged name: path owner stays `determine_storage_path`, `json_store.py:423-441`) | every key except the next row, plus `metadata` |
-| `visualizer` | `settings_v2.visualizer.json` | `widgets.spotify_visualizer` (the section inside the `widgets` root) and the root `visualizer_custom_presets` (`visualizer_presets.py:59`) |
+| `main` | `settings_v3.json` (path owner stays `determine_storage_path`, `json_store.py`) | every key except the next row, plus `metadata` |
+| `visualizer` | `settings_v3.visualizer.json` | `widgets.spotify_visualizer` (the section inside the `widgets` root) and the root `visualizer_custom_presets` (`visualizer_presets.py:59`) |
 
 - Envelope, both files: `{version: 3, profile, snapshot}`; `visualizer` adds `owner: "visualizer"`; only `main` has
   `metadata` (store-level dict, one owner: schema marks, choice stamp). No revision field in either file: today's
@@ -145,13 +144,13 @@ redo record on the existing writer thread. Authority chain unchanged:
 
   Not an invariant (same owner): section with Custom cache (`display_manager.py:2285-2294`,
   `visualizer_settings_context.py:261`). `ui.visualizer_bucket_states` does not read section values
-  (`ui_bucket_state.py:248`). Not verified: `custom_layout` entries naming the Visualizer
-  (`custom_layout_owner.py:943`).
+  (`ui_bucket_state.py:248`). `custom_layout` entries naming the Visualizer are main-owned and not an invariant
+  (proved by `test_custom_layout_entries_naming_the_visualizer_are_main_owned_and_not_a_cross_owner_invariant`).
 
 **2. Commit protocol and crash table.** Writer thread only; owner payloads are serialised in memory first.
 
 Single-owner (S): S1 serialise the owner file; S2 temp file + flush + fsync (`persistence.py:422-429`); S3 atomic
-replace (`:445-499`, existing retries). Cross-owner (C), record `settings_v2.commit.json`
+replace (`:445-499`, existing retries). Cross-owner (C), record `settings_v3.commit.json`
 `{kind, owners:[{name, old_sha256, new_sha256, bytes}]}` with the new owner files as opaque bytes:
 
 | Step | Crash after it: disk | Load does |
@@ -180,14 +179,15 @@ replace (`:445-499`, existing retries). Cross-owner (C), record `settings_v2.com
   behaviour), so pending {visualizer} followed by {main, visualizer} writes once, as a cross-owner commit. An in-flight
   request is never merged (existing). `coalesced` keeps counting merged requests.
 
-**3. Load.** Discovery: `settings_v2.json`, then the record, then `settings_v2.visualizer.json`; only the path of
-`settings_v2.json` is a writer path, so `flush_settings_path` and the load fence (`json_store.py:90-115`, 4 retries)
+**3. Load.** Discovery: `settings_v3.json`, then the record, then `settings_v3.visualizer.json`; only the path of
+`settings_v3.json` is a writer path, so `flush_settings_path` and the load fence (`json_store.py:90-115`, 4 retries)
 cover both owners unchanged. Order: read record, replay in memory (section 2), read both files, join `widgets`.
 
 | Found | Meaning |
 |---|---|
-| main missing | fresh profile; a present `visualizer` file is an orphan (installer reset) and is moved to `backups/` as `*.orphan-<utc>`, never read |
-| main `version` 2 | one-file layout: migrate (section 4); a `visualizer` file beside it is an orphan |
+| main missing | `settings_v2.json` if present is the image (migrate, section 4), else a fresh profile; a present `visualizer` file is an orphan and is moved to `backups/` as `*.orphan-<utc>`, never read |
+| main `version` below 3 | one-file layout: migrate (section 4) |
+| one-file profile whose `profile` field differs | refused as an unreadable profile: defaults, load-failure flag, file never moved or rewritten. The Dashboard profile's earlier name `Screensaver_MC` is accepted |
 | main 3, visualizer missing | visualizer owner at canonical defaults (as a missing file today), main untouched, logged |
 | owner file unparseable or `profile` differs | that owner only: moved to `backups/` as `*.corrupt-<utc>`, owner at defaults, load-failure flag for that owner, other owner untouched (today's whole-file reset at `settings_manager.py:155-163` becomes owner-scoped) |
 | record unparseable | ignored and kept as `*.corrupt`; mixed files are then possible only after media corruption (the one residual) |
@@ -198,35 +198,34 @@ cover both owners unchanged. Order: read record, replay in memory (section 2), r
 `visualizer` file too (today's whole-file cost); a main-only load is an optimisation not proposed here.
 
 **4. Migration, reverse, import, export, reset, installer**
-- When/kind: first `load()` that finds main `version` 2 (RUN or CONFIG, whichever opens first). It runs as one
-  cross-owner commit from the first startup flush (`settings_manager.py:253`) with a pre-step M0: byte copy of the old
-  file to `backups/settings_v2.pre_split_<sha8>.json` (temp + fsync + replace, writer thread; the name carries the
-  source digest, so a rerun or the other process rewrites the same file). The record is C3 only after M0 is durable.
-- Interrupted: before M0 done, or before C3: old single file intact, migrates again. After C3: replay finishes it.
-  A crash inside M0 leaves a temp only. Two processes migrating the same bytes produce the same files.
-- Reverse (bounded): one operator command `tools/settings_reverse_split.py --profile P` (slice 4) on a closed profile:
-  loads through the store (record replay included), writes the `version` 2 single file through the writer's
-  retained one-file serialiser (the `_write_snapshot` shape, no second serialiser), removes the owner files and
-  record after that write is durable. The `pre_split` backup is the manual fallback.
-- Older build on a migrated profile (cannot be changed): it ignores `version` (`json_store.py:189`), loads `main`
-  without the Visualizer, fills defaults and writes a full one-file profile; its Visualizer view is defaults. The
-  next new build sees `version` 2 plus a `visualizer` file, treats the file as an orphan (section 3) and migrates
-  the old build's file; the Visualizer edits made by the new layout since are in the orphan and the `pre_split`
-  backup, not restored automatically. Downgrade is unsupported; reverse first.
-- Import (`sst_io.py:429-505`) and reset (`settings_manager.py:2070-2118`): one change set, one revision, one
-  commit (cross-owner when both are touched, which they are). Export (`sst_io.py:363-426`): unchanged, a user-path
-  envelope `{settings_version, snapshot, metadata}` independent of layout.
-- Installer reset (`SRPSS_Screensaver_Installer.iss:104-106`, Dashboard `:114-115`) deletes only `settings_v2.json`:
-  with the orphan rule that already resets everything; slice 4 also deletes the owner file and record (no new
-  behaviour required of the build). Directory migration `SRPSS_MC` (`json_store.py:444-480`) moves the folder, so it
-  carries all files.
+- When/kind: the first `load()` that finds no readable v3 main and a one-file profile (`settings_v2.json`, or a main
+  file whose `version` is below 3). The one-file snapshot is the image and both owners are dirty, so the first
+  startup flush writes the v3 set as one cross-owner commit. The older file is only read: it is the pre-split copy, so
+  there is no backup step.
+- Interrupted: before C3 the v3 files are absent or old and the v2 file migrates again; after C3 replay finishes it.
+  Two processes migrating the same bytes produce the same files.
+- Reverse (bounded): `tools/settings_reverse_split.py --profile P` on a closed profile loads through the store
+  (record replay included), writes the `version` 2 single file through the writer's retained one-file serialiser
+  (`serialize_owner(..., version=2)` and `_write_replace`), and removes the owner files and record only after that
+  write is durable. It refuses a profile that is not in the v3 layout.
+- Older build on a migrated profile (cannot be changed): it ignores the v3 files and keeps reading its own
+  `settings_v2.json`. Downgrade is unsupported; reverse first.
+- Import (`sst_io.py`) and reset (`settings_manager.py`): one change set, one revision, one commit (cross-owner when
+  both are touched). Export: unchanged, a user-path envelope `{settings_version, snapshot, metadata}` independent of
+  layout.
+- Installer reset (`scripts/*.iss`) deletes `settings_v2.json`, `settings_v3.json`, `settings_v3.visualizer.json`
+  and `settings_v3.commit.json` of each profile folder. Directory migration `SRPSS_MC` moves the folder, so it carries
+  all files.
+- Peer managers: a manager on the same store that did not commit gets its change notice from the committing
+  manager's change set, not from its own write.
 
-**5. Backup and restore.** User restore is SST: export `ui/settings_dialog.py:2280`, import `ui/settings_import.py:102`
-(both wired); `backup_settings` (`settings_manager.py:2022-2053`) has no product caller and is deleted in slice 4.
-Machine recovery is the `pre_split` copy plus the `*.corrupt/*.orphan` files, all under `backups/`. Rule: every file
-under `backups/` is written by the writer thread with the shared atomic helper; `_write_migration_backup`
-(`settings_manager.py:372-386`) keeps its content and moves to that helper (slice 4). Restore of a profile means
-restoring the whole set (main, visualizer, no record) by copy with the app closed; no code path restores one owner.
+**5. Backup and restore.** User restore is SST: export `ui/settings_dialog.py`, import `ui/settings_import.py`.
+`backup_settings` is deleted. The only backup the manager writes is the QSettings-migration snapshot
+(`_write_migration_backup`, `backups/qsettings_snapshot_*.json`); it goes through the shared atomic helper
+(`persistence._write_replace`) and runs on the manager's thread at initialisation, not on the writer thread, because
+moving it would need a second writer API. Quarantined files (`*.corrupt-<utc>`, `*.orphan-<utc>`) are moved to
+`backups/` by the writer thread. Restore of a profile means restoring the whole set (main, visualizer, no record) by
+copy with the app closed; no code path restores one owner.
 
 **6. The ten questions**
 
@@ -236,8 +235,8 @@ restoring the whole set (main, visualizer, no record) by copy with the app close
 | 2 | Yes: `update_metadata` and `replace_all` compare and bump only on change (`json_store.py:393-402`). Deciding callers: `settings_manager.py:703,727,1822` (guarded or unconditional), reset/import/migration. Cost: one state compare on rare paths. |
 | 3 | Keep `'*'` for listeners that need it (`scene3d_tab.py:122`, `themes_tab.py:312`, `transitions_tab.py:197`) and add the exact key list to the change set; one revision. |
 | 4 | Section 5. |
-| 5 | Slice 3 change set: Custom cache and section in one revision through the one `replace_visualizer_runtime_preset_state` shape (`visualizer_settings_context.py:261` then `visualizers_tab.py:688` today). |
-| 6 | Real-profile tools move to a copied/temporary base in slice 4; no design change. |
+| 5 | Change set: Custom cache and section in one revision through the one `replace_visualizer_runtime_preset_state` shape (`visualizer_settings_context.py:261` then `visualizers_tab.py:688` today). |
+| 6 | Real-profile tools (`visualizer_live_check`, `settings_window_probe`, `waveform_studio_capture`, `visualizer_replay/record`) work on a scratch copy of the profile through the store (`tools/profile_copy.py`). |
 | 7 | SST and preset files keep their own envelope (`settings_version`, `snapshot`) and never learn owners (T6); only the profile-file readers T1, T2 and the 16 tests change. |
 | 8 | Yes: derived `display.monitor_bindings` (`settings_manager.py:1283-1300`) is named in the key list; listener count of that key not verified. |
 | 9 | Section 7. |
@@ -274,24 +273,24 @@ named step, then a fresh store on the same path)
 | coalescing | pending {visualizer} then {main, visualizer} | writer with a blocked in-flight write | one cross-owner commit, shared tickets, `coalesced` +1 |
 | foreign record | record from another pid, digests old/new/neither | files placed on disk | C0 finishes or skips, no mixed pair |
 | untouched bytes | change `main` only, then `visualizer` only | file hashes | the other file byte-identical |
-| migration | one-file profile; crash at M0, before C3, after C3 | files placed, fresh manager | final layout identical in each case, `pre_split` backup byte-equal to the source |
+| migration | one-file profile; crash before C3, after C3 | files placed, fresh manager | final layout identical in each case, the v2 file byte-equal to the source |
 | reverse | migrated profile, then reverse tool | tool on temp base | one-file profile equal to the pre-split view; owner files and record gone |
-| orphan/downgrade | `main` v2 beside a `visualizer` file; main missing beside one | files placed | orphan moved to `backups/`, never read |
+| orphan | `visualizer` file with no readable v3 main | files placed | orphan moved to `backups/`, never read |
 | owner corrupt | truncate `visualizer`; truncate `main` | files placed | scoped reset of that owner only, `*.corrupt` kept |
 | profile isolation | Normal and Dashboard stores, crash in one | two bases | other profile's files and record untouched |
 | invariants | I1 to I5 each written via the public calls | manager | no commit leaves one side changed |
 | I3 idempotence | schema migration run twice | manager | second run changes nothing |
 | R1 | record present, backend key in the replayed owner | `read_render_backend_setting` | replayed value |
 
-**New files on disk: who writes, who reads, why not a model.**
-`settings_v2.visualizer.json`: written only by the writer thread, read only by the store loader; it is the
+**Files on disk: who writes, who reads, why not a model.**
+`settings_v3.visualizer.json`: written only by the writer thread, read only by the store loader; it is the
 Visualizer owner's half of the one profile, the same flat key space and the same `snapshot` shape, with no key the
-manager cannot already address. `settings_v2.commit.json` (redo record): written and deleted only by the writer
+manager cannot already address. `settings_v3.commit.json` (redo record): written and deleted only by the writer
 thread, read only by the writer's C0 and the store loader's replay; it holds opaque owner bytes and digests, is never
 queried by key, never answers `get`, carries no revision and is never read after its commit completes.
-`backups/settings_v2.pre_split_<sha8>.json`, `*.corrupt-<utc>`, `*.orphan-<utc>`: written by the writer thread (one
-byte copy or move each), read only by an operator or the reverse tool; the store never loads them. The temp files
-`.settings_v2*.<pid>.tmp` are the existing mechanism. No file adds a revision source, a manifest or a second store.
+`backups/*.corrupt-<utc>`, `*.orphan-<utc>`: written by the writer thread (one move each), read only by an operator;
+the store never loads them. `settings_v2.json` is only read. The temp files `.settings_v3*.<pid>.tmp` are the
+existing mechanism. No file adds a revision source, a manifest or a second store.
 
 ### Implementation audit bar
 

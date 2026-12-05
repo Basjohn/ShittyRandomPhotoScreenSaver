@@ -7,13 +7,14 @@ callbacks catch single-frame flashes. The dialog is shown on screen.
 
 ``--launch`` instead starts the real Settings process (``main.py /c``) and
 hooks that child process from outside, covering startup before the dialog.
-The saved profile file is backed up first and restored afterwards, because
-closing Settings may persist UI state.
+The child runs against a scratch copy of the profile's settings files (its
+``APPDATA`` points at the copy), because closing Settings may persist UI state;
+the real profile is only read, by copying.
 
 Usage:
   python tools/settings_window_probe.py --launch --out <report.json> [--launch-s 12]
   python tools/settings_window_probe.py --out <report.json>
-      [--profile-settings <settings_v2.json>] [--opens 2] [--tabs]
+      [--profile-settings <settings_v3.json or settings_v2.json>] [--opens 2] [--tabs]
       [--dwell-ms 1500]
 
 The report lists each top-level CREATE/SHOW/HIDE/DESTROY with class, title,
@@ -36,6 +37,7 @@ from pathlib import Path as _Path  # noqa: E402
 if str(_Path(__file__).resolve().parents[1]) not in _sys.path:
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
 from tools import artifact_paths  # noqa: E402
+from tools.profile_copy import copy_profile_files  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -198,11 +200,14 @@ def _visible_toplevels(pid: int) -> list[int]:
     return found
 
 
+
 def run_launch(args) -> int:
     import subprocess
 
-    profile = Path(os.environ["APPDATA"]) / args.profile_folder / "settings_v2.json"
-    backup = profile.read_bytes() if profile.exists() else None
+    # The child reads its profile from this scratch copy (its APPDATA), never from the real one.
+    base = artifact_paths.run_scratch("settings_window_probe", "launch_profile")
+    copy_profile_files(Path(os.environ["APPDATA"]) / args.profile_folder, base / args.profile_folder)
+    child_env = {**os.environ, "APPDATA": str(base)}
     import psutil
 
     # Hook all processes: a venv python.exe is a redirector whose child runs
@@ -212,7 +217,7 @@ def run_launch(args) -> int:
     recorder.start()
     command = ([sys.executable, str(Path(args.launch_script).resolve())] if args.launch_script
                else [sys.executable, str(ROOT / "main.py"), "/c"])
-    child = subprocess.Popen(command, cwd=str(ROOT))
+    child = subprocess.Popen(command, cwd=str(ROOT), env=child_env)
     tree = {child.pid}
     try:
         deadline = time.perf_counter() + args.launch_s
@@ -236,8 +241,7 @@ def run_launch(args) -> int:
         if child.poll() is None:
             child.kill()
         child.wait(timeout=10)
-        if backup is not None:
-            profile.write_bytes(backup)
+    artifact_paths.discard_run_scratch("settings_window_probe")        # kept when the run failed
 
     recorder.events = [event for event in recorder.events if event["pid"] in tree]
     shows = [event for event in recorder.events if event["event"] == "show"]
@@ -256,7 +260,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--profile-settings", default=None,
-                        help="settings_v2.json to copy (default: the real SRPSS profile)")
+                        help="settings_v3.json (with its visualizer file) or settings_v2.json to copy "
+                             "(default: the real SRPSS profile)")
     parser.add_argument("--opens", type=int, default=2)
     parser.add_argument("--tabs", action="store_true", help="visit every tab after opening")
     parser.add_argument("--tab", default=None, help="switch to this tab key before --open-bucket")
@@ -274,7 +279,7 @@ def main() -> int:
                         help="python script to launch instead of `main.py /c` (e.g. an Dashboard run "
                              "script that requests Settings in the running saver)")
     parser.add_argument("--profile-folder", default="SRPSS",
-                        help="AppData folder whose settings_v2.json is backed up/restored")
+                        help="AppData folder whose settings files the --launch child gets a scratch copy of")
     parser.add_argument("--self-test", action="store_true",
                         help="first flash one unparented QWidget; the probe must record it")
     parser.add_argument("--hang-dump-s", type=float, default=90.0,
@@ -314,15 +319,15 @@ def main() -> int:
         if not caught:
             raise SystemExit("self-test failed: the hook did not record a known top-level show")
 
+    real_folder = Path(os.environ["APPDATA"]) / "SRPSS"
     source = Path(args.profile_settings) if args.profile_settings else (
-        Path(os.environ["APPDATA"]) / "SRPSS" / "settings_v2.json"
+        real_folder / "settings_v3.json" if (real_folder / "settings_v3.json").is_file() else real_folder / "settings_v2.json"
     )
     # Owner scratch (tools/artifact_paths.py), never %TEMP%: deleted on success, kept on failure.
-    from tools import artifact_paths
     base = artifact_paths.run_scratch("settings_window_probe", "profile")
     (base / "SRPSS").mkdir(parents=True)
     if source.exists():
-        shutil.copy2(source, base / "SRPSS" / "settings_v2.json")
+        copy_profile_files(source.parent, base / "SRPSS", only=source)
 
     from core.animation.animator import AnimationManager
     from core.settings import SettingsManager

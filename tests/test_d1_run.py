@@ -287,7 +287,7 @@ def test_the_main_entry_edits_its_own_profile_and_the_source_is_never_touched(tm
     appdata = _fake_appdata(tmp_path)
     before = {folder: (appdata / folder / "settings_v2.json").read_text() for folder in ("SRPSS", "SRPSS_MC")}
     root = _prepare_profile(tmp_path / "run", "devcurve", 2, {}, appdata_root=appdata, settings_folder="SRPSS")
-    ordinary = json.loads((root / "SRPSS" / "settings_v2.json").read_text())["snapshot"]["widgets"]
+    ordinary = json.loads((root / "SRPSS" / "settings_v3.visualizer.json").read_text())["snapshot"]["widgets"]
     assert ordinary["spotify_visualizer"]["mode"] == "devcurve"
     assert ordinary["spotify_visualizer"]["preset_devcurve"] == 1
     assert json.loads((root / "SRPSS_Dashboard" / "settings_v2.json").read_text()) == json.loads(before["SRPSS_MC"])
@@ -706,7 +706,7 @@ def _main(monkeypatch, tmp_path, argv, *, displays=(D0, D1), outcome=None, displ
             return supervise(command, **kwargs)
         launched.append((command, kwargs))
         out = Path(command[command.index("--out") + 1])
-        launched.append(("profile_during_run", (out / "profile" / "SRPSS_Dashboard" / "settings_v2.json").is_file()))
+        launched.append(("profile_during_run", (out / "profile" / "SRPSS_Dashboard" / "settings_v3.json").is_file()))
         return outcome or {"ended": "exited", "returncode": 1, "violation": None, "pid": 0, "seconds": 0.1}
 
     monkeypatch.setattr(d1_run, "supervise", fake_supervise)
@@ -732,7 +732,7 @@ def test_a_failed_run_still_deletes_the_profile_copy_and_keeps_its_settings(monk
     assert kwargs["deadline_s"] > 30 and kwargs["guard"] is not None
     out = Path(command[command.index("--out") + 1])
     assert not (out / "profile").exists(), "the profile copy outlived the run"
-    mc = json.loads((out / "run_settings_v2_dashboard.json").read_text())
+    mc = json.loads((out / "run_settings_v3_dashboard.visualizer.json").read_text())
     assert mc["snapshot"]["widgets"]["spotify_visualizer"]["mode"] == "devcurve"
     summary = json.loads((out / "summary.json").read_text())
     assert summary["failures"] and json.loads((out / "plan.json").read_text())["display"]["index"] == 1

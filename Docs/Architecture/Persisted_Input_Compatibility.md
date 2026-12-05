@@ -97,7 +97,7 @@ without the safe path below.
   resolver; the mirror stays the one owner.
 - **QSettings → JSON profile** (`core/settings/settings_manager.py`:
   `_run_initial_migration` / `_migrate_from_qsettings`). Fires whenever
-  `settings_v2.json` is absent, including after Reset.
+  the profile has no settings file (neither the `settings_v3` set nor the older `settings_v2.json`), including after Reset.
   *Blocked:* removing the bridge while the installer still clears the QSettings
   tree (or vice versa); making Reset delete only the JSON; treating the
   migration `except → clear()` as harmless. Any of these lets a retired

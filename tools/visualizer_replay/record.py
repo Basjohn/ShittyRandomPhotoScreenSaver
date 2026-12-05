@@ -62,7 +62,6 @@ def _resample(values, count: int) -> tuple[float, ...]:
 def _configured_engine():
     """A private engine configured as Sphere's activation configures the shared one."""
     from core.settings.models import SpotifyVisualizerSettings
-    from core.settings.settings_manager import SettingsManager
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from core.threading.manager import ThreadManager
     from widgets.spotify_visualizer.beat_engine import _SpotifyBeatEngine
@@ -71,7 +70,9 @@ def _configured_engine():
     from widgets.spotify_visualizer.source_config_applier import apply_engine_vis_mode_kwargs, resolve_mode_source_config
     from widgets.spotify_visualizer.technical_config import build_technical_cache, resolve_technical_config
 
-    section = SettingsManager().get("widgets.spotify_visualizer") or {}
+    from tools.profile_copy import copied_settings_manager
+    with copied_settings_manager("visualizer_replay_record") as manager:     # a scratch copy of the profile
+        section = manager.get("widgets.spotify_visualizer") or {}
     activation = resolve_visualizer_activation_payload(dict(section), mode="sphere")
     model = SpotifyVisualizerSettings.from_mapping(activation.resolved_config, apply_preset_overlay=False,
                                                    resolve_preset_indices=False)
