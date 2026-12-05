@@ -61,11 +61,6 @@ Item {
         }
         return reach
     }
-    Connections {
-        target: numeralRepeater
-        function onItemAdded() { analogueFace.numeralReachRevision += 1 }
-        function onItemRemoved() { analogueFace.numeralReachRevision += 1 }
-    }
 
     readonly property var childGeometry: clockModel.customChildGeometry
     function childWidthScale(roleId) {
@@ -251,6 +246,9 @@ Item {
                     ) : 0.0)
                     x: staticFace.centerX + inkCenterX - (inkX + inkWidth / 2.0)
                     y: staticFace.centerY + inkCenterY - (inkY + inkHeight / 2.0)
+
+                    // A new numeral is not yet visible to the face's reach binding.
+                    Component.onCompleted: analogueFace.numeralReachRevision += 1
 
                     TextMetrics {
                         id: inkMetrics
