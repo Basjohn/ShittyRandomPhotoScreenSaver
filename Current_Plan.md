@@ -2532,8 +2532,16 @@ Context
     Not proved: a real feed coordinator or network, a provider switch against a live media owner, the next
     rotation drawing from the new queue on a display. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
   - [ ] L3-g Edit commit (M): live except new admissions.
-  - [ ] L3-b Visualizer on and off (M): retire exists (`VisualizerHostBinding.retire`), no live admit
-    caller.
+  - [x] L3-b Visualizer on and off (6 Dec, merged): the switch is held while the dialog is open; the kept close
+    retires or admits the owner through the binding a fresh start uses (one shared admit routine), built parked
+    and reached by the resume. With a flip only the mode and per-mode look keys ride along; `monitor`,
+    `position`, `mode_activation`, `expanded_display_requested` and any unnamed key still rebuild, as does
+    `widgets.family_activation.media` (L3-a) and a card frame or shadow change with an owner admitted.
+    A refused retirement or a raising construct is the logged rebuild (construct now detaches a half-built
+    owner, also at start-up). The close's one collection runs after the retire for such a plan. Real owner
+    freed by reference counting over three on/off cycles (a logged exception object had kept it alive, fixed).
+    Two audits and a re-check. Not proved: release on the engine-worker path (needs a worker process), the
+    worker's stop-then-configure ordering, pixels. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
   - [ ] L3-a Widget family on and off (L): disable only through Edit Save, no re-admit.
   - [ ] L3-h Audio source (M): no settings key and no backend selector yet (question in section 2).
   - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
@@ -2541,6 +2549,11 @@ Context
 
 - [x] Seen nearby, checked with L3-c (6 Dec): `engine_lifecycle.py:811` is covered (the teardown stops the
   coordinator and timer first); the refresh timer defect was real and is fixed.
+- [ ] Side defects (L3-b audits, 6 Dec), none chased:
+  - The `[VIS_ROUTING]` trace is emitted once per generation, so a live admission is not traced there.
+  - A topology change deferred during a session can make the live unit choice differ until the replay rebuilds.
+  - A fresh start while parked would evaluate the expanded restore on a parked owner (start-up route only).
+  - `mode_activation` and `expanded_display_requested` rebuild with a flip although the new owner reads them.
 - [ ] Side defects (L3-e and L3-c audits, 6 Dec), none chased:
   - With no Settings session open, an overlay change passes only the display style on; the other overlay
     options wait for the next publish (`_on_settings_changed`).
