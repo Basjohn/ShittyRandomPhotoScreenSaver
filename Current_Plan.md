@@ -2509,8 +2509,13 @@ Context
 **Open work**
 
 - L3 boxes, in the suggested order (size S, M, L); each starts after L1 and L2 are merged:
-  - [ ] L3-d Mode switch (S): live with rollback today; per-mode edits do not reach the running mode
-    (model snapshot).
+  - [x] L3-d Mode switch (5 Dec, merged): a Settings-requested mode switch applies live at the kept close and
+    always ends completed or in the labelled rebuild with its reason logged; never the old mode under a store
+    naming another, never the old mode written back, never a completion writing a mode the store no longer holds.
+    A close asks the owner for the mode the store should name: a failed owner, or one still switching elsewhere,
+    is refused and rebuilds. Per-mode edits made with a switch reach the new mode. Two audits; the second found
+    the failed-owner keep (fixed, three real-owner tests). As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
+    Not proved: the real crossfade and the real expanded coordinator (stand-ins), anything on a display.
   - [ ] L3-e Fullscreen overlay (S): mostly live.
   - [ ] L3-c Provider and source (M): photo sources live; Media `set_provider` exists, the Settings
     trigger is not wired.
@@ -2525,6 +2530,22 @@ Context
 - [ ] Seen nearby, unchecked: `engine_lifecycle.py:811` clears the coordinator without a stop (probably
   covered by the earlier teardown); during a source change the background refresh timer is neither
   stopped nor re-armed (its task guards by identity). Check both with L3-c.
+- [ ] Side defect (L3-d audits): a transition failure while Settings is open has its reconstruction request
+  ignored by the engine (`engine_handlers.py:817`), leaving the owner failed until the close check rebuilds. The
+  close covers it; decide whether the engine should queue that request for the close instead of dropping it.
+- [ ] Side defect (L3-d audits): after a Settings switch deferred behind an expanded takeover is refused, the
+  collapse may already be under way before the rebuild. Unchecked on the real coordinator.
+- [ ] Side defect: `tests/test_visualizer_owner_production_path.py` fails for `spectrum` on main (the replay
+  digest differs at frame 91). Likely the production owner and the offline replay
+  (`tools/expanded_visualizer_evidence.py:536`) feed the smoothing filter different motion spans. Not verified.
+- [ ] Side defect (clock numerals, 5 Dec): at small analogue clock sizes with the real font the Edit box, clamped
+  to the face width, may clip the widest numerals by about 3 px (not measured). The numerals now keep XII's gap
+  from the ring (`tests/test_qtquick_clock_numeral_clearance.py`); widening the clamp may conflict with Arrange
+  containment against the face item.
+- [x] Pixel proofs of a real display use no window (5 Dec): `tests/test_settings_live_pixels_l2.py` hands the
+  real unit's scene root to the hidden native host and reads it back. The earlier window-based version hung in
+  `grabWindow` and disturbed the operator's primary display; why it hung was not diagnosed. Captures use
+  `tools/card_surface_capture.py` (now with plain, small and large analogue clock variants).
 
 #### Live settings L4: rare fades and the explicit generation fallback
 
@@ -3210,6 +3231,9 @@ Context
 - **Question:** do the hierarchical sub-semantics stay in the unified theme (M4, 1B.8)?
 - **Question:** which modes actually read adaptive to your ear (the learned-levels list in section 3)? Only those are
   moved to fixed scales.
+- **Question:** after a live mode switch from Settings, should a custom Visualizer rectangle still stored in the
+  old single-profile form follow to the new mode (as a restart does) or stay with the old mode (as the menu
+  switch does today)? Only old installs are affected.
 - **Question:** does the Preset 4 tag gate (7.1) stay as a lead look only, never a test?
 
 ## 3. Lead and agents: active, paused and queued work
