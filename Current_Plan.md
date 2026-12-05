@@ -2520,11 +2520,32 @@ follow-ups with their evidence folders).
         is about 4 MB per trip. Close collection still rises with the cycle count (9.6 to about 35 ms),
         cause not named. Pacing numbers in these runs are noisy: the operator's Dashboard was topmost on
         Display 1.
-      - [ ] Bisect, sent to the same agent 5 Dec, three 30-cycle runs and no more: dialog build and teardown
-        only; park and unpark only; legacy on the same harness. Answers wanted: each one's share of the 1.4 MB,
-        L1 against legacy per trip, and the allocating park step if park is not flat. The lead then rules:
-        growth that is the dialog's own and no worse than legacy becomes its own box and L1 goes to review;
-        growth from park is fixed before review. The 16 ms ruling on the close collection waits for this.
+      - [x] Bisect (same agent, 5 Dec; harness switches `variant=dialog|park|legacy`, `maps=1`, `6f9825f60` on
+        its branch; evidence `split_A_dialog`, `split_B_park` under
+        `.artifacts/evidence/settings/live_settings/20261205_l1/`). Native default heap, cycle 3 to 23:
+        dialog build and teardown only +23.3 MB (about 1.2 MB per cycle); park and unpark only -11.4 MB (its
+        private figure carries one 33 MB step of the photo image cache, bounded). Ruling (lead): the growth is
+        the Settings dialog's own build and teardown, older than L1 and below legacy's known residual of about
+        4 MB per trip; L1's park path does not grow. L1 goes to review; the dialog's growth is its own box
+        below. The legacy run was stopped after 6 cycles (see the Display 0 entry), so "below legacy" rests on
+        the known figure, not on this harness.
+      - [ ] Settings dialog native-heap growth, about 1.2 MB per open and close, holder unnamed (Qt widgets,
+        fonts, pixmaps or PIL). Its own item after L1 merges; L2 (dialog kept and reused, if that is what L2
+        decides) may remove it outright, so decide the route there before hunting.
+      - [ ] Close collection rises with the cycle count (9.6 to about 35 ms over 50), cause unnamed. Measure
+        again once the dialog growth is settled; the 16 ms ruling waits for that.
+      - Display 0 breach, 5 Dec (operator: "These tests should be done off screen and captured, not on my D0,
+        that's been a project rule for a long time"): a window appeared on Display 0 during the bisect, most
+        likely from the legacy run (it patched the session route off, so each cycle stopped and rebuilt the
+        displays). The agent never passed `--display 1`; the harness default is every display the profile
+        selects. The lead's brief said "Display 1 only" but did not name the flag or forbid the legacy route.
+        Runs stopped, no process left.
+        - [ ] Before any further live run: `tools/visualizer_live_check.py` and
+          `tools/live_check_settings_session.py` refuse to start a visible run unless `--display` names a
+          screen that is not the primary one; the Settings dialog and any rebuilt display generation are
+          placed by the same rule; a test proves the refusal. Until this is merged no agent runs these tools.
+        - Rule for every brief: name the exact flag (`--display 1`), and prefer offscreen capture; a live
+          window is used only when the thing measured needs a real swap chain.
       - [ ] Then: lead's review of the diff (17 files, `engine/settings_session.py` 476 lines), Opus Medium
         audit, merge.
       - Untested live: the Studio opened from a session (by code reading it cannot unpark the Visualizer).
