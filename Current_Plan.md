@@ -2383,12 +2383,16 @@ Context
   its revert is pixel-exact; a kept close equals the open frame with the same manager. Negative controls: with the
   live apply stubbed out both "differs" gates fail. The live check's `stills` gate now says it holds the Visualizer
   scene only. Not covered: the digital face, clock2 and clock3, dimming over a Visualizer scene.
-- [ ] L2 defect, text rendering after a live apply: after a clock colour edit and its revert the numerals are
-  grayscale-antialiased where a fresh bind's are subpixel (LCD) antialiased, and the hands' shadow edges differ
-  (about 4.6k pixels, stable, survives a close). Colours and layout are restored. Find which of the binder's apply
-  steps (`model.apply_config`, `apply_style`, `set_card_style`) changes the text's render path and make a live
-  apply land on the fresh bind's pixels; `test_revert_restores_every_pixel_of_the_clock_area` is the strict
-  expected failure that pins it. Check the other text-bearing families for the same drift.
+- [ ] L2 defect, text rendering after a live apply (cause found, fix waits on the operator's answer in section
+  2): after a clock colour edit and its revert the numerals are grayscale-antialiased where a fresh bind's are
+  subpixel (LCD) antialiased (about 4.6k pixels, stable, survives a close). Colours and layout are restored. Cause:
+  Qt's distance-field text starts subpixel and any later update reuses its glyph nodes as grayscale; reproduced on
+  a plain `Text` in a bare offscreen window (channel spread 89 fresh, 0 after one update). Tried, no effect: default
+  alpha buffer, an 8-bit alpha surface, a transparent window colour, 4x multisampling, sRGB. The one switch that
+  works is Qt's `QSG_DISTANCEFIELD_ANTIALIASING=gray`, set beside `QSG_RENDER_LOOP` in
+  `rendering/quick/bootstrap.py`: every text is grayscale from the first frame and a revert equals a fresh bind
+  exactly. Not tried on Vulkan or the product window. `test_revert_restores_every_pixel_of_the_clock_area` stays
+  the strict expected failure until the answer.
 - [x] L2 resume check (lead, 5 Dec, Display 1, recorded music, the live check's `resume=10` gate; evidence
   `D:/Temp/Scratch/SRPSS/evidence/settings/live_settings/20261205_l2_live/resume_6cycles_nostill`): after six kept
   sessions with a clock colour and dimming edit, over the same 10 s of the recording, the Visualizer is as it was:
@@ -2400,9 +2404,12 @@ Context
   the finished route. Everything else about live settings is proven offscreen, not on a display.
 - [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
   rebuild in the real engine.
-- [ ] L2-b coverage gap: the System Audio OSD (bound by default) and the feeds, stats and pulse families have no live
-  entry, so a global chrome, border or shadow change still rebuilds on a default profile. Give each a live entry held
-  to the same gate (live-applied projection equals a fresh bind's).
+- [x] L2-b coverage gap, five families (5 Dec): the System Audio OSD, Feeds, System Stats, Achievement Pulse and
+  Friend Pulse take a global chrome, border width, borderless or shadow change live, each held to the fresh-bind
+  gate. Tests also gate that every QML property a live apply moves announces its change (two mutations run) and
+  that a non-movable move is refused in all five (fence disabled: all five fail). Still a rebuild: Abandonment
+  Issues, the Steam news card, and a per-widget colour key of these five (the classifier's instance list holds
+  only the clocks, media, Gmail, Reddit and Weather), which fails closed.
 - [ ] L2-b coverage gap: the pixel-shift keys have no live entry (rebuild today).
 - [ ] L2-b unproven: a takeover that never emits `mode_activated` after a live same-mode activation (the completion
   waits on it); a negative control for the fresh-bind auxiliary order (dimming, pixel shift, halo, glow, chrome) and
@@ -3207,6 +3214,9 @@ Context
 - **Question:** do the hierarchical sub-semantics stay in the unified theme (M4, 1B.8)?
 - **Question:** which modes actually read adaptive to your ear (the learned-levels list in section 3)? Only those are
   moved to fixed scales.
+- **Question:** may all widget text be grayscale-antialiased from the first frame (Qt's own
+  `QSG_DISTANCEFIELD_ANTIALIASING=gray`, one line at start-up)? Today text starts with coloured subpixel edges and
+  turns grayscale after its first live change; this makes it the same always. Otherwise the small difference stays.
 - **Question:** does the Preset 4 tag gate (7.1) stay as a lead look only, never a test?
 
 ## 3. Lead and agents: active, paused and queued work
