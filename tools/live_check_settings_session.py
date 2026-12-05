@@ -80,7 +80,10 @@ from tools.live_check_settings_edits import (
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
             "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0,
-            "census": 0, "tab_first": 0, "exit": 0, "edit": "", "still": 1, "drain_ms": DEFAULT_DRAIN_MS}
+            "census": 0, "tab_first": 0, "exit": 0, "edit": "", "still": 1, "drain_ms": DEFAULT_DRAIN_MS, "resume_s": 0.0}
+#: ``resume=SECONDS`` adds the resume gate (``tools/live_check_resume.py``): a stretch of that length before the first
+#: session and one after the last has settled, frame time, tick-to-publish latency, revisions per second and private
+#: memory compared. It needs ``--process-samples`` for the memory figure and ``first`` and ``--seconds`` long enough for both.
 #: ``exit=1`` ends the last cycle through ``SettingsDialog._on_exit_without_sources`` (the no-sources popup's "Exit" branch,
 #: called directly: the popup itself is never shown) instead of a close; the run is then judged by ``_analyse_exit``.
 #: ``census=1`` makes cycle ``i`` visit the one Settings tab ``(tab_first + i) % tabs`` (instead of ``browse`` tabs) and
@@ -119,7 +122,8 @@ def parse_settings_session(text: str) -> dict:
              "variant": ("variant", str), "maps": ("maps", int), "hold": ("hold_ms", int),
              "hold_cycle": ("hold_cycle", int), "transition": ("transition", int),
              "census": ("census", int), "tab_first": ("tab_first", int), "exit": ("exit", int),
-             "edit": ("edit", str), "still": ("still", int), "drain": ("drain_ms", int)}
+             "edit": ("edit", str), "still": ("still", int), "drain": ("drain_ms", int),
+             "resume": ("resume_s", float)}
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -141,6 +145,10 @@ def parse_settings_session(text: str) -> dict:
     if spec["drain_ms"] < 0:
         raise ValueError("--settings-session drain is a number of milliseconds")
     check_edit_spec(spec)
+    if not math.isfinite(spec["resume_s"]) or spec["resume_s"] < 0:
+        raise ValueError("--settings-session resume is a number of seconds (0 = no resume gate)")
+    if spec["resume_s"] > 0 and (spec["exit"] or spec["negative"] or spec["variant"] or spec["control"]):
+        raise ValueError("--settings-session resume cannot be combined with exit, negative, variant or control")
     return spec
 
 
@@ -1304,8 +1312,23 @@ def _slope(values: list[float]) -> float:
 
 def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int | None,
                              trace_events: list | None = None, samples: list | None = None,
-                             exit_evidence: dict | None = None) -> dict:
-    """Per-cycle figures, gate verdicts and the run's failures (any failure fails the live check)."""
+                             exit_evidence: dict | None = None, trace_records: list | None = None,
+                             loop_s: float = 0.0) -> dict:
+    """Per-cycle figures, gate verdicts and the run's failures (any failure fails the live check). With ``resume=`` in the
+    spec the resume gate (``tools/live_check_resume.py``) is added from ``trace_records`` (six-field trace records) and
+    ``loop_s`` (the recording's loop length on the engine worker, 0 when nothing loops)."""
+    result = _analyse_cycles(state, spec=spec, returncode=returncode, trace_events=trace_events, samples=samples,
+                             exit_evidence=exit_evidence)
+    if float(spec.get("resume_s", 0) or 0) > 0:
+        from tools.live_check_resume import attach_resume
+
+        attach_resume(result, state, spec, trace_records, samples, loop_s)
+    return result
+
+
+def _analyse_cycles(state: dict | None, *, spec: dict, returncode: int | None,
+                    trace_events: list | None = None, samples: list | None = None,
+                    exit_evidence: dict | None = None) -> dict:
     failures: list[str] = []
     expect = spec.get("expect", "preserved")
     if returncode not in (0, None):
@@ -1903,6 +1926,11 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
 
 
 def print_settings_session(summary: dict) -> None:
+    resume = (summary.get("gates") or {}).get("resume")
+    if resume:
+        from tools.live_check_resume import resume_lines
+
+        print(*resume_lines(resume), sep="\n")
     if summary.get("expect") in EDIT_EXPECTS:
         print_edit_session(summary)
         return
