@@ -424,6 +424,42 @@ def test_I3_the_schema_migration_is_idempotent_and_stamps_with_its_data_in_one_r
     assert set(first.keys) <= {f"metadata.{stamp}", SECTION, VISUALIZER_CUSTOM_STORAGE_KEY}
 
 
+def test_I3_a_migration_that_changes_the_section_commits_it_with_the_stamp_as_one_revision(manager):
+    """Slice 4 audit: drive a first run that really rewrites data (a section missing some of its keys, as an older
+    schema stored it) and check the data and the stamp land in one revision and one admitted snapshot."""
+    store = _store(manager)
+    _settle(manager)
+    stamp = manager._VISUALIZER_SCHEMA_METADATA_KEY
+    widgets = dict(store.value("widgets"))
+    section = dict(widgets["spotify_visualizer"])
+    dropped = sorted(section)[:3]
+    for key in dropped:
+        section.pop(key)
+    widgets["spotify_visualizer"] = section
+    store.setValue("widgets", widgets)
+    store.update_metadata(**{stamp: 0})
+    _settle(manager)
+    before = _revision(manager)
+    admitted: list[int] = []
+    real_sync = store.sync
+
+    def counting_sync(*args, **kwargs):
+        admitted.append(store.state_revision)
+        return real_sync(*args, **kwargs)
+
+    store.sync = counting_sync
+    try:
+        manager._run_persisted_visualizer_schema_migrations()
+    finally:
+        store.sync = real_sync
+    assert all(key in manager.get(SECTION) for key in dropped)
+    assert store.metadata()[stamp] == manager._VISUALIZER_SCHEMA_VERSION
+    assert _revision(manager) == before + 1                     # data and stamp never straddle two revisions
+    assert {SECTION, f"metadata.{stamp}"} <= set(store.last_change_set.keys)
+    assert admitted == [before + 1]
+    _settle(manager)
+
+
 def test_I4_reset_is_one_revision_and_keeps_the_custom_cache(manager):
     store = _store(manager)
     _settle(manager)
