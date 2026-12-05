@@ -105,6 +105,15 @@ def _attach_runtime_service(
     return service is not None
 
 
+#: Component ids whose retained presentation has the owner entry ``apply_config(config, shadow_values, border_width=)``
+#: (clock, media, gmail, reddit, weather). The other families have only a model-level ``apply_style``: no live entry.
+LIVE_APPLY_COMPONENTS = frozenset({"clocks", "media", "gmail", "reddit", "weather"})
+
+
+class LiveApplyUnavailable(RuntimeError):
+    """A live appearance apply cannot present a family faithfully; the caller falls back to the full rebuild."""
+
+
 @runtime_checkable
 class BoundFamilyPresentation(Protocol):
     """Minimal structural contract the binder needs to hold and retire an item."""
@@ -273,6 +282,77 @@ class OrdinaryFamilyPresentationBinder:
                 f"retained family refused mid-generation retirement: {identity}"
             )
         return True
+
+    def apply_live_appearance(
+        self,
+        widgets_config: Mapping[str, object] | None,
+        shadow_values: Mapping[str, object],
+        widget_ids: Sequence[str] | None = None,
+    ) -> tuple[str, ...]:
+        """Present the already-bound families with a NEW snapshot's appearance, through their owners' own entries.
+
+        Not a second ``bind``: nothing is built, retired or re-admitted, and no provider service is touched. For each
+        target (``widget_ids`` that are bound here, or every bound id when None) the adapter projects the model a fresh
+        bind of ``widgets_config`` would build (config, then style with the Borderless latch, surface material and
+        effective opacity). That projection is handed to the owners' existing entries, in the order the presentation's
+        own ``apply_config`` uses: the model's ``apply_config`` and ``apply_style``, then the retained card's
+        ``set_card_style``. The presentation-level ``apply_config`` is NOT used: it projects the style itself and does
+        not carry the surface material or the effective opacity base, so its result differs from a fresh bind's.
+
+        Every target is projected and checked BEFORE the first owner is touched (``LiveApplyUnavailable``: a retired
+        binder, a family with no such entry, a Clock whose display mode moved since bind, a missing retained card), and
+        the presented model is compared with the projection after. Returns the ids applied.
+        """
+
+        if self._retired:
+            raise LiveApplyUnavailable("the family binder is retired")
+        config: Mapping[str, object] = widgets_config if isinstance(widgets_config, Mapping) else {}
+        wanted = None if widget_ids is None else {str(item) for item in widget_ids}
+        targets = [(identity, presentation) for identity, presentation
+                   in zip(self._bound_widget_ids, self._bound) if wanted is None or identity in wanted]
+        projected: list[tuple[str, Any, Any, Any, Any]] = []
+        for identity, presentation in targets:
+            adapter = next((candidate for candidate in self._adapters
+                            if candidate.presentation_component(identity) is not None), None)
+            component = None if adapter is None else adapter.presentation_component(identity)
+            model = getattr(presentation, "model", None)
+            retained = self._host.presentation_for_model_identity(identity)
+            if (component not in LIVE_APPLY_COMPONENTS or not callable(getattr(model, "apply_config", None))
+                    or not callable(getattr(model, "apply_style", None))
+                    or not callable(getattr(retained, "set_card_style", None))):
+                raise LiveApplyUnavailable(f"{identity}: its family has no live apply entries")
+            fresh = adapter.presentation_model(
+                widget_id=identity, widgets_config=config, shadow_values=shadow_values,
+                display_identity=self._display_identity, runtime_generation=self._runtime_generation,
+            )
+            try:
+                fresh_config, fresh_style = fresh.config, fresh.style
+                card_style = adapter.presentation_card_style(fresh)
+            finally:
+                self._dispose_projection(fresh)
+            if component == "clocks" and getattr(fresh_config, "display_mode", None) != model.config.display_mode:
+                raise LiveApplyUnavailable(f"{identity}: its display mode moved since bind (a mode switch owns that)")
+            projected.append((identity, model, retained, (fresh_config, fresh_style), card_style))
+        for identity, model, retained, (fresh_config, fresh_style), card_style in projected:
+            model.apply_config(fresh_config)
+            model.apply_style(fresh_style)
+            retained.set_card_style(card_style)
+            if model.config != fresh_config or model.style != fresh_style:
+                raise LiveApplyUnavailable(f"{identity}: the presented model differs from a fresh bind after apply")
+        self._shadow_values = dict(shadow_values)
+        return tuple(item[0] for item in projected)
+
+    @staticmethod
+    def _dispose_projection(model: Any) -> None:
+        """A detached projection model (never activated) is released at once."""
+
+        for name in ("retire", "deleteLater"):
+            fn = getattr(model, name, None)
+            if callable(fn):
+                try:
+                    fn()
+                except Exception:
+                    logger.debug("[FAMILY_BINDER] A projection model refused %s", name, exc_info=True)
 
     def bind(self, widgets_config: Mapping[str, object] | None) -> tuple[str, ...]:
         """Build every admitted family instance once for this display generation.
