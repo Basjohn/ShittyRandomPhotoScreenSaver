@@ -608,6 +608,8 @@ def stop(
                     "[LIFECYCLE] Active Settings dialog already destroyed"
                 )
         engine._active_settings_dialog = None
+        # Only now, after the dialog's closeEvent could flush a pending sources save (still deferred by the gate).
+        engine._settings_dialog_active = False
 
     current_state = engine._get_state()
     if (

@@ -6,6 +6,10 @@ alive instead:
 
 * open  -> build the dialog (an asynchronous ``show()``, no ``exec()``), own it by a display window, PARK the Visualizer
   (reason ``settings_session``: no tick, no GPU render, no capture lease, its last frame stays), observe the store;
+* the session also keeps a REVERT JOURNAL (and nothing else): per key first written in this session, its value when the
+  session began. It is not a settings model: it holds old values only, nothing reads settings from it, and it is gone
+  when the session ends. The close decision judges the NET change (a key written and returned to its start value does
+  not force a rebuild); ``revert_session`` writes the journal back through SettingsManager.
 * close -> the dialog's ``finished`` defers one GUI turn (R-53/56/59: never retire inside the frame it ends), retires
   only the dialog's QObject tree behind a ``RuntimeDestructionBarrier``, and then either
     - nothing with a runtime consumer changed: collect the dialog's garbage once, resume the Visualizer; or
@@ -18,17 +22,26 @@ callbacks and service leases. Legacy stays for ``/s``, CONFIG and every build th
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
+from copy import deepcopy
+from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QCoreApplication, QObject
 
 from core.logging.logger import get_logger
 from core.settings.session_changes import (
+    ABSENT,
+    STORE_RELOADED,
+    UNREADABLE,
     keys_needing_runtime_rebuild,
     outside_store_change_mark,
     outside_store_changes_since,
+    same_ignoring_inert_leaves,
 )
+from core.settings.stored_values import same_stored_value
+from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.threading.manager import ThreadManager
 
 if TYPE_CHECKING:
@@ -44,6 +57,24 @@ ABORTED = "aborted"
 #: Store writes made while the dialog was being built and shown ("open") and afterwards ("session").
 PHASE_OPEN = "open"
 PHASE_SESSION = "session"
+
+
+#: Sections (not structured roots) whose manager write takes a partial mapping as one transaction and keeps the
+#: monitor bindings it is given: ``SettingsManager.set("display", {...})``.
+SECTION_WRITE_ROOTS = frozenset({"display"})
+
+_UNREAD: Any = object()      # a begin reading that could not be taken: the close then counts it as changed
+
+
+@dataclass(frozen=True)
+class RevertResult:
+    """What ``revert_session`` did. ``reverted`` False: nothing was written and ``reason`` says why. ``unrestored``: journal
+    keys whose stored value still differs from the session's start after the write (they stay in the journal, so the
+    close still counts them)."""
+
+    reverted: bool
+    reason: str = ""
+    unrestored: tuple[str, ...] = ()
 
 
 class SettingsSession:
@@ -68,10 +99,84 @@ class SettingsSession:
         self.outside_mark = 0              # position in core.settings.session_changes' notes when the session opened
         self.writes: dict[str, set[str]] = {PHASE_OPEN: set(), PHASE_SESSION: set()}
         self._remove_observer = None
+        # The revert journal: key -> its value when the session began (the FIRST old value handed to ``record``;
+        # ``ABSENT``: the key did not exist). ``unjournaled`` are keys written without one (a reload, a store that gave
+        # no previous values): they always count at the close. ``revert_blocker`` is why the journal cannot be written
+        # back ("" while it can).
+        self.journal: dict[str, Any] = {}
+        self.unjournaled: set[str] = set()
+        self.revert_blocker = ""
+        # Outside-store state with an identity, read BEFORE the dialog is constructed (its constructor re-activates the
+        # themes and the catalogue): the close compares these instead of counting notes.
+        self.begin_widget_theme: Any = _UNREAD
+        self.begin_widget_catalog: Any = _UNREAD
 
-    def record(self, keys) -> None:
-        """Store observer: runs under the store lock on the writing thread, so it only records."""
-        self.writes[self.phase].update(str(k) for k in keys)
+    def read_begin_state(self) -> None:
+        try:
+            from ui.widget_theme_active import get_active_widget_theme
+            from ui.widget_theme_catalog import get_current_widget_theme_catalog
+            self.begin_widget_theme = get_active_widget_theme()
+            self.begin_widget_catalog = get_current_widget_theme_catalog()
+        except Exception:
+            logger.debug("[SETTINGS_SESSION] The begin Widget theme state could not be read", exc_info=True)
+
+    def record(self, keys, previous=None) -> None:
+        """Store observer ``(keys, previous)``: runs under the store lock on the writing thread, so it only records.
+        ``previous`` maps each key to its value before the write (``ABSENT``: it did not exist)."""
+        for raw in keys:
+            key = str(raw)
+            self.writes[self.phase].add(key)
+            if key == STORE_RELOADED:
+                self.unjournaled.add(key)
+                self.revert_blocker = self.revert_blocker or "the store was reloaded"
+            elif previous is None or key not in previous:
+                self.unjournaled.add(key)
+                self.revert_blocker = self.revert_blocker or "a write came without its previous value"
+            else:
+                if key not in self.journal:
+                    self.journal[key] = previous[key]
+                if key.startswith("metadata."):
+                    self.revert_blocker = self.revert_blocker or "store metadata changed"
+
+    def net_changed_keys(self, settings_manager) -> list[str]:
+        """The written keys with a runtime consumer whose stored value now differs from the session's start (sorted).
+        A key that has no journal entry, or a manager that cannot say what is stored, counts."""
+        peek = getattr(settings_manager, "peek_store_key", None)
+        changed = set(self.unjournaled)
+        for key, start in self.journal.items():
+            if not callable(peek):
+                changed.add(key)
+                continue
+            current = peek(key)
+            if current is UNREADABLE or not same_ignoring_inert_leaves(key, current, start):
+                changed.add(key)
+        return keys_needing_runtime_rebuild(changed)
+
+    def widget_theme_changes(self) -> list[str]:
+        """Whether the active Widget theme or the Widget theme catalogue differs from the begin reading."""
+        try:
+            from ui.widget_theme_active import get_active_widget_theme
+            from ui.widget_theme_catalog import get_current_widget_theme_catalog
+            theme, catalog = get_active_widget_theme(), get_current_widget_theme_catalog()
+        except Exception:
+            return ["<Widget theme state unreadable>"]
+        reasons = []
+        if self.begin_widget_theme is _UNREAD or not (theme is self.begin_widget_theme or theme == self.begin_widget_theme):
+            reasons.append("active Widget theme changed")
+        if self.begin_widget_catalog is _UNREAD or not (
+                catalog is self.begin_widget_catalog or catalog == self.begin_widget_catalog):
+            reasons.append("Widget theme catalogue replaced")
+        return reasons
+
+    def discard_journal(self) -> None:
+        self.journal.clear()
+        self.unjournaled.clear()
+        self.begin_widget_theme = self.begin_widget_catalog = _UNREAD
+
+    def end(self) -> None:
+        """The session ends without (or after) a decision: stop observing and discard the journal."""
+        self.stop_observing()
+        self.discard_journal()
 
     def all_written_keys(self) -> set[str]:
         return set().union(*self.writes.values())
@@ -175,6 +280,7 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
     except Exception as e:
         logger.debug("[ENGINE] Failed to wake Media runtime from idle: %s", e)
 
+    session.read_begin_state()
     try:
         removed = engine.settings_manager.observe_store_changes(session.record)
         session._remove_observer = removed
@@ -308,7 +414,7 @@ def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
     from ui import settings_owner
 
     session.state = ABORTED
-    session.stop_observing()
+    session.end()
     settings_owner.set_owner_window(None)
     dialog = session.dialog
     if dialog is not None:
@@ -353,9 +459,12 @@ def abort_session(engine: ScreensaverEngine) -> None:
     from ui import settings_owner
 
     session.state = ABORTED
-    session.stop_observing()
+    session.end()
     settings_owner.set_owner_window(None)
     engine._settings_session = None
+    # The dialog stays in ``_active_settings_dialog`` and the dialog-active gate stays set: ``engine_lifecycle.stop`` closes
+    # the dialog right after this call (its closeEvent can flush a sources save, which must still be deferred) and then
+    # clears both.
     engine._deferred_monitor_count = None       # the process is exiting: no rebuild follows
     _retire_animations(session)
     h._retire_settings_service_leases(engine, session.dialog_generation)
@@ -366,6 +475,80 @@ def abort_session(engine: ScreensaverEngine) -> None:
     if session.barrier is not None:
         session.barrier.cancel_for_terminal_shutdown()
     logger.info("[SETTINGS_SESSION] aborted for exit serial=%s", session.serial)
+
+
+def revert_session(engine: ScreensaverEngine) -> RevertResult:
+    """Write the session's journal back (plan L2): every key this session changed returns to its start value, through
+    SettingsManager's normal path and in ONE change set (a key that did not exist is removed), then the process-local
+    Settings and Widget themes follow what is stored (``rederive_active_themes``, as the dialog's own rollback does).
+
+    Only while the session is OPEN and the journal can be written back; otherwise nothing is written and the result says
+    why. It touches no file (Visualizer preset files, theme files) and does not restore anything it did not journal.
+    A key that is not exactly back afterwards stays in the journal, so the close still counts it; the others leave it,
+    and a full revert leaves the journal empty (the close then decides "no net change").
+    """
+    session = getattr(engine, "_settings_session", None)
+    if session is None or session.state != OPEN:
+        return RevertResult(False, "no open Settings session")
+    if session.revert_blocker:
+        return RevertResult(False, session.revert_blocker)
+    manager = getattr(engine, "settings_manager", None)
+    if manager is None or not session.observed:
+        return RevertResult(False, "the store keeps no change record")
+    pending = dict(session.journal)
+    # One write per structured root (the current root with each journaled child put back or removed) and one per
+    # section the manager writes as one transaction; flat keys singly. A child written alone could be overwritten by the
+    # manager's own normalisation of a sibling (``display.show_on_monitors`` rewrites ``display.monitor_bindings``).
+    roots: dict[str, dict[str, Any]] = {}
+    sections: dict[str, dict[str, Any]] = {}
+    flat: dict[str, Any] = {}
+    for key, start in pending.items():
+        root, _, name = key.partition(".")
+        if name and root in STRUCTURED_SETTINGS_ROOTS:
+            roots.setdefault(root, {})[name] = start
+        elif name and root in SECTION_WRITE_ROOTS and start is not ABSENT:
+            sections.setdefault(root, {})[name] = start
+        else:
+            flat[key] = start
+    ordered = sorted(pending)
+    unrestored: tuple[str, ...] = ()
+    failure = ""
+    try:
+        with manager.change_set():          # the manager's and the store's one lock, held through the check and the pop
+            for root in sorted(roots):
+                current = manager.get(root, None)
+                mapping = dict(current) if isinstance(current, Mapping) else {}
+                for name, start in roots[root].items():
+                    if start is ABSENT:
+                        mapping.pop(name, None)
+                    else:
+                        mapping[name] = deepcopy(start)
+                manager.set(root, mapping)
+            for section in sorted(sections):
+                manager.set(section, {name: deepcopy(start) for name, start in sections[section].items()})
+            for key in sorted(flat):
+                if flat[key] is ABSENT:
+                    manager.remove(key)
+                else:
+                    manager.set(key, deepcopy(flat[key]))
+            unrestored = tuple(key for key in ordered if not same_stored_value(manager.peek_store_key(key), pending[key]))
+            for key in ordered:
+                if key not in unrestored:
+                    session.journal.pop(key, None)
+    except Exception as exc:
+        logger.exception("[SETTINGS_SESSION] The revert failed part-way; the journal is kept")
+        failure = f"the revert failed part-way: {type(exc).__name__}: {exc}"
+    finally:
+        # Whatever was written (a change set commits what it applied) the process-local themes follow the store.
+        try:
+            from ui.settings_theme_selection import rederive_active_themes
+            rederive_active_themes(manager)
+        except Exception:
+            logger.exception("[SETTINGS_SESSION] The active themes could not follow the reverted settings")
+    if failure:
+        return RevertResult(False, failure, tuple(sorted(session.journal)))
+    logger.info("[SETTINGS_SESSION] reverted serial=%s keys=%d unrestored=%d", session.serial, len(ordered), len(unrestored))
+    return RevertResult(True, "", unrestored)
 
 
 def _on_dialog_finished(engine: ScreensaverEngine, serial: int) -> None:
@@ -419,7 +602,7 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
         ThreadManager.cancel_scheduled_single_shots(session.dialog_generation)
     except RuntimeError:
         logger.critical("[LIFECYCLE] Settings callbacks could not be cancelled on the UI thread", exc_info=True)
-        session.stop_observing()
+        session.end()
         if barrier is not None:
             barrier.cancel_for_terminal_shutdown()
         settings_owner.set_owner_window(None)
@@ -436,7 +619,7 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
     session.dialog = None
     dialog = None
     if continuation is None:
-        session.stop_observing()
+        session.end()
         if barrier is not None:
             barrier.cancel_for_terminal_shutdown()
         engine._settings_session = None
@@ -453,14 +636,19 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
 
 def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[bool, bool, list[str]]:
     """The close decision, taken once the dialog tree is destroyed and nothing can write any more: stop observing, then
-    ``(rebuild, sources_changed, reasons)`` from the exact store keys, a store that kept no record, state changed outside
-    the store since the session opened, and the sources deferred while Settings was open."""
+    ``(rebuild, sources_changed, reasons)`` from the NET change of the written store keys (current value against the
+    value the session began with), a store that kept no record, the Widget theme state against its begin reading, notes of
+    state changed outside the store that have no identity to compare, and the sources deferred while Settings was open."""
     session.stop_observing()
-    reasons = keys_needing_runtime_rebuild(session.all_written_keys())
-    if not session.observed:
-        reasons.append("<store keeps no change record>")
-    reasons.extend(outside_store_changes_since(session.outside_mark))
-    sources_changed = bool(getattr(engine, "_sources_changed_during_settings", False))
+    try:
+        reasons = session.net_changed_keys(getattr(engine, "settings_manager", None))
+        if not session.observed:
+            reasons.append("<store keeps no change record>")
+        reasons.extend(session.widget_theme_changes())
+        reasons.extend(outside_store_changes_since(session.outside_mark))
+        sources_changed = bool(getattr(engine, "_sources_changed_during_settings", False))
+    finally:
+        session.discard_journal()      # the decision is the journal's last use on every path
     return bool(reasons) or sources_changed, sources_changed, reasons
 
 
@@ -473,7 +661,7 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     if session is None or session.serial != serial:
         return
     if not qt_replacement_may_run(engine):
-        session.stop_observing()
+        session.end()
         engine._settings_session = None
         engine._settings_dialog_active = False
         return

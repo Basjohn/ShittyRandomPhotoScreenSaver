@@ -110,9 +110,6 @@ def set_current_widget_theme_catalog(catalog: WidgetThemeCatalog) -> None:
     if not isinstance(catalog, WidgetThemeCatalog):
         raise TypeError("catalog must be a WidgetThemeCatalog")
     global _current_widget_theme_catalog
-    if catalog != _current_widget_theme_catalog:
-        from core.settings.session_changes import note_runtime_state_changed_outside_store
-        note_runtime_state_changed_outside_store("Widget theme catalogue replaced")
     _current_widget_theme_catalog = catalog
 
 

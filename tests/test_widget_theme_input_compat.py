@@ -73,7 +73,7 @@ def test_json_profile_migrates_once_and_second_load_is_clean(tmp_path) -> None:
     path = tmp_path / "settings.json"
     path.write_text(json.dumps(_fixture_payload(), indent=2), encoding="utf-8")
 
-    store = JsonSettingsStore(storage_path=path, profile="test")
+    store = JsonSettingsStore(storage_path=path, profile=_fixture_payload()["profile"])
     state = store.value("widget_theme")
     assert isinstance(state, dict)
     assert "card_material_override" not in state
@@ -89,7 +89,7 @@ def test_json_profile_migrates_once_and_second_load_is_clean(tmp_path) -> None:
     assert disk_state["custom"]["schema_version"] == 3
     assert "default_card_material_mode" not in disk_state["custom"]
 
-    reloaded = JsonSettingsStore(storage_path=path, profile="test")
+    reloaded = JsonSettingsStore(storage_path=path, profile=_fixture_payload()["profile"])
     assert reloaded.value("widget_theme") == state
     assert reloaded.persistence_snapshot()["dirty"] is False
 

@@ -16,10 +16,64 @@ from collections.abc import Iterable
 #: Top-level store keys that only dialog windows read. ``ui`` is the whole list today.
 NO_RUNTIME_CONSUMER_ROOTS = frozenset({"ui"})
 
+#: Leaves inside a structured change key that nothing outside the Settings window reads: ``{change key: leaf names}``.
+#: The store names a structured root one level down (``widgets.global``), so the leaf is judged inside the net
+#: comparison (``same_ignoring_inert_leaves``). ``widgets`` itself is not loosened; an unknown leaf still counts.
+#: ``settings_opacity_adjust``: read only by the Settings theme and dialog (Live_Settings_L2_Readiness sec. 8, D1).
+INERT_LEAVES = {"widgets.global": frozenset({"settings_opacity_adjust"})}
+
+
+def same_ignoring_inert_leaves(key: str, a, b) -> bool:
+    """Whether two stored values of ``key`` are the same once its inert leaves are left out (strict equality)."""
+    from core.settings.stored_values import same_stored_value
+    inert = INERT_LEAVES.get(key)
+    if inert and type(a) is dict and type(b) is dict:
+        a = {name: value for name, value in a.items() if name not in inert}
+        b = {name: value for name, value in b.items() if name not in inert}
+    return same_stored_value(a, b)
+
 
 #: Reported to store observers when ``load()`` replaced the whole state: no exact keys exist, and the root has a runtime
 #: consumer, so a session that sees it rebuilds.
 STORE_RELOADED = "<store reloaded>"
+
+class _Absent:
+    """The value a store observer is given for a key that did not exist before the write."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "<absent>"
+
+    def __copy__(self) -> "_Absent":
+        return self
+
+    def __deepcopy__(self, memo) -> "_Absent":
+        return self
+
+    def __reduce__(self) -> str:
+        return "ABSENT"
+
+
+#: ``previous[key]`` for a key the write created. Compare with ``is``.
+ABSENT = _Absent()
+
+
+class _Unreadable(_Absent):
+    """What ``peek_store_key`` answers when the store cannot say what a key holds (never equal to a real value)."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "<unreadable>"
+
+    def __reduce__(self) -> str:
+        return "UNREADABLE"
+
+
+#: ``peek_store_key`` for a store that cannot say. Not ``ABSENT``: a journal key that started absent must not look
+#: unchanged just because the store went silent. Compare with ``is``.
+UNREADABLE = _Unreadable()
 
 _outside_lock = threading.Lock()
 #: Bounded: a count of every note plus the latest reasons, so a long-lived process keeps nothing per note.
@@ -28,8 +82,9 @@ _outside_recent: deque[str] = deque(maxlen=16)
 
 
 def note_runtime_state_changed_outside_store(reason: str) -> None:
-    """Say that state the runtime reads changed without a store write (a preset file, a theme catalogue, the active
-    Widget theme). An open Settings session treats any such note made after it opened as a rebuild."""
+    """Say that state the runtime reads changed without a store write and has no identity a session could compare
+    (a Visualizer preset file, the curated tree). An open Settings session treats any such note made after it opened as
+    a rebuild. The active Widget theme and the Widget theme catalogue are not noted: the session compares them."""
     with _outside_lock:
         global _outside_count
         _outside_count += 1
