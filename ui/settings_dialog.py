@@ -640,6 +640,7 @@ class SettingsDialog(QDialog):
         # Settings child exists. There is no intermediate Default Dark
         # activation before a valid custom theme, so this cannot create a
         # Default->custom first-paint flash.
+        settings_theme_catalog = None
         try:
             from ui.settings_theme_catalog import activate_persisted_settings_theme
             from ui.settings_theme_paths import resolve_settings_themes_directory
@@ -651,6 +652,7 @@ class SettingsDialog(QDialog):
                 settings_manager,
                 resolved_themes_directory,
             )
+            settings_theme_catalog = settings_theme_startup.catalog
 
             # Resolve the Widget Theme from the same active theme root before any
             # Widgets/Quick-facing Settings surface is constructed.  This is a
@@ -673,6 +675,13 @@ class SettingsDialog(QDialog):
             )
 
         super().__init__(parent)
+        if settings_theme_catalog is not None:
+            # The catalogue this dialog built leaves with it: only the active theme outlives the dialog.
+            from ui.settings_theme_catalog import release_settings_theme_catalog
+            def _release_theme_catalog(*_args, _catalog=settings_theme_catalog) -> None:
+                release_settings_theme_catalog(_catalog)     # captures the catalogue only, never the dialog
+
+            self.destroyed.connect(_release_theme_catalog)
         # Ctrl+Z / Ctrl+Y over this session's slider and visual-editor edits (memory only).
         from ui.settings_undo import SettingsUndo
         self._settings_undo = SettingsUndo(self)

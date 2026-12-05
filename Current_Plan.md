@@ -1983,15 +1983,22 @@ Context
 - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
 - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
   Borders").
-- [ ] Settings dialog theme objects outlive the dialog (accepted 30 Nov). In the operator's 04:49 session, the heap
-  frozen at the second reveal held 242,531 objects against 190,067 at the first; 28,563 were
-  `ui.settings_theme_spec.Rgba`. Find what holds them past the dialog's close and release them with the dialog.
-  Evidence: `.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`
-  (`[GC_POLICY] heap at reveal`). **Operator's condition:** the frozen-GC performance costs must not return
-  after the change. The reveal freeze and the post-barrier collection stay as they are, so prove that: compare
-  `[GC_POLICY]` slow collections and freeze ms before and after over repeated Settings round trips. It was due at or
-  before Live Settings L1, which has merged, so it is overdue: do it before L2-c. Under a live session these objects would be rescanned by every gen2 instead of
-  frozen (Live Settings plan section 4A).
+- Settings theme objects after the dialog: the Settings theme catalogue (100 parsed themes, about 22,000 `Rgba`) is
+  now released when the dialog is destroyed; only the built-in and the active theme stay
+  (`release_settings_theme_catalog`, `ui/settings_theme_catalog.py`). It was a retained catalogue, not a leak.
+- [ ] The Widget theme catalogue (115 themes, about 7,200 objects, 6,290 `Rgba`) is still held after close.
+  `engine/settings_session.py` reads it before the dialog is built and compares the object with `==` at close, so
+  releasing it today would report "Widget theme catalogue replaced" at every close. Compare a small fingerprint (theme
+  ids, file paths, modified times) instead of keeping the object, then release it with the dialog the same way. After
+  L2-b merges (same file). Independent audit not needed; the session tests cover the close decision.
+- [ ] Lead, live: the `[GC_POLICY] heap at reveal` count before and after on the running product (baseline:
+  `.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`, 242,531 objects
+  at the second reveal). **Operator's condition:** the frozen-GC performance costs must not return: compare
+  `[GC_POLICY]` slow collections and freeze ms over repeated Settings round trips.
+- [ ] Unproven: a reader of the published Settings theme catalogue after the dialog is destroyed
+  (`ui/onboarding/selection_pages.py`, `rederive_active_themes` in `ui/settings_theme_selection.py`) sees only the
+  built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a
+  revert must never run after the dialog is destroyed.
 
 ## 1B. Operator defects and requests (11 Nov; backlog under section 1's Order, in this internal order)
 
@@ -2538,6 +2545,15 @@ Context
   `tests/test_extruded_bubble_studio.py::test_evaluator_frames_equal_the_production_runtime[transient]`
   reaches the real `QCoreApplication.exit`. Give it the suite's exit guard, with the next
   test-touching agent.
+
+- [ ] Side defect, red on main (5 Dec):
+  `tests/test_qtquick_h_cutover.py::test_display_manager_admits_exactly_one_configured_quick_visualizer_owner` expects
+  `fading_out` after a double-click on the Visualizer region and gets `idle` (`admission.handles_semantic_double_click_at`
+  returns True, no mode transition starts). Root cause first: find the commit that changed it and say whether the
+  double-click mode change is broken in the product or the test is stale. Fix the one that is wrong.
+- Rule for test runs (found 5 Dec): never force `QT_QPA_PLATFORM=offscreen` on the suite. It picks its own platform;
+  forced offscreen breaks the native hidden host and leaves closed Quick runtimes in their retiring phase, which reads
+  as leaked windows and false reds (`tests/test_engine_lifecycle.py`, the Studio scene tests).
 
 - [ ] Readiness D8: popups run a nested `exec()` inside `closeEvent` and elsewhere while the display
   generation lives. No defect shown; a live run must open one over a running display (L1 proof list).
