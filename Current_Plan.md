@@ -2220,9 +2220,13 @@ Context
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
 
-- Where the ladder stands: L0 (static and measured halves), L1 (the Dashboard session with the parked Visualizer) and
-  L2-a (revert journal and net-change close) are merged; L2-b is next. L3 is in scope in full (operator, 5 Dec) and
-  starts after L1 and L2 are merged; today's full rebuild stays only as the labelled fallback.
+- Where the ladder stands (5 Dec): L0 (static and measured halves), L1 (the Dashboard session with the parked
+  Visualizer), L2-a, L2-b, L2-d and L2-e are merged; L2-c is in work. L3 is in scope in full (operator, 5 Dec) and
+  starts after L2-c merges; today's full rebuild stays only as the labelled fallback. L4 to L7 are boxed below
+  (operator, 5 Dec: "Break them down into boxes if possible at this stage").
+- Order from here: L2-c, the L2 live proofs, L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
+  on can start beside L3's later boxes), L5, L6, L7. Each heading below owns its rung: a new finding goes under its
+  rung's heading, never into a new section.
 - L0 map (`Docs/Future_Work/Live_Settings_L0_Impact_Map.md`): every Settings open is one fixed full stop
   (`engine.stop`, modal `exec()`, replacement runtime) with no code deciding what a change needs; widget families,
   feeds, accessibility, input, shadow and theme settings are read once per generation at `bind`; a Visualizer renderer
@@ -2614,6 +2618,106 @@ Context
 - [ ] Seen nearby, unchecked: `engine_lifecycle.py:811` clears the coordinator without a stop (probably
   covered by the earlier teardown); during a source change the background refresh timer is neither
   stopped nor re-armed (its task guards by identity). Check both with L3-c.
+
+#### Live settings L4: rare fades and the explicit generation fallback
+
+- Source: design doc section 6 (L4), gate A5. The least-disruption hierarchy (standing contracts) decides which rung
+  a change takes; L4 builds rungs 3 and 4 of it. Nothing here touches refresh, vsync or pacer cadence.
+- [ ] L4-a The fade transaction (L): one owner in the existing compositor for fade OUT, commit behind the fade,
+  validate the new authoritative frame, fade IN, over the smallest affected region. No second fade mechanism, no
+  timer outside the compositor's clock. Gate: a seamless change shows no fade; a discontinuous one shows exactly one.
+- [ ] L4-b Fade failure cases (M): repeated or out-of-order requests, target loss mid-fade, scene loss, Settings
+  close during the change, device loss. Gate: never a permanent black, never a double fade, never a fade-in before
+  the authoritative frame; each case has a test that injects it.
+- [ ] L4-c Which changes take the fade (S): a classified list by key, from L3's results (display placement L3-f is
+  the expected first user; the Widget theme's typography rebuild and a per-mode look edit that would jump are
+  candidates). Unknown keys never fade: they take the fallback.
+- [ ] L4-d The fallback as one labelled entry (M): the full-engine destruction barrier on a later GUI turn, reached
+  only with a logged owner and reason (classifier unknown, failed live apply, proven structural change). Gate: every
+  rebuild in a session log names its reason; no code path reaches the barrier without one.
+- [ ] L4-e The fallback keeps today's GC cycle (S): thaw, barrier, collect, freeze, exactly as now (design doc 4A).
+  Gate: the L0 GC baseline per round trip is unchanged on the fallback route.
+- [ ] L4-f The old full rebuild stays separately testable (S): the existing rebuild tests are adapted to prove the
+  fallback, not deleted; no hide-only partial teardown exists (R-49 probe green).
+- [ ] L4-g The dimmed held frame while the Visualizer is parked (S): the follow-up named in odd case 4; decide
+  whether it belongs to the fade owner or the park owner, then build it there.
+
+#### Live settings L5: every profile (Dashboard, Standard RUN and CONFIG, Diagnostic, secure desktop)
+
+- Source: design doc sections 5 and 6 (L5), gate A8. Security wins over convenience: an unproven secure route stays
+  the unchanged legacy route and is reported as such, never as green.
+- [ ] L5-a Inventory of today's routes (S, read-only): what `/s`, `/c`, `/p`, the Dashboard and the Diagnostic
+  profile do on a Settings request today (stop, exit, handoff, modality), per desktop (interactive Default, Winlogon,
+  unknown). Output: a table in the design doc; no behaviour change.
+- [ ] L5-b Dashboard promoted (M): the session route is the Dashboard's only route, with the rebuild as the labelled
+  fallback. Depends on L3 and L4-d.
+- [ ] L5-c Standard interactive RUN (M): the `/s` saver on the interactive desktop takes the session route where
+  L5-a shows the old route allowed Settings at all; its exit and input rules stay as they are.
+- [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
+  dialog works without a display generation and shows no Revert control where there is no session.
+- [ ] L5-e Diagnostic profile (S): same controller, its own source and visualizer policy.
+- [ ] L5-f Secure and unknown desktop negative controls (M): fakes for Winlogon and unknown desktops prove no new
+  HWND, shield, browser, OAuth, credential flow, input capture or focus change is introduced; account actions fail
+  closed. The existing saver Settings request, exit and handoff are byte-for-byte the old route.
+- [ ] L5-g Real secure-desktop proof (operator hardware, only if the route is to change): lock screen, unlock,
+  preview. Without it the secure route stays legacy and L5 still closes for the interactive profiles.
+- [ ] L5-h Studios over a session, both Studios (L): the conceal and restore contract in "standing contracts"
+  (Settings visible until the Studio's first authoritative frame, concealed for the Studio's whole life, the same
+  QWidget restored). Gates A2 and A3. Includes Studio to Studio with no Settings flash and every close path.
+- [ ] L5-i Guided Setup, Quick Start and no-sources over a live generation (M): odd case 3; a nested dialog with its
+  own Arrange and explicit save. One layout editor at a time (odd case 2).
+- [ ] L5-j Requests from outside during a session (S): S hotkey, PowerToys or media-key Settings requests, a target
+  request (today it re-focuses and drops the target), app stop while a Settings-opening callback is queued.
+- [ ] L5-k Displays under a session (M): mixed DPI, a monitor added or removed, RDP, lock and unlock, display power
+  off and sleep (odd case 5). Park reasons compose; no extra shield or blackout window on an untouched monitor.
+- [ ] L5-l Compiled build check (lead, S): the promoted profiles in a GitHub-built frozen build, once, at the end of
+  L5.
+- [ ] L5-m SMP named as a future consumer only (S, doc): its M8 adds player-specific transactions on this base; no
+  SMP code starts here.
+
+#### Live settings L6: soaks and resource accounting
+
+- Source: design doc section 6 (L6), gates A1, A6, A7, A9. Synthetic test-owned settings only; nothing reads an
+  operator-authored preset. Soaks run on Display 1 with recorded music where a Visualizer is involved.
+- [ ] L6-a The cycle harness (M): one tool that drives N sessions of a named kind (no-change, appearance edit,
+  capability on and off, mode or provider switch, Edit, mixed, forced fallback) and writes a machine-readable record
+  per cycle. Extends `tools/live_check_settings_roundtrip.py`; no second harness.
+- [ ] L6-b The resource census per cycle (M): GPU VRAM, native heap and private bytes, Python and QObject counts, QML
+  components, graphics handles, threads, timers, subscriptions, COM connections, source workers, capture and beat
+  engine instances, display roots. One census owner; the L0 baseline numbers are its reference.
+- [ ] L6-c A1 run (S): 50 no-change sessions keep every display, window, render and capture owner identity and the
+  store revision. Negative control: a forced rebuild or publication fails it.
+- [ ] L6-d A6 run (M): 50 Settings, 50 Edit and 50 mixed cycles with no load. Pass: no linear growth beyond bounded,
+  explained caches; a parked Visualizer does no work; one capture and one beat engine.
+- [ ] L6-e A9 run (M): frozen heap and GC over 50 no-change and 50 mixed cycles: no collection of 10 ms or more at
+  frame time beyond the baseline, the unfrozen count back at baseline after each close, no freeze during a session,
+  the frozen count not growing with retired owners. Depends on the GC policy redesign (plan section 4A).
+- [ ] L6-f A7 run (M): first authoritative frame across every mode family after a live change, a re-admission and a
+  fallback: no stale frame, bar or geometry.
+- [ ] L6-g Settled performance against the same-profile original runtime (M): p50, p90, p99 of delivery before and
+  after, under load as the performance rules require; no regression in settled performance or dormancy.
+- [ ] L6-h Long soak (S to run, long): hours with sessions, device and display changes; includes a session left open
+  for hours (odd case 5, the generation stays unfrozen).
+- [ ] L6-i Failure reporting (S): every failed live apply, refused step and fallback names its owner and reason in
+  the log; nothing is swallowed and continued.
+
+#### Live settings L7: evidence gate, promotion and clean-up
+
+- Source: design doc sections 6 (L7) and 6A. No operator sign-off for anything a harness can prove.
+- [ ] L7-a The A1 to A9 evidence set (M): one command per gate, each with its negative control, publishing PASS or
+  FAIL with the profile and backend; a missing test is not a pass.
+- [ ] L7-b A4, the exact setting impact (M): every canonical key has a declared class (live, local retire, fade,
+  rebuild, restart, irreversible) and a test that an unknown key never hot-applies. The classifier table in
+  `engine/settings_live_apply.py` is the one source.
+- [ ] L7-c Promotion per profile (S): a profile is promoted when its applicable gates are green; the secure route
+  stays legacy unless L5-g happened.
+- [ ] L7-d Retire the superseded Settings restart glue (M): only after promotion; the destruction barrier stays for
+  recovery; old tests are adapted to prove the fallback.
+- [ ] L7-e Labels for what is not live (S): keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`,
+  the start-time graphics keys) and actions with outside effects say so in the dialog (odd case 7).
+- [ ] L7-f Docs from planned to implemented (S): `Spec.md`, `Docs/Contracts.md`, the Studio and theme docs, and the
+  design doc's status, after promotion only.
+- [ ] L7-g Subjective checks for the operator (S): only what cannot be scored (how the fade and the held frame look).
 
 #### Odd cases under a live session
 
