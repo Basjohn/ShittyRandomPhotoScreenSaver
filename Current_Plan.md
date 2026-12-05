@@ -2546,8 +2546,23 @@ follow-ups with their evidence folders).
           placed by the same rule; a test proves the refusal. Until this is merged no agent runs these tools.
         - Rule for every brief: name the exact flag (`--display 1`), and prefer offscreen capture; a live
           window is used only when the thing measured needs a real swap chain.
-      - [ ] Then: lead's review of the diff (17 files, `engine/settings_session.py` 476 lines), Opus Medium
-        audit, merge.
+      - [x] Lead's review of the diff, 5 Dec. Park path accepted. Five lifecycle points went back and were
+        fixed or answered in `10edd0d19` (offscreen tests only, 68 passed, 11 new in
+        `tests/test_settings_session_state_machine.py`):
+        - A monitor change rebuilt the displays under an open session (the one ungated `stop(exit_app=False)`
+          route; legacy had no generation to rebuild). Now deferred in `_on_monitors_changed` and replayed once
+          after a kept close; dropped on a rebuild close or exit. Close compares the stored manager identity
+          before unparking.
+        - A dialog that finished while OPENING left the session, the park and the active flag set forever. Now
+          ends through `_abandon_open`.
+        - Exit paths had no tests; each new test names the cleanup line it guards (two mutation-checked by the
+          agent, the rest not).
+        - Likely real cause of the Display 0 window: `_display_owner_window` picks the display window on the
+          PRIMARY screen, so Settings opens there whatever the harness was told; the legacy dialog is not
+          placed by the harness at all. Product choice stays; the harness guard box above must cover it.
+      - [ ] Opus 5.5 Medium audit (agent `a695389e7ede61b26`, read-only, dispatched 5 Dec): crash safety and
+        lifetime on every exit, routes the old full stop made impossible, missed store writes, observer under
+        the lock, hollow tests. Then merge.
       - Untested live: the Studio opened from a session (by code reading it cannot unpark the Visualizer).
         Side notes: three placeholder QWidget shells per dialog for unbuilt lazy tabs (pre-existing); about 20
         invalid `QPanGesture` wrappers per cycle, origin not traced; cycle 2's photo swaps ran at 10/s
