@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QComboBox,
     QGraphicsDropShadowEffect,
+    QGraphicsEffect,
     QGroupBox,
     QLabel,
     QLineEdit,
@@ -153,8 +154,88 @@ _install_theme_shadow_configs(get_active_settings_theme())
 _THEMED_ROOT_REFS: list[weakref.ReferenceType[QWidget]] = []
 
 
+_RADIUS_RE = re.compile(r"border-radius\s*:\s*([0-9]+(?:\.[0-9]+)?)px", re.IGNORECASE)
+_SHADOW_PAD = 2.0
+
+
+def _corner(radius: float) -> float:
+    """A cast shadow's body radius: rounder while Borderless Settings is on (the one source in surface_borders)."""
+    from core.settings.surface_borders import settings_corner_radius
+    return settings_corner_radius(radius)
+
+
+def _body_radius(widget: QWidget, height: float) -> float:
+    """The corner radius of the widget's visible body (its fill), which is the shape its shadow is cast from.
+
+    Fields are pills. A bucket header knows its own radius. Any other control reads the ``border-radius`` its own
+    stylesheet gives it (the shared button styles all set one) and otherwise has the root button radius. Never more
+    than half the height, as the stylesheet itself cannot draw one."""
+    from core.settings.surface_borders import settings_corner_radius
+    if isinstance(widget, (QLineEdit, QAbstractSpinBox, QComboBox)):
+        return height / 2.0
+    radius = None
+    bucket_radius = getattr(widget, "body_radius", None)
+    if callable(bucket_radius):
+        radius = float(bucket_radius())
+    else:
+        matches = _RADIUS_RE.findall(widget.styleSheet() or "")
+        if matches:
+            radius = float(matches[0])
+    if radius is None:
+        radius = settings_corner_radius(8.0)
+    return max(0.0, min(radius, height / 2.0))
+
+
+class _BodyShadowEffect(QGraphicsEffect):
+    """A control's drop shadow cast from its *body* (the rounded fill) and nothing else.
+
+    ``QGraphicsDropShadowEffect`` casts the whole painted widget: with a translucent fill (every light theme's
+    fields and buttons) the shadow of the placeholder or label text was seen through the fill as a second, offset
+    copy of the text and of the box. This effect paints only the exposed part of the body's cast (the body moved by
+    the offset, minus the body itself: the same outside-only convention as the panel and tab casts), then the
+    widget as it is. Blur is approximated by a few widening, fainter layers of the same outline."""
+
+    def __init__(self, widget: QWidget) -> None:
+        super().__init__(widget)
+        self._widget_ref = weakref.ref(widget)
+        self._blur = 0.0
+        self._offset = QPointF(0.0, 0.0)
+        self._color = QColor(0, 0, 0, 0)
+
+    def configure(self, blur: float, offset: QPointF, color: QColor) -> None:
+        if blur == self._blur and offset == self._offset and color == self._color:
+            return
+        self._blur, self._offset, self._color = blur, QPointF(offset), QColor(color)
+        self.updateBoundingRect()
+        self.update()
+
+    def boundingRectFor(self, rect: QRectF) -> QRectF:  # noqa: N802
+        reach = self._blur + _SHADOW_PAD
+        return rect.united(rect.translated(self._offset)).adjusted(-reach, -reach, reach, reach)
+
+    def draw(self, painter: QPainter) -> None:
+        widget = self._widget_ref()
+        if widget is not None and self._color.alpha() > 0:
+            height = float(widget.height())
+            base = QRectF(widget.rect())
+            radius = _body_radius(widget, height)
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            steps = max(1, min(6, int(math.ceil(self._blur / 2.0))))
+            for step in range(steps, 0, -1):
+                grow = self._blur * step / steps if self._blur > 0 else 0.0
+                color = QColor(self._color)
+                color.setAlpha(max(1, int(round(self._color.alpha() / steps))))
+                cast = cast_shadow_path(base.adjusted(-grow, -grow, grow, grow), radius + grow, self._offset)
+                body = QPainterPath()
+                body.addRoundedRect(base, radius, radius)
+                painter.fillPath(cast.subtracted(body), color)
+            painter.restore()
+        self.drawSource(painter)
+
+
 class _ControlShadowHelper(QObject):
-    """Own the QGraphicsDropShadowEffect attached to one widget."""
+    """Own the shadow effect attached to one widget: the body-only cast, or (silhouette) the whole painting."""
 
     _widget = WeakWidgetSlot()
 
@@ -164,12 +245,14 @@ class _ControlShadowHelper(QObject):
         config: ShadowConfig,
         *,
         checked_config: ShadowConfig | None = None,
+        silhouette: bool = False,
     ) -> None:
         super().__init__(widget)
         self._widget = widget
         self._config = config
         self._checked_config = checked_config
-        self._effect = QGraphicsDropShadowEffect(widget)
+        self._silhouette = silhouette
+        self._effect = QGraphicsDropShadowEffect(widget) if silhouette else _BodyShadowEffect(widget)
         self._toggled_connected = False
         widget.installEventFilter(self)
         self._ensure_toggle_connection()
@@ -238,10 +321,15 @@ class _ControlShadowHelper(QObject):
         color = QColor(config.color)
         if not widget.isEnabled():
             color.setAlpha(int(color.alpha() * config.disabled_alpha_scale))
-        self._effect.setBlurRadius(max(0.0, float(config.blur_radius)))
-        self._effect.setOffset(config.offset)
-        self._effect.setColor(color)
-        widget.setGraphicsEffect(self._effect)
+        blur = max(0.0, float(config.blur_radius))
+        if self._silhouette:
+            self._effect.setBlurRadius(blur)
+            self._effect.setOffset(config.offset)
+            self._effect.setColor(color)
+        else:
+            self._effect.configure(blur, config.offset, color)
+        if widget.graphicsEffect() is not self._effect:
+            widget.setGraphicsEffect(self._effect)
 
 
 def attach_control_shadow(
@@ -250,8 +338,12 @@ def attach_control_shadow(
     *,
     checked_config: ShadowConfig | None = None,
     replace_existing: bool = False,
+    silhouette: bool = False,
 ) -> None:
     """Attach one owned shadow, optionally replacing an early owned policy.
+
+    The shadow is cast from the widget's body only; ``silhouette`` (an icon, which is all shape) casts the whole
+    painting instead.
 
     Custom combo controls attach during construction. The Settings post-pass
     therefore needs ``replace_existing=True`` to normalize any early helper to
@@ -265,7 +357,7 @@ def attach_control_shadow(
             existing.reconfigure(cfg, checked_config=checked_config)
         return
 
-    helper = _ControlShadowHelper(widget, cfg, checked_config=checked_config)
+    helper = _ControlShadowHelper(widget, cfg, checked_config=checked_config, silhouette=silhouette)
     setattr(widget, "_control_shadow_helper", helper)
 
 
@@ -773,6 +865,7 @@ def _style_one_widget(
             widget,
             NAV_ICON_SHADOW,
             replace_existing=True,
+            silhouette=True,
         )
         return
 
@@ -808,7 +901,7 @@ def _style_one_widget(
             attach_cast_shadow(
                 widget,
                 NAV_TAB_SHADOW,
-                radius=6.0,
+                radius=_corner(6.0),
                 insets=(3.0, 3.0, 5.0, 5.0),
             )
         else:
@@ -837,7 +930,7 @@ def _style_one_widget(
         attach_cast_shadow(
             widget,
             GROUP_FRAME_SHADOW,
-            radius=18.0,
+            radius=_corner(18.0),
             group_box_frame=True,
             reserve_layout=True,
         )
@@ -850,13 +943,13 @@ def _style_one_widget(
         attach_cast_shadow(
             widget,
             SHELL_PANEL_SHADOW,
-            radius=8.0,
+            radius=_corner(8.0),
         )
     elif name == "ratioFrame":
         attach_cast_shadow(
             widget,
             RATIO_FRAME_SHADOW,
-            radius=8.0,
+            radius=_corner(8.0),
             reserve_layout=True,
         )
 
