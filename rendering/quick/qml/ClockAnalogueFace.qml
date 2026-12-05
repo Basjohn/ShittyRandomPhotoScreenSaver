@@ -23,10 +23,44 @@ Item {
     readonly property real numeralSize: Math.max(8.0 * fontResizeFactor, Math.min(clockModel.fontSize * 0.20, faceSide / 18.0))
     // The edit box should enclose the *painted* face, not the unused outer
     // square. This preserves room for centered enlargement inside the card.
+    // The numerals own their placement (numeralCenterDistance); the ink radius is
+    // the farthest painted corner of any of them, so it follows wide numerals out.
     readonly property real faceInkRadius: Math.max(
         faceRadius * 1.15,
-        clockModel.showNumerals ? numeralRadius + numeralSize * 1.35 : 0.0
+        clockModel.showNumerals ? numeralReach : 0.0
     )
+    // Distance of a numeral's painted-box centre from the face centre along its
+    // direction, chosen so the box's nearest point to the face centre is exactly
+    // `clearance` away (the clearance XII has): every numeral then keeps the same
+    // gap from the ring. At XII and VI this is the box's half height plus the
+    // clearance, as before.
+    function numeralInkCenterDistance(angle, inkWidth, inkHeight, clearance) {
+        const a = Math.abs(Math.sin(angle))
+        const b = Math.abs(Math.cos(angle))
+        const hw = inkWidth / 2.0
+        const hh = inkHeight / 2.0
+        const p = a * hw + b * hh
+        const both = p + Math.sqrt(Math.max(0.0, p * p - hw * hw - hh * hh + clearance * clearance))
+        if (a * both >= hw && b * both >= hh)
+            return both
+        if (a > 1e-9) {
+            const alongX = (clearance + hw) / a
+            if (b * alongX <= hh)
+                return alongX
+        }
+        return (clearance + hh) / Math.max(b, 1e-9)
+    }
+    property int numeralReachRevision: 0
+    readonly property real numeralReach: {
+        numeralReachRevision
+        let reach = 0.0
+        for (let i = 0; i < numeralRepeater.count; ++i) {
+            const entry = numeralRepeater.itemAt(i)
+            if (entry)
+                reach = Math.max(reach, entry.reach)
+        }
+        return reach
+    }
 
     readonly property var childGeometry: clockModel.customChildGeometry
     function childWidthScale(roleId) {
@@ -188,8 +222,43 @@ Item {
                     width: visibleNumeral.implicitWidth
                     height: visibleNumeral.implicitHeight
                     readonly property real angle: index * Math.PI / 6.0
-                    x: staticFace.centerX + Math.sin(angle) * analogueFace.numeralRadius - width / 2.0
-                    y: staticFace.centerY - Math.cos(angle) * analogueFace.numeralRadius - height / 2.0
+                    // The painted glyph box inside the item box (the item box carries
+                    // line padding that is not ink).
+                    readonly property real inkWidth: inkMetrics.tightBoundingRect.width
+                    readonly property real inkHeight: inkMetrics.tightBoundingRect.height
+                    readonly property real inkX: inkMetrics.tightBoundingRect.x
+                    readonly property real inkY: inkFontMetrics.ascent + inkMetrics.tightBoundingRect.y
+                    // Clearance between the ring centre and the painted box's nearest
+                    // edge at XII (its bottom edge), exactly as the old placement had it.
+                    readonly property real inkClearance:
+                        analogueFace.numeralRadius - (inkY + inkHeight - height / 2.0)
+                    readonly property real inkDistance:
+                        analogueFace.numeralInkCenterDistance(angle, inkWidth, inkHeight, inkClearance)
+                    readonly property real inkCenterX: Math.sin(angle) * inkDistance
+                    readonly property real inkCenterY: -Math.cos(angle) * inkDistance
+                    // Farthest painted corner (and its drop shadow) from the face centre.
+                    readonly property real reach: Math.hypot(
+                        Math.abs(inkCenterX) + inkWidth / 2.0,
+                        Math.abs(inkCenterY) + inkHeight / 2.0
+                    ) + (analogueFace.clockModel.analogFaceShadow ? Math.hypot(
+                        analogueFace.clockModel.analogNumeralMainOffsetX,
+                        analogueFace.clockModel.analogNumeralMainOffsetY
+                    ) : 0.0)
+                    x: staticFace.centerX + inkCenterX - (inkX + inkWidth / 2.0)
+                    y: staticFace.centerY + inkCenterY - (inkY + inkHeight / 2.0)
+
+                    // A new numeral is not yet visible to the face's reach binding.
+                    Component.onCompleted: analogueFace.numeralReachRevision += 1
+
+                    TextMetrics {
+                        id: inkMetrics
+                        text: numeral.modelData
+                        font: visibleNumeral.font
+                    }
+                    FontMetrics {
+                        id: inkFontMetrics
+                        font: visibleNumeral.font
+                    }
 
                     ThemedText {
                         id: numeralMainShadow

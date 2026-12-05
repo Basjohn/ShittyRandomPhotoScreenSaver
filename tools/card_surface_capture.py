@@ -38,14 +38,15 @@ VISUALIZER_MODES = ("spectrum", "devcurve", "oscilloscope", "bubble", "shockwave
 VISUALIZER_SIZE = (600, 250)
 
 
-def _clock(scene, art, *, mode: str):
+def _clock(scene, art, *, mode: str, **overrides):
+    """``overrides`` are clock settings (``font_size``, ``show_background``) for the size and card variants."""
     from datetime import datetime
     from tools import onboarding_preview_foundry as foundry
     from rendering.quick.widgets.clock import (ClockPresentationConfig, ClockPresentationModel,
         ClockPresentationStyle, RetainedClockPresentation)
     from rendering.quick.widgets.host import OverlayWidgetGeometry
 
-    widgets = foundry._preview_widgets(clock={"display_mode": mode, "show_timezone": True})
+    widgets = foundry._preview_widgets(clock={"display_mode": mode, "show_timezone": True, **overrides})
     config = ClockPresentationConfig.from_widgets_mapping("clock", widgets, display_signature="preview")
     model = ClockPresentationModel(config, ClockPresentationStyle.project(config, foundry._preview_shadows()),
                                    now_provider=lambda _zone: datetime(2026, 11, 6, 21, 47, 30), parent=scene.owner)
@@ -175,6 +176,14 @@ def widget_builders():
         "system_stats": foundry._preview_system_stats,
         "clock_digital": lambda scene, art: _clock(scene, art, mode="digital"),
         "clock_analog": lambda scene, art: _clock(scene, art, mode="analog"),
+        # Analogue face size and card variants (numeral clearance proof); sizes are capture inputs.
+        "clock_analog_plain": lambda scene, art: _clock(scene, art, mode="analog", show_background=False),
+        "clock_analog_small": lambda scene, art: _clock(scene, art, mode="analog", font_size=36),
+        "clock_analog_small_plain": lambda scene, art: _clock(
+            scene, art, mode="analog", font_size=36, show_background=False),
+        "clock_analog_large": lambda scene, art: _clock(scene, art, mode="analog", font_size=140),
+        "clock_analog_large_plain": lambda scene, art: _clock(
+            scene, art, mode="analog", font_size=140, show_background=False),
         "games_you_follow": _games_you_follow,
         "abandonment_issues": _abandonment,
         "achievement_pulse": _achievement,
@@ -241,6 +250,31 @@ def _crop(frame, rect, dpr: float):
     return frame.crop((max(0, left), max(0, top), min(frame.width, right), min(frame.height, bottom)))
 
 
+def _write_numeral_boxes(item, rect, dpr: float, path: Path) -> None:
+    """The analogue face's ring and numeral item boxes in the cropped capture's pixels (for arc crops)."""
+    from PySide6.QtCore import QRectF
+
+    def find(name):
+        pending = [item]
+        while pending:
+            node = pending.pop()
+            if node.objectName() == name:
+                return node
+            pending.extend(node.childItems())
+        raise RuntimeError(f"{name} not found")
+
+    def to_crop(node):
+        r = node.mapRectToScene(QRectF(0.0, 0.0, node.width(), node.height()))
+        return [r.left() * dpr - (int(rect.left() * dpr) - MARGIN), r.top() * dpr - (int(rect.top() * dpr) - MARGIN),
+                r.right() * dpr - (int(rect.left() * dpr) - MARGIN), r.bottom() * dpr - (int(rect.top() * dpr) - MARGIN)]
+
+    data = {"ring": to_crop(find("clockAnalogueRing")),
+            "numerals": [to_crop(find(f"clockAnalogueNumeral{i}")) for i in range(12)],
+            "face_ink_radius": float(find("clockAnalogueFace").property("faceInkRadius")) * dpr,
+            "card": to_crop(item)}
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
 def capture_widgets(material_scene, art: Path, materials, output: Path, only=None) -> dict:
     from PySide6.QtCore import QRectF
     from rendering.quick.widgets.host import OverlayWidgetGeometry
@@ -260,6 +294,8 @@ def capture_widgets(material_scene, art: Path, materials, output: Path, only=Non
         presentation.set_geometry(OverlayWidgetGeometry(*ORIGIN, item.width(), item.height()))
         _settle(material_scene)
         rect = item.mapRectToScene(QRectF(0.0, 0.0, item.width(), item.height()))
+        if name.startswith("clock_analog"):
+            _write_numeral_boxes(item, rect, material_scene.scene.dpr, output / f"{name}__numerals.json")
         for material in materials:
             material_scene.set_material(material)
             _settle(material_scene, 0.5)
