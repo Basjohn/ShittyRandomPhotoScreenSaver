@@ -453,8 +453,6 @@ def _clock_styles(manager):
 
 def test_the_real_manager_follows_an_edit_and_its_revert_while_open_and_keeps_its_generation(real_rig, qt_app):
     rig, manager = real_rig
-    if any("system_audio_osd" in unit.presenter.bound_widget_ids for unit in manager.displays):
-        pytest.skip("the OSD family is still bound in this rig")
     start_configs, start_styles = _clock_configs(manager), _clock_styles(manager)
     rig.open()
     channels = list(require_canonical_default("widgets.clock.bg_color"))
@@ -475,8 +473,6 @@ def test_the_real_manager_follows_an_edit_and_its_revert_while_open_and_keeps_it
 
 def test_the_real_manager_closes_a_live_applied_session_without_a_second_apply(real_rig, monkeypatch):
     rig, manager = real_rig
-    if any("system_audio_osd" in unit.presenter.bound_widget_ids for unit in manager.displays):
-        pytest.skip("the OSD family is still bound in this rig")
     rig.open()
     rig.manager.set("widgets.clock3.bg_color", _clock3_colour())
     rig.manager.set("accessibility.dimming.opacity", 44)
@@ -551,17 +547,11 @@ def test_a_targeted_apply_leaves_another_familys_baseline_where_it_was(qt_app):
         _close_runtime(qt_app, runtime, factory)
 
 
-def _skip_osd(manager):
-    if any("system_audio_osd" in unit.presenter.bound_widget_ids for unit in manager.displays):
-        pytest.skip("the OSD family is still bound in this rig")
-
-
 def test_a_second_key_written_between_the_read_and_the_snapshot_swap_is_applied_by_the_next_drain(real_rig, monkeypatch):
     """F2 through the session: the seam is `replace_widgets_snapshots` (the swap the drain's apply starts with). The
     write it makes there lands in the targeted apply's snapshot without being part of its plan; the next drain applies it
     instead of finding the family's baseline already moved."""
     rig, manager = real_rig
-    _skip_osd(manager)
     start = _clock_configs(manager)
     rig.open()
     session = rig.engine._settings_session
@@ -596,7 +586,6 @@ def test_a_kept_close_after_live_applies_replaces_a_stale_snapshot(real_rig):
     """F1: `if session.live_applies:` in `_plan_live_apply`. Nothing is net changed and nothing is stale against
     `presented`, but the chrome drain read the held look leaf into the snapshot; the close's empty plan replaces it."""
     rig, manager = real_rig
-    _skip_osd(manager)
     key, value = _look_edit()
     leaf = key.rsplit(".", 1)[1]
     rig.open()
@@ -620,7 +609,6 @@ def test_the_same_trace_through_store_step_undo_replaces_the_stale_snapshot(real
     from PySide6.QtWidgets import QWidget
     from ui.settings_undo import SettingsUndo, store_step
     rig, manager = real_rig
-    _skip_osd(manager)
     key, value = _look_edit()
     rig.open()
     host = QWidget()                     # never shown: the undo owner's window
@@ -650,7 +638,6 @@ def test_no_apply_entry_writes_to_the_store(real_rig):
     """Every entry the drains and the close call reads the store only: an observer added after the test's writes hears
     nothing through the drains and the kept close."""
     rig, manager = real_rig
-    _skip_osd(manager)
     rig.open()
     rig.manager.set("widgets.clock.bg_color", _moved("clock", "bg_color"))
     rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
@@ -706,7 +693,6 @@ def test_the_overlay_style_at_a_kept_close_is_what_a_fresh_bind_publishes(real_r
     from tests.test_settings_live_apply_l2b_manager import _two_modes
     from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
     rig, manager = real_rig
-    _skip_osd(manager)
     heard: list = []
     manager._quick_visualizer_owner = SimpleNamespace(
         is_retired=False, controller=SimpleNamespace(mode_id=_two_modes()[0]),

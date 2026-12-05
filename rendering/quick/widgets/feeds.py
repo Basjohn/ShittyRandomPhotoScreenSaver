@@ -655,6 +655,21 @@ class FeedPresentationModel(QObject):
             self._status_text = "FEED UNAVAILABLE"
             self.stateChanged.emit()
 
+    def apply_config(self, config: FeedPresentationConfig) -> bool:
+        """Live appearance entry (the family binder limits which fields may move: never the feed source)."""
+        if self._retired or config == self.config:
+            return False
+        self.config = config
+        self.stateChanged.emit()
+        return True
+
+    def apply_style(self, style: FeedPresentationStyle) -> bool:
+        if self._retired or style == self.style:
+            return False
+        self.style = style
+        self.stateChanged.emit()
+        return True
+
     def retire(self) -> None:
         if self._retired:
             return
@@ -1038,51 +1053,51 @@ class FeedPresentationModel(QObject):
     def interactionEnabled(self) -> bool:
         return self._interaction_enabled
 
-    @Property(str, constant=True)
+    @Property(str, notify=stateChanged)
     def fontFamily(self) -> str:
         return self.config.font_family
 
-    @Property(float, constant=True)
+    @Property(float, notify=stateChanged)
     def fontSize(self) -> float:
         return float(self.config.font_size)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=stateChanged)
     def textColor(self) -> QColor:
         return _qcolor(self.config.text_color)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=stateChanged)
     def headerFillColor(self) -> QColor:
         return _qcolor(self.config.header_fill_color)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=stateChanged)
     def headerBorderColor(self) -> QColor:
         return _qcolor(self.config.header_border_color)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=stateChanged)
     def headerTextColor(self) -> QColor:
         return _qcolor(self.config.header_text_color)
 
-    @Property(float, constant=True)
+    @Property(float, notify=stateChanged)
     def headerBorderWidth(self) -> float:
         return max(1.0, self.style.card_style.border_width - 3.0)
 
-    @Property(bool, constant=True)
+    @Property(bool, notify=stateChanged)
     def textShadowEnabled(self) -> bool:
         return self.style.text_shadow_enabled
 
-    @Property(bool, constant=True)
+    @Property(bool, notify=stateChanged)
     def textShadowSoft(self) -> bool:
         return self.style.text_shadow_soft
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=stateChanged)
     def textShadowColor(self) -> QColor:
         return self.style.text_shadow_color
 
-    @Property(float, constant=True)
+    @Property(float, notify=stateChanged)
     def textShadowOffsetX(self) -> float:
         return self.style.text_shadow_offset_x
 
-    @Property(float, constant=True)
+    @Property(float, notify=stateChanged)
     def textShadowOffsetY(self) -> float:
         return self.style.text_shadow_offset_y
 

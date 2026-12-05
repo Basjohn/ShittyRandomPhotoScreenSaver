@@ -920,6 +920,14 @@ class AchievementPulsePresentationModel(QObject):
         self.customGeometryChanged.emit()
         return True
 
+    def apply_config(self, config: AchievementPulsePresentationConfig) -> bool:
+        """Live appearance entry (the family binder limits which fields may move: never the runtime's settings)."""
+        if self._retired or config == self.config:
+            return False
+        self._snapshot = replace(self._snapshot, config=config)
+        self.stateChanged.emit()
+        return True
+
     def apply_style(self, style: AchievementPulsePresentationStyle) -> bool:
         if self._retired or style == self.style:
             return False

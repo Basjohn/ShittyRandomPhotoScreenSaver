@@ -197,6 +197,15 @@ class SystemAudioOSDPresentationModel(QObject):
         if self._active and not self._retired:
             self._set_revealed(False)
 
+    def apply_config(self, config: SystemAudioOSDConfig) -> bool:
+        """Live appearance entry (the family binder limits which fields may move; the card style itself reaches the
+        retained card through ``set_card_style``)."""
+        if self._retired or config == self.config:
+            return False
+        self.config = config
+        self.stateChanged.emit()
+        return True
+
     def set_content_extent(self, width: float, height: float) -> bool:
         extent = (max(1.0, float(width)), max(1.0, float(height)))
         if self._extent == extent:
@@ -240,31 +249,31 @@ class SystemAudioOSDPresentationModel(QObject):
     def authoredHeight(self) -> float:
         return self._extent[1] if self._extent is not None else self.config.preferred_height
 
-    @Property(str, constant=True)
+    @Property(str, notify=stateChanged)
     def fontFamily(self) -> str:
         return self.config.font_family
 
-    @Property(int, constant=True)
+    @Property(int, notify=stateChanged)
     def fontSize(self) -> int:
         return self.config.font_size
 
-    @Property(str, constant=True)
+    @Property(str, notify=stateChanged)
     def textPosition(self) -> str:
         return self.config.text_position
 
-    @Property(float, constant=True)
+    @Property(float, notify=stateChanged)
     def barThickness(self) -> float:
         return self.config.bar_thickness
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=stateChanged)
     def textColor(self) -> QColor:
         return QColor(*self.config.text_color)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=stateChanged)
     def accentColor(self) -> QColor:
         return QColor(*self.config.accent_color)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=stateChanged)
     def trackColor(self) -> QColor:
         return QColor(*self.config.track_color)
 

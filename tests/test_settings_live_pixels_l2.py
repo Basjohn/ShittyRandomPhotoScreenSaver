@@ -90,7 +90,8 @@ def scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     settings_manager.set("widgets.clock.show_seconds", False)
     settings_manager.set("accessibility.dimming.enabled", True)
     settings_manager.set("accessibility.dimming.opacity", 30)
-    settings_manager.set("widgets.system_audio_osd.enabled", False)       # the one default family without a live entry
+    # The OSD follows the machine's real audio (it reveals and fades on its own), so the frame would not hold still.
+    settings_manager.set("widgets.system_audio_osd.enabled", False)
     monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
     # One fixed instant for every Clock snapshot: a live apply rebuilds the snapshot from "now", and the minute hand
     # follows the seconds, so without this the hands move between "before" and any later frame (not a live-apply drift).

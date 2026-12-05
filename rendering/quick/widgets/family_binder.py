@@ -105,9 +105,27 @@ def _attach_runtime_service(
     return service is not None
 
 
-#: Component ids whose retained presentation has the owner entry ``apply_config(config, shadow_values, border_width=)``
-#: (clock, media, gmail, reddit, weather). The other families have only a model-level ``apply_style``: no live entry.
-LIVE_APPLY_COMPONENTS = frozenset({"clocks", "media", "gmail", "reddit", "weather"})
+#: Component ids whose model has the live entries ``apply_config`` (and ``apply_style`` when the family has a style
+#: record) and whose retained card takes ``set_card_style``. The five original families, plus the families every global
+#: chrome, frame or shadow change reaches on a default profile (System Audio OSD, Feeds, System Stats, the two Pulses).
+#: The Steam news and Abandonment Issues cards have no live entry: a change that reaches them rebuilds.
+LIVE_APPLY_COMPONENTS = frozenset({
+    "clocks", "media", "gmail", "reddit", "weather",
+    "feeds", "system_stats", "achievement_pulse", "friend_pulse", "system_audio_osd",
+})
+
+
+#: The ONLY config fields a live apply may move for these components (the fields a global chrome, frame or shadow change
+#: moves in their projection; every QML property reading one notifies). A change that would move any other field (a
+#: source, capacity or refresh setting a runtime service consumed at bind) is refused before an owner is touched. A
+#: component with no entry has no such limit (its family leaves are classified field by field).
+LIVE_MOVABLE_FIELDS: dict[str, frozenset[str]] = {
+    "feeds": frozenset({"border_color", "header_border_color"}),
+    "system_stats": frozenset({"border_color", "header_border_color", "metric_border_color"}),
+    "achievement_pulse": frozenset({"border_color", "header_border_color", "capsule_border_color", "semantic_palette"}),
+    "friend_pulse": frozenset({"border_color", "header_border_color", "semantic_palette"}),
+    "system_audio_osd": frozenset({"card_style"}),
+}
 
 
 #: Config fields a committed CUSTOM size payload writes into the model (the Clock's font size, ``clock_config_with_size_payload``).
@@ -317,8 +335,9 @@ class OrdinaryFamilyPresentationBinder:
         is the LIVE config with exactly those fields replaced, so what a committed CUSTOM size payload wrote into the live
         model (``PAYLOAD_OWNED_FIELDS``) stays. A live field that differs from ``old`` for any other reason, or on a field
         the change also moves, is not accounted for and the apply is refused. The target is handed to the owners' existing
-        entries in the order the presentation's own ``apply_config`` uses: the model's ``apply_config`` and ``apply_style``,
-        then the retained card's ``set_card_style``. The presentation-level ``apply_config`` is NOT used: it projects the
+        entries in the order the presentation's own ``apply_config`` uses: the model's ``apply_config`` and ``apply_style``
+        (none for the OSD, whose card style is part of its config), then the retained card's ``set_card_style``. Where
+        ``LIVE_MOVABLE_FIELDS`` names a component, any other moved field is refused. The presentation-level ``apply_config`` is NOT used: it projects the
         style itself and does not carry the surface material or the effective opacity base, so its result differs from a
         fresh bind's.
 
@@ -344,7 +363,8 @@ class OrdinaryFamilyPresentationBinder:
                 display_identity=self._display_identity, runtime_generation=self._runtime_generation,
             )
             try:
-                return fresh.config, fresh.style, adapter.presentation_card_style(fresh)
+                # The System Audio OSD has no style record: its card style is part of its config.
+                return fresh.config, getattr(fresh, "style", None), adapter.presentation_card_style(fresh)
             finally:
                 self._dispose_projection(fresh)
 
@@ -356,18 +376,20 @@ class OrdinaryFamilyPresentationBinder:
             model = getattr(presentation, "model", None)
             retained = self._host.presentation_for_model_identity(identity)
             if (component not in LIVE_APPLY_COMPONENTS or not callable(getattr(model, "apply_config", None))
-                    or not callable(getattr(model, "apply_style", None))
                     or not callable(getattr(retained, "set_card_style", None))):
                 raise LiveApplyUnavailable(f"{identity}: its family has no live apply entries")
             baseline_config, baseline_shadows = self._presented_inputs.get(
                 identity, (self._bound_config, self._bound_shadow_values))
             old_config, _old_style, _old_card = project(adapter, identity, baseline_config, baseline_shadows)
             new_config, new_style, card_style = project(adapter, identity, config, shadow_values)
+            if new_style is not None and not callable(getattr(model, "apply_style", None)):
+                raise LiveApplyUnavailable(f"{identity}: its family has no live style entry")
             live_config = model.config
             if not (is_dataclass(live_config) and type(live_config) is type(old_config) is type(new_config)):
                 raise LiveApplyUnavailable(f"{identity}: its config cannot be compared field by field")
             owned = PAYLOAD_OWNED_FIELDS.get(component, frozenset())
             other_owners = OTHER_OWNERS_FIELDS.get(component, frozenset())
+            movable = LIVE_MOVABLE_FIELDS.get(component)
             moved: dict[str, object] = {}
             for field in fields(new_config):
                 name = field.name
@@ -384,6 +406,8 @@ class OrdinaryFamilyPresentationBinder:
                 if old_value != new_value:
                     if live_value != old_value:
                         raise LiveApplyUnavailable(f"{identity}: {name} moved in the live model and in the store")
+                    if movable is not None and name not in movable:
+                        raise LiveApplyUnavailable(f"{identity}: {name} cannot be moved live (only a bind takes it)")
                     moved[name] = new_value
                 elif live_value != old_value and name not in owned:
                     raise LiveApplyUnavailable(f"{identity}: {name} differs from the bound snapshot for a reason the "
@@ -392,7 +416,8 @@ class OrdinaryFamilyPresentationBinder:
             projected.append((identity, model, retained, target_config, new_style, card_style))
         for identity, model, retained, target_config, style, card_style in projected:
             model.apply_config(target_config)
-            model.apply_style(style)
+            if style is not None:
+                model.apply_style(style)
             retained.set_card_style(card_style)
         # The baseline advances only for the instances this call presented: a targeted apply (``widget_ids``) leaves
         # every other bound instance compared with the snapshot it still shows. When every bound instance was presented,
