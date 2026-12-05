@@ -604,38 +604,48 @@ def _on_gmail_imap_save(tab: WidgetsTab) -> None:
 
     def _finish(result) -> None:
         def _apply_result() -> None:
-            if Shiboken.isValid(tab):
+            from core.gmail.imap_credentials import PreparedImapSave
+            # Publication needs no widget: once the worker committed the file the
+            # credential is the user's saved one, even if this tab is gone.
+            bundle = getattr(result, "result", None) if getattr(result, "success", False) else None
+            operation, prepared = bundle if isinstance(bundle, tuple) and len(bundle) == 2 else (None, None)
+            published = False
+            was_cancelled = not request.current()  # before finish_imap_save sets it for failures too
+            if isinstance(prepared, PreparedImapSave):
+                try:
+                    published = bool(GmailConnectionController().save_verified_imap(backend, prepared))
+                except Exception as exc:
+                    logger.warning("[GMAIL_TAB] IMAP publication failed (%s)", type(exc).__name__)
+            else:
+                backend.finish_imap_save(request)
+            tab_alive = Shiboken.isValid(tab)
+            if tab_alive:
                 try:
                     tab.destroyed.disconnect(cancel_request)
                 except (RuntimeError, TypeError):
                     pass
-            if not Shiboken.isValid(tab) or not request.current() or getattr(tab, "_gmail_imap_save_generation", None) != generation:
-                backend.finish_imap_save(request)
+            # A newer Save press owns the button and status; an old one stays silent.
+            if not tab_alive or getattr(tab, "_gmail_imap_save_generation", None) != generation:
                 return
+            # Every exit of this request re-enables Save and says what happened.
             if save_btn is not None:
                 save_btn.setEnabled(True)
-            if not getattr(result, "success", False):
-                backend.finish_imap_save(request)
-                if status_label:
-                    status_label.setText("Gmail verification or encrypted storage failed; saved connection was left unchanged.")
-                StyledPopup.show_warning(tab, "Gmail IMAP", "Could not verify and store the connection securely. Please try again.")
-                return
-            bundle = getattr(result, "result", None)
-            operation, prepared = bundle if isinstance(bundle, tuple) and len(bundle) == 2 else (None, None)
-            success = bool(getattr(result, "success", False) and isinstance(operation, GmailOperationResult) and operation.success)
-            if success:
-                try:
-                    if not GmailConnectionController().save_verified_imap(backend, prepared):
-                        return
-                except RuntimeError:
-                    if status_label:
-                        status_label.setText("Encrypted Gmail storage failed; please try again.")
-                    return
+            if published:
                 if status_label:
                     status_label.setText(operation.message)
                 StyledPopup.show_success(tab, "Gmail IMAP", "Connection successful!")
-            else:
-                backend.finish_imap_save(request)
+            elif isinstance(prepared, PreparedImapSave):
+                if status_label:
+                    status_label.setText("Save was cancelled; the saved Gmail connection is unchanged.")
+            elif not getattr(result, "success", False):
+                if was_cancelled:
+                    if status_label:
+                        status_label.setText("Save was cancelled; the saved Gmail connection is unchanged.")
+                    return
+                if status_label:
+                    status_label.setText("Gmail verification or encrypted storage failed; saved connection was left unchanged.")
+                StyledPopup.show_warning(tab, "Gmail IMAP", "Could not verify and store the connection securely. Please try again.")
+            elif not (isinstance(operation, GmailOperationResult) and operation.success):
                 if status_label:
                     status_label.setText("IMAP login failed")
                 StyledPopup.show_warning(
@@ -646,7 +656,8 @@ def _on_gmail_imap_save(tab: WidgetsTab) -> None:
                     "  - You generated an App Password at myaccount.google.com/apppasswords\n"
                     "  - You entered the 16-character app password (not your regular password)"
                 )
-            _refresh_gmail_auth_state(tab)
+            if published:
+                _refresh_gmail_auth_state(tab)
 
         ThreadManager.run_on_ui_thread(_apply_result)
 

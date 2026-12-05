@@ -50,8 +50,12 @@ class SetupPage(Page):
             toggle.toggled.connect(build)
         self.body.addStretch()
 
-    def _worker(self, work, done):
-        """Admit one explicit action; stale page completion never touches widgets."""
+    def _worker(self, work, done, settle=None):
+        """Admit one explicit action; stale page completion never touches widgets.
+
+        ``settle(result)`` is the widget-free part (publishing committed state): it
+        runs on the UI thread even after the page retired; ``done`` never does.
+        """
         from core.threading.manager import ThreadManager
         if self._manager is None:
             # The app-shared manager: the runtime's, or Settings' own in CONFIG.
@@ -60,6 +64,8 @@ class SetupPage(Page):
         owner_ref = weakref.ref(self)
         def completed(result):
             def publish():
+                if settle is not None:
+                    settle(result)
                 owner = owner_ref()
                 if not alive.is_set() and owner is not None and isValid(owner):
                     done(result)
@@ -422,35 +428,43 @@ class SetupPage(Page):
                 self._gmail_save_request = request
                 self._gmail_save_backend = weakref.ref(backend)
                 status.setText("Testing a secure connection to Gmail…")
+                outcome = {"published": False}
+                def settle(result):
+                    # Disk is the truth: a committed save is published even if this page retired.
+                    bundle = result.result if result.success else None
+                    prepared = bundle[1] if isinstance(bundle, tuple) and len(bundle) == 2 else None
+                    if prepared is None:
+                        backend.finish_imap_save(request)
+                        return
+                    try:
+                        outcome["published"] = bool(GmailConnectionController().save_verified_imap(backend, prepared))
+                        if outcome["published"]:
+                            backend.mode = GmailBackendMode.IMAP
+                    except Exception:
+                        outcome["published"] = False
                 def done(result):
                     if getattr(self, "_gmail_save_request", None) is request:
                         self._gmail_save_request = None
                         self._gmail_save_backend = None
                     save.setEnabled(True)
-                    if not result.success:
-                        backend.finish_imap_save(request)
-                        status.setText("Could not verify and store the Gmail connection securely. Please try again.")
-                        return
                     bundle = result.result if result.success else None
                     operation, prepared = bundle if isinstance(bundle, tuple) and len(bundle) == 2 else (None, None)
-                    if operation is None or not operation.success:
-                        backend.finish_imap_save(request)
-                        status.setText("Gmail did not accept the connection. Check your address and App Password."); return
-                    try:
-                        if not GmailConnectionController().save_verified_imap(backend, prepared):
-                            return
-                        backend.mode = GmailBackendMode.IMAP
-                    except RuntimeError:
-                        status.setText("Encrypted Gmail storage failed. Please try again."); return
-                    password.clear(); status.setText(operation.message)
-                    show_saved_state()
+                    if outcome["published"]:
+                        password.clear(); status.setText(operation.message)
+                        show_saved_state()
+                    elif prepared is not None:
+                        status.setText("Save was cancelled; the saved Gmail connection is unchanged.")
+                    elif not result.success:
+                        status.setText("Could not verify and store the Gmail connection securely. Please try again.")
+                    else:
+                        status.setText("Gmail did not accept the connection. Check your address and App Password.")
                 def verify_and_store():
                     controller = GmailConnectionController()
                     operation = controller.test_imap(backend, entered_email, entered_password)
                     prepared = controller.prepare_verified_imap(request, operation) if operation.success else None
                     return operation, prepared
                 try:
-                    self._worker(verify_and_store, done)
+                    self._worker(verify_and_store, done, settle)
                 except Exception:
                     backend.finish_imap_save(request)
                     self._gmail_save_request = None

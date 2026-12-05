@@ -1,0 +1,143 @@
+"""IMAP Save lifecycle through the real Settings handler: one outcome, Save re-enabled, truthful status."""
+from types import SimpleNamespace
+
+import pytest
+from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QWidget
+from shiboken6 import delete as delete_widget
+
+import core.gmail.gmail_backend as backend_module
+import ui.tabs.widgets_tab_gmail as gmail_tab
+from core.gmail import imap_credentials as storage
+
+
+class _Manager:
+    """Holds the worker job so a test decides when it runs and what happens first."""
+
+    def __init__(self):
+        self.job = None
+
+    def submit_io_task(self, fn, *, task_id=None, callback=None, **kwargs):
+        self.job = (fn, callback)
+
+    def run_worker(self):
+        fn, callback = self.job
+        try:
+            result = SimpleNamespace(success=True, result=fn())
+        except Exception as exc:  # the worker raised: the task result is a failure
+            result = SimpleNamespace(success=False, result=None, error=str(exc))
+        self.job = (None, callback)
+        return result
+
+    def deliver(self, result):
+        self.job[1](result)
+
+
+@pytest.fixture
+def lifecycle(qapp, monkeypatch, tmp_path):
+    backend = backend_module.GmailBackend()
+    backend._imap_creds_path = tmp_path / "imap.enc"
+    backend._initialized = True
+    backend._mode = backend_module.GmailBackendMode.IMAP
+    backend._imap_email, backend._imap_password = "prior@example.test", "prior password"
+    backend.test_imap_credentials = lambda email, password: True
+    manager = _Manager()
+    popups = []
+    monkeypatch.setattr(gmail_tab, "_get_gmail_backend", lambda: backend)
+    monkeypatch.setattr(gmail_tab, "_get_gmail_thread_manager", lambda tab: manager)
+    monkeypatch.setattr(gmail_tab, "_refresh_gmail_auth_state", lambda tab: None)
+    for name in ("show_success", "show_warning"):
+        monkeypatch.setattr(gmail_tab.StyledPopup, name, staticmethod(lambda *a, _n=name, **k: popups.append(_n)))
+
+    def make_tab():
+        tab = QWidget()
+        tab.gmail_imap_email = QLineEdit("new@example.test", tab)
+        tab.gmail_imap_password = QLineEdit("new password", tab)
+        tab.gmail_imap_save_btn = QPushButton("Save", tab)
+        tab.gmail_auth_status = QLabel("", tab)
+        return tab
+
+    yield SimpleNamespace(backend=backend, manager=manager, popups=popups, make_tab=make_tab, path=backend._imap_creds_path)
+    backend.deleteLater()
+
+
+def test_save_publishes_and_reenables(lifecycle):
+    tab = lifecycle.make_tab()
+    gmail_tab._on_gmail_imap_save(tab)
+    assert not tab.gmail_imap_save_btn.isEnabled() and tab.gmail_auth_status.text() == "Testing connection..."
+    lifecycle.manager.deliver(lifecycle.manager.run_worker())
+    assert tab.gmail_imap_save_btn.isEnabled()
+    assert lifecycle.backend._imap_email == "new@example.test"
+    assert storage.load_imap_credentials(lifecycle.path) == ("new@example.test", "new password")
+    assert lifecycle.popups == ["show_success"]
+
+
+def test_tab_destroyed_after_the_file_was_written_still_publishes(lifecycle):
+    tab = lifecycle.make_tab()
+    gmail_tab._on_gmail_imap_save(tab)
+    result = lifecycle.manager.run_worker()          # the worker committed the new file
+    assert lifecycle.path.exists()
+    delete_widget(tab)                               # the tab dies before the GUI callback
+    lifecycle.manager.deliver(result)
+    # Disk and memory agree: the new credential is the saved one.
+    assert (lifecycle.backend._imap_email, lifecycle.backend._imap_password) == ("new@example.test", "new password")
+    assert lifecycle.popups == []                    # no widget was touched
+
+
+def test_tab_destroyed_before_the_commit_saves_nothing(lifecycle):
+    tab = lifecycle.make_tab()
+    gmail_tab._on_gmail_imap_save(tab)
+    delete_widget(tab)                               # destroyed -> request cancelled
+    result = lifecycle.manager.run_worker()
+    assert not result.success and not lifecycle.path.exists()
+    lifecycle.manager.deliver(result)
+    assert lifecycle.backend._imap_email == "prior@example.test"
+
+
+def test_sign_out_during_a_save_before_the_commit_reenables_save_truthfully(lifecycle):
+    tab = lifecycle.make_tab()
+    gmail_tab._on_gmail_imap_save(tab)
+    lifecycle.backend.sign_out()                     # cancels the pending request; no file yet
+    result = lifecycle.manager.run_worker()
+    lifecycle.manager.deliver(result)
+    assert not lifecycle.path.exists() and lifecycle.backend._imap_email is None
+    assert tab.gmail_imap_save_btn.isEnabled()
+    assert "cancelled" in tab.gmail_auth_status.text()
+    assert lifecycle.popups == []
+
+
+def test_sign_out_after_the_commit_revokes_the_save_and_reenables_save(lifecycle):
+    tab = lifecycle.make_tab()
+    gmail_tab._on_gmail_imap_save(tab)
+    result = lifecycle.manager.run_worker()
+    lifecycle.backend.sign_out()                     # removes the committed file
+    lifecycle.manager.deliver(result)
+    assert not lifecycle.path.exists() and lifecycle.backend._imap_email is None
+    assert tab.gmail_imap_save_btn.isEnabled()
+    assert "cancelled" in tab.gmail_auth_status.text()
+
+
+def test_superseded_save_does_not_touch_the_newer_requests_button(lifecycle):
+    tab = lifecycle.make_tab()
+    gmail_tab._on_gmail_imap_save(tab)
+    first = lifecycle.manager.run_worker()           # first committed
+    first_callback = lifecycle.manager.job[1]
+    gmail_tab._on_gmail_imap_save(tab)               # second press supersedes it
+    first_callback(first)
+    # First was committed, so it is published; the second still owns the button.
+    assert lifecycle.backend._imap_email == "new@example.test"
+    assert not tab.gmail_imap_save_btn.isEnabled()
+    assert tab.gmail_auth_status.text() == "Testing connection..."
+
+
+def test_onboarding_worker_settles_a_committed_save_after_the_page_retired(qapp):
+    import threading
+    from ui.onboarding.setup_page import SetupPage
+    class Page:
+        pass
+    page = Page()
+    page._retired, page._manager = threading.Event(), _Manager()
+    page._retired.set()                             # the page was retired mid-save
+    settled, finished = [], []
+    SetupPage._worker(page, lambda: "worker result", finished.append, settled.append)
+    page._manager.deliver(SimpleNamespace(success=True, result="worker result"))
+    assert [r.result for r in settled] == ["worker result"] and finished == []
