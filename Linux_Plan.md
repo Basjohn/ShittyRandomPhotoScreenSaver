@@ -226,13 +226,34 @@ Use selected profile/API cases with explicit capability limits and separately at
   Gmail OAuth, legacy-token migration and IMAP use the protected platform format. Linux rejects `plain::`
   protected-file payloads; legacy OAuth JSON migration encrypts before replacement. Missing/locked/cancelled/
   malformed keyrings fail closed; an encrypted Secret Service transport session is required before key I/O.
+  Locked collections/items are unavailable: SRPSS never unlocks or executes creation/deletion prompts.
+  Keys use `application/octet-stream`; failed readback attempts bounded deletion of only the new item.
+  The pinned Jeepney adapter supplies finite connect/auth/Hello/send/reply timeouts; its auth-stage NUL
+  write may retain the connect timeout, so the overall budget is rechecked before Hello rather than
+  claimed as a strict whole-operation wall-clock SLA. Mutex/flock contention fails closed.
+  Steam/IMAP/OAuth have distinct authenticated purposes; pre-release global-AAD Linux blobs require
+  explicit reauthentication (no insecure universal-AAD retry). Historical Linux `plain::` IMAP JSON
+  is atomically encrypted once when possible, otherwise the still-matching insecure file is removed,
+  under the canonical IMAP migration/save/delete lock. IMAP verification/storage runs on existing I/O
+  workers; only prepared state/signals commit on GUI after request/lifetime checks. Cancelled publication
+  restores prior bytes while still locked. Signout cancels pending saves and immediately tries the file
+  lock without waiting; busy/unlink failure preserves GUI connection state and asks for retry. No queued
+  delete can be lost at shutdown or remove a newer save. Linux Steam GUI status is explicitly unchecked;
+  input syntax can admit an explicit worker Test and Save, which verifies the keyring during persistence.
+  Availability is explicitly `None` (unchecked), distinct from known unavailable: controllers and onboarding
+  keep saved-file presence without claiming keyring readiness. Terminal/cancelled requests release their
+  extra plaintext references; UI destruction callbacks use weak references and are disconnected on completion.
+  If cancellation rollback itself fails, the worker logs the failure and tries to unlink only its exact new
+  payload; if the OS denies cleanup too, it emits a critical diagnostic requiring file removal. Filesystem
+  refusal cannot be presented as successful cancellation/signout. Writer serialization covers cooperating
+  SRPSS processes; the extra content comparison is best effort against uncooperative external writers.
   A missing default collection is refused, never implicitly created. Windows DPAPI bodies, file
   paths/write behavior and legacy `plain::` reads remain unchanged. Dependencies are Linux-marked only.
 - [ ] **Awaiting Validation, native Linux best effort:** run the focused credential gates with the pinned
   SecretStorage/cryptography dependencies and a test-owned unlocked Secret Service collection; verify
-  absent/locked/cancelled prompt behavior, first-use across simultaneous Dashboard/saver processes and
-  owner-only atomic files. Review synchronous unlock responsiveness (SecretStorage 3.4.1 waits for its
-  prompt; there is no timeout/cancellation addition in this slice). Windows-host source-contract proof
+  absent/locked states, prompt refusal, timeout/disconnect behavior, first-use across simultaneous
+  Dashboard/saver processes and owner-only atomic files. Unlock the test collection outside SRPSS;
+  no automatic unlock is permitted. Windows-host source-contract proof
   uses a fake keyring with real AES-GCM, not a daemon or native `flock`; native Linux is unavailable.
   Keys are looked up per operation rather than cached. Deleting/replacing a key makes existing files
   unreadable and requires reauthentication; reads never create a replacement, a later save may do so.

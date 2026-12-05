@@ -112,12 +112,28 @@ without the safe path below.
   Windows, `sskey::` on Linux), matching Steam. Legacy JSON migration encrypts
   before replacing the token; failure preserves the migration source.
 - **Windows legacy `plain::` credential reads** (`core/windows/dpapi.py`).
-  Windows retains its existing read compatibility; Linux rejects `plain::`
+  Windows retains its existing read compatibility; Linux generally rejects `plain::`
   protected-file payloads and uses an AES-GCM key held in Secret Service, with
   an encrypted D-Bus session required before key transfer. Unsupported platforms
   refuse protection. *Blocked:* weakening Windows encrypted writes or either
   platform's Steam/Gmail protected-format admission to simplify dev/test.
   Storage-format changes require the Gmail and Steam caller fixtures together.
+- **Linux legacy `plain::` Gmail IMAP credentials** (`core/gmail/imap_credentials.py`).
+  The worker bootstrap adopts the historical IMAP JSON payload only at this explicit boundary,
+  under the same per-file lock used by saves and deletion. An available unlocked keyring permits
+  atomic replacement with purpose-bound `sskey::` encryption. If safe encryption is unavailable,
+  remove the still-matching insecure source and return disconnected; never leave a known plaintext
+  password indefinitely. Lock contention fails closed without deleting another writer's file.
+  *Blocked:* passing this plaintext through the general decrypt API, reading it forever without
+  migration/removal, or stat/compare/unlink without the shared writer lock. Fixtures cover successful
+  adoption, unavailable keyring removal and preservation of a replaced file.
+- **Linux AES-GCM purpose binding** (`core/windows/dpapi.py`, credential callers).
+  Steam, Gmail IMAP and Gmail OAuth use distinct stable authenticated purposes. The audited pre-release
+  global-AAD `sskey::` shape is deliberately not retried on authentication failure: a universal-AAD
+  fallback would reopen cross-file substitution. Such old encrypted Linux files require explicit
+  reauthentication; they are not silently treated as plaintext or migrated by guessing their purpose.
+  The legacy IMAP plaintext bridge above and legacy OAuth JSON bridge are separate, explicit inputs.
+  Windows DPAPI bytes and legacy reads are unchanged. Fixtures exercise all purpose permutations.
 - **Old Visualizer persisted schema / preset inputs** (`enabled_modes` →
   `mode_activation`, v9 schema versioning, retired global/technical keys, Bubble
   gradient direction, Spectrum notch layout, Sphere finish/material keys, old
