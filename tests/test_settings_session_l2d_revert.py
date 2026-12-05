@@ -151,8 +151,8 @@ def test_the_session_attaches_the_control_disabled_until_a_net_change(rig):
     assert "Nothing has changed" in dialog.revert_changes_btn.toolTip()
 
 
-def test_the_enabled_state_follows_the_journal_through_the_change_notices(rig):
-    """`settings_changed.connect(self._on_store_notice)` and the one posted refresh; no timer."""
+def test_the_enabled_state_follows_the_journal_through_the_store_observer(rig):
+    """`observe_store_changes(self._on_store_write)` and the one posted refresh; no timer."""
     rig.open()
     dialog, manager = rig.dialog, rig.manager
     start = manager.get("display.same_image_all_monitors")
@@ -174,6 +174,51 @@ def test_dialog_view_state_alone_does_not_enable_the_control(rig):
     rig.manager.set("ui.settings_borderless", not bool(rig.manager.get("ui.settings_borderless")))
     _turn()
     assert rig.dialog.revert_changes_btn.isEnabled()
+
+
+def test_a_widgets_tab_write_that_publishes_no_notice_enables_the_control(rig):
+    """The link follows the store's observer: Reset Widget Colours to Theme writes `set_widgets_map(...,
+    emit_change=False)` (`widgets_tab_defaults.py`) and, as the session's first change, still enables the control."""
+    from ui.tabs import widgets_tab_defaults as defaults
+    from core.settings.default_contract import WIDGETS_BORDERLESS_KEY
+
+    manager = rig.manager
+    manager.set(WIDGETS_BORDERLESS_KEY, False)          # so the reset publishes nothing of its own
+    seeded = None
+    for section in defaults._THEME_COLOR_OVERRIDE_SECTIONS:
+        for key, default_value in manager.get_widget_defaults(section).items():
+            if defaults._is_theme_family_color_override_key(key):
+                synthetic = [1, 2, 3, 255] if default_value != [1, 2, 3, 255] else [4, 5, 6, 255]
+                manager.set(f"widgets.{section}.{key}", synthetic)     # an override, before the session
+                seeded = f"widgets.{section}.{key}"
+                break
+        if seeded:
+            break
+    assert seeded is not None
+    rig.open()
+    dialog = rig.dialog
+    tab = dialog._get_tab_instance("widgets")
+    _turn()
+    assert not dialog.revert_changes_btn.isEnabled()
+    notices = []
+    manager.settings_changed.connect(lambda key, _value: notices.append(key))
+    assert seeded in defaults._reset_family_color_overrides_to_theme(tab)
+    assert not [key for key in notices if key.startswith("widgets")]   # no notice for it
+    _turn()
+    assert dialog.revert_changes_btn.isEnabled()
+
+
+def test_guided_setup_disables_the_control_and_its_end_re_syncs_it(rig):
+    rig.open()
+    dialog, manager = rig.dialog, rig.manager
+    manager.set("display.same_image_all_monitors", not bool(manager.get("display.same_image_all_monitors")))
+    _turn()
+    assert dialog.revert_changes_btn.isEnabled()
+    dialog.run_guided_setup()
+    assert dialog._guided_setup_panel is not None
+    assert not dialog.revert_changes_btn.isEnabled() and "Guided Setup" in dialog.revert_changes_btn.toolTip()
+    dialog._end_guided_setup()
+    assert dialog.revert_changes_btn.isEnabled()
 
 
 # --- the confirmation and the revert against the real dialog ----------------------------------------------------------
@@ -222,9 +267,10 @@ def test_the_revert_cancels_pending_tab_saves_before_its_write_back(rig, monkeyp
     """the order in `revert_session_changes`: settle(cancel=True), then the link's revert, then the re-read."""
     rig.open()
     dialog = rig.dialog
+    rig.manager.set("synth_l2d.alpha", 1)
     order = []
     monkeypatch.setattr(type(dialog), "settle_pending_tab_saves",
-                        lambda self, cancel=False: order.append(("settle", cancel)))
+                        lambda self, cancel=False: (order.append(("settle", cancel)), [])[1])
     real_revert = dialog._revert_link.revert
     monkeypatch.setattr(dialog._revert_link, "revert", lambda: (order.append("revert"), real_revert())[1])
     monkeypatch.setattr(type(dialog), "_reload_after_revert", lambda self: order.append("reload"))
@@ -247,9 +293,110 @@ def test_a_partial_revert_is_shown_plainly_and_the_control_follows_the_journal(r
 def test_a_failed_revert_is_shown_plainly(rig, popups, monkeypatch):
     rig.open()
     dialog = rig.dialog
+    rig.manager.set("synth_l2d.alpha", 1)
     monkeypatch.setattr(dialog._revert_link, "revert", lambda: s.RevertResult(False, "synthetic failure"))
     dialog.revert_session_changes()
     assert len(popups) == 1 and popups[0]._title == "Revert Failed" and "synthetic failure" in popups[0]._message
+
+
+def _pending_clock_edit(rig):
+    """A Widgets-tab edit still in its coalescer (not in the store): returns (tab, the stored value, the typed one)."""
+    tab = rig.dialog._get_tab_instance("widgets")
+    tab.ensure_programmatic_widget_sections_built("clock")
+    start = bool(rig.manager.get("widgets.clock.enabled"))
+    tab.clock_enabled.blockSignals(True)
+    tab.clock_enabled.setChecked(not start)
+    tab.clock_enabled.blockSignals(False)
+    tab._save_settings()
+    assert rig.manager.get("widgets.clock.enabled") == start
+    return tab, start, not start
+
+
+def test_a_revert_the_session_says_is_not_available_flushes_pending_edits_instead_of_dropping_them(
+        rig, popups, monkeypatch):
+    """`if not state.available:` in `revert_session_changes`: nothing is cancelled, and no revert is tried."""
+    rig.open()
+    rig.manager.set("synth_l2d.alpha", 1)
+    tab, _start, typed = _pending_clock_edit(rig)
+    rig.engine._settings_session.revert_blocker = "synthetic blocker"
+    calls = []
+    real_cancel = type(tab).cancel_pending_changes
+    monkeypatch.setattr(type(tab), "cancel_pending_changes", lambda self: (calls.append("cancel"), real_cancel(self))[1])
+    real_revert = rig.dialog._revert_link.revert
+    monkeypatch.setattr(rig.dialog._revert_link, "revert", lambda: (calls.append("revert"), real_revert())[1])
+    rig.dialog.revert_session_changes()
+    rig.drain()
+    assert calls == []
+    assert rig.manager.get("widgets.clock.enabled") == typed
+    assert popups and "synthetic blocker" in popups[-1]._message
+
+
+def test_a_revert_refused_after_the_cancel_writes_the_dropped_edits_back(rig, popups, monkeypatch):
+    """`flush_pending_changes(force=True)` for the tabs a refused revert's cancel dropped."""
+    rig.open()
+    rig.manager.set("synth_l2d.alpha", 1)
+    _tab, _start, typed = _pending_clock_edit(rig)
+    monkeypatch.setattr(rig.dialog._revert_link, "revert", lambda: s.RevertResult(False, "synthetic refusal"))
+    rig.dialog.revert_session_changes()
+    rig.drain()
+    assert rig.manager.get("widgets.clock.enabled") == typed
+    assert "synthetic refusal" in popups[-1]._message
+
+
+def test_a_successful_revert_clears_the_undo_history(rig):
+    """`undo.clear()` after a revert: an Undo step from before it cannot write over the reverted values."""
+    rig.open()
+    dialog, manager = rig.dialog, rig.manager
+    undo = dialog._settings_undo
+    owner = _display_tab(dialog)
+    undo.record(owner, 1, 2, lambda value: manager.set("synth_l2d.undo", value))
+    manager.set("synth_l2d.undo", 2)
+    assert undo.can_undo
+    result = dialog.revert_session_changes()
+    assert result.reverted and not manager.contains("synth_l2d.undo")
+    assert not undo.can_undo and not undo.undo()
+    assert not manager.contains("synth_l2d.undo")
+
+
+def test_a_write_landing_while_the_confirmation_is_open_is_counted_in_the_result(rig, popups):
+    """the count is taken again at confirm time; when it moved, the result states the real one."""
+    rig.open()
+    dialog, manager = rig.dialog, rig.manager
+    manager.set("synth_l2d.alpha", 1)
+    _turn()
+    dialog.revert_changes_btn.click()
+    assert "1 setting " in popups[0]._message
+    writer = threading.Thread(target=lambda: manager.set("synth_l2d.beta", 1), daemon=True)
+    writer.start()
+    writer.join(timeout=10)
+    _click(popups[0], "revert")
+    assert not manager.contains("synth_l2d.alpha") and not manager.contains("synth_l2d.beta")
+    assert len(popups) == 2 and "2 settings returned" in popups[1]._message and "not 1" in popups[1]._message
+
+
+def test_visualizers_cancel_drops_its_pending_save_and_a_forced_flush_writes_it(rig):
+    """`VisualizersTab.cancel_pending_changes` through the real settle method (the coalescer is the rig's queue)."""
+    from core.settings.fullscreen_overlays import DISPLAY_STYLE_KEY
+
+    rig.open()
+    dialog, manager = rig.dialog, rig.manager
+    tab = dialog._get_tab_instance("visualizers")
+
+    def stored():
+        section = manager.get("widgets", {}).get("spotify_visualizer", {})
+        return (section.get("fullscreen_overlays") or {}).get(DISPLAY_STYLE_KEY)
+
+    combo = tab._fullscreen_page.display_style
+    before = stored()
+    combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
+    typed = str(combo.currentData())
+    assert typed != before and tab._save_coalesce_pending
+    dropped = dialog.settle_pending_tab_saves(cancel=True)
+    assert tab in dropped and not tab._save_coalesce_pending
+    rig.drain()
+    assert stored() == before
+    tab.flush_pending_changes(force=True)
+    assert stored() == typed
 
 
 # --- disabled with the session's reason after a reset or an import -------------------------------------------------------
@@ -264,7 +411,7 @@ def test_reset_to_defaults_blocks_the_revert_with_the_sessions_reason(rig, popup
     session = rig.engine._settings_session
     assert session.revert_blocker == r.WHOLE_STORE_BLOCKER
     assert not dialog.revert_changes_btn.isEnabled()
-    assert not dialog.revert_changes_reason.isHidden() and r.WHOLE_STORE_BLOCKER in dialog.revert_changes_reason.text()
+    assert r.WHOLE_STORE_BLOCKER in dialog.revert_changes_btn.toolTip()
     assert s.revert_session(rig.engine) == s.RevertResult(False, r.WHOLE_STORE_BLOCKER)
 
 
@@ -286,22 +433,40 @@ def test_an_import_blocks_the_revert(rig, tmp_path):
 def test_a_root_map_write_back_restores_and_removes_children_of_every_structured_root(rig, root):
     """`manager.set(root, mapping)` in `revert_session` for roots other than `ui` and `widgets.global`."""
     manager = rig.manager
+    manager.set(f"{root}.synth_l2d_existing", {"n": 1, "flag": False})   # a child that exists before the session
     start_root = manager.get(root, None)
     rig.open()
     manager.set(f"{root}.synth_l2d_new", {"n": 1})          # created in the session: removed by the revert
+    manager.set(f"{root}.synth_l2d_existing", {"n": 2, "flag": True})    # an existing child changed
     changed = None
-    if isinstance(start_root, dict):
-        # an existing child moved (derived from what is stored, never pinned)
-        for name, value in start_root.items():
-            if type(value) is bool or type(value) is int:
+    # A stored child changed too, where the root has one (derived from what is stored, never pinned): a scalar
+    # child, or the first scalar leaf of a mapping child (`widgets.<family>`, a custom preset).
+    for name, value in (start_root.items() if isinstance(start_root, dict) else ()):
+        if name.startswith("synth_l2d"):
+            continue
+        if type(value) is bool or type(value) is int:
+            changed = name
+            manager.set(f"{root}.{name}", (not value) if type(value) is bool else value + 1)
+            break
+        if type(value) is dict:
+            leaf = next((k for k, v in value.items() if type(v) is bool or type(v) is int), None)
+            if leaf is not None:
                 changed = name
-                manager.set(f"{root}.{name}", (not value) if type(value) is bool else value + 1)
+                moved = dict(value)
+                moved[leaf] = (not value[leaf]) if type(value[leaf]) is bool else value[leaf] + 1
+                manager.set(f"{root}.{name}", moved)
                 break
+    if changed is not None:
+        assert manager.get(f"{root}.{changed}") != start_root[changed]
     result = s.revert_session(rig.engine)
     assert result.reverted and result.unrestored == ()
     assert not manager.contains(f"{root}.synth_l2d_new")
+    assert manager.get(f"{root}.synth_l2d_existing") == {"n": 1, "flag": False}
     if changed is not None:
         assert manager.get(f"{root}.{changed}") == start_root[changed]
+    if root in ("widgets", "visualizer_custom_presets") and any(
+            not k.startswith("synth_l2d") for k in (start_root or {})):
+        assert changed is not None                           # a real existing child was exercised
     _turn()
     assert not rig.dialog.revert_changes_btn.isEnabled()
     assert r.changed_setting_count(dict(rig.engine._settings_session.journal), manager.peek_store_key) == 0

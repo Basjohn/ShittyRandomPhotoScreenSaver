@@ -22,6 +22,15 @@ NO_RUNTIME_CONSUMER_ROOTS = frozenset({"ui"})
 #: ``settings_opacity_adjust``: read only by the Settings theme and dialog (Live_Settings_L2_Readiness sec. 8, D1).
 INERT_LEAVES = {"widgets.global": frozenset({"settings_opacity_adjust"})}
 
+#: ``ui`` leaves that are user settings (the Settings theme group of Live_Settings_L2_Readiness sec. 2). Every other
+#: ``ui`` leaf is the dialog's own view state (remembered tab, geometry, bucket open states): a session's revert writes
+#: it back like any journaled key, but Revert Changes does not count it as a changed setting.
+UI_USER_SETTINGS = frozenset({"ui.settings_theme_selection", "ui.settings_borderless", "ui.theme_favourites"})
+
+#: ``{derived key: its source}``: the manager writes the derived key from its source in the same write, so a changed
+#: setting is counted once (the derived key only when its source did not change too).
+DERIVED_KEYS = {"display.monitor_bindings": "display.show_on_monitors"}
+
 
 def same_ignoring_inert_leaves(key: str, a, b) -> bool:
     """Whether two stored values of ``key`` are the same once its inert leaves are left out (strict equality)."""

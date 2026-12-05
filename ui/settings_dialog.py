@@ -109,11 +109,6 @@ def _dialog_corner_radius() -> float:
 # Four invisible resize grips sit just inside the rounded border (logical px).
 SETTINGS_SIZE_GRIP_INSET = 4
 
-#: Where Revert Changes sits (plan L2-d): "sidebar" (above the pinned Quick Start button), "title_bar" (left of the
-#: window buttons) or "about" (the About tab's button row, beside Reset to Defaults). The operator picks from the mock;
-#: the title bar is the default: seen from every tab, one line, and it does not squeeze the sidebar's tab buttons.
-REVERT_CONTROL_PLACEMENT = "title_bar"
-
 
 def _settings_count_text(count: int) -> str:
     return "1 setting" if count == 1 else f"{count} settings"
@@ -452,7 +447,10 @@ class TabButton(QPushButton):
 
     _ICON_HOST_SIZE = 30
     _TEXT_POINT_SIZE = 12.25  # 15px at 96 DPI is 11.25pt: requested +1pt.
-    _MINIMUM_HEIGHT = 52  # Previous minimum was 50px: requested +2px.
+    # The one height of every sidebar button (tabs and Quick Start). The #tabButton sheet's padding and font made
+    # them 54 px (above the old 52 px minimum); the operator asked for them 5 % smaller (L2-d): 54 * 0.95 = 51.
+    _HEIGHT = 51
+    TEXT_WEIGHT_CSS = 600  # the label's resting weight (QFont.DemiBold), for sidebar controls that are not tabs
 
     def __init__(
         self,
@@ -469,7 +467,7 @@ class TabButton(QPushButton):
         self.setAccessibleName(text)
         self.setCheckable(True)
         self.setObjectName("tabButton")
-        self.setMinimumHeight(self._MINIMUM_HEIGHT)
+        self.setFixedHeight(self._HEIGHT)
 
         content_layout = QHBoxLayout(self)
         content_layout.setContentsMargins(23, 0, 20, 0)
@@ -615,8 +613,6 @@ class SettingsDialog(QDialog):
     - Dark theme
     - Sidebar tabs including Themes between Accessibility and About
     """
-
-    revert_control_placement = REVERT_CONTROL_PLACEMENT
 
     def __init__(self, settings_manager: SettingsManager,
                  animation_manager: AnimationManager,
@@ -1156,19 +1152,16 @@ class SettingsDialog(QDialog):
         for descriptor in self._tab_descriptors:
             if not descriptor.pinned_bottom:
                 sidebar_layout.addWidget(self._tab_button_by_key[descriptor.key])
-        sidebar_layout.addStretch()
-        self._build_revert_control()
-        if self.revert_control_placement == "sidebar":
-            sidebar_layout.addWidget(self.revert_changes_box)
-            self._revert_box_placed = True
-        elif self.revert_control_placement == "title_bar":
-            title_layout = self.title_bar.layout()
-            title_layout.insertWidget(title_layout.indexOf(self.title_bar.minimize_btn), self.revert_changes_box)
-            self._revert_box_placed = True
-        sidebar_layout.addSpacing(16)
+        # Quick Start sits under the tabs behind a wider gap than theirs. 12 px (16 before L2-d): with the buttons
+        # 5 % smaller that is what lets Revert Changes fit below at the dialog's minimum height (760 px).
+        sidebar_layout.addSpacing(12)
         for descriptor in self._tab_descriptors:
             if descriptor.pinned_bottom:
                 sidebar_layout.addWidget(self._tab_button_by_key[descriptor.key])
+        sidebar_layout.addStretch()
+        # Revert Changes at the bottom of the sidebar (plan L2-d; hidden unless a live session attaches).
+        self._build_revert_control()
+        sidebar_layout.addWidget(self.revert_changes_box)
         
         # Right content area with stacked widget
         from ui.widgets.continuous_border import OutlinedStackedWidget
@@ -1285,6 +1278,7 @@ class SettingsDialog(QDialog):
         panel.runRequested.connect(self.request_run_after_close)
         self._guided_setup_panel = panel
         self._guided_setup_host = host
+        self._sync_revert_control()             # disabled while Guided Setup is up
         self._shell_stack.addWidget(host)
         self._shell_stack.setCurrentWidget(host)
         # The watcher variant: wizard pages are built lazily after this call.
@@ -1322,6 +1316,7 @@ class SettingsDialog(QDialog):
         host = self._guided_setup_host
         self._guided_setup_panel = None
         self._guided_setup_host = None
+        self._sync_revert_control()             # Revert Changes follows the journal again
         if host is None:
             return
         self._shell_stack.setCurrentWidget(self._shell_content)
@@ -1913,7 +1908,7 @@ class SettingsDialog(QDialog):
             pass
         super().closeEvent(event)
 
-    def settle_pending_tab_saves(self, *, cancel: bool = False) -> None:
+    def settle_pending_tab_saves(self, *, cancel: bool = False) -> list:
         """Every built tab's coalesced edit still waiting for the store: written now (close, the durability boundary)
         or dropped (``cancel``: Revert Changes, before its write-back, so a stale edit cannot land after it).
 
@@ -1921,7 +1916,11 @@ class SettingsDialog(QDialog):
         Visualizers uses this boundary for slider chatter (for example Rainbow Speed) that may still be inside its
         short UI coalescer. A tab that can only flush is flushed on cancel too: that write precedes the write-back,
         so the session's journal (first old value per key) still returns it.
+
+        Returns the tabs whose pending edit a cancel dropped (their controls still show it): a revert that is then
+        refused writes those back with ``flush_pending_changes(force=True)``, so nothing the user typed is lost.
         """
+        dropped = []
         for key in self._tab_keys:
             tab = self.__dict__.get(f"{key}_tab")
             if tab is None:
@@ -1932,73 +1931,65 @@ class SettingsDialog(QDialog):
             if not callable(settle):
                 continue
             try:
-                settle()
+                if settle() is True:
+                    dropped.append(tab)
             except Exception:
                 logger.exception("[SETTINGS_PERSIST] Failed to %s built tab %s", "cancel" if cancel else "flush", key)
+        return dropped
 
     # --- Revert Changes (plan L2-d): only on the engine-owned session route --------------------------------------
 
     def _build_revert_control(self) -> None:
-        """The Revert Changes control: hidden until a live Settings session attaches (``attach_session_revert``).
+        """The Revert Changes control at the bottom of the sidebar: hidden until a live Settings session attaches
+        (``attach_session_revert``). Its insets match the tab buttons' chrome; its text has their weight.
 
-        Placed by ``REVERT_CONTROL_PLACEMENT``; the About placement is filled in when that tab is built."""
+        A blocked revert keeps the button disabled and gives the session's reason as its tooltip (Qt shows tooltips on
+        disabled widgets) and accessible description: at the minimum height there is no row left for a caption."""
         from ui.widgets.outlined_button import OutlinedButton
-        box = QWidget(self)          # a hidden child until its placement's layout takes it
+        box = QWidget(self)
         box.setObjectName("revertChangesBox")
-        horizontal = self.revert_control_placement == "title_bar"
-        layout = QHBoxLayout(box) if horizontal else QVBoxLayout(box)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8 if horizontal else 4)
-        self.revert_changes_btn = OutlinedButton("Revert Changes", role="secondary")
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(3, 0, 5, 0)        # the #tabButton margin (3px left, 5px right)
+        self.revert_changes_btn = OutlinedButton("Revert Changes", role="secondary",
+                                                 font_weight=TabButton.TEXT_WEIGHT_CSS)
         self.revert_changes_btn.setObjectName("revertChangesButton")
         self.revert_changes_btn.setEnabled(False)
         self.revert_changes_btn.clicked.connect(self._on_revert_changes_clicked)
-        self.revert_changes_reason = QLabel()
-        self.revert_changes_reason.setObjectName("revertChangesReason")
-        self.revert_changes_reason.setWordWrap(not horizontal)
-        shared_styles.apply_shared_label_style(self.revert_changes_reason, "INFO_LABEL_STYLE")
-        self.revert_changes_reason.setVisible(False)
-        if horizontal:
-            layout.addWidget(self.revert_changes_reason)
-            layout.addWidget(self.revert_changes_btn)
-        else:
-            layout.addWidget(self.revert_changes_btn)
-            layout.addWidget(self.revert_changes_reason)
+        layout.addWidget(self.revert_changes_btn)
         box.setVisible(False)
         self.revert_changes_box = box
-        self._revert_box_placed = False
         self._revert_link = None
         self._revert_popup = None
+        self._revert_confirmed_count = None     # the count the open confirmation states
 
     def attach_session_revert(self, link) -> None:
         """The live Settings session's link (``engine/settings_session_revert.py``): the control appears and follows it."""
         self._revert_link = link
         link.stateChanged.connect(self._sync_revert_control)
-        self.revert_changes_box.setVisible(self._revert_box_placed)
+        self.revert_changes_box.setVisible(True)
         self._sync_revert_control()
 
     def _sync_revert_control(self) -> None:
-        link = self._revert_link
+        link = getattr(self, "_revert_link", None)
         if link is None:
             return
         state = link.state()
-        button, reason = self.revert_changes_btn, self.revert_changes_reason
+        button = self.revert_changes_btn
         busy = self._revert_popup is not None
-        button.setEnabled(state.available and not busy and not self._closing)
+        guided = self._guided_setup_panel is not None
+        button.setEnabled(state.available and not busy and not guided and not self._closing)
         if state.blocker:
-            text = f"Revert is not available: {state.blocker}."
-            reason.setText(text[:1].upper() + text[1:])
-            reason.setVisible(True)
-            button.setToolTip(reason.text())
+            tip = f"Revert is not available: {state.blocker}."
+        elif not state.open:
+            tip = "Settings is closing."
+        elif guided:
+            tip = "Revert is not available during Guided Setup."
+        elif state.count:
+            tip = f"Return the {_settings_count_text(state.count)} changed since Settings opened."
         else:
-            reason.setVisible(False)
-            if not state.open:
-                button.setToolTip("Settings is closing.")
-            elif state.count:
-                button.setToolTip(
-                    f"Return the {_settings_count_text(state.count)} changed since Settings opened.")
-            else:
-                button.setToolTip("Nothing has changed since Settings opened.")
+            tip = "Nothing has changed since Settings opened."
+        button.setToolTip(tip)
+        button.setAccessibleDescription(tip)
 
     def _revert_confirmation_message(self, count: int) -> str:
         return (
@@ -2029,6 +2020,7 @@ class SettingsDialog(QDialog):
         popup = self.build_revert_confirmation(state.count)
         popup.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self._revert_popup = popup
+        self._revert_confirmed_count = state.count
         self.revert_changes_btn.setEnabled(False)
         # open(), not exec(): window modal over Settings, no nested event loop under the live display generation.
         popup.finished.connect(self._on_revert_confirmation_finished)
@@ -2043,16 +2035,47 @@ class SettingsDialog(QDialog):
 
     def revert_session_changes(self):
         """Cancel the tabs' pending coalesced saves, write the session's journal back, re-read every control from the
-        store, and say plainly what did not return. Returns the session's ``RevertResult`` (None without a session)."""
+        store, and say plainly what did not return. Returns the session's ``RevertResult`` (None without a session).
+
+        Pending saves are cancelled only when the session says a revert is available; a revert refused anyway (nothing
+        written) writes the dropped edits back, so nothing typed is lost. After a revert, no Undo step from before it
+        may write over what it returned: the dialog's undo history is cleared."""
+        from engine.settings_session import RevertResult
+
         link = self._revert_link
         if link is None:
             return None
-        self.settle_pending_tab_saves(cancel=True)
-        result = link.revert()
-        try:
-            self._reload_after_revert()
-        except Exception:
-            logger.exception("[SETTINGS] Controls could not be re-read after Revert Changes")
+        stated, self._revert_confirmed_count = self._revert_confirmed_count, None
+        state = link.state()
+        if not state.available:
+            self.settle_pending_tab_saves()
+            result = RevertResult(False, state.blocker or ("Settings is closing" if not state.open
+                                                         else "nothing has changed since Settings opened"))
+        else:
+            dropped = self.settle_pending_tab_saves(cancel=True)
+            count = link.state().count          # the real count now (a write may have landed while confirming)
+            result = link.revert()
+            if not result.reverted and not result.unrestored:
+                for tab in dropped:             # refused before writing: what the user typed goes to the store
+                    try:
+                        tab.flush_pending_changes(force=True)
+                    except Exception:
+                        logger.exception("[SETTINGS_PERSIST] A dropped edit could not be written back")
+            else:
+                undo = getattr(self, "_settings_undo", None)
+                if undo is not None:
+                    undo.clear()
+                try:
+                    self._reload_after_revert()
+                except Exception:
+                    logger.exception("[SETTINGS] Controls could not be re-read after Revert Changes")
+            if result.reverted and not result.unrestored and stated is not None and count != stated:
+                self._show_revert_outcome(
+                    "Revert Changes",
+                    f"{_settings_count_text(count).capitalize()} returned to the values they had when Settings "
+                    f"opened (not {stated}: {'a setting' if abs(count - stated) == 1 else 'settings'} changed while "
+                    "the confirmation was open).",
+                    "info")
         if not result.reverted:
             self._show_revert_outcome(
                 "Revert Failed",

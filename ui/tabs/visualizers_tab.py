@@ -706,18 +706,24 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             flush=self.flush_pending_changes,
             on_switched=on_switched if on_switched is not None else self.load_from_settings)
 
-    def flush_pending_changes(self) -> None:
-        """Commit this tab's coalesced UI edits before a Settings durability boundary."""
+    def flush_pending_changes(self, *, force: bool = False) -> None:
+        """Commit this tab's coalesced UI edits before a Settings durability boundary. ``force``: write the controls
+        even though the edit was cancelled (a refused Revert Changes gives back what it dropped)."""
+        if force:
+            self._save_coalesce_pending = True
         self._flush_pending_visualizer_save()
 
-    def cancel_pending_changes(self) -> None:
-        """Drop a coalesced edit that has not reached the store (Revert Changes, before its write-back)."""
+    def cancel_pending_changes(self) -> bool:
+        """Drop a coalesced edit that has not reached the store (Revert Changes, before its write-back). True when an
+        edit was pending."""
+        was_pending = bool(self._save_coalesce_pending)
         handle = getattr(self, "_save_coalesce_handle", None)
         if handle is not None:
             handle.cancel()
             self._save_coalesce_handle = None
         self._save_coalesce_token += 1
         self._save_coalesce_pending = False
+        return was_pending
 
     def _load_settings(self, *, construct_active_body: bool = False) -> None:
         widgets = self._settings.get("widgets")

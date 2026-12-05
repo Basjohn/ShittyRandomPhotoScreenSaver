@@ -80,6 +80,12 @@ class SettingsUndo(QObject):
     def redo(self) -> bool:
         return self._step(self._redo, self._undo, "after")
 
+    def clear(self) -> None:
+        """Forget every step (Revert Changes: no step from before it may write over what it returned)."""
+        self._undo.clear()
+        self._redo.clear()
+        self.generation += 1             # a gesture the revert interrupted records nothing either
+
     def _step(self, source: deque, target: deque, field: str) -> bool:
         while source:
             edit = source.pop()
