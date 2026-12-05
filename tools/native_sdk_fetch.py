@@ -8,7 +8,7 @@ it locally only to *download* (builds happen only through GitHub workflows, oper
 The Qt version is one value: the ``PySide6==x.y.z`` pin in ``requirements.txt`` (``pinned_qt_version``). The
 workflow reads it from here (``--print-qt-version``), ``native/spike_p1/CMakeLists.txt`` reads the same pin for its
 guard, and the build manifest is checked against it. Each Qt version's archive names, sizes and sha256 values, and
-the Vulkan-Headers release it is built with, are one entry in the target's SDK table; a pin with no entry is refused. A Qt
+the selected Vulkan-Headers release, are one entry in the target's SDK table; a pin with no entry is refused. A Qt
 upgrade (the lead's, between stages) is: add the version's entry, change the PySide6 pins in ``requirements.txt``.
 
 Layout under ``--prefix`` (the one ``native/spike_p1/build.cmd`` reads; no version in any path):
@@ -97,7 +97,7 @@ VULKAN_HEADERS: dict[str, VulkanHeaders] = {
 @dataclass(frozen=True)
 class QtSdk:
     """One target and Qt version's archives in Qt's online repository (where they are and what they must hash to;
-    ``None``: only Qt's published ``.sha256`` is checked) and the Vulkan-Headers release it is built with."""
+    ``None``: only Qt's published ``.sha256`` is checked) and the selected Vulkan-Headers release."""
 
     repository: str
     stamp: str
