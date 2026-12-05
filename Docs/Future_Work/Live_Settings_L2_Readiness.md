@@ -298,6 +298,37 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
    `apply_config`, the scene material and menu entries, and the Visualizer same-mode activation, all uncalled for edits (sec. 2).
 3. Close treats any `widgets.*` key and any outside-store note as a rebuild, even a net-zero or Settings-only change (D1, D3).
 
+## L2-e as built: Undo covers theme clicks and Arrange Apply
+
+- A **store step** (`ui/settings_undo.py`, `store_step`) wraps one click. While it runs, the dialog's `SettingsManager`
+  `observe_store_changes` hands over every key written on the GUI thread and its value before the first write; afterwards each
+  key's stored value is read (`peek_store_key`). Only keys whose value changed are kept (`same_stored_value`); a click that changed
+  nothing, a write whose old value was not handed over (a reload), any other manager (the Guided Setup draft) and anything run
+  during an undo/redo record no step. No key list is kept by hand.
+- Steps: a Settings theme click, a Widget theme click and the Linked/Independent toggle (`ThemesTab._as_undo_step` wraps their
+  signal handlers), and an Arrange Apply (`ArrangePage.apply`, the one `settings.set("widgets", ...)`). `persist=False`
+  activations write no key, so they are no step; Discard in Arrange writes nothing, so it is no step.
+- Undo writes the "before" values (Redo the "after" values, Redo existed already) in one change set through
+  `core/settings/store_write_back.py`, the one write-back `revert_session` also calls inside its own change set (one write per
+  structured root, `display` as one section, flat keys singly, `ABSENT` removed). Then the dialog's `_reload_all_tab_settings`
+  (the reset/import edge: it re-derives both active themes and reloads every built tab), then the step's owner (Arrange's
+  `reread_store` rebuilds its model from the store).
+- Stale steps are refused. A step restores whole child sections (`widgets.clock`, `widget_theme.<child>`), so it runs only while
+  every key still holds the step's expected side ("after" for Undo, "before" for Redo), checked under the same change set as
+  the write. Otherwise (a later tab edit that is not a step, Reset, Import, Revert, another thread) nothing is written, the step
+  is dropped (a refused Redo drops the whole redo history, built on it) and the refusal is logged once at info: the dialog has
+  no transient notice.
+- While any Arrange draft is unapplied, no store step runs (Undo and Redo of store steps are refused and the step stays), so
+  "Stay In Arrange" then Undo keeps the draft and the step; once the draft is applied or discarded, Undo runs. User work is
+  never dropped silently. Arrange draft gestures are not Undo steps today.
+- `SettingsUndo` holds the dialog's `reread` and `settle` weakly. `settle` is the dialog's `settle_pending_tab_saves()` (flush):
+  a tab's pending coalesced save is written before the check, so it is newer than the step and refuses it when it touches the
+  step's keys; in another section both hold. After the dialog's Revert Changes the history is cleared (L2-d); through the bare
+  `revert_session` a step from before is refused by the check.
+- Proved by `tests/test_settings_undo_store_steps.py` on the real dialog: the store and both active themes return exactly, the
+  lists and the Arrange canvas re-read, a session journal (`SettingsSession.record`) sees no net change after undoing the only
+  change, and each refusal above leaves the later edit in place.
+
 ## L2-b as built
 
 - The classifier is plain data in `engine/settings_live_apply.py` (`APPEARANCE_TABLE`, `FLAT_APPEARANCE_KEYS`); the one apply
@@ -368,3 +399,30 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
   `set_expanded_display_style` while parked (held rather than proven); the binder sets its whole bound snapshot after a
   targeted apply, so a later apply is only correct because the session path applies only when the whole outstanding
   difference classifies (a targeted apply over a snapshot carrying another family's unapplied change would refuse later).
+
+## L2-d as built
+
+- **Control.** One `Revert Changes` button at the bottom of the sidebar (`ui/settings_dialog.py`, `_build_revert_control`);
+  Quick Start sits under the tabs behind a 12 px gap. Every sidebar button is `TabButton._HEIGHT` = 51 px (54 before: the
+  operator's 5 % smaller). Instant apply, Escape and close are unchanged. Disabled until the journal holds a net change; the
+  count is changed leaves, without the dialog's own `ui.*` view state and without a derived key whose source changed too
+  (`UI_USER_SETTINGS`, `DERIVED_KEYS` in `core/settings/session_changes.py`; `changed_setting_count`).
+- **Route.** Present only on the Dashboard's session route: `_build_and_show` attaches a `SessionRevertLink`. The `/s` legacy
+  route and CONFIG never get a link, so the control is absent there (hidden, like `_session_exit_hook`).
+- **State.** Follows the store's observer (`observe_store_changes`, every write incl. `emit_change=False`): each write posts one
+  queued re-read (bursts coalesce); no timer, no poll; the observer is removed when the link dies. A `'*'` notice (Reset to
+  Defaults, Import Settings, clear) stores `WHOLE_STORE_BLOCKER` on `session.revert_blocker`; the button stays disabled and its
+  tooltip gives the reason. Disabled while Guided Setup is up.
+- **Revert.** A `StyledPopup` opened with `open()` + `finished` (window-modal, no nested `exec()`) states the count and what it
+  cannot undo. Confirming checks the session still allows it (else the tabs' pending saves are flushed, not dropped), cancels
+  the pending saves, recounts, runs `revert_session`; a refusal writes the dropped edits back; a revert clears the dialog's
+  Undo history and re-reads every control (`_reload_all_tab_settings`, Layout, Arrange, Quick Start). A changed count, a
+  failure or a partial result is said in a plain popup.
+- **One settle method.** `SettingsDialog.settle_pending_tab_saves(cancel=False)` flushes (close) or cancels (revert) every built
+  tab's coalesced save; `closeEvent` uses it; Widgets and Visualizers have `cancel_pending_changes` and `flush(force=True)`.
+- **Proved** (`tests/test_settings_session_l2d_revert.py`, real dialog never shown, real manager on a temp profile): controls
+  re-read after revert; root-map write-back for `transitions`, `widget_theme`, `visualizer_custom_presets`, `widgets`; a
+  `display.*` leaf that started absent is removed beside a section write-back; a background write racing the revert lands after
+  it and re-enables the control; a no-notice Widgets-tab write enables it.
+- **Not proved.** No live run over a real display generation (L2-b's live apply is not merged, so the display is not visibly
+  returned); the revert also writes the journaled `ui.*` view-state keys back.
