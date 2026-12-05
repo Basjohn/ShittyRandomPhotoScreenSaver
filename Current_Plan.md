@@ -2396,7 +2396,7 @@ Context
   7.64 ms, 90.0 revisions per second both times, private memory 1167 to 1194 MB. A three-session run agreed on
   every timing figure. The 27 MB is not attributed (one-off first open, or the dialog's known growth per open).
 - Run the resume gate with `still=0`: the stills live in the same process tree and added about 295 MB to the
-  "after" figure in the first run, failing the gate for the harness's own memory. It runs once more, as L6-e, on
+  "after" figure in the first run, failing the gate for the harness's own memory. It runs once more, as L6-c, on
   the finished route. Everything else about live settings is proven offscreen, not on a display.
 - [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
   rebuild in the real engine.
@@ -2587,12 +2587,12 @@ Context
 - Source: design doc section 6 (L6), gates A1, A6, A7, A9. Synthetic test-owned settings only; nothing reads an
   operator-authored preset. Scope (operator, 5 Dec): "accurate and careful but within reason". No long soaks, no
   cycle counts beyond what shows a trend, each run done once; a count below is a ceiling, not a target.
-- [ ] L6-a Cycle driver (S): the existing Settings-session live check drives N sessions of a named kind (no-change,
-  appearance edit, capability on and off, mode switch, Edit, forced fallback) with one record per cycle. No second
-  harness.
-- [ ] L6-b Census per cycle (S): private bytes, GPU memory, thread and QObject counts, capture and beat engine
-  instances, display roots. Only counters that already exist or cost a line to read.
-- [ ] L6-c One mixed run (M, gates A1, A6, A9): about 10 cycles of each kind in one run. Pass: a no-change session keeps
+- Sized down 5 Dec from seven boxes to three: the cycle driver, the census and the open-session check are parts of
+  the one run, not boxes of their own; failure reporting is L4-d's (every rebuild and refusal names its reason).
+- [ ] L6-a One mixed run (M, gates A1, A6, A9): the existing Settings-session live check drives about 10 cycles of
+  each kind (no-change, appearance edit, capability on and off, mode switch, Edit, forced fallback) in one run, one
+  record per cycle with the counters that already exist (private bytes, GPU memory, thread and QObject counts,
+  capture and beat engine instances, display roots). No second harness. Pass: a no-change session keeps
   every owner identity and the store revision; no growth per cycle beyond a bounded, explained cache; a parked
   Visualizer does no work; one capture and one beat engine; no collection of 10 ms or more at frame time beyond the
   baseline, the unfrozen count back at baseline after each close. Negative control: a forced rebuild fails the identity
@@ -2602,33 +2602,29 @@ Context
   product (`.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`, 242,531
   objects at the second reveal); the operator's condition is that the frozen-GC costs do not return, so compare
   `[GC_POLICY]` slow collections and freeze ms across these cycles, with no separate run. The same run's trace shows
-  whether the live 64-152 ms spikes at Waveform preset switches are collections.
-- [ ] L6-d First frame after a change (S, gate A7): one mode per renderer family after a live change, a
+  whether the live 64-152 ms spikes at Waveform preset switches are collections. Offscreen part of the same box: a
+  session left open keeps the generation unfrozen and accumulates nothing, proved by state after simulated idle
+  turns, not by waiting.
+- [ ] L6-b First frame after a change (S, gate A7): one mode per renderer family after a live change, a
   re-admission and a fallback: no stale frame, bar or geometry.
-- [ ] L6-e Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under
+- [ ] L6-c Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under
   load as the performance rules require: delivery p50, p90, p99 and dormancy against the same-profile original.
-- [ ] L6-f A session left open (S, offscreen): the generation stays unfrozen and nothing accumulates while Settings
-  is open; proved by state after simulated idle turns, not by waiting.
-- [ ] L6-g Failure reporting (S): every failed live apply, refused step and fallback names its owner and reason in
-  the log; nothing is swallowed and continued.
 
-#### Live settings L7: evidence gate, promotion and clean-up
+#### Live settings L7: key classes, clean-up and docs
 
 - Source: design doc sections 6 (L7) and 6A. No operator sign-off for anything a harness can prove.
-- [ ] L7-a The A1 to A9 evidence set (M): one command per gate, each with its negative control, publishing PASS or
-  FAIL with the profile and backend; a missing test is not a pass.
-- [ ] L7-b A4, the exact setting impact (M): every canonical key has a declared class (live, local retire, fade,
-  rebuild, restart, irreversible) and a test that an unknown key never hot-applies. The classifier table in
+- Sized down 5 Dec from seven boxes to four: the tests of each rung are its gates (no separate one-command
+  evidence set); a profile is promoted inside L5-b when its gates are green, the secure route staying legacy; how
+  the fade and the held frame look goes to the operator's list when the fade is first seen.
+- [ ] L7-a The exact setting impact (M, gate A4): every canonical key has a declared class (live, local retire,
+  fade, rebuild, restart, irreversible) and a test that an unknown key never hot-applies. The classifier table in
   `engine/settings_live_apply.py` is the one source.
-- [ ] L7-c Promotion per profile (S): a profile is promoted when its applicable gates are green; the secure route
-  stays legacy (L5 scope cut).
-- [ ] L7-d Retire the superseded Settings restart glue (M): only after promotion; the destruction barrier stays for
+- [ ] L7-b Retire the superseded Settings restart glue (M): only after promotion; the destruction barrier stays for
   recovery; old tests are adapted to prove the fallback.
-- [ ] L7-e Labels for what is not live (S): keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`,
+- [ ] L7-c Labels for what is not live (S): keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`,
   the start-time graphics keys) and actions with outside effects say so in the dialog (odd case 7).
-- [ ] L7-f Docs from planned to implemented (S): `Spec.md`, `Docs/Contracts.md`, the Studio and theme docs, and the
+- [ ] L7-d Docs from planned to implemented (S): `Spec.md`, `Docs/Contracts.md`, the Studio and theme docs, and the
   design doc's status, after promotion only.
-- [ ] L7-g Subjective checks for the operator (S): only what cannot be scored (how the fade and the held frame look).
 
 #### Odd cases under a live session
 
