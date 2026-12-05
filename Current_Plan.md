@@ -759,7 +759,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       names park and fade); the two write items are slices 5 and 6 here. Same day: "Make the best long term
       architectural decisions for settings, it seems like you are already thinking in good directions." So the
       lead rules the settings architecture for the long term (L0-L7 and SMP in view), not the cheapest patch.
-    - [ ] Slice 5, writes in proportion (after the slice 4 audit): after 4a a single key still serialises the
+    - [x] Slice 5, writes in proportion (landed and audited 5 Dec; after the slice 4 audit): after 4a a single key still serialises the
       whole 654 KB `main` file and callers still store whole roots (`set("widgets", ...)`, the Visualizer section
       as one value). First an inventory with measurements (read-only): every caller that stores a root or a whole
       section for a one-field change, what each write serialises, and which sections make `main` large. Then the
@@ -821,6 +821,25 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       falls back to the owners the caller named; `ChangeSet.owners` is still by key. Not verified: the installer
       lines are not compiled. Audit: Opus 5.5 Medium, agent `af0be2c37bf26af22`, dispatched 5 Dec (mutations per new
       contract row, under-write hunt, the GUI-thread cost of the value check, the consumers of `ChangeSet.owners`).
+      Audit result, merged 5 Dec (agent `af0be2c37bf26af22`, worktree retired; 421 focused settings tests pass on
+      main). 41 mutations: 15 not caught by the slice's tests, 8 now covered by `tests/test_settings_slice5_audit.py`
+      (12 tests), 3 were caught already (the auditor's patterns missed the `.iss` line endings), 4 change no
+      behaviour. A random run of edits, failed writes and crashes over 150 seeds found no lost write. Defects:
+      D1, fixed: beside a missing or refused Visualizer file the load made a Shockwave Grid Custom entry holding
+      only the heightmap (likely to stop the real Custom snapshot being captured; inferred, not run). The cache
+      row of the carved-leaf table is now joined only into an entry that exists; otherwise it is left out and
+      `terrain` is owed. An entry that holds only the leaf is kept as an empty entry in the Visualizer file, which
+      is what lets the join restore it. D2, accepted as a known limit: the terrain file wins when both files hold
+      a leaf, so a heightmap sculpted in a pre-slice build after a newer build wrote the terrain file is lost;
+      running an older build after a newer one is not a supported path. The contract's false claim (the terrain
+      file's leaf "is the later one") is corrected. GUI-thread cost of the value check, median of 200: 5.5 us for
+      an ordinary key, 68 us for a Visualizer key, 301 us when one height changed. `ChangeSet.owners` has no
+      production reader but the store itself, so the by-key label cannot mislead today; live routing would want
+      that label anyway. Not checked: real file-system durability, two processes, compiled installers, Studio
+      undo through the UI, the downgrade with a real older build. **How the Opus 5.5 Medium audit behaved
+      (second audit):** every defect reproduced, inferences marked as inferred, it corrected its own first-run
+      miss on the installer mutations and its own earlier worry about the empty entry, stayed inside its budget,
+      and changed nothing that touched a ruling until ruled. Nothing invented that the lead could find.
       Side defect from it: `get("display")` returns canonical defaults, not the stored `display.*` leaves, so a
       caller that round-trips it would change `show_on_monitors` and `render_backend_mode` (no product caller
       seen doing so; check when L0's impact map reaches `display`).
