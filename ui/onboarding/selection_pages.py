@@ -135,6 +135,10 @@ class WidgetsPage(Page):
             requirement = "REQUIRES " + _family_labels(family.required_family_ids).upper()
         elif family.family_id in {"steam", "gmail"}:
             if not saved_account_states(self.settings)[family.family_id]: requirement = f"NEEDS {family.family_id.upper()}"
+            elif family.family_id == "steam":
+                from core.platform_paths import IS_LINUX
+                if IS_LINUX:
+                    requirement = "SAVED · STORAGE UNCHECKED"
         elif family.family_id == "weather" and not widgets["weather"]["location"]:
             requirement = "NEEDS LOCATION"
         elif family.family_id == "feeds" and not any(widgets.get(member, {}).get("enabled") for member in family.member_widget_ids):

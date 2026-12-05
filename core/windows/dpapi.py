@@ -1,18 +1,66 @@
 """Windows DPAPI encrypt/decrypt for user-local credential protection.
 
 Encrypts data to the current Windows user + machine via CryptProtectData.
-On non-Windows platforms falls back to plain storage with a logged WARNING.
+Linux uses AES-GCM with a per-user Secret Service key; unsupported systems refuse.
+Windows retains legacy plain:: reads for compatibility.
 """
 from __future__ import annotations
 
 import base64
 import os
+import sys
 from pathlib import Path
 from typing import Optional
 
 from core.logging.logger import get_logger
 
 logger = get_logger(__name__)
+_PLATFORM = sys.platform
+DPAPI_PREFIX = b"dpapi::"
+KEYRING_PREFIX = b"sskey::"
+_KEYRING_AAD = b"SRPSS credential v2\0"
+
+
+def _purpose_aad(purpose: str) -> bytes:
+    if purpose not in {"generic", "steam", "gmail-imap", "gmail-oauth"}:
+        raise ValueError("Unknown credential purpose")
+    return _KEYRING_AAD + purpose.encode("ascii")
+
+
+def is_protected(blob: bytes) -> bool:
+    """Recognize only the current platform's protected storage format."""
+    return ((_PLATFORM == "win32" and blob.startswith(DPAPI_PREFIX)) or
+            (_PLATFORM == "linux" and blob.startswith(KEYRING_PREFIX)))
+
+
+def protected_storage_available() -> bool:
+    if _PLATFORM == "win32":
+        return True
+    if _PLATFORM == "linux":
+        from core.secret_service_key import available
+        return available()
+    logger.error("[PLATFORM] Credential protection unsupported on %s", _PLATFORM)
+    return False
+
+
+def _keyring_encrypt(plaintext: bytes, purpose: str) -> bytes:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from core.secret_service_key import user_key
+
+    nonce = os.urandom(12)
+    sealed = AESGCM(user_key(create=True)).encrypt(nonce, plaintext, _purpose_aad(purpose))
+    return KEYRING_PREFIX + base64.b64encode(nonce + sealed)
+
+
+def _keyring_decrypt(ciphertext: bytes, purpose: str) -> bytes:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from core.secret_service_key import user_key
+
+    raw = base64.b64decode(ciphertext[len(KEYRING_PREFIX):], validate=True)
+    if len(raw) < 28:
+        raise ValueError("Truncated Secret Service ciphertext")
+    return AESGCM(user_key(create=False)).decrypt(raw[:12], raw[12:], _purpose_aad(purpose))
+
 
 
 # Lazily defined inside each function because ctypes/wintypes are only available on Windows.
@@ -33,11 +81,17 @@ def _make_data_blob():
     return DATA_BLOB
 
 
-def encrypt_user_data(plaintext: bytes) -> bytes:
-    """Encrypt *plaintext* using DPAPI (Windows) or return as-is (fallback)."""
-    if os.name != "nt":
-        logger.warning("[DPAPI] Non-Windows platform: using unencrypted fallback storage")
-        return b"plain::" + plaintext
+def encrypt_user_data(plaintext: bytes, *, purpose: str = "generic") -> bytes:
+    """Protect bytes for the current user, failing closed without protection."""
+    if _PLATFORM == "linux":
+        try:
+            return _keyring_encrypt(plaintext, purpose)
+        except Exception as exc:
+            logger.error("[PLATFORM] Linux credential encryption failed (%s)", type(exc).__name__)
+            raise
+    if _PLATFORM != "win32":
+        logger.error("[PLATFORM] Credential protection unsupported on %s", _PLATFORM)
+        raise OSError("Credential protection is unsupported on this platform")
 
     try:
         import ctypes
@@ -81,18 +135,27 @@ def encrypt_user_data(plaintext: bytes) -> bytes:
         raise
 
 
-def decrypt_user_data(ciphertext: bytes) -> bytes:
-    """Decrypt *ciphertext* using DPAPI (Windows) or return plain fallback."""
-    if ciphertext.startswith(b"plain::"):
+def decrypt_user_data(ciphertext: bytes, *, purpose: str = "generic") -> bytes:
+    """Decrypt for this platform; retain legacy plain:: reads on Windows only."""
+    if _PLATFORM == "win32" and ciphertext.startswith(b"plain::"):
         return ciphertext[len(b"plain::"):]
+
+    if _PLATFORM == "linux":
+        if not ciphertext.startswith(KEYRING_PREFIX):
+            raise ValueError("Linux credentials require Secret Service protection")
+        try:
+            return _keyring_decrypt(ciphertext, purpose)
+        except Exception as exc:
+            logger.error("[PLATFORM] Linux credential decryption failed (%s)", type(exc).__name__)
+            raise
+    if _PLATFORM != "win32":
+        logger.error("[PLATFORM] Credential protection unsupported on %s", _PLATFORM)
+        raise OSError("Credential protection is unsupported on this platform")
 
     if not ciphertext.startswith(b"dpapi::"):
         raise ValueError("Invalid ciphertext format: missing dpapi:: or plain:: prefix")
 
     encrypted = base64.b64decode(ciphertext[len(b"dpapi::"):])
-
-    if os.name != "nt":
-        raise OSError("DPAPI ciphertext cannot be decrypted on non-Windows platform")
 
     try:
         import ctypes
@@ -136,26 +199,20 @@ def decrypt_user_data(ciphertext: bytes) -> bytes:
         raise
 
 
-def save_encrypted(path: Path, data: bytes) -> None:
-    """Encrypt and write *data* to *path*.
-
-    Off Windows the payload is the loud ``plain::`` fallback, so the file is
-    created (and kept) owner-only (0600) instead of inheriting the umask.
-    """
-    payload = encrypt_user_data(data)
-    if os.name == "nt":
+def save_encrypted(path: Path, data: bytes, *, purpose: str = "generic") -> None:
+    """Encrypt before touching the destination; Linux replaces atomically (0600)."""
+    payload = encrypt_user_data(data, purpose=purpose)
+    if _PLATFORM == "win32":
         path.write_bytes(payload)
     else:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "wb") as handle:
-            os.fchmod(handle.fileno(), 0o600)
-            handle.write(payload)
+        from core.utils.atomic_files import atomic_write_bytes
+        atomic_write_bytes(path, payload)
     logger.debug("[DPAPI] Saved encrypted data to %s", path)
 
 
-def load_encrypted(path: Path) -> Optional[bytes]:
+def load_encrypted(path: Path, *, purpose: str = "generic") -> Optional[bytes]:
     """Read and decrypt *data* from *path*."""
     if not path.exists():
         return None
     ciphertext = path.read_bytes()
-    return decrypt_user_data(ciphertext)
+    return decrypt_user_data(ciphertext, purpose=purpose)

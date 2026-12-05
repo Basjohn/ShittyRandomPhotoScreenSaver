@@ -96,16 +96,19 @@ def test_posix_folder_spelling_ignores_trailing_separators_but_keeps_case() -> N
     assert without_folder(["/home/me/Wallpapers/", "/srv/Other"], "/home/me/Wallpapers") == ["/srv/Other"]
 
 
-def test_plain_credential_file_is_owner_only(tmp_path):
+def test_protected_credential_file_is_owner_only(tmp_path, monkeypatch):
     import stat
 
     from core.windows.dpapi import load_encrypted, save_encrypted
 
+    from core import secret_service_key
+    monkeypatch.setattr(secret_service_key, "user_key", lambda **kwargs: b"k" * 32)
     target = tmp_path / "imap.bin"
     target.write_bytes(b"old")
     target.chmod(0o644)  # a pre-existing world-readable file is tightened too
     save_encrypted(target, b"secret")
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert target.read_bytes().startswith(b"sskey::")
     assert load_encrypted(target) == b"secret"
 
 

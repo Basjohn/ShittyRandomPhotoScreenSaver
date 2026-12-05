@@ -142,7 +142,8 @@ def test_gmail_bootstrap_reads_and_decrypts_only_on_worker(
     ).encode("utf-8")
     observed_threads: list[int] = []
 
-    def _load_encrypted(path: Path):
+    def _load_encrypted(path: Path, *, purpose):
+        assert purpose == "gmail-oauth"
         observed_threads.append(threading.get_ident())
         if Path(path) == token_path:
             return oauth_payload
@@ -157,6 +158,12 @@ def test_gmail_bootstrap_reads_and_decrypts_only_on_worker(
         return real_read_text(path, *args, **kwargs)
 
     monkeypatch.setattr("core.gmail.gmail_bootstrap.load_encrypted", _load_encrypted)
+    (app_data / "gmail_imap_creds.enc").write_bytes(b"fake-encrypted")
+    def _decrypt_imap(blob, *, purpose):
+        assert blob == b"fake-encrypted" and purpose == "gmail-imap"
+        observed_threads.append(threading.get_ident())
+        return imap_payload
+    monkeypatch.setattr("core.gmail.imap_credentials.decrypt_user_data", _decrypt_imap)
     monkeypatch.setattr(Path, "read_text", _read_text)
     main_thread_id = threading.get_ident()
     result: list[PreparedGmailBootstrap] = []
@@ -258,7 +265,7 @@ def test_bootstrap_retries_legacy_cleanup_after_encrypted_load(
     monkeypatch.setattr(
         gmail_bootstrap_module,
         "load_encrypted",
-        lambda path: oauth_payload if Path(path) == token_path else None,
+        lambda path, **kwargs: oauth_payload if Path(path) == token_path else None,
     )
 
     snapshot = prepare_gmail_backend_bootstrap(

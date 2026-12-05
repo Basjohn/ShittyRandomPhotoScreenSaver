@@ -1,14 +1,13 @@
 """Strict Steam credential storage and redaction helpers.
 
-Steam credentials are not normal widget settings. This module intentionally
-refuses plaintext fallback storage even though the shared DPAPI helper keeps
-that fallback for older compatibility consumers.
+Steam credentials are not normal widget settings. Only the current platform's
+protected format is accepted: Windows DPAPI or Linux Secret Service AES-GCM.
 """
 from __future__ import annotations
 
+from functools import partial
 import hashlib
 import json
-import os
 import shutil
 import time
 from collections.abc import Mapping
@@ -17,6 +16,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from core.logging.logger import get_logger
+from core.utils.atomic_files import atomic_write_bytes, atomic_write_text
+from core.platform_paths import IS_LINUX
 from core.settings.storage_paths import (
     ProfileRef,
     get_steam_cache_dir,
@@ -24,7 +25,7 @@ from core.settings.storage_paths import (
     get_steam_credential_meta_file,
     get_steam_credentials_file,
 )
-from core.windows.dpapi import decrypt_user_data, encrypt_user_data
+from core.windows.dpapi import is_protected, protected_storage_available, decrypt_user_data, encrypt_user_data
 
 logger = get_logger(__name__)
 
@@ -107,9 +108,9 @@ class SteamCredentialInputStatus:
 
 @dataclass(frozen=True)
 class SteamCredentialStorageStatus:
-    """Non-secret storage status safe for settings UI surfaces."""
+    """Non-secret status; availability None means unchecked, never unavailable."""
 
-    storage_available: bool
+    storage_available: bool | None
     has_credentials: bool
     message: str
 
@@ -235,18 +236,17 @@ def save_credentials(
     credential: SteamCredentialPayload,
     *,
     profile: ProfileRef = None,
-    encrypt_func: Callable[[bytes], bytes] = encrypt_user_data,
+    encrypt_func: Callable[[bytes], bytes] = partial(encrypt_user_data, purpose="steam"),
     credentials_path: Path | None = None,
     meta_path: Path | None = None,
 ) -> Path:
     """Strictly encrypt and atomically persist Steam credentials.
 
-    The encrypted blob must start with ``dpapi::``. A ``plain::`` result is
-    treated as failure and is never written.
+    Plaintext or a foreign platform's format is never written.
     """
     payload = credential.to_json_bytes()
     encrypted = encrypt_func(payload)
-    if not encrypted.startswith(b"dpapi::"):
+    if not is_protected(encrypted):
         logger.error("[STEAM] Credential encryption did not produce DPAPI output; refusing write")
         raise SteamCredentialError("Steam credentials require DPAPI-protected storage")
 
@@ -254,13 +254,17 @@ def save_credentials(
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_name(f"{path.name}.tmp")
     try:
-        tmp_path.write_bytes(encrypted)
-        tmp_path.replace(path)
+        if IS_LINUX:
+            atomic_write_bytes(path, encrypted)
+        else:
+            tmp_path.write_bytes(encrypted)
+            tmp_path.replace(path)
     except Exception as exc:
-        try:
-            tmp_path.unlink(missing_ok=True)
-        except Exception:
-            pass
+        if not IS_LINUX:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
         logger.exception("[STEAM] Failed to write encrypted Steam credentials")
         raise SteamCredentialError("Failed to write Steam credentials") from exc
 
@@ -276,7 +280,7 @@ def save_credentials(
 def load_credentials(
     *,
     profile: ProfileRef = None,
-    decrypt_func: Callable[[bytes], bytes] = decrypt_user_data,
+    decrypt_func: Callable[[bytes], bytes] = partial(decrypt_user_data, purpose="steam"),
     credentials_path: Path | None = None,
 ) -> SteamCredentialPayload | None:
     """Load and decrypt Steam credentials, rejecting plaintext fallback blobs."""
@@ -284,7 +288,7 @@ def load_credentials(
     if not path.exists():
         return None
     encrypted = path.read_bytes()
-    if not encrypted.startswith(b"dpapi::"):
+    if not is_protected(encrypted):
         logger.error("[STEAM] Refusing non-DPAPI Steam credential payload at %s", path)
         raise SteamCredentialError("Steam credential file is not DPAPI protected")
     decrypted = decrypt_func(encrypted)
@@ -324,19 +328,25 @@ def disconnect_account(*, profile: ProfileRef = None) -> None:
 
 def get_storage_status(*, profile: ProfileRef = None) -> SteamCredentialStorageStatus:
     """Return a non-secret status for settings UI without decrypting secrets."""
-    available = steam_storage_available()
+    available = None if IS_LINUX else steam_storage_available()
     has_credentials = get_steam_credentials_file(profile).exists()
+    if available is None:
+        return SteamCredentialStorageStatus(None, has_credentials,
+            "Saved Steam credentials are present; keyring availability is unchecked." if has_credentials
+            else "Secret Service availability is unchecked; Test and Save verifies storage on a worker.")
     if not available:
         return SteamCredentialStorageStatus(
             storage_available=False,
             has_credentials=has_credentials,
-            message="Strict Steam credential storage is unavailable on this platform.",
+            message=("Secret Service storage is unchecked; Test and Save verifies it on a worker." if IS_LINUX
+                     else "Strict Steam credential storage is unavailable on this platform."),
         )
     if has_credentials:
         return SteamCredentialStorageStatus(
             storage_available=True,
             has_credentials=True,
-            message="Steam credentials are stored for this Windows user.",
+            message=("Steam credentials are stored for this user." if IS_LINUX
+                     else "Steam credentials are stored for this Windows user."),
         )
     return SteamCredentialStorageStatus(
         storage_available=True,
@@ -370,7 +380,7 @@ def read_credential_metadata(*, profile: ProfileRef = None) -> SteamCredentialMe
 
 def validate_credential_input(api_key: str | None, profile_identifier: str | None) -> SteamCredentialInputStatus:
     """Validate user-provided credential text without persistence or network IO."""
-    if not steam_storage_available():
+    if not IS_LINUX and not steam_storage_available():
         return SteamCredentialInputStatus(
             can_test=False,
             can_save_after_test=False,
@@ -419,9 +429,12 @@ def write_credential_metadata(
         "api_key_fingerprint": safe_fingerprint(credential.api_key),
         "updated_at": float(credential.updated_at if credential.updated_at is not None else time.time()),
     }
-    tmp_path = path.with_name(f"{path.name}.tmp")
-    tmp_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    tmp_path.replace(path)
+    if IS_LINUX:
+        atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        tmp_path = path.with_name(f"{path.name}.tmp")
+        tmp_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+        tmp_path.replace(path)
     return path
 
 
@@ -439,4 +452,4 @@ def get_profile_cache_dir_for_credentials(
 
 def steam_storage_available() -> bool:
     """Return whether strict Steam credential persistence is available here."""
-    return os.name == "nt"
+    return protected_storage_available()

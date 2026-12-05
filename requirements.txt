@@ -38,6 +38,9 @@ winrt-Windows.Storage.Streams==3.2.1; sys_platform == "win32"
 
 # Linux media control (MPRIS over D-Bus; QtDBus cannot demarshal MPRIS maps)
 jeepney==0.9.0; sys_platform == "linux"
+# Linux per-user Secret Service key and authenticated credential encryption
+secretstorage==3.4.1; sys_platform == "linux"
+cryptography==46.0.3; sys_platform == "linux"
 
 # Audio capture / volume control
 PyAudioWPatch==0.2.12.9; sys_platform == "win32"
