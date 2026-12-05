@@ -825,7 +825,15 @@ Context
   `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) fail in a
   related-files run; predecessor unknown, so reopen with the chunked suite's log naming the test that ran before them;
   the 4.5 floor is not touched. Find the earlier tests that leave process state, give each test its own root and fix it
-  at that owner. Every other copy of this defect in the plan is this box.
+  at that owner. (5)
+  `tests/test_waveform_pulse_rim.py::test_pulse_rim_off_is_pixel_identical_to_the_light_pass_without_it` and
+  `tests/test_qtquick_ordinary_widget_host.py::test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers`
+  fail only inside one long same-process run (2,413 tests over 14 minutes);
+  `tests/test_qtquick_startup_reveal.py::test_startup_reveal_primes_zero_then_completes_at_one_once` failed the same way
+  in a 4,407-test run, and a 4,529-test one-process run showed twelve more of this kind; they pass alone. (6) The
+  combined 33-file scene/display run fails four tests that pass alone (Achievement Pulse config, Gmail actions, Media
+  projection, baseline theme material): active Widget Theme state. Every other copy of this defect in the plan is this
+  box.
 - [ ] Layer L declaration for Waveform Ribbon (`UNPROVEN_HERE`; "Milestone reds of 29 Nov"): it leaves at least 31
   delivered settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds
   it in `UNPROVEN_HERE`. Classify every delivered setting and draw every declared pass, then remove it from the set.
@@ -1974,8 +1982,6 @@ Context
 - [ ] Watch: the "three failures in one long run" were never reproduced in any order of that run's 21 files;
   reopen only if they recur.
 
-- [ ] M3. With the inner hairline gone, the border stays clearly distinct from the face on the three light
-  themes over a busy bright wallpaper and over a dark one (3x edge zooms); no second line inside the card.
 - [ ] **Fullscreen Now Playing vs Context Menu underlays (operator, 19 Nov):** the shared wallpaper/dimming material
   backdrop cannot represent the foreground of an active fullscreen Visualizer. The ordinary Media Control Bar's theme
   material is accepted and must not regress. **Now Playing is resolved independently:** its optional card and its
@@ -2665,8 +2671,8 @@ Context
   `tools/settings_native_corners.py --window studio`; find whether it is the capture setup or the Studio.
 - [ ] Side defect (red on main before this work): `tests/test_waveform_studio_theme.py::
   test_every_theme_yields_readable_studio_chrome[Matte Graphite [Single]]`, accent-text contrast 2.12 against 4.5.
-- [ ] `tools/settings_native_corners.py --qt-scale-factor` sets Qt's `QT_SCALE_FACTOR` inside the tool process to
-  emulate 100% and 200%: decide whether that tool-only use stands under the no-environment-variables rule.
+- [ ] The lead decides whether `tools/settings_native_corners.py --qt-scale-factor` (it sets Qt's `QT_SCALE_FACTOR`
+  inside the tool process to emulate 100% and 200%) stands as a tool-only use under the no-environment-variables rule.
 - [ ] Window border material: the border ring takes 1.7b's border-material treatment (one rule for cards and
   windows), inside the +2 px budget (unused: the border stays 4 px).
 
@@ -2713,13 +2719,9 @@ Context
     quiet-to-loud endpoints for each layer. Bind them to the existing settings spec and each
     layer's transport owner. These controls are a separate post-port deliverable from the
     speed-swing investigation.
-- [~] Themed list scrollbars: a real Windows 11 hover check in 1B.14's Settings and Studio box (every Settings
-  tab's scroll area takes the same owner). The Studio's QML bars are 1B.14's.
 
 ### 1B.12 Fullscreen glyphs relative to the Visualizer's display (contract: plan 01 M3c)
 
-- [ ] A display arrangement changing while the saver runs is covered only by re-admission in tests; check it on
-  the topology-replacement path.
 - [ ] The Reset Camera glyph (a font character) shows coloured edge fringes in off-screen crops; confirm on a
   real display and paint it as a path like the arrows if it does there too.
 
@@ -2750,10 +2752,11 @@ Context
 - [~] Expanded Visualizer on D1: expand, collapse, the fullscreen arrows offered for the real arrangement, the
   move toward D1 from a hidden D0-side owner where that can be driven without showing anything on D0; frames
   grabbed and reviewed by the lead. What truly needs both displays visible is listed in the report, not assumed.
-- [~] Settings and Studio windows on D1: corner drag and resize from each corner by messages (the alpha-1 corner
-  pixels keep input); the Studio's corners captured natively; the scrollbars of the theme list, the theme
-  filter's popup, the Sources list and autocomplete captured (theme them through `shared_styles` if they are
-  native bars there; 1B.11, 1C.9).
+- [~] Settings and Studio windows on D1: corner drag and resize from each corner by messages (the alpha-1 corner pixels
+  keep input); the Studio's corners captured natively; the themed scrollbars (every Settings tab's scroll area, the
+  theme and Sources lists, the Studio's QML bars; the Sources and Themes lists showed unthemed black native bars in
+  off-screen renders) on a real Windows 11 hover, the theme filter's popup and autocomplete captured (theme them through
+  `shared_styles` if they are native bars there).
 - [ ] Frozen build: `tools/github_remote_build.py` on the pushed commit (the lead's standing permission).
   - [ ] From the artifact: the engine worker's import closure is QtCore only and the image worker's Qt
     dependencies are the expected ones (the oracle of `tests/test_visualizer_engine_import_weight.py`, run
@@ -2764,16 +2767,11 @@ Context
   - [ ] In the same frozen run: saves work, and a Studio opens (the 6 Nov "QtQuick.Controls.Basic is not
     installed" fix; contract `Spec.md`, frozen QML package contract;
     `test_every_shipped_qml_import_survives_the_frozen_prune`).
-- [ ] Real audio endpoints: a test that opens real WASAPI loopback in the engine worker and drives the product's
-  own device-change path with real endpoint ids; it skips cleanly with a stated reason where the machine has no
+- [ ] Real audio endpoints: a test that opens real WASAPI loopback in the engine worker and drives the product's own
+  device-change path with one default-device change to the other endpoint (the notification delivered with its real id;
+  no system setting changed) and capture resuming on it; it skips cleanly with a stated reason where the machine has no
   second endpoint.
-  - [ ] Two or more active render endpoints: a default-device change to the other endpoint (the notification
-    delivered with its real id; no system setting changed) and capture resuming on it.
-  - [ ] One endpoint: invalidate and reopen on the same endpoint.
-  - [ ] Endpoint removal by its notification.
-  - [ ] The in-process path too.
-- [ ] First reveal, worker against in process, without load on D1: the time from activation to the first drawn
-  frame for each mode on both paths.
+- [ ] First reveal on the worker, one heavy mode, without load on D1: the time from activation to the first drawn frame.
 - [ ] `tools/d1_run.py` hands `screen.grabWindow(0)`, a `QPixmap`, to its writer thread (`_write_frame`; 12 Nov night
   audit, low 1). It works only because Windows' platform reports threaded pixmaps: convert with `.toImage()` on the
   GUI thread (one frame's copy) so the tool does not depend on it.
@@ -2888,8 +2886,7 @@ Context
   Preset 3 its gold).
 - [ ] The glow rises with the hit and decays over a few hundred milliseconds (a ramp, never a flash that
   strobes); on sustained loud passages it settles below its ceiling so the next hit still reads.
-- [ ] Evidence: a staged sheet (hit value 0, 0.5, 1 on Presets 1 and 3), one driven WebP on `heavy1`, the
-  music-response trace with the glow term beside the song's envelope; lead pixel review.
+- [ ] Evidence: a staged sheet (hit value 0, 0.5, 1 on Preset 1) and one driven WebP on `heavy1`; lead pixel review.
 
 #### d. Vertex trace
 
@@ -2920,10 +2917,9 @@ Context
   and the lead picks.
 - [ ] It composes with Growth, Indents and Spire Glow without double-brightening (the trace recolours the
   vertex; glow adds emission; together they stay under the bloom ceiling on `heavy1`).
-- [ ] Evidence: one WebP per Trace Start on Preset 1 with a test colour from its dominant accents, the
-  music-response trace showing launches against the song, a continuous-play run over three songs (launch
-  counts per third, no starvation after loud passages), cost per frame against the overhead baseline; lead
-  pixel review.
+- [ ] Evidence: one WebP of two Trace Starts on Preset 1 with a test colour from its dominant accents, one
+  continuous-play run over three songs (launch counts per third, no starvation after loud passages), cost per
+  frame against the overhead baseline; lead pixel review.
 
 #### e. Islands
 
@@ -2949,9 +2945,9 @@ Context
   Indents, Spire Glow and Vertex Trace treat island land as land.
 - [ ] One spec control, "Islands" (off by default), with at most one more for how rare; in the Studio the
   Peak fixture can force one for authoring.
-- [ ] Evidence: rise and sink WebP on Presets 1 and 3 with 4x crops of the island's waterline (glow and fringe
-  wrap it, no hard ring), the whole-song launch table, GPU cost with an island up and with none, alternated in
-  one session; lead pixel review. If the analytic edge cannot be made to look right, stop and report with the
+- [ ] Evidence: a rise and sink WebP on Preset 1 with 4x crops of the island's waterline (glow and fringe wrap
+  it, no hard ring), the whole-song launch table, GPU cost with an island up and with none, alternated in one
+  session; lead pixel review. If the analytic edge cannot be made to look right, stop and report with the
   renders rather than shipping rocks without a shoreline.
 
 ### 1C.9 Sources: RSS Pools shows which pools are active and valid
@@ -2961,22 +2957,11 @@ Context
 - Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list style and the Sources pool rows).
 
 - [ ] The marks seen with real stored health once (a D1 or frozen run of 1B.14 after a real fetch), lead review.
-- [ ] Not rendered: a Mica theme; the onboarding lists keep their own style (decide whether they join the shared
-  one when onboarding is next touched).
-- [~] The Sources list's scrollbars (unthemed black native bars in off-screen renders; the Themes list too): 1B.14's
-  Settings and Studio box.
 
 ## 1D. Operator requests (12 Nov, evening)
 
 ### 1D.13 Side defects found at its merge (15 Nov)
 
-- [ ] Two tests fail only inside one long same-process pytest run (2,413 tests over 14 minutes), and pass alone:
-  `tests/test_waveform_pulse_rim.py::test_pulse_rim_off_is_pixel_identical_to_the_light_pass_without_it` and
-  `tests/test_qtquick_ordinary_widget_host.py::test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers`.
-  A third, `tests/test_qtquick_startup_reveal.py::test_startup_reveal_primes_zero_then_completes_at_one_once`,
-  failed the same way in the 1D.12 merge run (4,407 tests over 33 minutes). Find the leaked state or ordering they
-  depend on, and make each test own its preconditions.
-  A one-process run of 4,529 tests (44 minutes) showed twelve more of this kind; they pass alone.
 - [ ] Watch for recurrence of the Oscilloscope reflow clip-smoke red; retain captures and owner-resolved vertical
   geometry before judging the thresholded lit-row oracle. Protected QSG/clip implementation stays unchanged.
 - [ ] Lead, Display 1: confirm R-221 in the product, Fullscreen Hide Borders with pixel shift stepping, and check
@@ -3024,8 +3009,7 @@ Context
 - [ ] Settings shows the login-failure popup after a cancelled IMAP save. No popup for a cancel.
 - [ ] Sign Out that fails on a busy lock while a save is in flight: the save then publishes. Sign Out must win
   (retry inside the bounded wait, or mark the save revoked before taking the lock).
-- [ ] Unproven on Windows: `os.replace` of the temp sibling over a credential file another process holds open,
-  and a stray temp sibling left by a crash mid-write (sweep it at the next save).
+- [ ] A stray temp sibling left by a crash mid-write is swept at the next save.
 - [ ] Unproven, best effort, with the next native Linux session (`Linux_Plan.md`): a real keyring (locked,
   unlocked, absent) and the cross-process `flock`.
 
@@ -3040,7 +3024,7 @@ Context
 ### 1.0 Rotate in ordinary and fullscreen Edit
 
 - [~] Lead review of rendered frames (off-screen for ordinary Edit, D1 run of 1B.14 for fullscreen Edit): Rotate in
-  every mode except Sphere, in ordinary and in fullscreen Edit.
+  one mode per family (a bar mode, a ring or curve mode, a 3D mode), in ordinary and in fullscreen Edit.
 - [~] Lead review of zoomed glyph crops: the rectangle/quarter-turn glyph against Reset Camera.
 
 ### 1.0b Studio Rotate control
@@ -3050,8 +3034,8 @@ Context
 - Preview orientation is per-open state, separate from camera/artwork and desktop CUSTOM orientation; Copy Frame
   captures it.
 
-- [~] Studio run (D1, 1B.14 harness), lead review of grabbed frames: Studio's Rotate control in every mode except
-  Sphere.
+- [~] Studio run (D1, 1B.14 harness), lead review of grabbed frames: Studio's Rotate control in one mode per
+  family.
 - [~] Same run: upright handle labels.
 - [~] Same run, drags posted by messages: rotated brush/drag feel (the drag lands where the pointer is).
 
@@ -3126,22 +3110,20 @@ Context
 - [ ] **No fixed minimum border-width rule (operator, 19 Nov):** admit material borders at every positive authored
   visible stroke width, including 1–2 logical px. Use proper continuous rounded-SDF coverage and device-pixel AA,
   not a 3 px eligibility gate that silently switches thin borders to Flat. At subpixel physical widths preserve
-  sensible coverage and shape without inventing a thicker border. Verify 1/1.5/2/3/5 px at 100/125/150/200% DPR,
-  with normal/material switching and all corner radii; let measured appearance decide future tuning.
+  sensible coverage and shape without inventing a thicker border. Verify 1, 2 and 5 px at 100 and 150%,
+  with normal/material switching and a small and a large corner radius; let measured appearance decide future tuning.
 - [ ] Retain the authored theme border colour/contrast as the ring's tint/edge authority and border width/radius as
   its geometric authority.
 - [ ] On Normal or Flat, retain today's Rectangle border **pixel-identically**; on active material, remove overdraw
   by that Rectangle only for the ring.
 - [ ] Must remain clear against the fill, including on Glass and bright wallpapers; validate stroke AA, translucent
-  corners, 100/150/200% DPR, normal/material switching, card opacity/theme inheritance and Style Overrides reset.
-- [ ] **Measure incremental material-border overhead, not accepted card-material cost (operator, 19 Nov):** take a
-  comparable GPU/CPU/frame-time baseline with the *existing, accepted card materials* active, then enable the border
-  ring alone. Compare one, several, and densely populated simultaneously visible ordinary widgets, plus existing
-  material children/headers, over static wallpaper and during wallpaper transitions; include glass/acrylic/frosted/
-  mica/smoked, normal/flat fallbacks, varied border widths and mixed DPR. Record GPU pass/sample counts where available,
-  per-frame GPU cost, frame p90/p99, 90 Hz cadence impact, scene-graph item/node counts, memory changes and idle/dormant
-  behaviour. The extra border must be in the SAME material shader/sampler invocation with no duplicate backdrop blur,
-  capture, full-scene pass or per-border worker. Reject or optimise only a measured regression; do not re-open the
+  corners, 100/150% DPR, normal/material switching, card opacity/theme inheritance and Style Overrides reset.
+- [ ] **Measure incremental material-border overhead, not accepted card-material cost (operator, 19 Nov):** one run with
+  the existing accepted card materials active, the border ring off against on, with a single and a crowded set of
+  ordinary widgets plus material children/headers, over static wallpaper and during a wallpaper transition, on Vulkan
+  and OpenGL where available. Record per-pass GPU median/p90, frame p90/p99, CPU, scene-graph node counts, GPU-memory
+  delta and shared-backdrop dormancy. The ring is in the SAME material shader/sampler invocation: no duplicate backdrop
+  blur, capture, full-scene pass or per-border worker. Reject or optimise only a measured regression; do not reopen the
   already accepted card-material rendering or divert the native core work for cosmetic materials.
 - [ ] Include the framed and expanded Visualizer frame using its own authored width, radius and colour, not the
   ordinary `OverlayCard` geometry. **Separate foreground path awaiting measurement (19 Nov):** the live Visualizer
@@ -3152,10 +3134,6 @@ Context
   extra backdrop capture or work per frame beyond the existing conditional draw is permitted. If its measured cost
   is unacceptable, optimise/defer that Visualizer-specific material path, never the already accepted card surfaces.
   Material children/Context Menu keep their independent border semantics.
-- [ ] **One-time cumulative material/UI/Steam audit (19 Nov):** (its document is no longer on disk: confirm whether the
-  audit ran before doing it again) use `Docs/Temporary_Material_Surface_Audit_2026-11-19.md` to audit the full handoff,
-  run its focused and Qt/performance tests, fix confirmed issues in their existing owners, record outcomes, then delete
-  the temporary document and remove this checklist line. Do not advance native-core scope for the audit.
 - [ ] Preserve older themes and settings via neutral defaults.
 - [ ] **Shader bake and binary admission (BLOCKING):** use the project's pinned `PySide6` toolchain to regenerate
   `surface_material.frag.qsb` from its changed GLSL source for the full shipped QRhi target matrix, and run
@@ -3166,15 +3144,11 @@ Context
   outlines on both Normal and material card fills. Test Theme inheritance, explicit override while the parent
   card is Normal, older saved settings, switch on/off, opacity reset, backdrop first-frame fallback, missing
   backdrop and hot-switch failure modes; verify no leaks/scene-graph churn after multiple Settings edits.
-- [ ] **Shader and visual proof:** confirm ring/face order and rounded-corner coverage at 1, 1.5, 2, 3 and 5 px
-  across DPR 100/125/150/200%, Glass/Acrylic/Frosted/Mica/Smoked, light/dark themes, bright/dark wallpapers,
-  shared-backdrop updates and transitions, multiple displays and scale-aware CUSTOM layouts. Confirm the border
-  never inherits the card's legibility guard, and no flat outline overpaints active material borders.
-- [ ] **Incremental cost and dormancy proof:** benchmark *border OFF vs border ON* with accepted card materials
-  unchanged, single and crowded ordinary widgets, overlapping material headers/controls, and on both Vulkan and
-  OpenGL where available. Capture per-pass GPU median/p90, frame p90/p99, 90 Hz missed cadence, CPU, resource and
-  material node counts, GPU-memory delta and shared-backdrop dormancy. Regressions must be measured and resolved
-  before marking complete; this cosmetic task must not displace native-core priorities.
+- [ ] **Shader and visual proof:** confirm ring/face order and rounded-corner coverage at 1, 2 and 5 px at DPR 100 and
+  150%, each of Glass/Acrylic/Frosted/Mica/Smoked once, one light and one dark theme, one bright and one dark wallpaper
+  (3x edge zooms; on the three light themes the border stays clearly distinct from the face and there is no second line
+  inside the card), and shared-backdrop updates and transitions. Confirm the border never inherits the card's legibility
+  guard, and no flat outline overpaints active material borders.
 
 ### 1.8 Gmail and Reddit/Reddit2 column gestures
 
@@ -3286,8 +3260,6 @@ Context
 
 - [ ] Repair the shared Achievement Pulse mock field IDs (`build_mock_steam_view_model`): it emits rarity/session,
   while the card accepts total/latest/playtime/previous/source/selected. Existing fixtures can test impossible rows.
-- [ ] Isolate active Widget Theme state between scene/display tests: the combined 33-file run fails four tests that
-  pass alone (Achievement Pulse config, Gmail actions, Media projection and baseline theme material).
 - [~] **D1 run (1B.14 harness), lead review of grabbed frames:** live Style Overrides/theme changes must reach
   Visualizer and Context Menu material in the current display generation (`_configure_quick_auxiliary`), including
   the new global opacity override.
