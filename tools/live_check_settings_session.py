@@ -59,7 +59,12 @@ from functools import partial
 from pathlib import Path
 
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
-            "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0}
+            "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
+            "variant": "", "maps": 0}
+#: Memory-split variants (harness only; the product code is untouched): ``dialog`` never parks the Visualizer,
+#: ``park`` parks and unparks for the dwell with no dialog (a control cycle), ``legacy`` routes every request through
+#: today's stop-and-restart path.
+VARIANTS = ("", "dialog", "park", "legacy")
 NEGATIVES = ("", "rebuild", "freeze", "collect", "retain", "unpark")
 EXPECTS = ("preserved", "full-stop")
 SLOW_GC_MS = 10.0
@@ -79,7 +84,8 @@ def parse_settings_session(text: str) -> dict:
     names = {"cycles": ("cycles", int), "dwell": ("dwell_ms", int), "settle": ("settle_ms", int),
              "browse": ("browse", int), "first": ("first_s", float), "reopen": ("reopen", int),
              "negative": ("negative", str), "expect": ("expect", str), "timeout": ("cycle_timeout_s", float),
-             "control": ("control", int), "grow": ("grow", int)}
+             "control": ("control", int), "grow": ("grow", int),
+             "variant": ("variant", str), "maps": ("maps", int)}
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -91,6 +97,10 @@ def parse_settings_session(text: str) -> dict:
         spec[field] = kind(value.strip())
     if spec["cycles"] < 1 or spec["dwell_ms"] < 0 or spec["settle_ms"] < 0 or not math.isfinite(spec["first_s"]):
         raise ValueError(f"--settings-session needs positive cycles and times, got {text!r}")
+    if spec["variant"] not in VARIANTS:
+        raise ValueError(f"--settings-session variant is one of {VARIANTS[1:]}")
+    if spec["variant"] == "park":
+        spec["control"] = 1
     if spec["negative"] not in NEGATIVES or spec["expect"] not in EXPECTS:
         raise ValueError(f"--settings-session negative is one of {NEGATIVES[1:]}, expect one of {EXPECTS}")
     return spec
@@ -531,6 +541,7 @@ class SettingsSessionDriver:
             self._later(250, self._start_cycle)
             return
         self.install_dialog_patches()
+        self._apply_variant(engine)
         self._hook_swaps(engine)
         index = len(self.cycles)
         self._cycle_started = time.monotonic()
@@ -555,6 +566,8 @@ class SettingsSessionDriver:
         if int(self.spec.get("control", 0)):
             # No-session control: the same snapshots, census, flushes and wall time per cycle, with no Settings request.
             record["control"] = True
+            if self.spec["variant"] == "park":
+                engine.display_manager.set_settings_session_park(True)
             self._flush()
             self._later(int(self.spec["dwell_ms"]) + 2400, partial(self._control_finish, index))
             return
@@ -572,9 +585,26 @@ class SettingsSessionDriver:
         record = self._current
         if record is None or record["index"] != index:
             return
+        engine = self._engine()
+        if self.spec["variant"] == "park" and engine is not None:
+            engine.display_manager.set_settings_session_park(False)
         record["close_called"] = True
         record["open_perf_ns"] = record["close_perf_ns"] = time.perf_counter_ns()
         self._finish_cycle(index)
+
+    _variant_applied = False
+
+    def _apply_variant(self, engine) -> None:
+        """Harness-side switches for the memory split; applied once, on the objects the session calls."""
+        if self._variant_applied or not self.spec["variant"]:
+            return
+        self._variant_applied = True
+        from engine import settings_session
+
+        if self.spec["variant"] == "dialog":
+            engine.display_manager.set_settings_session_park = lambda parked: False
+        elif self.spec["variant"] == "legacy":
+            settings_session.use_session_route = lambda _engine: False
 
     def _hook_swaps(self, engine) -> None:
         """Count every display window's ``frameSwapped``: Qt's own present counter for the photo background (and
@@ -789,6 +819,12 @@ class SettingsSessionDriver:
     def _growth_hook(self, index: int, record: dict) -> None:
         """Diagnostic (``grow=A``): the ids of every tracked object after cycle A, then at cycle A+4 a grouping of the
         survivors that are new since, with what the weakrefs point at and who refers to a sample. Harness only."""
+        if self.spec.get("maps") and index in (3, 23) and self.state_path is not None:
+            import os
+            from tools import win_memory_map
+
+            snap = win_memory_map.snapshot(os.getpid())
+            (self.state_path.parent / f"memory_map_{index}_after.json").write_text(json.dumps(snap), encoding="utf-8")
         start = int(self.spec.get("grow", 0) or 0)
         if not start:
             return
