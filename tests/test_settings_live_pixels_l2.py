@@ -2,9 +2,9 @@
 
 A real ``DisplayManager`` composes a real Quick display (wallpaper image, the dimming layer, the clock family bound), the
 session runs through the product's own path (the journal rig: ``open``, store writes, the queued drain, ``revert_session``,
-the close), and the display window is grabbed (``QQuickWindow.grabWindow``) at four points. The window is one of the
-product's display windows made invisible by ``keep_off_screen`` (opacity 0, click-through, never shown by
-``show_on_screen``, which the conftest guard refuses): no pixel reaches a monitor. Nothing here pins a colour or a
+the close), and the frame is read back at four points. Nothing is shown: the unit's scene root is drawn by the
+process's hidden host of the native core (no window is shown, mapped or grabbed; a window-based version of this
+test disturbed the operator's primary display on 5 Dec). Nothing here pins a colour or a
 value: each edit moves the store's current value to another one and the gates are relations between frames.
 
 Gates: the clock's area differs from "before" while the edit is open; outside it the frame is unchanged; after Revert
@@ -20,11 +20,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from PySide6.QtCore import QCoreApplication
-from PySide6.QtGui import QImage
 
 from engine import settings_session as s
 from rendering.quick.image_state import PresentationImage
-from tests._invisible_windows import keep_off_screen
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
 
 LOGICAL = (1707, 960)
@@ -43,29 +41,64 @@ def _settle(app, passes=12):
 
 
 class _Display:
-    """One display unit of the real manager, its window made invisible, a flat wallpaper presented."""
+    """One display unit of the real manager, drawn without any window: its scene root is the content of the process's
+    hidden host of the native core (``bootstrap.native_hidden_host``, the route ``tools/surface_material_capture.py``
+    draws by), a flat wallpaper presented. The unit's own window is never shown, mapped or grabbed."""
 
     def __init__(self, manager, app):
+        from rendering.quick import bootstrap
+
         self.app = app
         self.unit = manager.displays[0]
-        self.window = self.unit.runtime.window
-        keep_off_screen(self.window)
-        self.window.setGeometry(0, 0, *LOGICAL)
-        self.window.show()
-        _settle(app, 6)
-        self.dpr = self.window.devicePixelRatio()
-        px = (int(LOGICAL[0] * self.dpr), int(LOGICAL[1] * self.dpr))
-        data = bytes([WALLPAPER_GREY, WALLPAPER_GREY, WALLPAPER_GREY, 255]) * (px[0] * px[1])
+        self.dpr = 1.0
+        self.root = self.unit.runtime._scene.scene_root
+        try:
+            self.native = bootstrap.native_hidden_host(*LOGICAL, dpr=self.dpr)
+        except ValueError:                       # another test's size: the kept host is closed and made again
+            bootstrap.close_native_hidden_host()
+            self.native = bootstrap.native_hidden_host(*LOGICAL, dpr=self.dpr)
+        self.native.set_content(self.root)
+        self.root.setWidth(LOGICAL[0])
+        self.root.setHeight(LOGICAL[1])
+        data = bytes([WALLPAPER_GREY, WALLPAPER_GREY, WALLPAPER_GREY, 255]) * (LOGICAL[0] * LOGICAL[1])
         self.unit.present_captured_image(PresentationImage(
-            "l2-pixels", "", (float(LOGICAL[0]), float(LOGICAL[1])), self.dpr, px, px[0] * 4, data))
+            "l2-pixels", "", (float(LOGICAL[0]), float(LOGICAL[1])), self.dpr, LOGICAL, LOGICAL[0] * 4, data))
         self.unit.presenter.set_startup_reveal_opacity(1.0)
-        _settle(app)
+        self.render(2)
+        core = bootstrap.native_core()
+        assert core is None or core.wait_jobs_idle(20000), "the wallpaper upload did not finish"
+        # The background layer fades in over wall time (a harness's wait, never the product's): read until three
+        # frames in a row are the same picture.
+        deadline, same, last = time.monotonic() + 15.0, 0, self.grab()
+        while same < 3:
+            assert time.monotonic() < deadline, "the composed frame never came to rest"
+            frame = self.grab()
+            same, last = (same + 1 if np.array_equal(frame, last) else 0), frame
+
+    def render(self, frames=1):
+        for _ in range(frames):
+            self.app.processEvents()
+            self.native.frames(1)
+
+    def release(self):
+        """The root off the hidden host before the manager retires it."""
+        if not self.native.closed:
+            self.native.set_content(None)
+            self.native.frames(1)
 
     def grab(self) -> np.ndarray:
-        _settle(self.app, 6)
-        image = self.window.grabWindow().convertToFormat(QImage.Format.Format_RGBA8888)
-        flat = np.frombuffer(image.constBits(), dtype=np.uint8, count=image.sizeInBytes())
-        return flat.reshape(image.height(), image.bytesPerLine() // 4, 4)[:, :image.width()].copy()
+        import sys
+
+        from tools.native_transition_capture import _HARNESS
+        if str(_HARNESS) not in sys.path:
+            sys.path.insert(0, str(_HARNESS))
+        from composite_analysis import frame_rows
+
+        self.render(6)
+        frame = self.native.read()
+        rows = frame_rows({"rgba": frame.rgba, "width": frame.width, "height": frame.height,
+                           "y_up_in_framebuffer": frame.y_up_in_framebuffer})
+        return np.array(rows, dtype=np.uint8, copy=True)
 
     def rect(self, widget_id: str):
         """The family's item rectangle in device pixels as (x0, y0, x1, y1), padded and clipped."""
@@ -109,6 +142,7 @@ def scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
         yield SimpleNamespace(rig=rig, store=settings_manager, manager=manager, display=display, app=qt_app)
     finally:
         _deliver()
+        display.release()
         manager._quick_visualizer_owner = None
         manager._quick_visualizer_unit = None
         manager._expanded_display_coordinator = None
