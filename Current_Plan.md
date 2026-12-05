@@ -2690,6 +2690,20 @@ follow-ups with their evidence folders).
     - Slots (operator, 5 Dec: could another agent take unrelated work at the same time?): yes. While one agent
       holds Display 1 for live runs, the other two slots take work that needs no display and no timing
       (tests, tools, read-only inventories, design prework).
+    - Dispatched 5 Dec, second window (operator: "L1 and beyond"; Codex holds the Linux credential fixes):
+      - [ ] L1 live proof remainder, agent `abeaa663fd3df4f72` (Sonnet, own worktree, holds Display 1): a photo
+        transition under open Settings (short rotation in the copied profile, one held-open cycle, a gate with
+        a not-proven result when no transition occurs), the browse census of keep or rebuild reasons, Exit
+        without sources in a real window if no product hook is needed. Harness and tests only.
+      - [ ] L2 readiness inventory, agent `a7ebf2e3673de2584` (Sonnet, read-only, no display): today's dialog
+        semantics (when an edit reaches the store, Save, Cancel, `SettingsUndo`), the appearance keys and which
+        already have an owner-scoped live entry, what a revert journal needs from the store, the Studios'
+        launch route. Output `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The lead rules the L2 design
+        from it; the L2 build is dispatched after that, then an Opus Medium audit (live-settings rung).
+      - [ ] Now Playing opacity adjustments (`card_fill_opacity_adjust`, `bar_fill_opacity_adjust`) reported
+        dropped by `resolve_expanded_overlay_config`: agent `a42118ad8d43f7dc4` (Sonnet, own worktree) verifies
+        first, then a failing test and the fix at the one owner. The claim came from the outside colour
+        inventory and is unverified until the agent reports.
     - Compaction (operator, 5 Dec): `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is 27 for the lead and every agent; briefs
       stay short, structured and literal.
     - [x] Red on main, found by the L1 agent and confirmed by the lead 5 Dec: 27 failures in
