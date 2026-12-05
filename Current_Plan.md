@@ -2484,10 +2484,12 @@ follow-ups with their evidence folders).
         Side notes: three placeholder QWidget shells per dialog for unbuilt lazy tabs (pre-existing); about 20
         invalid `QPanGesture` wrappers per cycle, origin not traced; cycle 2's photo swaps ran at 10/s
         against 60/s, recorded, not failed.
-    - [ ] Red on main, found by the L1 agent and confirmed by the lead 5 Dec: 27 failures in
+    - [x] Red on main, found by the L1 agent and confirmed by the lead 5 Dec: 27 failures in
       `tests/test_visualizer_logical_edges_parity.py` (the test-built owner lacks `_presentation_resolver`
       and `_sync`) and `tests/test_studio_chrome.py::test_settings_uses_the_same_backdrop_mapping` (its dialog
       double lacks `_opaque_body_underlay`). Triage agent `a4ce5284c52ab833d`, Sonnet, dispatched 5 Dec.
+      Done, merged: both were tests behind intended changes (`685fd21fd`, `bba5a0b56`); the doubles carry
+      what the real objects carry, no assertion changed. Both files green on main. Agent retired.
   - [x] Audit, operator 5 Dec ("double check that no settings that depended on the old constant rewrite settings
     are broken, I believe visualizer technical keys used to"): read-only, Opus Medium, agent `a9728251ffc96df32`.
     Normalisation or stripping done only at serialise time, keys that exist only because a full dump wrote them,
