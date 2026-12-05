@@ -2671,12 +2671,16 @@ Context
 
 - Source: design doc section 6 (L4), gate A5. The least-disruption hierarchy (standing contracts) decides which rung
   a change takes; L4 builds rungs 3 and 4 of it. Nothing here touches refresh, vsync or pacer cadence.
-- [ ] L4-a The fade transaction (L): one owner in the existing compositor for fade OUT, commit behind the fade,
-  validate the new authoritative frame, fade IN, over the smallest affected region. No second fade mechanism, no
-  timer outside the compositor's clock. Gate: a seamless change shows no fade; a discontinuous one shows exactly one.
-- [ ] L4-b Fade failure cases (M): repeated or out-of-order requests, target loss mid-fade, scene loss, Settings
-  close during the change, device loss. Gate: never a permanent black, never a double fade, never a fade-in before
-  the authoritative frame; each case has a test that injects it.
+- [ ] L4-a Route Settings changes through the fades that exist (M, was L): no new fade is built. The Visualizer
+  owner already fades out, commits and fades in on a mode switch, a park and a takeover
+  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`), and the widget layer has its reveal and host
+  fades (`engine/display_manager.py`, `rendering/quick/widgets/host.py`). First a short read-only list of which
+  existing fade owns each region; then a Settings change that cannot be seamless asks that owner for its fade
+  around the commit. Gate: a seamless change shows no fade; a discontinuous one shows exactly one. Build something
+  only where the list shows a region with no fade owner, and say so before building.
+- [ ] L4-b Fade cases the existing fades do not already cover (S, was M): only what a Settings session adds, a
+  second request while one runs and Settings closing mid-fade. Gate: never a permanent black, never a double fade.
+  Cases the owners already test (target loss, scene loss, device loss) are cited, not rebuilt.
 - [ ] L4-c Which changes take the fade (S): a classified list by key, from L3's results. First user: a Widget theme
   change (its typography rebuild), named by the operator as a change the Dashboard should take live; then a
   per-mode look edit that would jump. Unknown keys never fade: they take the fallback.
