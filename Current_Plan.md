@@ -2221,10 +2221,10 @@ Context
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
 
 - Where the ladder stands (5 Dec): L0 (static and measured halves), L1 (the Dashboard session with the parked
-  Visualizer) and all of L2 (a to e) are merged; L2's decisions are proven live, its pixels are not yet. L3 is in scope in full (operator, 5 Dec) and
+  Visualizer) and all of L2 (a to e) are merged; L2's decisions are proven live and its pixels offscreen. L3 is in scope in full (operator, 5 Dec) and
   can start; today's full rebuild stays only as the labelled fallback. L4 to L7 are boxed below
   (operator, 5 Dec: "Break them down into boxes if possible at this stage").
-- Order from here: the L2 pixel proof (offscreen), L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
+- Order from here: the L2 resume check and the text rendering defect, L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
   on can start beside L3's later boxes), L5, L6, L7. Each heading below owns its rung: a new finding goes under its
   rung's heading, never into a new section.
 - L0 map (`Docs/Future_Work/Live_Settings_L0_Impact_Map.md`): every Settings open is one fixed full stop
@@ -2515,12 +2515,23 @@ Context
   a family colour plus dimming, a look edit of
   the current mode and a look edit of another mode each kept their generation; a global chrome edit and an unknown
   key each rebuilt (the chrome rebuild is the coverage gap below, seen in the real engine).
-- [ ] L2 pixel proof: NOT PROVEN. The live check's stills are a readback of the Visualizer scene alone: no clock is
-  in them and their background reads the same at dimming 40 and 50, so no still can show a widget or dimming edit,
-  and its `stills` gate passes on "saved". Prove pixels offscreen instead (no display taken, no music needed): a
-  composed display with the clock bound, stills before the edit, while open, after Revert and after close, gated on
-  the family's area (differs while open, equals "before" after Revert, holds after close). Drop or narrow the live
-  check's `stills` gate so it claims nothing it cannot see.
+- [x] L2 pixel proof (5 Dec, offscreen, `tests/test_settings_live_pixels_l2.py`, frames in
+  `.artifacts/evidence/settings/live_settings/20261205_l2_pixels/`): on a composed display with the clock bound, a
+  colour edit changes the clock's area while open and nothing outside it; a dimming edit darkens the wallpaper and
+  its revert is pixel-exact; a kept close equals the open frame with the same manager. Negative controls: with the
+  live apply stubbed out both "differs" gates fail. The live check's `stills` gate now says it holds the Visualizer
+  scene only. Not covered: the digital face, clock2 and clock3, dimming over a Visualizer scene.
+- [ ] L2 defect, text rendering after a live apply: after a clock colour edit and its revert the numerals are
+  grayscale-antialiased where a fresh bind's are subpixel (LCD) antialiased, and the hands' shadow edges differ
+  (about 4.6k pixels, stable, survives a close). Colours and layout are restored. Find which of the binder's apply
+  steps (`model.apply_config`, `apply_style`, `set_card_style`) changes the text's render path and make a live
+  apply land on the fresh bind's pixels; `test_revert_restores_every_pixel_of_the_clock_area` is the strict
+  expected failure that pins it. Check the other text-bearing families for the same drift.
+- [ ] L2 resume check (lead, Display 1, recorded music; the one live question for live settings, operator 5 Dec):
+  after kept sessions the Visualizer is as it was. Measure a stretch of music, run several sessions with kept
+  edits, measure the same stretch again; gate frame time, tick-to-publish latency, revisions per second and
+  private bytes relative to the first stretch. Short run before L3 builds on the keep path; the soak is L6's.
+  Everything else about live settings is proven offscreen, not on a display.
 - [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
   rebuild in the real engine.
 - [ ] L2-b coverage gap: the System Audio OSD (bound by default) and the feeds, stats and pulse families have no live
