@@ -28,7 +28,6 @@ import platform
 import shutil
 import statistics
 import sys
-import tempfile
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -114,13 +113,16 @@ def main(argv: list[str] | None = None) -> int:
 
     sys.path.insert(0, os.path.abspath(args.repo))
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from tools.artifact_paths import repository_root
-    repository_root(args.repo)
+    from tools import artifact_paths
+    artifact_paths.repository_root(args.repo)
+    if args.out:
+        args.out = artifact_paths.checked_output(args.out)     # an evidence folder/file in the layout, else refused
     from tools.bench_stability import SystemSampler, summarise_environment
     from core.settings import persistence as persistence_module
     from core.settings.persistence import get_settings_persistence
 
-    base = Path(tempfile.mkdtemp(prefix="srpss_settings_baseline_"))
+    base = artifact_paths.run_scratch("settings_write_baseline", "profile")     # deleted below unless --keep-profile
+    base.mkdir(parents=True, exist_ok=True)
     result: dict[str, Any] = {}
     try:
         sampler = SystemSampler()
@@ -218,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
             except Exception:
                 pass
             shutil.rmtree(base, ignore_errors=True)
+            artifact_paths.discard_run_scratch("settings_write_baseline")
     text = json.dumps(result, indent=2, sort_keys=True)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

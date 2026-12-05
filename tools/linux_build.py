@@ -716,8 +716,9 @@ def bundle_bzip_runtime(dist: Path, *, runner=subprocess.run,
                 stream.write(content)
             path.chmod(0o644)
         if refresh:
-            with tempfile.NamedTemporaryFile(prefix=".libbz2-refresh-", dir=dist, delete=False) as stream:
-                replacement = Path(stream.name)
+            handle, replacement_name = tempfile.mkstemp(prefix=".libbz2-refresh-", dir=dist)   # in-place atomic staging
+            replacement = Path(replacement_name)       # unlinked on any failure below, replaced into place otherwise
+            with os.fdopen(handle, "wb") as stream:
                 stream.write(data)
             replacement.chmod(0o644)
             if canonical.is_symlink() or canonical.read_bytes() != previous:
