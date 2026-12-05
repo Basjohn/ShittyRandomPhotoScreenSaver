@@ -225,3 +225,54 @@ explicit request.
 The former "optional EB Orthographic appearance parity" entry is withdrawn: Orthographic was removed from the whole
 project ("its awful everywhere"). Perspective is the only projection for EB, Waveform and all future 3D modes;
 there is nothing to reopen here.
+
+## Moved from the plan, 5 Dec 2026
+
+Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only with a named consumer.
+
+- Circle selector for direction controls (operator, 22 Nov; much later, with the Studio work): Bubble's gradient
+  direction and the other direction controls use the circular `DirectionMapper` / `DirectionChoiceMapper`
+  (`ui/widgets/visual_controls.py`) adapted for Qt Quick, with custom positions and, where it makes sense, a two-node
+  "pie" range. Defaults stay as now; the Settings spec system owns the values.
+- Metal scenes (N0.3): run the three native harness scenes on Metal when a Metal machine is available; the product has
+  no Metal target.
+- Dispatch-total bound (N3.3 L3): only each dimension of a compute dispatch is bounded, not the product of three
+  admitted group counts (2.8e14 groups, a device timeout from an owner bug). Bound the product at admission and per
+  record, refused at its edge, with a GPU-free test.
+- Storage-image zeroing in bands (N3.3 L4): `compute_passes.cpp` zeroes a storage image from one host `QByteArray` of a
+  whole slice on the render thread (up to 256 MiB). Upload zeros in bands of rows from one bounded block, and decide
+  whether `UsedAsTransferSource` stays on every storage image.
+- Harness readback ban (N3.3 L5): a test that no module under `rendering/`, `widgets/`, `core/` or `ui/` calls
+  `NativeMode.read_storage` or `storage_data` (the harness's only), with its control.
+- N6.4 Photo-textured shells and planes with real depth: low potential until a consumer (a transition or a mode built
+  round the user's photos).
+- N6.5 The opt-in deformable sheet: low potential until a consumer.
+- N6.6 Lightning, procedural bolt geometry and its light: low potential until a consumer (one effect).
+- Studio shape instrument extras (operator's call, 1B.4): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
+  Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
+- `tools/flicker_test.py`'s Widgets-tab `setup_ui_only_*` modes patch `widgets_tab_media.build_visualizers_ui`, which no
+  longer exists, so they fail at `getattr` before measuring.
+- Production never calls `engine_lifecycle.cleanup` (the terminal path is `stop(exit_app=True)` and its barrier
+  finalization); only tests reach it. A change to one terminal path must check the other.
+- Dead evidence references (`tools/artifact_migration.py refs` lists them): `logs/evidence_chest/08_*` in
+  Historical_Bugs R-53 to R-62 and several `.artifacts/evidence` folders cited by the Ribbon docs. Prune or mark
+  historical.
+- Extruded Bubble drift family revisions are process-global (`extruded_bubble_drift_log._REVISIONS`), so two identical
+  replays in one process publish different labels; a per-runtime counter would remove the trap.
+- A takeover fade completes on the publication edge only: with no publication (displays off) an expand or collapse in
+  flight waits and the coordinator refuses requests as busy.
+- An ordinary root's initial fade starts from the family's `Behavior` (the OSD's 1150 ms), so it animates 1 to 0 and a
+  same-turn `set_fade_opacity(1.0)` is skipped; fix at `OrdinaryWidgetPresentationHost._adopt_item`.
+- `tools/overhead_baseline.py` renders render nodes on a bare host and never sees `DisplayScene.qml`; scene dormancy is
+  proven by the QObject census instead.
+- `tools/expanded_visualizer_evidence.HiddenDisplayHost.render` queues unthrottled frames, so texture uploads wait on
+  the queue (40-390 ms) and time-based animations jump; finish each frame (`glFinish`).
+- The overlays' Edit placeholders ("Preset Name", "Track Title", "Artist") are fixed English words.
+- Archive Foundry's close joins a read-only worker for up to 10 s on the GUI thread (bound the join or detach the
+  result).
+- A display move back to a display whose Visualizer shell already exists replays the 3D control hint (the transfer
+  reuses the retained root and does not re-project `controlHintShown`); fix at the transfer edge.
+- Usu Moonscape (eventual): a long-horizon character/world vertical (`Docs/Future_Work/Usu_Moonscape.md`, Blender work
+  `Docs/Future_Work/Usu_Blender_Work.md`); the static silhouette approval stays a separate hard gate, and the
+  foundations S19-S27 (asset bake, skinning, animation graph, secondary motion, felt/fuzz, world-view projection, sphere
+  world/starscape) plus S3D-6 are proved first.
