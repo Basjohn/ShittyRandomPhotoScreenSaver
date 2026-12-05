@@ -164,7 +164,6 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_font_family.setCurrentFont(
         QFont(tab._default_str("system_stats", "font_family"))
     )
-    tab.system_stats_font_family.setMinimumWidth(220)
     tab.system_stats_font_family.currentFontChanged.connect(tab._save_settings)
     font_row.addWidget(tab.system_stats_font_family)
     font_row.addStretch()

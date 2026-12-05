@@ -1050,7 +1050,6 @@ def _build_card_group(
     font_family_row = _aligned_row(appearance_layout, "Font:")
     font_family = StyledFontComboBox(size_variant="hero")
     font_family.setCurrentFont(QFont(tab._default_str(key, "font_family")))
-    font_family.setMinimumWidth(220)
     font_family.currentFontChanged.connect(tab._save_settings)
     setattr(tab, font_family_attr, font_family)
     font_family_row.addWidget(font_family)

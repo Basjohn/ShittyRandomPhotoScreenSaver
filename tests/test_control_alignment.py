@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QSizePolicy, QSpinBox, QWidget,
 )
@@ -159,17 +160,41 @@ def test_combo_minimum_hint_does_not_keep_a_stale_floor(qt_app):
         _close(host)
 
 
-def test_font_combo_width_is_the_longest_family_not_a_fixed_count_of_letters(qt_app):
+def test_font_combo_width_is_the_shown_family_never_cut_and_never_the_longest_installed(qt_app):
     host, layout, combo = _row_host(qt_app, lambda p: StyledFontComboBox(p, size_variant="hero"), stretch_item=True)
     try:
-        longest = max(_advance(combo, combo.itemText(i)) for i in range(combo.count()))
-        assert combo.count() > 0
-        assert combo.width() == combo.sizeHint().width() == combo.minimumSizeHint().width()
-        assert combo.width() > longest
-        assert combo.geometry().left() == layout.contentsMargins().left()
-        assert combo.minimumWidth() == 0 and combo.maximumWidth() == QWIDGETSIZE_MAX
-        # QFontComboBox's own hint is a fixed count of "m" widths; the shared rule must not inherit it.
-        assert combo.sizeHint() == QComboBox.sizeHint(combo)
+        assert combo.count() > 1
+        advances = sorted((_advance(combo, combo.itemText(i)), i) for i in range(combo.count()))
+        (short, short_index), (long, long_index) = advances[0], advances[-1]
+        assert short < long
+        widths = {}
+        for name, index, advance in (("short", short_index, short), ("long", long_index, long)):
+            combo.setCurrentIndex(index)
+            _pump(qt_app)
+            assert combo.width() == combo.sizeHint().width() == combo.minimumSizeHint().width()
+            assert combo.width() > advance                               # the shown name fits whole, with padding
+            assert combo.geometry().left() == layout.contentsMargins().left()
+            assert combo.minimumWidth() == 0 and combo.maximumWidth() == QWIDGETSIZE_MAX
+            widths[name] = combo.width()
+        assert widths["short"] < widths["long"]                          # a short name does not hold the long one's room
+        assert widths["long"] == QComboBox.sizeHint(combo).width()       # same padding as the shared rule
+        # Control: the old rule gave every shown name the longest family's width.
+        combo.setCurrentIndex(short_index)
+        _pump(qt_app)
+        assert QComboBox.sizeHint(combo).width() == widths["long"] > combo.width()
+        # A tab loads with the box's signals blocked: the width still follows what is shown.
+        combo.blockSignals(True)
+        combo.setCurrentFont(QFont(combo.itemText(long_index)))
+        combo.blockSignals(False)
+        _pump(qt_app)
+        assert combo.currentIndex() == long_index and combo.width() == widths["long"]
+        combo.setCurrentIndex(short_index)
+        _pump(qt_app)
+        # The list still fits every name whole.
+        combo.showPopup()
+        _pump(qt_app)
+        assert combo.view().parentWidget().width() >= widths["long"] > combo.width()
+        combo.hidePopup()
     finally:
         _close(host)
 
@@ -209,7 +234,10 @@ def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_p
         assert combos and spins
         offenders = []
         for combo in combos:
-            longest = max((_advance(combo, combo.itemText(i)) for i in range(combo.count())), default=0)
+            if isinstance(combo, StyledFontComboBox):
+                longest = _advance(combo, combo.currentText())           # a font box fits the family it shows
+            else:
+                longest = max((_advance(combo, combo.itemText(i)) for i in range(combo.count())), default=0)
             combo.ensurePolished()
             if (combo.minimumWidth() != 0 or combo.maximumWidth() != QWIDGETSIZE_MAX
                     or combo.sizePolicy().horizontalPolicy() != QSizePolicy.Policy.Fixed
