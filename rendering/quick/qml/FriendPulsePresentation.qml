@@ -1217,10 +1217,72 @@ OverlayWidget {
         id: quietState
         objectName: "friendPulseQuietState"
         visible: !activityRowsView.visible && !activityGridView.visible
-        x: 36.0; y: 104.0; width: friendRoot.friendPulseModel.authoredWidth - 72.0; height: friendRoot.friendPulseModel.authoredHeight - y - 32.0
-        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 8.0; width: 54.0; height: 54.0; radius: 27.0; color: Qt.rgba(friendRoot.friendPulseModel.accentColor.r, friendRoot.friendPulseModel.accentColor.g, friendRoot.friendPulseModel.accentColor.b, 0.16); border.color: friendRoot.friendPulseModel.rowBorderColor; border.width: friendRoot.friendStrokeWidth(1.0); ThemedText { anchors.fill: parent; text: friendRoot.friendPulseModel.viewState === "private" ? "◌" : "●"; color: friendRoot.friendPulseModel.accentColor; sourceFont.pixelSize: 25.0; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter } }
-        ShadowedText { anchors.left: parent.left; anchors.right: parent.right; y: 73.0; height: 34.0; text: friendRoot.friendPulseModel.primaryMetric; color: friendRoot.friendPulseModel.textColor; font.family: friendRoot.friendPulseModel.fontFamily; font.pointSize: friendRoot.friendPulseModel.fontSize * 1.18; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; shadowEnabled: friendRoot.friendPulseModel.textShadowEnabled; shadowSoft: friendRoot.friendPulseModel.textShadowSoft; shadowColor: friendRoot.friendPulseModel.textShadowColor; shadowOffsetX: friendRoot.friendPulseModel.textShadowOffsetX; shadowOffsetY: friendRoot.friendPulseModel.textShadowOffsetY }
-        ShadowedText { anchors.left: parent.left; anchors.right: parent.right; y: 108.0; height: 42.0; text: friendRoot.friendPulseModel.viewState === "connect_required" ? "Connect Steam in Settings to see the friend roster." : (friendRoot.friendPulseModel.viewState === "private" ? "Steam is not exposing this friend roster." : (friendRoot.friendPulseModel.viewState === "stale" ? "This friend roster uses the last accepted Steam observation." : (friendRoot.friendPulseModel.viewState === "loading" ? "Loading the account-private friend roster first…" : "The next accepted friend-roster observation will appear here."))); color: friendRoot.friendPulseModel.mutedTextColor; font.family: friendRoot.friendPulseModel.fontFamily; font.pointSize: friendRoot.friendPulseModel.fontSize * 0.76; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; wrap: true; maximumLineCount: 2; elide: Text.ElideRight; shadowEnabled: friendRoot.friendPulseModel.textShadowEnabled; shadowSoft: friendRoot.friendPulseModel.textShadowSoft; shadowColor: friendRoot.friendPulseModel.textShadowColor; shadowOffsetX: friendRoot.friendPulseModel.textShadowOffsetX; shadowOffsetY: friendRoot.friendPulseModel.textShadowOffsetY }
+        // The roster's own rail (the rows and the grid share it): the card's height is decided by its
+        // capacity, so this state is laid out in the body the card actually has, never in a fixed stack
+        // that assumed a taller card. Tall enough for the whole stack: ring over text; any shorter
+        // body (one row's worth of card, a short extent): the ring beside the text, fitted to the body.
+        x: activityRowsView.x; y: activityRowsView.y
+        width: activityRowsView.width
+        height: activityRowsView.height
+        readonly property real stackedInset: 18.0
+        readonly property real stackedRingTop: 21.0
+        readonly property real stackedRing: 54.0
+        readonly property real stackedTitleTop: stackedRingTop + stackedRing + 11.0
+        readonly property real stackedTitleHeight: 34.0
+        readonly property real stackedMessageTop: stackedTitleTop + stackedTitleHeight
+        readonly property real stackedMessageHeight: 42.0
+        readonly property bool stacked: height >= stackedMessageTop + stackedMessageHeight
+        readonly property real ringSize: stacked ? stackedRing : Math.min(stackedRing, height)
+        readonly property real compactGap: 14.0
+        readonly property real textX: stacked ? stackedInset : ringSize + compactGap
+        readonly property real textWidth: Math.max(0.0, width - textX - stackedInset)
+        readonly property real compactTitleHeight: height * 0.46
+        Rectangle {
+            id: quietRing
+            objectName: "friendPulseQuietRing"
+            x: quietState.stacked ? (parent.width - width) / 2.0 : 0.0
+            y: quietState.stacked ? quietState.stackedRingTop : (parent.height - height) / 2.0
+            width: quietState.ringSize; height: width; radius: width / 2.0
+            color: Qt.rgba(friendRoot.friendPulseModel.accentColor.r, friendRoot.friendPulseModel.accentColor.g, friendRoot.friendPulseModel.accentColor.b, 0.16)
+            border.color: friendRoot.friendPulseModel.rowBorderColor
+            border.width: friendRoot.friendStrokeWidth(1.0)
+            ThemedText { anchors.fill: parent; text: friendRoot.friendPulseModel.viewState === "private" ? "\u25cc" : "\u25cf"; color: friendRoot.friendPulseModel.accentColor; sourceFont.pixelSize: parent.width * 25.0 / 54.0; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        }
+        ShadowedText {
+            id: quietTitle
+            objectName: "friendPulseQuietTitle"
+            x: quietState.textX; width: quietState.textWidth
+            y: quietState.stacked ? quietState.stackedTitleTop : 0.0
+            height: quietState.stacked ? quietState.stackedTitleHeight : quietState.compactTitleHeight
+            text: friendRoot.friendPulseModel.primaryMetric
+            color: friendRoot.friendPulseModel.textColor
+            font.family: friendRoot.friendPulseModel.fontFamily
+            font.pointSize: friendRoot.friendPulseModel.fontSize * 1.18
+            font.bold: true
+            fontSizeMode: Text.Fit
+            minimumPointSize: 7.0
+            horizontalAlignment: quietState.stacked ? Text.AlignHCenter : Text.AlignLeft
+            verticalAlignment: quietState.stacked ? Text.AlignVCenter : Text.AlignBottom
+            elide: Text.ElideRight
+            shadowEnabled: friendRoot.friendPulseModel.textShadowEnabled; shadowSoft: friendRoot.friendPulseModel.textShadowSoft; shadowColor: friendRoot.friendPulseModel.textShadowColor; shadowOffsetX: friendRoot.friendPulseModel.textShadowOffsetX; shadowOffsetY: friendRoot.friendPulseModel.textShadowOffsetY
+        }
+        ShadowedText {
+            id: quietMessage
+            objectName: "friendPulseQuietMessage"
+            x: quietState.textX; width: quietState.textWidth
+            y: quietState.stacked ? quietState.stackedMessageTop : quietTitle.height
+            height: quietState.stacked ? quietState.stackedMessageHeight : quietState.height - quietTitle.height
+            text: friendRoot.friendPulseModel.viewState === "connect_required" ? "Connect Steam in Settings to see the friend roster." : (friendRoot.friendPulseModel.viewState === "private" ? "Steam is not exposing this friend roster." : (friendRoot.friendPulseModel.viewState === "stale" ? "This friend roster uses the last accepted Steam observation." : (friendRoot.friendPulseModel.viewState === "loading" ? "Loading the account-private friend roster first\u2026" : "The next accepted friend-roster observation will appear here.")))
+            color: friendRoot.friendPulseModel.mutedTextColor
+            font.family: friendRoot.friendPulseModel.fontFamily
+            font.pointSize: friendRoot.friendPulseModel.fontSize * 0.76
+            fontSizeMode: Text.Fit
+            minimumPointSize: 6.0
+            horizontalAlignment: quietState.stacked ? Text.AlignHCenter : Text.AlignLeft
+            verticalAlignment: quietState.stacked ? Text.AlignVCenter : Text.AlignTop
+            wrap: true; maximumLineCount: 2; elide: Text.ElideRight
+            shadowEnabled: friendRoot.friendPulseModel.textShadowEnabled; shadowSoft: friendRoot.friendPulseModel.textShadowSoft; shadowColor: friendRoot.friendPulseModel.textShadowColor; shadowOffsetX: friendRoot.friendPulseModel.textShadowOffsetX; shadowOffsetY: friendRoot.friendPulseModel.textShadowOffsetY
+        }
     }
 
 
