@@ -71,7 +71,7 @@ def test_combo_indicator_consumes_shared_stepper_state_roles(qt_app, monkeypatch
     from ui.widgets import combo_knob_overlay as knobs
     colors = dict(DEFAULT_DARK_SETTINGS_THEME.colors)
     role = "control.stepper." + ("surface" if state == "normal" else state + "_surface")
-    colors[role] = Rgba(24, 110, 70, 210)
+    colors[role] = Rgba(70, 235, 160, 210)          # stands apart from the field: the projection leaves it alone
     theme = replace(DEFAULT_DARK_SETTINGS_THEME, colors=colors)
     monkeypatch.setattr(knobs, "get_active_settings_theme", lambda: theme)
     host = QWidget()

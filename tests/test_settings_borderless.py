@@ -114,31 +114,52 @@ def test_fields_keep_a_readable_shape_without_their_edge():
         assert text_contrast(on) >= min(4.5, text_contrast(off)) - .01
 
 
-def test_stepper_dots_and_knobs_stay_legible_on_every_field_the_projection_moved():
-    from ui.settings_surface_composition import (
-        BORDERLESS_STEPPER_CONTRAST, BORDERLESS_STEPPER_ROLES, _SUBSECTION, _surface,
-    )
+def _stepper_worst(colors, native, stepper, fields):
+    from ui.settings_surface_composition import _SUBSECTION, _surface
     from ui.theme_semantics import composite_over, contrast_ratio
-    checked = moved_total = 0
+    return min(contrast_ratio(composite_over(colors[stepper], s), s)
+               for r in fields for pole in (0, 255)
+               for s in (_surface(native, colors, (*_SUBSECTION, r), pole),))
+
+
+@pytest.mark.parametrize("borderless", (False, True))
+def test_stepper_dots_and_knobs_stay_visible_on_the_field_with_or_without_edges(borderless):
+    """The spin-box dots and the combo knob keep the non-text contrast floor against the resting field fill in both
+    modes (they vanished into the field in many themes, 5 Dec), and against every fill Borderless moved."""
+    from ui.settings_surface_composition import (
+        BORDERLESS_STEPPER_CONTRAST, RESTING_STEPPER_ROLES, STEPPER_FIELD_ROLES,
+    )
+    checked = 0
     for theme in _themes():
-        on, native = project_settings_composition(theme, 0.0, borderless=True)
-        off, _ = project_settings_composition(theme, 0.0)
-        moved = [r for r in BORDERLESS_FIELD_ROLES if r in on and on[r] != off[r]]
-        for stepper in BORDERLESS_STEPPER_ROLES:
-            if not moved:
-                assert on[stepper] == off[stepper]            # nothing moved: the stepper is left alone
-                continue
-            moved_total += 1
-            worst = min(contrast_ratio(composite_over(on[stepper], s), s)
-                        for r in moved for pole in (0, 255)
-                        for s in (_surface(native, on, (*_SUBSECTION, r), pole),))
-            before = min(contrast_ratio(composite_over(off[stepper], s), s)
-                         for r in moved for pole in (0, 255)
-                         for s in (_surface(native, off, (*_SUBSECTION, r), pole),))
-            # Reaches the floor, or is no worse than the theme already had it.
-            assert worst >= BORDERLESS_STEPPER_CONTRAST - .02 or worst >= before - .01, (stepper, worst, before)
+        colors, native = project_settings_composition(theme, 0.0, borderless=borderless)
+        fields = [r for r in STEPPER_FIELD_ROLES if r in colors]
+        for stepper in RESTING_STEPPER_ROLES:
+            worst = _stepper_worst(colors, native, stepper, fields)
+            # Reaches the floor, or is the best a move toward black or white can reach on this fill.
+            raw = {**colors, stepper: theme.colors[stepper]}
+            assert worst >= BORDERLESS_STEPPER_CONTRAST - .02 or worst > _stepper_worst(raw, native, stepper, fields), (
+                theme.name, stepper, worst)
             checked += 1
-    assert moved_total and checked == moved_total
+    assert checked
+
+
+def test_a_stepper_authored_in_its_field_colour_is_moved_and_a_readable_one_is_left_alone():
+    """Control: a dot authored as the field's own colour is invisible until the projection moves it; one that
+    already stands apart keeps its authored colour."""
+    from dataclasses import replace
+    from ui.settings_surface_composition import BORDERLESS_STEPPER_CONTRAST, STEPPER_FIELD_ROLES
+    from ui.settings_theme_spec import Rgba
+    base = DEFAULT_DARK_SETTINGS_THEME
+    field = base.colors["control.input.surface"]
+    hidden = replace(base, colors={**base.colors, "control.stepper.surface": Rgba(field.r, field.g, field.b, 255)})
+    colors, native = project_settings_composition(hidden, 0.0)
+    raw = {**colors, "control.stepper.surface": hidden.colors["control.stepper.surface"]}
+    assert _stepper_worst(raw, native, "control.stepper.surface", STEPPER_FIELD_ROLES) < BORDERLESS_STEPPER_CONTRAST
+    assert _stepper_worst(colors, native, "control.stepper.surface", STEPPER_FIELD_ROLES) >= BORDERLESS_STEPPER_CONTRAST - .02
+    far = Rgba(*(0 if c >= 128 else 255 for c in (field.r, field.g, field.b)), 255)
+    apart = replace(base, colors={**base.colors, "control.stepper.surface": far})
+    kept, _ = project_settings_composition(apart, 0.0)
+    assert (kept["control.stepper.surface"].r, kept["control.stepper.surface"].g, kept["control.stepper.surface"].b) == (far.r, far.g, far.b)
 
 
 def test_spec_reprojects_when_the_switch_changes_and_the_runtime_notifies_listeners():
