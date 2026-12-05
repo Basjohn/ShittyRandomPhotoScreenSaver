@@ -156,6 +156,8 @@ class LiveApplyPlan:
     family_ids: frozenset[str]          # instances a FAMILY change reaches (the section's own and the ones inheriting it)
     keys: tuple[str, ...]               # the net changed store keys it covers
     visualizer_leaves: frozenset[str] = frozenset()    # the changed per-mode look leaves of the Visualizer section
+    presence_families: frozenset[str] = frozenset()    # L3-a: families whose activation flipped (``FAMILY_PRESENCE``)
+    presence_instances: frozenset[str] = frozenset()   # L3-a: instances whose own ``enabled`` flipped
 
     @property
     def restyles_families(self) -> bool:
@@ -242,6 +244,8 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
     groups: set[str] = set()
     families: set[str] = set()
     visualizer_leaves: set[str] = set()
+    presence_families: set[str] = set()
+    presence_instances: set[str] = set()
     for key, (start, current) in sorted(changes.items()):
         flat = FLAT_APPEARANCE_KEYS.get(key)
         if flat is not None:            # a flat key's group needs no value: the apply re-reads the store
@@ -266,9 +270,23 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
                 visualizer_leaves |= _preset_reference_leaves(start.get(leaf), current.get(leaf))
             elif group == VISUALIZER_LOOK:
                 visualizer_leaves.add(leaf)
+            elif group == FAMILY_PRESENCE:
+                # L3-a: a family's activation (a leaf of ``widgets.family_activation``) or an instance's own switch.
+                if key == _FAMILY_ACTIVATION_ROOT:
+                    presence_families.add(leaf)
+                    replaces_visualizer = leaf in FAMILIES_THE_VISUALIZER_REQUIRES
+                else:
+                    instance = key.split(".", 1)[1]
+                    presence_instances.add(instance)
+                    replaces_visualizer = instance in INSTANCES_THE_VISUALIZER_BINDS
+                if replaces_visualizer:
+                    # The Visualizer's effectiveness, its Media binding and its docking read this family: the presence
+                    # stage retires the Visualizer before the family and admits it after, as a fresh start would.
+                    groups.add(VISUALIZER_PRESENCE)
     if not groups:
         return None, "no appearance leaf changed"
-    return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes)), frozenset(visualizer_leaves)), ""
+    return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes)), frozenset(visualizer_leaves),
+                         frozenset(presence_families), frozenset(presence_instances)), ""
 
 
 #: L2-c: groups whose entries need the RUNNING Visualizer (the same-mode activation; the expanded overlays, whose
@@ -298,13 +316,41 @@ VISUALIZER_FAMILY_ID = "visualizers"
 
 APPEARANCE_TABLE[_VISUALIZER_ROOT].update({leaf: VISUALIZER_PRESENCE for leaf in VISUALIZER_PRESENCE_LEAVES})
 # The Visualizer family's own activation. The families it requires (Media) are ordinary families too, so their switch
-# is L3-a's (it retires or admits the Media widget as well); until a group names it, it rebuilds.
+# is L3-a's ``FAMILY_PRESENCE`` (below), which also names this group for it.
 APPEARANCE_TABLE.setdefault(_FAMILY_ACTIVATION_ROOT, {})[VISUALIZER_FAMILY_ID] = VISUALIZER_PRESENCE
+
+# --- L3-a: an ordinary widget family or instance on and off ------------------------------------------------------------
+#: Each display's family binder retires the instances the store no longer admits there (the Edit-disable route,
+#: ``QuickDisplayPresenter.retire_live_custom_layout_item``) and admits the ones it now admits through the same build,
+#: committed resolvers, geometry binding, payloads and stack order a fresh bind uses (``admit_live_family_widget``).
+FAMILY_PRESENCE = "family_presence"
+#: Families an ordinary binder presents (every catalog family but the Visualizer's, whose switch is
+#: ``VISUALIZER_PRESENCE``). Plain data; ``tests/test_settings_live_family_presence_l3a.py`` holds it to the catalog.
+PRESENCE_FAMILY_IDS = ("clocks", "weather", "media", "reddit", "feeds", "gmail", "steam", "system_audio_osd",
+                       "system_stats")
+#: Instances an ordinary family adapter presents (each has its own section with an ``enabled`` switch). Not here, so a
+#: rebuild: ``spotify_volume`` and ``mute_button`` (members of Media drawn by its card, not bound instances), the
+#: Visualizer, and the shared Steam switch (``widgets.steam.enabled``). Held to the adapters by the same test.
+PRESENCE_INSTANCE_IDS = (
+    "clock", "clock2", "clock3", "weather", "media", "reddit", "reddit2", "gmail", "system_audio_osd", "system_stats",
+    "feeds_custom_1", "feeds_custom_2", "feeds_custom_3", "feeds_custom_4", "feeds_news_world", "feeds_news_us",
+    "feeds_news_politics", "feeds_news_gaming", "feeds_news_tech", "feeds_news_anime",
+    "steam_progress", "achievement_pulse", "abandonment_issues", "friend_pulse",
+)
+#: The Visualizer requires the Media family (``WidgetFamilyDescriptor.required_family_ids``) and binds the Media
+#: instance's model and docks beside its card: a flip of either also replaces the Visualizer (``VISUALIZER_PRESENCE``).
+FAMILIES_THE_VISUALIZER_REQUIRES = frozenset({"media"})
+INSTANCES_THE_VISUALIZER_BINDS = frozenset({"media"})
+
+APPEARANCE_TABLE[_FAMILY_ACTIVATION_ROOT].update({family: FAMILY_PRESENCE for family in PRESENCE_FAMILY_IDS})
+for _instance in PRESENCE_INSTANCE_IDS:
+    APPEARANCE_TABLE.setdefault(f"widgets.{_instance}", {})["enabled"] = FAMILY_PRESENCE
+del _instance
 
 #: Groups that turn an owner on or off. Applied at the close only, before the unpark (a new owner is built parked, so
 #: the session's resume reaches it); while the dialog is open a presence change blocks the per-edit path like a refused
 #: key (``engine.settings_live_edit``), so no snapshot swap carries an admission the display does not show.
-PRESENCE_GROUPS = frozenset({VISUALIZER_PRESENCE})
+PRESENCE_GROUPS = frozenset({VISUALIZER_PRESENCE, FAMILY_PRESENCE})
 #: Groups an owner built by the presence step already carries (it is constructed from the store): not issued again.
 _CARRIED_BY_A_NEW_VISUALIZER = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE})
 
@@ -345,11 +391,13 @@ def presence_change_key(changes: Mapping[str, tuple[Any, Any]]) -> str | None:
 
 def without_groups(plan: LiveApplyPlan, groups: frozenset[str]) -> LiveApplyPlan | None:
     """``plan`` without ``groups`` (None: nothing is left to apply)."""
+    from dataclasses import replace
+
     kept = plan.groups - groups
     if not kept:
         return None
-    return LiveApplyPlan(frozenset(kept), plan.family_ids, plan.keys,
-                         plan.visualizer_leaves if VISUALIZER_LOOK in kept else frozenset())
+    return replace(plan, groups=frozenset(kept),
+                   visualizer_leaves=plan.visualizer_leaves if VISUALIZER_LOOK in kept else frozenset())
 
 
 def presented_value(key: str, baseline: Any, current: Any, held_groups: frozenset[str]) -> Any:

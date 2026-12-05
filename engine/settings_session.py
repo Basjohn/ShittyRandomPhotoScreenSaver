@@ -865,7 +865,9 @@ def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reas
     # The SOURCES group is the decision's, not the classifier's: added when the sources must be rebuilt (a pending change
     # has no net key), removed when they must not (the image sources wait for their first initialisation).
     groups = plan.groups | {SOURCES} if sources_changed else plan.groups - {SOURCES}
-    session.live_plan = LiveApplyPlan(groups, plan.family_ids, plan.keys, plan.visualizer_leaves)
+    from dataclasses import replace
+
+    session.live_plan = replace(plan, groups=groups)
 
 
 def _plan_appearance(engine, session: SettingsSession, net_keys: list[str], reasons: list[str]) -> None:

@@ -1869,14 +1869,68 @@ class DisplayManager(QObject):
         ``finish_live_presence`` after the unpark. Raises when an owner refuses its retirement (the caller rebuilds);
         an admission the owner's own gates refuse is the fresh start's refusal, so the end state is the store's."""
 
-        from engine.settings_live_apply import VISUALIZER_PRESENCE
+        from engine.settings_live_apply import FAMILY_PRESENCE, VISUALIZER_PRESENCE
 
         if self._retired:
             raise RuntimeError("the manager is retired")
         admitted: list[str] = []
-        if VISUALIZER_PRESENCE in plan.groups and self._reconcile_live_visualizer():
+        if FAMILY_PRESENCE not in plan.groups:
+            if VISUALIZER_PRESENCE in plan.groups and self._reconcile_live_visualizer():
+                admitted.append(VISUALIZER_PRESENCE)
+            return tuple(admitted)
+        # L3-a: the Visualizer (when the plan replaces it: a Media flip) goes first and comes back last, so it is never
+        # bound to a retired Media model and its admission reads Media's new presence and geometry, as a fresh start.
+        replaces_visualizer = VISUALIZER_PRESENCE in plan.groups
+        if (replaces_visualizer and self._quick_visualizer_owner is not None
+                and not self._commit_quick_visualizer_presence(False)):
+            raise RuntimeError("the Visualizer owner refused its retirement")
+        self._reconcile_live_families(plan)
+        if replaces_visualizer and self._admit_live_visualizer(list(self._live_quick_units())):
             admitted.append(VISUALIZER_PRESENCE)
         return tuple(admitted)
+
+    def _reconcile_live_families(self, plan: Any) -> None:
+        """L3-a: on every live display, retire the plan's instances the snapshot no longer admits there and admit the
+        ones it now admits, through the presenter's Edit-disable route and its one-widget bind
+        (``admit_live_family_widget``), then hydrate the admitted ones' committed payloads as a fresh bind does.
+
+        Scoped to the plan's families and instances. The binder is asked for its real bound set (never inferred), and
+        a fresh bind's admitted set is computed from the same snapshot (``admitted_widget_ids``). Retirements run before
+        admissions on each display. Any refusal raises (``LiveApplyUnavailable`` or ``RuntimeError``): the caller rebuilds.
+        """
+
+        from core.settings.widget_family_catalog import get_family_id_for_widget
+
+        snapshot, shadows = self._widgets_config_snapshot, self._shadow_values_snapshot
+        families = set(plan.presence_families)
+        instances = set(plan.presence_instances)
+
+        def in_scope(widget_id: str) -> bool:
+            return widget_id in instances or get_family_id_for_widget(widget_id) in families
+
+        changed = False
+        for unit in self._live_quick_units():
+            presenter = unit.presenter
+            bound = [widget_id for widget_id in presenter.bound_widget_ids if in_scope(widget_id)]
+            wanted = [widget_id for widget_id in presenter.admitted_widget_ids(snapshot) if in_scope(widget_id)]
+            for widget_id in bound:
+                if widget_id in wanted:
+                    continue
+                if not presenter.retire_live_family_widget(widget_id):
+                    raise RuntimeError(f"{widget_id} was not retired on screen {unit.screen_index}")
+                changed = True
+                logger.info("[SETTINGS_SESSION] Live family retirement widget=%s screen=%s", widget_id,
+                            unit.screen_index)
+            admitted = [widget_id for widget_id in wanted if widget_id not in bound]
+            for widget_id in admitted:
+                presenter.admit_live_family_widget(widget_id, snapshot, shadows)
+                changed = True
+                logger.info("[SETTINGS_SESSION] Live family admission widget=%s screen=%s", widget_id,
+                            unit.screen_index)
+            if admitted:
+                apply_quick_committed_payloads(unit, snapshot, widget_ids=admitted)
+        if changed:
+            self._refresh_all_quick_context_menus()
 
     def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
         """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is

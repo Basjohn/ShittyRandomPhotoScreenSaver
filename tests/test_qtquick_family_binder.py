@@ -172,8 +172,10 @@ def test_binder_mid_generation_retirement_drops_media_service_group_without_qt()
     binder._runtime_manager = manager
     binder._bound = [presentation]
     binder._bound_widget_ids = ["media"]
+    binder._presented_inputs = {"media": ({}, {})}
 
     assert binder.retire_widget("media") is True
+    assert binder._presented_inputs == {}
     assert presentation.retired == 1
     assert binder._bound == []
     assert binder._bound_widget_ids == []

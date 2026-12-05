@@ -181,9 +181,9 @@ def test_the_section_switch_and_the_family_activation_classify_as_presence(real_
     activation = dict(rig.manager.get("widgets.family_activation"))
     plan, why = live.classify_changes({"widgets.family_activation": (activation, {**activation, "visualizers": False})})
     assert plan is not None and plan.groups == {live.VISUALIZER_PRESENCE}, why
-    # Media's activation turns the Media widget off too: not this box's group, so it still rebuilds.
-    plan, _why = live.classify_changes({"widgets.family_activation": (activation, {**activation, "media": False})})
-    assert plan is None
+    # Media's activation turns the Media widget off too: since L3-a both halves are live (the family's group and this one).
+    plan, why = live.classify_changes({"widgets.family_activation": (activation, {**activation, "media": False})})
+    assert plan is not None and plan.groups == {live.FAMILY_PRESENCE, live.VISUALIZER_PRESENCE}, why
 
 
 def test_negative_control_without_the_table_entries_the_switch_rebuilds(real_rig, monkeypatch):  # noqa: F811

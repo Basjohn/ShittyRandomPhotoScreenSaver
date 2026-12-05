@@ -117,7 +117,7 @@ def test_a_visualizer_look_leaf_comes_from_the_registry_and_other_leaves_rebuild
 def test_every_table_group_is_a_known_group_and_no_applier_holds_a_key_name():
     groups = {live.CHROME, live.CARD_FRAME, live.SHADOW, live.FAMILY, live.VISUALIZER_LOOK, live.VISUALIZER_MODE,
               live.VISUALIZER_STORE_READ, live.VISUALIZER_HUD, live.HUD_INPUT, live.HUD_DIMMING, live.SOURCES,
-              live.DIALOG_READ, live.VISUALIZER_PRESENCE}
+              live.DIALOG_READ, live.VISUALIZER_PRESENCE, live.FAMILY_PRESENCE}
     for rules in live.APPEARANCE_TABLE.values():
         assert set(rules.values()) <= groups
     assert set(live.FLAT_APPEARANCE_KEYS.values()) <= groups
