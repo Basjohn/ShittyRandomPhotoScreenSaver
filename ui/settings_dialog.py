@@ -678,9 +678,12 @@ class SettingsDialog(QDialog):
                 release_settings_theme_catalog(_catalog)     # captures the catalogue only, never the dialog
 
             self.destroyed.connect(_release_theme_catalog)
-        # Ctrl+Z / Ctrl+Y over this session's slider and visual-editor edits (memory only).
+        # Ctrl+Z / Ctrl+Y over this session's slider and visual-editor edits, theme clicks and Arrange Apply (memory
+        # only). A theme or Arrange step is put back in the store; the controls then re-read it on the reset/import edge.
         from ui.settings_undo import SettingsUndo
-        self._settings_undo = SettingsUndo(self)
+        # settle: a tab's pending coalesced save is written before a store step is checked, so it counts as newer.
+        self._settings_undo = SettingsUndo(self, settings=settings_manager, reread=self._reload_all_tab_settings,
+                                           settle=self.settle_pending_tab_saves)
 
         self._runtime_generation = runtime_generation
         self._launch_target = resolve_settings_launch_target(initial_target)

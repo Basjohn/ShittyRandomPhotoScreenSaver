@@ -30,6 +30,7 @@ from ui.settings_theme_runtime import (apply_settings_borderless, get_active_set
 from ui.widgets.two_line_button import TwoLineButton
 from core.settings.surface_borders import SETTINGS_BORDERLESS_KEY, resolve_settings_borderless
 from ui.settings_theme_selection import apply_settings_theme_selection
+from ui.settings_undo import store_step
 from ui.widget_theme_catalog import get_current_widget_theme_catalog
 from ui.widget_theme_runtime import CUSTOM_WIDGET_THEME_ID, WidgetThemeState, resolve_widget_theme
 from ui.widget_theme_selection import (
@@ -408,6 +409,14 @@ class ThemesTab(QWidget):
         target = self.theme_list if kind == "settings" else self.widget_theme_list
         target.set_favourites(favourites)
 
+    def _as_undo_step(self, handler):
+        """A theme click (or link toggle) is one Undo step: every store key it writes, put back as one write on Undo
+        (``ui/settings_undo.store_step``). Previews that persist nothing write no key, so they are no step."""
+        def run(*args):
+            with store_step(self, self._settings):
+                handler(*args)
+        return run
+
     def _populate_settings_themes(self):
         self._loading_selection=True
         try:
@@ -433,7 +442,7 @@ class ThemesTab(QWidget):
             self.theme_status.setText(" ".join(messages))
         finally:
             self._loading_selection=False
-        self.theme_list.currentItemChanged.connect(self._on_theme_selection_changed)
+        self.theme_list.currentItemChanged.connect(self._as_undo_step(self._on_theme_selection_changed))
 
     def load_from_settings(self) -> None:
         """Reset/Import edge: show the persisted selections again (the dialog has already re-derived the active
@@ -545,9 +554,9 @@ class ThemesTab(QWidget):
                 self.widget_theme_status.setToolTip("")
         finally:
             self._loading_widget_selection=False
-        self.widget_theme_list.currentItemChanged.connect(self._on_widget_theme_selection_changed)
-        self.settings_keep_synced.toggled.connect(self._on_widget_keep_synced_changed)
-        self.widget_keep_synced.toggled.connect(self._on_widget_keep_synced_changed)
+        self.widget_theme_list.currentItemChanged.connect(self._as_undo_step(self._on_widget_theme_selection_changed))
+        self.settings_keep_synced.toggled.connect(self._as_undo_step(self._on_widget_keep_synced_changed))
+        self.widget_keep_synced.toggled.connect(self._as_undo_step(self._on_widget_keep_synced_changed))
 
     def _select_widget_theme_id(self,theme_id):
         for row in range(self.widget_theme_list.count()):
