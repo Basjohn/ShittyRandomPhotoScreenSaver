@@ -49,6 +49,7 @@ import weakref
 
 
 QUICK_RENDER_LOOP = "threaded"
+QUICK_TEXT_ANTIALIASING = "gray"
 QUICK_OPENGL_VERSION = (4, 6)
 QUICK_GLSL_VERSION = (4, 60)
 QUICK_SWAP_INTERVAL = 0
@@ -384,6 +385,10 @@ def configure_quick_environment() -> Path:
 
     # This is a production architecture choice, not a user/runtime fallback.
     os.environ["QSG_RENDER_LOOP"] = QUICK_RENDER_LOOP
+    # Qt's distance-field text starts with subpixel (LCD) edges and turns grayscale the first time a text node is
+    # updated, for good; a live settings change then never matches a fresh bind. Grayscale from the first frame
+    # makes every text one render path (operator, 5 Dec: no visible difference, choose by architecture).
+    os.environ["QSG_DISTANCEFIELD_ANTIALIASING"] = QUICK_TEXT_ANTIALIASING
     _prepend_environment_path(QUICK_QML_IMPORT_ENV, root)
     return root
 

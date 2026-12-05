@@ -193,14 +193,10 @@ def test_a_clock_colour_edit_changes_only_the_clock_while_open_and_revert_return
     assert gap_reverted * 4 < gap_open, "the revert left the clock nearer the edited look than the original"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Qt 6.12 (5 Dec): any paint-node update of a QtRendering (distance-field) Text reuses its glyph nodes, and "
-    "QSGDistanceFieldGlyphNode::recycle() resets them to grayscale antialiasing that QSGInternalTextNode never restores; "
-    "only a never-updated node keeps the render context's subpixel mode. The recoloured numerals return grayscale, "
-    "while the fresh bind's own calendar line (updated once after its first frame) is grayscale too. Needs a text "
-    "render decision (see the plan item), not a live-apply change. The hands' edges were the clock's time moving; the "
-    "scene now freezes it."))
 def test_revert_restores_every_pixel_of_the_clock_area(scene):
+    """Holds because the Quick bootstrap starts every text grayscale-antialiased. Qt 6.12's distance-field Text
+    otherwise starts subpixel and any paint-node update recycles its glyph nodes as grayscale for good, so a recoloured
+    and reverted numeral never matched a fresh bind's (about 3.7k edge pixels). Without that bootstrap line this fails."""
     sc = scene
     before, opened, reverted = _revert_cycle(sc)
     assert not _differs(before, reverted), (

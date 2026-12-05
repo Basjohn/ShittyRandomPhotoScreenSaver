@@ -2383,16 +2383,12 @@ Context
   its revert is pixel-exact; a kept close equals the open frame with the same manager. Negative controls: with the
   live apply stubbed out both "differs" gates fail. The live check's `stills` gate now says it holds the Visualizer
   scene only. Not covered: the digital face, clock2 and clock3, dimming over a Visualizer scene.
-- [ ] L2 defect, text rendering after a live apply (cause found, fix waits on the operator's answer in section
-  2): after a clock colour edit and its revert the numerals are grayscale-antialiased where a fresh bind's are
-  subpixel (LCD) antialiased (about 4.6k pixels, stable, survives a close). Colours and layout are restored. Cause:
-  Qt's distance-field text starts subpixel and any later update reuses its glyph nodes as grayscale; reproduced on
-  a plain `Text` in a bare offscreen window (channel spread 89 fresh, 0 after one update). Tried, no effect: default
-  alpha buffer, an 8-bit alpha surface, a transparent window colour, 4x multisampling, sRGB. The one switch that
-  works is Qt's `QSG_DISTANCEFIELD_ANTIALIASING=gray`, set beside `QSG_RENDER_LOOP` in
-  `rendering/quick/bootstrap.py`: every text is grayscale from the first frame and a revert equals a fresh bind
-  exactly. Not tried on Vulkan or the product window. `test_revert_restores_every_pixel_of_the_clock_area` stays
-  the strict expected failure until the answer.
+- [x] L2 defect, text rendering after a live apply (5 Dec): a recoloured and reverted numeral was
+  grayscale-antialiased where a fresh bind's was subpixel (about 3.7k edge pixels). Cause: Qt's distance-field text
+  starts subpixel and any later update reuses its glyph nodes as grayscale. Fix: the Quick bootstrap sets Qt's
+  `QSG_DISTANCEFIELD_ANTIALIASING` to gray beside the render loop, so every text is one render path from the first
+  frame (operator, shown 6x crops over two wallpapers: no visible difference, lead to choose by architecture).
+  `test_revert_restores_every_pixel_of_the_clock_area` now passes (0 pixels differ). Not checked on Vulkan.
 - [x] L2 resume check (lead, 5 Dec, Display 1, recorded music, the live check's `resume=10` gate; evidence
   `D:/Temp/Scratch/SRPSS/evidence/settings/live_settings/20261205_l2_live/resume_6cycles_nostill`): after six kept
   sessions with a clock colour and dimming edit, over the same 10 s of the recording, the Visualizer is as it was:
@@ -3214,9 +3210,6 @@ Context
 - **Question:** do the hierarchical sub-semantics stay in the unified theme (M4, 1B.8)?
 - **Question:** which modes actually read adaptive to your ear (the learned-levels list in section 3)? Only those are
   moved to fixed scales.
-- **Question:** may all widget text be grayscale-antialiased from the first frame (Qt's own
-  `QSG_DISTANCEFIELD_ANTIALIASING=gray`, one line at start-up)? Today text starts with coloured subpixel edges and
-  turns grayscale after its first live change; this makes it the same always. Otherwise the small difference stays.
 - **Question:** does the Preset 4 tag gate (7.1) stay as a lead look only, never a test?
 
 ## 3. Lead and agents: active, paused and queued work

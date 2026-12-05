@@ -21,11 +21,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_environment_bootstrap_forces_threaded_loop_and_real_qml_root(monkeypatch):
     existing = str(ROOT / "existing-qml-import")
     monkeypatch.setenv("QSG_RENDER_LOOP", "basic")
+    monkeypatch.setenv("QSG_DISTANCEFIELD_ANTIALIASING", "subpixel")
     monkeypatch.setenv("QML_IMPORT_PATH", existing)
 
     qml_root = bootstrap.configure_quick_environment()
 
     assert os.environ["QSG_RENDER_LOOP"] == "threaded"
+    assert os.environ["QSG_DISTANCEFIELD_ANTIALIASING"] == bootstrap.QUICK_TEXT_ANTIALIASING
     assert qml_root == ROOT / "rendering" / "quick" / "qml"
     assert qml_root.is_dir()
     assert (qml_root / "qmldir").is_file()
