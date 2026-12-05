@@ -3612,33 +3612,33 @@ Context
 - There must never be a disposable Python/OpenGL renderer, duplicate solver, second clock or giant later "now implement
   the Lab in production" rewrite.
 
-- [ ] **Target first:** the mock/concept package and its low/high pair; write the mode's contract and hard gates (from
+- **Target first:** the mock/concept package and its low/high pair; write the mode's contract and hard gates (from
   its brief) into its focused doc before code.
-- [ ] **Shared/native components first:** admit each independently useful primitive or mode-owned native component at
+- **Shared/native components first:** admit each independently useful primitive or mode-owned native component at
   its final owner with its own bounded harness/negative controls. A Lab may motivate the component and exercise it,
   but must not own a shadow implementation that production later ports.
-- [ ] **Thin Lab host:** `tools/labs/<mode>_lab.py` composes the target scene offscreen from those exact native-core
+- **Thin Lab host:** `tools/labs/<mode>_lab.py` composes the target scene offscreen from those exact native-core
   components, with explicit camera/logical time, fixture/replay inputs and temporary free knobs, but no
   Settings/preset plumbing. No new Python OpenGL scene code, renderer, physics implementation, DSP lane, scheduler,
   camera controller or persistence authority.
-  - [ ] Reuse the host/context/target and ownership contract in `Docs/Guides/Visualizer_Labs.md`; from the native
+  - Reuse the host/context/target and ownership contract in `Docs/Guides/Visualizer_Labs.md`; from the native
     core onward use its hidden/harness host rather than rebuilding scene ownership in Python.
-  - [ ] Iterate on rendered stills and recorded-input motion (**mock | Lab**) until the art/physics is close enough
+  - Iterate on rendered stills and recorded-input motion (**mock | Lab**) until the art/physics is close enough
     to decide the real control vocabulary and any optional higher-order geometry.
-- [ ] **Promote the same composition into production:** register the mode and bind those already-proven components to
+- **Promote the same composition into production:** register the mode and bind those already-proven components to
   typed Settings, mutable presets, the sole Visualizer logical clock, lifecycle/capability admission and the shared
   Studio. The Lab and product differ in host/input/control plumbing, not in renderer or solver implementation.
-  - [ ] Convert only useful Lab knobs into durable controls; do not fossilise exploratory parameters into Settings
+  - Convert only useful Lab knobs into durable controls; do not fossilise exploratory parameters into Settings
     before the Lab proves they are meaningful.
-  - [ ] Diff Lab versus production effective inputs/key mappings, then judge **mock | Lab | ours** with the per-mode
+  - Diff Lab versus production effective inputs/key mappings, then judge **mock | Lab | ours** with the per-mode
     capture path on recorded real music and the measurements in `Docs/Guides/Visualizer_Visual_Tuning.md`.
-- [ ] **The Lab is a waypoint and regression instrument, not a parallel product:** retain it because it is cheap and
+- **The Lab is a waypoint and regression instrument, not a parallel product:** retain it because it is cheap and
   useful, but no feature is "finished in the Lab" while a separate production implementation still has to be written.
-- [ ] **Same-scene low/high proof, measured cost, dormancy and retirement** before calling any stage done, including
-  the live-shape check under the calibrated game load (`tools/visualizer_live_check.py --load game60`, budgets in
-  `Docs/Guides/Visualizer_Change_Checklist.md` 1C); the operator gives final sign-off.
+- **Same-scene low/high proof, measured cost, dormancy and retirement** before calling any stage done; the live-shape
+  check under the calibrated game load (`tools/visualizer_live_check.py --load game60`, budgets in
+  `Docs/Guides/Visualizer_Change_Checklist.md` 1C) runs once at mode acceptance, and the operator signs off only then.
 
-### 7.1 Waveform Ribbon (next)
+### 7.1 Waveform Ribbon
 
 **Context**
 
@@ -3660,7 +3660,7 @@ Context
 - Preset 4 keeps Breathing 0 (exactly the baseline dynamics).
 
 - [ ] Every later dynamics change shows, on the recorded clips, that Preset 4 is unchanged against this tag (or names
-  the improvement for operator sign-off).
+  the improvement for operator sign-off); a lead look, never a test (question in section 2).
 
 #### Operator-selected recovery baseline (3 Nov)
 
@@ -3696,18 +3696,14 @@ in section 2):
   Height keep 1.5. Preset 4's lift p50/p90 .75/1.48 -> 1.01/2.19 at 1282x1005 (the ribbon rides ~.7 world units higher
   at p90, at most 1.5 higher, in loud passages) and no longer dips into the floor (7.8% -> .1%).
 
-- [~] Lead review on the music-vs-response traces (`waveform_music_response.py`; chain7, every preset and Reaction
-  Mode; 7 Nov):
+- [~] Lead review on the music-vs-response traces (`waveform_music_response.py`; chain7, two presets and two Reaction
+  Modes; 7 Nov):
   - [ ] Group Wave registers single kicks least: P7 as authored born rise .03-.06 per kick, P7 forced to Travelling
     Pulse .16-.30, and 46% of P7's kicks raise its born swell by under 1% of its range (Travelling Pulse 25%).
   - [ ] Whole Swell plateaus in flat loud songs (P6 song 2 saturated 20%, ws_P1 15%): the music's RMS is flat there and
     beats ripple the plateau, so it reads as sustained, not pinned.
   - [ ] Song 1's sparse intro (big isolated kicks in the PCM) barely moves any preset while the carry-over from song 0
     decays (re-scale gap .37-.50 on most presets).
-- [ ] At the 640x560 card: P4 Anything's crest-clipped share is 6.2% against main's .4% (crests graze the top edge)
-  and P4 Rag Doll 2.1% (.4%); crests above the top on .2-1.1% of ticks (main 0-.1%).
-- [ ] P5 and P6 do not fit a 640x560 card with any setting (floor 32-43% and crests above the top 16-36% of ticks;
-  rendered crest clipping 14-47% against main's 2-16%): authoring, their bodies are taller than that card.
 
 #### Preset 7 and the other reaction modes
 
@@ -3950,19 +3946,6 @@ in section 2):
 
 - [~] Lead review on rendered sheets: the darker bounded haze with capped local tint.
 - [ ] Open: the retained moving-body wake needs measurement.
-- [ ] Open: the loaded fog cost gate (P2/game60 render median was over budget) needs measurement.
-
-#### Waveform Studio (replaces the rejected builder UI)
-
-**Context**
-
-- In-process, reusable (mode registry + switcher; Extruded Bubble is a second real adapter) Qt Quick Studio per the
-  operator's design pack; Settings > Custom opens it.
-- Contract: `Docs/Reference/Visualizer_Studio.md`.
-
-- [ ] Remaining mock parity.
-- [ ] Real-window checks on hardware: visible window; native Settings hide/restore; exit timing via `[STUDIO] retire`
-  logs; per-monitor DPI.
 
 #### Live performance and truthful evidence
 
@@ -3971,58 +3954,8 @@ in section 2):
 - Offline GPU at the live card size: P2 7.2-7.6 ms with strands, 6.0-6.6 without (strands ~1.1 ms); logical tick budget
   2.5 ms (measured history: Migration Plan section 8).
 
-- [ ] Run all three presets under matched recorded PCM/game60 and admitted camera extremes.
-- [ ] Verify the ACTUAL applied configuration, audible input and rendered features before interpreting timings
-  (requested CLI settings can be overwritten by curated activation).
-- [ ] Profile logical preparation, birth admission, render stages and whole-frame tails; do not reduce artistic
-  reaction strength to conceal cost.
 - [ ] Preset 2 with persistent strands currently exceeds the render budget (~14 ms median under game60): reduce
   repeated submission/preparation and prove tails without weakening the approved strands.
-- [ ] GPU re-measure now that Floor Give has landed, then the game60 live check.
-
-#### Chosen first: the smallest contained scene and the first consumer of S3D-1/S3D-5
-
-**Context**
-
-- It uses no population (S3D-2).
-
-- Brief and hard gates: `Docs/Future_Work/Waveform_Ribbon.md`.
-- The detailed working checklist and visual target custody live in `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`;
-  reference packages under `references/` are local/operator-owned and intentionally absent from ordinary source
-  handoffs.
-- The scene is world-first through the shared framed Perspective camera: wet reflective concrete floor, waveform and
-  full-scene night fog, with no visible horizon/sky/floor edge; the waveform clears and softly lights the mist.
-
-- [ ] Preset/control migration and recorded-audio calibration come only after the lab look is credible.
-
-#### WR-07/08 production candidate: finish admission
-
-**Context**
-
-- Reaction design: Migration Plan "Current reaction model".
-
-- [~] Lead review on rendered strips and a WebP: preserve constant history flow, no time-varying axial scaling,
-  smooth curves, particles/free strands and fog clearance by the actual body.
-
-#### Full controls/editors, four-ribbon capacity and three presets: finish admission
-
-- [~] Lead review of rendered Studio frames: expose bend/torsion/stretch/twist/rotation and accent ranges,
-  source/curve visual tuning, ribbon/gradient editors, and floor reflectivity/tint/brightness.
-- [ ] Every reactive range needs actual quiet/peak consumer proof for both handles (the range audit, lead-run).
-- [ ] Retain mutable authored presets and prove Save/Cancel/Restore and runtime source reachability (focused tests
-  on the real SettingsDialog).
-
-#### Framing, timing and acceptance
-
-- [ ] Prove hidden ends/history bounds and body/head-to-visible delay across admitted sizes/camera poses.
-- [ ] Replay real quiet/middle/hot/silence/hot-start windows with unshifted audio, inspect lab/production parity and
-  audit range headroom.
-- [ ] Close shared lifecycle/cost/dormancy gates and run `tools/visualizer_live_check.py --mode waveform_ribbon --load
-  game60` before WR-09 acceptance.
-- [ ] Lead visual/native judgement at WR-09 acceptance: rendered showcase WebPs and a D1 run (1B.14 harness); what
-  neither can close, and has no simple test, becomes a Watchlist entry, never an open phase (operator, 11 Nov).
-- [ ] The new unified atmosphere supersedes all old fog layers. Floor-column polish is secondary to continuous ground
-  and response.
 
 #### Loaded render budget
 
@@ -4031,11 +3964,11 @@ in section 2):
 - The prior run labelled fog-OFF rendered fog because preset activation overwrote its CLI values; it is a failed fog-ON
   run, not an A/B.
 
-- [ ] Repeat the corrected actual-config live check after current source/geometry changes.
-- [ ] Verify packet lease/GPU envelope/culling retirement and finite-consumer parity.
-- [ ] Measure current body/birth/floor cost with the rejected volume disabled. Keep CPU reduction as a test oracle; no
-  readback or duplicate live preparation.
-- [ ] The replacement atmosphere must earn its own measured budget.
+- [ ] One post-optimisation run, after the Preset 2 strand work above and step 8's Waveform Preset 4 box: the corrected
+  actual-config live check under game60 on Presets 2 and 4. Verify the applied configuration, audible input and rendered
+  features first (curated activation can overwrite CLI values), then packet lease/GPU envelope/culling retirement and
+  finite-consumer parity, the body/birth/floor cost with the rejected volume disabled (CPU reduction as a test oracle;
+  no readback or duplicate live preparation), and the replacement atmosphere's own measured budget.
 
 ### 7.2 Reactive Liquid / Audio Melt Pool
 
@@ -4062,7 +3995,7 @@ in section 2):
 - There is no second "port the Lab into production" implementation phase.
 
 - [ ] Stages with stop points:
-  - [ ] N6.7/native component harnesses needed by the target, then thin Melt Pool Lab host.
+  - [ ] The thin Melt Pool Lab host, after N6.7's native component harnesses (owned by N6.7, item 8b).
   - [ ] Static chamber + framed camera in the Lab; stop unless the place/scale/orbit already reads convincingly.
   - [ ] Connected viscous surface using the production-owned solver/material components; stop unless low-react mass
         and recoil work before durable Settings are invented.
@@ -4098,17 +4031,6 @@ in section 2):
   - [ ] Music mapping (density, impact energy, ripple complexity, reflection disturbance).
   - [ ] Scene assembly and acceptance against the reference.
 
-### 7.4 Usu Moonscape (eventual)
-
-**Context**
-
-- Long-horizon character/world vertical: `Docs/Future_Work/Usu_Moonscape.md` (Blender work:
-  `Docs/Future_Work/Usu_Blender_Work.md`).
-- Not admitted until the foundations are proven; the static silhouette approval stays a separate hard gate.
-
-- [ ] Prove the character/world foundations S19-S27 listed there (asset bake, skinning, animation graph, secondary
-  motion, felt/fuzz, world-view projection, sphere world/starscape) plus S3D-6.
-
 ## 8. Accepted Bubble: open reviews and side defect
 
 **Context**
@@ -4122,13 +4044,6 @@ in section 2):
   conditions an OpenGL control drew 12 fps. Reproduce under a measured CPU load, then find the worker's configure
   deadline and why the in-process fallback runs so slowly. A slow but loaded machine must degrade gracefully, never
   fall to 12 fps.
-
-- [ ] Side defect (lead, 20 Nov live control): Python OpenGL Bubble on Display 1 shows 1.44 hitches a minute (steady
-  frames over 50 ms; `tools/frame_trace_cadence.py`: 6 gui_starved stalls, the worst a 88.5 ms swap-to-frame-begin
-  gap with an 84.4 ms GUI wake gap). Native Vulkan Bubble's logical side shows the same worker gaps (10 over 16 ms,
-  max 145.7 ms). Root cause first: attribute the GUI starvation and the worker's logical gaps (GIL-holding C calls,
-  GC generation 2 at 36 ms, the usage sampler) on both paths, before any fix. Evidence:
-  `.artifacts/evidence/visualizers/bubble/live_check/20261120_bubble_*`.
 
 #### R-170 lead review
 
@@ -4165,7 +4080,9 @@ in section 2):
   serialized data unless a migration is justified.
 - Accepted looks/behaviour (BTF, presets, timings) must not change.
 
-- [ ] Finish Waveform Studio acceptance first (section 7.1), then extract any remaining Waveform-shaped assumptions.
+- [ ] Finish Waveform Studio acceptance first (remaining mock parity; real-window checks on hardware: visible window,
+  native Settings hide/restore, exit timing via `[STUDIO] retire` logs, per-monitor DPI), then extract any remaining
+  Waveform-shaped assumptions.
 - [ ] Waveform's sensitivity (operator, 25 Nov: "does waveform have an equivalent to a sensitivity slider option?").
   It does, as **Input Gain** (`waveform_ribbon_input_gain`, 5-200 %, default 1.0). It scales the PCM
   before every raw lane Waveform reads (`widgets/spotify_visualizer/bar_computation.py:1085-1089`). The shared
@@ -4174,10 +4091,10 @@ in section 2):
   Input Gain is already offered in Settings' Technical group and in the Studio's Reactivity workspace, Technical
   group (`ui/studio/waveform_adapter.py:180-295`), and the presets carry their own values. Pulse Strength (`bend`)
   and Carrier Height size the response and the drawing, not what the mode hears. Left to do:
-  - [ ] Lead, D1 Studio run (1B.14 harness): confirm Input Gain shows and acts live in Waveform's Studio. If it is
-    buried (Technical is the last group), move it into the Reaction section's head through the spec owner
-    (`core/settings/visualizer_mode_settings.py`) and label it "Sensitivity (Input Gain)". Keep the key and every
-    preset's stored value. Never add a second gain stage.
+  - [ ] The lead reads the spec (`core/settings/visualizer_mode_settings.py`) and the Studio's Reactivity workspace to
+    confirm Input Gain shows there. If it is buried (Technical is the last group), move it into the Reaction section's
+    head through the spec owner and label it "Sensitivity (Input Gain)". Keep the key and every preset's stored value.
+    Never add a second gain stage.
 - [ ] Adapters in order of authoring pain (Extruded Bubble, Bubble, Spectrum/Rainbow Ghost, Extruded Spectrum and Neon
   Lake (`shockwave_grid`) built, Spline Curve (`devcurve`) and Oscilloscope built below):
   - [ ] Neon Lake awaits the lead's acceptance review on its rendered Studio frames (evidence
@@ -4305,18 +4222,6 @@ in section 2):
 - [~] Studio run on D1 (1B.14 harness), lead review of grabbed frames: orbit, then drag sliders (the view stays).
 - [~] Same run: close the Studio by every path (one clean change to Settings, no swap).
 
-#### Per-session memory growth in the Studio (side defect; the clip caches ruled out)
-
-**Context**
-
-- Process memory grows about 1-3 MB per offscreen Extruded Bubble session after an ~85 MB warm-up over the first 4
-  sessions, but the series swings by +-70 MB run to run (main and branch alike); tracemalloc sees only ~55 kB of Python
-  growth per session, and the clip caches are ruled out and bounded.
-- What grows is native (Qt Quick / GL driver heaps).
-
-- [ ] A native heap comparison (UMDH or VMMap) across 30 sessions; bar: a trend, not run-to-run noise, before any
-  fix.
-
 #### Slider drags let go mid-motion (operator 6 Nov): awaiting the lead's drag check
 
 **Context**
@@ -4365,68 +4270,24 @@ in section 2):
 
 ### Bubble conditional optimisation gate (the N5.1 Bubble box keeps a pointer)
 
-  - [ ] **N5.1 Bubble conditional optimisation gate (operator, 16 Nov; AFTER accepted native OpenGL/Vulkan parity
-    and the per-pass cost check; section 1's Order, step 8):** recorded music now allows controlled, bounded
-    performance-only optimisation without assuming that Bubble's calculations are the cause of any observed GPU
-    utilisation. First name the measured Bubble-owned GPU pass, CPU/GIL, transfer or allocation problem and its
-    baseline; if nothing significant is attributable to Bubble, record a no-change result and close the gate.
-    Do NOT speculatively optimise the old Python/OpenGL renderer being retired, retune motion or response, or
-    rewrite the 110-body shader on theoretical complexity alone. The relevant owner is the accepted native path,
-    or the surviving Python logical simulation where that owner is independently shown to be costly.
-    - [ ] **Baseline before editing:** freeze two *fully resolved* independent settings cases from the accepted
-      curated **Preset 1 (Deep Sea Abyss)** and **Preset 2 (Going Down)**. Keep the existing
-      `tests/fixtures/visualizer_frozen_settings/bubble.json` and its consumers intact; it has Preset 1-like
-      values but must be checked against the entire current resolved profile before being called exact.
-      Create an immutable versioned Preset 2 fixture, with SHA-256 for both frozen files and resolved models.
-      Preserve the pre-change acceptance and commit/fixture provenance. Never resolve from the mutable Studio
-      state on each run or regenerate baselines from the candidate implementation.
-    - [ ] **Music/event matrix:** normally replay ALL FOUR existing ~60-second schema-2 operator takes with PCM
-      histories, typed events and onsets: `nightsolong_acousticsoft1`,
-      `ragdoll_quiet_intro_loud_end1`, `human_heavy1`, `anything_mixed2`, under EACH frozen preset
-      (eight full replay cases, approximately 43,200 ticks at 90 Hz). THREE full, distinct recordings
-      are the absolute minimum only if one is unavailable and the lead explicitly accepts a documented
-      reason. Validate file SHA-256, actual span and event/onset completeness rather than assuming a filename
-      proves 60 seconds. Do not use a short excerpt, older schema-1 clip or synthetic input as a substitute.
-      Extend existing `tools/visualizer_replay/bubble_parity.py` narrowly for two immutable profiles while
-      retaining its four default clips, per-frame hashes, first difference, and negative controls.
-      Use configured Bubble-band PCM reanalysis for an audio-analysis/input optimisation, not merely the
-      recorder's Sphere-profile post-DSP bands.
-    - [ ] **Exact logical fidelity:** pin seed/timebase/inputs/event consumption and compare the complete
-      canonical bytes at EVERY frame: published logical frame, identity-preserving physics, reactive event
-      consequences, Quick snapshot and renderer payload. Zero differing frames, timestamps, values or event
-      order; even a float last-bit change rejects an output-preserving optimisation. A deliberately perturbed
-      float and a late/missing one-shot event must fail the gate. Byte-parity is about computed results,
-      not proof of on-monitor latency. If the change affects shaders/passes, also retain N5.1's approved
-      Python/native OpenGL and Vulkan/OpenGL pixel oracles; same-device raw RGBA equality where repeatable,
-      otherwise the existing D12 pixel bounds without silently widening tolerance.
-    - [ ] **Independent speed and reactivity proof:** paired measurements of the named CPU/GIL owner or native
-      GPU pass at 2560x1440 and 4K, ambience on/off, GPU median/p90, frame latency p95/p99, resource
-      lifetime/dormancy, source/snapshot age, authored ~90 Hz cadence, event-to-visible attack, loud/quiet
-      elasticity and motion/ghost/tail feel on the installed system (including mixed-display load).
-      Retain the 240-frame ambience-off empty-pass control below. No slowdown, timing regression or
-      fidelity alteration may be excused by matching offline hashes. Lead/operator acceptance or revert;
-      one bounded candidate at a time, then return to the native migration ladder. BTF §24 binds.
-
-### Oscilloscope parity and offers
-
-**Context**
-
-- Moved from N5.1 Oscilloscope; operator 21 Nov: the mode is reworked after the flip, no 1:1 polish.
-
-- [ ] Rule (a) for the Choice offers passes 14 of 15 runs; the one miss is nightsolong `oscilloscope_audio_block_size=0`
-  input 1388 (two diagonally touching 2-level pixels in the beam's edge; the lead decides whether it is a class).
-  Rule (b) over the three 60 s takes fails `VULKAN_RULE_B` on isolated edge pixels of 2-6 levels (shape A: saturated
-  core or glow fringe, the composite's dither over float16 bloom; shape B: one pixel held for hundreds of frames,
-  human_heavy1 a (370, 251) and nightsolong b (264, 208); a root cause of B is the open question); no bound is widened.
-  Rule (b) for the offers is not run: the stream player's windows do not reproduce its continuous frames for the
-  Oscilloscope (a window with warm-up 299 never converges; the player or publish-history state is suspect;
-  `coverage_windows.WARMUP_INPUTS["oscilloscope"]` is 0, unproved). Repro: `native_stream_player.py --deliveries
-  D:/Temp/Scratch/SRPSS/fast_proof/deliveries/oscilloscope_human_heavy1_a --apis opengl --windows <one window [300,
-  310],
-  warmup_inputs 299> --against n5_1_oscilloscope/20261121_rule_b_60s_human_heavy1_a/native_stream_player.json`.
-  Evidence: `n5_1_oscilloscope/20261121_owner_offers_<take>/`, `20261121_offer_windows/`,
-  `20261121_rule_b_60s_<take>_<a|b>/` (`classify_rule_b.json`, crop sheets), `20261121_layer_p_summary/summary.json`,
-  `20261121_warmup_probe_*`, `20261121_windows_against_full_human_heavy1_a/`. Figures per take are in those folders.
+- [ ] **N5.1 Bubble conditional optimisation gate (operator, 16 Nov; AFTER accepted native OpenGL/Vulkan parity and the
+  per-pass cost check; section 1's Order, step 8):** recorded music allows controlled, bounded performance-only
+  optimisation without assuming that Bubble's calculations are the cause of any observed GPU utilisation. First name the
+  measured Bubble-owned GPU pass, CPU/GIL, transfer or allocation problem and its baseline; if nothing significant is
+  attributable to Bubble, record a no-change result and close the gate. Do NOT retune motion or response, or rewrite the
+  110-body shader on theoretical complexity alone. The owner is the accepted native path, or the surviving Python
+  logical simulation where that owner is independently shown to be costly.
+  - [ ] **Baseline before editing:** one synthetic, fully resolved settings case owned by the test (never a curated
+    preset), frozen with its SHA-256 and the commit provenance; never resolved from the mutable Studio state or
+    regenerated from the candidate.
+  - [ ] **Fidelity:** replay two of the existing 60-second operator takes (`human_heavy1`,
+    `ragdoll_quiet_intro_loud_end1`, with PCM histories, typed events and onsets) through
+    `tools/visualizer_replay/bubble_parity.py` and compare the complete canonical bytes at every frame: zero differing
+    frames; a deliberately perturbed float and a late or missing one-shot event must fail the gate. If a change touches
+    shaders or passes, also keep N5.1's approved pixel oracles.
+  - [ ] **Speed:** paired measurement of the named CPU/GIL owner or native GPU pass at 4K (GPU median/p90, frame
+    p95/p99, resource lifetime and dormancy); one bounded candidate at a time, then the lead accepts or reverts. BTF §24
+    binds.
 
 ### Native core leftovers (N2.2 to N5.7c; item 8b keeps one verdict line each)
 

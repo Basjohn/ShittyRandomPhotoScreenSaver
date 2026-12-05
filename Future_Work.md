@@ -272,3 +272,7 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   result).
 - A display move back to a display whose Visualizer shell already exists replays the 3D control hint (the transfer
   reuses the retained root and does not re-project `controlHintShown`); fix at the transfer edge.
+- Usu Moonscape (eventual): a long-horizon character/world vertical (`Docs/Future_Work/Usu_Moonscape.md`, Blender work
+  `Docs/Future_Work/Usu_Blender_Work.md`); the static silhouette approval stays a separate hard gate, and the
+  foundations S19-S27 (asset bake, skinning, animation graph, secondary motion, felt/fuzz, world-view projection, sphere
+  world/starscape) plus S3D-6 are proved first.
