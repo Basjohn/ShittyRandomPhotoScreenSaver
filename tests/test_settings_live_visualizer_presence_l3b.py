@@ -65,6 +65,12 @@ def vrig(real_rig, monkeypatch):  # noqa: F811
         def set_edit_orbit_publication_callback(self, _callback):
             return None
 
+        def retire(self):
+            """The real owner's rule: a second retirement answers False (``QuickDisplayUnit.retire`` then blocks)."""
+            if self.is_retired:
+                return False
+            return super().retire()
+
     monkeypatch.setattr(owner_module, "QuickDisplayVisualizerOwner", _Owner)
     _capable(rig.manager)
     reloads: list[str] = []
@@ -366,3 +372,357 @@ def test_negative_control_a_retained_route_keeps_every_retired_owner(vrig, monke
     finally:
         gc.enable()
         kept.clear()
+
+
+# === L3-b audit (6 Dec) =================================================================================================
+
+# --- M1: a leaf the table does not name rebuilds with the flip -----------------------------------------------------------
+
+_UNNAMED_REAL_LEAVES = ("monitor", "position", "mode_activation", "expanded_display_requested")
+
+
+def _moved(value):
+    """Another value of the same kind (synthetic, never an operator's)."""
+    if isinstance(value, bool):
+        return not value
+    if isinstance(value, (int, float)):
+        return value + 1
+    if isinstance(value, dict):
+        return {**value, "synth_moved": True}
+    return f"{value}-synth"
+
+
+@pytest.mark.parametrize("leaf", [*_UNNAMED_REAL_LEAVES, "synth_unnamed"])
+def test_an_unnamed_leaf_changed_with_the_switch_still_rebuilds(real_rig, leaf):  # noqa: F811
+    rig, _manager = real_rig
+    _capable(rig.manager)
+    section = dict(rig.manager.get(_SECTION))
+    assert live._group_of_leaf(_SECTION, leaf) is None          # each is a rebuild on its own
+    plan, why = live.classify_changes({_SECTION: (section, {**section, "enabled": False,
+                                                           leaf: _moved(section.get(leaf, 0))})})
+    assert plan is None and leaf in why
+
+
+@pytest.mark.parametrize("leaf", [*_UNNAMED_REAL_LEAVES, "synth_unnamed"])
+def test_negative_control_m1_every_changed_leaf_joining_the_presence_hot_applies_it(real_rig, monkeypatch, leaf):  # noqa: F811
+    rig, _manager = real_rig
+    _capable(rig.manager)
+    section = dict(rig.manager.get(_SECTION))
+    monkeypatch.setattr(live, "_presence_leaf_groups", lambda key, start, current, leaves: (
+        {name: live.VISUALIZER_PRESENCE for name in leaves}
+        if key == _SECTION and live._visualizer_switched_on(start) != live._visualizer_switched_on(current) else {}))
+    plan, _why = live.classify_changes({_SECTION: (section, {**section, "enabled": False,
+                                                            leaf: _moved(section.get(leaf, 0))})})
+    assert plan is not None                                     # the pre-audit rule: the unnamed leaf hot-applies
+
+
+def test_the_overlays_changed_with_the_switch_keep_their_own_group(real_rig):  # noqa: F811
+    rig, _manager = real_rig
+    _capable(rig.manager)
+    section = dict(rig.manager.get(_SECTION))
+    overlays = section.get("fullscreen_overlays")
+    plan, why = live.classify_changes({_SECTION: (section, {**section, "enabled": False,
+                                                           "fullscreen_overlays": _moved(overlays or {})})})
+    assert plan is not None and plan.groups == {live.VISUALIZER_PRESENCE, live.VISUALIZER_HUD}, why
+
+
+# --- S1: a construct that raises after the attach leaves no owner on the unit --------------------------------------------
+
+def _raise_at(m, point: str):
+    from widgets.spotify_visualizer import visualizer_host_binding as binding_module
+
+    def _boom(*_a, **_k):
+        raise RuntimeError(f"synthetic failure at {point}")
+
+    if point == "authored layout":
+        m.monkeypatch.setattr(binding_module.VisualizerHostBinding, "install_authored_layout", _boom)
+    elif point == "input admissions":
+        m.monkeypatch.setattr(binding_module, "install_visualizer_input_admissions", _boom)
+    else:
+        m.monkeypatch.setattr(m.manager, "_refresh_all_quick_context_menus", _boom)
+
+
+_RAISE_POINTS = ("authored layout", "input admissions", "context menus")
+
+
+def _unit_retire_would_succeed(unit) -> bool:
+    """``QuickDisplayUnit.retire``'s Visualizer step: blocked only by an attached owner whose retire answers False."""
+    owner = unit.visualizer_owner
+    return owner is None or bool(owner.retire())
+
+
+@pytest.mark.parametrize("point", _RAISE_POINTS)
+def test_s1_a_construct_raising_after_the_attach_releases_the_unit(vrig, point):
+    m = vrig
+    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    _raise_at(m, point)
+    with pytest.raises(RuntimeError, match="synthetic failure"):
+        m.manager._admit_quick_visualizer(list(m.manager._live_quick_units()))
+    assert len(m.owners) == 1 and m.owners[0].is_retired
+    assert _attached(m) == [] and m.manager._quick_visualizer_owner is None
+    assert all(_unit_retire_would_succeed(unit) for unit in m.manager.displays)
+    assert m.manager._quick_visualizer_construct_result == "exception"
+
+
+@pytest.mark.parametrize("point", _RAISE_POINTS)
+def test_s1_on_the_live_route_it_is_the_labelled_rebuild_with_the_unit_released(vrig, caplog, point):
+    m = vrig
+    _start_off(m)
+    _raise_at(m, point)
+    with caplog.at_level(logging.INFO):
+        _session(m, True)
+        _close(m.rig)
+    assert m.rig.stops == REBUILD
+    assert "presence: RuntimeError: synthetic failure" in caplog.text
+    assert _attached(m) == [] and all(_unit_retire_would_succeed(unit) for unit in m.manager.displays)
+    assert m.manager._quick_visualizer_construct_result == "exception"
+
+
+# --- S5: the REAL owner, admitted and retired live, is freed by reference counting --------------------------------------
+
+@pytest.fixture
+def real_owner_rig(real_rig):  # noqa: F811
+    """The real ``QuickDisplayVisualizerOwner`` through the real ``construct`` (offscreen, never shown). With no process
+    supervisor here its first configure runs in process (the engine-worker session is refused at its link)."""
+    rig, manager = real_rig
+    _capable(rig.manager)
+    m = SimpleNamespace(rig=rig, manager=manager, owners=[], reloads=[], monkeypatch=None)
+    try:
+        yield m
+    finally:
+        if manager._quick_visualizer_owner is not None:
+            manager._commit_quick_visualizer_presence(False)
+
+
+def _real_cycles(m, count: int) -> list:
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    refs = []
+    _start_off(m)
+    for _ in range(count):
+        for value in (True, False):
+            _session(m, value)
+            _close(m.rig)
+            assert m.rig.stops == []
+            owner = _running(m)
+            if owner is not None:
+                assert type(owner) is QuickDisplayVisualizerOwner
+                refs.append(weakref.ref(owner))
+            del owner
+    return refs
+
+
+def test_s5_real_owners_retired_live_are_freed_without_a_collection(real_owner_rig):
+    m = real_owner_rig
+    gc.disable()
+    try:
+        refs = _real_cycles(m, 3)
+        _deliver()
+        assert len(refs) == 3
+        assert [ref() for ref in refs] == [None] * 3
+    finally:
+        gc.enable()
+
+
+def test_negative_control_s5_a_unit_that_keeps_the_detached_real_owner_keeps_it(real_owner_rig, monkeypatch):
+    from rendering.quick.display_unit import QuickDisplayUnit
+
+    m = real_owner_rig
+    kept: list = []
+    real = QuickDisplayUnit.detach_visualizer_owner
+    monkeypatch.setattr(QuickDisplayUnit, "detach_visualizer_owner",
+                        lambda self, owner: kept.append(owner) or real(self, owner))
+    gc.disable()
+    try:
+        refs = _real_cycles(m, 2)
+        assert len(refs) == 2 and all(ref() is not None for ref in refs)
+    finally:
+        gc.enable()
+        kept.clear()
+
+
+# --- S2: the close's one collection runs after the retire, before the unpark ----------------------------------------------
+
+def _record_order(m, events: list):
+    m.monkeypatch.setattr(m.rig.engine, "_gc_policy",
+                          SimpleNamespace(collect_closed_settings_session=lambda: events.append("collect")),
+                          raising=False)
+    manager_type = type(m.manager)
+    real_commit, real_park = manager_type._commit_quick_visualizer_presence, manager_type.set_settings_session_park
+    m.monkeypatch.setattr(manager_type, "_commit_quick_visualizer_presence",
+                          lambda self, enabled: events.append("retire") or real_commit(self, enabled))
+    m.monkeypatch.setattr(manager_type, "set_settings_session_park",
+                          lambda self, parked: events.append(("park", parked)) or real_park(self, parked))
+
+
+def test_s2_a_presence_close_collects_once_after_the_retire_and_before_the_unpark(vrig):
+    m = vrig
+    _admit_at_start(m)
+    events: list = []
+    _record_order(m, events)
+    _session(m, False)
+    del events[:]
+    _close(m.rig)
+    assert m.rig.stops == []
+    assert events.count("collect") == 1
+    assert events.index("retire") < events.index("collect") < events.index(("park", False))
+
+
+def test_negative_control_s2_the_collection_first_runs_before_the_retire(vrig, monkeypatch):
+    from engine import settings_session
+
+    m = vrig
+    _admit_at_start(m)
+    events: list = []
+    _record_order(m, events)
+    monkeypatch.setattr(settings_session, "_collects_after_the_retire", lambda _plan: False)
+    _session(m, False)
+    del events[:]
+    _close(m.rig)
+    assert events.index("collect") < events.index("retire")
+
+
+# --- S4: the remaining mutations no test caught -------------------------------------------------------------------------
+
+def _record_presence_order(m, events: list):
+    manager_type = type(m.manager)
+    real_park, real_ready = manager_type.set_settings_session_park, manager_type._expanded_display_ready
+    real_admit = manager_type._admit_live_visualizer
+    m.monkeypatch.setattr(manager_type, "set_settings_session_park",
+                          lambda self, parked: events.append(("park", parked)) or real_park(self, parked))
+    m.monkeypatch.setattr(manager_type, "_expanded_display_ready",
+                          lambda self: events.append("expanded ready") or real_ready(self))
+    m.monkeypatch.setattr(manager_type, "_admit_live_visualizer",
+                          lambda self, units: events.append("admit") or real_admit(self, units))
+
+
+def test_s4e_the_expanded_display_is_evaluated_after_the_unpark(vrig):
+    m = vrig
+    _start_off(m)
+    events: list = []
+    _record_presence_order(m, events)
+    _session(m, True)
+    _close(m.rig)
+    assert m.rig.stops == [] and _running(m) is not None
+    assert events.index(("park", False)) < events.index("expanded ready")
+
+
+def test_negative_control_s4e_without_the_finish_the_expanded_display_is_never_evaluated(vrig, monkeypatch):
+    m = vrig
+    _start_off(m)
+    events: list = []
+    _record_presence_order(m, events)
+    monkeypatch.setattr(type(m.manager), "finish_live_presence", lambda self, admitted: None)
+    _session(m, True)
+    _close(m.rig)
+    assert "expanded ready" not in events
+
+
+def test_s4f_the_presence_stage_runs_before_the_unpark(vrig):
+    m = vrig
+    _start_off(m)
+    events: list = []
+    _record_presence_order(m, events)
+    _session(m, True)
+    del events[:]
+    _close(m.rig)
+    assert events.index("admit") < events.index(("park", False))
+
+
+def test_negative_control_s4f_a_presence_stage_after_the_unpark_is_seen(vrig, monkeypatch):
+    m = vrig
+    _start_off(m)
+    events: list = []
+    _record_presence_order(m, events)
+    manager_type = type(m.manager)
+    real_apply, real_finish = manager_type.apply_live_presence, manager_type.finish_live_presence
+    held: list = []
+    monkeypatch.setattr(manager_type, "apply_live_presence", lambda self, plan: held.append(plan) or ())
+    monkeypatch.setattr(manager_type, "finish_live_presence",
+                        lambda self, admitted: real_finish(self, real_apply(self, held.pop())))
+    _session(m, True)
+    del events[:]
+    _close(m.rig)
+    assert events.index(("park", False)) < events.index("admit")
+
+
+def _dimming_close_with_a_mismatch(m):
+    owner = _admit_at_start(m)
+    m.monkeypatch.setattr(type(m.manager), "live_visualizer_store_mismatch", lambda self: "synthetic mismatch")
+    m.rig.open()
+    m.rig.manager.set("accessibility.dimming.opacity", int(m.rig.manager.get("accessibility.dimming.opacity") or 0) + 1)
+    _deliver()
+    _close(m.rig)
+    return owner
+
+
+def test_s4g_only_a_presence_plan_is_exempt_from_the_kept_owner_check(vrig):
+    m = vrig
+    _dimming_close_with_a_mismatch(m)
+    assert m.rig.stops == REBUILD
+
+
+def test_negative_control_s4g_an_exemption_for_every_plan_keeps_the_generation(vrig, monkeypatch):
+    from engine import settings_session
+
+    m = vrig
+    monkeypatch.setattr(settings_session, "_plan_replaces_the_visualizer", lambda _plan: True)
+    _dimming_close_with_a_mismatch(m)
+    assert m.rig.stops == []
+
+
+@pytest.fixture
+def display_log(caplog):
+    """The display logger's records (it does not propagate to the root handler ``caplog`` reads)."""
+    display = logging.getLogger("engine.display")
+    display.addHandler(caplog.handler)
+    try:
+        yield caplog
+    finally:
+        display.removeHandler(caplog.handler)
+
+
+def test_s4_no_unit_chosen_ends_with_no_owner_as_a_fresh_start_would(vrig, monkeypatch, display_log):
+    caplog = display_log
+    m = vrig
+    _start_off(m)
+    monkeypatch.setattr(m.manager, "_resolve_visualizer_requested_screen_index", lambda _widgets: 7)
+    with caplog.at_level(logging.INFO):
+        _session(m, True)
+        _close(m.rig)
+    assert m.rig.manager.get(_SWITCH) is True and _running(m) is None and m.owners == []
+    assert _fresh_start_refuses(m)
+    _assert_the_store_runs(m)
+    assert "Live Visualizer admission: requested_display_not_participating" in caplog.text
+
+
+def test_s4_family_not_effective_ends_with_no_owner_as_a_fresh_start_would(vrig, display_log):
+    caplog = display_log
+    m = vrig
+    _start_off(m)
+    with caplog.at_level(logging.INFO):
+        m.rig.open()
+        m.rig.manager.set(_SWITCH, True)
+        m.rig.manager.set("widgets.family_activation.visualizers", False)
+        _deliver()
+        _close(m.rig)
+    assert m.rig.stops == [] and _running(m) is None and m.owners == []
+    assert _fresh_start_refuses(m)
+    _assert_the_store_runs(m)
+    assert "Live Visualizer admission: visualizer_capability_not_effective" in caplog.text
+
+
+def test_negative_control_s4_an_admission_past_the_family_gate_builds_an_owner_the_store_refuses(vrig, monkeypatch):
+    from engine import display_manager
+    from widgets.spotify_visualizer import visualizer_host_binding
+
+    m = vrig
+    _start_off(m)
+    m.rig.open()
+    m.rig.manager.set(_SWITCH, True)
+    m.rig.manager.set("widgets.family_activation.visualizers", False)
+    _deliver()
+    for module in (display_manager, visualizer_host_binding):     # both gates read the family as effective
+        monkeypatch.setattr(module, "is_widget_family_effective", lambda _widgets, _family: True)
+    _close(m.rig)
+    assert _running(m) is not None                    # an owner under a store whose family switch is off

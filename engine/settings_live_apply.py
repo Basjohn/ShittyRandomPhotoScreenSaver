@@ -323,12 +323,15 @@ def _visualizer_switched_on(section: Any) -> bool:
 def _presence_leaf_groups(key: str, start: Any, current: Any, leaves: list[str]) -> dict[str, str]:
     """``{leaf: presence group}`` for the changed leaves an owner turned on or off carries with it.
 
-    The Visualizer section whose own switches turn the owner on or off: every changed leaf is the new owner's (it is
-    built from the store) or the retired one's, except the overlays (``VISUALIZER_HUD``: published to the scene, which
-    outlives the owner). Anything else: nothing (the table decides leaf by leaf)."""
+    The Visualizer section whose own switches turn the owner on or off: a changed leaf the table names in a group the
+    new owner takes from the store at ``construct`` (``_CARRIED_BY_A_NEW_VISUALIZER``: the mode and the per-mode look)
+    is carried by the presence. Every other leaf keeps its own classification (L3-b audit M1): the overlays stay
+    ``VISUALIZER_HUD`` (the scene keeps them), and a leaf the table does not name (``monitor``, ``position``,
+    ``mode_activation``, ``expanded_display_requested``) still rebuilds with the flip. Anything else: nothing."""
     if key != _VISUALIZER_ROOT or _visualizer_switched_on(start) == _visualizer_switched_on(current):
         return {}
-    return {leaf: VISUALIZER_PRESENCE for leaf in leaves if _group_of_leaf(key, leaf) != VISUALIZER_HUD}
+    return {leaf: VISUALIZER_PRESENCE for leaf in leaves
+            if _group_of_leaf(key, leaf) in _CARRIED_BY_A_NEW_VISUALIZER}
 
 
 def presence_change_key(changes: Mapping[str, tuple[Any, Any]]) -> str | None:

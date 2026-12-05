@@ -535,6 +535,15 @@ class VisualizerHostBinding:
                 self.release_routes()
             if not owner.is_retired:
                 owner.retire()
+            # L3-b audit S1: a raise after the attach (authored layout, input admissions, menus) leaves the unit holding
+            # the retired owner, so the unit's own retirement waits on a runtime that never joins. Release it as
+            # ``retire`` does: detach from the unit, drop the scene's unowned admission.
+            if owner.is_retired and getattr(chosen, "visualizer_owner", None) is owner:
+                chosen.detach_visualizer_owner(owner)
+                discard = getattr(getattr(getattr(chosen, "runtime", None), "scene_controller", None),
+                                  "discard_unowned_visualizer_admission", None)
+                if callable(discard):
+                    discard()
             raise
 
         logger.info(

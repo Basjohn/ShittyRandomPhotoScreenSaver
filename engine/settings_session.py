@@ -915,6 +915,16 @@ def _collect_closed_dialog(engine) -> float | None:
     return (time.perf_counter() - started) * 1000
 
 
+def _collects_after_the_retire(plan) -> bool:
+    """L3-b audit S2: a plan that retires an owner moves the close's one collection from before the apply to the
+    resume, which the apply calls after the presence stage and while the Visualizer is still parked. The collection then
+    also sees whatever the retire left, before a freeze retry at the end of the close could freeze it for the
+    generation's life. Every other plan keeps the collection first."""
+    from engine.settings_live_apply import PRESENCE_GROUPS
+
+    return bool(plan.groups & PRESENCE_GROUPS)
+
+
 def _apply_appearance_in_place(engine, session: SettingsSession):
     """The appearance-only close (L2-b): collect the dialog's garbage, then ONE apply call on the kept generation
     (``engine.settings_live_apply.apply_live_appearance``), which unparks the Visualizer at its own point in the order.
@@ -931,12 +941,16 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
         logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s: the display generation is not the "
                        "session's; full rebuild", session.serial)
         return None
-    collect_ms = _collect_closed_dialog(engine)
+    after_retire = _collects_after_the_retire(plan)
+    collect_ms = None if after_retire else _collect_closed_dialog(engine)
     if SOURCES in plan.groups and not _reinitialize_sources(engine, session):
         return None
     resumed = {"value": False, "ran": False}
 
     def resume() -> None:
+        nonlocal collect_ms
+        if after_retire:
+            collect_ms = _collect_closed_dialog(engine)     # L3-b audit S2: the same one collection, after the retire
         resumed["ran"] = True
         resumed["value"] = bool(manager.set_settings_session_park(False))
 

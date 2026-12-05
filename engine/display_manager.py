@@ -1897,38 +1897,14 @@ class DisplayManager(QObject):
         return self._admit_live_visualizer(list(self._live_quick_units()))
 
     def _admit_live_visualizer(self, units: list[QuickDisplayUnit]) -> bool:
-        """``_admit_quick_visualizer``'s gates and choice over the live units, then ``VisualizerHostBinding.construct``
-        (which gates on the owner's own switches, starts it parked inside a Settings session, binds Media, installs the
-        authored layout and the input admissions). The expanded-display evaluation is ``finish_live_presence``'s."""
+        """The start-up admission itself (``_admit_quick_visualizer``: gates, unit choice, ``construct``, the outcome
+        record, an "exception" outcome when construct raises) over the live units; it differs only in leaving the
+        expanded-display evaluation to ``finish_live_presence`` and in writing no monitor bindings (a fresh start's
+        ``ensure_widget_monitor_bindings`` runs before its snapshot; the live route reads the bindings the store holds)."""
 
-        if self._quick_visualizer_owner is not None:
-            raise RuntimeError("Quick visualizer owner already admitted")
-        self._set_quick_visualizer_construct_outcome("not_attempted")
-        widgets = self._widgets_config_snapshot
-        section = widgets.get("spotify_visualizer", {})
-        chosen = None
-        reason = None
-        if not isinstance(section, dict):
-            reason = "invalid_visualizer_section"
-        elif not is_widget_family_effective(widgets, "visualizers"):
-            reason = "visualizer_capability_not_effective"
-        else:
-            from rendering.quick.visualizer_admission import resolve_quick_visualizer_owner_unit
-
-            requested = self._resolve_visualizer_requested_screen_index(widgets)
-            chosen = resolve_quick_visualizer_owner_unit(requested, units)
-            if chosen is None:
-                reason = ("requested_display_not_participating" if requested >= 0
-                          else "no_participating_quick_display")
-        admitted = chosen is not None and bool(_visualizer_host_binding(self).construct(chosen))
-        self._log_quick_visualizer_routing_trace(
-            units, chosen=chosen,
-            construct_result="admitted" if admitted else (
-                "rejected" if reason is not None else self._quick_visualizer_construct_result),
-            reject_reason=None if admitted else (reason or self._quick_visualizer_construct_reject_reason),
-        )
+        admitted = self._admit_quick_visualizer(units, defer_expanded_ready=True)
         logger.info("[SETTINGS_SESSION] Live Visualizer admission: %s",
-                    "admitted" if admitted else (reason or self._quick_visualizer_construct_reject_reason))
+                    "admitted" if admitted else self._quick_visualizer_construct_reject_reason)
         return admitted
 
     def _complete_live_visualizer_reactivation(self, mode_id: str, *, expected_owner: Any, expected_mode: str) -> None:
@@ -3834,12 +3810,18 @@ class DisplayManager(QObject):
     def _admit_quick_visualizer(
         self,
         participants: list[QuickDisplayUnit],
+        *,
+        defer_expanded_ready: bool = False,
     ) -> bool:
         """Admit one owner on its participating assigned display.
 
         CUSTOM and Media-derived routes use the same admission boundary. An
         unavailable assignment stays suppressed until a topology replacement
         returns it; ALL chooses the first participating display.
+
+        ``defer_expanded_ready`` (L3-b, the Settings close's live admission): the
+        same gates, unit choice, construct and outcome record, but the expanded
+        display's evaluation is left to the caller (it runs after the unpark).
         """
 
         if self._quick_visualizer_owner is not None:
@@ -3859,6 +3841,9 @@ class DisplayManager(QObject):
                 reason = None
             elif reason is None:
                 reason = self._quick_visualizer_construct_reject_reason
+            elif result is not None:
+                # A gate's refusal before construct is the outcome too (L3-b audit: the live route reports it).
+                self._set_quick_visualizer_construct_outcome(result, reason)
             self._log_quick_visualizer_routing_trace(
                 participants,
                 chosen=chosen,
@@ -3903,7 +3888,10 @@ class DisplayManager(QObject):
                 ),
             )
         try:
-            admitted = self._construct_quick_visualizer_owner_on(chosen)
+            if defer_expanded_ready:
+                admitted = bool(_visualizer_host_binding(self).construct(chosen))
+            else:
+                admitted = self._construct_quick_visualizer_owner_on(chosen)
         except Exception as exc:
             if self._quick_visualizer_construct_result != "exception":
                 self._set_quick_visualizer_construct_outcome(
