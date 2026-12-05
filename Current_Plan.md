@@ -2543,10 +2543,19 @@ Context
   racing background write); a revert writes the journaled `ui.*` view-state keys back (decide whether view state
   should be left alone).
 
-#### L2-e: Undo covers theme clicks and Arrange Apply
+#### L2-e: Undo covers theme clicks and Arrange Apply (merged 5 Dec; leftovers)
 
-- [ ] L2-e, the complement: Undo covers theme clicks and Arrange Apply as steps (today `SettingsUndo`
-  records slider and visual-editor gestures only). Undo is for the last step, Revert for the session.
+- L2-e: MERGED 5 Dec. Reference: "L2-e as built" in `Docs/Future_Work/Live_Settings_L2_Readiness.md`. A Settings
+  theme click, a Widget theme click, the Linked/Independent toggle and an Arrange Apply are each one Undo step
+  (`store_step` in `ui/settings_undo.py`: the keys written during the click with their values before and after). A
+  step is applied only while the store still holds exactly what it left; otherwise it is refused and dropped, so an
+  Undo never wipes a later edit. Pending tab saves are flushed first. While an Arrange draft is unapplied no store
+  step runs and the step is kept. `core/settings/store_write_back.py` is the one write-back, shared with
+  `revert_session`. Undo is for the last step, Revert for the session.
+- [ ] L2-e: a refused Undo or Redo is only a log line (the dialog has no transient notice), so Ctrl+Z appears to do
+  nothing. Give the dialog one short notice for it ("changed since", "finish Arrange first"), in the Settings style.
+- [ ] L2-e unproven: a real checkbox click (tests queue the tab save directly); the Visualizers tab's pending save
+  at Undo time; a Guided Setup Arrange draft inside the dialog holding store steps; no live run.
 
 #### L2 leftovers (readiness items and a test side defect)
 
