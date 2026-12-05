@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QColor, QFont
-from PySide6.QtWidgets import QComboBox, QSizePolicy
+from PySide6.QtWidgets import QComboBox, QSizePolicy, QWidget
 
 from ui.tabs import shared_styles
 from ui.widgets.combo_knob_overlay import ComboKnobController
+from ui.widgets.continuous_border import stroke_rounded_border, theme_color
 from ui.widgets.control_shadow import attach_control_shadow
 
 
@@ -93,8 +94,43 @@ class StyledComboBox(QComboBox):
         style_combo_popup(self, self._popup_stylesheet)
 
 
+class ComboPopupOutline(QWidget):
+    """The combo list's one outline, stroked as a single continuous path of the field's own border width.
+
+    The view's style-sheet border is transparent (it only reserves the width), because a style sheet draws a rounded
+    border as separate edge and corner segments: thinner and uneven at the corners, with seams on translucent
+    colours. This overlay sits over the view and strokes ``combo.popup.border`` once, fully inside the view, at
+    ``COMBOBOX_BORDER_PX`` (the field's ``border: Npx``) and the view's own corner radius."""
+
+    BASE_RADIUS = 14.0          # the radius of ``COMBOBOX_POPUP_VIEW_STYLE``'s ``@@radius:14@@``
+
+    def __init__(self, view: QWidget) -> None:
+        super().__init__(view)
+        self._view = view
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        view.installEventFilter(self)
+        self._fit()
+
+    def _fit(self) -> None:
+        self.setGeometry(self._view.rect())
+        self.raise_()
+
+    def eventFilter(self, watched, event) -> bool:  # type: ignore[override]
+        if watched is self._view and event.type() in (QEvent.Type.Resize, QEvent.Type.Show,
+                                                      QEvent.Type.ChildAdded, QEvent.Type.Polish):
+            self._fit()
+        return False
+
+    def paintEvent(self, _event) -> None:  # type: ignore[override]
+        from core.settings.surface_borders import settings_corner_radius
+        stroke_rounded_border(self, theme_color("combo.popup.border"), float(shared_styles.COMBOBOX_BORDER_PX),
+                              settings_corner_radius(self.BASE_RADIUS))
+
+
 def style_combo_popup(combo: QComboBox, popup_stylesheet: Optional[str] = None) -> None:
-    """Skin a custom combo's popup: one rounded outline, drawn by the view only.
+    """Skin a custom combo's popup: one rounded outline, painted once over the view.
 
     Called from ``showPopup`` (never the constructor: ``view()`` creates Qt's
     popup container, and constructor-time containers caused Settings flicker).
@@ -102,6 +138,8 @@ def style_combo_popup(combo: QComboBox, popup_stylesheet: Optional[str] = None) 
     popup_view = combo.view()
     if popup_view is None:
         return
+    if popup_view.findChild(ComboPopupOutline) is None:
+        ComboPopupOutline(popup_view)
     popup_view.setProperty("customComboPopup", True)
     popup_view.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
     if popup_stylesheet:
@@ -119,5 +157,11 @@ def style_combo_popup(combo: QComboBox, popup_stylesheet: Optional[str] = None) 
         # The container is a top-level popup window: its corners outside the
         # view's rounded border must be see-through, not the style's framed fill.
         container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        # A Popup window gets the native Windows drop shadow unless told not to: a rectangle that ignores the
+        # rounded outline and showed as a square frame outside the list's top corners. The window is hidden
+        # here (this runs before the popup opens), so setting the flag does not flicker it.
+        flags = container.windowFlags()
+        if not flags & Qt.WindowType.NoDropShadowWindowHint:
+            container.setWindowFlags(flags | Qt.WindowType.NoDropShadowWindowHint)
         if container.styleSheet() != shared_styles.COMBOBOX_POPUP_CONTAINER_STYLE:
             container.setStyleSheet(shared_styles.COMBOBOX_POPUP_CONTAINER_STYLE)
