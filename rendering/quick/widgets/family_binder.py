@@ -303,6 +303,8 @@ class OrdinaryFamilyPresentationBinder:
         index = self._bound_widget_ids.index(identity)
         presentation = self._bound.pop(index)
         self._bound_widget_ids.pop(index)
+        # L3-a: what a live apply presented to this instance goes with it (a later admission records its own).
+        self._presented_inputs.pop(identity, None)
 
         retired = False
         try:
@@ -319,6 +321,81 @@ class OrdinaryFamilyPresentationBinder:
                 f"retained family refused mid-generation retirement: {identity}"
             )
         return True
+
+    def _adapter_for(self, widget_id: str) -> Any:
+        return next((candidate for candidate in self._adapters
+                     if candidate.presentation_component(widget_id) is not None), None)
+
+    def admitted_widget_ids(self, widgets_config: Mapping[str, object] | None) -> tuple[str, ...]:
+        """The instances a fresh ``bind`` of ``widgets_config`` admits here, in its build order (family effective,
+        instance enabled, monitor route admits this display); the per-instance geometry and build outcome are not
+        judged here."""
+
+        config: Mapping[str, object] = widgets_config if isinstance(widgets_config, Mapping) else {}
+        admitted: list[str] = []
+        for adapter in self._adapters:
+            if not self._runtime_manager.is_family_effective(config, adapter.family_id):
+                continue
+            admitted.extend(
+                widget_id for widget_id in adapter.enabled_instance_ids(config)
+                if widget_route_admits_screen(widget_id, config, self._screen_index,
+                                              display_identity=self._display_identity))
+        return tuple(admitted)
+
+    def admit_live_widget(
+        self,
+        widget_id: str,
+        widgets_config: Mapping[str, object] | None,
+        shadow_values: Mapping[str, object],
+        geometry: OverlayWidgetGeometry,
+    ) -> BoundFamilyPresentation:
+        """L3-a: build ONE instance a fresh bind of ``widgets_config`` admits here, after this generation's ``bind``.
+
+        The same adapter ``build`` a bind runs (same snapshot, display context, shadow values, runtime manager and
+        generation), held in the bind's build order and activated as a bind activates it. What it was built from is
+        recorded as this instance's presented inputs, so a later live appearance apply compares with it. Raises
+        ``LiveApplyUnavailable`` when a fresh bind would not admit it here, it is already bound, or the build or the
+        activation fails (the caller rebuilds; anything built is owned first, so the rebuild's ``retire_all`` covers it).
+        """
+
+        identity = str(widget_id or "").strip()
+        if self._retired or not self._bound_once:
+            raise LiveApplyUnavailable("the family binder is retired or has not bound this generation")
+        if identity in self._bound_widget_ids:
+            raise LiveApplyUnavailable(f"{identity}: already bound on this display")
+        config: Mapping[str, object] = widgets_config if isinstance(widgets_config, Mapping) else {}
+        adapter = self._adapter_for(identity)
+        order = self.admitted_widget_ids(config)
+        if adapter is None or identity not in order:
+            raise LiveApplyUnavailable(f"{identity}: a fresh bind would not admit it on this display")
+        shadows = dict(shadow_values)
+        retained = adapter.build(
+            widget_id=identity,
+            widgets_config=config,
+            host=self._host,
+            geometry=geometry,
+            display_bounds=self._display_bounds,
+            display_identity=self._display_identity,
+            shadow_values=shadows,
+            runtime_manager=self._runtime_manager,
+            runtime_generation=self._runtime_generation,
+        )
+        if retained is None:
+            raise LiveApplyUnavailable(f"{identity}: its family refused the build")
+        # The bind's build order over the same snapshot: before the first bound instance a fresh bind builds later.
+        rank = {bound_id: position for position, bound_id in enumerate(order)}
+        index = next((position for position, bound_id in enumerate(self._bound_widget_ids)
+                      if rank.get(bound_id, len(order)) > rank[identity]), len(self._bound_widget_ids))
+        self._bound.insert(index, retained)
+        self._bound_widget_ids.insert(index, identity)
+        self._presented_inputs[identity] = (config, shadows)
+        activate = getattr(retained, "activate", None)
+        if self._thread_manager is not None and callable(activate):
+            try:
+                activate(self._thread_manager)
+            except Exception as exc:
+                raise LiveApplyUnavailable(f"{identity}: activation failed: {type(exc).__name__}: {exc}") from None
+        return retained
 
     def apply_live_appearance(
         self,

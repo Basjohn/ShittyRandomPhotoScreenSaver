@@ -58,6 +58,9 @@ from .widgets.host import OverlayWidgetGeometry
 
 logger = get_logger(__name__)
 
+#: No committed geometry (before ``bind_families`` and after retirement, which drops the manager-reading resolvers).
+_NO_COMMITTED_RESOLVERS = (lambda _widget_id: None, lambda _widget_id: None, lambda _widget_id, _variant: None)
+
 
 class QuickDisplayPresenter:
     """Bind + place one display generation's ordinary families under option A."""
@@ -89,6 +92,7 @@ class QuickDisplayPresenter:
         self._last_stack_result = None
         self._bound_once = False
         self._retired = False
+        self._committed_resolvers = _NO_COMMITTED_RESOLVERS
 
     @property
     def is_retired(self) -> bool:
@@ -234,10 +238,11 @@ class QuickDisplayPresenter:
         self._authored_layout_enabled = not is_global_custom_layout_mode_selected(
             config
         )
-        resolve_committed = committed_rect_resolver or (lambda _widget_id: None)
-        resolve_committed_entry = committed_entry_resolver or (lambda _widget_id: None)
-        resolve_variant_state = committed_variant_state_resolver or (
-            lambda _widget_id, _variant: None
+        # The committed resolvers are kept for the generation: an instance admitted live (L3-a) resolves through them.
+        self._committed_resolvers = (
+            committed_rect_resolver or (lambda _widget_id: None),
+            committed_entry_resolver or (lambda _widget_id: None),
+            committed_variant_state_resolver or (lambda _widget_id, _variant: None),
         )
         scene_controller = self._runtime.scene_controller
         host = scene_controller.ordinary_widget_host
@@ -250,23 +255,7 @@ class QuickDisplayPresenter:
         policies = {}
 
         def initial_geometry(widget_id: str) -> OverlayWidgetGeometry:
-            committed_entry = resolve_committed_entry(widget_id)
-            policy = resolve_overlay_geometry_policy(
-                widget_id,
-                config,
-                committed_rect=(
-                    None if committed_entry is not None
-                    and committed_entry.size_payload.get(CONTENT_SIZED_PAYLOAD_KEY) is True
-                    else resolve_committed(widget_id)
-                ),
-                committed_entry=committed_entry,
-            )
-            policies[widget_id] = policy
-            if policy.committed_rect is not None:
-                return policy.committed_rect  # type: ignore[return-value]
-            # Provisional; the content-size binding corrects it immediately from
-            # the family's real declared preferred size on connection below.
-            return policy.resolve((100.0, 100.0), display_bounds)
+            return self._initial_geometry(widget_id, config, policies)
 
         self._binder = OrdinaryFamilyPresentationBinder(
             host=host,
@@ -283,92 +272,168 @@ class QuickDisplayPresenter:
         built = self._binder.bind(config)
 
         for widget_id in built:
-            overlay = host.presentation_for_model_identity(widget_id)
-            if overlay is None:
-                logger.debug(
-                    "[DISPLAY_PRESENTER] No retained overlay for %s; no geometry binding",
-                    widget_id,
-                )
-                continue
-            policy = policies.get(widget_id)
-            if policy is None:
-                committed_entry = resolve_committed_entry(widget_id)
-                policy = resolve_overlay_geometry_policy(
-                    widget_id,
-                    config,
-                    committed_rect=(
-                        None if committed_entry is not None
-                        and committed_entry.size_payload.get(CONTENT_SIZED_PAYLOAD_KEY) is True
-                        else resolve_committed(widget_id)
-                    ),
-                    committed_entry=committed_entry,
-                )
-            presentation = self.presentation_for_widget_id(widget_id)
-            family_geometry_sink = getattr(presentation, "set_geometry", None)
-            geometry_sink = (
-                family_geometry_sink
-                if callable(family_geometry_sink)
-                else overlay.set_geometry
-            )
-            self._geometry_sinks[widget_id] = geometry_sink
-            self._stack_order.append(widget_id)
-
-            values = config.get(widget_id, {})
-            if not isinstance(values, Mapping):
-                values = {}
-            is_custom = str(values.get("position", "")).strip().lower() == "custom"
-            if is_custom or policy.has_committed_rect:
-                self._custom_widget_ids.add(widget_id)
-
-            binding = OverlayGeometryBinding(
-                policy=policy,
-                display_bounds=display_bounds,
-                geometry_sink=lambda geometry, wid=widget_id: self._apply_binding_geometry(
-                    wid, geometry
-                ),
-                authored_geometry_sink=lambda geometry, wid=widget_id: self._record_authored_geometry(
-                    wid, geometry
-                ),
-            )
-
-            # Clock keeps independent committed analogue/digital rect + font-scale
-            # states. Seed both before interaction so switching mode restores an
-            # already-authored target variant instead of deriving over it.
-            seed_variant = getattr(presentation, "seed_geometry_variant", None)
-            if callable(seed_variant):
-                for variant in ("digital", "analog"):
-                    state = resolve_variant_state(widget_id, variant)
-                    if state is None:
-                        continue
-                    variant_geometry, size_payload = state
-                    seed_variant(variant, variant_geometry, size_payload)
-
-            # An already committed Clock needs its variant switch to update the
-            # retained binding. Authored clocks retain their anchor policy until
-            # CUSTOM is explicitly promoted at Save.
-            set_commit_handler = getattr(
-                presentation, "set_geometry_commit_handler", None
-            )
-            if callable(set_commit_handler) and policy.has_committed_rect:
-                set_commit_handler(binding.set_committed_rect)
-
-            # Register the binding BEFORE connecting the preferred-size signal.
-            # connect_overlay_preferred_size drives an initial content-size update
-            # synchronously, and on a retained-runtime recreation the QML item
-            # already has a size -- so the geometry sink runs immediately and, for a
-            # stacking widget, triggers _reflow_non_custom_layout. If the binding
-            # were appended afterwards, that reflow would see this stack participant
-            # with a base geometry but no resolved binding and raise. The final
-            # reflow below still runs once with the complete participant set.
-            self._geometry_bindings.append((widget_id, binding))
-
-            # QML reports size only; Python resolves + assigns the outer rect. A
-            # committed rect (CUSTOM / Clock per-variant) wins and suppresses this.
-            connect_overlay_preferred_size(overlay.item, binding)
+            self._bind_built_widget(widget_id, config, policies)
 
         if self._stacking_enabled and self._authored_layout_enabled:
             self._reflow_non_custom_layout()
         return built
+
+    def _initial_geometry(
+        self, widget_id: str, config: Mapping[str, object], policies: dict
+    ) -> OverlayWidgetGeometry:
+        resolve_committed, resolve_committed_entry, _variant = self._committed_resolvers
+        committed_entry = resolve_committed_entry(widget_id)
+        policy = resolve_overlay_geometry_policy(
+            widget_id,
+            config,
+            committed_rect=(
+                None if committed_entry is not None
+                and committed_entry.size_payload.get(CONTENT_SIZED_PAYLOAD_KEY) is True
+                else resolve_committed(widget_id)
+            ),
+            committed_entry=committed_entry,
+        )
+        policies[widget_id] = policy
+        if policy.committed_rect is not None:
+            return policy.committed_rect  # type: ignore[return-value]
+        # Provisional; the content-size binding corrects it immediately from
+        # the family's real declared preferred size on connection below.
+        return policy.resolve((100.0, 100.0), self._display_bounds)
+
+    def _bind_built_widget(
+        self, widget_id: str, config: Mapping[str, object], policies: dict
+    ) -> bool:
+        """Wire one built family into this presenter's geometry binding (the bind's per-widget step, shared with the
+        live admission). False when the host has no retained overlay for it (no geometry binding, as a bind)."""
+
+        host = self._runtime.scene_controller.ordinary_widget_host
+        display_bounds = self._display_bounds
+        _committed, _entry, resolve_variant_state = self._committed_resolvers
+        overlay = host.presentation_for_model_identity(widget_id)
+        if overlay is None:
+            logger.debug(
+                "[DISPLAY_PRESENTER] No retained overlay for %s; no geometry binding",
+                widget_id,
+            )
+            return False
+        policy = policies.get(widget_id)
+        if policy is None:
+            self._initial_geometry(widget_id, config, policies)
+            policy = policies[widget_id]
+        presentation = self.presentation_for_widget_id(widget_id)
+        family_geometry_sink = getattr(presentation, "set_geometry", None)
+        geometry_sink = (
+            family_geometry_sink
+            if callable(family_geometry_sink)
+            else overlay.set_geometry
+        )
+        self._geometry_sinks[widget_id] = geometry_sink
+        self._stack_order.append(widget_id)
+
+        values = config.get(widget_id, {})
+        if not isinstance(values, Mapping):
+            values = {}
+        is_custom = str(values.get("position", "")).strip().lower() == "custom"
+        if is_custom or policy.has_committed_rect:
+            self._custom_widget_ids.add(widget_id)
+
+        binding = OverlayGeometryBinding(
+            policy=policy,
+            display_bounds=display_bounds,
+            geometry_sink=lambda geometry, wid=widget_id: self._apply_binding_geometry(
+                wid, geometry
+            ),
+            authored_geometry_sink=lambda geometry, wid=widget_id: self._record_authored_geometry(
+                wid, geometry
+            ),
+        )
+
+        # Clock keeps independent committed analogue/digital rect + font-scale
+        # states. Seed both before interaction so switching mode restores an
+        # already-authored target variant instead of deriving over it.
+        seed_variant = getattr(presentation, "seed_geometry_variant", None)
+        if callable(seed_variant):
+            for variant in ("digital", "analog"):
+                state = resolve_variant_state(widget_id, variant)
+                if state is None:
+                    continue
+                variant_geometry, size_payload = state
+                seed_variant(variant, variant_geometry, size_payload)
+
+        # An already committed Clock needs its variant switch to update the
+        # retained binding. Authored clocks retain their anchor policy until
+        # CUSTOM is explicitly promoted at Save.
+        set_commit_handler = getattr(
+            presentation, "set_geometry_commit_handler", None
+        )
+        if callable(set_commit_handler) and policy.has_committed_rect:
+            set_commit_handler(binding.set_committed_rect)
+
+        # Register the binding BEFORE connecting the preferred-size signal.
+        # connect_overlay_preferred_size drives an initial content-size update
+        # synchronously, and on a retained-runtime recreation the QML item
+        # already has a size -- so the geometry sink runs immediately and, for a
+        # stacking widget, triggers _reflow_non_custom_layout. If the binding
+        # were appended afterwards, that reflow would see this stack participant
+        # with a base geometry but no resolved binding and raise. The final
+        # reflow below still runs once with the complete participant set.
+        self._geometry_bindings.append((widget_id, binding))
+        # The bind's build order (the binder's), also for an instance admitted live (L3-a): a no-op in a bind.
+        order = {bound_id: position for position, bound_id in enumerate(self._binder.bound_widget_ids)}
+        self._stack_order.sort(key=lambda bound_id: order.get(bound_id, len(order)))
+        self._geometry_bindings.sort(key=lambda pair: order.get(pair[0], len(order)))
+
+        # QML reports size only; Python resolves + assigns the outer rect. A
+        # committed rect (CUSTOM / Clock per-variant) wins and suppresses this.
+        connect_overlay_preferred_size(overlay.item, binding)
+        return True
+
+    def admit_live_family_widget(
+        self,
+        widget_id: str,
+        widgets_config: Mapping[str, object] | None,
+        shadow_values: Mapping[str, object],
+    ) -> bool:
+        """L3-a: admit ONE instance a fresh bind of ``widgets_config`` admits on this display, into this generation.
+
+        The bind's own steps for one widget: the committed resolvers kept from ``bind_families`` (they read the
+        manager's current snapshot), the initial geometry and policy, the binder's build and activation in the bind's
+        build order, then the geometry binding, variant seeds, commit handler and preferred-size connection, in the
+        bind's stack order, and one reflow. Raises ``LiveApplyUnavailable`` when it cannot (the caller rebuilds)."""
+
+        from .widgets.family_binder import LiveApplyUnavailable
+
+        if self._retired or self._binder is None or not self._bound_once or self._display_bounds is None:
+            raise LiveApplyUnavailable("the display presenter has no live family binder")
+        config: Mapping[str, object] = widgets_config if isinstance(widgets_config, Mapping) else {}
+        identity = str(widget_id or "").strip()
+        policies: dict = {}
+        geometry = self._initial_geometry(identity, config, policies)
+        self._binder.admit_live_widget(identity, config, shadow_values, geometry)
+        if not self._bind_built_widget(identity, config, policies):
+            raise LiveApplyUnavailable(f"{identity}: built with no retained overlay to bind")
+        self._last_stack_inputs = None
+        self._last_stack_result = None
+        if self._stacking_enabled and self._authored_layout_enabled:
+            self._reflow_non_custom_layout()
+        return True
+
+    def admitted_widget_ids(self, widgets_config: Mapping[str, object] | None) -> tuple[str, ...]:
+        """The instances a fresh bind of ``widgets_config`` admits on this display (the binder's answer)."""
+
+        if self._retired or self._binder is None:
+            return ()
+        return self._binder.admitted_widget_ids(widgets_config)
+
+    def retire_live_family_widget(self, widget_id: str) -> bool:
+        """L3-a: retire one bound instance the store no longer admits here (the Edit-disable route,
+        ``retire_live_custom_layout_item``), then reflow the remaining stack once as a bind of the new set would."""
+
+        if not self.retire_live_custom_layout_item(widget_id):
+            return False
+        if self._stacking_enabled and self._authored_layout_enabled:
+            self._reflow_non_custom_layout()
+        return True
 
     def set_authored_layout_enabled(
         self,
@@ -759,6 +824,7 @@ class QuickDisplayPresenter:
             binding.retire()
         self._geometry_bindings = []
         self._widgets_config = {}
+        self._committed_resolvers = _NO_COMMITTED_RESOLVERS
         self._authored_layout_enabled = False
         self._stack_order = []
         self._base_geometries = {}

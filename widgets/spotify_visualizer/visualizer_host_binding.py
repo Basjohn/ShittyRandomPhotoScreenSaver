@@ -466,6 +466,7 @@ class VisualizerHostBinding:
             transition_failure_callback=services.transition_failure,
             card_shadow_kwargs=card_shadow_kwargs,
         )
+        bound = False
         try:
             from widgets.spotify_visualizer.technical_config import (
                 resolve_technical_config,
@@ -501,6 +502,9 @@ class VisualizerHostBinding:
             # The owner's engine identity: its controller's engine in process, the configured session's on the
             # engine worker (which keeps no engine in this process; native core P2b slice 5.2).
             generation, activation_id = owner.engine_identity()
+            # From here the scene may hold this owner's render identity (``bind`` installs it), so a failure below
+            # must drop it even when the owner never reached the unit.
+            bound = True
             owner.bind(
                 engine_generation=generation,
                 activation_id=activation_id,
@@ -531,19 +535,7 @@ class VisualizerHostBinding:
                 "exception",
                 "owner_configuration_failed",
             )
-            if services.admitted_owner() is owner:
-                self.release_routes()
-            if not owner.is_retired:
-                owner.retire()
-            # L3-b audit S1: a raise after the attach (authored layout, input admissions, menus) leaves the unit holding
-            # the retired owner, so the unit's own retirement waits on a runtime that never joins. Release it as
-            # ``retire`` does: detach from the unit, drop the scene's unowned admission.
-            if owner.is_retired and getattr(chosen, "visualizer_owner", None) is owner:
-                chosen.detach_visualizer_owner(owner)
-                discard = getattr(getattr(getattr(chosen, "runtime", None), "scene_controller", None),
-                                  "discard_unowned_visualizer_admission", None)
-                if callable(discard):
-                    discard()
+            self._release_failed_construct(chosen, owner, bound=bound)
             raise
 
         logger.info(
@@ -555,6 +547,48 @@ class VisualizerHostBinding:
         )
         services.set_construct_outcome("admitted")
         return True
+
+    def _release_failed_construct(self, chosen: Any, owner: Any, *, bound: bool) -> None:
+        """Undo a construct that raised, step by step, so the caller re-raises the ORIGINAL error.
+
+        Each step runs under its own guard and logs its failure as text (never the exception object, whose traceback
+        frames would hold the owner for as long as a handler keeps the record) and the next step still runs.
+        L3-b audit S1: a raise after the attach leaves the unit holding the retired owner; a raise after ``bind`` and
+        before the attach (start, the admission record, the orbit publication, the Media binding) leaves the scene
+        holding this owner's render identity with no unit owning it. Both are released as ``retire`` does: detach from
+        the unit, drop the scene's unowned admission, refresh the menus once the admission was recorded.
+        """
+
+        services = self._services
+
+        def _step(name: str, action: Any) -> None:
+            try:
+                action()
+            except Exception as exc:
+                logger.warning(
+                    "[SPOTIFY_VIS] Failed construct cleanup step %s failed: %s: %s",
+                    name, type(exc).__name__, str(exc),
+                )
+
+        recorded = services.admitted_owner() is owner
+        if recorded:
+            _step("release_routes", self.release_routes)
+            if services.admitted_owner() is owner:
+                # ``release_routes`` raised before its last step: the record must not keep naming a retired owner.
+                _step("drop_record", lambda: services.record_admission(None, None))
+        if not owner.is_retired:
+            _step("owner_retire", owner.retire)
+        if owner.is_retired:
+            if getattr(chosen, "visualizer_owner", None) is owner:
+                _step("detach", lambda: chosen.detach_visualizer_owner(owner))
+            discard = getattr(getattr(getattr(chosen, "runtime", None), "scene_controller", None),
+                              "discard_unowned_visualizer_admission", None)
+            if bound and callable(discard) and getattr(chosen, "visualizer_owner", None) is None:
+                _step("discard_unowned_admission", discard)
+        if recorded:
+            # The menus read the admission record; ``construct`` refreshes them last, so a raise during that refresh
+            # (or before it, with the record already made) leaves them unrefreshed for the released state.
+            _step("refresh_context_menus", services.refresh_context_menus)
 
     @staticmethod
     def _configure_committed_layout(
@@ -751,8 +785,9 @@ class VisualizerHostBinding:
         try:
             if not owner.is_retired:
                 owner.retire()
-        except Exception:
-            logger.warning("[SPOTIFY_VIS] Visualizer retirement failed", exc_info=True)
+        except Exception as exc:
+            # Text only: a logged exception keeps its traceback, whose frames hold this owner while a handler keeps it.
+            logger.warning("[SPOTIFY_VIS] Visualizer retirement failed: %s: %s", type(exc).__name__, str(exc))
             return False
         if not owner.is_retired:
             logger.warning("[SPOTIFY_VIS] Visualizer retirement unconfirmed; retaining ownership")

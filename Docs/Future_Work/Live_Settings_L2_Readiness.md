@@ -546,7 +546,8 @@ Turning the Visualizer on or off in a Settings session is applied by the close; 
   When the section's switches flip, a changed leaf the table names as the mode or a per-mode look joins the presence
   group (the new owner takes them from the store at `construct`); every other leaf keeps its own class, so the overlays
   stay `VISUALIZER_HUD` and a leaf the table does not name still rebuilds (audit M1, below).
-  `widgets.family_activation.media` is not this group (it turns the Media widget off too); it rebuilds until L3-a.
+  `widgets.family_activation.media` is not only this group (it turns the Media widget off too); since L3-a it classifies
+  as `FAMILY_PRESENCE` plus this group (see "L3-a as built").
 - While the dialog is open a presence change blocks the per-edit path like a refused key
   (`settings_live_edit._holds_presence_for_the_close`), so no snapshot swap hands the geometry resolvers or the binding an
   owner the display does not show. The close classifies the net change again; on, off, on in one session is no change.
@@ -560,7 +561,7 @@ Turning the Visualizer on or off in a Settings session is applied by the close; 
 - A plan with the presence group drops the mode and look groups (the new owner carries them) and is exempt from the
   close's kept-owner check (`_plan_replaces_the_visualizer`): nothing of the old owner is kept to ask.
 
-Still a rebuild: the Media family's activation (L3-a), a presence plan with a `CARD_FRAME` or `SHADOW` change while an
+Still a rebuild: a presence plan with a `CARD_FRAME` or `SHADOW` change while an
 owner is admitted (the existing card check refuses first: the card takes them at construction), and anything else the
 table does not name. A `CHROME` change with a presence change is live: the scene chrome stage (menu and the Visualizer
 frame material) runs before the presence stage, and a new owner is constructed from the swapped snapshot.
@@ -764,3 +765,93 @@ Recorded, not changed:
   image already handed to a display is not recalled.
 - If `build_image_prefetcher` raises, the old prefetcher is kept, still bound to the old queue, and the function returns
   True. The failure is logged as a warning only.
+
+## L3-a as built
+
+Turning an ordinary widget family or one instance on or off in a Settings session is applied by the close; the
+generation is kept.
+
+- Classification (`engine/settings_live_apply.py`, its own block): group `FAMILY_PRESENCE` for
+  `widgets.family_activation.<family>` (every catalog family but the Visualizer's, `PRESENCE_FAMILY_IDS`) and
+  `widgets.<instance>.enabled` (every instance an ordinary adapter presents, `PRESENCE_INSTANCE_IDS`). Both lists are plain
+  data held to the catalog and the adapters by a test. The plan carries `presence_families` and `presence_instances`, so
+  the stage touches only what flipped. A Media flip (the family or the instance) also adds `VISUALIZER_PRESENCE`: the
+  Visualizer requires the Media family and binds the Media model. Every other leaf keeps its own class, so a leaf the
+  table does not name (position, monitor, anything unknown) still rebuilds with the flip.
+- While the dialog is open the hold is L3-b's (`PRESENCE_GROUPS` now names both groups): nothing is admitted or retired
+  until the close, and on, off, on in one session is no change.
+- The close (stage "presence", `DisplayManager.apply_live_presence` → `_reconcile_live_families`): on each live display
+  the presenter is asked for its real bound set and for what a fresh bind of the swapped snapshot admits there
+  (`OrdinaryFamilyPresentationBinder.admitted_widget_ids`: family effective, instance enabled, monitor route). The ones
+  bound but no longer admitted are retired first, through the Edit-disable route (`retire_live_family_widget` →
+  `retire_live_custom_layout_item` → `retire_widget`), then one reflow. The ones admitted but not bound go through
+  `QuickDisplayPresenter.admit_live_family_widget`: the committed resolvers `bind_families` keeps for the generation, the
+  same initial geometry and policy (`_initial_geometry`), the binder's one-widget build (`admit_live_widget`: the same
+  adapter `build` arguments, inserted at the bind's build order, activated as a bind activates), the bind's own per-widget
+  wiring (`_bind_built_widget`, shared with `bind_families`: geometry binding, variant seeds, commit handler,
+  preferred-size connection, stack order by build order), then one reflow; then the committed CUSTOM payloads for the
+  admitted ones only (`apply_quick_committed_payloads(widget_ids=...)`) and the context menus. With a Media flip the
+  Visualizer is retired before the families and admitted after them (L3-b's seams), so it is never bound to a retired
+  Media model and its admission reads Media's new presence.
+- Any refusal (a build the family refuses, an activation that raises, a retirement the presenter does not confirm)
+  raises: the logged rebuild. The store is never written.
+
+Still a rebuild, and why: the shared Steam switch (`widgets.steam.enabled`, read by the Steam instances' configs and
+runtime services; not classified, so it rebuilds), `spotify_volume` and `mute_button` (drawn by the Media card, not bound instances), any flip together with a
+leaf the table does not name, and a flip on a display whose presenter has not bound this generation.
+
+Release: a retired instance's presentation, model, retained host item and runtime services are released by the
+Edit-disable route; its presented inputs go with it (`retire_widget` pops them). The QObjects are freed by Qt's deferred
+deletion on the next event-loop turn and then by reference counting, with no collection: three off/on cycles of the Media
+instance with the collector disabled, every retired object (presentation, model, host item, Media services) gone by
+weakref after the posted deferred deletes are delivered (without delivering them, 36 stay: they are `deleteLater`
+objects, not cycles). Control: a binder that keeps the retired presentation keeps it. The close's one collection still
+runs after the retire (L3-b's `_collects_after_the_retire`, now for both groups).
+
+Not proved: a Media flip with a running Visualizer owner (the rig switches the Visualizer off; the order is by reading);
+the style fade that waits while the Visualizer is parked (by reading, the family route calls no style setter and the
+expanded display is evaluated after the unpark, through `finish_live_presence`; no spy test); pixels; families whose
+activation would start network services (only Clocks and Media are driven).
+
+Tests: `tests/test_settings_live_family_presence_l3a.py` (22). Classification and its table control; the table equals the
+catalog and adapters; unnamed leaves with the flip rebuild. An instance enable, a family re-enable and an enable over a
+committed CUSTOM payload each equal a fresh start (a second real `DisplayManager` bound from the same store); controls: a
+close that skips the stage, an admission out of build order. A disable leaves nothing (family, item, stack, geometry,
+services); control: the stage skipped. On/off/on replaces nothing; control: no hold. A refused admission and a refused
+retirement are the logged rebuild; control: a swallowed refusal. The release count and its control; the collection
+after the retire. Watched failing under a product mutation: skipping the payload hydration fails the CUSTOM gate.
+
+## L3-g as built
+
+The Edit commit route (`QuickCustomLayoutOwner.save` → `commit_custom_session` → `_live_commit_topology_reason` →
+`_promote_live_geometry_commit`), one route, no second one.
+
+- New admissions: none reach an Edit Save on today's code, so none were routed. Every session item is admitted from a
+  bound widget with `baseline_enabled` from the store (`_admit_ordinary_items`) or `True` (the Visualizer and its parked
+  profiles). `current_enabled` is only ever set to False (`apply_remove_action`), back to the baseline
+  (`restore_baseline`) or to its own earlier value (Undo). A bound widget whose store says off needs the store to change
+  under a running generation, which the Settings close now applies (L3-a, L3-b) or rebuilds, and the dialog is modal.
+  `_presence_change_live_commit_is_coherent` still refuses a `baseline_enabled` False item (unreachable).
+- What an Edit Save still rebuilt for, found on today's code: an ordinary widget moved to another display by its
+  gesture and then closed (X) in the same Edit. `_presence_change_live_commit_is_coherent` refused any presence item
+  whose display moved, so the Save asked for `save_continue`, though the store it had just written turns the widget off;
+  until then the moved card stayed on the other display, its family still bound to the first. Now
+  (`_retires_a_moved_ordinary_item`) such an item, when the move is exact (the source presenter still owns the family
+  and the target host holds that very retained item), is a retirement: it is skipped by the topology pass and the
+  promotion retires it through its source presenter (`retire_live_custom_layout_item`), which retires the moved card
+  where it is. Its stored display and route are values of a widget that is off.
+- Still a rebuild, and why: a Visualizer moved and then closed (its owner transfer is atomic in the gesture, so a live
+  retire is likely sound, but no rig drives it: not changed); an inexact ordinary move; a monitor route that differs on
+  an item that kept its display (moved away and back: the commit narrows the stored route, which changes where a fresh
+  start shows the widget; not analysed further); a slot transaction's explicit deferral; a corrupt retained runtime.
+
+Release: the retired family, its model and its retained item die by Qt's deferred deletion and reference counting, with
+no collection (weakrefs, collector disabled, after the posted deferred deletes).
+
+Not proved: pixels; the Visualizer case; more than one item moved and closed in one Save.
+
+Tests: `tests/test_custom_layout_live_commit_l3g.py` (4), on the two-display Edit rig (two real clock displays, the
+real owner, a real store; the clock is test-routed to the first display). Moved then closed: no reload, the store says
+off, nothing of the clock remains on either display. Controls: without the new case the Save asks for `save_continue`
+and the card remains; an inexact move keeps the existing classification. The release count. Watched failing under a
+product mutation (the case disabled): the gate and the release test fail with `save_continue`.

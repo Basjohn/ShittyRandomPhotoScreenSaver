@@ -378,12 +378,17 @@ def resolve_quick_committed_geometry(
 def apply_quick_committed_payloads(
     unit: Any,
     widgets: Mapping[str, Any],
+    widget_ids: Any = None,
 ) -> None:
-    """Hydrate saved family size payloads into already-bound retained items."""
+    """Hydrate saved family size payloads into already-bound retained items (``widget_ids``: only those, as an
+    instance admitted live after the bind takes them; None: every bound one)."""
 
     screen = unit.runtime.window.screen()
     host = unit.runtime.scene_controller.ordinary_widget_host
+    wanted = None if widget_ids is None else {str(widget_id) for widget_id in widget_ids}
     for widget_id in unit.presenter.bound_widget_ids:
+        if wanted is not None and widget_id not in wanted:
+            continue
         presentation = unit.presenter.presentation_for_widget_id(widget_id)
         variant = geometry_variant_for_presentation(widget_id, presentation, widgets)
         entry = resolve_quick_custom_entry(

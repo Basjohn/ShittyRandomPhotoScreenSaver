@@ -3649,6 +3649,10 @@ class QuickCustomLayoutOwner:
         if presence_changed and not self._presence_change_live_commit_is_coherent():
             return "family_presence_changed"
         for item in items:
+            if self._retires_a_moved_ordinary_item(item):
+                # L3-g: an ordinary item moved and then closed in the same Edit is a retirement, not topology: the
+                # store says it is off, and the promotion retires it (the moved card with it).
+                continue
             if item.current_display_identity != item.source_key.display_identity:
                 return "display_transfer"
             if item.current_monitor_route != item.source_monitor_route:
@@ -3681,6 +3685,9 @@ class QuickCustomLayoutOwner:
                 # retirement coherence is scoped to the family being retired; the
                 # transfer is validated independently by the normal topology pass.
                 continue
+            if self._retires_a_moved_ordinary_item(item):
+                changed = True
+                continue
             if item.current_display_identity != item.source_key.display_identity:
                 return False
             if item.current_monitor_route != item.source_monitor_route:
@@ -3696,6 +3703,30 @@ class QuickCustomLayoutOwner:
                 if self._visualizer_presence_commit is None:
                     return False
         return changed
+
+    def _retires_a_moved_ordinary_item(self, item: Any) -> bool:
+        """L3-g: True for an ordinary item closed in this Edit after its gesture moved it to another display, when that
+        move is exact (the source presenter still owns the family and the target host holds its very retained item).
+        The Save retires it through its source presenter, which retires that very item where it now is
+        (``_promote_live_geometry_commit``); its new display and route are only stored values of a widget the store
+        turns off. Anything else (no bindings, a Visualizer, an
+        inexact move) is not this case and keeps its existing classification."""
+
+        if item.model_identity == "spotify_visualizer" or not item.baseline_enabled:
+            return False
+        if not (item.removed or not item.current_enabled):
+            return False
+        if item.current_display_identity == item.source_key.display_identity:
+            return False
+        bindings = getattr(self, "_bindings", None) or {}
+        source = bindings.get(item.source_key.display_identity)
+        target = bindings.get(item.current_display_identity)
+        if source is None or target is None:
+            return False
+        family = source.unit.presenter.presentation_for_widget_id(item.model_identity)
+        host = target.unit.runtime.scene_controller.ordinary_widget_host
+        retained = host.presentation_for_model_identity(item.model_identity)
+        return family is not None and retained is not None and family.item is retained.item
 
     def _ordinary_disable_only_live_commit_is_coherent(self) -> bool:
         """Return whether presence changes are retire-only ordinary families.
@@ -3803,6 +3834,9 @@ class QuickCustomLayoutOwner:
                         "CUSTOM live retirement has no source display binding: "
                         f"{item.source_key.display_identity!r}"
                     )
+                # L3-g: an item moved and then closed is retired here too: its family, binding and services are still
+                # the source presenter's, and retiring the family retires the very retained item the gesture moved
+                # (``_retires_a_moved_ordinary_item`` admitted only that exact case).
                 if not source.unit.presenter.retire_live_custom_layout_item(
                     item.model_identity
                 ):

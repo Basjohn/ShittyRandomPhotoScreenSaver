@@ -442,6 +442,119 @@ def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_re
     assert manager._settings_session_parked is False
 
 
+# --- a construct that raises: every cleanup step runs, the ORIGINAL error is raised -------------------------------------
+
+def _failing_construct(constructed, *, raise_at: str, cleanup_raises: tuple[str, ...] = ()):
+    """Construct on a stub host with ``raise_at`` raising the original error and each ``cleanup_raises`` step raising
+    its own. Returns (caught error, owner, host, caller, menu refreshes)."""
+    from dataclasses import replace
+
+    from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
+
+    host = _StubHost(3)
+    caller = _Caller([host])
+    menus: list[int] = []
+
+    def _raise(name):
+        def _boom(*_a, **_k):
+            raise RuntimeError(f"{name} failed")
+        return _boom
+
+    def _original(*_a, **_k):
+        raise RuntimeError("ORIGINAL")
+
+    def _menus():
+        menus.append(1)
+        if raise_at == "menus" and len(menus) == 1:
+            raise RuntimeError("ORIGINAL")
+
+    services = replace(
+        caller.services(),
+        media_model_for=lambda _unit: SimpleNamespace(playbackState="paused"),
+        bind_media=_original if raise_at == "bind_media" else (lambda _model: None),
+        disconnect_media=_raise("disconnect_media") if "release_routes" in cleanup_raises else (lambda: None),
+        refresh_context_menus=_menus,
+    )
+    if "discard" in cleanup_raises:
+        host.runtime.scene_controller.discard_unowned_visualizer_admission = _raise("discard")
+    binding = VisualizerHostBinding(services)
+    if "owner_retire" in cleanup_raises:
+        import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
+
+        built = owner_module.QuickDisplayVisualizerOwner
+
+        def _build(*args, **kwargs):
+            owner = built(*args, **kwargs)
+            real_retire = owner.retire
+
+            def _retire():
+                real_retire()                      # retired, then raises (a partial retirement that still completes)
+                raise RuntimeError("owner_retire failed")
+
+            owner.retire = _retire
+            return owner
+
+        owner_module.QuickDisplayVisualizerOwner = _build
+        try:
+            with pytest.raises(RuntimeError) as caught:
+                binding.construct(host)
+        finally:
+            owner_module.QuickDisplayVisualizerOwner = built
+    else:
+        with pytest.raises(RuntimeError) as caught:
+            binding.construct(host)
+    (owner,) = constructed
+    return caught.value, owner, host, caller, menus
+
+
+@pytest.mark.parametrize("raise_at", ("menus", "bind_media"))
+def test_a_raising_cleanup_step_never_masks_the_original_error(constructed, raise_at) -> None:
+    error, owner, host, caller, _menus = _failing_construct(
+        constructed, raise_at=raise_at, cleanup_raises=("release_routes", "owner_retire", "discard"))
+    assert str(error) == "ORIGINAL"
+    assert owner.is_retired and host.visualizer_owner is None
+    assert (caller.owner, caller.unit) == (None, None)
+    assert caller.outcomes[-1] == ("exception", "owner_configuration_failed")
+
+
+def test_a_raise_between_the_start_and_the_attach_drops_the_scene_admission_and_refreshes_the_menus(constructed):
+    _error, owner, host, caller, menus = _failing_construct(constructed, raise_at="bind_media")
+    assert owner.is_started and owner.is_retired and host.visualizer_owner is None
+    assert host.runtime.scene_controller.discarded == 1            # the render identity ``bind`` installed is dropped
+    assert (caller.owner, caller.unit) == (None, None)
+    assert menus == [1]                                            # refreshed for the released record
+
+
+def test_a_raise_after_the_attach_refreshes_the_menus_again_for_the_released_record(constructed):
+    _error, _owner, host, _caller, menus = _failing_construct(constructed, raise_at="menus")
+    assert host.runtime.scene_controller.discarded == 1
+    assert menus == [1, 1]
+
+
+def test_a_failed_retirement_logs_text_never_the_exception_object(constructed, caplog) -> None:
+    """A logged exception keeps its traceback, whose frames hold the owner while a handler keeps the record."""
+    import logging
+
+    from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
+
+    host = _StubHost(3)
+    caller = _Caller([host])
+    binding = VisualizerHostBinding(caller.services())
+    assert binding.construct(host) is True
+    (owner,) = constructed
+
+    def _raises():
+        raise RuntimeError("synthetic retire failure")
+
+    owner.retire = _raises
+    with caplog.at_level(logging.WARNING):
+        assert binding.retire() is False
+    (record,) = [r for r in caplog.records if "retirement failed" in r.getMessage()]
+    assert "RuntimeError: synthetic retire failure" in record.getMessage()
+    assert record.exc_info is None
+    assert not any(isinstance(arg, BaseException) for arg in (record.args or ()))
+
+
 def test_display_manager_no_longer_builds_or_imports_the_owner() -> None:
     tree = ast.parse((ROOT / "engine" / "display_manager.py").read_text(encoding="utf-8"))
     names = set()

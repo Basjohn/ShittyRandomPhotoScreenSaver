@@ -1,0 +1,452 @@
+"""L3-a: a Settings session that turns a widget family or one instance on or off closes WITHOUT a rebuild.
+
+The real display manager (two offscreen displays, never shown) driven through the real session over a real store, as
+L3-b's tests drive it. The reference for every end state is a FRESH START: a second real ``DisplayManager`` built from
+the same store (``initialize_displays``, the start-up bind), never a value the test hands to both sides. Values are
+test-owned switches moved from what the store holds, never an operator's.
+"""
+from __future__ import annotations
+
+import gc
+import logging
+import weakref
+from types import SimpleNamespace
+
+import pytest
+from PySide6.QtCore import QCoreApplication
+
+from engine import settings_live_apply as live
+from tests.test_settings_live_apply_l2b import _card_properties
+from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
+from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
+from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
+
+REBUILD = [{"exit_app": False, "reason": "settings"}]
+_INSTANCE = "clock3"
+_SWITCH = f"widgets.{_INSTANCE}.enabled"
+_FAMILY = "widgets.family_activation.clocks"
+_CLOCKS = ("clock", "clock2", "clock3")
+
+
+@pytest.fixture
+def frig(real_rig, monkeypatch, qt_app):  # noqa: F811
+    rig_, manager = real_rig
+    # No Visualizer owner on this rig (a Media flip replaces it: its admission refuses on the section's own switch).
+    rig_.manager.set("widgets.spotify_visualizer.enabled", False)
+    reloads: list[str] = []
+    manager.custom_layout_reload_requested.connect(lambda kind, _generation, _identity: reloads.append(kind))
+    fresh: list = []
+    m = SimpleNamespace(rig=rig_, manager=manager, reloads=reloads, monkeypatch=monkeypatch, app=qt_app, fresh=fresh)
+    try:
+        yield m
+    finally:
+        for other in fresh:
+            _retire_manager(qt_app, other)
+
+
+def _retire_manager(qt_app, manager):
+    manager._quick_visualizer_owner = None
+    manager._quick_visualizer_unit = None
+    manager._expanded_display_coordinator = None
+    if manager.displays:
+        manager.cleanup()
+        for _ in range(200):
+            qt_app.processEvents()
+            if not manager._retiring_quick_units:
+                break
+    if not manager._retired:
+        manager.retire_runtime()
+    qt_app.processEvents()
+
+
+def _settle(m):
+    from PySide6.QtCore import QEvent
+
+    for _ in range(4):
+        m.app.processEvents()
+        QCoreApplication.sendPostedEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def _projection(unit):
+    """What a display shows of its ordinary families: bound order, stack order, and per instance the model's config and
+    style, the card's QML properties and the presented geometry."""
+    presenter = unit.presenter
+    shown = []
+    for widget_id in presenter.bound_widget_ids:
+        presentation = presenter.presentation_for_widget_id(widget_id)
+        geometry = presenter.geometry_for(widget_id)
+        shown.append((widget_id, presentation.model.config, getattr(presentation.model, "style", None),
+                      _card_properties(presentation),
+                      None if geometry is None else (geometry.x, geometry.y, geometry.width, geometry.height)))
+    return shown, list(presenter._stack_order)
+
+
+def _fresh_start(m):
+    """A fresh start from the current store: a second real manager, its start-up bind."""
+    from engine.display_manager import DisplayManager
+
+    other = DisplayManager(settings_manager=m.rig.manager, runtime_generation=int(m.manager._runtime_generation) + 1)
+    m.fresh.append(other)
+    assert other.initialize_displays() == len(m.manager.displays)
+    _settle(m)
+    return other
+
+
+def _assert_equals_a_fresh_start(m):
+    assert m.rig.stops == [] and m.rig.engine.display_manager is m.manager and m.reloads == []
+    _settle(m)
+    other = _fresh_start(m)
+    for live_unit, fresh_unit in zip(m.manager.displays, other.displays):
+        assert _projection(live_unit) == _projection(fresh_unit)
+
+
+def _session(m, key, value):
+    m.rig.open()
+    m.rig.manager.set(key, value)
+    _deliver()
+
+
+def _bound(m, widget_id):
+    return [unit.presenter.presentation_for_widget_id(widget_id) for unit in m.manager.displays]
+
+
+# --- classification ------------------------------------------------------------------------------------------------------
+
+def test_family_and_instance_switches_classify_as_presence(real_rig):  # noqa: F811
+    rig_, _manager = real_rig
+    activation = dict(rig_.manager.get("widgets.family_activation"))
+    plan, why = live.classify_changes({"widgets.family_activation": (activation, {**activation, "clocks": False})})
+    assert plan is not None and plan.groups == {live.FAMILY_PRESENCE} and plan.presence_families == {"clocks"}, why
+    section = dict(rig_.manager.get(f"widgets.{_INSTANCE}"))
+    plan, why = live.classify_changes({f"widgets.{_INSTANCE}": (section, {**section, "enabled": not section["enabled"]})})
+    assert plan is not None and plan.groups == {live.FAMILY_PRESENCE} and plan.presence_instances == {_INSTANCE}, why
+    media = dict(rig_.manager.get("widgets.media"))
+    plan, why = live.classify_changes({"widgets.media": (media, {**media, "enabled": not media["enabled"]})})
+    assert plan is not None and plan.groups == {live.FAMILY_PRESENCE, live.VISUALIZER_PRESENCE}, why
+
+
+def test_negative_control_without_the_table_entry_the_switch_rebuilds(real_rig, monkeypatch):  # noqa: F811
+    rig_, _manager = real_rig
+    section = dict(rig_.manager.get(f"widgets.{_INSTANCE}"))
+    monkeypatch.setitem(live.APPEARANCE_TABLE, f"widgets.{_INSTANCE}",
+                        {k: v for k, v in live.APPEARANCE_TABLE[f"widgets.{_INSTANCE}"].items() if k != "enabled"})
+    plan, _why = live.classify_changes({f"widgets.{_INSTANCE}": (section, {**section, "enabled": not section["enabled"]})})
+    assert plan is None
+
+
+def test_the_presence_table_names_exactly_what_the_binder_presents():
+    from core.settings.widget_family_catalog import get_widget_family_catalog
+    from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
+
+    adapters = default_ordinary_family_adapters()
+    catalog = get_widget_family_catalog()
+    members = {member for family in catalog for member in family.member_widget_ids}
+    presented = {member for member in members
+                 if any(adapter.presentation_component(member) is not None for adapter in adapters)}
+    assert set(live.PRESENCE_INSTANCE_IDS) == presented
+    assert set(live.PRESENCE_FAMILY_IDS) == {family.family_id for family in catalog} - {live.VISUALIZER_FAMILY_ID}
+
+
+@pytest.mark.parametrize("leaf", ["position", "monitor", "synth_unnamed"])
+def test_a_leaf_the_table_does_not_name_still_rebuilds_with_the_flip(real_rig, leaf):  # noqa: F811
+    rig_, _manager = real_rig
+    section = dict(rig_.manager.get(f"widgets.{_INSTANCE}"))
+    moved = {**section, "enabled": not section["enabled"], leaf: f"{section.get(leaf, '')}-synth"}
+    plan, why = live.classify_changes({f"widgets.{_INSTANCE}": (section, moved)})
+    assert plan is None and leaf in why
+
+
+# --- gate 1: a live enable equals a fresh start ----------------------------------------------------------------------------
+
+def _start_without_the_instance(m):
+    """Setup before any session: the instance off, and the live generation re-bound to that store."""
+    assert m.rig.manager.get(_SWITCH) is not None
+    if bool(m.rig.manager.get(_SWITCH)):
+        m.rig.open()
+        m.rig.manager.set(_SWITCH, False)
+        _deliver()
+        _close(m.rig)
+    assert all(p is None for p in _bound(m, _INSTANCE))
+
+
+def test_a_live_instance_enable_equals_a_fresh_start(frig):
+    m = frig
+    _start_without_the_instance(m)
+    _session(m, _SWITCH, True)
+    assert all(p is None for p in _bound(m, _INSTANCE))          # nothing is admitted while the dialog is open
+    _close(m.rig)
+    assert all(p is not None for p in _bound(m, _INSTANCE))
+    _assert_equals_a_fresh_start(m)
+
+
+def test_negative_control_a_close_that_skips_the_admission_differs_from_a_fresh_start(frig):
+    m = frig
+    _start_without_the_instance(m)
+    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self, plan: None)
+    _session(m, _SWITCH, True)
+    _close(m.rig)
+    with pytest.raises(AssertionError):
+        _assert_equals_a_fresh_start(m)
+
+
+def test_negative_control_an_admission_out_of_the_bind_order_differs_from_a_fresh_start(frig):
+    from rendering.quick.widgets.family_binder import OrdinaryFamilyPresentationBinder
+
+    m = frig
+    _start_without_the_instance(m)
+    real = OrdinaryFamilyPresentationBinder.admit_live_widget
+
+    def _first(self, widget_id, *args):
+        retained = real(self, widget_id, *args)
+        index = self._bound_widget_ids.index(widget_id)
+        self._bound_widget_ids.insert(0, self._bound_widget_ids.pop(index))
+        self._bound.insert(0, self._bound.pop(index))
+        return retained
+
+    m.monkeypatch.setattr(OrdinaryFamilyPresentationBinder, "admit_live_widget", _first)
+    _session(m, _SWITCH, True)
+    _close(m.rig)
+    with pytest.raises(AssertionError):
+        _assert_equals_a_fresh_start(m)
+
+
+def _commit_a_custom_size_payload(m):
+    """Setup before any session: a committed CUSTOM entry for the (off) instance, its font size moved from the canonical
+    default. The secondary clock's position lives under the base clock's leaf, written here outside a session, so only
+    the admitted instance is compared (the bound base clocks keep the generation's start-up geometry until a rebuild)."""
+    from core.settings.default_contract import require_canonical_default
+    from rendering.custom_layout_contract import CUSTOM_LAYOUT_VERSION, get_screen_signature_aliases
+    from rendering.widget_descriptors import CUSTOM_POSITION_OPTION_LABEL, get_effective_position_settings_key_for_widget
+
+    settings = m.rig.manager
+    key = get_effective_position_settings_key_for_widget(_INSTANCE, settings.get_widgets_map())
+    settings.set(f"widgets.{key}.position", CUSTOM_POSITION_OPTION_LABEL)
+    font = int(require_canonical_default("widgets.clock.font_size")) + 17
+    entry = {"rect": {"x": 0.2, "y": 0.2, "width": 0.2, "height": 0.1}, "size_payload": {"font_size": font}}
+    displays = {}
+    for unit in m.manager.displays:
+        alias = get_screen_signature_aliases(unit.runtime.window.screen())[0]
+        displays[alias] = {_INSTANCE: {variant: dict(entry) for variant in ("default", "analog", "digital")}}
+    settings.set("widgets.custom_layout", {"version": CUSTOM_LAYOUT_VERSION, "displays": displays})
+    return font
+
+
+def test_a_live_enable_hydrates_the_committed_custom_payload_as_a_fresh_start_does(frig):
+    m = frig
+    _start_without_the_instance(m)
+    font = _commit_a_custom_size_payload(m)
+    _session(m, _SWITCH, True)
+    _close(m.rig)
+    assert m.rig.stops == [] and m.reloads == []
+    assert all(p.model.config.font_size == font for p in _bound(m, _INSTANCE))
+    _settle(m)
+    other = _fresh_start(m)
+    for live_unit, fresh_unit in zip(m.manager.displays, other.displays):
+        live_row = [row for row in _projection(live_unit)[0] if row[0] == _INSTANCE]
+        fresh_row = [row for row in _projection(fresh_unit)[0] if row[0] == _INSTANCE]
+        assert live_row and live_row == fresh_row
+
+
+def test_a_family_turned_on_again_equals_a_fresh_start(frig):
+    m = frig
+    m.rig.open()
+    m.rig.manager.set(_FAMILY, False)
+    _deliver()
+    _close(m.rig)
+    assert all(p is None for w in _CLOCKS for p in _bound(m, w))
+    _session(m, _FAMILY, True)
+    _close(m.rig)
+    _assert_equals_a_fresh_start(m)
+
+
+# --- gate 2: a live disable leaves nothing of the family -----------------------------------------------------------------
+
+def _remains(m, widget_id):
+    from rendering.widget_runtime_services import get_runtime_service_ids_for_presentation
+
+    found = []
+    for unit in m.manager.displays:
+        presenter = unit.presenter
+        host = unit.runtime.scene_controller.ordinary_widget_host
+        if presenter.presentation_for_widget_id(widget_id) is not None:
+            found.append("family")
+        if host.presentation_for_model_identity(widget_id) is not None:
+            found.append("item")
+        if widget_id in presenter._stack_order or widget_id in presenter._geometry_sinks:
+            found.append("stack")
+        if any(bound_id == widget_id for bound_id, _b in presenter._geometry_bindings):
+            found.append("binding")
+        if widget_id in presenter._base_geometries or widget_id in presenter._custom_widget_ids:
+            found.append("geometry record")
+        if widget_id in presenter._binder._presented_inputs:
+            found.append("presented inputs")
+        if any(getattr(o, "key", None) == widget_id for o in presenter._external_stack_obstacles):
+            found.append("stack obstacle")
+        manager_ = unit.runtime.widget_runtime_manager
+        for service_id in get_runtime_service_ids_for_presentation(widget_id):
+            if manager_.get_widget_service(service_id) is not None:
+                found.append(f"service {service_id}")
+    return found
+
+
+@pytest.mark.parametrize("key, value, widget_ids", [
+    ("widgets.media.enabled", False, ("media",)),
+    (_FAMILY, False, ("clock", "clock2")),
+])
+def test_a_live_disable_leaves_nothing_of_the_family_and_equals_a_fresh_start(frig, key, value, widget_ids):
+    m = frig
+    assert all(p is not None for w in widget_ids for p in _bound(m, w))
+    _session(m, key, value)
+    _close(m.rig)
+    for widget_id in widget_ids:
+        assert _remains(m, widget_id) == [], widget_id
+    _assert_equals_a_fresh_start(m)
+
+
+def test_negative_control_the_presence_stage_skipped_keeps_the_family_under_a_store_that_names_none(frig):
+    m = frig
+    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self, plan: None)
+    _session(m, "widgets.media.enabled", False)
+    _close(m.rig)
+    assert "family" in _remains(m, "media")
+
+
+# --- gate 3: enable, disable, enable in one session is no change -----------------------------------------------------------
+
+def test_on_off_on_inside_one_session_replaces_nothing(frig):
+    m = frig
+    before = _bound(m, "media")
+    m.rig.open()
+    for value in (False, True):
+        m.rig.manager.set("widgets.media.enabled", value)
+        _deliver()
+    _close(m.rig)
+    assert _bound(m, "media") == before and all(a is b for a, b in zip(_bound(m, "media"), before))
+    assert m.rig.stops == [] and m.reloads == []
+
+
+def test_negative_control_without_the_hold_each_edit_replaces_the_family(frig):
+    from engine import settings_live_edit
+
+    m = frig
+    before = _bound(m, "media")
+    m.monkeypatch.setattr(settings_live_edit, "_holds_presence_for_the_close", lambda *_a: False)
+    m.rig.open()
+    for value in (False, True):
+        m.rig.manager.set("widgets.media.enabled", value)
+        _deliver()
+    assert not all(a is b for a, b in zip(_bound(m, "media"), before))      # rebuilt under the open dialog
+
+
+# --- gate 4: a refused admission or retirement is the labelled rebuild -------------------------------------------------------
+
+def test_a_refused_admission_is_a_logged_rebuild(frig, caplog):
+    from rendering.quick.widgets import family_binder
+
+    m = frig
+    _start_without_the_instance(m)
+    m.monkeypatch.setattr(family_binder.ClockFamilyAdapter, "build", lambda self, **_k: None)
+    _session(m, _SWITCH, True)
+    with caplog.at_level(logging.INFO):
+        _close(m.rig)
+    assert m.rig.stops == REBUILD
+    assert "presence: " in caplog.text and "refused the build" in caplog.text
+
+
+def test_a_refused_retirement_is_a_logged_rebuild(frig, caplog):
+    from rendering.quick.display_presenter import QuickDisplayPresenter
+
+    m = frig
+    m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget", lambda self, widget_id: False)
+    _session(m, "widgets.media.enabled", False)
+    with caplog.at_level(logging.INFO):
+        _close(m.rig)
+    assert m.rig.stops == REBUILD and "was not retired" in caplog.text
+
+
+def test_negative_control_a_swallowed_refusal_keeps_the_old_presence_under_the_store(frig):
+    from rendering.quick.display_presenter import QuickDisplayPresenter
+
+    m = frig
+    m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget", lambda self, widget_id: True)
+    _session(m, "widgets.media.enabled", False)
+    _close(m.rig)
+    assert m.rig.stops == [] and "family" in _remains(m, "media")      # the ruling's forbidden end state
+
+
+# --- release: the real family objects die by reference counting ---------------------------------------------------------------
+
+def _release_cycles(m, count):
+    refs = []
+    for _ in range(count):
+        for value in (False, True):
+            if value is False:
+                for unit in m.manager.displays:
+                    presentation = unit.presenter.presentation_for_widget_id("media")
+                    retained = unit.runtime.scene_controller.ordinary_widget_host.presentation_for_model_identity(
+                        "media")
+                    services = [unit.runtime.widget_runtime_manager.get_widget_service(sid)
+                                for sid in _media_service_ids()]
+                    refs += [weakref.ref(presentation), weakref.ref(presentation.model), weakref.ref(retained)]
+                    refs += [weakref.ref(service) for service in services if service is not None]
+                    del presentation, retained, services
+            _session(m, "widgets.media.enabled", value)
+            _close(m.rig)
+            assert m.rig.stops == []
+    _settle(m)
+    return refs
+
+
+def _media_service_ids():
+    from rendering.widget_runtime_services import get_runtime_service_ids_for_presentation
+
+    return tuple(get_runtime_service_ids_for_presentation("media"))
+
+
+def test_retired_family_objects_are_freed_without_a_collection(frig):
+    m = frig
+    gc.disable()
+    try:
+        refs = _release_cycles(m, 3)
+        assert len(refs) >= 3 * len(m.manager.displays) * 3
+        assert [r for r in refs if r() is not None] == []
+    finally:
+        gc.enable()
+
+
+def test_negative_control_a_binder_that_keeps_the_retired_presentation_keeps_it(frig):
+    from rendering.quick.widgets.family_binder import OrdinaryFamilyPresentationBinder
+
+    m = frig
+    kept: list = []
+    real = OrdinaryFamilyPresentationBinder.retire_widget
+    m.monkeypatch.setattr(OrdinaryFamilyPresentationBinder, "retire_widget",
+                          lambda self, widget_id: kept.append(self.presentation_for_widget_id(widget_id))
+                          or real(self, widget_id))
+    gc.disable()
+    try:
+        refs = _release_cycles(m, 2)
+        assert any(r() is not None for r in refs)
+    finally:
+        gc.enable()
+        kept.clear()
+
+
+# --- the close's one collection runs after the retire (L3-b audit S2, reused) ------------------------------------------------
+
+def test_a_family_presence_close_collects_once_after_the_retire(frig):
+    m = frig
+    events: list = []
+    m.monkeypatch.setattr(m.rig.engine, "_gc_policy",
+                          SimpleNamespace(collect_closed_settings_session=lambda: events.append("collect")),
+                          raising=False)
+    from rendering.quick.display_presenter import QuickDisplayPresenter
+
+    real = QuickDisplayPresenter.retire_live_family_widget
+    m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget",
+                          lambda self, widget_id: events.append("retire") or real(self, widget_id))
+    _session(m, "widgets.media.enabled", False)
+    _close(m.rig)
+    assert events.count("collect") == 1 and events.index("collect") > max(
+        i for i, e in enumerate(events) if e == "retire")

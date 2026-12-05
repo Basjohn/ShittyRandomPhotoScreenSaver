@@ -2734,8 +2734,9 @@ class QuickDisplayVisualizerOwner:
             return
         if commit['link'] is self._worker and self._fail_closed_on_worker_contract(commit['link']):
             return
-        logger.error("[SPOTIFY_VIS][ENGINE_WORKER] Hidden %s activation FAILED source=%s target=%s: %s",
-                     commit["kind"], commit["outgoing"], commit["target"], failure)
+        # Text only: a logged exception object keeps its traceback, whose frames hold this owner in the record.
+        logger.error("[SPOTIFY_VIS][ENGINE_WORKER] Hidden %s activation FAILED source=%s target=%s: %s: %s",
+                     commit["kind"], commit["outgoing"], commit["target"], type(failure).__name__, str(failure))
         self._abandon_worker_commit()
         if commit["link"] is self._worker:
             self._on_engine_worker_failed(f"activation failed: {failure}")
