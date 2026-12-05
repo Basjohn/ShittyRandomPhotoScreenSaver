@@ -844,8 +844,9 @@ class SettingsDialog(QDialog):
     def _visualizers_tab_eligibility(self) -> tuple[bool, str]:
         """Return capability admission + user-facing reason without owning it."""
         # The two activation leaves only: never the whole widgets root (a deep copy per call).
-        widgets = {"family_activation": {
-            family: self._settings.get(f"widgets.family_activation.{family}") for family in ("media", "visualizers")}}
+        # An absent leaf stays absent, so the family's canonical default decides it as before.
+        stored = {family: self._settings.get(f"widgets.family_activation.{family}") for family in ("media", "visualizers")}
+        widgets = {"family_activation": {family: value for family, value in stored.items() if value is not None}}
         if not is_widget_family_activated(widgets, "media"):
             return False, "Enable Media In Widgets"
         if not is_widget_family_activated(widgets, "visualizers"):
