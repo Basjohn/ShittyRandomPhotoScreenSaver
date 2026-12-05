@@ -226,8 +226,7 @@ def test_a_raw_profile_file_with_the_retired_artwork_factors_loads_through_the_b
 
     application = f"TestApp_{uuid.uuid4().hex}"
     path = determine_storage_path(application, base_dir=tmp_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(LEGACY_PROFILE, path)
+    _install_profile_file(LEGACY_PROFILE, path, application)
 
     settings = _manager_for(tmp_path, application)
     loaded = normalize_fullscreen_overlays(settings.get(FULLSCREEN_OVERLAYS_KEY))
@@ -258,6 +257,18 @@ def test_a_raw_profile_file_with_the_retired_artwork_factors_loads_through_the_b
     assert normalize_fullscreen_overlays(_manager_for(tmp_path, application).get(FULLSCREEN_OVERLAYS_KEY)) == expected
 
 
+def _install_profile_file(fixture: Path, path: Path, application: str) -> None:
+    """Place a raw old-shape one-file profile where ``application``'s store reads it. The store adopts a one-file
+    profile only when its ``profile`` names the store's own profile (commit 0b2cd2886 refuses another profile's file),
+    so the fixture's profile name is set to the test application's; the snapshot stays exactly as the fixture holds it."""
+    import json
+
+    payload = json.loads(fixture.read_text(encoding="utf-8"))
+    payload["profile"] = application
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+
 def _manager_for(root: Path, application: str) -> SettingsManager:
     return SettingsManager(organization="TestOrg", application=application, storage_base_dir=root)
 
@@ -284,8 +295,7 @@ def test_a_raw_profile_file_with_the_text_line_parts_loads_them_into_the_text_gr
 
     application = f"TestApp_{uuid.uuid4().hex}"
     path = determine_storage_path(application, base_dir=tmp_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(TEXT_LINES_PROFILE, path)
+    _install_profile_file(TEXT_LINES_PROFILE, path, application)
 
     loaded = normalize_fullscreen_overlays(_manager_for(tmp_path, application).get(FULLSCREEN_OVERLAYS_KEY))
     now, records = loaded["now_playing"], loaded["now_playing"]["child_geometry"]
