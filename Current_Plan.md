@@ -773,6 +773,28 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
     - [ ] Slice 6, the camera save stall in the 3D modes: saving the camera position (Save Camera, Keep View)
       stalls the frame; the function stays. Diagnosis first (root cause with a measured trace: which write, which
       thread, how long, what it serialises), then the fix inside the store's one writer.
+      Diagnosis, 5 Dec (agent `a19ba82d467061b38`, real profile copy and a scratch copy of the preset files,
+      hidden Studio): the store write is not the stall. Ranked, GUI thread, measured:
+      (1) Save Camera on a curated preset, 160 to 600 ms (Shockwave Grid up to 780): `save_changes_to_preset`
+      (`visualizer_preset_file.py:332`) ends in `reload_presets(mode)`, which re-reads, normalises and deep-copies
+      every preset of the mode (about 600,000 `deepcopy` calls on Shockwave Grid's heightfields), plus a re-check
+      through `resolve_preset_payload_settings`.
+      (2) Keep View and a Studio orbit release with "Include current camera view", 80 to 130 ms: it runs the
+      generic tab save (`_save_settings_now`: deep copy of `widgets`, the 721-key section normalised, Custom
+      cache set, whole-root `set_widgets_map`) and publishes a whole-root `widgets` notice.
+      (3) With Settings open, each `widgets.*` leaf notice makes three listeners read `get("widgets")`, a 4 ms
+      deep copy each (`ui/settings_dialog.py:875` twice, `ui/tabs/themes_tab.py:359`): about 12 ms per notice, 25
+      to 36 ms per Save Camera (unit cost measured, call count read from the code).
+      (4) The writer's `json.dumps` of the 648 KB Visualizer file holds the GIL 6 to 10 ms per save (slice 5).
+      Ruled out: the live card's drag-to-orbit (one 0.8 ms write on release) and per-step Studio writes (none).
+      Custom-slot Save Camera is 15 to 25 ms. Not measured: Extruded Spectrum, curated Keep View, other curated
+      modes, the real dialog's listeners, the real drive.
+      Lead's ruling, all three, the function unchanged: (A) after a preset file save the catalogue replaces that
+      one preset's entry from the payload just written; no whole-mode reload and no re-check for a save the
+      Studio itself made. (B) a commit whose change is view keys only goes to `write_visualizer_view` (leaf keys,
+      leaf notices), not the tab save. (C) the three listeners read the leaves they use, not the `widgets` root.
+      C is also L0-L7 groundwork: a listener that copies a root per notice cannot be live. Dispatched after 4b
+      merges (`ui/studio/settings_link.py` is in both).
     - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
       caller (slice 2 names the restore owner, then it goes); the Settings-tab save writes the Custom cache and the
       section as two revisions (slice 3's change set); `_ensure_widgets_defaults` stores the raw `widgets` root
