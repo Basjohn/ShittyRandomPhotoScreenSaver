@@ -306,3 +306,58 @@ def test_cancelled_rollback_failure_is_loud_and_removes_owned_new_file(linux, co
         assert path.read_bytes().startswith(b"sskey::")
     else:
         assert not path.exists()
+
+
+def _busy_flock(busy_attempts):
+    attempts = []
+    def flock(fd, flags):
+        attempts.append(flags)
+        if len(attempts) <= busy_attempts:
+            raise BlockingIOError(11, "busy")
+    return SimpleNamespace(LOCK_EX=2, LOCK_NB=4, flock=flock), attempts
+
+
+def test_briefly_busy_cross_process_file_lock_is_waited_for(linux, collection, tmp_path, monkeypatch):
+    fake, attempts = _busy_flock(3)
+    monkeypatch.setitem(__import__("sys").modules, "fcntl", fake)
+    path = tmp_path / "imap.enc"
+    path.write_bytes(dpapi.encrypt_user_data(b'{"email":"fake@example.test","app_password":"fake"}', purpose="gmail-imap"))
+    assert storage.load_imap_credentials(path) == ("fake@example.test", "fake")
+    assert len(attempts) == 4
+
+
+def test_cross_process_file_lock_wait_is_bounded_and_signout_does_not_wait(linux, tmp_path, monkeypatch):
+    from core.utils import file_locks
+    fake, attempts = _busy_flock(10 ** 9)
+    monkeypatch.setitem(__import__("sys").modules, "fcntl", fake)
+    monkeypatch.setattr(storage, "LOCK_WAIT_SECONDS", 0.1)
+    with pytest.raises(TimeoutError):
+        storage.load_imap_credentials(tmp_path / "imap.enc")
+    attempts.clear()
+    with pytest.raises(TimeoutError):
+        storage.remove_imap_credentials(tmp_path / "imap.enc")
+    assert len(attempts) == 1
+
+
+def test_briefly_busy_key_creation_lock_and_process_lock_are_waited_for(linux, tmp_path, monkeypatch):
+    fake, attempts = _busy_flock(3)
+    monkeypatch.setitem(__import__("sys").modules, "fcntl", fake)
+    monkeypatch.setattr(keyring, "user_local_root", lambda: tmp_path)
+    monkeypatch.setattr(keyring, "_collection", lambda: nullcontext(Collection([Item()])))
+    holder = threading.Thread(target=lambda: (keyring._lock.acquire(), threading.Event().wait(0.2), keyring._lock.release()))
+    holder.start()
+    while not keyring._lock.locked():
+        threading.Event().wait(0.005)
+    assert keyring.user_key(create=True) == b"k" * 32
+    holder.join()
+    assert len(attempts) == 4
+
+
+def test_key_lock_wait_is_bounded(linux, monkeypatch):
+    monkeypatch.setattr(keyring, "LOCK_WAIT_SECONDS", 0.1)
+    assert keyring._lock.acquire(timeout=1)
+    try:
+        with pytest.raises(keyring.SecretServiceUnavailable):
+            keyring.user_key(create=False)
+    finally:
+        keyring._lock.release()

@@ -14,6 +14,7 @@ import time
 
 from core.logging.logger import get_logger
 from core.platform_paths import user_local_root
+from core.utils.file_locks import LOCK_WAIT_SECONDS, flock_exclusive
 
 logger = get_logger(__name__)
 KEY_LABEL = "SRPSS credential key"
@@ -90,8 +91,6 @@ def _collection():
 
 @contextmanager
 def _creation_lock():
-    import fcntl  # Linux only; never imported by the Windows credential path.
-
     root = user_local_root()
     if root is None:
         raise SecretServiceUnavailable("no per-user state directory")
@@ -99,7 +98,8 @@ def _creation_lock():
     directory.mkdir(parents=True, exist_ok=True)
     fd = os.open(directory / "credential-key.lock", os.O_CREAT | os.O_RDWR, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Another process (saver/Dashboard) may be creating the key right now: wait briefly.
+        flock_exclusive(fd)
         yield
     finally:
         os.close(fd)  # Closing releases the lock, including on failure.
@@ -149,7 +149,7 @@ def _create_key(collection, key: bytes):
 def user_key(*, create: bool) -> bytes:
     """Look up the existing key; create only for an explicit encryption request."""
     try:
-        if not _lock.acquire(blocking=False):
+        if not _lock.acquire(timeout=LOCK_WAIT_SECONDS):
             raise SecretServiceUnavailable("credential key operation already in progress")
         try:
             # Reads never create a key or state directory.

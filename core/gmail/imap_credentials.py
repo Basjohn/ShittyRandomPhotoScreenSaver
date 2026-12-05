@@ -11,6 +11,7 @@ import threading
 from core.logging.logger import get_logger
 from core.platform_paths import IS_LINUX
 from core.utils.atomic_files import atomic_write_bytes
+from core.utils.file_locks import LOCK_WAIT_SECONDS, flock_exclusive
 from core.windows.dpapi import decrypt_user_data, encrypt_user_data
 
 logger = get_logger(__name__)
@@ -24,18 +25,18 @@ def _file_lock(path: Path, *, fail_fast: bool = False):
     """Every Linux IMAP migration/write/delete participates in the same protocol."""
     with _locks_guard:
         local_lock = _locks.setdefault(path.absolute(), threading.Lock())
-    acquired = local_lock.acquire(blocking=False) if fail_fast else local_lock.acquire(timeout=6.0)
+    acquired = local_lock.acquire(blocking=False) if fail_fast else local_lock.acquire(timeout=LOCK_WAIT_SECONDS)
     if not acquired:
         raise TimeoutError("IMAP credential file is busy")
     try:
         if not IS_LINUX:
             yield
             return
-        import fcntl
         path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(path.with_name(path.name + ".lock"), os.O_CREAT | os.O_RDWR, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # Sign-out (GUI thread) tries once; workers wait a bounded time.
+            flock_exclusive(fd, 0.0 if fail_fast else LOCK_WAIT_SECONDS)
             yield
         finally:
             os.close(fd)
