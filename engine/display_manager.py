@@ -1791,6 +1791,30 @@ class DisplayManager(QObject):
             ),
         ))
 
+    def request_live_visualizer_mode_switch(self, changed_leaves=None) -> bool:
+        """L3-d: bring the running Visualizer to the STORED mode, issued by the Settings session's close after the unpark.
+
+        A stored mode other than the running one goes through the ordinary runtime mode request
+        (``_request_quick_visualizer_mode``: the enabled-set gate, the takeover, the owner's retained crossfade with its
+        own rollback, and its completion), whose activation is resolved from the store, so the session's edits of the
+        target mode's values are in it. A stored mode equal to the running one is the same-mode activation
+        (``request_live_visualizer_reactivation`` with ``changed_leaves``). True when no owner is admitted or the request
+        was admitted; False when it was refused (a disabled or unavailable mode, a transition in flight, no stored
+        section), which the caller treats as "could not apply" and rebuilds: a fresh start then resolves the stored mode.
+        """
+
+        owner = self._quick_visualizer_owner
+        settings = self.settings_manager
+        if owner is None or owner.is_retired:
+            return True
+        running = getattr(getattr(owner, "controller", None), "mode_id", None)
+        stored = None if settings is None else settings.get("widgets.spotify_visualizer.mode")
+        if running is None or not isinstance(stored, str):
+            return False
+        if stored.strip().lower() == str(running):
+            return self.request_live_visualizer_reactivation(changed_leaves)
+        return self._request_quick_visualizer_mode(stored)
+
     def _complete_live_visualizer_reactivation(self, mode_id: str, *, expected_owner: Any, expected_mode: str) -> None:
         """A same-mode activation the Settings close asked for finished: the store already holds what it presented, so
         only the shared completion runs (no persistence)."""

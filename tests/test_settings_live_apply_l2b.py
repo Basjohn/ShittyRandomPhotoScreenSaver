@@ -106,13 +106,14 @@ def test_a_visualizer_look_leaf_comes_from_the_registry_and_other_leaves_rebuild
     look = f"{descriptor.setting_prefixes[0]}synth"
     plan, _ = _plan(**{"widgets.spotify_visualizer": ({look: 1}, {look: 2})})
     assert plan.groups == {live.VISUALIZER_LOOK}
-    assert _plan(**{"widgets.spotify_visualizer": ({"mode": "a"}, {"mode": "b"})})[0] is None
+    # L3-d: the mode leaf is its own group (the close's mode request), never the look group
+    assert _plan(**{"widgets.spotify_visualizer": ({"mode": "a"}, {"mode": "b"})})[0].groups == {live.VISUALIZER_MODE}
     assert _plan(**{"widgets.spotify_visualizer": ({"enabled": True}, {"enabled": False})})[0] is None
 
 
 def test_every_table_group_is_a_known_group_and_no_applier_holds_a_key_name():
-    groups = {live.CHROME, live.CARD_FRAME, live.SHADOW, live.FAMILY, live.VISUALIZER_LOOK, live.VISUALIZER_HUD,
-              live.HUD_INPUT, live.HUD_DIMMING}
+    groups = {live.CHROME, live.CARD_FRAME, live.SHADOW, live.FAMILY, live.VISUALIZER_LOOK, live.VISUALIZER_MODE,
+              live.VISUALIZER_STORE_READ, live.VISUALIZER_HUD, live.HUD_INPUT, live.HUD_DIMMING}
     for rules in live.APPEARANCE_TABLE.values():
         assert set(rules.values()) <= groups
     assert set(live.FLAT_APPEARANCE_KEYS.values()) <= groups
