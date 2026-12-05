@@ -3248,7 +3248,10 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
     untouched; OAuth is dormant, so nobody loses a working sign-in.
   - [ ] 7. Hollow tests and the missing Windows cases the audit named.
   - Unproven whatever happens here: a real Linux keyring. Native Linux acceptance stays best effort.
-  - After the merge: delete Codex's superseded remote branches only with the operator's yes.
+  - Cleanup (operator, 5 Dec: "Don't leave codexes branches if you've gotten what you need"): the four merged
+    or superseded Codex branches, their local branches and their worktrees under `.codex\worktrees` were
+    removed 5 Dec (two junctions unlinked first, targets intact). `experimental/linux-credential-audit-fixes`
+    and its worktree go the moment the in-house branch built on it is merged.
 
 - Codex delivered `origin/experimental/linux-secret-service-port` (`844387e5e`, 5 Dec). NOT MERGED. Opus 5.5 Medium
   audit (agent `afcff8d4c68d99215`, read-only, 136k tokens, 4 min; behaviour: read only, ran nothing, marked proved
