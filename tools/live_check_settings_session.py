@@ -495,6 +495,23 @@ class SettingsSessionDriver:
                 pass
             return result
 
+        in_place = getattr(session_module, "_apply_appearance_in_place", None)
+
+        def recorded_in_place(engine, session, *args, **kwargs):
+            # ``decide_close`` says "rebuild" for any net change; an appearance-only one is then applied to the kept
+            # generation (L2-b). The cycle's decision is what the close DID: keep when this apply succeeded.
+            result = in_place(engine, session, *args, **kwargs)
+            try:
+                decision = (driver._current or {}).get("close_decision")
+                if decision is not None:
+                    decision["first_decision"] = decision["decision"]
+                    decision["applied_in_place"] = result is not None
+                    if result is not None:
+                        decision["decision"] = "keep"
+            except Exception:                                  # observation only
+                pass
+            return result
+
         park = manager_class.set_settings_session_park
 
         def recorded_park(manager, parked, *args, **kwargs):
@@ -523,6 +540,8 @@ class SettingsSessionDriver:
 
             patches.append((owner_class, "request_preset_change", recorded_preset_change))
             self._owner_hooked = True
+        if callable(in_place):
+            patches.append((session_module, "_apply_appearance_in_place", recorded_in_place))
         patches += [(session_module, "decide_close", recorded_decision),
                    (scene_class, "set_transition_run", recorded_run),
                    (manager_class, "_on_image_displayed", recorded_displayed),
