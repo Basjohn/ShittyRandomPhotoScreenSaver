@@ -2888,11 +2888,13 @@ Every `[~]` box in this plan that says "D1 run", "Studio run on D1" or "Frozen r
 
 ### 1B.16 Tooling (Docs/Reference/Tooling.md)
 
-- [ ] **Operator deletion decision:** `verify_compile.py` (repo root) and `.github/tools/linux_smoke_dist.py`
-  have no found repository caller; the canonical `tools/linux_smoke_dist.py` is live. Inspect the scoped
-  [caller evidence](Docs/Audits/Workflow_Pins_And_Dead_Tools_2026-12-05.md) and delete either candidate only if
-  desired; external/manual use cannot be established from the repository. The medium and low Tooling.md rows
-  stay unless a caller check proves them dead.
+- [x] Retired 5 Dec (lead; the box was the lead's to judge, as before the Codex slice reworded it):
+  `verify_compile.py` (repo root; compiled three hard-coded UI files, no caller, `python -m py_compile` and the
+  suite cover it) and `.github/tools/linux_smoke_dist.py` (a wrapper no workflow calls; `tools/linux_smoke_dist.py`
+  is the live one). Caller evidence: `Docs/Audits/Workflow_Pins_And_Dead_Tools_2026-12-05.md`. Both stay in git
+  history. The medium and low Tooling.md rows stay unless a caller check proves them dead.
+- [x] Workflow actions pinned by commit (Codex slice, merged 5 Dec; the lead re-resolved all four tags with
+  `git ls-remote` and they match); the Vulkan-Headers line now says what is known.
 
 ### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
 
