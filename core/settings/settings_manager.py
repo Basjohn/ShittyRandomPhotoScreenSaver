@@ -1525,6 +1525,13 @@ class SettingsManager(QObject):
         marker = getattr(self._settings, "change_marker", None)
         return marker() if marker is not None else None
 
+    def observe_store_changes(self, observer: Callable[[list[str]], None]) -> Callable[[], None] | None:
+        """Record the exact keys of every real store change (``JsonSettingsStore.observe_changes``); the function
+        that removes the observer, or None when the store keeps no such record (the caller then treats any write as
+        a change)."""
+        observe = getattr(self._settings, "observe_changes", None)
+        return observe(observer) if callable(observe) else None
+
     def _store_changed_since(self, revision: tuple[int, int] | None) -> bool:
         """Whether the store's state moved since ``revision`` (a store without revisions always counts as changed)."""
         return revision is None or self._store_state_revision() != revision

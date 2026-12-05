@@ -311,6 +311,8 @@ class ScreensaverEngine(QObject):
         self._pending_custom_layout_reload_intent = None
         self._terminal_shutdown_requested = False
         self._active_settings_dialog = None
+        # The Dashboard's Settings session over a running display generation (engine/settings_session.py); None when closed.
+        self._settings_session = None
         self._runtime_lifecycle_event = "cold_start"
         # Hang-watchdog window of the replacement generation still on its way
         # to the coordinated reveal (engine_handlers owns arming it).
@@ -497,6 +499,8 @@ class ScreensaverEngine(QObject):
         freeze = getattr(policy, "freeze_stable_generation", None)
         if not (callable(freeze) and getattr(self._get_state(), "name", "") == "RUNNING"):
             return
+        if getattr(self, "_settings_session", None) is not None:
+            return          # never a freeze while a Settings session is open (its close collects the dialog's cycles)
         from core.performance.frame_trace import current_frame_trace
 
         traced = current_frame_trace() is not None   # --frame-trace only: what the freeze takes out of gen2
@@ -2489,6 +2493,13 @@ class ScreensaverEngine(QObject):
         logger.info(f"Monitor configuration changed: {new_count} monitors")
 
         if not self.display_manager:
+            return
+        if getattr(self, "_settings_session", None) is not None:
+            # Checked before the barrier: the session's own close seals a barrier while it is still CLOSING. An open
+            # Settings session keeps this display generation (parked Visualizer, owned dialog): the rebuild waits for the
+            # session's end, which replays it once (engine.settings_session.replay_deferred_monitor_change).
+            self._deferred_monitor_count = new_count
+            logger.info("[LIFECYCLE] Monitor rebuild deferred until the Settings session closes")
             return
         if self._pending_runtime_destruction_barrier is not None:
             logger.info(

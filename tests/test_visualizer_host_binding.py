@@ -73,6 +73,12 @@ def _owner_class(constructed: list):
         def set_display_power(self, _on) -> None:
             return None
 
+        session_parked = False
+
+        def set_settings_session_park(self, parked) -> bool:
+            self.session_parked = bool(parked)
+            return True
+
         def start(self) -> None:
             self.is_started = True
 
@@ -408,6 +414,32 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
     assert owner.is_retired and owner.retire_calls == 1
     assert manager._quick_visualizer_owner is None and manager._quick_visualizer_unit is None
     assert len(constructed) == 1
+
+
+def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_reaches_it(constructed) -> None:
+    """The park is recorded on the manager (like ``_display_power_on``), so an owner admitted later inherits it."""
+    from tests.test_visualizer_custom_route_contract import _manager
+
+    manager = _manager("Center")
+    display = _today_unit()
+    manager.displays = [display]
+    manager._retired = False
+    manager._display_power_on = True
+    manager._refresh_all_quick_context_menus = lambda: None
+    manager._refresh_quick_visualizer_transfer_glyphs = lambda: None
+    manager._quick_scene_view_gesture = None
+    manager._quick_view_pose_owner = None
+    manager._quick_view_orbit_admitted = lambda: False
+    manager._configure_quick_visualizer_input_admission = lambda *_args, **_kwargs: None
+
+    assert manager._quick_visualizer_owner is None
+    assert manager.set_settings_session_park(True) is False        # no owner yet: nothing changes, the reason is recorded
+    assert manager._admit_quick_visualizer([display]) is True
+    (owner,) = constructed
+    assert owner.session_parked is True                            # born parked (manager record -> service -> binding)
+    assert manager.set_settings_session_park(False) is True        # the close's unpark reaches the new owner
+    assert owner.session_parked is False
+    assert manager._settings_session_parked is False
 
 
 def test_display_manager_no_longer_builds_or_imports_the_owner() -> None:

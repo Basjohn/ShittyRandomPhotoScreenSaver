@@ -103,6 +103,9 @@ from tools.live_check_mode_switch import (  # noqa: E402  (stdlib-only at import
 from tools.live_check_view_orbit import (  # noqa: E402  (stdlib-only at import)
     analyse_view_orbit, parse_orbit_reset, print_view_orbit,
 )
+from tools.live_check_settings_session import (  # noqa: E402  (stdlib-only at import)
+    analyse_settings_session, parse_settings_session, print_settings_session,
+)
 from tools.live_check_stills import analyse_stills, parse_stills, print_stills  # noqa: E402  (stdlib-only at import)
 from tools import live_check_resources  # noqa: E402  (stdlib-only at import)
 from tools import live_check_transition_session  # noqa: E402  (stdlib-only at import)
@@ -742,7 +745,8 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
             settings: tuple[tuple[str, object], ...] = (), no_updates: bool = False,
             transition_session: list[str] | None = None, no_perf_hud_text: bool = False,
             orbit_reset: list[float] | None = None, stills: list[float] | None = None,
-            gpu_units: float | None = None, still_frames: int = 4, still_gap_ms: int = 17) -> None:
+            gpu_units: float | None = None, still_frames: int = 4, still_gap_ms: int = 17,
+            settings_session: dict | None = None) -> None:
     import contextlib
 
     began = time.monotonic()
@@ -802,6 +806,16 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
                                          memory_probe=probe)
         driver.install()
         atexit.register(driver.finish)
+    if settings_session:
+        # Open/browse/close cycles on the real Settings path, nothing patched out (tools/live_check_settings_session.py).
+        from tools.live_check_settings_roundtrip import RoundTripMemoryProbe
+        from tools.live_check_settings_session import SettingsSessionDriver
+
+        probe = RoundTripMemoryProbe(roundtrip_memory, out_dir=out) if roundtrip_memory else None
+        session_runner = SettingsSessionDriver(settings_session, began=began, state_path=out / "settings_session.json",
+                                               out_dir=out, memory_probe=probe)
+        session_runner.install()
+        atexit.register(session_runner.finish)
     if mode_switch:
         # The production cycle gesture at each time, one at a time (tools/live_check_mode_switch.py).
         from tools.live_check_mode_switch import ModeSwitchDriver
@@ -1107,6 +1121,13 @@ def build_parser() -> argparse.ArgumentParser:
                         default=(), help="with --settings-roundtrip: classify what each round trip leaves behind "
                                          "at every reveal; with --mode-switch alone, at every completed switch "
                                          "(runner only; settings_roundtrip_memory.json)")
+    parser.add_argument("--settings-session", metavar="KEY=VALUE[,KEY=VALUE]", type=parse_settings_session,
+                        help="open, browse and close the REAL Settings dialog (nothing patched out; invisible via an "
+                             "empty window region) cycles=N times from first=S s, recording every display, owner and "
+                             "counter identity, the census and the GC record per open/close "
+                             "(tools/live_check_settings_session.py: cycles, dwell, settle, browse, first, reopen, "
+                             "negative=rebuild|freeze|collect|retain, expect=preserved|full-stop); a gate that "
+                             "fails, or a negative control it does not catch, fails the run")
     parser.add_argument("--mode-switch", metavar="AT[,AT]", type=parse_mode_switch,
                         help="make the production mode-cycle gesture AT s after the runner starts (one at a time); "
                              "a switch that never completes fails the run")
@@ -1193,6 +1214,14 @@ def parse_app_arg(text: str) -> str:
     return token
 
 
+def _session_text(spec: dict) -> str:
+    """The parsed ``--settings-session`` spec as the option text the runner parses again."""
+    names = {"cycles": "cycles", "dwell_ms": "dwell", "settle_ms": "settle", "browse": "browse", "first_s": "first",
+             "reopen": "reopen", "negative": "negative", "expect": "expect", "cycle_timeout_s": "timeout",
+             "control": "control", "grow": "grow", "variant": "variant", "maps": "maps"}
+    return ",".join(f"{names[key]}={value}" for key, value in spec.items())
+
+
 def runner_command(args, out: Path, clip: Path | None) -> list[str]:
     """The child command line: every option the runner needs, forwarded as given."""
     return ([sys.executable, str(Path(__file__).resolve()), "--runner", "--mode", args.mode, "--seconds",
@@ -1206,7 +1235,8 @@ def runner_command(args, out: Path, clip: Path | None) -> list[str]:
             + (["--settings-roundtrip", ",".join(f"{at:g}" for at in args.settings_roundtrip)]
                if args.settings_roundtrip else [])
             + (["--roundtrip-memory", ",".join(args.roundtrip_memory)]
-               if (args.settings_roundtrip or args.mode_switch) and args.roundtrip_memory else [])
+               if (args.settings_roundtrip or args.mode_switch or args.settings_session) and args.roundtrip_memory else [])
+            + ([f"--settings-session={_session_text(args.settings_session)}"] if args.settings_session else [])
             + (["--mode-switch", ",".join(f"{at:g}" for at in args.mode_switch)] if args.mode_switch else [])
             + (["--transition-session", ",".join(args.transition_session)] if args.transition_session else [])
             + (["--orbit-reset", ",".join(f"{at:g}" for at in args.orbit_reset)] if args.orbit_reset else [])
@@ -1254,10 +1284,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.runner:
         _runner(args.out, args.seconds, args.visible, clip, args.clip_start, args.mode,
                 parse_display_off(args.display_off) if args.display_off else None, args.settings_roundtrip,
-                args.roundtrip_memory if (args.settings_roundtrip or args.mode_switch) else (), tuple(args.app_arg),
+                args.roundtrip_memory if (args.settings_roundtrip or args.mode_switch or args.settings_session) else (),
+                tuple(args.app_arg),
                 args.mode_switch, args.display, tuple(args.setting), args.no_updates, args.transition_session,
                 no_perf_hud_text=args.no_perf_hud_text, orbit_reset=args.orbit_reset, stills=args.stills,
-                gpu_units=args.gpu_units, still_frames=args.still_frames, still_gap_ms=args.still_gap_ms)
+                gpu_units=args.gpu_units, still_frames=args.still_frames, still_gap_ms=args.still_gap_ms,
+                settings_session=args.settings_session)
         return 0
     out = artifact_paths.checked_output(args.out) if args.out is not None else default_out(args)
     if clip is not None and not clip.exists():
@@ -1392,6 +1424,28 @@ def _measure(args, out: Path, clip: Path | None) -> int:
         if still_summary["failures"]:
             print(f"FAILED: {len(still_summary['failures'])} stills failure(s); see {out / 'stills_summary.json'}")
             return 3
+    if args.settings_session:
+        from tools.live_check_settings_session import read_trace_events_safe
+
+        state_path, trace = out / "settings_session.json", out / "logs" / "screensaver_frame_trace.bin"
+        session = analyse_settings_session(
+            json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else None,
+            spec=args.settings_session, returncode=runner.returncode,
+            trace_events=read_trace_events_safe(trace), samples=power_samples or None)
+        (out / "settings_session_summary.json").write_text(json.dumps(session, indent=1, default=str), encoding="utf-8")
+        # summary.json: the run's one headline record (the gates, the failures, the options), as every other run writes.
+        (out / "summary.json").write_text(json.dumps({
+            "kind": "settings_session", "mode": args.mode, "seconds": args.seconds, "expect": session.get("expect"),
+            "spec": args.settings_session, "runner_returncode": runner.returncode, "passed": not session["failures"],
+            "failures": session["failures"], "gates": session.get("gates"),
+            "process_samples": len(power_samples or ()), "detail": "settings_session_summary.json"},
+            indent=1, default=str), encoding="utf-8")
+        print_settings_session(session)
+        if session["failures"]:
+            print(f"FAILED: {len(session['failures'])} Settings session failure(s); see "
+                  f"{out / 'settings_session_summary.json'} and {out / 'runner.txt'}")
+            return 3
+        return 0
     roundtrips = None
     if args.settings_roundtrip:
         state_path = out / "settings_roundtrip.json"

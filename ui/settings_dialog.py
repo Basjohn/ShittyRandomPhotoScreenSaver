@@ -1998,6 +1998,10 @@ class SettingsDialog(QDialog):
     def _on_exit_without_sources(self) -> None:
         """User chose to exit the application without sources."""
         logger.info("User chose to exit without configuring sources")
+        session_exit = getattr(self, "_session_exit_hook", None)
+        if callable(session_exit):
+            session_exit()      # a live Settings session: the engine's terminal exit, after this frame returns
+            return
         sys.exit(0)
 
     def _on_reset_to_defaults_clicked(self) -> None:

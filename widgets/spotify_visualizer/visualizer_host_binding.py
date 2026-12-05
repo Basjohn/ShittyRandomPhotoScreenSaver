@@ -75,6 +75,8 @@ class VisualizerHostServices:
     volume_step: Callable[[int], bool]
     refresh_context_menus: Callable[[], None]
     refresh_transfer_glyphs: Callable[[], None]
+    # An open Settings session's park, as the manager records it (an owner built during the session starts parked).
+    settings_session_parked: Callable[[], bool] = lambda: False
 
 
 def resolve_visualizer_card_shadow_kwargs(
@@ -512,6 +514,9 @@ class VisualizerHostBinding:
             if not services.display_power_on():
                 # Built while the displays are off: start parked, holding no capture.
                 owner.set_display_power(False)
+            if services.settings_session_parked():
+                # Built while a Settings session is open: start parked, so the session's close reaches it.
+                owner.set_settings_session_park(True)
             owner.start()
             services.record_admission(owner, chosen)
             services.publish_view_orbit_admission()

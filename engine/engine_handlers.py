@@ -198,6 +198,11 @@ def request_settings_requested(
     only primitive runtime identity into a zero-delay engine-owned callback,
     then validate that identity before invoking the existing teardown owner.
     """
+    if getattr(engine, "_settings_session", None) is not None:
+        from engine import settings_session
+
+        settings_session.refocus_session(engine)     # an open session: re-focus its dialog
+        return
     if (
         bool(getattr(engine, "_settings_dialog_active", False))
         or getattr(engine, "_pending_runtime_destruction_barrier", None) is not None
@@ -302,6 +307,18 @@ def on_settings_requested(
     target: str = "",
 ) -> None:
     """Handle a generic or semantic-target Settings request."""
+    from engine import settings_session
+
+    if getattr(engine, "_settings_session", None) is not None:
+        settings_session.refocus_session(engine)     # a second request re-focuses the one open dialog
+        return
+    if (
+        not bool(getattr(engine, "_settings_dialog_active", False))
+        and getattr(engine, "_pending_runtime_destruction_barrier", None) is None
+        and settings_session.use_session_route(engine)
+    ):
+        settings_session.open_session(engine, target=str(target or "").strip())
+        return
     if bool(getattr(engine, "_settings_dialog_active", False)) or getattr(
         engine, "_pending_runtime_destruction_barrier", None
     ) is not None:
