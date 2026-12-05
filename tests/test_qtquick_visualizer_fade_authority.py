@@ -125,6 +125,7 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
     """
 
     from dataclasses import dataclass, replace as _replace  # noqa: F401
+    from types import SimpleNamespace
 
     from widgets.spotify_visualizer.quick_display_visualizer_owner import (
         QuickDisplayVisualizerOwner,
@@ -138,6 +139,8 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
 
     clock = {"now": 100.0}
     owner = object.__new__(QuickDisplayVisualizerOwner)
+    # The mode id is read first, whichever path resolves the presentation.
+    owner._controller = SimpleNamespace(mode_id="spectrum")
     owner._presentation_resolver = lambda: _StubPresentation()
     owner._mode_transition_fade = 1.0
     owner._activation_fade_started_at = None

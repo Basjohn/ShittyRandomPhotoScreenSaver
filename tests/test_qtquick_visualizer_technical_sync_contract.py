@@ -352,6 +352,66 @@ def _make_runtime(qt_app, generation: int):
     return runtime, factory
 
 
+class _TakingRoute:
+    """The item's native route as far as these contracts see it: at each ``sync`` the take the route makes
+    (``NativeVisualizerRoute._sync``): ``admit_at_sync`` outside CUSTOM, then ``take_for_render`` under the item's
+    committed presentation; the drawn snapshot is the new take, else the one retained."""
+
+    def __init__(self) -> None:
+        self.snapshot = None
+        self.takes = 0
+        # A closed route ignores the item's update requests, so a test can let the GUI hop publish and then make the
+        # take at an instant of its own choosing (``qt_sync``), as Qt's sync followed the GUI hop.
+        self.open = True
+
+    def sync(self, *, bridge, identity, presentation, authority, scene_opacity=1.0) -> bool:
+        if not self.open or bridge is None or identity is None or presentation is None:
+            return False
+        if not authority:
+            bridge.admit_at_sync()
+        taken = bridge.take_for_render(
+            runtime_generation=identity.runtime_generation,
+            engine_generation=identity.engine_generation,
+            activation_id=identity.activation_id,
+            mode_id=identity.mode_id,
+            required_presentation=presentation,
+            allow_presentation_rebase=authority,
+        )
+        if taken is not None:
+            self.snapshot = taken
+            self.takes += 1
+        return taken is not None
+
+    def drop(self) -> None:
+        self.snapshot = None
+
+    def close(self) -> None:
+        pass
+
+    def retained_snapshot(self, identity):
+        return self.snapshot
+
+
+def _attach_taking_route(runtime) -> _TakingRoute:
+    """No native core runs in these tests, so the item has no route: give it the recording take once the bind made
+    the item.  ``attach_native_route`` refuses a bound item (a real route attaches before any render source), so the
+    double is set where the item keeps its route."""
+    route = _TakingRoute()
+    item = runtime.scene_controller.visualizer_item
+    assert item.native_route is None
+    item._native_route = route
+    return route
+
+
+def _qt_sync(item, route: _TakingRoute) -> None:
+    """One sync of the item at an instant the test chooses (the route is otherwise closed)."""
+    route.open = True
+    try:
+        item.update()
+    finally:
+        route.open = False
+
+
 def _quiet(monkeypatch) -> None:
     monkeypatch.setattr(
         tick_pipeline, "consume_engine_bars", lambda _owner, _now: (True, True)
@@ -393,6 +453,7 @@ def test_sync_commits_same_presentation_to_retained_item_and_item_consumes_snaps
             engine_generation=_ENGINE_GEN,
             activation_id=_ACT_ID,
         )
+        route = _attach_taking_route(runtime)
         state = owner.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False
         state._mode_transition_ready = True
@@ -414,13 +475,14 @@ def test_sync_commits_same_presentation_to_retained_item_and_item_consumes_snaps
         )
         assert item.render_identity == identity
 
-        # updatePaintNode does not render GL here; it performs the Quick sync
-        # boundary.  It must take the bridge snapshot using the item's committed
-        # identity + presentation and hand it to the retained render node.
-        node = item.updatePaintNode(None, None)  # type: ignore[arg-type]
-        assert node.snapshot is not None
-        assert node.snapshot.logical.mode_id == "spectrum"
-        assert node.snapshot.presentation == item.presentation
+        # The item's update request is the sync boundary (no Python render node
+        # exists any more).  It must hand the route the bridge, the item's
+        # committed identity and presentation, and the route's take must be the
+        # snapshot taken under that presentation.
+        item.update()
+        assert route.snapshot is not None
+        assert route.snapshot.logical.mode_id == "spectrum"
+        assert route.snapshot.presentation == item.presentation
 
         assert owner.retire() is True
     finally:
@@ -454,6 +516,8 @@ def test_quick_sync_consumes_the_newest_logical_revision_not_the_gui_snapshot_it
                             engine_factory=lambda _count: _CaptureEngine())
         owner.configure(logical_kwargs={}, presentation_kwargs={}, playing=False)
         owner.bind(engine_generation=_ENGINE_GEN, activation_id=_ACT_ID)
+        route = _attach_taking_route(runtime)
+        route.open = False
         state = owner.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False
         state._mode_transition_ready = True
@@ -471,23 +535,23 @@ def test_quick_sync_consumes_the_newest_logical_revision_not_the_gui_snapshot_it
 
         gui_revision, newest = gui_hop_then_publish(2)
         assert newest > gui_revision
-        node = item.updatePaintNode(None, None)  # type: ignore[arg-type]
-        assert node.snapshot.logical_revision == newest
-        assert node.snapshot.presentation == item.presentation
+        _qt_sync(item, route)
+        assert route.snapshot.logical_revision == newest
+        assert route.snapshot.presentation == item.presentation
         assert mailbox.peek() is None
         assert owner.sync_present() is False          # nothing left for the GUI hop: no extra frame request
 
         # Nothing pending from the GUI: the sync neither consumes nor re-presents anything.
         _publish(state)
         unread = mailbox.peek().revision
-        node = item.updatePaintNode(node, None)  # type: ignore[arg-type]
+        _qt_sync(item, route)
         assert mailbox.peek().revision == unread
 
         # Edit framing observes every presentable frame on the GUI edge.
         owner.set_edit_orbit_publication_callback(lambda *_args: None)
         gui_revision, newest = gui_hop_then_publish(1)
-        node = item.updatePaintNode(node, None)  # type: ignore[arg-type]
-        assert node.snapshot.logical_revision == gui_revision
+        _qt_sync(item, route)
+        assert route.snapshot.logical_revision == gui_revision
         assert mailbox.peek().revision == newest
         owner.set_edit_orbit_publication_callback(None)
 
