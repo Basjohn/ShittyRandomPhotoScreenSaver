@@ -22,6 +22,8 @@ callbacks and service leases. Legacy stays for ``/s``, CONFIG and every build th
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -32,13 +34,14 @@ from core.logging.logger import get_logger
 from core.settings.session_changes import (
     ABSENT,
     STORE_RELOADED,
-    has_runtime_consumer,
+    UNREADABLE,
     keys_needing_runtime_rebuild,
     outside_store_change_mark,
     outside_store_changes_since,
     same_ignoring_inert_leaves,
 )
 from core.settings.stored_values import same_stored_value
+from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.threading.manager import ThreadManager
 
 if TYPE_CHECKING:
@@ -55,6 +58,10 @@ ABORTED = "aborted"
 PHASE_OPEN = "open"
 PHASE_SESSION = "session"
 
+
+#: Sections (not structured roots) whose manager write takes a partial mapping as one transaction and keeps the
+#: monitor bindings it is given: ``SettingsManager.set("display", {...})``.
+SECTION_WRITE_ROOTS = frozenset({"display"})
 
 _UNREAD: Any = object()      # a begin reading that could not be taken: the close then counts it as changed
 
@@ -137,9 +144,11 @@ class SettingsSession:
         peek = getattr(settings_manager, "peek_store_key", None)
         changed = set(self.unjournaled)
         for key, start in self.journal.items():
-            if not has_runtime_consumer(key):
+            if not callable(peek):
+                changed.add(key)
                 continue
-            if not callable(peek) or not same_ignoring_inert_leaves(key, peek(key), start):
+            current = peek(key)
+            if current is UNREADABLE or not same_ignoring_inert_leaves(key, current, start):
                 changed.add(key)
         return keys_needing_runtime_rebuild(changed)
 
@@ -453,8 +462,9 @@ def abort_session(engine: ScreensaverEngine) -> None:
     session.end()
     settings_owner.set_owner_window(None)
     engine._settings_session = None
-    # The dialog stays in ``_active_settings_dialog``: ``engine_lifecycle.stop`` closes and clears it right after this call.
-    engine._settings_dialog_active = False
+    # The dialog stays in ``_active_settings_dialog`` and the dialog-active gate stays set: ``engine_lifecycle.stop`` closes
+    # the dialog right after this call (its closeEvent can flush a sources save, which must still be deferred) and then
+    # clears both.
     engine._deferred_monitor_count = None       # the process is exiting: no rebuild follows
     _retire_animations(session)
     h._retire_settings_service_leases(engine, session.dialog_generation)
@@ -486,24 +496,57 @@ def revert_session(engine: ScreensaverEngine) -> RevertResult:
     if manager is None or not session.observed:
         return RevertResult(False, "the store keeps no change record")
     pending = dict(session.journal)
-    # Ancestors first: a parent key written back must not overwrite a child already restored.
-    ordered = sorted(pending, key=lambda key: (key.count("."), key))
-    with manager.change_set():
-        for key in ordered:
-            start = pending[key]
-            if start is ABSENT:
-                manager.remove(key)
-            else:
-                manager.set(key, start)
-    unrestored = tuple(key for key in ordered if not same_stored_value(manager.peek_store_key(key), pending[key]))
-    for key in ordered:
-        if key not in unrestored:
-            session.journal.pop(key, None)
+    # One write per structured root (the current root with each journaled child put back or removed) and one per
+    # section the manager writes as one transaction; flat keys singly. A child written alone could be overwritten by the
+    # manager's own normalisation of a sibling (``display.show_on_monitors`` rewrites ``display.monitor_bindings``).
+    roots: dict[str, dict[str, Any]] = {}
+    sections: dict[str, dict[str, Any]] = {}
+    flat: dict[str, Any] = {}
+    for key, start in pending.items():
+        root, _, name = key.partition(".")
+        if name and root in STRUCTURED_SETTINGS_ROOTS:
+            roots.setdefault(root, {})[name] = start
+        elif name and root in SECTION_WRITE_ROOTS and start is not ABSENT:
+            sections.setdefault(root, {})[name] = start
+        else:
+            flat[key] = start
+    ordered = sorted(pending)
+    unrestored: tuple[str, ...] = ()
+    failure = ""
     try:
-        from ui.settings_theme_selection import rederive_active_themes
-        rederive_active_themes(manager)
-    except Exception:
-        logger.exception("[SETTINGS_SESSION] The active themes could not follow the reverted settings")
+        with manager.change_set():          # the manager's and the store's one lock, held through the check and the pop
+            for root in sorted(roots):
+                current = manager.get(root, None)
+                mapping = dict(current) if isinstance(current, Mapping) else {}
+                for name, start in roots[root].items():
+                    if start is ABSENT:
+                        mapping.pop(name, None)
+                    else:
+                        mapping[name] = deepcopy(start)
+                manager.set(root, mapping)
+            for section in sorted(sections):
+                manager.set(section, {name: deepcopy(start) for name, start in sections[section].items()})
+            for key in sorted(flat):
+                if flat[key] is ABSENT:
+                    manager.remove(key)
+                else:
+                    manager.set(key, deepcopy(flat[key]))
+            unrestored = tuple(key for key in ordered if not same_stored_value(manager.peek_store_key(key), pending[key]))
+            for key in ordered:
+                if key not in unrestored:
+                    session.journal.pop(key, None)
+    except Exception as exc:
+        logger.exception("[SETTINGS_SESSION] The revert failed part-way; the journal is kept")
+        failure = f"the revert failed part-way: {type(exc).__name__}: {exc}"
+    finally:
+        # Whatever was written (a change set commits what it applied) the process-local themes follow the store.
+        try:
+            from ui.settings_theme_selection import rederive_active_themes
+            rederive_active_themes(manager)
+        except Exception:
+            logger.exception("[SETTINGS_SESSION] The active themes could not follow the reverted settings")
+    if failure:
+        return RevertResult(False, failure, tuple(sorted(session.journal)))
     logger.info("[SETTINGS_SESSION] reverted serial=%s keys=%d unrestored=%d", session.serial, len(ordered), len(unrestored))
     return RevertResult(True, "", unrestored)
 

@@ -147,15 +147,15 @@ def test_a_load_hands_out_no_values_with_the_reload_sentinel(tmp_path):
 
 
 def test_a_handed_out_value_is_a_copy_not_the_stores_object(tmp_path):
-    """`previous[key] = deepcopy(value)` in `_previous_values`."""
+    """`deepcopy(value)` in `PreviousValues.__getitem__`."""
     store = _store(tmp_path)
     store.setValue("ui", {"leaf": {"n": [1, 2]}})
     stored_before = store.peek("ui")["leaf"]
     seen = []
-    remove = store.observe_changes(lambda keys, previous: seen.append(previous))
+    remove = store.observe_changes(lambda keys, previous: seen.append(previous["ui.leaf"]))   # read during the call
     store.setValue("ui", {"leaf": {"n": [1, 3]}})
     remove()
-    handed = seen[0]["ui.leaf"]
+    handed = seen[0]
     assert handed == {"n": [1, 2]} and handed is not stored_before and handed["n"] is not stored_before["n"]
     handed["n"].append("tampered")                          # an observer that keeps and changes what it was given
     assert stored_before == {"n": [1, 2]}                   # the old stored object is untouched
@@ -504,15 +504,15 @@ def test_the_journal_is_empty_after_an_abandoned_open(rig):
     assert seen and seen[0].journal == {} and rig.engine._settings_session is None
 
 
-def test_the_journal_is_empty_after_an_abort_and_the_abort_clears_the_dialog_active_flag(rig):
-    """`session.end()` and `engine._settings_dialog_active = False` in `abort_session`."""
+def test_the_journal_is_empty_after_an_abort_and_the_abort_leaves_the_dialog_gate_for_the_exit_to_clear(rig):
+    """`session.end()` in `abort_session`; the dialog-active gate stays set until `engine_lifecycle.stop` clears it."""
     rig.open()
     session = rig.engine._settings_session
     rig.manager.set("synth_l2.alpha", 1)
     assert session.journal
     assert rig.engine._settings_dialog_active is True
     s.abort_session(rig.engine)
-    assert session.journal == {} and rig.engine._settings_dialog_active is False
+    assert session.journal == {} and rig.engine._settings_dialog_active is True
     assert rig.engine._active_settings_dialog is not None          # the exit's own close still needs it (engine_lifecycle.stop)
     assert s.revert_session(rig.engine).reverted is False          # no session: nothing to revert
 
@@ -554,3 +554,265 @@ def test_an_unknown_leaf_of_the_global_map_still_counts_and_the_table_names_only
     rig.manager.set("widgets.global.synth_l2_sibling", 1)
     _close(rig)
     assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+# --- audit rulings -----------------------------------------------------------------------------------------------------
+
+class _Counted:
+    """A stored value whose copies are counted by tag (``copies``); a copy keeps the tag."""
+
+    copies: list = []
+
+    def __init__(self, tag):
+        self.tag = tag
+
+    def __deepcopy__(self, memo):
+        _Counted.copies.append(self.tag)
+        return _Counted(self.tag)
+
+    def __eq__(self, other):
+        return other is self
+
+    def __hash__(self):
+        return id(self)
+
+
+def _bare_session():
+    return s.SettingsSession(1, "gen", "", 0.0, 0, 0)
+
+
+def test_previous_is_lazy_a_journaled_key_costs_no_copy_and_a_first_read_copies_once(tmp_path):
+    """`PreviousValues.__getitem__` copies on read only; `if key not in self.journal` guards the read in `record`."""
+    store = _store(tmp_path)
+    session = _bare_session()
+    store.setValue("synth.obj", _Counted("A"))
+    remove = store.observe_changes(session.record)
+    _Counted.copies.clear()
+    store.setValue("synth.obj", _Counted("B"))          # first write of the key: reads previous (one copy of A)
+    first = list(_Counted.copies)
+    _Counted.copies.clear()
+    store.setValue("synth.obj", _Counted("C"))          # journaled: previous is never read
+    remove()
+    assert first.count("A") == 1 and "A" not in _Counted.copies and "B" not in _Counted.copies
+    assert session.journal["synth.obj"].tag == "A"
+
+
+def test_the_lazy_previous_is_a_read_only_mapping_with_cheap_membership(tmp_path):
+    store = _store(tmp_path)
+    store.setValue("synth.obj", _Counted("A"))
+    seen = {}
+
+    def observer(keys, previous):
+        _Counted.copies.clear()
+        seen["in"] = "synth.obj" in previous and "other" not in previous
+        seen["keys"] = list(previous.keys()), len(previous)
+        seen["no_copy"] = list(_Counted.copies)
+        with pytest.raises(TypeError):
+            previous["synth.obj"] = 1
+        with pytest.raises(KeyError):
+            previous["other"]
+    remove = store.observe_changes(observer)
+    store.setValue("synth.obj", _Counted("B"))
+    remove()
+    assert seen == {"in": True, "keys": (["synth.obj"], 1), "no_copy": []}
+
+
+def test_root_keys_are_reported_when_the_old_root_was_not_a_mapping_and_when_the_new_one_is_not(tmp_path):
+    """the root key `state_change_keys` appends reaches the observers with the old value."""
+    store = _store(tmp_path)
+    store.setValue("ui", "scalar")
+    calls, remove = _watch(store)
+    store.setValue("ui", {"a": 1})
+    store.setValue("ui", "again")
+    remove()
+    assert calls == [(["ui", "ui.a"], {"ui": "scalar", "ui.a": ABSENT}),
+                     (["ui", "ui.a"], {"ui": {"a": 1}, "ui.a": 1})]
+
+
+def test_the_cannot_say_answer_is_not_absent_and_counts_as_changed(rig):
+    """`current is UNREADABLE` in `net_changed_keys`; `UNREADABLE` in `peek_store_key`."""
+    from core.settings.session_changes import UNREADABLE
+    from core.settings.settings_manager import SettingsManager
+
+    assert SettingsManager.peek_store_key(SimpleNamespace(_settings=object()), "synth_l2.x") is UNREADABLE
+    assert UNREADABLE is not ABSENT
+    session = _bare_session()
+    session.journal["synth_l2.fresh"] = ABSENT          # started absent
+    silent = SimpleNamespace(peek_store_key=lambda key: UNREADABLE)
+    assert session.net_changed_keys(silent) == ["synth_l2.fresh"]
+    assert session.net_changed_keys(SimpleNamespace(peek_store_key=lambda key: ABSENT)) == []
+
+
+def test_a_key_set_to_null_where_it_did_not_exist_is_a_change(rig):
+    """absent and an explicit null are different starts: the `ABSENT` fallback of `_state_leaf`."""
+    rig.open()
+    rig.manager.set("synth_l2.nullable", None)
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def test_a_metadata_entry_returned_to_its_start_keeps_and_a_changed_one_rebuilds(rig):
+    """metadata keys are journaled and compared through `peek_state_key` at the close."""
+    store = rig.manager._settings
+    store.update_metadata(synth_entry="start")
+    rig.open()
+    store.update_metadata(synth_entry="other")
+    store.update_metadata(synth_entry="start")
+    _close(rig)
+    assert rig.stops == [] and rig.park == [True, False]
+    rig.open()
+    store.update_metadata(synth_entry="changed")
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def test_the_close_decision_discards_the_journal_in_after_dialog_destroyed_too(rig, monkeypatch):
+    """`session.end()` for a replacement that may no longer run, in `_after_dialog_destroyed` (not `_finish_close`)."""
+    import engine.runtime_destruction as rd
+    answers = iter([True, False])                       # allowed when the close starts, refused once the tree is gone
+    rig.open()
+    session = rig.engine._settings_session
+    rig.manager.set("synth_l2.alpha", 1)
+    monkeypatch.setattr(rd, "qt_replacement_may_run", lambda eng: next(answers))
+    _close(rig)
+    assert session.journal == {} and rig.engine._settings_session is None and rig.stops == []
+
+
+def test_callbacks_that_cannot_be_cancelled_end_the_session_and_exit(rig, monkeypatch):
+    """the `except RuntimeError` exit of `_finish_close`: `session.end()` and the cleared engine fields."""
+    import engine.runtime_destruction as rd
+    exits = []
+    monkeypatch.setattr(rd, "exit_application_after_quick_release", lambda *a, **k: exits.append(a))
+    rig.open()
+    session = rig.engine._settings_session
+    rig.manager.set("synth_l2.alpha", 1)
+
+    def refuse(generation):
+        raise RuntimeError("not on the UI thread")
+    monkeypatch.setattr(s.ThreadManager, "cancel_scheduled_single_shots", staticmethod(refuse))
+    _close(rig)
+    assert exits and session.journal == {} and rig.engine._settings_session is None
+    assert rig.engine._settings_dialog_active is False and rig.engine._active_settings_dialog is None
+
+
+def test_the_exit_clears_the_dialog_gate_only_after_the_dialog_closed(monkeypatch):
+    """`engine._settings_dialog_active = False` after the dialog close in `engine_lifecycle.stop`: the dialog's closeEvent
+    can flush a sources save, which must still be deferred."""
+    from engine import engine_lifecycle
+    from engine.screensaver_engine import EngineState, ScreensaverEngine
+    import engine.runtime_destruction as rd
+
+    monkeypatch.setattr(rd, "request_application_quit", lambda reason: None)
+    engine = ScreensaverEngine()
+    engine._state = EngineState.STOPPED
+    seen = []
+    engine._settings_dialog_active = True
+    engine._active_settings_dialog = SimpleNamespace(close=lambda: seen.append(engine._settings_dialog_active))
+    engine_lifecycle.stop(engine, exit_app=True)
+    assert seen == [True]
+    assert engine._settings_dialog_active is False and engine._active_settings_dialog is None
+
+
+def test_a_revert_failing_mid_change_set_keeps_the_journal_rederives_the_themes_and_says_so(rig, monkeypatch):
+    """`finally:` around the change set in `revert_session`; the failure is a refused `RevertResult`, never silent."""
+    manager = rig.manager
+    manager.set("synth_l2.alpha", 1)
+    manager.set("synth_l2.beta", 1)
+    rig.open()
+    manager.set("synth_l2.alpha", 2)
+    manager.set("synth_l2.beta", 2)
+    session = rig.engine._settings_session
+    real_set = type(manager).set
+    calls = []
+
+    def flaky(self, key, value, **kw):
+        calls.append(key)
+        if len(calls) == 2:
+            raise RuntimeError("synthetic write failure")
+        return real_set(self, key, value, **kw)
+    with monkeypatch.context() as local:
+        local.setattr(type(manager), "set", flaky)
+        result = s.revert_session(rig.engine)
+    assert result.reverted is False and "synthetic write failure" in result.reason
+    assert set(result.unrestored) == {"synth_l2.alpha", "synth_l2.beta"} and set(session.journal) == set(result.unrestored)
+    assert rig.rederived == [manager]
+    _close(rig)                                          # the journal still decides: beta is still changed
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def test_a_revert_restores_authored_monitor_bindings_with_the_selection(rig):
+    """one `display` section write in `revert_session`: a single `display.show_on_monitors` write would replace the
+    bindings with positional ones."""
+    manager = rig.manager
+    manager.set("display.show_on_monitors", [1, 2])
+    manager.set("display.monitor_bindings", {"1": "synthetic-screen-b", "2": "synthetic-screen-a"})
+    start_selection = manager.get("display.show_on_monitors")
+    start_bindings = manager.get("display.monitor_bindings")
+    rig.open()
+    manager.set("display.show_on_monitors", [1])
+    session = rig.engine._settings_session
+    assert {"display.show_on_monitors", "display.monitor_bindings"} <= set(session.journal)
+    result = s.revert_session(rig.engine)
+    assert result.reverted and result.unrestored == ()
+    assert manager.get("display.show_on_monitors") == start_selection
+    assert manager.get("display.monitor_bindings") == start_bindings
+
+
+def test_a_structured_child_created_in_the_session_is_removed_by_the_revert(rig):
+    rig.open()
+    rig.manager.set("ui.synth_l2_child", {"n": 1})
+    result = s.revert_session(rig.engine)
+    assert result.reverted and result.unrestored == ()
+    assert not rig.manager.contains("ui.synth_l2_child")
+
+
+def test_a_widgets_child_is_restored_by_the_revert(rig):
+    """the whole current `widgets` root is written back with the journaled child put back."""
+    manager = rig.manager
+    start = manager.get("widgets.global")
+    rig.open()
+    manager.set("widgets.global.synth_l2_leaf", 3)
+    assert "synth_l2_leaf" in manager.get("widgets.global")
+    result = s.revert_session(rig.engine)
+    assert result.reverted and result.unrestored == ()
+    assert manager.get("widgets.global") == start
+    _close(rig)
+    assert rig.stops == [] and rig.park == [True, False]
+
+
+def test_the_check_and_the_pop_run_under_the_stores_one_lock(rig, monkeypatch):
+    """`manager.peek_store_key` is first called while the store lock is held (inside `manager.change_set()`)."""
+    store = rig.manager._settings
+    rig.open()
+    rig.manager.set("synth_l2.alpha", 1)
+    held = []
+    real = type(rig.manager).peek_store_key
+
+    def spy(self, key):
+        held.append(store._lock._is_owned())
+        return real(self, key)
+    with monkeypatch.context() as local:
+        local.setattr(type(rig.manager), "peek_store_key", spy)
+        assert s.revert_session(rig.engine).reverted
+    assert held and all(held)
+    assert rig.manager._lock is store.manager_operation_lock()
+
+
+def test_a_revert_writes_one_map_per_structured_root_and_flat_keys_singly(rig, monkeypatch):
+    """the `roots` grouping in `revert_session`: two children of `ui` are one `set("ui", ...)`."""
+    manager = rig.manager
+    manager.set("synth_l2.alpha", 1)
+    rig.open()
+    manager.set("ui.synth_l2_a", 1)
+    manager.set("ui.synth_l2_b", 2)
+    manager.set("synth_l2.alpha", 2)
+    written = []
+    real_set = type(manager).set
+
+    def spy(self, key, value, **kw):
+        written.append(key)
+        return real_set(self, key, value, **kw)
+    with monkeypatch.context() as local:
+        local.setattr(type(manager), "set", spy)
+        assert s.revert_session(rig.engine).reverted
+    assert sorted(written) == ["synth_l2.alpha", "ui"]
