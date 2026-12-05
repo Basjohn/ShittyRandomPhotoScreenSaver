@@ -160,8 +160,19 @@ def _load_imap_credentials(path: Path) -> tuple[Optional[str], Optional[str]]:
         return None, None
 
 
+_plain_token_refusal_logged = False
+
+
 def _load_oauth_credentials(path: Path) -> Optional[PreparedOAuthCredentials]:
+    global _plain_token_refusal_logged
     try:
+        if path.exists() and path.read_bytes().startswith(b"plain::"):
+            # Never unpickle an unprotected token file, on any platform: the file is
+            # refused (the user signs in again) and left on disk untouched.
+            if not _plain_token_refusal_logged:
+                _plain_token_refusal_logged = True
+                logger.warning("[GMAIL_OAUTH] Refusing an unprotected legacy token file; sign in again")
+            return None
         plaintext = load_encrypted(path, purpose="gmail-oauth")
         if plaintext is None:
             return None
