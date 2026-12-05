@@ -1155,7 +1155,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "empty window region) cycles=N times from first=S s, recording every display, owner and "
                              "counter identity, the census and the GC record per open/close "
                              "(tools/live_check_settings_session.py: cycles, dwell, settle, browse, first, reopen, "
-                             "negative=rebuild|freeze|collect|retain, expect=preserved|full-stop); a gate that "
+                             "negative=rebuild|freeze|collect|retain, expect=preserved|full-stop; "
+                             "edit=family+chrome+dimming+look+otherlook+unknown+revert with expect=live|close-apply|"
+                             "rebuild makes named edits in the open session: tools/live_check_settings_edits.py); a gate that "
                              "fails, or a negative control it does not catch, fails the run")
     parser.add_argument("--mode-switch", metavar="AT[,AT]", type=parse_mode_switch,
                         help="make the production mode-cycle gesture AT s after the runner starts (one at a time); "
@@ -1249,7 +1251,8 @@ def _session_text(spec: dict) -> str:
              "reopen": "reopen", "negative": "negative", "expect": "expect", "cycle_timeout_s": "timeout",
              "control": "control", "grow": "grow", "variant": "variant", "maps": "maps",
              "hold_ms": "hold", "hold_cycle": "hold_cycle", "transition": "transition",
-             "census": "census", "tab_first": "tab_first", "exit": "exit"}
+             "census": "census", "tab_first": "tab_first", "exit": "exit",
+             "edit": "edit", "still": "still", "drain_ms": "drain"}
     return ",".join(f"{names[key]}={value}" for key, value in spec.items())
 
 
