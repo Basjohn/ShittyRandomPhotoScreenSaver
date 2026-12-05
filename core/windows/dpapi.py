@@ -18,7 +18,13 @@ logger = get_logger(__name__)
 _PLATFORM = sys.platform
 DPAPI_PREFIX = b"dpapi::"
 KEYRING_PREFIX = b"sskey::"
-_KEYRING_AAD = b"SRPSS credential v1"
+_KEYRING_AAD = b"SRPSS credential v2\0"
+
+
+def _purpose_aad(purpose: str) -> bytes:
+    if purpose not in {"generic", "steam", "gmail-imap", "gmail-oauth"}:
+        raise ValueError("Unknown credential purpose")
+    return _KEYRING_AAD + purpose.encode("ascii")
 
 
 def is_protected(blob: bytes) -> bool:
@@ -37,23 +43,23 @@ def protected_storage_available() -> bool:
     return False
 
 
-def _keyring_encrypt(plaintext: bytes) -> bytes:
+def _keyring_encrypt(plaintext: bytes, purpose: str) -> bytes:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from core.secret_service_key import user_key
 
     nonce = os.urandom(12)
-    sealed = AESGCM(user_key(create=True)).encrypt(nonce, plaintext, _KEYRING_AAD)
+    sealed = AESGCM(user_key(create=True)).encrypt(nonce, plaintext, _purpose_aad(purpose))
     return KEYRING_PREFIX + base64.b64encode(nonce + sealed)
 
 
-def _keyring_decrypt(ciphertext: bytes) -> bytes:
+def _keyring_decrypt(ciphertext: bytes, purpose: str) -> bytes:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from core.secret_service_key import user_key
 
     raw = base64.b64decode(ciphertext[len(KEYRING_PREFIX):], validate=True)
     if len(raw) < 28:
         raise ValueError("Truncated Secret Service ciphertext")
-    return AESGCM(user_key(create=False)).decrypt(raw[:12], raw[12:], _KEYRING_AAD)
+    return AESGCM(user_key(create=False)).decrypt(raw[:12], raw[12:], _purpose_aad(purpose))
 
 
 
@@ -75,11 +81,11 @@ def _make_data_blob():
     return DATA_BLOB
 
 
-def encrypt_user_data(plaintext: bytes) -> bytes:
+def encrypt_user_data(plaintext: bytes, *, purpose: str = "generic") -> bytes:
     """Protect bytes for the current user, failing closed without protection."""
     if _PLATFORM == "linux":
         try:
-            return _keyring_encrypt(plaintext)
+            return _keyring_encrypt(plaintext, purpose)
         except Exception as exc:
             logger.error("[PLATFORM] Linux credential encryption failed (%s)", type(exc).__name__)
             raise
@@ -129,7 +135,7 @@ def encrypt_user_data(plaintext: bytes) -> bytes:
         raise
 
 
-def decrypt_user_data(ciphertext: bytes) -> bytes:
+def decrypt_user_data(ciphertext: bytes, *, purpose: str = "generic") -> bytes:
     """Decrypt for this platform; retain legacy plain:: reads on Windows only."""
     if _PLATFORM == "win32" and ciphertext.startswith(b"plain::"):
         return ciphertext[len(b"plain::"):]
@@ -138,7 +144,7 @@ def decrypt_user_data(ciphertext: bytes) -> bytes:
         if not ciphertext.startswith(KEYRING_PREFIX):
             raise ValueError("Linux credentials require Secret Service protection")
         try:
-            return _keyring_decrypt(ciphertext)
+            return _keyring_decrypt(ciphertext, purpose)
         except Exception as exc:
             logger.error("[PLATFORM] Linux credential decryption failed (%s)", type(exc).__name__)
             raise
@@ -193,9 +199,9 @@ def decrypt_user_data(ciphertext: bytes) -> bytes:
         raise
 
 
-def save_encrypted(path: Path, data: bytes) -> None:
+def save_encrypted(path: Path, data: bytes, *, purpose: str = "generic") -> None:
     """Encrypt before touching the destination; Linux replaces atomically (0600)."""
-    payload = encrypt_user_data(data)
+    payload = encrypt_user_data(data, purpose=purpose)
     if _PLATFORM == "win32":
         path.write_bytes(payload)
     else:
@@ -204,9 +210,9 @@ def save_encrypted(path: Path, data: bytes) -> None:
     logger.debug("[DPAPI] Saved encrypted data to %s", path)
 
 
-def load_encrypted(path: Path) -> Optional[bytes]:
+def load_encrypted(path: Path, *, purpose: str = "generic") -> Optional[bytes]:
     """Read and decrypt *data* from *path*."""
     if not path.exists():
         return None
     ciphertext = path.read_bytes()
-    return decrypt_user_data(ciphertext)
+    return decrypt_user_data(ciphertext, purpose=purpose)

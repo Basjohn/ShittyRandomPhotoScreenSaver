@@ -10,6 +10,7 @@ from contextlib import contextmanager
 import os
 import secrets
 import threading
+import time
 
 from core.logging.logger import get_logger
 from core.platform_paths import user_local_root
@@ -19,10 +20,50 @@ KEY_LABEL = "SRPSS credential key"
 KEY_ATTRIBUTES = {"application": "SRPSS", "purpose": "credential-key"}
 KEY_BYTES = 32
 _lock = threading.Lock()
+BUS_TIMEOUT = 5.0
 
 
 class SecretServiceUnavailable(RuntimeError):
     """The keyring cannot safely supply the user's encryption key."""
+
+
+def _connect():
+    """Pinned Jeepney 0.9 adapter: bound auth, Hello, sends and every reply.
+
+    prep_socket bounds individual connect/auth operations. Its initial NUL send
+    retains the connect timeout; we check the overall deadline before Hello.
+    Connections are private and never shared between workers.
+    """
+    from jeepney.bus import get_bus
+    from jeepney.io.blocking import DBusConnection, prep_socket
+
+    deadline = time.monotonic() + BUS_TIMEOUT
+    def remaining():
+        value = deadline - time.monotonic()
+        if value <= 0:
+            raise TimeoutError("Secret Service operation deadline exceeded")
+        return value
+
+    class BoundedConnection(DBusConnection):
+        def send_and_get_reply(self, message, *, timeout=None):
+            limit = remaining()
+            if timeout is not None:
+                limit = min(limit, timeout)
+            self.sock.settimeout(limit)
+            return super().send_and_get_reply(message, timeout=limit)
+
+    sock = prep_socket(get_bus("SESSION"), timeout=remaining())
+    connection = BoundedConnection.__new__(BoundedConnection)
+    try:
+        sock.settimeout(remaining())
+        BoundedConnection.__init__(connection, sock)
+        return connection
+    except BaseException:
+        selector = getattr(connection, "selector", None)
+        if selector is not None:
+            selector.close()
+        sock.close()
+        raise
 
 
 @contextmanager
@@ -30,7 +71,7 @@ def _collection():
     import secretstorage
     from secretstorage.util import open_session
 
-    connection = secretstorage.dbus_init()
+    connection = _connect()
     try:
         if not secretstorage.check_service_availability(connection):
             raise SecretServiceUnavailable("no Secret Service keyring is running")
@@ -41,9 +82,7 @@ def _collection():
         # Direct lookup never creates a missing default collection, including on reads.
         collection = secretstorage.Collection(connection, session=session)
         if collection.is_locked():
-            dismissed = collection.unlock()
-            if dismissed or collection.is_locked():
-                raise SecretServiceUnavailable("the keyring stayed locked")
+            raise SecretServiceUnavailable("the keyring is locked; unlock it outside SRPSS")
         yield collection
     finally:
         connection.close()
@@ -60,7 +99,7 @@ def _creation_lock():
     directory.mkdir(parents=True, exist_ok=True)
     fd = os.open(directory / "credential-key.lock", os.O_CREAT | os.O_RDWR, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
     finally:
         os.close(fd)  # Closing releases the lock, including on failure.
@@ -74,19 +113,45 @@ def _read_key(collection) -> bytes | None:
         return None
     item = items[0]
     if item.is_locked():
-        dismissed = item.unlock()
-        if dismissed or item.is_locked():
-            raise SecretServiceUnavailable("the credential key stayed locked")
+        raise SecretServiceUnavailable("the credential key is locked; unlock it outside SRPSS")
     key = bytes(item.get_secret())
     if len(key) != KEY_BYTES:
         raise SecretServiceUnavailable("the stored credential key is malformed")
     return key
 
 
+def _delete_created_item(item) -> None:
+    """Delete exactly our new item; never invoke the library's interactive delete."""
+    prompt, = item.call("Delete", "")
+    if prompt != "/":
+        raise SecretServiceUnavailable("key cleanup requires a prompt; refused")
+
+
+def _create_key(collection, key: bytes):
+    """Pinned SecretStorage 3.4.1 wire seam, with binary content and no prompts."""
+    from secretstorage.util import DBusAddressWrapper, format_secret
+
+    properties = {
+        "org.freedesktop.Secret.Item.Label": ("s", KEY_LABEL),
+        "org.freedesktop.Secret.Item.Attributes": ("a{ss}", KEY_ATTRIBUTES),
+    }
+    path, prompt = collection._collection.call(
+        "CreateItem", "a{sv}(oayays)b", properties,
+        format_secret(collection.session, key, "application/octet-stream"), False,
+    )
+    if prompt != "/" or path == "/":
+        raise SecretServiceUnavailable("key creation requires a prompt; refused")
+    # Wrapper construction performs no property I/O: every post-create failure
+    # remains inside the caller's exact-path cleanup boundary.
+    return DBusAddressWrapper(path, "org.freedesktop.Secret.Item", collection.connection)
+
+
 def user_key(*, create: bool) -> bytes:
     """Look up the existing key; create only for an explicit encryption request."""
     try:
-        with _lock:
+        if not _lock.acquire(blocking=False):
+            raise SecretServiceUnavailable("credential key operation already in progress")
+        try:
             # Reads never create a key or state directory.
             if not create:
                 with _collection() as collection:
@@ -98,11 +163,20 @@ def user_key(*, create: bool) -> bytes:
                 key = _read_key(collection)
                 if key is None:
                     key = secrets.token_bytes(KEY_BYTES)
-                    collection.create_item(KEY_LABEL, KEY_ATTRIBUTES, key, replace=False)
-                    if _read_key(collection) != key:
-                        raise SecretServiceUnavailable("credential key creation could not be verified")
+                    item = _create_key(collection, key)
+                    try:
+                        if _read_key(collection) != key:
+                            raise SecretServiceUnavailable("credential key creation could not be verified")
+                    except Exception:
+                        try:
+                            _delete_created_item(item)
+                        except Exception as cleanup:
+                            logger.error("[PLATFORM] Newly created credential key cleanup failed (%s)", type(cleanup).__name__)
+                        raise
                     logger.info("[CREDENTIALS] Created credential key in Secret Service")
                 return key
+        finally:
+            _lock.release()
     except Exception as exc:
         # Backend exception messages may contain secret bytes; log only their type.
         logger.error("[PLATFORM] Secret Service credential key unavailable (%s)", type(exc).__name__)
@@ -114,7 +188,7 @@ def available() -> bool:
     try:
         import secretstorage
 
-        connection = secretstorage.dbus_init()
+        connection = _connect()
         try:
             result = bool(secretstorage.check_service_availability(connection))
             if not result:

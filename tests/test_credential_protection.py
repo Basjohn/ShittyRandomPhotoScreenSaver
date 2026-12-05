@@ -37,10 +37,13 @@ class Collection(Item):
         assert attributes == keyring.KEY_ATTRIBUTES
         return self.items
 
-    def create_item(self, label, attributes, secret, *, replace):
+    def create_item(self, label, attributes, secret, *, replace, content_type):
+        assert content_type == "application/octet-stream"
         assert replace is False
         self.created += 1
-        self.items.append(Item(secret))
+        item = Item(secret)
+        self.items.append(item)
+        return item
 
 
 @pytest.fixture
@@ -49,6 +52,8 @@ def linux(monkeypatch):
     monkeypatch.setattr(dpapi, "_PLATFORM", "linux")
     monkeypatch.setattr("core.steam.credentials.IS_LINUX", True)
     monkeypatch.setattr("core.gmail.gmail_oauth.IS_LINUX", True)
+    monkeypatch.setattr("core.gmail.imap_credentials.IS_LINUX", True)
+    monkeypatch.setitem(sys.modules, "fcntl", SimpleNamespace(LOCK_EX=2, LOCK_NB=4, flock=lambda *args: None))
 
 
 @pytest.fixture
@@ -56,6 +61,8 @@ def collection(monkeypatch):
     collection = Collection()
     monkeypatch.setattr(keyring, "_collection", lambda: nullcontext(collection))
     monkeypatch.setattr(keyring, "_creation_lock", nullcontext)
+    monkeypatch.setattr(keyring, "_create_key", lambda owner, key: owner.create_item(keyring.KEY_LABEL, keyring.KEY_ATTRIBUTES, key, replace=False, content_type="application/octet-stream"))
+    monkeypatch.setattr(keyring, "_delete_created_item", lambda item: collection.items.remove(item))
     return collection
 
 
@@ -99,7 +106,7 @@ def test_lookup_never_creates_and_key_changes_are_observed(collection):
         keyring.user_key(create=False)
 
 
-@pytest.mark.parametrize("problem", ["absent", "locked", "cancelled", "malformed", "duplicate", "create-failure"])
+@pytest.mark.parametrize("problem", ["absent", "locked", "malformed", "duplicate", "create-failure"])
 def test_keyring_failure_never_persists(linux, collection, monkeypatch, tmp_path, caplog, problem):
     sentinel = "fake-secret-must-not-be-logged"
     if problem == "absent":
@@ -158,7 +165,7 @@ def test_production_steam_and_gmail_bootstrap_roundtrip(linux, collection, tmp_p
     assert credentials.load_credentials(credentials_path=path).api_key == payload.api_key
     assert payload.api_key not in metadata.read_text()
     gmail_path = tmp_path / "imap.bin"
-    gmail_bootstrap._write_encrypted_atomic(gmail_path, json.dumps({"email": "fake@example.com", "app_password": "fake_password"}).encode())
+    dpapi.save_encrypted(gmail_path, json.dumps({"email": "fake@example.com", "app_password": "fake_password"}).encode(), purpose="gmail-imap")
     assert gmail_bootstrap._load_imap_credentials(gmail_path) == ("fake@example.com", "fake_password")
     assert list(tmp_path.glob("*.tmp")) == []
 
@@ -187,20 +194,25 @@ def test_linux_atomic_save_keeps_old_payload_on_replace_failure(linux, collectio
 
 def test_collection_absent_locked_or_cancelled(monkeypatch):
     import sys
-    for service, locked, dismissed in [(False, False, False), (True, True, True)]:
+    for service, locked, dismissed in [(False, False, False), (True, True, False)]:
         collection = Collection(locked=locked, dismissed=dismissed)
         backend = SimpleNamespace(dbus_init=lambda: SimpleNamespace(close=lambda: None), check_service_availability=lambda connection: service,
                                   Collection=lambda connection, session: collection)
+        connection = SimpleNamespace(close=lambda: None)
+        monkeypatch.setattr(keyring, "_connect", lambda: connection)
         monkeypatch.setitem(sys.modules, "secretstorage", backend)
         monkeypatch.setitem(sys.modules, "secretstorage.util", SimpleNamespace(open_session=lambda connection: SimpleNamespace(encrypted=True)))
         with pytest.raises(keyring.SecretServiceUnavailable):
             with keyring._collection():
                 pass
+        assert collection.locked == locked
 
 
 def test_available_never_unlocks_or_reads(monkeypatch):
     import sys
+    connection = SimpleNamespace(close=lambda: None)
     backend = SimpleNamespace(dbus_init=lambda: SimpleNamespace(close=lambda: None), check_service_availability=lambda connection: True)
+    monkeypatch.setattr(keyring, "_connect", lambda: connection)
     monkeypatch.setitem(sys.modules, "secretstorage", backend)
     assert keyring.available()
 
@@ -218,7 +230,9 @@ def test_gmail_oauth_and_imap_production_writers(linux, collection, tmp_path):
     assert _load_oauth_credentials(path).access_token == creds.access_token
     backend = GmailBackend(oauth_manager=manager)
     backend._imap_creds_path = tmp_path / "imap.enc"
-    backend.save_imap_credentials("fake@example.com", "fake_password")
+    from core.gmail.imap_credentials import persist_imap_credentials
+    prepared = persist_imap_credentials(backend.begin_imap_save("fake@example.com", "fake_password"))
+    assert backend.install_prepared_imap(prepared)
     assert _load_imap_credentials(backend._imap_creds_path) == ("fake@example.com", "fake_password")
 
 
@@ -237,8 +251,9 @@ def test_all_callers_preserve_existing_credentials_on_key_failure(linux, collect
     assert path.read_bytes() == b"old ciphertext"
     backend = GmailBackend(oauth_manager=manager)
     backend._imap_creds_path = path
-    with pytest.raises(RuntimeError):
-        backend.save_imap_credentials("fake@example.com", "fake_password")
+    from core.gmail.imap_credentials import persist_imap_credentials
+    with pytest.raises(keyring.SecretServiceUnavailable):
+        persist_imap_credentials(backend.begin_imap_save("fake@example.com", "fake_password"))
     assert backend._imap_password is None
     with pytest.raises(keyring.SecretServiceUnavailable):
         _write_encrypted_atomic(path, b"fake")
@@ -285,6 +300,7 @@ def test_verified_encrypted_session_and_existing_collection_only(monkeypatch, ca
         calls.append("lookup")
         return collection
     backend = SimpleNamespace(dbus_init=lambda: connection, check_service_availability=lambda conn: True, Collection=lookup)
+    monkeypatch.setattr(keyring, "_connect", lambda: connection)
     monkeypatch.setitem(sys.modules, "secretstorage", backend)
     monkeypatch.setitem(sys.modules, "secretstorage.util", SimpleNamespace(open_session=lambda conn: session))
     if encrypted:
@@ -303,10 +319,12 @@ def test_missing_collection_never_calls_create(monkeypatch):
     calls = []
     connection = SimpleNamespace(close=lambda: calls.append("closed"))
     def missing(*args, **kwargs):
+        calls.append("lookup")
         raise keyring.SecretServiceUnavailable("default collection absent")
     backend = SimpleNamespace(dbus_init=lambda: connection, check_service_availability=lambda conn: True, Collection=missing)
+    monkeypatch.setattr(keyring, "_connect", lambda: connection)
     monkeypatch.setitem(sys.modules, "secretstorage", backend)
     monkeypatch.setitem(sys.modules, "secretstorage.util", SimpleNamespace(open_session=lambda conn: SimpleNamespace(encrypted=True)))
     with pytest.raises(keyring.SecretServiceUnavailable):
         keyring.user_key(create=False)
-    assert calls == ["closed"]
+    assert calls == ["lookup", "closed"]

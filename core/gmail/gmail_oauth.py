@@ -226,7 +226,7 @@ class GmailOAuthManager(QObject):
         if target is None or self._token_path is None:
             return
         try:
-            ciphertext = encrypt_user_data(pickle.dumps(target.to_dict()))
+            ciphertext = encrypt_user_data(pickle.dumps(target.to_dict()), purpose="gmail-oauth")
             # Mirror Steam's platform-protected format contract before writing.
             if not is_protected(ciphertext):
                 logger.error(

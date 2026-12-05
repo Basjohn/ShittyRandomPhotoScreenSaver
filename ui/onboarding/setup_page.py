@@ -68,6 +68,9 @@ class SetupPage(Page):
         if self._retired.is_set():
             return
         self._retired.set()
+        request = getattr(self, "_gmail_save_request", None)
+        if request is not None:
+            request.cancel()
         for field in self._password_inputs:
             if isValid(field):
                 field.clear()
@@ -406,20 +409,29 @@ class SetupPage(Page):
                 if not success:
                     save.setEnabled(True); status.setText("Could not prepare Gmail. Please try again."); return
                 entered_email, entered_password = email.text().strip(), password.text().strip()
+                request = backend.begin_imap_save(entered_email, entered_password, lifetime=self._retired)
+                self._gmail_save_request = request
                 status.setText("Testing a secure connection to Gmail…")
                 def done(result):
                     save.setEnabled(True)
-                    operation = result.result if result.success else None
+                    bundle = result.result if result.success else None
+                    operation, prepared = bundle if isinstance(bundle, tuple) and len(bundle) == 2 else (None, None)
                     if operation is None or not operation.success:
                         status.setText("Gmail did not accept the connection. Check your address and App Password."); return
                     try:
-                        GmailConnectionController().save_verified_imap(backend, entered_email, entered_password, operation)
+                        if not GmailConnectionController().save_verified_imap(backend, prepared):
+                            return
                         backend.mode = GmailBackendMode.IMAP
                     except RuntimeError:
                         status.setText("Encrypted Gmail storage failed. Please try again."); return
                     password.clear(); status.setText(operation.message)
                     show_saved_state()
-                self._worker(lambda: GmailConnectionController().test_imap(backend, entered_email, entered_password), done)
+                def verify_and_store():
+                    controller = GmailConnectionController()
+                    operation = controller.test_imap(backend, entered_email, entered_password)
+                    prepared = controller.prepare_verified_imap(request, operation) if operation.success else None
+                    return operation, prepared
+                self._worker(verify_and_store, done)
             backend.ensure_initialized(backend.get_bootstrap_thread_manager(), initialized)
         save = action("Save && Test", save_credentials)
         actions = self._labelled_row("")

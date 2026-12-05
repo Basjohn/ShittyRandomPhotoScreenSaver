@@ -5,6 +5,7 @@ protected format is accepted: Windows DPAPI or Linux Secret Service AES-GCM.
 """
 from __future__ import annotations
 
+from functools import partial
 import hashlib
 import json
 import shutil
@@ -235,7 +236,7 @@ def save_credentials(
     credential: SteamCredentialPayload,
     *,
     profile: ProfileRef = None,
-    encrypt_func: Callable[[bytes], bytes] = encrypt_user_data,
+    encrypt_func: Callable[[bytes], bytes] = partial(encrypt_user_data, purpose="steam"),
     credentials_path: Path | None = None,
     meta_path: Path | None = None,
 ) -> Path:
@@ -279,7 +280,7 @@ def save_credentials(
 def load_credentials(
     *,
     profile: ProfileRef = None,
-    decrypt_func: Callable[[bytes], bytes] = decrypt_user_data,
+    decrypt_func: Callable[[bytes], bytes] = partial(decrypt_user_data, purpose="steam"),
     credentials_path: Path | None = None,
 ) -> SteamCredentialPayload | None:
     """Load and decrypt Steam credentials, rejecting plaintext fallback blobs."""
@@ -327,13 +328,13 @@ def disconnect_account(*, profile: ProfileRef = None) -> None:
 
 def get_storage_status(*, profile: ProfileRef = None) -> SteamCredentialStorageStatus:
     """Return a non-secret status for settings UI without decrypting secrets."""
-    available = steam_storage_available()
+    available = False if IS_LINUX else steam_storage_available()
     has_credentials = get_steam_credentials_file(profile).exists()
     if not available:
         return SteamCredentialStorageStatus(
             storage_available=False,
             has_credentials=has_credentials,
-            message=("Steam credential storage needs a running Secret Service keyring." if IS_LINUX
+            message=("Secret Service storage is unchecked; Test and Save verifies it on a worker." if IS_LINUX
                      else "Strict Steam credential storage is unavailable on this platform."),
         )
     if has_credentials:
@@ -375,7 +376,7 @@ def read_credential_metadata(*, profile: ProfileRef = None) -> SteamCredentialMe
 
 def validate_credential_input(api_key: str | None, profile_identifier: str | None) -> SteamCredentialInputStatus:
     """Validate user-provided credential text without persistence or network IO."""
-    if not steam_storage_available():
+    if not IS_LINUX and not steam_storage_available():
         return SteamCredentialInputStatus(
             can_test=False,
             can_save_after_test=False,

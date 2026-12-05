@@ -28,7 +28,7 @@ from core.gmail.gmail_imap import GmailImapClient
 from core.gmail.gmail_oauth import GmailOAuthManager
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
-from core.windows.dpapi import save_encrypted
+from core.gmail.imap_credentials import ImapSaveRequest, PreparedImapSave, remove_imap_credentials
 
 logger = get_logger(__name__)
 
@@ -70,6 +70,8 @@ class GmailBackend(QObject):
         self._imap_email: Optional[str] = None
         self._imap_password: Optional[str] = None
         self._imap_client: Optional[GmailImapClient] = None
+        self._imap_save_request: ImapSaveRequest | None = None
+        self._imap_publication_lock = threading.Lock()
 
         self._oauth_manager = oauth_manager or GmailOAuthManager.instance()
         self._oauth_client: Optional[GmailClient] = None
@@ -119,6 +121,7 @@ class GmailBackend(QObject):
     def shutdown(self) -> None:
         """Forget the borrowed bootstrap manager (its owner retires it)."""
 
+        self.cancel_imap_save()
         self._bootstrap_thread_manager = None
 
     def ensure_initialized(
@@ -329,32 +332,46 @@ class GmailBackend(QObject):
             return f"Signed in (IMAP: {self._imap_email})"
         return "Enter email & app password"
 
-    def save_imap_credentials(self, email_address: str, app_password: str) -> None:
-        """Store IMAP credentials (DPAPI-encrypted)."""
-        try:
-            if self._imap_creds_path is None:
-                raise RuntimeError("Gmail backend is not initialized")
-            data = json.dumps({"email": email_address, "app_password": app_password}).encode("utf-8")
-            save_encrypted(self._imap_creds_path, data)
-            logger.info("[GMAIL_BACKEND] IMAP credentials saved for %s", email_address)
-        except Exception as exc:
-            logger.error("[GMAIL_BACKEND] Failed to save encrypted IMAP credentials")
-            raise RuntimeError("Encrypted Gmail storage failed; saved connection was not replaced") from exc
-        self._imap_email = email_address
-        self._imap_password = app_password
+    def cancel_imap_save(self) -> None:
+        if self._imap_save_request is not None:
+            self._imap_save_request.cancel()
+        self._imap_save_request = None
+
+    def begin_imap_save(self, email_address: str, app_password: str, *, lifetime=None) -> ImapSaveRequest:
+        """GUI-only request capture; performs no disk, crypto or bus operations."""
+        if self._imap_creds_path is None:
+            raise RuntimeError("Gmail backend is not initialized")
+        self.cancel_imap_save()
+        request = ImapSaveRequest(Path(self._imap_creds_path), email_address, app_password, lifetime=lifetime,
+                                  publication_lock=self._imap_publication_lock)
+        self._imap_save_request = request
+        return request
+
+    def install_prepared_imap(self, prepared: PreparedImapSave) -> bool:
+        """GUI-only state publication after the worker durably stored this request."""
+        if not isinstance(prepared, PreparedImapSave):
+            raise TypeError("Expected prepared IMAP save")
+        request = prepared.request
+        if self._imap_save_request is not request or not request.current():
+            return False
+        self._imap_email = request.email
+        self._imap_password = request.password
         self._imap_client = None
         self.auth_state_changed.emit()
+        return True
 
     def clear_imap_credentials(self) -> None:
         """Remove stored IMAP credentials."""
+        self.cancel_imap_save()
+        try:
+            if self._imap_creds_path is not None:
+                remove_imap_credentials(Path(self._imap_creds_path))
+        except Exception as exc:
+            logger.warning("[GMAIL_BACKEND] Failed to delete IMAP credentials (%s)", type(exc).__name__)
+            raise RuntimeError("Saved Gmail credentials could not be removed; retry Sign Out") from None
         self._imap_email = None
         self._imap_password = None
         self._imap_client = None
-        try:
-            if self._imap_creds_path is not None and self._imap_creds_path.exists():
-                self._imap_creds_path.unlink()
-        except Exception as exc:
-            logger.warning("[GMAIL_BACKEND] Failed to delete IMAP creds file: %s", exc)
         logger.info("[GMAIL_BACKEND] IMAP credentials cleared")
         self.auth_state_changed.emit()
 
@@ -377,6 +394,7 @@ class GmailBackend(QObject):
 
     def sign_out(self) -> None:
         """Sign out of whatever backend is active."""
+        self.cancel_imap_save()
         if self._mode == GmailBackendMode.OAUTH:
             if self._oauth_manager.is_authenticated:
                 self._oauth_manager.revoke_credentials()

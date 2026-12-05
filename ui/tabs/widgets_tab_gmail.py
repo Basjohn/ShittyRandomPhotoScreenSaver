@@ -7,6 +7,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 import weakref
+import threading
 
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel,
@@ -534,6 +535,7 @@ def _on_gmail_sign_out_clicked(tab: WidgetsTab) -> None:
         _gmail_connection_controller(tab).sign_out(backend)
     except Exception as exc:
         logger.warning("[GMAIL_TAB] Sign-out failed: %s", exc)
+        StyledPopup.show_warning(tab, "Gmail", "Saved credentials could not be removed. Please retry Sign Out.")
     _refresh_gmail_auth_state(tab)
 
 
@@ -580,21 +582,29 @@ def _on_gmail_imap_save(tab: WidgetsTab) -> None:
 
     generation = int(getattr(tab, "_gmail_imap_save_generation", 0)) + 1
     tab._gmail_imap_save_generation = generation
+    lifetime = threading.Event()
+    request = backend.begin_imap_save(email_addr, app_pw, lifetime=lifetime)
+    tab.destroyed.connect(lambda *_args: request.cancel())
 
-    def _test_credentials() -> GmailOperationResult:
-        return GmailConnectionController().test_imap(backend, email_addr, app_pw)
+    def _test_credentials():
+        controller = GmailConnectionController()
+        operation = controller.test_imap(backend, email_addr, app_pw)
+        prepared = controller.prepare_verified_imap(request, operation) if operation.success else None
+        return operation, prepared
 
     def _finish(result) -> None:
         def _apply_result() -> None:
-            if getattr(tab, "_gmail_imap_save_generation", None) != generation:
+            if not Shiboken.isValid(tab) or not request.current() or getattr(tab, "_gmail_imap_save_generation", None) != generation:
                 return
             if save_btn is not None:
                 save_btn.setEnabled(True)
-            operation = getattr(result, "result", None)
+            bundle = getattr(result, "result", None)
+            operation, prepared = bundle if isinstance(bundle, tuple) and len(bundle) == 2 else (None, None)
             success = bool(getattr(result, "success", False) and isinstance(operation, GmailOperationResult) and operation.success)
             if success:
                 try:
-                    GmailConnectionController().save_verified_imap(backend, email_addr, app_pw, operation)
+                    if not GmailConnectionController().save_verified_imap(backend, prepared):
+                        return
                 except RuntimeError:
                     if status_label:
                         status_label.setText("Encrypted Gmail storage failed; please try again.")

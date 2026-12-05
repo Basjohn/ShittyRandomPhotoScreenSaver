@@ -17,6 +17,7 @@ import tempfile
 from typing import Any, Mapping, Optional
 
 from core.logging.logger import get_logger
+from core.gmail.imap_credentials import load_imap_credentials
 from core.settings.storage_paths import get_app_data_dir
 from core.windows.dpapi import is_protected, encrypt_user_data, load_encrypted
 
@@ -153,16 +154,7 @@ def _load_backend_mode(path: Path) -> str:
 
 def _load_imap_credentials(path: Path) -> tuple[Optional[str], Optional[str]]:
     try:
-        plaintext = load_encrypted(path)
-        if plaintext is None:
-            return None, None
-        data = json.loads(plaintext.decode("utf-8"))
-        email = data.get("email")
-        password = data.get("app_password")
-        if not email or not password:
-            return None, None
-        logger.info("[GMAIL_BACKEND] Prepared stored IMAP credentials")
-        return str(email), str(password)
+        return load_imap_credentials(path)
     except Exception as exc:
         logger.warning("[GMAIL_BACKEND] Failed to prepare IMAP credentials: %s", exc)
         return None, None
@@ -170,7 +162,7 @@ def _load_imap_credentials(path: Path) -> tuple[Optional[str], Optional[str]]:
 
 def _load_oauth_credentials(path: Path) -> Optional[PreparedOAuthCredentials]:
     try:
-        plaintext = load_encrypted(path)
+        plaintext = load_encrypted(path, purpose="gmail-oauth")
         if plaintext is None:
             return None
         data = pickle.loads(plaintext)
@@ -186,7 +178,7 @@ def _load_oauth_credentials(path: Path) -> Optional[PreparedOAuthCredentials]:
 
 def _write_encrypted_atomic(path: Path, payload: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    ciphertext = encrypt_user_data(payload)
+    ciphertext = encrypt_user_data(payload, purpose="gmail-oauth")
     # Refuse plaintext and foreign-platform formats before touching the token.
     if not is_protected(ciphertext):
         raise RuntimeError(

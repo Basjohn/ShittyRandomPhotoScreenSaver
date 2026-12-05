@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 import uuid
 from pathlib import Path
 
@@ -29,6 +30,8 @@ from core.steam.credentials import (
 SENTINEL_KEY = "fake_steam_api_key_do_not_export_12345"
 # SteamID64's account-id-zero base value is a structural sentinel, not a user.
 SENTINEL_PROFILE = "76561197960265728"
+PROTECTED_PREFIX = b"sskey::" if sys.platform == "linux" else b"dpapi::"
+
 VALID_API_KEY = "SteamApiKey0123456789ABCDEF"
 
 
@@ -74,10 +77,10 @@ def test_steam_credentials_roundtrip_and_metadata_do_not_leak_secret(
 
     def _fake_encrypt(payload: bytes) -> bytes:
         encrypted_payload["payload"] = payload
-        return b"dpapi::opaque-test-blob"
+        return PROTECTED_PREFIX + b"opaque-test-blob"
 
     def _fake_decrypt(blob: bytes) -> bytes:
-        assert blob == b"dpapi::opaque-test-blob"
+        assert blob == PROTECTED_PREFIX + b"opaque-test-blob"
         return encrypted_payload["payload"]
 
     caplog.set_level(logging.INFO)
@@ -88,7 +91,7 @@ def test_steam_credentials_roundtrip_and_metadata_do_not_leak_secret(
         meta_path=meta_path,
     )
 
-    assert credential_path.read_bytes().startswith(b"dpapi::")
+    assert credential_path.read_bytes().startswith(PROTECTED_PREFIX)
     assert SENTINEL_KEY.encode("utf-8") not in credential_path.read_bytes()
     loaded = load_credentials(
         decrypt_func=_fake_decrypt,
@@ -225,7 +228,7 @@ def test_disconnect_account_clears_credentials_and_account_private_cache(
         api_key=SENTINEL_KEY,
         profile_identifier=SENTINEL_PROFILE,
     )
-    save_credentials(credential, encrypt_func=lambda payload: b"dpapi::opaque")
+    save_credentials(credential, encrypt_func=lambda payload: PROTECTED_PREFIX + b"opaque")
     cache_dir = get_profile_cache_dir_for_credentials(credential)
     (cache_dir / "catalog-v1.json").write_text("{}", encoding="utf-8")
 
