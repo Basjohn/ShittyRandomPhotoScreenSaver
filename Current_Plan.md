@@ -2554,6 +2554,21 @@ follow-ups with their evidence folders).
           screen before its first show in both routes (the constructor restores `ui.dialog_geometry`, which a
           profile copy can hold on Display 0, and the legacy dialog otherwise centres on the primary: the two
           real causes of the breach); a Studio window is refused. 14 tests, each mutation-checked by the agent.
+          - FIRST REAL RUN, lead, 5 Dec (operator's yes; `--mode bubble --display 1 --seconds 100 --load none`,
+            recorded clip, `--settings-session cycles=5,...,expect=preserved`; evidence
+            `.artifacts/evidence/visualizers/bubble/live_check/20261205_l1_guard_first/`): the gate admitted
+            Display 1, 5 cycles ran, identities and generation preserved every cycle (0->0), close collections
+            10.9 to 18.8 ms. Exit 3 with three kinds of failure:
+            - [ ] REGRESSION from audit ruling F (lead's review miss, caught by the harness): a GC freeze now
+              runs at every kept close (`reveal_freeze_edge` at each of the 5 closes). The retry must run only
+              when the reveal's freeze was actually skipped for the session (a flag set at the early return),
+              never as a blanket call; the unit test passed because it only checked that the call happens.
+            - [ ] NEW: "no display window presented a frame while any dialog was open (the photo background
+              stopped)". Earlier L1 runs did not report it; what changed is that the dialog now sits on the
+              same screen as the display window (before the guard it could sit on Display 0). If a covered or
+              modally-owned display window stops presenting, that is what a real user sees on one screen:
+              find which (occlusion, the modal owner, the park, or the gate itself) before ruling.
+            - Known: private memory +1.48 MB per cycle (the dialog's own growth, its box above).
           - Not proven until the first real run: that Windows keeps the dialog on the named screen once the
             owned native window is shown; what `os._exit(8)` inside a Qt virtual leaves behind.
           - [ ] The hidden `--runner` entry bypasses the parent gate (the runner still refuses a dialog with
