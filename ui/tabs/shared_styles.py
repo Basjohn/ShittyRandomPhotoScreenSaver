@@ -52,6 +52,13 @@ _THEME_QSS_TOKEN_RE = re.compile(
 )
 
 
+def wrapped_tooltip(text: str) -> str:
+    """A long tooltip as rich text, so Qt wraps it to a readable block instead of one line that runs off the
+    display (a plain-text tooltip never wraps)."""
+    import html
+    return f"<p style='white-space: normal;'>{html.escape(text)}</p>"
+
+
 def _corner(radius: float, cap: float | None = None) -> str:
     """A corner radius in QSS (``8px``): unchanged bordered, rounder when Borderless Settings is on (one source:
     ``core.settings.surface_borders``). ``cap`` is half the surface's least height, which QSS cannot clamp."""

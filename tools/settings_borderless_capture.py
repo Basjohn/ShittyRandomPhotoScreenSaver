@@ -61,6 +61,8 @@ def main(argv=None) -> int:
     parser.add_argument("--out", default=None)
     parser.add_argument("--dpr", type=float, default=1.0)
     parser.add_argument("--count", type=int, default=4)
+    parser.add_argument("--themes", nargs="+", default=None, metavar="NAME",
+                        help="theme name fragments to capture instead of the default picks")
     parser.add_argument("--off-only", action="store_true")
     parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"))
     parser.add_argument("--wallpapers", type=Path, nargs="+", default=list(DEFAULT_WALLPAPERS))
@@ -81,7 +83,7 @@ def main(argv=None) -> int:
 
     from PySide6.QtCore import QCoreApplication
     from PySide6.QtGui import QGuiApplication, QImage, QPainter
-    from PySide6.QtWidgets import QApplication, QCheckBox, QPushButton, QScrollArea
+    from PySide6.QtWidgets import QApplication, QCheckBox, QPushButton, QScrollArea, QWidget
 
     app = QApplication.instance() or QApplication([])
     if QGuiApplication.platformName() != "offscreen":
@@ -119,18 +121,65 @@ def main(argv=None) -> int:
         painter.end()
         return image
 
-    def save(dialog, name):
-        image = dialog.grab().toImage()
+    def save_image(image, name, crops=()):
+        """Composite ``image`` over each wallpaper and save it; ``crops`` are (label, QRect in image pixels)
+        saved at full resolution (never rescaled) beside it."""
         for stem_name, wallpaper in wallpaper_images.items():
             flat = backdrop(image.size(), wallpaper)
             painter = QPainter(flat)
             painter.drawImage(0, 0, image)
             painter.end()
-            flat.convertToFormat(QImage.Format.Format_RGB32).save(
-                str(out / f"{name}__{stem_name}__{args.dpr:g}x.png"))
+            flat = flat.convertToFormat(QImage.Format.Format_RGB32)
+            flat.save(str(out / f"{name}__{stem_name}__{args.dpr:g}x.png"))
+            for label, rect in crops:
+                flat.copy(rect.intersected(flat.rect())).save(
+                    str(out / f"{name}__{label}__{stem_name}__{args.dpr:g}x.png"))
+
+    def save(dialog, name, crops=()):
+        """``crops``: (label, widget or None, margin) in logical px; ``None`` is the window's top-left corner."""
+        from PySide6.QtCore import QPoint, QRect
+        image = dialog.grab().toImage()
+        scale = image.width() / max(1, dialog.width())
+        rects = []
+        for label, widget, margin in crops:
+            if widget is None:
+                rect = QRect(0, 0, margin, margin)
+            else:
+                top_left = widget.mapTo(dialog, QPoint(0, 0))
+                rect = QRect(top_left.x() - margin, top_left.y() - margin,
+                             widget.width() + 2 * margin, widget.height() + 2 * margin)
+                if label.endswith("corner"):
+                    rect = QRect(top_left.x() - 6, top_left.y() - 6, 60, 60)
+            rects.append((label, QRect(int(rect.x() * scale), int(rect.y() * scale),
+                                       int(rect.width() * scale), int(rect.height() * scale))))
+        save_image(image, name, rects)
+
+    def save_tooltip(dialog, widget, name):
+        """Show ``widget``'s tooltip the way Qt does and save the tip window itself (the real top-level)."""
+        from PySide6.QtCore import QPoint
+        from PySide6.QtWidgets import QToolTip
+        QToolTip.showText(widget.mapToGlobal(QPoint(10, widget.height())), widget.toolTip(), widget)
+        pump(0.5)
+        tip = next((w for w in QApplication.topLevelWidgets() if w.metaObject().className() == "QTipLabel"
+                    and w.isVisible()), None)
+        if tip is None:
+            report["tooltip_missing"] = name
+            return
+        report.setdefault("tooltips", {})[name] = {"width": tip.width(), "height": tip.height()}
+        save_image(tip.grab().toImage(), name)
+        QToolTip.hideText()
+        pump(0.2)
 
     catalog = build_settings_theme_catalog(root / "themes")
-    chosen = pick_themes(catalog.entries, args.count)
+    if args.themes:
+        chosen = []
+        for wanted in args.themes:
+            entry = next((e for e in catalog.entries if wanted.lower() in e.name.lower()), None)
+            if entry is None:
+                parser.error(f"no theme matches {wanted!r}")
+            chosen.append(entry)
+    else:
+        chosen = pick_themes(catalog.entries, args.count)
     report = {"dpr": args.dpr, "themes": [], "pressed": not args.off_only}
     for entry in chosen:
         stem = "".join(c if c.isalnum() else "_" for c in entry.name).strip("_")
@@ -155,7 +204,13 @@ def main(argv=None) -> int:
                 for page, label in ((0, "themes_setting"), (1, "themes_widget")):
                     themes._select_page(page)
                     pump(0.7)
-                    save(dialog, f"{stem}__{label}__{state}")
+                    crops = ()
+                    if page == 0:
+                        crops = (("filter", themes.settings_theme_filter, 14), ("window_corner", None, 60),
+                                 ("panel_corner", dialog.findChild(QWidget, "contentArea"), 0))
+                    save(dialog, f"{stem}__{label}__{state}", crops)
+                    if page == 0 and getattr(themes, "borderless_settings_btn", None) is not None:
+                        save_tooltip(dialog, themes.borderless_settings_btn, f"{stem}__tooltip__{state}")
                 dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
                 pump(0.6)
                 page = dialog.content_stack.currentWidget()

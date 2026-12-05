@@ -290,10 +290,10 @@ class ThemesTab(QWidget):
         # owner; the store's change signal keeps it in step after a reset or import).
         self.borderless_settings_btn=TwoLineButton("Borderless","Settings")
         self.borderless_settings_btn.setMinimumWidth(240)
-        self.borderless_settings_btn.setToolTip(
+        self.borderless_settings_btn.setToolTip(shared_styles.wrapped_tooltip(
             "Removes the Settings window's decorative borders: window, panels, sidebar, bucket headers, buttons "
             "and controls. Input fields keep a readable fill and the connector rails stay. Applies at once."
-        )
+        ))
         self.borderless_settings_btn.setChecked(resolve_settings_borderless(self._settings.get("ui")))
         self.borderless_settings_btn.toggled.connect(self._on_borderless_settings_toggled)
         self.settings_theme_filter=ThemeFilterField(self.theme_list,height_buddy=self.settings_keep_synced)
@@ -323,11 +323,11 @@ class ThemesTab(QWidget):
         # width and height; its checked look is Linked's checked look.
         self.borderless_btn=TwoLineButton("Borderless","Widgets")
         self.borderless_btn.setMinimumWidth(240)
-        self.borderless_btn.setToolTip(
+        self.borderless_btn.setToolTip(shared_styles.wrapped_tooltip(
             "Hides every widget border: card, header, Media and Steam outlines. The Card "
             "Border Width and colours are kept. Reset All Colours to Theme, editing the "
             "border width or changing a surface choice under Widgets > General > Style Overrides releases it."
-        )
+        ))
         self.borderless_btn.setChecked(resolve_widgets_borderless({"global":{"borderless":self._settings.get(WIDGETS_BORDERLESS_KEY)}}))
         self.borderless_btn.toggled.connect(self._on_borderless_toggled)
         self.widget_theme_filter=ThemeFilterField(self.widget_theme_list,height_buddy=self.widget_keep_synced)

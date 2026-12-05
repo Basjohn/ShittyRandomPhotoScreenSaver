@@ -969,6 +969,10 @@ class SettingsDialog(QDialog):
         if not platform_paths.IS_WINDOWS:
             return self._apply_material_underlay(theme)
 
+        # Mode ``off`` has no material behind the window, so its body paints opaque (below); only the
+        # margin outside the rounded edge stays see-through.
+        self._material_underlay = self._opaque_body_underlay(theme)
+        self.update()
         try:
             hwnd = int(self.winId())
             backdrop = theme.backdrop
@@ -1003,6 +1007,18 @@ class SettingsDialog(QDialog):
             logger.debug("Native Settings backdrop not available", exc_info=True)
             return False
 
+    @staticmethod
+    def _opaque_body_underlay(theme: SettingsThemeSpec) -> QColor | None:
+        """The window body's opaque base for a theme with no backdrop material (mode ``off``).
+
+        The shell surface's own colour at full alpha, painted beneath everything: the surface above it is then the
+        same colour, so the look is unchanged except that the desktop no longer shows through (unblurred). Any theme
+        with a material gets ``None`` here: its look is the native blur or the platform material underlay."""
+        if theme.backdrop.mode != "off":
+            return None
+        surface = theme.window_surface()
+        return QColor(surface.r, surface.g, surface.b, 255)
+
     def _apply_material_underlay(self, theme: SettingsThemeSpec) -> bool:
         """Paint the opaque material substitute where no native backdrop exists.
 
@@ -1014,7 +1030,7 @@ class SettingsDialog(QDialog):
 
         mode = theme.backdrop.mode
         if mode == "off":
-            self._material_underlay = None
+            self._material_underlay = self._opaque_body_underlay(theme)
         else:
             underlay = material_underlay(theme)
             self._material_underlay = QColor(underlay.r, underlay.g, underlay.b, 255)
