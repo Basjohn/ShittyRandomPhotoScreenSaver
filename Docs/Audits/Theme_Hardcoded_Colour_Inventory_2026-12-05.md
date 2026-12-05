@@ -1,12 +1,12 @@
 # Theme hardcoded colour inventory — 5 December 2026
 
-**Status: incomplete working inventory, not semantic-completeness sign-off.** Source HEAD: `2b3224889a8dd6031d28ec47a5fd32c77d66fc10`. Exact line numbers refer to that tree. No theme changes or roles are proposed here. Values in QML hex are `#AARRGGBB` when eight digits. A property default is not necessarily the effective production value: callers frequently supply resolved colours or explicit user overrides.
+**Status: static source inventory.** Source HEAD: `2b3224889a8dd6031d28ec47a5fd32c77d66fc10`. Exact line numbers refer to that tree. No theme changes or roles are proposed here. Values in QML hex are `#AARRGGBB` when eight digits. A property default is not necessarily the effective production value: callers frequently supply resolved colours or explicit user overrides.
 
 ## Method and boundary
 
 Reviewed theme contracts in `Index.md`, `Spec.md`, `Docs/Architecture/Settings_Theme_Architecture.md`, `Docs/Architecture/Card_Surface_Materials.md`, `Docs/Guides/Custom_Style_Implementation.md`; traced selected consumers below to `ui/widget_visual_roles.py` and `rendering/quick/widgets/media.py`. Settings colours, shadows, gradients and native tint are owned by `ui/settings_theme_spec.py`; runtime core colours and material by `ui/widget_theme_spec.py`, optional colour inheritance by `ui/widget_visual_roles.py`, and family overrides precede those roles. Runtime material recipes use `MaterialSurface.qml` and `shaders/surface_material.frag`; native Settings recipes use `NativeBackdropStyle.native_tint`. These recipes are rendering constants, not authored theme seeds.
 
-Search used QColor, named colours, RGB/RGBA, hex, QML opacity/vector and alpha operations, plus a separate numeric-tuple pass. Paint consumers and role chains were traced by hand where stated in this report; Settings and QML mechanical classifications are retained as such in the companion table. Regex is discovery, not proof: colour values can arrive through models, helpers, tuple literals, shader arithmetic, resources or computed properties. The file ledger reports the scan boundary and residual classification quality per file. Theme-authored seed maps, technical mask/transparency colours and visualizer scene art are distinguished from independently authored UI paints. Shipped preset values and names are omitted. Zero/one lifecycle fade endpoints are distinguished from authored state alpha. No pixel, runtime, native-material or performance validation was performed.
+Search used QColor, named colours, RGB/RGBA, hex, QML opacity/vector and alpha operations, plus a separate numeric-tuple pass. Paint consumers and role chains were traced by hand where stated in this report; Settings and QML source-assisted classifications are retained with their provenance in the companion table. Regex is discovery, not proof: colour values can arrive through models, helpers, tuple literals, shader arithmetic, resources or computed properties. The file ledger reports the scan boundary and residual classification quality per file. Theme-authored seed maps, technical mask/transparency colours and visualizer scene art are distinguished from independently authored UI paints. Shipped preset values and names are omitted. Zero/one lifecycle fade endpoints are distinguished from authored state alpha. No pixel, runtime, native-material or performance validation was performed.
 
 ## Traced sites
 
@@ -48,7 +48,7 @@ Search used QColor, named colours, RGB/RGBA, hex, QML opacity/vector and alpha o
 | `rendering/quick/qml/WidgetHoverEditGlyphs.qml:14-16` | `#d51b1e23`, `#c0777d86`, `#f2f4f7` | Edit-hover button surface, border, ink | Fixed local properties; no role read in this component. |
 | `rendering/quick/qml/WidgetHoverEditGlyphs.qml:303`, `:305`, `:310` | `#e51d2634`, `#bdc38e88`, `#f6f6f8` | Edit-hover tooltip fill, border, text | Fixed local paint; no role read at these sites. |
 
-## Independent surfaces identified for continued tracing
+## Independent surfaces identified
 
 Settings shell and native backdrop; Settings controls and popups; ordinary card and border; branded header; Media transport surface, volume track and filled level, mute child, seek track/fill/glow/shadow; Context Menu and submenu; fullscreen Now Playing card, bar, artwork frame and controls; edit-hover and layout controls; system audio OSD. Their existence as separate surfaces does not itself decide that each needs a new theme role. Header, transport and volume children share the existing per-display backdrop when material is active; fullscreen Now Playing uses Normal. Existing explicit family overrides must be included when deriving any future baseline.
 
@@ -141,7 +141,7 @@ These edit-only paints read no Widget Theme role in `CustomLayoutOverlay.qml`; i
 
 ### Work-in-progress source accounting
 
-The companion [candidate table](Theme_Hardcoded_Colour_Candidates_2026-12-05.tsv) records 2,325 lexical hits and the [file ledger](Theme_Hardcoded_Colour_File_Ledger_2026-12-05.tsv) accounts for 600 scanned sources, including 410 with no lexical hit. Every lexical row now has an initial classification, including direct table traces, runtime-model review, exclusions, dynamic bindings and mechanically indexed expressions. **This is not yet semantic-completeness sign-off:** Settings triage and mechanically indexed QML rows do not prove every element or role chain; nearby QML identifiers are context rather than guaranteed object ownership. Family QML extraction identifies more model getters but its element and multiline attribution still requires audit. These tables do not prove that search patterns cover every paint site.
+The companion [candidate table](Theme_Hardcoded_Colour_Candidates_2026-12-05.tsv) records 2,325 lexical hits plus four sites from a bounded opacity-animation pass (2,329 rows total), and the [file ledger](Theme_Hardcoded_Colour_File_Ledger_2026-12-05.tsv) accounts for 600 scanned sources, including 410 with no lexical hit. Every row has a source classification, including direct table traces, runtime-model review, exclusions and dynamic bindings. Pure dynamic forwarding and zero/one lifecycle visibility are distinguished from fixed authored state alpha; nearby QML identifiers are context rather than guaranteed object ownership. Family QML extraction identifies model getters, with conditional and multiline source context retained for review. This is a static inventory, not a mathematical guarantee that search patterns found every possible paint site or a determination of effective values in every runtime configuration.
 
 ### Compiled theme role seeds
 
@@ -224,7 +224,7 @@ Studio is a separate Visualizer authoring window, not an ordinary widget or full
 
 ### Runtime model tuple fallbacks
 
-These tuples illustrate why QColor/hex scans alone miss paint values. They are model fallback inputs, not always rendered values: optional role resolution and explicit authored overrides can replace them. The second-pass tuple search is separate from the lexical accounting TSV and must also be reconciled before completeness.
+These tuples illustrate why QColor/hex scans alone miss paint values. They are model fallback inputs, not always rendered values: optional role resolution and explicit authored overrides can replace them. The second-pass tuple search is separately classified in the companion accounting TSV.
 
 | File:line | Fixed value or expression | Element painted / scope | Existing covering role and owner |
 | --- | --- | --- | --- |
@@ -237,7 +237,7 @@ These tuples illustrate why QColor/hex scans alone miss paint values. They are m
 | `rendering/quick/widgets/clock.py:436` | `QColor(0,0,0,230)` | Analogue clock shadow input | Fixed model style input; runtime shadow controls separately determine enabled/offset. |
 | `rendering/quick/widgets/gmail.py:914`, `:921`, `:928`, `:935`; `reddit.py:886` | `(200,200,200,255)`, `(180,180,180,220)`, `(220,220,220,230)`, `(180,180,180,200)`; `(200,200,200,220)` | Gmail sender/read subject/timestamp and Reddit age local fallback colours | `gmail.sender`, `gmail.read_sender`, `gmail.read_subject`, `gmail.timestamp`, `reddit.age` role resolution follows each assignment in its source. |
 
-Settings-side [candidate triage](Theme_Settings_Candidate_Triage_2026-12-05.tsv) records a separate source review of 806 non-Studio UI candidate lines. Its broad dynamic/projection categories are triage rather than proof of every downstream role or consumer. Manual trace entries in this report supersede a generic triage row where they provide more exact evidence.
+Settings-side mechanical review covered 806 non-Studio UI candidate lines; its source classifications are incorporated in the candidate table. Pure forwarding has been distinguished from fixed paint, and manual entries in this report provide more exact owner evidence where needed.
 
 | File:line | Fixed value or expression | Element painted / scope | Existing covering role and owner |
 | --- | --- | --- | --- |
@@ -383,3 +383,12 @@ Boundary review outside the 600-file source scan: `core/windows/dwm_blur.py:72-7
 | File:line | Fixed value or expression | Element painted / scope | Existing covering role and owner |
 | --- | --- | --- | --- |
 | `ui/styled_popup.py:50-51` | `(255 - title_text.r, 255 - title_text.g, 255 - title_text.b, 255)` | Colour-picker wrapper hover colour | `color_picker.window_text` supplies RGB; fixed channel inversion and opaque alpha produce local hover colour. |
+
+| File:line | Fixed value or expression | Element painted / scope | Existing covering role and owner |
+| --- | --- | --- | --- |
+| `rendering/quick/qml/MediaPresentation.qml:1046-1059` | `white`, feedback opacity animates from `0.47` to `0` | Media mute-button interaction feedback flash | Fixed local flash colour and peak alpha; no Widget Theme role read for this overlay. |
+| `rendering/quick/qml/VisualizerPresentation.qml:1133-1139`, `:1176-1179` | hover-hint image opacity rises to `0.90` | Visualizer hover guidance image | Image supplies RGB; local animation fixes peak alpha. No role read for that alpha. |
+| `ui/studio/qml/StudioShell.qml:1395` | removed node border fades from `0.9` to `0` | Studio shape-editor removed-node feedback | Projected Studio `cWellTrace1` supplies border colour; nonzero peak opacity is fixed in animation. |
+| `rendering/quick/qml/RefreshStateGlyph.qml:16` | `restOpacity: 0.7` | Shared refresh-state glyph resting opacity fallback | Caller-supplied glyph colour and optional opacity override; local default factor is `0.7`. |
+
+The bounded opacity-animation pass inspected QML `from`/`to`/value and opacity decimals and Python animation setters in the same source roots. It added the three non-unit interaction/feedback peaks and one refresh resting factor in the table above. Python animation setters found only 0/1 lifecycle fades. The pass does not establish pixel behaviour or prove that every computed opacity is visible.

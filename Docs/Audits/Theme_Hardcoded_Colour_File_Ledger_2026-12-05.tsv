@@ -3,54 +3,54 @@ ui/__init__.py	0	no lexical hit; indirect values and callers may still require r
 ui/app_icon.py	0	no lexical hit; indirect values and callers may still require review
 ui/assets/branding/logos/gmail-archive.svg	1	1 source-traced or classified; see per-line table
 ui/assets/branding/logos/gmail-envelope.svg	3	3 source-traced or classified; see per-line table
-ui/assets/branding/logos/gmail-read.svg	3	3 Settings triage; see per-line table
+ui/assets/branding/logos/gmail-read.svg	3	3 source-traced or classified; see per-line table
 ui/assets/branding/logos/gmail-spam.svg	3	3 source-traced or classified; see per-line table
-ui/assets/branding/logos/gmail-trash.svg	6	6 Settings triage; see per-line table
+ui/assets/branding/logos/gmail-trash.svg	6	6 source-traced or classified; see per-line table
 ui/assets/ui/icons/circle_checkbox_checked.svg	3	3 source-traced or classified; see per-line table
-ui/assets/ui/icons/circle_checkbox_checked_hover.svg	3	3 Settings triage; see per-line table
-ui/assets/ui/icons/circle_checkbox_unchecked.svg	2	2 Settings triage; see per-line table
-ui/assets/ui/icons/circle_checkbox_unchecked_hover.svg	3	3 Settings triage; see per-line table
+ui/assets/ui/icons/circle_checkbox_checked_hover.svg	3	3 source-traced or classified; see per-line table
+ui/assets/ui/icons/circle_checkbox_unchecked.svg	2	2 source-traced or classified; see per-line table
+ui/assets/ui/icons/circle_checkbox_unchecked_hover.svg	3	3 source-traced or classified; see per-line table
 ui/assets/ui/icons/combobox_closed.svg	3	3 source-traced or classified; see per-line table
-ui/assets/ui/icons/combobox_closed_hover.svg	1	1 Settings triage; see per-line table
+ui/assets/ui/icons/combobox_closed_hover.svg	1	1 source-traced or classified; see per-line table
 ui/assets/widgets/system/system_stats_tools.svg	1	1 source-traced or classified; see per-line table
-ui/color_utils.py	3	3 source-traced or classified; see per-line table
+ui/color_utils.py	3	1 dynamic forwarding; 2 source-traced or classified; see per-line table
 ui/flow_layout.py	0	no lexical hit; indirect values and callers may still require review
 ui/font_registration.py	0	no lexical hit; indirect values and callers may still require review
 ui/onboarding/__init__.py	0	no lexical hit; indirect values and callers may still require review
-ui/onboarding/arrange.py	6	6 source-traced or classified; see per-line table
+ui/onboarding/arrange.py	6	1 dynamic forwarding; 5 source-traced or classified; see per-line table
 ui/onboarding/arrange_model.py	0	no lexical hit; indirect values and callers may still require review
-ui/onboarding/basic_pages.py	5	1 Settings triage; 4 source-traced or classified; see per-line table
+ui/onboarding/basic_pages.py	5	3 dynamic forwarding; 2 source-traced or classified; see per-line table
 ui/onboarding/common.py	0	no lexical hit; indirect values and callers may still require review
 ui/onboarding/draft.py	0	no lexical hit; indirect values and callers may still require review
 ui/onboarding/layout_page.py	0	no lexical hit; indirect values and callers may still require review
 ui/onboarding/quick_start.py	0	no lexical hit; indirect values and callers may still require review
-ui/onboarding/selection_pages.py	10	10 source-traced or classified; see per-line table
-ui/onboarding/setup_page.py	1	1 source-traced or classified; see per-line table
+ui/onboarding/selection_pages.py	10	4 dynamic forwarding; 6 source-traced or classified; see per-line table
+ui/onboarding/setup_page.py	1	1 dynamic forwarding; see per-line table
 ui/onboarding/state.py	0	no lexical hit; indirect values and callers may still require review
 ui/onboarding/wizard.py	0	no lexical hit; indirect values and callers may still require review
 ui/resources/__init__.py	0	no lexical hit; indirect values and callers may still require review
 ui/resources/assets.py	0	no lexical hit; indirect values and callers may still require review
 ui/resources/onboarding_assets.py	0	no lexical hit; indirect values and callers may still require review
 ui/resources/registration.py	0	no lexical hit; indirect values and callers may still require review
-ui/settings_about_tab.py	12	12 source-traced or classified; see per-line table
+ui/settings_about_tab.py	12	12 dynamic forwarding; see per-line table
 ui/settings_control_columns.py	0	no lexical hit; indirect values and callers may still require review
-ui/settings_dialog.py	19	1 Settings triage; 18 source-traced or classified; see per-line table
+ui/settings_dialog.py	19	13 dynamic forwarding; 6 source-traced or classified; see per-line table
 ui/settings_dialog_cache.py	0	no lexical hit; indirect values and callers may still require review
 ui/settings_import.py	0	no lexical hit; indirect values and callers may still require review
 ui/settings_launch_targets.py	0	no lexical hit; indirect values and callers may still require review
 ui/settings_material_underlay.py	2	2 source-traced or classified; see per-line table
-ui/settings_menu_style.py	5	5 source-traced or classified; see per-line table
-ui/settings_surface_composition.py	23	1 Settings triage; 22 source-traced or classified; see per-line table
+ui/settings_menu_style.py	5	5 dynamic forwarding; see per-line table
+ui/settings_surface_composition.py	23	3 dynamic forwarding; 20 source-traced or classified; see per-line table
 ui/settings_tabs.py	0	no lexical hit; indirect values and callers may still require review
-ui/settings_theme.py	56	2 Settings triage; 54 source-traced or classified; see per-line table
+ui/settings_theme.py	56	52 dynamic forwarding; 4 source-traced or classified; see per-line table
 ui/settings_theme_catalog.py	0	no lexical hit; indirect values and callers may still require review
 ui/settings_theme_input_compat.py	0	no lexical hit; indirect values and callers may still require review
-ui/settings_theme_io.py	4	4 source-traced or classified; see per-line table
+ui/settings_theme_io.py	4	1 dynamic forwarding; 3 source-traced or classified; see per-line table
 ui/settings_theme_paths.py	0	no lexical hit; indirect values and callers may still require review
-ui/settings_theme_qss.py	2	2 source-traced or classified; see per-line table
+ui/settings_theme_qss.py	2	2 dynamic forwarding; see per-line table
 ui/settings_theme_runtime.py	0	no lexical hit; indirect values and callers may still require review
 ui/settings_theme_selection.py	0	no lexical hit; indirect values and callers may still require review
-ui/settings_theme_spec.py	189	1 Settings triage; 188 source-traced or classified; see per-line table
+ui/settings_theme_spec.py	189	2 dynamic forwarding; 187 source-traced or classified; see per-line table
 ui/settings_undo.py	0	no lexical hit; indirect values and callers may still require review
 ui/settings_wallpaper_seed.py	0	no lexical hit; indirect values and callers may still require review
 ui/settings_window_edge.py	1	1 source-traced or classified; see per-line table
@@ -80,7 +80,7 @@ ui/studio/oscilloscope_adapter.py	1	1 source-traced or classified; see per-line 
 ui/studio/oscilloscope_recorded_inputs.py	0	no lexical hit; indirect values and callers may still require review
 ui/studio/presence.py	0	no lexical hit; indirect values and callers may still require review
 ui/studio/qml/StudioIcon.qml	2	2 source-traced or classified; see per-line table
-ui/studio/qml/StudioShell.qml	339	196 direct dynamic binding; 143 source-traced or classified; see per-line table
+ui/studio/qml/StudioShell.qml	339	205 dynamic forwarding; 135 source-traced or classified; see per-line table; includes 1 additional animation/state-alpha site
 ui/studio/registry.py	0	no lexical hit; indirect values and callers may still require review
 ui/studio/replay_engine.py	0	no lexical hit; indirect values and callers may still require review
 ui/studio/schema.py	2	2 source-traced or classified; see per-line table
@@ -101,11 +101,11 @@ ui/studio/transport.py	0	no lexical hit; indirect values and callers may still r
 ui/studio/waveform_adapter.py	5	5 source-traced or classified; see per-line table
 ui/studio/waveform_recorded_inputs.py	0	no lexical hit; indirect values and callers may still require review
 ui/studio/worker_lifetime.py	0	no lexical hit; indirect values and callers may still require review
-ui/styled_popup.py	32	3 Settings triage; 29 source-traced or classified; see per-line table
+ui/styled_popup.py	32	16 dynamic forwarding; 16 source-traced or classified; see per-line table
 ui/system_tray.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/__init__.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/accessibility_tab.py	1	1 source-traced or classified; see per-line table
-ui/tabs/display_tab.py	4	4 source-traced or classified; see per-line table
+ui/tabs/display_tab.py	4	1 dynamic forwarding; 3 source-traced or classified; see per-line table
 ui/tabs/media/__init__.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/bubble_builder.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/bubble_settings_binding.py	0	no lexical hit; indirect values and callers may still require review
@@ -115,35 +115,35 @@ ui/tabs/media/extruded_bubble_builder.py	0	no lexical hit; indirect values and c
 ui/tabs/media/extruded_spectrum_builder.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/framed_camera_editor.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/oscilloscope_builder.py	0	no lexical hit; indirect values and callers may still require review
-ui/tabs/media/preset_slider.py	1	1 source-traced or classified; see per-line table
+ui/tabs/media/preset_slider.py	1	1 dynamic forwarding; see per-line table
 ui/tabs/media/shockwave_grid_builder.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/spec_mode_builder.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/spectrum_builder.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/sphere_builder.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/visualizer_mode_binding.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/media/waveform_ribbon_builder.py	0	no lexical hit; indirect values and callers may still require review
-ui/tabs/online_source_rows.py	2	2 source-traced or classified; see per-line table
+ui/tabs/online_source_rows.py	2	1 dynamic forwarding; 1 source-traced or classified; see per-line table
 ui/tabs/scene3d_tab.py	0	no lexical hit; indirect values and callers may still require review
-ui/tabs/settings_binding.py	3	3 source-traced or classified; see per-line table
-ui/tabs/shared_styles.py	137	1 Settings triage; 136 source-traced or classified; see per-line table
-ui/tabs/sources_tab.py	1	1 source-traced or classified; see per-line table
-ui/tabs/themes_tab.py	3	3 source-traced or classified; see per-line table
-ui/tabs/transitions_tab.py	19	19 source-traced or classified; see per-line table
-ui/tabs/visualizer_settings_context.py	1	1 source-traced or classified; see per-line table
+ui/tabs/settings_binding.py	3	2 dynamic forwarding; 1 source-traced or classified; see per-line table
+ui/tabs/shared_styles.py	137	13 dynamic forwarding; 124 source-traced or classified; see per-line table
+ui/tabs/sources_tab.py	1	1 dynamic forwarding; see per-line table
+ui/tabs/themes_tab.py	3	2 dynamic forwarding; 1 source-traced or classified; see per-line table
+ui/tabs/transitions_tab.py	19	13 dynamic forwarding; 6 source-traced or classified; see per-line table
+ui/tabs/visualizer_settings_context.py	1	1 dynamic forwarding; see per-line table
 ui/tabs/visualizers_fullscreen_page.py	2	2 source-traced or classified; see per-line table
 ui/tabs/visualizers_tab.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/widget_surface_material_row.py	0	no lexical hit; indirect values and callers may still require review
-ui/tabs/widgets_tab.py	19	19 source-traced or classified; see per-line table
-ui/tabs/widgets_tab_clock.py	11	11 source-traced or classified; see per-line table
-ui/tabs/widgets_tab_defaults.py	18	1 Settings triage; 17 source-traced or classified; see per-line table
+ui/tabs/widgets_tab.py	19	2 dynamic forwarding; 17 source-traced or classified; see per-line table
+ui/tabs/widgets_tab_clock.py	11	5 dynamic forwarding; 6 source-traced or classified; see per-line table
+ui/tabs/widgets_tab_defaults.py	18	4 dynamic forwarding; 14 source-traced or classified; see per-line table
 ui/tabs/widgets_tab_feeds.py	3	3 source-traced or classified; see per-line table
-ui/tabs/widgets_tab_gmail.py	16	16 source-traced or classified; see per-line table
-ui/tabs/widgets_tab_media.py	34	34 source-traced or classified; see per-line table
-ui/tabs/widgets_tab_reddit.py	12	12 source-traced or classified; see per-line table
-ui/tabs/widgets_tab_steam.py	28	28 source-traced or classified; see per-line table
+ui/tabs/widgets_tab_gmail.py	16	8 dynamic forwarding; 8 source-traced or classified; see per-line table
+ui/tabs/widgets_tab_media.py	34	13 dynamic forwarding; 21 source-traced or classified; see per-line table
+ui/tabs/widgets_tab_reddit.py	12	6 dynamic forwarding; 6 source-traced or classified; see per-line table
+ui/tabs/widgets_tab_steam.py	28	15 dynamic forwarding; 13 source-traced or classified; see per-line table
 ui/tabs/widgets_tab_system_audio_osd.py	0	no lexical hit; indirect values and callers may still require review
 ui/tabs/widgets_tab_system_stats.py	0	no lexical hit; indirect values and callers may still require review
-ui/tabs/widgets_tab_weather.py	9	9 source-traced or classified; see per-line table
+ui/tabs/widgets_tab_weather.py	9	3 dynamic forwarding; 6 source-traced or classified; see per-line table
 ui/theme_semantics.py	7	7 source-traced or classified; see per-line table
 ui/theme_typography.py	0	no lexical hit; indirect values and callers may still require review
 ui/wallpaper_pool_popup.py	0	no lexical hit; indirect values and callers may still require review
@@ -152,28 +152,28 @@ ui/widget_glow_style.py	0	no lexical hit; indirect values and callers may still 
 ui/widget_stack_predictor.py	0	no lexical hit; indirect values and callers may still require review
 ui/widget_theme_active.py	0	no lexical hit; indirect values and callers may still require review
 ui/widget_theme_catalog.py	0	no lexical hit; indirect values and callers may still require review
-ui/widget_theme_io.py	1	1 source-traced or classified; see per-line table
+ui/widget_theme_io.py	1	1 dynamic forwarding; see per-line table
 ui/widget_theme_paths.py	0	no lexical hit; indirect values and callers may still require review
 ui/widget_theme_runtime.py	2	2 source-traced or classified; see per-line table
 ui/widget_theme_selection.py	0	no lexical hit; indirect values and callers may still require review
 ui/widget_theme_spec.py	19	19 source-traced or classified; see per-line table
 ui/widget_visual_roles.py	5	5 source-traced or classified; see per-line table
 ui/widgets/__init__.py	0	no lexical hit; indirect values and callers may still require review
-ui/widgets/bucket_tree.py	2	2 source-traced or classified; see per-line table
-ui/widgets/combo_knob_overlay.py	3	3 source-traced or classified; see per-line table
-ui/widgets/continuous_border.py	3	3 source-traced or classified; see per-line table
-ui/widgets/control_shadow.py	15	1 Settings triage; 14 source-traced or classified; see per-line table
+ui/widgets/bucket_tree.py	2	1 dynamic forwarding; 1 source-traced or classified; see per-line table
+ui/widgets/combo_knob_overlay.py	3	3 dynamic forwarding; see per-line table
+ui/widgets/continuous_border.py	3	1 dynamic forwarding; 2 source-traced or classified; see per-line table
+ui/widgets/control_shadow.py	15	7 dynamic forwarding; 8 source-traced or classified; see per-line table
 ui/widgets/dpr_pixmap.py	0	no lexical hit; indirect values and callers may still require review
 ui/widgets/edit_history.py	0	no lexical hit; indirect values and callers may still require review
 ui/widgets/geocode_completer.py	0	no lexical hit; indirect values and callers may still require review
 ui/widgets/image_interval_spin.py	0	no lexical hit; indirect values and callers may still require review
-ui/widgets/outlined_button.py	2	2 source-traced or classified; see per-line table
-ui/widgets/styled_combo_box.py	2	2 source-traced or classified; see per-line table
+ui/widgets/outlined_button.py	2	1 dynamic forwarding; 1 source-traced or classified; see per-line table
+ui/widgets/styled_combo_box.py	2	1 dynamic forwarding; 1 source-traced or classified; see per-line table
 ui/widgets/styled_font_combo_box.py	0	no lexical hit; indirect values and callers may still require review
-ui/widgets/theme_filter.py	3	1 Settings triage; 2 source-traced or classified; see per-line table
-ui/widgets/theme_list.py	4	4 source-traced or classified; see per-line table
-ui/widgets/two_line_button.py	2	2 Settings triage; see per-line table
-ui/widgets/visual_controls.py	8	8 source-traced or classified; see per-line table
+ui/widgets/theme_filter.py	3	3 source-traced or classified; see per-line table
+ui/widgets/theme_list.py	4	4 dynamic forwarding; see per-line table
+ui/widgets/two_line_button.py	2	2 dynamic forwarding; see per-line table
+ui/widgets/visual_controls.py	8	3 dynamic forwarding; 5 source-traced or classified; see per-line table
 ui/widgets/waveform_ribbon_editors.py	1	1 source-traced or classified; see per-line table
 ui/widgets/weak_widget_slot.py	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/__init__.py	0	no lexical hit; indirect values and callers may still require review
@@ -206,60 +206,60 @@ rendering/quick/lifecycle_errors.py	0	no lexical hit; indirect values and caller
 rendering/quick/media_artwork.py	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/offscreen_target.py	3	3 source-traced or classified; see per-line table
 rendering/quick/pointer_capture.py	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/qml/AbandonmentIssuesPresentation.qml	32	27 mechanical QML family review; 5 source-traced or classified; see per-line table
-rendering/quick/qml/AchievementCapsule.qml	17	10 mechanical QML family review; 7 source-traced or classified; see per-line table
-rendering/quick/qml/AchievementPulsePresentation.qml	36	28 mechanical QML family review; 8 source-traced or classified; see per-line table
-rendering/quick/qml/ArtworkFadeImage.qml	8	8 source-traced or classified; see per-line table
-rendering/quick/qml/BrandedHeader.qml	9	5 mechanical QML family review; 4 source-traced or classified; see per-line table
+rendering/quick/qml/AbandonmentIssuesPresentation.qml	32	27 source-assisted QML family review; 5 source-traced or classified; see per-line table
+rendering/quick/qml/AchievementCapsule.qml	17	10 source-assisted QML family review; 7 source-traced or classified; see per-line table
+rendering/quick/qml/AchievementPulsePresentation.qml	36	28 source-assisted QML family review; 8 source-traced or classified; see per-line table
+rendering/quick/qml/ArtworkFadeImage.qml	8	2 dynamic forwarding; 6 source-traced or classified; see per-line table
+rendering/quick/qml/BrandedHeader.qml	9	5 source-assisted QML family review; 4 source-traced or classified; see per-line table
 rendering/quick/qml/ChildMaterialSurface.qml	3	3 source-traced or classified; see per-line table
-rendering/quick/qml/ClockAnalogueFace.qml	12	8 direct dynamic binding; 4 source-traced or classified; see per-line table
-rendering/quick/qml/ClockDigitalFace.qml	3	3 direct dynamic binding; see per-line table
-rendering/quick/qml/ClockHand.qml	3	2 direct dynamic binding; 1 source-traced or classified; see per-line table
+rendering/quick/qml/ClockAnalogueFace.qml	12	9 dynamic forwarding; 3 source-traced or classified; see per-line table
+rendering/quick/qml/ClockDigitalFace.qml	3	3 dynamic forwarding; see per-line table
+rendering/quick/qml/ClockHand.qml	3	2 dynamic forwarding; 1 source-traced or classified; see per-line table
 rendering/quick/qml/ClockPresentation.qml	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/qml/ColumnRailGeometry.js	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/qml/ContextMenu.qml	35	13 direct dynamic binding; 22 source-traced or classified; see per-line table
+rendering/quick/qml/ContextMenu.qml	35	13 dynamic forwarding; 22 source-traced or classified; see per-line table
 rendering/quick/qml/CustomLayoutGuideUnderlay.qml	8	8 source-traced or classified; see per-line table
-rendering/quick/qml/CustomLayoutOverlay.qml	93	7 direct dynamic binding; 86 source-traced or classified; see per-line table
-rendering/quick/qml/DisplayScene.qml	25	3 direct dynamic binding; 22 source-traced or classified; see per-line table
-rendering/quick/qml/ExpandedOverlaySlot.qml	4	1 direct dynamic binding; 3 source-traced or classified; see per-line table
+rendering/quick/qml/CustomLayoutOverlay.qml	93	7 dynamic forwarding; 86 source-traced or classified; see per-line table
+rendering/quick/qml/DisplayScene.qml	25	4 dynamic forwarding; 21 source-traced or classified; see per-line table
+rendering/quick/qml/ExpandedOverlaySlot.qml	4	2 dynamic forwarding; 2 source-traced or classified; see per-line table
 rendering/quick/qml/ExpandedVisualizerOverlays.qml	29	29 source-traced or classified; see per-line table
-rendering/quick/qml/FeedPresentation.qml	27	9 mechanical QML family review; 18 source-traced or classified; see per-line table
-rendering/quick/qml/FriendPulsePresentation.qml	48	18 mechanical QML family review; 30 source-traced or classified; see per-line table
-rendering/quick/qml/GamesYouFollowPresentation.qml	33	24 mechanical QML family review; 9 source-traced or classified; see per-line table
-rendering/quick/qml/GmailPresentation.qml	17	8 mechanical QML family review; 9 source-traced or classified; see per-line table
+rendering/quick/qml/FeedPresentation.qml	27	9 source-assisted QML family review; 18 source-traced or classified; see per-line table
+rendering/quick/qml/FriendPulsePresentation.qml	48	18 source-assisted QML family review; 30 source-traced or classified; see per-line table
+rendering/quick/qml/GamesYouFollowPresentation.qml	33	24 source-assisted QML family review; 9 source-traced or classified; see per-line table
+rendering/quick/qml/GmailPresentation.qml	17	8 source-assisted QML family review; 9 source-traced or classified; see per-line table
 rendering/quick/qml/HoverGlyphReveal.qml	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/qml/LegibilityRow.qml	1	1 source-traced or classified; see per-line table
 rendering/quick/qml/MaterialSurface.qml	24	24 source-traced or classified; see per-line table
 rendering/quick/qml/MediaArtworkRule.js	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/qml/MediaMetadataColumn.qml	16	6 direct dynamic binding; 10 source-traced or classified; see per-line table
+rendering/quick/qml/MediaMetadataColumn.qml	16	6 dynamic forwarding; 10 source-traced or classified; see per-line table
 rendering/quick/qml/MediaMetadataText.qml	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/qml/MediaPresentation.qml	22	18 mechanical QML family review; 4 source-traced or classified; see per-line table
-rendering/quick/qml/MediaSeekBar.qml	10	5 mechanical QML family review; 5 source-traced or classified; see per-line table
-rendering/quick/qml/MediaTransportBar.qml	16	6 mechanical QML family review; 10 source-traced or classified; see per-line table
+rendering/quick/qml/MediaPresentation.qml	22	18 source-assisted QML family review; 5 source-traced or classified; see per-line table; includes 1 additional animation/state-alpha site
+rendering/quick/qml/MediaSeekBar.qml	10	5 source-assisted QML family review; 5 source-traced or classified; see per-line table
+rendering/quick/qml/MediaTransportBar.qml	16	6 source-assisted QML family review; 10 source-traced or classified; see per-line table
 rendering/quick/qml/MediaTransportGlyph.qml	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/qml/OverlayCard.qml	10	2 direct dynamic binding; 8 source-traced or classified; see per-line table
-rendering/quick/qml/OverlayCardShadow.qml	2	1 direct dynamic binding; 1 source-traced or classified; see per-line table
-rendering/quick/qml/OverlayWidget.qml	2	2 source-traced or classified; see per-line table
-rendering/quick/qml/RedditPresentation.qml	10	8 mechanical QML family review; 2 source-traced or classified; see per-line table
-rendering/quick/qml/RefreshStateGlyph.qml	4	4 direct dynamic binding; see per-line table
-rendering/quick/qml/Separator.qml	4	2 direct dynamic binding; 2 source-traced or classified; see per-line table
+rendering/quick/qml/OverlayCard.qml	10	2 dynamic forwarding; 8 source-traced or classified; see per-line table
+rendering/quick/qml/OverlayCardShadow.qml	2	2 dynamic forwarding; see per-line table
+rendering/quick/qml/OverlayWidget.qml	2	1 dynamic forwarding; 1 source-traced or classified; see per-line table
+rendering/quick/qml/RedditPresentation.qml	10	8 source-assisted QML family review; 2 source-traced or classified; see per-line table
+rendering/quick/qml/RefreshStateGlyph.qml	4	4 dynamic forwarding; 1 source-traced or classified; see per-line table; includes 1 additional animation/state-alpha site
+rendering/quick/qml/Separator.qml	4	2 dynamic forwarding; 2 source-traced or classified; see per-line table
 rendering/quick/qml/shaders/background_layer.frag	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/qml/shaders/surface_material.frag	2	2 source-traced or classified; see per-line table
 rendering/quick/qml/shaders/surface_material.vert	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/qml/shaders/text_legibility.frag	1	1 source-traced or classified; see per-line table
 rendering/quick/qml/shaders/text_legibility.vert	1	1 source-traced or classified; see per-line table
 rendering/quick/qml/shaders/widget_glow.frag	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/qml/ShadowedText.qml	6	2 direct dynamic binding; 4 source-traced or classified; see per-line table
+rendering/quick/qml/ShadowedText.qml	6	2 dynamic forwarding; 4 source-traced or classified; see per-line table
 rendering/quick/qml/SoftShadowEffect.qml	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/qml/SurfaceContrast.js	2	2 source-traced or classified; see per-line table
-rendering/quick/qml/SystemAudioOSDPresentation.qml	4	3 mechanical QML family review; 1 source-traced or classified; see per-line table
-rendering/quick/qml/SystemStatsPresentation.qml	10	9 mechanical QML family review; 1 source-traced or classified; see per-line table
+rendering/quick/qml/SystemAudioOSDPresentation.qml	4	3 source-assisted QML family review; 1 source-traced or classified; see per-line table
+rendering/quick/qml/SystemStatsPresentation.qml	10	9 source-assisted QML family review; 1 source-traced or classified; see per-line table
 rendering/quick/qml/TextLegibilityPlate.qml	6	6 source-traced or classified; see per-line table
 rendering/quick/qml/ThemedText.qml	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/qml/VisualizerPresentation.qml	43	19 mechanical QML family review; 24 source-traced or classified; see per-line table
-rendering/quick/qml/WeatherPresentation.qml	10	9 mechanical QML family review; 1 source-traced or classified; see per-line table
-rendering/quick/qml/WidgetHoverEditGlyphs.qml	18	6 direct dynamic binding; 12 source-traced or classified; see per-line table
-rendering/quick/qml/WidgetInteractionGlow.qml	2	1 direct dynamic binding; 1 source-traced or classified; see per-line table
+rendering/quick/qml/VisualizerPresentation.qml	43	19 source-assisted QML family review; 25 source-traced or classified; see per-line table; includes 1 additional animation/state-alpha site
+rendering/quick/qml/WeatherPresentation.qml	10	9 source-assisted QML family review; 1 source-traced or classified; see per-line table
+rendering/quick/qml/WidgetHoverEditGlyphs.qml	18	7 dynamic forwarding; 11 source-traced or classified; see per-line table
+rendering/quick/qml/WidgetInteractionGlow.qml	2	1 dynamic forwarding; 1 source-traced or classified; see per-line table
 rendering/quick/render/__init__.py	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/render/background_item.py	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/render/degraded_background.py	0	no lexical hit; indirect values and callers may still require review
@@ -375,28 +375,28 @@ rendering/quick/visualizer/native_route.py	2	2 source-traced or classified; see 
 rendering/quick/visualizer/render_contract.py	0	scene-renderer art candidate; exclude scene art, inspect any shared UI consumer before closing
 rendering/quick/visualizer_admission.py	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/widgets/__init__.py	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/widgets/abandonment_issues.py	31	22 direct dynamic binding; 9 source-traced or classified; see per-line table
-rendering/quick/widgets/achievement_pulse.py	23	21 direct dynamic binding; 2 source-traced or classified; see per-line table
+rendering/quick/widgets/abandonment_issues.py	31	22 dynamic forwarding; 9 source-traced or classified; see per-line table
+rendering/quick/widgets/achievement_pulse.py	23	21 dynamic forwarding; 2 source-traced or classified; see per-line table
 rendering/quick/widgets/achievement_pulse_layout.py	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/widgets/authored_layout_projection.py	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/widgets/clock.py	15	4 direct dynamic binding; 11 source-traced or classified; see per-line table
+rendering/quick/widgets/clock.py	15	4 dynamic forwarding; 11 source-traced or classified; see per-line table
 rendering/quick/widgets/family_binder.py	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/widgets/feeds.py	5	5 source-traced or classified; see per-line table
-rendering/quick/widgets/friend_pulse.py	19	9 direct dynamic binding; 10 source-traced or classified; see per-line table
-rendering/quick/widgets/games_you_follow.py	8	6 direct dynamic binding; 2 source-traced or classified; see per-line table
+rendering/quick/widgets/friend_pulse.py	19	9 dynamic forwarding; 10 source-traced or classified; see per-line table
+rendering/quick/widgets/games_you_follow.py	8	6 dynamic forwarding; 2 source-traced or classified; see per-line table
 rendering/quick/widgets/geometry_resolver.py	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/widgets/gmail.py	23	11 direct dynamic binding; 12 source-traced or classified; see per-line table
+rendering/quick/widgets/gmail.py	23	11 dynamic forwarding; 12 source-traced or classified; see per-line table
 rendering/quick/widgets/host.py	8	8 source-traced or classified; see per-line table
-rendering/quick/widgets/media.py	36	25 direct dynamic binding; 11 source-traced or classified; see per-line table
+rendering/quick/widgets/media.py	36	25 dynamic forwarding; 11 source-traced or classified; see per-line table
 rendering/quick/widgets/preferred_size_measurement.py	0	no lexical hit; indirect values and callers may still require review
-rendering/quick/widgets/reddit.py	18	7 direct dynamic binding; 11 source-traced or classified; see per-line table
+rendering/quick/widgets/reddit.py	18	7 dynamic forwarding; 11 source-traced or classified; see per-line table
 rendering/quick/widgets/registry.py	0	no lexical hit; indirect values and callers may still require review
 rendering/quick/widgets/steam_common.py	8	8 source-traced or classified; see per-line table
 rendering/quick/widgets/surface_material.py	5	5 source-traced or classified; see per-line table
-rendering/quick/widgets/system_audio_osd.py	5	3 direct dynamic binding; 2 source-traced or classified; see per-line table
-rendering/quick/widgets/system_stats.py	23	12 direct dynamic binding; 11 source-traced or classified; see per-line table
+rendering/quick/widgets/system_audio_osd.py	5	3 dynamic forwarding; 2 source-traced or classified; see per-line table
+rendering/quick/widgets/system_stats.py	23	12 dynamic forwarding; 11 source-traced or classified; see per-line table
 rendering/quick/widgets/theme_projection.py	8	8 source-traced or classified; see per-line table
-rendering/quick/widgets/weather.py	13	3 direct dynamic binding; 10 source-traced or classified; see per-line table
+rendering/quick/widgets/weather.py	13	3 dynamic forwarding; 10 source-traced or classified; see per-line table
 rendering/quick/window.py	1	1 source-traced or classified; see per-line table
 widgets/__init__.py	0	no lexical hit; indirect values and callers may still require review
 widgets/clock_ticker.py	0	no lexical hit; indirect values and callers may still require review
