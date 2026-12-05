@@ -60,6 +60,7 @@ class SettingsSession:
         self.barrier = None
         self.phase = PHASE_OPEN
         self.observed = False
+        self.finished_early = False        # the dialog finished while OPENING: the open ends the session instead
         self.writes: dict[str, set[str]] = {PHASE_OPEN: set(), PHASE_SESSION: set()}
         self._remove_observer = None
 
@@ -253,6 +254,8 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
     dialog.activateWindow()
     if session.target.startswith("studio:") and callable(getattr(dialog, "open_initial_studio", None)):
         ThreadManager.single_shot(0, dialog.open_initial_studio)
+    if session.finished_early:
+        raise RuntimeError("the Settings dialog finished while it was opening")
     session.state = OPEN
     session.phase = PHASE_SESSION
     session.opened_at = time.perf_counter()
@@ -289,6 +292,16 @@ def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
     engine._active_settings_dialog = None
     engine._settings_session = None
     engine._settings_dialog_active = False
+    replay_deferred_monitor_change(engine)
+
+
+def replay_deferred_monitor_change(engine: ScreensaverEngine) -> None:
+    """A monitor change that arrived during the session runs now, once, on the display generation the session kept."""
+    count = getattr(engine, "_deferred_monitor_count", None)
+    engine._deferred_monitor_count = None
+    if count is None or getattr(engine, "_settings_session", None) is not None:
+        return
+    ThreadManager.single_shot(0, partial(engine._on_monitors_changed, count))
 
 
 def abort_session(engine: ScreensaverEngine) -> None:
@@ -303,6 +316,7 @@ def abort_session(engine: ScreensaverEngine) -> None:
     session.stop_observing()
     settings_owner.set_owner_window(None)
     engine._settings_session = None
+    engine._deferred_monitor_count = None       # the process is exiting: no rebuild follows
     h._retire_settings_service_leases(engine, session.dialog_generation)
     try:
         ThreadManager.cancel_scheduled_single_shots(session.dialog_generation)
@@ -316,6 +330,9 @@ def abort_session(engine: ScreensaverEngine) -> None:
 def _on_dialog_finished(engine: ScreensaverEngine, serial: int) -> None:
     """``finished`` is emitted inside the dialog's own close frame: only primitive identity crosses to the next turn."""
     session = getattr(engine, "_settings_session", None)
+    if session is not None and session.serial == serial and session.state == OPENING:
+        session.finished_early = True      # _build_and_show sees it and ends the session through _abandon_open
+        return
     if session is None or session.serial != serial or session.state != OPEN:
         return
     session.state = CLOSING
@@ -434,6 +451,7 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, rebuild: boo
     if rebuild:
         # Today's full-stop route, unchanged: the session ends first so the replacement generation freezes normally.
         engine._settings_session = None
+        engine._deferred_monitor_count = None      # the rebuild reads the current topology itself
         from core.diagnostics import lifecycle_window
         lifecycle_window.open_window("settings")      # closed by the replacement's reveal
         try:
@@ -464,11 +482,17 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, rebuild: boo
     manager = getattr(engine, "display_manager", None)
     resumed = False
     try:
-        if manager is not None:
+        if manager is not None and (id(manager) != session.manager_identity
+                                    or int(getattr(manager, "_runtime_generation", -1)) != session.runtime_generation):
+            # Deferred rebuilds make this unreachable; if it ever happens the new generation was never parked by us.
+            logger.critical("[SETTINGS_SESSION] The display generation changed during the session serial=%s; not unparking "
+                            "a manager the session never parked", session.serial)
+        elif manager is not None:
             resumed = manager.set_settings_session_park(False)
     finally:
         engine._settings_session = None
         engine._settings_dialog_active = False
+    replay_deferred_monitor_change(engine)
     from rendering.runtime_input import suppress_runtime_pointer_input
     suppress_runtime_pointer_input(700, reason="settings_session_close")
     logger.info("[SETTINGS_SESSION] closed serial=%s kept the display generation collect_ms=%s visualizer_resumed=%s",

@@ -2496,6 +2496,12 @@ class ScreensaverEngine(QObject):
                 "[LIFECYCLE] Monitor rebuild ignored while another destruction barrier is active"
             )
             return
+        if getattr(self, "_settings_session", None) is not None:
+            # An open Settings session keeps this display generation (parked Visualizer, owned dialog): the rebuild waits
+            # for the session's close, which replays it once (engine.settings_session.replay_deferred_monitor_change).
+            self._deferred_monitor_count = new_count
+            logger.info("[LIFECYCLE] Monitor rebuild deferred until the Settings session closes")
+            return
 
         replay_image = self._current_image
         try:
