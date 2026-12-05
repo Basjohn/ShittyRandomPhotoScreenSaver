@@ -68,6 +68,32 @@ def test_every_owner_file_and_the_record_are_fsynced_before_they_replace_their_t
         previous_end = events.index("replaced", index)
 
 
+def test_an_unreadable_record_that_cannot_be_set_aside_does_not_block_every_later_save(tmp_path):
+    """C0 sets an unreadable record aside like any refused file: best effort, never a reason to refuse every save."""
+    store = _store(tmp_path)
+    store.setValue("plain.value", 1)
+    store.setValue(CUSTOM, {"m": {"x": 1}})
+    assert store.sync(wait=True, timeout=5.0)
+    flush_and_close_settings_persistence(timeout=2.0)
+    main = Path(store.fileName())
+    record_path(main).write_bytes(b"{ broken")
+    (tmp_path / "backups").write_bytes(b"a file, so the backups folder cannot be made")
+
+    store = _store(tmp_path)
+    store.setValue("plain.value", 42)                                   # one owner
+    assert store.sync(wait=True, timeout=5.0) is True, "an unreadable record that cannot be moved blocks every save"
+    flush_and_close_settings_persistence(timeout=2.0)
+    store = _store(tmp_path)                                            # the load never reads the unreadable record
+    assert store.value("plain.value") == 42 and store.value(CUSTOM) == {"m": {"x": 1}}
+    store.setValue("plain.value", 43)
+    store.setValue(CUSTOM, {"m": {"x": 43}})                            # both owners: its own record replaces it
+    assert store.sync(wait=True, timeout=5.0) is True
+    flush_and_close_settings_persistence(timeout=2.0)
+    reloaded = _store(tmp_path)
+    assert reloaded.value("plain.value") == 43 and reloaded.value(CUSTOM) == {"m": {"x": 43}}
+    assert not record_path(main).exists()
+
+
 def _seed_both(base: Path) -> tuple[Path, dict]:
     store = _store(base)
     store.setValue("plain.value", 1)
