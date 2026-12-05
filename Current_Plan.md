@@ -1990,7 +1990,7 @@ Context
   `engine/settings_session.py` reads it before the dialog is built and compares the object with `==` at close, so
   releasing it today would report "Widget theme catalogue replaced" at every close. Compare a small fingerprint (theme
   ids, file paths, modified times) instead of keeping the object, then release it with the dialog the same way. Unblocked
-  (L2-b is merged); take it once L2-c and L2-d, which touch the same file, are merged. Independent audit not needed; the session tests cover the close decision.
+  (all of L2 is merged). Independent audit not needed; the session tests cover the close decision.
 - [ ] Lead, live: the `[GC_POLICY] heap at reveal` count before and after on the running product (baseline:
   `.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`, 242,531 objects
   at the second reveal). **Operator's condition:** the frozen-GC performance costs must not return: compare
@@ -2221,10 +2221,10 @@ Context
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
 
 - Where the ladder stands (5 Dec): L0 (static and measured halves), L1 (the Dashboard session with the parked
-  Visualizer), L2-a, L2-b, L2-d and L2-e are merged; L2-c is in work. L3 is in scope in full (operator, 5 Dec) and
-  starts after L2-c merges; today's full rebuild stays only as the labelled fallback. L4 to L7 are boxed below
+  Visualizer) and all of L2 (a to e) are merged; the L2 live proofs are owed. L3 is in scope in full (operator, 5 Dec) and
+  can start; today's full rebuild stays only as the labelled fallback. L4 to L7 are boxed below
   (operator, 5 Dec: "Break them down into boxes if possible at this stage").
-- Order from here: L2-c, the L2 live proofs, L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
+- Order from here: the L2 live proofs, L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
   on can start beside L3's later boxes), L5, L6, L7. Each heading below owns its rung: a new finding goes under its
   rung's heading, never into a new section.
 - L0 map (`Docs/Future_Work/Live_Settings_L0_Impact_Map.md`): every Settings open is one fixed full stop
@@ -2521,11 +2521,26 @@ Context
   waits on it); a negative control for the fresh-bind auxiliary order (dimming, pixel shift, halo, glow, chrome) and
   for the orbit reset before the snapshot copy.
 
-#### L2-c: the same entries called per coalesced edit while Settings is open
+#### L2-c: appearance edits shown while Settings is open (merged 5 Dec; leftovers)
 
-- [ ] L2-c, the same entries called per coalesced edit while Settings is open (the display is visible
-  behind the dialog). Ruled (readiness D2): follow the store's observer, so `emit_change=False`
-  writes are applied too. The Visualizer stays parked for the whole session: its look leaves wait for close.
+- L2-c: MERGED 5 Dec after one audit round. Reference: "L2-c as built" in
+  `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The journal's store observer posts one drain per GUI turn
+  (`engine/settings_live_edit.py`); the drain applies what the store holds against what the display presents through
+  L2-b's classifier and entries. The Visualizer stays parked for the whole session: its look leaves and the expanded
+  overlays wait for close. An unknown or mixed change is not applied and holds later edits until it is reverted or
+  the dialog closes; a failed apply latches and the close rebuilds. A close after live applies always replaces the
+  snapshot from the final store. A targeted apply advances the binder's baseline only for the instances it presented.
+  The engine's settings-change route no longer starts a style fade on the parked Visualizer during a session.
+- [ ] L2-c live proof (lead, Display 1, recorded music): a family colour, a chrome value and dimming each show behind
+  the open dialog; a Visualizer look edit shows nothing until close; Revert returns the display; nothing unparks.
+- [ ] L2-c cost on a real profile (lead, measured): a global chrome edit took 26 to 32 ms per drain on two offscreen
+  displays with the default profile, every bound family re-projected on both. Measure a chrome slider drag on the
+  real profile; if the dialog stutters, apply only the families whose projection changes.
+- [ ] L2-c unproven: the overlay style at close with a real Visualizer owner (a stand-in was used); whether the
+  same-mode activation writes to the store when it completes (it would cost one extra drain); a write from another
+  thread racing a drain on a real dialog.
+- [ ] L2-c hold: an unknown key holds every later appearance edit for the rest of the session. Correct but coarse;
+  with L3, let independent families apply while an unrelated key waits.
 
 #### L2-d: Revert Changes control (merged 5 Dec; leftovers)
 
@@ -2537,8 +2552,10 @@ Context
   button keep meaning close and keep. The dialog's `settle_pending_tab_saves(cancel=False)` is the one flush or cancel
   of the tabs' pending saves (close and revert use it). A successful revert clears the Undo history. The control
   follows the store's observer; a reset or an import blocks it with the reason in the tooltip.
-- [ ] L2-d polish (in work): the disabled control dims its text like other disabled buttons; it carries the sidebar
-  buttons' cast; the theme catalogue release test stops depending on test order.
+- L2-d polish: MERGED 5 Dec. The disabled control dims its text and carries the sidebar buttons' cast; the theme
+  catalogue release test no longer depends on test order.
+- [ ] L2-d polish, blast radius: every disabled `OutlinedButton` in the secondary and source roles now dims its text
+  (`control.ghost_action.disabled_text`). Look at the other disabled outlined buttons in Settings once, both themes.
 - [ ] L2-d: the blocked reason is only a tooltip, so "blocked" and "nothing changed" look the same in a still.
   Operator to judge whether that is enough once seen in the product.
 - [ ] L2-d live proof (lead, Display 1): a revert visibly returns the display (needs L2-c merged); the confirmation
