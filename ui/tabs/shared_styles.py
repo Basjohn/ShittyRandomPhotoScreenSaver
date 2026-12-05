@@ -48,7 +48,7 @@ _LIVE_BUCKET_TOGGLES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _SETTINGS_THEME = get_active_settings_theme()
 
 _THEME_QSS_TOKEN_RE = re.compile(
-    r"@@(?P<mode>color|rgba|rgba255|gradient|radius):(?P<token>[a-zA-Z0-9_.:-]+)@@"
+    r"@@(?P<mode>solid|color|rgba|rgba255|gradient|radius):(?P<token>[a-zA-Z0-9_.:-]+)@@"
 )
 
 
@@ -146,6 +146,9 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
             return f"rgba({value.r}, {value.g}, {value.b}, {_unit_alpha_text(value.a)})"
         if mode == "rgba255":
             return render_qss_rgba255(theme.color(token)) if theme is not None else _theme_rgba255(token)
+        if mode == "solid":           # the colour as it reads over black, fully opaque
+            value = theme.color(token) if theme is not None else _SETTINGS_THEME.color(token)
+            return f"rgb({value.r * value.a // 255}, {value.g * value.a // 255}, {value.b * value.a // 255})"
         if mode == "gradient":
             return _theme_gradient(token, theme)
         if mode == "radius":          # ``@@radius:14@@`` or ``@@radius:8:14@@`` (radius, then its cap)
@@ -1097,7 +1100,9 @@ def _build_combobox_popup_view_style(theme: SettingsThemeSpec | None = None) -> 
     return _settings_scrollbar_qss("QListView[customComboPopup='true']", theme, end_inset=10) + _theme_qss("""
     QListView[customComboPopup='true'],
     QListWidget[customComboPopup='true'] {
-        background-color: @@rgba:combo.popup.surface@@;
+        /* Solid: the list window is see-through outside its rounded shape, so nothing backs a translucent
+           surface any more. This is the colour it had over the window's old black backing. */
+        background-color: @@solid:combo.popup.surface@@;
         border: 2px solid transparent;
         border-radius: @@radius:14@@;
         padding: 8px 8px 12px 8px;

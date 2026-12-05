@@ -59,6 +59,10 @@ def measure(combo):
         # The popup window must not get the native Windows drop shadow (a square frame beside the rounded list),
         # and the outline is one painted overlay over the view.
         "no_native_shadow": bool(container.windowFlags() & Qt.WindowType.NoDropShadowWindowHint),
+        # Without the frameless flag the real window keeps an opaque backing: black squares outside the rounded
+        # list (seen on Display 1, 5 Dec; an offscreen grab cannot show it, so the flag itself is checked).
+        "frameless": bool(container.windowFlags() & Qt.WindowType.FramelessWindowHint),
+        "centre_alpha": alpha((g.center().x(), g.top() + 6)),
         "outlines": [c.metaObject().className() for c in view.children()].count("ComboPopupOutline"),
         "outline_covers_view": all(c.geometry() == view.rect() for c in view.children()
                                    if c.metaObject().className() == "ComboPopupOutline"),
@@ -114,6 +118,9 @@ def test_custom_combo_popups_draw_one_rounded_outline(tmp_path):
         assert all(a == 0 for a in row[:first]), (name, popup)
         # No native drop shadow around the rounded list; the outline is one painted overlay filling the view.
         assert popup["no_native_shadow"], (name, popup)
+        # The window is see-through outside the list, so the list's own surface is solid: nothing backs it.
+        assert popup["frameless"], (name, popup)
+        assert popup["centre_alpha"] == 255, (name, popup)
         assert popup["outlines"] == 1 and popup["outline_covers_view"], (name, popup)
 
 

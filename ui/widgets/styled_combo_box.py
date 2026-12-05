@@ -160,8 +160,11 @@ def style_combo_popup(combo: QComboBox, popup_stylesheet: Optional[str] = None) 
         # A Popup window gets the native Windows drop shadow unless told not to: a rectangle that ignores the
         # rounded outline and showed as a square frame outside the list's top corners. The window is hidden
         # here (this runs before the popup opens), so setting the flag does not flicker it.
+        # It must also be frameless: without that flag the real window keeps an opaque backing, and the corners
+        # outside the rounded list showed as black squares (large in Borderless, where the list is rounder).
         flags = container.windowFlags()
-        if not flags & Qt.WindowType.NoDropShadowWindowHint:
-            container.setWindowFlags(flags | Qt.WindowType.NoDropShadowWindowHint)
+        wanted = flags | Qt.WindowType.NoDropShadowWindowHint | Qt.WindowType.FramelessWindowHint
+        if flags != wanted:
+            container.setWindowFlags(wanted)
         if container.styleSheet() != shared_styles.COMBOBOX_POPUP_CONTAINER_STYLE:
             container.setStyleSheet(shared_styles.COMBOBOX_POPUP_CONTAINER_STYLE)

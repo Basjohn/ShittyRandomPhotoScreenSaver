@@ -217,6 +217,10 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     color: %(list_text)s;
                     border-left: 3px solid %(list_selected_accent)s;
                     border-radius: %(r_row)s;
+                    /* The accent line is the row's left border: it stays a straight line, so the left corners
+                       are square while Borderless rounds the rest of the row. */
+                    border-top-left-radius: 0px;
+                    border-bottom-left-radius: 0px;
                 }
 
                 QListWidget::item:hover {
