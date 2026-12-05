@@ -49,7 +49,7 @@ FAMILY = "family"                      # one family instance's own appearance le
 VISUALIZER_LOOK = "visualizer_look"    # one same-mode activation of the current mode from the stored section
 VISUALIZER_MODE = "visualizer_mode"    # L3-d: the running mode moves to the stored one (the ordinary mode request)
 VISUALIZER_STORE_READ = "visualizer_store_read"   # L3-d: read from the store when used; nothing to present
-VISUALIZER_HUD = "visualizer_hud"      # the expanded display style (``refresh_expanded_display_style``)
+VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``_publish_expanded_overlays``)
 HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
 

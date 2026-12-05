@@ -522,3 +522,29 @@ Test gaps:
 4. Gate 2 compared one resolver chain with itself. Now against `VisualizerHostBinding.construct` (stopped at the owner's
    configure), presentation kwargs included.
 5. Gate 1's snapshot assertion held regardless of the switch (the close swaps the snapshot from the store). Removed.
+
+## L3-e as built
+
+- **Finding: already live at the close, no product change.** Every Fullscreen overlay option is one leaf of the Visualizer
+  section (`fullscreen_overlays`; the Visualizers tab writes the whole map), classified `VISUALIZER_HUD` since L2-b. At a
+  kept close, after the unpark, `apply_live_expanded_overlays` runs `_publish_expanded_overlays`, the route a fresh
+  takeover's creation uses: the owner's display style (`set_expanded_display_style`, an in-place fade-through when drawn
+  display-wide, kept for the next expansion when collapsed), the scene's overlay config (every option: corners, offsets,
+  scale, text box, font, Now Playing parts, seek bar, opacity adjustments, hover reveal, child geometry, the Volume OSD
+  placement), the preset name (no reveal) and the Media model.
+- **Still held while the dialog is open** (`PARKED_DEFERRED_GROUPS`): the style fade runs on the owner's transition clock,
+  which does not run while parked, so an overlay edit presents at the close, not per edit. The engine's `settings.changed`
+  route stays off while a session is open (L2-c).
+- **Still a rebuild:** an overlay change whose start value is absent or not a map (fails closed in `classify_changes`), and
+  any close with another unclassified reason.
+- **Proved** (`tests/test_settings_live_overlays_l3e.py`): the real Visualizers tab (never-shown dialog, real store) classifies
+  a display-style, font-size and seek-bar edit made through its own Fullscreen page as `VISUALIZER_HUD` alone; on the real
+  manager with the REAL owner class (rendering edges stubbed as in L3-d), the kept close ends with the owner's style equal to
+  `resolve_display_style` over a fresh `get_widgets_map`, its fade-through begun once and only after the unpark, and the
+  scene's overlay config equal to `resolve_expanded_overlay_config` over the same snapshot. Negative controls: the table
+  without the entry (both gates fail: refusal and rebuild), the overlays apply skipped (the owner keeps the old style under a
+  store naming another), the apply moved before the unpark (the fade begins on a parked owner).
+- **Not proved.** The real fade-through's frames, the QML overlay drawing, and a display-wide card on a real display.
+- **Side defect (not chased).** Without a session, `ScreensaverEngine._on_settings_changed` hands the owner only the display
+  style on a `fullscreen_overlays` change; the other options reach the scene only at the next publish (a takeover's creation,
+  a re-admission, a transfer, a Fullscreen Edit Save).
