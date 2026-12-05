@@ -393,6 +393,20 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         def get_bool(self, key: str, default: bool = False) -> bool:
             return self.to_bool(self.get(key, default), default)
 
+        def resolve_visualizer_mode_activation(self, mode: str):
+            # SettingsManager's seam for a mode request (Spec: the Settings owner resolves the activation),
+            # uncached here; without it every mode request is refused.
+            from core.settings.visualizer_mode_activation import (
+                resolve_visualizer_mode_activation,
+            )
+
+            section = self.widgets.get("spotify_visualizer")
+            return (
+                resolve_visualizer_mode_activation(deepcopy(section), mode)
+                if isinstance(section, dict)
+                else None
+            )
+
         def set(self, key: str, value) -> None:
             if key == "visualizer_custom_presets":
                 self.custom_presets = deepcopy(value)
