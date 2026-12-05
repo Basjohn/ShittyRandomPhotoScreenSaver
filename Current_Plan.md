@@ -2684,10 +2684,11 @@ Context
 - [ ] L4-g The dimmed held frame while the Visualizer is parked (S): the follow-up named in odd case 4; decide
   whether it belongs to the fade owner or the park owner, then build it there.
 
-#### Live settings L5: every profile (Dashboard, Standard RUN and CONFIG, Diagnostic, secure desktop)
+#### Live settings L5: the Dashboard and the interactive saver
 
-- Source: design doc sections 5 and 6 (L5), gate A8. Security wins over convenience: an unproven secure route stays
-  the unchanged legacy route and is reported as such, never as green.
+- Source: design doc sections 5 and 6 (L5), gate A8. Scope cut (operator, 5 Dec): only the Dashboard and the
+  interactive saver are promoted. The Diagnostic profile, a display change and the locked (Winlogon) or unknown
+  desktop stay on today's rebuild or legacy route, which is the labelled fallback anyway; none is reported green.
 - [ ] L5-a Inventory of today's routes (S, read-only): what `/s`, `/c`, `/p`, the Dashboard and the Diagnostic
   profile do on a Settings request today (stop, exit, handoff, modality), per desktop (interactive Default, Winlogon,
   unknown). Output: a table in the design doc; no behaviour change.
@@ -2697,22 +2698,20 @@ Context
   L5-a shows the old route allowed Settings at all; its exit and input rules stay as they are.
 - [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
-- [ ] L5-e Diagnostic profile (S): same controller, its own source and visualizer policy.
-- [ ] L5-f Secure and unknown desktop negative controls (M): fakes for Winlogon and unknown desktops prove no new
-  HWND, shield, browser, OAuth, credential flow, input capture or focus change is introduced; account actions fail
-  closed. The existing saver Settings request, exit and handoff are byte-for-byte the old route.
-- [ ] L5-g Real secure-desktop proof (operator hardware, only if the route is to change): lock screen, unlock,
-  preview. Without it the secure route stays legacy and L5 still closes for the interactive profiles.
-- [ ] L5-h Studios over a session, both Studios (L): the conceal and restore contract in "standing contracts"
+- [ ] L5-e Locked or unknown desktop never takes the session route (S): fakes for Winlogon and an unknown desktop
+  prove a Settings request there goes down the old route unchanged (no new window, browser, account flow, input
+  capture or focus change). One test; no hardware proof, the route does not change.
+- [ ] L5-f Studios over a session, both Studios (L): the conceal and restore contract in "standing contracts"
   (Settings visible until the Studio's first authoritative frame, concealed for the Studio's whole life, the same
   QWidget restored). Gates A2 and A3. Includes Studio to Studio with no Settings flash and every close path.
-- [ ] L5-i Guided Setup, Quick Start and no-sources over a live generation (M): odd case 3; a nested dialog with its
+- [ ] L5-g Guided Setup, Quick Start and no-sources over a live generation (M): odd case 3; a nested dialog with its
   own Arrange and explicit save. One layout editor at a time (odd case 2).
-- [ ] L5-j Requests from outside during a session (S): S hotkey, PowerToys or media-key Settings requests, a target
+- [ ] L5-h Requests from outside during a session (S): S hotkey, PowerToys or media-key Settings requests, a target
   request (today it re-focuses and drops the target), app stop while a Settings-opening callback is queued.
-- [ ] L5-k Displays under a session (M): mixed DPI, a monitor added or removed, RDP, lock and unlock, display power
-  off and sleep (odd case 5). Park reasons compose; no extra shield or blackout window on an untouched monitor.
-- [ ] L5-l Compiled build check (lead, S): the promoted profiles in a GitHub-built frozen build, once, at the end of
+- [ ] L5-i A display change during a session rebuilds safely (S): a monitor added or removed, lock, sleep or
+  display power off while Settings is open takes the labelled fallback with its reason logged; no crash, no stuck
+  park, no extra shield or blackout window on an untouched monitor. Rebuilding here is accepted.
+- [ ] L5-j Compiled build check (lead, S): the promoted profiles in a GitHub-built frozen build, once, at the end of
   L5.
 - Note: SMP is a future consumer only (its M8 adds player-specific transactions on this base); no SMP code
   starts here.
@@ -2752,7 +2751,7 @@ Context
   rebuild, restart, irreversible) and a test that an unknown key never hot-applies. The classifier table in
   `engine/settings_live_apply.py` is the one source.
 - [ ] L7-c Promotion per profile (S): a profile is promoted when its applicable gates are green; the secure route
-  stays legacy unless L5-g happened.
+  stays legacy (L5 scope cut).
 - [ ] L7-d Retire the superseded Settings restart glue (M): only after promotion; the destruction barrier stays for
   recovery; old tests are adapted to prove the fallback.
 - [ ] L7-e Labels for what is not live (S): keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`,
