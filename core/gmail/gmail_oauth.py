@@ -22,7 +22,9 @@ from PySide6.QtCore import QObject, Signal, QCoreApplication
 
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
-from core.windows.dpapi import encrypt_user_data
+from core.utils.atomic_files import atomic_write_bytes
+from core.platform_paths import IS_LINUX
+from core.windows.dpapi import is_protected, encrypt_user_data
 
 logger = get_logger(__name__)
 
@@ -225,16 +227,17 @@ class GmailOAuthManager(QObject):
             return
         try:
             ciphertext = encrypt_user_data(pickle.dumps(target.to_dict()))
-            # Mirror the strict Steam credential contract: never persist an OAuth
-            # token unless DPAPI produced a real encrypted blob. A `plain::`
-            # fallback (non-Windows) is treated as failure and never written.
-            if not ciphertext.startswith(b"dpapi::"):
+            # Mirror Steam's platform-protected format contract before writing.
+            if not is_protected(ciphertext):
                 logger.error(
                     "[GMAIL_OAUTH] Token encryption did not produce DPAPI output; "
                     "refusing plaintext token write"
                 )
                 return
-            self._token_path.write_bytes(ciphertext)
+            if IS_LINUX:
+                atomic_write_bytes(self._token_path, ciphertext)
+            else:
+                self._token_path.write_bytes(ciphertext)
             logger.info("[GMAIL_OAUTH] Saved credentials")
         except Exception as exc:
             logger.error("[GMAIL_OAUTH] Failed to save credentials: %s", exc)

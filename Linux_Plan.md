@@ -56,7 +56,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | System volume / mute / OSD, app volume slider | `pactl` probe, sink-input controller and live listener |
 | Links, Gmail setup, Open App Data | direct `QDesktopServices`; Gmail desktop check passes |
 | Held-left orbit | Qt mouse grab (no cursor confinement) |
-| Credentials | IMAP password `plain::` 0600; OAuth tokens and Steam not persisted (see §2) |
+| Credentials | Secret Service AES-GCM source port; native keyring, locking and packaged dependency validation remain in §2 |
 | `/p` preview, `.scr`, Reddit secure-desktop helper, Inno installer | Windows-only by nature |
 | Product build | Both final 5.1.5 native-capable products built; tar and actual installed DEB hidden smoke pass in Debian WSL2 |
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
@@ -221,10 +221,21 @@ Use selected profile/API cases with explicit capability limits and separately at
 
 - [x] Links open directly; Windows helper never scheduled/written; Gmail desktop check; Qt folder opening.
 - [x] Theme material underlay for Glass/Acrylic; orbit Qt grab; folder spelling follows OS rules.
-- [x] Owner-only `plain::` credential files; no-plaintext tests are strict xfail off Windows.
-- [ ] **Operator decision: Linux credential encryption.** Secret Service via `secretstorage` (needs a keyring
-  daemon; GNOME/KDE have one) would let Gmail OAuth tokens and Steam persist like DPAPI. Until decided,
-  Gmail OAuth re-authorises each session and Steam stays unavailable on Linux.
+- [x] Linux credential protection source port: `core/secret_service_key.py` supplies one per-user key from
+  Secret Service; `core/windows/dpapi.py` seals `sskey::` files with AES-256-GCM. Steam save/load/availability,
+  Gmail OAuth, legacy-token migration and IMAP use the protected platform format. Linux rejects `plain::`
+  protected-file payloads; legacy OAuth JSON migration encrypts before replacement. Missing/locked/cancelled/
+  malformed keyrings fail closed; an encrypted Secret Service transport session is required before key I/O.
+  A missing default collection is refused, never implicitly created. Windows DPAPI bodies, file
+  paths/write behavior and legacy `plain::` reads remain unchanged. Dependencies are Linux-marked only.
+- [ ] **Awaiting Validation, native Linux best effort:** run the focused credential gates with the pinned
+  SecretStorage/cryptography dependencies and a test-owned unlocked Secret Service collection; verify
+  absent/locked/cancelled prompt behavior, first-use across simultaneous Dashboard/saver processes and
+  owner-only atomic files. Review synchronous unlock responsiveness (SecretStorage 3.4.1 waits for its
+  prompt; there is no timeout/cancellation addition in this slice). Windows-host source-contract proof
+  uses a fake keyring with real AES-GCM, not a daemon or native `flock`; native Linux is unavailable.
+  Keys are looked up per operation rather than cached. Deleting/replacing a key makes existing files
+  unreadable and requires reauthentication; reads never create a replacement, a later save may do so.
 - [x] Texture adoption and image-pool retention bound on Linux; app-volume live listener.
 - [ ] Optional: KWin/picom blur-behind for Glass on desktops that offer it (refines the opaque underlay).
 

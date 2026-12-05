@@ -4470,6 +4470,11 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
 
 ## Backlog (parked; agents are not briefed on this section; the lead promotes an item back by plan box)
 
+- [ ] **Windows credential publication (preexisting; preserved by the Linux port):** reproduce concurrent
+  test-owned writes at `core/steam/credentials.py`'s fixed credential/metadata `.tmp` paths and direct target
+  writes in `GmailOAuthManager._save_credentials` / `dpapi.save_encrypted`. Establish a failing whole-file
+  publication or replace-failure control before changing Windows writers; preserve DPAPI bytes and legacy
+  read compatibility. Linux-only atomic publication is not proof of Windows concurrency safety.
 - [ ] N5.6 audit lows: per-family bank sizes (about 41 MB per arena today; needs a new
   `native/core/src/geometry_arena.h` layout); release the arena on the worker path while EB isn't the active mode;
   fade the drift out on a failed compute key instead of holding it; name `core/threading/listener_threads.py` as a
