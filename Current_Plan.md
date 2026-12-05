@@ -2224,7 +2224,13 @@ Context
   Visualizer) and all of L2 (a to e) are merged; L2's decisions are proven live and its pixels offscreen. L3 is in scope in full (operator, 5 Dec) and
   can start; today's full rebuild stays only as the labelled fallback. L4 to L7 are boxed below
   (operator, 5 Dec: "Break them down into boxes if possible at this stage").
-- Order from here: the L2 resume check and the text rendering defect, L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
+- Scope (operator, 5 Dec): the Settings work exists to (1) fix settings faults (large rewrites, churn, waste) and
+  (2) be the base SMP needs: SMP must edit its settings fully live, with no rebuild outside a critical situation.
+  For the Dashboard, live or one fade for every change that does not logically need a rebuild (a theme change, a
+  widget's configuration); a display change may rebuild. The lead decides Dashboard scope inside that. So the
+  L2-b coverage gap (families with no live entry) and the Widget theme through the fade come early, and nothing is
+  built for the Diagnostic profile, display placement or the locked desktop.
+- Order from here: the L2 resume check and the text rendering defect, the L2-b coverage gap, L3 (its own order), L4-a and L4-b (the fade and the fallback L3 leans
   on can start beside L3's later boxes), L5, L6, L7. Each heading below owns its rung: a new finding goes under its
   rung's heading, never into a new section.
 - L0 map (`Docs/Future_Work/Live_Settings_L0_Impact_Map.md`): every Settings open is one fixed full stop
@@ -2654,8 +2660,8 @@ Context
     caller.
   - [ ] L3-a Widget family on and off (L): disable only through Edit Save, no re-admit.
   - [ ] L3-h Audio source (M): no settings key and no backend selector yet.
-  - [ ] L3-f Display placement (L): no single-unit retire or create; likely stays a rebuild with fade
-    (L4).
+  - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
+    rebuild (operator, 5 Dec); it takes the labelled fallback.
 
 - [ ] Seen nearby, unchecked: `engine_lifecycle.py:811` clears the coordinator without a stop (probably
   covered by the earlier teardown); during a source change the background refresh timer is neither
@@ -2671,9 +2677,9 @@ Context
 - [ ] L4-b Fade failure cases (M): repeated or out-of-order requests, target loss mid-fade, scene loss, Settings
   close during the change, device loss. Gate: never a permanent black, never a double fade, never a fade-in before
   the authoritative frame; each case has a test that injects it.
-- [ ] L4-c Which changes take the fade (S): a classified list by key, from L3's results (display placement L3-f is
-  the expected first user; the Widget theme's typography rebuild and a per-mode look edit that would jump are
-  candidates). Unknown keys never fade: they take the fallback.
+- [ ] L4-c Which changes take the fade (S): a classified list by key, from L3's results. First user: a Widget theme
+  change (its typography rebuild), named by the operator as a change the Dashboard should take live; then a
+  per-mode look edit that would jump. Unknown keys never fade: they take the fallback.
 - [ ] L4-d The fallback as one labelled entry (M): the full-engine destruction barrier on a later GUI turn, reached
   only with a logged owner and reason (classifier unknown, failed live apply, proven structural change). Gate: every
   rebuild in a session log names its reason; no code path reaches the barrier without one.
@@ -2694,8 +2700,8 @@ Context
   unknown). Output: a table in the design doc; no behaviour change.
 - [ ] L5-b Dashboard promoted (M): the session route is the Dashboard's only route, with the rebuild as the labelled
   fallback. Depends on L3 and L4-d.
-- [ ] L5-c Standard interactive RUN (M): the `/s` saver on the interactive desktop takes the session route where
-  L5-a shows the old route allowed Settings at all; its exit and input rules stay as they are.
+- [ ] L5-c Standard interactive RUN (S): if L5-a shows the `/s` saver already shares the Dashboard's Settings
+  route it is promoted with it; if it has its own route it stays legacy. No separate build for it.
 - [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
 - [ ] L5-e Locked or unknown desktop never takes the session route (S): fakes for Winlogon and an unknown desktop
