@@ -62,7 +62,9 @@ def _bytes(base: Path) -> dict:
 def _seed(base: Path) -> JsonSettingsStore:
     store = _store(base)
     store.setValue("plain.value", 1)
-    store.setValue("widgets", {"clock": {"enabled": True}, "spotify_visualizer": {"mode": "a"}})
+    # A carved leaf (the terrain owner's) so all three owner files exist.
+    store.setValue("widgets", {"clock": {"enabled": True},
+                               "spotify_visualizer": {"mode": "a", "shockwave_grid_terrain": {"h": [1]}}})
     store.setValue(CUSTOM, {"m": {"x": 1}})
     assert store.sync(wait=True, timeout=5.0) is True
     return store
@@ -176,7 +178,8 @@ def test_a_crash_inside_the_retry_of_a_failed_cross_owner_commit_reloads_all_new
 # ------------------------------------------------------------------------------------------ 2b pid as identity
 def _stale_same_pid_record(base: Path, new_bytes: dict, old_bytes: dict) -> None:
     entries = [RecordEntry(name=o, old_sha256=None if old_bytes[o] is None else sha256_hex(old_bytes[o]),
-                           new_sha256=sha256_hex(new_bytes[o]), data=new_bytes[o]) for o in OWNERS]
+                           new_sha256=sha256_hex(new_bytes[o]), data=new_bytes[o]) for o in OWNERS
+               if new_bytes[o] is not None]
     record_path(_main(base)).write_bytes(serialize_record(build_record(os.getpid(), entries)))   # SAME pid as this process
 
 
@@ -188,11 +191,12 @@ def test_a_leftover_record_with_this_processes_pid_replays_at_load_and_the_next_
     _seed(old_dir)
     newer = _store(new_dir)
     newer.setValue("plain.value", 2)
-    newer.setValue("widgets", {"clock": {"enabled": True}, "spotify_visualizer": {"mode": "b"}})
+    newer.setValue("widgets", {"clock": {"enabled": True},
+                               "spotify_visualizer": {"mode": "b", "shockwave_grid_terrain": {"h": [2]}}})
     newer.setValue(CUSTOM, {"m": {"x": 2}})
     assert newer.sync(wait=True, timeout=5.0) is True
     old_b, new_b = _bytes(old_dir), _bytes(new_dir)
-    for owner in already_new:                                  # a crash at C4 or C5 (or after both)
+    for owner in already_new:                                # a crash at C4 or C5 (or after both)
         owner_paths(_main(old_dir))[owner].write_bytes(new_b[owner])
     _stale_same_pid_record(old_dir, new_b, old_b)
 
@@ -425,7 +429,7 @@ def test_a_failing_quarantine_move_must_not_block_every_later_save(tmp_path):
 
 def test_a_refused_main_is_never_moved_away_before_its_replacement_is_durable(tmp_path, monkeypatch):
     """A crash between the quarantine move of a refused main and its replace must not orphan the intact Visualizer."""
-    _seed(tmp_path)
+    seeded_section = _seed(tmp_path).value("widgets")["spotify_visualizer"]
     flush_and_close_settings_persistence(timeout=2.0)
     paths = owner_paths(_main(tmp_path))
     vis_before = paths[VISUALIZER_OWNER].read_bytes()
@@ -437,7 +441,7 @@ def test_a_refused_main_is_never_moved_away_before_its_replacement_is_durable(tm
     assert store.sync(wait=True, timeout=5.0) is False
     reloaded = _store(tmp_path)                                 # the next start
     assert paths[VISUALIZER_OWNER].read_bytes() == vis_before
-    assert reloaded.value("widgets")["spotify_visualizer"] == {"mode": "a"}, "the Visualizer owner was orphaned"
+    assert reloaded.value("widgets")["spotify_visualizer"] == seeded_section, "the Visualizer owner was orphaned"
 
 
 # ----------------------------------------------------------------------------- 2e/2f the older one-file profile

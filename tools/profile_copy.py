@@ -18,7 +18,7 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 #: The profile files a tool copies: the v3 owner files, or the older one-file profile (never the redo record).
-PROFILE_FILES = ("settings_v3.json", "settings_v3.visualizer.json", "settings_v2.json")
+PROFILE_FILES = ("settings_v3.json", "settings_v3.visualizer.json", "settings_v3.terrain.json", "settings_v2.json")
 #: Application name -> the AppData folder of its profile.
 PROFILE_FOLDERS = {"Screensaver": "SRPSS", "Dashboard": "SRPSS_Dashboard"}
 

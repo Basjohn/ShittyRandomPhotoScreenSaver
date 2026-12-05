@@ -111,14 +111,16 @@ Type: filesandordirs; Name: "{app}"
 
 [InstallDelete]
 ; Reset both Dashboard settings paths so migration cannot restore a reset snapshot.
-; Each folder's one-file profile and its v3 owner files with the commit record (all four names).
+; Each folder's one-file profile and its v3 owner files with the commit record (all five names).
 Type: files; Name: "{userappdata}\SRPSS_Dashboard\settings_v2.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS_Dashboard\settings_v3.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS_Dashboard\settings_v3.visualizer.json"; Tasks: resetsettings
+Type: files; Name: "{userappdata}\SRPSS_Dashboard\settings_v3.terrain.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS_Dashboard\settings_v3.commit.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS_MC\settings_v2.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS_MC\settings_v3.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS_MC\settings_v3.visualizer.json"; Tasks: resetsettings
+Type: files; Name: "{userappdata}\SRPSS_MC\settings_v3.terrain.json"; Tasks: resetsettings
 Type: files; Name: "{userappdata}\SRPSS_MC\settings_v3.commit.json"; Tasks: resetsettings
 
 ; Remove shortcuts that target the superseded executable.

@@ -43,13 +43,15 @@ def test_reverse_split_writes_the_one_file_profile_and_removes_the_v3_set(tmp_pa
     app, manager = _migrated_profile(tmp_path)
     main = manager._storage_path
     before = _image(manager._settings)
-    assert owner_paths(main)["visualizer"].exists()
+    assert owner_paths(main)["visualizer"].exists() and owner_paths(main)["terrain"].exists()
     result = reverse_split(app, base_dir=tmp_path)
     assert result["written"] == main.with_name("settings_v2.json")
-    assert [p.exists() for p in (*owner_paths(main).values(), record_path(main))] == [False, False, False]
+    assert [p.exists() for p in (*owner_paths(main).values(), record_path(main))] == [False] * 4
     on_disk = json.loads(result["written"].read_text(encoding="utf-8"))
     assert on_disk["version"] == 2 and on_disk["profile"] == app and "owner" not in on_disk
     assert SECTION.split(".")[1] in on_disk["snapshot"]["widgets"]
+    # The carved leaf comes back into the one-file profile's section (the join of the owner files).
+    assert "shockwave_grid_terrain" in on_disk["snapshot"]["widgets"][SECTION.split(".")[1]]
     # The one-file profile loads to the image the v3 set held (a fresh store reads it as the older layout).
     assert _image(JsonSettingsStore(storage_path=main, profile=app)) == before
 
@@ -103,13 +105,15 @@ def test_the_tools_copy_the_v3_set_and_never_the_redo_record(tmp_path):
 
     real = tmp_path / "real"
     real.mkdir()
-    for name in ("settings_v3.json", "settings_v3.visualizer.json", "settings_v3.commit.json", "settings_v2.json"):
+    for name in ("settings_v3.json", "settings_v3.visualizer.json", "settings_v3.terrain.json",
+                 "settings_v3.commit.json", "settings_v2.json"):
         (real / name).write_bytes(name.encode())
     copied = copy_profile_files(real, tmp_path / "scratch")
-    assert sorted(p.name for p in copied) == ["settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json"]
+    assert sorted(p.name for p in copied) == ["settings_v2.json", "settings_v3.json", "settings_v3.terrain.json",
+                                              "settings_v3.visualizer.json"]
     assert all(p.read_bytes() == p.name.encode() for p in copied)
     only = copy_profile_files(real, tmp_path / "scratch2", only=real / "settings_v3.json")
-    assert sorted(p.name for p in only) == ["settings_v3.json", "settings_v3.visualizer.json"]
+    assert sorted(p.name for p in only) == ["settings_v3.json", "settings_v3.terrain.json", "settings_v3.visualizer.json"]
     assert {p.name: p.read_bytes() for p in real.iterdir()} == {p.name: p.name.encode() for p in real.iterdir()}
 
 

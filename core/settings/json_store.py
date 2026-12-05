@@ -21,8 +21,14 @@ from contextlib import contextmanager
 from core.settings.change_set import (
     MAIN_OWNER,
     METADATA_PREFIX,
+    TERRAIN_OWNER,
+    VISUALIZER_OWNER,
     ChangeSet,
+    carved_leaf_values,
+    carved_leaves_differ,
     state_change_keys,
+    visualizer_differs_outside_carved,
+    visualizer_values,
 )
 from core.settings.legacy_setting_aliases import promote_dashboard_section
 from core.settings.owner_files import (
@@ -84,6 +90,11 @@ class JsonSettingsStore:
         # stays here until a request that covers it (revision >= its change) is acknowledged; a failed write keeps
         # every owner, so the retry rewrites exactly what is still owed.
         self._dirty_owners: Dict[str, int] = {}
+        # The Visualizer-owned parts and the carved leaves as they were when their owner was last owed a write (or
+        # loaded): the value rule that decides ``terrain`` (a carved leaf changed) and spares ``visualizer`` a change
+        # only the carved leaves account for. Stored objects, never changed in place, so holding them copies nothing.
+        self._visualizer_seen: Dict[tuple, Any] = {}
+        self._carved_seen: Dict[tuple, Any] = {}
         # Refused files (``QuarantineMove``) the writer still has to move to ``backups/``, same revision rule.
         self._pending_moves: Dict[QuarantineMove, int] = {}
         self._load_failure_owners: Dict[str, str] = {}
@@ -257,6 +268,8 @@ class JsonSettingsStore:
             self._manager_cache.clear()
         self._dirty_owners.clear()
         self._pending_moves.clear()
+        self._visualizer_seen = visualizer_values(self._data)
+        self._carved_seen = carved_leaf_values(self._data)
 
     def manager_cache(self) -> Dict[str, Any]:
         """Return the cache shared by every manager for this store authority."""
@@ -371,10 +384,30 @@ class JsonSettingsStore:
                 state_revision, persistence_revision, error,
             )
 
-    def _mark_changed_locked(self, owners: Optional[Iterable[str]] = None) -> None:
-        """A new revision: the owners named (every owner when unknown: over-write, never under-write) are now owed."""
+    def _mark_changed_locked(self, owners: Optional[Iterable[str]] = None, *, by_key: bool = False) -> None:
+        """A new revision: the owners named (every owner when unknown: over-write, never under-write) are now owed.
+
+        ``by_key`` says ``owners`` were derived from the changed keys (``owner_of``), which name the Visualizer section
+        or Custom cache whole. The value rule then refines them: ``terrain`` is owed when a carved leaf changed,
+        whatever key was named, and ``visualizer`` is not owed for a change the carved leaves alone account for.
+        """
         self._state_revision += 1
-        for owner in (OWNERS if owners is None else owners):
+        named = set(OWNERS if owners is None else owners)
+        names = set(named)
+        carved_now = carved_leaf_values(self._data)
+        if carved_leaves_differ(self._carved_seen, carved_now):
+            names.add(TERRAIN_OWNER)
+        visualizer_now = visualizer_values(self._data)
+        if by_key and VISUALIZER_OWNER in names and not visualizer_differs_outside_carved(self._visualizer_seen,
+                                                                                          visualizer_now):
+            names.discard(VISUALIZER_OWNER)
+            if not names:
+                names = named       # nothing explains the change: over-write rather than lose it
+        if VISUALIZER_OWNER in names:
+            self._visualizer_seen = visualizer_now
+        if TERRAIN_OWNER in names:
+            self._carved_seen = carved_now
+        for owner in names:
             self._dirty_owners[owner] = self._state_revision
 
     def _record_change_locked(self, keys: Iterable[str]) -> None:
@@ -387,7 +420,7 @@ class JsonSettingsStore:
             self._open_keys.update(keys)
             return
         change = ChangeSet.of(self._state_revision + 1, keys)
-        self._mark_changed_locked(change.owners)
+        self._mark_changed_locked(change.owners, by_key=True)
         self._last_change_set = change
 
     @contextmanager
@@ -410,7 +443,7 @@ class JsonSettingsStore:
                     keys, self._open_keys = self._open_keys, None
                     if keys:
                         change = ChangeSet.of(self._state_revision + 1, keys)
-                        self._mark_changed_locked(change.owners)
+                        self._mark_changed_locked(change.owners, by_key=True)
                         self._last_change_set = change
 
     @property

@@ -88,8 +88,9 @@ def test_installers_offer_profile_scoped_settings_reset() -> None:
         )
         assert "Flags: unchecked" in reset_task
 
-    # The profile is the older one-file settings_v2.json and the v3 set (two owner files and the commit record).
-    profile_files = ("settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json", "settings_v3.commit.json")
+    # The profile is the older one-file settings_v2.json and the v3 set (three owner files and the commit record).
+    profile_files = ("settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json",
+                     "settings_v3.terrain.json", "settings_v3.commit.json")
     for name in profile_files:
         assert f'{{userappdata}}\\SRPSS\\{name}"; Tasks: resetsettings' in screensaver
     for appdata in ("SRPSS_Dashboard", "SRPSS_MC"):

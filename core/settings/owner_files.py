@@ -1,11 +1,13 @@
 """The owner-file layout of one settings profile: pure partition, envelope, redo-record and replay functions.
 
-A profile is stored as two owner files plus, only while a cross-owner commit is unfinished, one redo record
-(``Docs/Architecture/Settings_Bucket_Persistence_Contract.md``, "Storage design"):
+A profile is stored as three owner files plus, only while a cross-owner commit is unfinished, one redo record
+(``Docs/Architecture/Settings_Bucket_Persistence_Contract.md``, "Storage design" and "Third owner: terrain"):
 
 * ``settings_v3.json``            owner ``main``: every key except the Visualizer's, plus the store ``metadata``
 * ``settings_v3.visualizer.json`` owner ``visualizer``: ``widgets.spotify_visualizer`` and ``visualizer_custom_presets``
-* ``settings_v3.commit.json``     the redo record of a commit that spans both owners
+                                  except the carved leaves
+* ``settings_v3.terrain.json``    owner ``terrain``: the carved leaves (``change_set.CARVED_LEAVES``)
+* ``settings_v3.commit.json``     the redo record of a commit that spans several owners
 
 Which key belongs to which owner is decided only by ``core.settings.change_set.owner_of``; nothing here keeps a second
 table. This module holds no state, writes no file and starts no thread: its functions are pure except the loader
@@ -22,7 +24,16 @@ from pathlib import Path
 from typing import Any, Mapping, Optional
 
 from core.logging.logger import get_logger
-from core.settings.change_set import MAIN_OWNER, VISUALIZER_OWNER, owner_of
+from core.settings.change_set import (
+    CARVED_LEAVES,
+    MAIN_OWNER,
+    TERRAIN_OWNER,
+    VISUALIZER_OWNER,
+    carved_leaf_values,
+    is_missing,
+    leaf_at,
+    owner_of,
+)
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 
 logger = get_logger(__name__)
@@ -52,7 +63,7 @@ __all__ = [
 LAYOUT_VERSION = 3
 RECORD_KIND = "commit"
 # The writer commits and the loader replays owners in this order.
-OWNERS: tuple[str, ...] = (MAIN_OWNER, VISUALIZER_OWNER)
+OWNERS: tuple[str, ...] = (MAIN_OWNER, VISUALIZER_OWNER, TERRAIN_OWNER)
 
 _LEGACY_ONE_FILE_NAME = "settings_v2.json"
 _CURRENT_MAIN_NAME = "settings_v3.json"
@@ -73,6 +84,7 @@ def owner_paths(main_path: Path) -> dict[str, Path]:
     return {
         MAIN_OWNER: main_path,
         VISUALIZER_OWNER: main_path.with_name(f"{main_path.stem}.{VISUALIZER_OWNER}{main_path.suffix}"),
+        TERRAIN_OWNER: main_path.with_name(f"{main_path.stem}.{TERRAIN_OWNER}{main_path.suffix}"),
     }
 
 
@@ -93,8 +105,10 @@ def split_snapshot(snapshot: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     """Partition a nested snapshot into one payload per owner by ``owner_of``.
 
     A structured root (``widgets``) is split by its children (``widgets.spotify_visualizer`` goes to the Visualizer,
-    the rest stays); every other key goes whole. Values are shared, not copied (a stored value is never changed in
-    place). Both owners are always present in the result (a payload may be empty).
+    the rest stays); every other key goes whole. Then the carved leaves (``CARVED_LEAVES``) are lifted out of the
+    Visualizer payload into the terrain payload at the same nested path (the containers on the path are copied, an
+    emptied container stays, so the join is the identity). Values are shared, not copied (a stored value is never
+    changed in place). Every owner is always present in the result (a payload may be empty).
     """
     parts: dict[str, dict[str, Any]] = {owner: {} for owner in OWNERS}
     for key, value in snapshot.items():
@@ -103,19 +117,55 @@ def split_snapshot(snapshot: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
                 parts[owner_of(f"{key}.{child}")].setdefault(key, {})[child] = child_value
         else:
             parts[owner_of(key)][key] = value
+    visualizer = parts[VISUALIZER_OWNER]
+    for path in CARVED_LEAVES:
+        leaf = leaf_at(visualizer, path)
+        if is_missing(leaf):
+            continue
+        parts[VISUALIZER_OWNER] = visualizer = _without_leaf(visualizer, path)
+        parts[TERRAIN_OWNER] = _with_leaf(parts[TERRAIN_OWNER], path, leaf)
     return parts
 
 
+def _with_leaf(node: Mapping[str, Any], path: tuple[str, ...], leaf: Any) -> dict[str, Any]:
+    """``node`` with ``leaf`` set at ``path`` (missing or non-mapping containers on the way are made): a copy along the
+    path, everything else shared."""
+    name = path[0]
+    if len(path) == 1:
+        return {**node, name: leaf}
+    child = node.get(name)
+    return {**node, name: _with_leaf(child if isinstance(child, Mapping) else {}, path[1:], leaf)}
+
+
+def _without_leaf(node: Mapping[str, Any], path: tuple[str, ...]) -> dict[str, Any]:
+    """``node`` without the leaf at ``path`` (which must exist): a copy along the path, everything else shared."""
+    name = path[0]
+    result = dict(node)
+    if len(path) == 1:
+        del result[name]
+    else:
+        result[name] = _without_leaf(node[name], path[1:])
+    return result
+
+
 def join_snapshot(parts: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """The inverse of :func:`split_snapshot`: one nested snapshot from the owner payloads (a root's children merge)."""
+    """The inverse of :func:`split_snapshot`: one nested snapshot from the owner payloads (a root's children merge).
+
+    The carved leaves of the terrain payload are put back at their paths; where the Visualizer payload still holds one
+    (a file written before the leaf was carved) the terrain payload's leaf wins.
+    """
     joined: dict[str, Any] = {}
     for owner in OWNERS:
+        if owner == TERRAIN_OWNER:
+            continue
         for key, value in (parts.get(owner) or {}).items():
             existing = joined.get(key)
             if (key in STRUCTURED_SETTINGS_ROOTS and isinstance(existing, Mapping) and isinstance(value, Mapping)):
                 joined[key] = {**existing, **value}
             else:
                 joined[key] = value
+    for path, leaf in carved_leaf_values(parts.get(TERRAIN_OWNER) or {}).items():
+        joined = _with_leaf(joined, path, leaf)
     return joined
 
 
@@ -297,9 +347,10 @@ def load_profile_files(main_path: Path, profile: str) -> LoadedProfile:
         logger.error("Refusing settings file %s (%s); that owner starts at defaults", paths[owner], code)
 
     def orphan_visualizer() -> None:
-        if raw[VISUALIZER_OWNER] is not None and VISUALIZER_OWNER not in adopted:
-            result.moves.append(QuarantineMove(paths[VISUALIZER_OWNER], "orphan", sha256_hex(raw[VISUALIZER_OWNER])))
-            logger.warning("Settings visualizer file %s has no readable main file; moving it to backups", paths[VISUALIZER_OWNER])
+        for owner in (VISUALIZER_OWNER, TERRAIN_OWNER):
+            if raw[owner] is not None and owner not in adopted:
+                result.moves.append(QuarantineMove(paths[owner], "orphan", sha256_hex(raw[owner])))
+                logger.warning("Settings %s file %s has no readable main file; moving it to backups", owner, paths[owner])
 
     def adopt_one_file(payload: dict, source: Path) -> None:
         # The whole profile in one file: it is this image, both owners are owed, the source is left untouched.
@@ -361,6 +412,23 @@ def load_profile_files(main_path: Path, profile: str) -> LoadedProfile:
             refuse(VISUALIZER_OWNER, vis_error or "invalid_snapshot")
         else:
             parts[VISUALIZER_OWNER] = vis_payload["snapshot"]
+            if carved_leaf_values(vis_payload["snapshot"]):
+                # Written before the leaves were carved: read as is, and both files are owed so the next flush moves
+                # them (the terrain file's leaf wins where both hold one).
+                result.dirty_owners.update((VISUALIZER_OWNER, TERRAIN_OWNER))
+
+    terrain_bytes = effective[TERRAIN_OWNER]
+    if terrain_bytes is None:
+        logger.info("Settings terrain file %s is missing; its leaves are absent (defaults apply)", paths[TERRAIN_OWNER])
+    else:
+        terrain_payload, terrain_error = _parse_envelope(terrain_bytes)
+        if terrain_payload is not None and (terrain_payload.get("owner") != TERRAIN_OWNER
+                                            or terrain_payload.get("profile", profile) != profile):
+            terrain_payload, terrain_error = None, "profile_mismatch"
+        if terrain_payload is None:
+            refuse(TERRAIN_OWNER, terrain_error or "invalid_snapshot")
+        else:
+            parts[TERRAIN_OWNER] = terrain_payload["snapshot"]
     result.snapshot = join_snapshot(parts)
     return result
 

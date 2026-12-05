@@ -19,7 +19,7 @@ import pytest
 
 import core.settings.persistence as persistence_module
 from core.settings import SettingsManager
-from core.settings.change_set import MAIN_OWNER, VISUALIZER_OWNER
+from core.settings.change_set import MAIN_OWNER, TERRAIN_OWNER, VISUALIZER_OWNER
 from core.settings.json_store import JsonSettingsStore
 from core.settings.owner_files import (
     OWNERS,
@@ -79,10 +79,11 @@ def _temps(base: Path) -> list[Path]:
 
 
 def _seed(base: Path) -> JsonSettingsStore:
-    """Both owner files on disk (one main key, one Visualizer section child, one Custom-cache entry)."""
+    """Every owner file on disk (one main key, one Visualizer section child, one Custom-cache entry, one carved leaf)."""
     store = _store(base)
     store.setValue("plain.value", 1)
-    store.setValue("widgets", {"clock": {"enabled": True}, "spotify_visualizer": {"mode": "a"}})
+    store.setValue("widgets", {"clock": {"enabled": True},
+                               "spotify_visualizer": {"mode": "a", "shockwave_grid_terrain": {"h": [1]}}})
     store.setValue(CUSTOM, {"m": {"x": 1}})
     assert store.sync(wait=True, timeout=5.0) is True
     return store
@@ -202,7 +203,7 @@ def test_a_lost_record_delete_reloads_as_all_new_and_nothing_owed(tmp_path, monk
     reloaded = _store(tmp_path)
     assert _image(reloaded) == _image(store)
     assert reloaded.persistence_snapshot()["dirty"] is False       # both digests already are new: replay keeps them
-    assert all(_bytes(tmp_path)[owner] != old_bytes[owner] for owner in OWNERS)
+    assert all(_bytes(tmp_path)[owner] != old_bytes[owner] for owner in (MAIN_OWNER, VISUALIZER_OWNER))
     reloaded.setValue("plain.value", 9)
     assert reloaded.sync(wait=True, timeout=5.0) is True
     assert not record.exists()                                     # the next write removed the leftover record
@@ -216,8 +217,12 @@ def test_a_single_owner_crash_reloads_old_and_leaves_the_other_owner_byte_identi
     crash = _Crash(monkeypatch)
     if changed == MAIN_OWNER:
         store.setValue("plain.value", 2)
-    else:
+    elif changed == VISUALIZER_OWNER:
         store.setValue(CUSTOM, {"m": {"x": 3}})
+    else:
+        widgets = store.value("widgets")
+        widgets["spotify_visualizer"]["shockwave_grid_terrain"] = {"h": [3]}
+        store.setValue("widgets", widgets)                         # only the carved leaf changes
     crash.arm(kind, _paths(tmp_path)[changed])
     assert store.sync(wait=True, timeout=5.0) is False
     assert _bytes(tmp_path) == old_bytes and not _record(tmp_path).exists()
@@ -226,8 +231,8 @@ def test_a_single_owner_crash_reloads_old_and_leaves_the_other_owner_byte_identi
     crash.disarm()
     assert store.sync(wait=True, timeout=5.0) is True              # the crashed store retries the same owner
     after = _bytes(tmp_path)
-    other = VISUALIZER_OWNER if changed == MAIN_OWNER else MAIN_OWNER
-    assert after[changed] != old_bytes[changed] and after[other] == old_bytes[other]
+    assert after[changed] != old_bytes[changed]
+    assert all(after[other] == old_bytes[other] for other in OWNERS if other != changed)
 
 
 def test_a_single_owner_write_that_completed_reloads_new_with_the_other_owner_byte_identical(tmp_path):
@@ -275,7 +280,7 @@ def test_a_failed_flush_is_reported_logged_keeps_the_owner_set_and_the_retry_is_
     monkeypatch.setattr(persistence_module, "_write_snapshot", lambda request: (seen.append(request.owners), real(request)))
     crash.disarm()
     assert store.sync(wait=True, timeout=5.0) is True
-    assert seen == [frozenset(OWNERS)]                              # the retry carries the retained owner set, as one commit
+    assert seen == [frozenset({MAIN_OWNER, VISUALIZER_OWNER})]      # the retry carries the retained owner set, as one commit
     assert _image(_store(tmp_path)) == _image(store)
     assert not _record(tmp_path).exists() and not _temps(tmp_path)
 
@@ -347,7 +352,9 @@ def test_c0_over_files_that_already_are_new_removes_the_record_and_touches_neith
 # --------------------------------------------------------------------------------- forward migration interrupted
 def _one_file_profile(base: Path) -> bytes:
     base.mkdir(parents=True, exist_ok=True)
-    snapshot = {"plain": {"value": 1}, "widgets": {"clock": {"enabled": True}, "spotify_visualizer": {"mode": "a"}},
+    snapshot = {"plain": {"value": 1},
+                "widgets": {"clock": {"enabled": True},
+                            "spotify_visualizer": {"mode": "a", "shockwave_grid_terrain": {"h": [1]}}},
                 CUSTOM: {"m": {"x": 1}}}
     data = json.dumps({"version": 2, "profile": PROFILE, "snapshot": snapshot, "metadata": {"m": 1}}, indent=2).encode()
     (base / "settings_v2.json").write_bytes(data)
@@ -367,6 +374,7 @@ def _migrated_reference(tmp_path: Path) -> tuple[dict, dict]:
     ("before-C3", "replace", "record", False, False),
     ("after-C3", "replace", MAIN_OWNER, True, False),
     ("after-C4", "replace", VISUALIZER_OWNER, True, True),
+    ("after-C5", "replace", TERRAIN_OWNER, True, True),         # the third owner's file is the last replace
 ])
 def test_a_migration_interrupted_before_or_after_the_record_ends_in_the_same_layout_and_never_touches_the_older_file(
     tmp_path, monkeypatch, step, kind, which, committed, owner_files_exist,

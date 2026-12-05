@@ -13,7 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 # The one-file profile and the v3 set (owner files and the commit record) a reset must all remove.
-_PROFILE_FILES = ("settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json", "settings_v3.commit.json")
+_PROFILE_FILES = ("settings_v2.json", "settings_v3.json", "settings_v3.visualizer.json",
+                  "settings_v3.terrain.json", "settings_v3.commit.json")
 
 
 def _text(name: str) -> str:
