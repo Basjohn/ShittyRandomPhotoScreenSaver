@@ -378,13 +378,22 @@ def test_a_store_reload_during_the_session_makes_the_close_rebuild(rig):
     assert rig.stops == [{"exit_app": False, "reason": "settings"}]
 
 
-def test_the_keep_path_retries_the_reveal_freeze_once(rig):
+def test_the_keep_path_retries_the_reveal_freeze_once_when_the_session_skipped_it(rig):
     rig.open()
     rig.engine._freeze_revealed_generation()
     assert rig.freezes == 0                          # an open session never freezes (the existing guard)
     rig.dialog.finished.emit(0)
     rig.drain()
-    assert rig.freezes == 1                          # F: the freeze retry after `_settings_session = None` in the keep path
+    assert rig.freezes == 1                          # F: the retry guarded by `_reveal_freeze_skipped_for_session`
+    assert rig.engine._reveal_freeze_skipped_for_session is False   # and it ran once: the flag is consumed
+
+
+def test_a_kept_close_that_skipped_no_freeze_runs_none(rig):
+    rig.open()                                       # the reveal froze before the session (never skipped)
+    rig.dialog.finished.emit(0)
+    rig.drain()
+    assert rig.stops == [] and rig.park == [True, False]
+    assert rig.freezes == 0                          # F: no blanket `freeze_revealed()` call at every kept close
 
 
 def test_the_rebuild_path_does_not_retry_the_freeze(rig):

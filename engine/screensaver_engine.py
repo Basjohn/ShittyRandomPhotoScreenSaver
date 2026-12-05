@@ -313,6 +313,8 @@ class ScreensaverEngine(QObject):
         self._active_settings_dialog = None
         # The Dashboard's Settings session over a running display generation (engine/settings_session.py); None when closed.
         self._settings_session = None
+        # True when an open Settings session made the reveal's GC freeze return early (settings_session retries it once).
+        self._reveal_freeze_skipped_for_session = False
         self._runtime_lifecycle_event = "cold_start"
         # Hang-watchdog window of the replacement generation still on its way
         # to the coordinated reveal (engine_handlers owns arming it).
@@ -500,7 +502,9 @@ class ScreensaverEngine(QObject):
         if not (callable(freeze) and getattr(self._get_state(), "name", "") == "RUNNING"):
             return
         if getattr(self, "_settings_session", None) is not None:
+            self._reveal_freeze_skipped_for_session = True   # the kept close retries it once (settings_session)
             return          # never a freeze while a Settings session is open (its close collects the dialog's cycles)
+        self._reveal_freeze_skipped_for_session = False
         from core.performance.frame_trace import current_frame_trace
 
         traced = current_frame_trace() is not None   # --frame-trace only: what the freeze takes out of gen2
