@@ -110,6 +110,10 @@ class SettingsSession:
         # themes and the catalogue): the close compares these instead of counting notes.
         self.begin_widget_theme: Any = _UNREAD
         self.begin_widget_catalog: Any = _UNREAD
+        # Set by ``decide_close`` (L2-b): the appearance-only plan the kept generation could take in place instead of the
+        # rebuild (None: none, ``live_refusal`` says why), taken from the journal before it is discarded.
+        self.live_plan = None
+        self.live_refusal = ""
 
     def read_begin_state(self) -> None:
         try:
@@ -642,14 +646,98 @@ def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[b
     session.stop_observing()
     try:
         reasons = session.net_changed_keys(getattr(engine, "settings_manager", None))
+        net_keys = list(reasons)
         if not session.observed:
             reasons.append("<store keeps no change record>")
         reasons.extend(session.widget_theme_changes())
         reasons.extend(outside_store_changes_since(session.outside_mark))
         sources_changed = bool(getattr(engine, "_sources_changed_during_settings", False))
+        try:
+            _plan_live_apply(engine, session, net_keys, reasons, sources_changed)
+        except Exception as exc:         # a failed plan is "no plan": the close rebuilds, as it did before L2-b
+            logger.warning("[SETTINGS_SESSION] Appearance plan failed serial=%s: %s; full rebuild", session.serial, exc,
+                           exc_info=True)
+            session.live_plan, session.live_refusal = None, f"the plan failed: {type(exc).__name__}: {exc}"
     finally:
         session.discard_journal()      # the decision is the journal's last use on every path
     return bool(reasons) or sources_changed, sources_changed, reasons
+
+
+def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],
+                     sources_changed: bool) -> None:
+    """Whether the rebuild this close would take can be an in-place appearance apply instead (L2-b): only when every
+    reason is a net changed store key (no unrecorded store, no Widget theme change, no outside-store note, no sources
+    change) and the exact keys and leaves classify as appearance. Reads the journal, which the caller discards after."""
+    session.live_plan, session.live_refusal = None, ""
+    if not reasons or sources_changed:
+        return
+    if len(net_keys) != len(reasons):
+        session.live_refusal = "a reason other than a changed store key: " + "; ".join(reasons[len(net_keys):][:3])
+        return
+    peek = getattr(getattr(engine, "settings_manager", None), "peek_store_key", None)
+    if not callable(peek):
+        session.live_refusal = "the store cannot be read for the current values"
+        return
+    from engine.settings_live_apply import classify_changes
+
+    changes = {key: (session.journal.get(key, ABSENT) if key in session.journal else UNREADABLE, peek(key))
+               for key in net_keys}
+    session.live_plan, session.live_refusal = classify_changes(changes)
+
+
+def _manager_is_the_sessions(manager, session: SettingsSession) -> bool:
+    return manager is not None and id(manager) == session.manager_identity and int(
+        getattr(manager, "_runtime_generation", -1)) == session.runtime_generation
+
+
+def _collect_closed_dialog(engine) -> float | None:
+    """The dialog's one garbage collection of a kept close (milliseconds; None when there is no policy or it failed)."""
+    policy = getattr(engine, "_gc_policy", None)
+    collect = getattr(policy, "collect_closed_settings_session", None)
+    if not callable(collect):
+        return None
+    started = time.perf_counter()
+    try:
+        collect()
+    except Exception:
+        logger.debug("[SETTINGS_SESSION] Close collection failed", exc_info=True)
+        return None
+    return (time.perf_counter() - started) * 1000
+
+
+def _apply_appearance_in_place(engine, session: SettingsSession):
+    """The appearance-only close (L2-b): collect the dialog's garbage, then ONE apply call on the kept generation
+    (``engine.settings_live_apply.apply_live_appearance``), which unparks the Visualizer at its own point in the order.
+    ``(collect_ms, resumed)`` when it all applied; None when anything refused or failed (logged once, with the reason):
+    the caller then takes the full rebuild, which replaces whatever the apply had already presented."""
+    from engine.settings_live_apply import apply_live_appearance
+
+    manager = getattr(engine, "display_manager", None)
+    plan = session.live_plan
+    if not _manager_is_the_sessions(manager, session):
+        logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s: the display generation is not the "
+                       "session's; full rebuild", session.serial)
+        return None
+    collect_ms = _collect_closed_dialog(engine)
+    resumed = {"value": False, "ran": False}
+
+    def resume() -> None:
+        resumed["ran"] = True
+        resumed["value"] = bool(manager.set_settings_session_park(False))
+
+    reason = apply_live_appearance(manager, plan, resume)
+    if reason is not None:
+        logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s keys=%s: %s; full rebuild",
+                       session.serial, list(plan.keys)[:12], reason)
+        if resumed["ran"]:
+            # The ordinary changed close stops with the Visualizer parked: the fallback rebuild starts from that state,
+            # not from an unparked (possibly mid-activation) owner.
+            try:
+                manager.set_settings_session_park(True)
+            except Exception:
+                logger.debug("[SETTINGS_SESSION] Re-park before the fallback failed", exc_info=True)
+        return None
+    return collect_ms, resumed["value"]
 
 
 def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: float) -> None:
@@ -668,12 +756,21 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     rebuild, sources_changed, reasons = decide_close(engine, session)
     logger.info(
         "[SETTINGS_SESSION] close serial=%s open_s=%.2f written=%d (open phase %d) reasons=%s sources_changed=%s "
-        "-> %s written_keys=%s",
+        "-> %s written_keys=%s live_apply=%s",
         session.serial, exec_ms / 1000.0, len(session.all_written_keys()), len(session.writes[PHASE_OPEN]),
         reasons[:12], sources_changed, "rebuild" if rebuild else "keep",
         sorted(session.all_written_keys())[:12],
+        "planned" if session.live_plan is not None else (session.live_refusal or "n/a"),
     )
     h._record_diagnostic_stage("settings_retired_runtime_destroyed", generation=session.dialog_generation)
+
+    # L2-b: a close whose whole net change is appearance is applied to the kept generation; any refusal is logged once
+    # and the full rebuild below runs unchanged.
+    applied_live = None
+    if rebuild and session.live_plan is not None:
+        applied_live = _apply_appearance_in_place(engine, session)
+        if applied_live is not None:
+            rebuild = False
 
     if rebuild:
         # Today's full-stop route, unchanged: the session ends first so the replacement generation freezes normally.
@@ -694,23 +791,19 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         )
         return
 
-    # Nothing with a runtime consumer changed: the display runtime was never touched. One collection of the dialog's
-    # cycles while the park still holds, then the Visualizer resumes (a fade, no stale frame: the owner's wake).
-    collect_ms = None
-    policy = getattr(engine, "_gc_policy", None)
-    collect = getattr(policy, "collect_closed_settings_session", None)
-    if callable(collect):
-        started = time.perf_counter()
-        try:
-            collect()
-            collect_ms = (time.perf_counter() - started) * 1000
-        except Exception:
-            logger.debug("[SETTINGS_SESSION] Close collection failed", exc_info=True)
+    # Nothing with a runtime consumer changed (or the appearance was applied in place): the display generation was never
+    # replaced. One collection of the dialog's cycles while the park still holds, then the Visualizer resumes (a fade, no
+    # stale frame: the owner's wake). An in-place apply has done both already, in its own order.
     manager = getattr(engine, "display_manager", None)
     resumed = False
+    if applied_live is not None:
+        collect_ms, resumed = applied_live
+    else:
+        collect_ms = _collect_closed_dialog(engine)
     try:
-        if manager is not None and (id(manager) != session.manager_identity
-                                    or int(getattr(manager, "_runtime_generation", -1)) != session.runtime_generation):
+        if applied_live is not None:
+            pass
+        elif manager is not None and not _manager_is_the_sessions(manager, session):
             # Deferred rebuilds make this unreachable; if it ever happens the new generation was never parked by us.
             logger.critical("[SETTINGS_SESSION] The display generation changed during the session serial=%s; not unparking "
                             "a manager the session never parked", session.serial)
@@ -730,6 +823,7 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     replay_deferred_monitor_change(engine)
     from rendering.runtime_input import suppress_runtime_pointer_input
     suppress_runtime_pointer_input(700, reason="settings_session_close")
-    logger.info("[SETTINGS_SESSION] closed serial=%s kept the display generation collect_ms=%s visualizer_resumed=%s",
-                session.serial, "n/a" if collect_ms is None else f"{collect_ms:.1f}", resumed)
+    logger.info("[SETTINGS_SESSION] closed serial=%s kept the display generation collect_ms=%s visualizer_resumed=%s "
+                "appearance_applied_in_place=%s",
+                session.serial, "n/a" if collect_ms is None else f"{collect_ms:.1f}", resumed, applied_live is not None)
     h._record_diagnostic_stage("settings_session_closed", generation=session.dialog_generation)

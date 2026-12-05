@@ -1585,8 +1585,36 @@ class DisplayManager(QObject):
         settings = self.settings_manager
         if settings is None:
             return
-        from core.settings.settings_manager import SettingsManager
+        auxiliary = unit.runtime.auxiliary_controller
+        try:
+            pixel_shift_rate = int(
+                settings.get("accessibility.pixel_shift.rate")
+            )
+        except (TypeError, ValueError):
+            from core.settings.default_contract import require_canonical_default
 
+            pixel_shift_rate = int(
+                require_canonical_default(
+                    "accessibility.pixel_shift.rate",
+                    settings.get_application_name(),
+                )
+            )
+        # The fresh-bind order, unchanged by the live entries' extraction: dimming, pixel shift, halo and glow, chrome.
+        self._apply_quick_dimming(unit)
+        auxiliary.configure_pixel_shift(settings.get_bool("accessibility.pixel_shift.enabled"), pixel_shift_rate)
+        self._apply_quick_halo_and_glow(unit)
+        self._apply_quick_card_chrome(unit)
+
+    def _apply_quick_hud_presentation(self, unit: QuickDisplayUnit) -> list[bool]:
+        """Dimming, halo shape and widget glow from the store (one display). Re-callable: the controllers' setters
+        compare before they publish. Returns each setter's answer (False: a closed admission, not applied)."""
+
+        return self._apply_quick_dimming(unit) + self._apply_quick_halo_and_glow(unit)
+
+    def _apply_quick_dimming(self, unit: QuickDisplayUnit) -> list[bool]:
+        settings = self.settings_manager
+        if settings is None:
+            return []
         auxiliary = unit.runtime.auxiliary_controller
         dimming_enabled = settings.get_bool("accessibility.dimming.enabled")
         try:
@@ -1603,29 +1631,21 @@ class DisplayManager(QObject):
                     settings.get_application_name(),
                 )
             )
-        auxiliary.set_dimming(dimming_enabled, dimming_opacity / 100.0)
-        pixel_shift_enabled = settings.get_bool("accessibility.pixel_shift.enabled")
-        try:
-            pixel_shift_rate = int(
-                settings.get("accessibility.pixel_shift.rate")
-            )
-        except (TypeError, ValueError):
-            from core.settings.default_contract import require_canonical_default
+        answer = auxiliary.set_dimming(dimming_enabled, dimming_opacity / 100.0)
+        return [bool(answer) if isinstance(answer, bool) else True]
 
-            pixel_shift_rate = int(
-                require_canonical_default(
-                    "accessibility.pixel_shift.rate",
-                    settings.get_application_name(),
-                )
-            )
-        auxiliary.configure_pixel_shift(pixel_shift_enabled, pixel_shift_rate)
-        auxiliary.set_halo_shape(settings.get("input.halo_shape"))
+    def _apply_quick_halo_and_glow(self, unit: QuickDisplayUnit) -> list[bool]:
+        settings = self.settings_manager
+        if settings is None:
+            return []
+        auxiliary = unit.runtime.auxiliary_controller
+        answers = [auxiliary.set_halo_shape(settings.get("input.halo_shape"))]
 
         from core.settings.models import InputSettings
         from ui.widget_glow_style import resolve_widget_glow_color
 
         input_options = InputSettings.from_settings(settings)
-        unit.runtime.input_controller.configure_widget_glow(
+        answers.append(unit.runtime.input_controller.configure_widget_glow(
             on_hover=input_options.widget_glow_on_hover,
             on_click=input_options.widget_glow_on_click,
             intensity=input_options.widget_glow_intensity / 100.0,
@@ -1634,7 +1654,12 @@ class DisplayManager(QObject):
             jedi_mode=input_options.widget_glow_jedi_mode,
             always_show_glyphs=input_options.always_show_glyphs,
             show_3d_control_hints=input_options.show_3d_control_hints,
-        )
+        ))
+        return [bool(answer) if isinstance(answer, bool) else True for answer in answers]
+
+    def _apply_quick_card_chrome(self, unit: QuickDisplayUnit) -> list[bool]:
+        """The context menu's shadow, palette and surface material and the Visualizer's frame material from this
+        generation's snapshots (one display). The scene entries compare before they set. Returns each entry's answer."""
 
         # The retained context menu is a runtime-scene overlay, so its shadow
         # follows the canonical widget Card shadow contract for this generation.
@@ -1644,14 +1669,13 @@ class DisplayManager(QObject):
             project_quick_context_menu_shadow,
         )
 
-        unit.runtime.scene_controller.apply_context_menu_shadow_style(
+        scene = unit.runtime.scene_controller
+        answers = [scene.apply_context_menu_shadow_style(
             project_quick_context_menu_shadow(self._shadow_values_snapshot)
-        )
+        )]
         # Context Menu has no family swatches; consume the active Widget Theme
         # directly once per display generation, alongside the shadow snapshot.
-        unit.runtime.scene_controller.apply_context_menu_palette_style(
-            project_quick_context_menu_palette()
-        )
+        answers.append(scene.apply_context_menu_palette_style(project_quick_context_menu_palette()))
         # The Context Menu's surface material is the Widget Theme baseline (it has no
         # per-family layer); Normal creates nothing (Card_Surface_Materials.md).
         from rendering.quick.widgets.surface_material import (
@@ -1661,14 +1685,139 @@ class DisplayManager(QObject):
         baseline_material = resolve_global_surface_material(self._widgets_config_snapshot)
         from core.settings.surface_opacity import effective_opacity_adjust, resolve_opacity_adjust
         opacity_adjust = effective_opacity_adjust(self._widgets_config_snapshot, "widget")
-        unit.runtime.scene_controller.apply_context_menu_surface_material(baseline_material, opacity_adjust)
+        answers.append(scene.apply_context_menu_surface_material(baseline_material, opacity_adjust))
         # The Visualizer has independent frame chrome: share the ordinary widget
         # border choice while leaving its foreground pixels above the card face.
-        unit.runtime.scene_controller.apply_visualizer_surface_material(
+        answers.append(scene.apply_visualizer_surface_material(
             baseline_material, opacity_adjust,
             resolve_border_surface_mode(self._widgets_config_snapshot),
             resolve_opacity_adjust(self._widgets_config_snapshot, "border_surface"),
-        )
+        ))
+        return [bool(answer) if isinstance(answer, bool) else True for answer in answers]
+
+    # Live appearance apply (L2-b): the Settings session's close hands the kept generation a new snapshot --------------
+    def replace_widgets_snapshots(self) -> None:
+        """Replace the widgets snapshot and the shadow values with a new projection of the store (never an in-place
+        edit of the held one: the geometry resolvers and the Visualizer binding read the attribute on every call)."""
+
+        from core.settings.models import ShadowSettings
+
+        settings = self.settings_manager
+        if settings is None:
+            raise RuntimeError("no Settings authority to project a new snapshot from")
+        self._widgets_config_snapshot = settings.get_widgets_map()
+        self._shadow_values_snapshot = asdict(ShadowSettings.from_settings(settings))
+
+    def apply_live_card_chrome(self) -> None:
+        """Re-project the menu and Visualizer frame chrome on every display. Raises when a scene refuses."""
+
+        for unit in self._live_quick_units():
+            if False in self._apply_quick_card_chrome(unit):
+                raise RuntimeError("a scene refused the card chrome (its admission is closed)")
+
+    def apply_live_family_appearance(self, widget_ids=None) -> int:
+        """Present every display's bound families with the current snapshots (``widget_ids``: only those; None: all).
+        Raises ``LiveApplyUnavailable`` (family_binder) when a family cannot be presented faithfully. Returns the count."""
+
+        applied = 0
+        for unit in self._live_quick_units():
+            applied += len(unit.presenter.apply_live_appearance(
+                self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids))
+        return applied
+
+    def apply_live_hud_presentation(self, refresh_menus: bool = False) -> None:
+        """Re-project dimming, halo and widget glow on every display. The controllers' setters answer "changed", not
+        "applied", so only an exception (a refused value) is a failure here. ``refresh_menus``: the context menus show
+        the dimming check, so a dimming change refreshes them as the menu's own toggle does."""
+
+        for unit in self._live_quick_units():
+            self._apply_quick_hud_presentation(unit)
+        if refresh_menus:
+            self._refresh_all_quick_context_menus()
+
+    def apply_live_expanded_overlays(self) -> None:
+        """Publish the stored ``fullscreen_overlays`` to the scene (every option, the active preset's name, the media
+        model), which includes the display style refresh: the one route a fresh bind's takeover creation also uses."""
+
+        self._publish_expanded_overlays()
+
+    def has_visualizer_card(self) -> bool:
+        """Whether a Visualizer owner is admitted (its card chrome is taken at construction and has no re-call)."""
+
+        owner = self._quick_visualizer_owner
+        return owner is not None and not owner.is_retired
+
+    def request_live_visualizer_reactivation(self, changed_leaves=None) -> bool:
+        """Re-activate the CURRENT mode from the store through the owner's same-mode activation (a fade-through).
+
+        Issued by the Settings session's close after the unpark. ``changed_leaves``: the Visualizer look leaves the
+        session changed; when none of them is the current mode's the store already holds them for that mode's next
+        activation and nothing fades (None: activate regardless). True when nothing needs it (no owner admitted, or no
+        leaf of the current mode) or the owner admitted the request; False when the owner refused (not started, a
+        transition in flight, no stored section, an unresolvable activation), which the caller treats as "could not
+        apply". The completion is the ordinary activation's own (``_finish_quick_visualizer_activation``).
+        """
+
+        owner = self._quick_visualizer_owner
+        settings = self.settings_manager
+        if owner is None or owner.is_retired:
+            return True
+        resolve_activation = getattr(settings, "resolve_visualizer_mode_activation", None)
+        mode = getattr(getattr(owner, "controller", None), "mode_id", None)
+        if settings is None or not callable(resolve_activation) or mode is None:
+            return False
+        if changed_leaves is not None:
+            from engine.settings_live_apply import visualizer_leaf_belongs_to_mode
+
+            if not any(visualizer_leaf_belongs_to_mode(str(leaf), str(mode)) for leaf in changed_leaves):
+                return True
+        resolved = resolve_activation(str(mode))
+        if resolved is None:
+            return False
+        activation, model = resolved
+        from widgets.spotify_visualizer.technical_config import build_technical_cache
+
+        return bool(owner.request_preset_change(
+            str(mode),
+            settings_model=model,
+            resolved_activation=activation,
+            technical_cache=build_technical_cache(None, model),
+            logical_kwargs=asdict(model),
+            presentation_kwargs=self._visualizer_presentation_kwargs(model, str(mode)),
+            on_complete=(
+                lambda completed_mode, expected_owner=owner, expected_mode=str(mode):
+                self._complete_live_visualizer_reactivation(
+                    completed_mode, expected_owner=expected_owner, expected_mode=expected_mode)
+            ),
+        ))
+
+    def _complete_live_visualizer_reactivation(self, mode_id: str, *, expected_owner: Any, expected_mode: str) -> None:
+        """A same-mode activation the Settings close asked for finished: the store already holds what it presented, so
+        only the shared completion runs (no persistence)."""
+
+        owner = self._quick_visualizer_owner
+        if (owner is not expected_owner or owner is None or owner.is_retired
+                or str(mode_id) != expected_mode or owner.controller.mode_id != expected_mode):
+            logger.warning("[VIS_PRESETS] Dropped stale live reactivation completion mode=%s expected=%s",
+                           mode_id, expected_mode)
+            return
+        self._quick_view_orbit_pending = None      # as the ordinary completion: motion was rebased by the activation
+        self._finish_quick_visualizer_activation()
+        self._announce_quick_visualizer_activation_to_takeover()
+
+    def _finish_quick_visualizer_activation(self) -> None:
+        """What every completed same-mode activation does after its state is persisted (or already stored)."""
+
+        self._refresh_all_quick_context_menus()
+        self._refresh_quick_visualizer_edit_content_envelope()
+
+    def _announce_quick_visualizer_activation_to_takeover(self) -> None:
+        """An activation advances the activation id; the takeover (and an expanded view) stays and hears it."""
+
+        coordinator = _takeover_coordinator(self)
+        if coordinator is not None:
+            self._announce_expanded_overlay_preset()
+            coordinator.mode_activated()
 
     def _quick_context_transition_state(
         self,
@@ -2301,8 +2450,7 @@ class DisplayManager(QObject):
         self._widgets_config_snapshot["spotify_visualizer"] = deepcopy(
             target.visualizer_config
         )
-        self._refresh_all_quick_context_menus()
-        self._refresh_quick_visualizer_edit_content_envelope()
+        self._finish_quick_visualizer_activation()
         logger.info(
             "[VIS_PRESETS] Persisted Quick preset mode=%s source=%s target=%s custom_cache_changed=%s",
             target.mode,
@@ -2310,11 +2458,7 @@ class DisplayManager(QObject):
             target.target_index,
             target.custom_presets_changed,
         )
-        # A preset activation advances the activation id; the takeover (and an expanded view) stays.
-        coordinator = _takeover_coordinator(self)
-        if coordinator is not None:
-            self._announce_expanded_overlay_preset()
-            coordinator.mode_activated()
+        self._announce_quick_visualizer_activation_to_takeover()
 
     def _route_quick_media_transport(self, source: QuickDisplayUnit, key: str) -> bool:
         """Route a shortcut to one live Media owner, regardless of focused screen.

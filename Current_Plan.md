@@ -2496,15 +2496,26 @@ Context
   reload, import or reset makes the journal not revertible; `INERT_LEAVES` leaves Settings Opacity out of the net
   comparison.
 
-#### L2-b: appearance applied to the kept generation at close (next rung)
+#### L2-b: appearance applied to the kept generation at close (merged 5 Dec; leftovers)
 
-- [ ] L2-b, appearance applied to the kept generation AT CLOSE (after L2-a merges; same files). A
-  classifier of exact keys to owner entries, unknown keys fail closed to the rebuild; a new immutable
-  widgets snapshot replaces the old one; order by risk: scene menu, material and shadow entries, the
-  five families' `apply_config`, the Visualizer's same-mode activation issued after the unpark, HUD
-  glow and dimming, the Widget theme to the runtime last (its typography context property has no
-  setter). Gate: for each family the live-applied projection equals a fresh bind's projection of the
-  same store; an appearance-only session keeps its generation. Independent audit.
+- L2-b: MERGED 5 Dec after three audit rounds. Reference: "L2-b as built" in
+  `Docs/Future_Work/Live_Settings_L2_Readiness.md`. What later rungs build on: `engine/settings_live_apply.py` holds
+  the classifier (exact keys and leaves to owner groups; unknown, mixed or failed means the full rebuild) and
+  `apply_live_appearance(manager, plan, resume)`; the order is scene, families, unpark, expanded overlays, HUD, and the
+  Visualizer's same-mode activation LAST (an admitted activation cannot be withdrawn; it is issued only when a changed
+  look leaf belongs to the current mode); a failure re-parks and rebuilds; the Widget theme is a rebuild (its
+  typography context property has no setter); a field another owner moves (a Clock mode toggle) is accepted when the
+  live model already holds the store's value.
+- [ ] L2-b live proof (lead, Display 1, recorded music): an appearance-only session keeps its generation and the
+  display shows the edit after close; a look edit of the current mode re-activates once; a look edit of another mode
+  does nothing visible; a forced failure rebuilds. Tests prove the projections, nothing has been seen live.
+- [ ] L2-b coverage gap: the System Audio OSD (bound by default) and the feeds, stats and pulse families have no live
+  entry, so a global chrome, border or shadow change still rebuilds on a default profile. Give each a live entry held
+  to the same gate (live-applied projection equals a fresh bind's).
+- [ ] L2-b coverage gap: the pixel-shift keys have no live entry (rebuild today).
+- [ ] L2-b unproven: a takeover that never emits `mode_activated` after a live same-mode activation (the completion
+  waits on it); a negative control for the fresh-bind auxiliary order (dimming, pixel shift, halo, glow, chrome) and
+  for the orbit reset before the snapshot copy.
 
 #### L2-c: the same entries called per coalesced edit while Settings is open
 
@@ -2545,6 +2556,14 @@ Context
   `tests/test_extruded_bubble_studio.py::test_evaluator_frames_equal_the_production_runtime[transient]`
   reaches the real `QCoreApplication.exit`. Give it the suite's exit guard, with the next
   test-touching agent.
+
+- [ ] The Visualizer double-click admission reports "handled" even when the mode request behind it is refused
+  (`_request_quick_visualizer_mode` returns False). Harmless in the product today (the refusing gate cannot trigger
+  with the real `SettingsManager`), but it hid a stale test double for five days. Decide: the admission returns the
+  request's outcome, or the refusal is logged once.
+- Rule for test runs (found 5 Dec): never force `QT_QPA_PLATFORM=offscreen` on the suite. It picks its own platform;
+  forced offscreen breaks the native hidden host and leaves closed Quick runtimes in their retiring phase, which reads
+  as leaked windows and false reds (`tests/test_engine_lifecycle.py`, the Studio scene tests).
 
 - [ ] Readiness D8: popups run a nested `exec()` inside `closeEvent` and elsewhere while the display
   generation lives. No defect shown; a live run must open one over a running display (L1 proof list).

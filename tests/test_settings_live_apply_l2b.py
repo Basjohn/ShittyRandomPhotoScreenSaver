@@ -1,0 +1,539 @@
+"""L2-b: appearance applied to the kept generation at the Settings session's close.
+
+Three layers, each named by the line whose removal it fails on (negative controls are listed in the report):
+
+* the classifier is plain data and fails closed (``engine/settings_live_apply.py``);
+* the close path (``engine/settings_session.py``) with a real store and a fake display manager that records ORDER;
+* the five families' real presentations, offscreen: a live-applied projection equals a fresh bind's projection of the same
+  store. Values come from the canonical defaults and are moved, never pinned.
+"""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from core.settings.default_contract import require_canonical_default
+from core.settings.session_changes import ABSENT
+from engine import settings_live_apply as live
+from engine import settings_session as s
+from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (the journal tests' rig fixture)
+
+
+# --- the classifier ----------------------------------------------------------------------------------------------------
+
+def _plan(**changes):
+    plan, why = live.classify_changes(changes)
+    return plan, why
+
+
+def test_a_known_leaf_of_a_known_map_classifies_to_its_group():
+    plan, why = _plan(**{"widgets.global": ({"widget_opacity_adjust": 0.0}, {"widget_opacity_adjust": 0.2})})
+    assert plan is not None and why == ""
+    assert plan.groups == {live.CHROME} and plan.target_family_ids is None and plan.restyles_scene
+
+
+def test_a_secondary_instances_own_leaf_names_only_that_instance_and_skips_the_scene():
+    plan, _ = _plan(**{"widgets.clock2": ({"color": [1, 2, 3, 4]}, {"color": [9, 2, 3, 4]})})
+    assert plan.groups == {live.FAMILY} and plan.target_family_ids == frozenset({"clock2"}) and not plan.restyles_scene
+
+
+def test_a_base_section_leaf_reaches_every_instance_that_inherits_it():
+    """The instances come from the inverse of `STYLE_SECTION` (clock2 and clock3 take `widgets.clock`'s style leaves,
+    reddit2 takes `widgets.reddit`'s): no second copy of the names."""
+    from rendering.quick.widgets.surface_material import STYLE_SECTION
+    for base in sorted(set(STYLE_SECTION.values())):
+        plan, _ = _plan(**{f"widgets.{base}": ({"color": [1, 2, 3, 4]}, {"color": [9, 2, 3, 4]})})
+        assert plan.target_family_ids == frozenset({base, *(i for i, b in STYLE_SECTION.items() if b == base)}), base
+        assert len(plan.target_family_ids) > 1
+    plan, _ = _plan(**{"widgets.media": ({"color": [1, 2, 3, 4]}, {"color": [9, 2, 3, 4]})})
+    assert plan.target_family_ids == frozenset({"media"})
+
+
+def test_an_unknown_leaf_fails_closed():
+    plan, why = _plan(**{"widgets.clock": ({"timezone": "a"}, {"timezone": "b"})})
+    assert plan is None and "widgets.clock.timezone" in why
+
+
+def test_geometry_leaves_of_a_family_stay_rebuild():
+    """font_size, font_family and margin move the retained size: not in FAMILY_LEAVES."""
+    for leaf in ("font_size", "font_family", "margin"):
+        plan, _ = _plan(**{"widgets.media": ({leaf: 1}, {leaf: 2})})
+        assert plan is None, leaf
+
+
+def test_a_mixed_change_with_one_unknown_key_rebuilds():
+    plan, why = _plan(**{"widgets.global": ({"widget_opacity_adjust": 0.0}, {"widget_opacity_adjust": 0.2}),
+                         "widgets.custom_layout": ({"a": 1}, {"a": 2})})
+    assert plan is None and "widgets.custom_layout" in why
+
+
+def test_one_unknown_leaf_beside_known_leaves_of_one_map_rebuilds():
+    plan, _ = _plan(**{"widgets.global": ({"widget_opacity_adjust": 0.0, "stacking_enabled": True},
+                                           {"widget_opacity_adjust": 0.2, "stacking_enabled": False})})
+    assert plan is None
+
+
+def test_the_widget_theme_is_never_classified():
+    """No in-place path: WidgetThemeTypography.light is constant and the Visualizer card takes its colours at construction."""
+    for key in ("widget_theme.selected_id", "widget_theme.keep_synced", "widget_theme.custom", "widget_theme"):
+        for pair in (("a", "b"), ({"selected_id": "a"}, {"selected_id": "b"})):
+            plan, _ = _plan(**{key: pair})
+            assert plan is None, key
+
+
+def test_a_root_map_that_started_absent_or_is_not_a_map_fails_closed():
+    assert _plan(**{"widgets.global": (ABSENT, {"widget_opacity_adjust": 1})})[0] is None
+    assert _plan(**{"widgets.global": ("x", "y")})[0] is None
+
+
+def test_the_settings_opacity_leaf_is_inert_inside_a_comparison():
+    plan, _ = _plan(**{"widgets.global": ({"settings_opacity_adjust": 0.1, "widget_opacity_adjust": 0.0},
+                                           {"settings_opacity_adjust": 0.9, "widget_opacity_adjust": 0.2})})
+    assert plan is not None and plan.groups == {live.CHROME}
+
+
+def test_a_flat_key_needs_no_value_and_an_unlisted_flat_key_fails_closed():
+    plan, _ = _plan(**{"input.widget_glow_intensity": (ABSENT, 3), "accessibility.dimming.enabled": (True, False)})
+    assert plan.groups == {live.HUD_INPUT, live.HUD_DIMMING}
+    assert _plan(**{"accessibility.pixel_shift.rate": (1, 2)})[0] is None
+    assert _plan(**{"input.interaction_mode": (False, True)})[0] is None
+
+
+def test_a_visualizer_look_leaf_comes_from_the_registry_and_other_leaves_rebuild():
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+    descriptor = iter_all_visualizer_mode_descriptors()[0]
+    look = f"{descriptor.setting_prefixes[0]}synth"
+    plan, _ = _plan(**{"widgets.spotify_visualizer": ({look: 1}, {look: 2})})
+    assert plan.groups == {live.VISUALIZER_LOOK}
+    assert _plan(**{"widgets.spotify_visualizer": ({"mode": "a"}, {"mode": "b"})})[0] is None
+    assert _plan(**{"widgets.spotify_visualizer": ({"enabled": True}, {"enabled": False})})[0] is None
+
+
+def test_every_table_group_is_a_known_group_and_no_applier_holds_a_key_name():
+    groups = {live.CHROME, live.CARD_FRAME, live.SHADOW, live.FAMILY, live.VISUALIZER_LOOK, live.VISUALIZER_HUD,
+              live.HUD_INPUT, live.HUD_DIMMING}
+    for rules in live.APPEARANCE_TABLE.values():
+        assert set(rules.values()) <= groups
+    assert set(live.FLAT_APPEARANCE_KEYS.values()) <= groups
+
+
+def test_the_applier_reads_groups_never_key_names(monkeypatch):
+    """A key the table maps to CHROME is applied as chrome: the applier knows the group, not the key."""
+    monkeypatch.setitem(live.APPEARANCE_TABLE, "synth_root", {"*": live.CHROME})
+    plan, why = _plan(**{"synth_root": ({"a": 1}, {"a": 2})})
+    assert plan is not None and plan.groups == {live.CHROME}, why
+    calls: list[str] = []
+    manager = SimpleNamespace(
+        has_visualizer_card=lambda: False, replace_widgets_snapshots=lambda: calls.append("snapshot"),
+        apply_live_card_chrome=lambda: calls.append("chrome"),
+        apply_live_family_appearance=lambda ids=None: calls.append("families"))
+    assert live.apply_live_appearance(manager, plan, lambda: calls.append("resume")) is None
+    assert calls == ["snapshot", "chrome", "families", "resume"]
+
+
+def test_a_visualizer_leaf_belongs_to_exactly_the_mode_whose_prefix_it_has():
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+    first, second = iter_all_visualizer_mode_descriptors()[:2]
+    mine = f"{first.setting_prefixes[0]}synth"
+    assert live.visualizer_leaf_belongs_to_mode(mine, first.mode_id)
+    assert live.visualizer_leaf_belongs_to_mode(f"preset_{first.mode_id}", first.mode_id)
+    assert not live.visualizer_leaf_belongs_to_mode(f"preset_{first.mode_id}", second.mode_id)
+    plan, _ = _plan(**{"widgets.spotify_visualizer": ({mine: 1}, {mine: 2})})
+    assert plan.visualizer_leaves == frozenset({mine})
+
+
+# --- the close path ------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def live_rig(rig):  # noqa: F811
+    """The journal rig with a display manager that records the ORDER of everything the close asks of it."""
+    order: list[str] = []
+    manager = rig.engine.display_manager
+    manager.has_visualizer_card = lambda: bool(getattr(manager, "card", False))
+    manager.replace_widgets_snapshots = lambda: order.append("snapshot")
+    manager.apply_live_card_chrome = lambda: order.append("chrome")
+    manager.apply_live_family_appearance = lambda ids=None: order.append(("families", None if ids is None else sorted(ids)))
+    manager.request_live_visualizer_reactivation = lambda leaves=None: order.append("activation") or True
+    manager.apply_live_expanded_overlays = lambda: order.append("overlays")
+    manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
+    manager.set_settings_session_park = lambda on: order.append("park" if on else "unpark") or rig.park.append(bool(on)) or True
+    rig.order = order
+    rig.live_manager = manager
+    return rig
+
+
+def _clock_leaf():
+    return list(require_canonical_default("widgets.clock.bg_color"))
+
+
+def _look_edit():
+    """A real per-mode look leaf of the first registered mode, moved from its canonical default (the store drops unknown
+    keys): ``(store key, new value)``."""
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+    section = require_canonical_default("widgets.spotify_visualizer")
+    prefix = iter_all_visualizer_mode_descriptors()[0].setting_prefixes[0]
+    name, value = next((k, v) for k, v in section.items()
+                       if k.startswith(prefix) and isinstance(v, float) and not isinstance(v, bool))
+    return f"widgets.spotify_visualizer.{name}", round(value + 0.1, 3)
+
+
+def test_an_appearance_only_session_keeps_the_generation_and_applies_in_order(live_rig):
+    """`_apply_appearance_in_place` / `session.live_plan` in `_after_dialog_destroyed`."""
+    rig = live_rig
+    rig.open()
+    manager = rig.engine.display_manager
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    rig.manager.set("widgets.clock.bg_color", [*_clock_leaf()[:3], 7])
+    rig.manager.set("widgets.shadows.blur_radius", 9)
+    rig.manager.set("input.widget_glow_intensity", 33)
+    rig.manager.set("accessibility.dimming.opacity", 44)
+    _close(rig)
+    assert rig.stops == [] and rig.engine.display_manager is manager        # the same generation, never stopped
+    assert rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark", ("hud", True)]   # dimming: menus refresh
+    assert rig.engine._settings_session is None and rig.engine._settings_dialog_active is False
+
+
+def test_a_family_only_session_restyles_only_that_instance_and_skips_the_scene(live_rig):
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.clock3.bg_color", [*_clock_leaf()[:3], 7])
+    _close(rig)
+    assert rig.stops == []
+    assert rig.order == ["park", "snapshot", ("families", ["clock3"]), "unpark"]
+
+
+def test_the_visualizer_activation_is_issued_after_the_unpark_and_after_the_hud_steps(live_rig):
+    """The `resume()` call between the families and the Visualizer in `apply_live_appearance`."""
+    rig = live_rig
+    rig.open()
+    key, value = _look_edit()
+    rig.manager.set(key, value)
+    rig.manager.set("widgets.spotify_visualizer.fullscreen_overlays.font_size", 31)
+    rig.manager.set("input.halo_shape", "synth")
+    _close(rig)
+    assert rig.stops == []
+    assert rig.order == ["park", "snapshot", "unpark", "overlays", ("hud", False), "activation"]
+    assert rig.order.index("unpark") < rig.order.index("activation")    # and the activation is the last word
+
+
+def test_a_halo_only_session_does_not_refresh_menus(live_rig):
+    rig = live_rig
+    rig.open()
+    rig.manager.set("input.halo_shape", "synth")
+    _close(rig)
+    assert rig.order == ["park", "snapshot", "unpark", ("hud", False)]
+
+
+def test_an_unknown_key_rebuilds_and_nothing_is_applied(live_rig):
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.clock.timezone", "synth/zone")
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+    assert rig.order == ["park"]
+
+
+def test_a_mixed_session_rebuilds_without_applying_the_known_half(live_rig):
+    """`classify_changes` answers None for the whole set when one key is unknown."""
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    rig.manager.set("synth_l2.alpha", 1)
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+    assert rig.order == ["park"]
+
+
+def test_a_note_outside_the_store_beside_an_appearance_change_rebuilds(live_rig):
+    from core.settings import session_changes
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    session_changes.note_runtime_state_changed_outside_store("synth preset file")
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+
+
+def test_changed_sources_beside_an_appearance_change_rebuild(live_rig):
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    rig.engine._sources_changed_during_settings = True
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+
+
+@pytest.mark.parametrize("where", ["chrome", "families", "activation", "hud"])
+def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
+    """Any exception inside the one apply call, or an owner that refuses, falls back to the full rebuild."""
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+    rig = live_rig
+    manager = rig.engine.display_manager
+
+    def boom(*_a, **_k):
+        raise RuntimeError("synth failure")
+
+    if where == "chrome":
+        manager.apply_live_card_chrome = boom
+    elif where == "families":
+        manager.apply_live_family_appearance = boom
+    elif where == "activation":
+        manager.request_live_visualizer_reactivation = lambda leaves=None: False     # a refusal, not an exception
+    else:
+        manager.apply_live_hud_presentation = boom
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    rig.manager.set("input.halo_shape", "synth")
+    rig.manager.set(*_look_edit())
+    with caplog.at_level("WARNING"):
+        _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+    warnings = [r for r in caplog.records if "not applied in place" in r.getMessage()]
+    assert len(warnings) == 1
+    # The fallback rebuild starts from the state an ordinary changed close stops in: parked. A failure after the unpark
+    # parks again; a failure before it never unparked.
+    unparked = "unpark" in rig.order
+    assert unparked == (where in {"activation", "hud"})
+    if where == "hud":
+        # An admitted activation cannot be withdrawn by the re-park, so none is issued before the HUD step has succeeded.
+        assert "activation" not in rig.order
+    assert rig.park[-1] is True                               # the last word on the park is "parked", on every path
+    assert rig.park == ([True, False, True] if unparked else [True])
+    if unparked:
+        assert rig.order[-1] == "park" and rig.order.index("unpark") < len(rig.order) - 1
+
+
+def test_a_failing_plan_is_no_plan_and_the_close_rebuilds(live_rig, monkeypatch, caplog):
+    """An exception while planning must not escape `decide_close` (the session would stay set): rebuild."""
+    rig = live_rig
+
+    def boom(_changes):
+        raise RuntimeError("synth classifier failure")
+
+    monkeypatch.setattr(live, "classify_changes", boom)
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    with caplog.at_level("WARNING"):
+        _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+    assert rig.engine._settings_session is None
+    assert [r for r in caplog.records if "plan failed" in r.getMessage()]
+
+
+def test_a_visualizer_card_blocks_the_keys_it_takes_at_construction(live_rig):
+    rig = live_rig
+    rig.live_manager.card = True
+    rig.open()
+    rig.manager.set("widgets.shadows.blur_radius", 9)
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+
+
+def test_the_same_shadow_edit_applies_when_no_visualizer_card_is_admitted(live_rig):
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.shadows.blur_radius", 9)
+    _close(rig)
+    assert rig.stops == [] and rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark"]
+
+
+def test_a_widget_theme_change_rebuilds_even_beside_a_known_appearance_key(live_rig):
+    """The theme question's answer: no in-place path, so `widget_theme_changes` keeps it a rebuild (`_plan_live_apply`
+    refuses any reason that is not a changed store key)."""
+    import dataclasses
+    from ui.widget_theme_active import DEFAULT_DARK_WIDGET_THEME, get_active_widget_theme, set_active_widget_theme
+    rig = live_rig
+    original = get_active_widget_theme()
+    try:
+        rig.open()
+        rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+        set_active_widget_theme(dataclasses.replace(DEFAULT_DARK_WIDGET_THEME, name="Synthetic L2-b Theme"))
+        _close(rig)
+    finally:
+        set_active_widget_theme(original)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+
+
+def test_a_generation_that_is_not_the_sessions_is_not_applied_to(live_rig):
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    rig.engine.display_manager._runtime_generation = 99
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+
+
+# --- the five families, real presentations offscreen ------------------------------------------------------------------------
+
+_FAMILIES = ("clock", "media", "gmail", "reddit", "weather")
+
+
+def _moved(widget_id: str, leaf: str):
+    value = require_canonical_default(f"widgets.{widget_id}.{leaf}")
+    if isinstance(value, (list, tuple)):
+        channels = list(value)
+        channels[0] = (int(channels[0]) + 40) % 256
+        return channels
+    if isinstance(value, float) or leaf.endswith("opacity"):
+        return 0.5 if abs(float(value) - 0.5) > 1e-6 else 0.25
+    if isinstance(value, bool):
+        return not value
+    raise AssertionError(f"no way to move {widget_id}.{leaf}")
+
+
+def _bound(qt_app, generation, widget_id, widgets, shadows, **kw):
+    from tests.test_qtquick_family_binder import _binder, _make_runtime
+    from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
+    runtime, factory = _make_runtime(qt_app, generation)
+    binder = _binder(runtime, adapters=default_ordinary_family_adapters(), shadow_values=shadows, **kw)
+    built = binder.bind(widgets)
+    return runtime, factory, binder, built
+
+
+def _close_runtime(qt_app, runtime, factory):
+    runtime.close_runtime()
+    factory.deleteLater()
+    qt_app.processEvents()
+
+
+def _shadows(delta=0):
+    base = dict(require_canonical_default("widgets.shadows"))
+    base["enabled"] = True
+    base["direction"] = "SE"
+    base["blur_radius"] = float(base.get("blur_radius", 8)) + delta
+    return base
+
+
+def _global(**moved):
+    return {**require_canonical_default("widgets.global"), **moved}
+
+
+def _chrome_moves():
+    from rendering.quick.widgets.surface_material import NORMAL, SURFACE_MATERIALS
+    material = next(m for m in SURFACE_MATERIALS if m not in {NORMAL, "inherit", "theme"})
+    return {"surface_material": material, "widget_opacity_adjust": 0.2, "border_surface_mode": material,
+            "header_surface_mode": material}
+
+
+def _card_properties(presentation):
+    from rendering.quick.widgets.host import _CARD_STYLE_BINDINGS
+    return {name: presentation.item.property(name) for name, _attribute in _CARD_STYLE_BINDINGS}
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("widget_id", _FAMILIES)
+@pytest.mark.parametrize("kind", ["colours", "opacity_and_border", "global_chrome", "border_width", "borderless"])
+def test_a_live_applied_family_equals_a_fresh_bind_of_the_same_store(qt_app, widget_id, kind):
+    """`apply_live_appearance` presents what `bind` of the new store would: model config and style, and the card's QML
+    properties (the materials, the border width, the borderless latch and the effective opacity included)."""
+    before = {widget_id: {"enabled": True}, "global": _global()}
+    if kind == "global_chrome":
+        after = {widget_id: {"enabled": True}, "global": _global(**_chrome_moves())}
+    elif kind == "border_width":
+        width = require_canonical_default("widgets.global.card_border_width_px")
+        after = {widget_id: {"enabled": True}, "global": _global(card_border_width_px=float(width) + 3.0)}
+    elif kind == "borderless":
+        latch = bool(require_canonical_default("widgets.global.borderless"))
+        after = {widget_id: {"enabled": True}, "global": _global(borderless=not latch)}
+    else:
+        leaves = ("color", "bg_color") if kind == "colours" else ("bg_opacity", "border_color", "border_opacity")
+        after = {widget_id: {"enabled": True, **{leaf: _moved(widget_id, leaf) for leaf in leaves}}, "global": _global()}
+    runtime, factory, binder, built = _bound(qt_app, 901, widget_id, before, _shadows())
+    fresh_runtime, fresh_factory, fresh_binder, fresh_built = _bound(qt_app, 902, widget_id, after, _shadows(3))
+    try:
+        if widget_id not in built or widget_id not in fresh_built:
+            pytest.skip(f"{widget_id} is not admitted in this offscreen rig")
+        presentation = binder.presentation_for_widget_id(widget_id)
+        stale_style, stale_card = presentation.model.style, _card_properties(presentation)
+        applied = binder.apply_live_appearance(after, _shadows(3), [widget_id])
+        assert applied == (widget_id,)
+        fresh = fresh_binder.presentation_for_widget_id(widget_id)
+        assert binder.presentation_for_widget_id(widget_id) is presentation          # the same owner, not a rebuilt one
+        assert presentation.model.config == fresh.model.config
+        assert presentation.model.style == fresh.model.style
+        assert presentation.model.style != stale_style                               # the apply really moved the projection
+        assert _card_properties(presentation) == _card_properties(fresh)
+        assert _card_properties(presentation) != stale_card
+    finally:
+        _close_runtime(qt_app, fresh_runtime, fresh_factory)
+        _close_runtime(qt_app, runtime, factory)
+
+
+@pytest.mark.qt
+def test_a_clock_whose_display_mode_moved_since_bind_is_refused_before_anything_is_touched(qt_app):
+    """The Clock's mode is owned by its mode switch: a projection of another mode is not applied half way."""
+    from rendering.quick.widgets.family_binder import LiveApplyUnavailable
+    default_mode = require_canonical_default("widgets.clock.display_mode")
+    other_mode = "analog" if default_mode != "analog" else "digital"
+    before = {"clock": {"enabled": True}, "global": _global()}
+    runtime, factory, binder, built = _bound(qt_app, 903, "clock", before, _shadows())
+    try:
+        assert "clock" in built
+        presentation = binder.presentation_for_widget_id("clock")
+        config_before, style_before = presentation.model.config, presentation.model.style
+        after = {"clock": {"enabled": True, "display_mode": other_mode, "bg_color": _moved("clock", "bg_color")},
+                 "global": _global()}
+        with pytest.raises(LiveApplyUnavailable):
+            binder.apply_live_appearance(after, _shadows(), ["clock"])
+        assert presentation.model.config == config_before and presentation.model.style == style_before
+    finally:
+        _close_runtime(qt_app, runtime, factory)
+
+
+@pytest.mark.qt
+def test_every_family_of_a_global_apply_is_checked_before_the_first_is_touched(qt_app):
+    """A global change over five bound families plus one without an entry changes none of them."""
+    from rendering.quick.widgets.family_binder import LiveApplyUnavailable
+    before = {"clock": {"enabled": True}, "system_stats": {"enabled": True}, "global": _global()}
+    runtime, factory, binder, built = _bound(qt_app, 906, "clock", before, _shadows())
+    try:
+        if "system_stats" not in built:
+            pytest.skip("system_stats is not admitted in this offscreen rig")
+        presentation = binder.presentation_for_widget_id("clock")
+        style_before = presentation.model.style
+        with pytest.raises(LiveApplyUnavailable):
+            binder.apply_live_appearance({**before, "global": _global(**_chrome_moves())}, _shadows(), None)
+        assert presentation.model.style == style_before
+    finally:
+        _close_runtime(qt_app, runtime, factory)
+
+
+@pytest.mark.qt
+def test_the_scene_chrome_entries_follow_the_new_snapshot(qt_app):
+    """`DisplayManager._apply_quick_card_chrome` over a real scene: the menu and Visualizer frame material follow."""
+    from engine.display_manager import DisplayManager
+    from rendering.quick.widgets.surface_material import SURFACE_MATERIALS, NORMAL
+    from tests.test_qtquick_family_binder import _make_runtime
+    runtime, factory = _make_runtime(qt_app, 905)
+    try:
+        material = next(m for m in SURFACE_MATERIALS if m not in {NORMAL, "inherit", "theme"})
+        manager = DisplayManager.__new__(DisplayManager)
+        manager._shadow_values_snapshot = _shadows()
+        unit = SimpleNamespace(runtime=runtime)
+        manager._widgets_config_snapshot = {"global": {"surface_material": NORMAL}}
+        assert manager._apply_quick_card_chrome(unit) and all(manager._apply_quick_card_chrome(unit))
+        root = runtime.scene_controller._scene_root
+        manager._widgets_config_snapshot = {"global": {"surface_material": material}}
+        assert all(manager._apply_quick_card_chrome(unit))
+        assert root.property("contextMenuSurfaceMaterial") == material
+        manager._widgets_config_snapshot = {"global": {"surface_material": NORMAL}}
+        assert all(manager._apply_quick_card_chrome(unit))
+        assert root.property("contextMenuSurfaceMaterial") == NORMAL
+    finally:
+        _close_runtime(qt_app, runtime, factory)
+
+
+def test_the_manager_replaces_its_snapshot_and_never_edits_the_held_one(settings_manager):
+    from engine.display_manager import DisplayManager
+    manager = DisplayManager.__new__(DisplayManager)
+    manager.settings_manager = settings_manager
+    held = {"global": {"widget_opacity_adjust": 0.0}}
+    manager._widgets_config_snapshot = held
+    manager._shadow_values_snapshot = {}
+    settings_manager.set("widgets.global.widget_opacity_adjust", 0.3)
+    manager.replace_widgets_snapshots()
+    assert manager._widgets_config_snapshot is not held
+    assert held == {"global": {"widget_opacity_adjust": 0.0}}
+    assert manager._widgets_config_snapshot["global"]["widget_opacity_adjust"] == 0.3
+    assert manager._shadow_values_snapshot
