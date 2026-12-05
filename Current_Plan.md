@@ -2426,6 +2426,21 @@ follow-ups with their evidence folders).
     A1's negative control), then the engine-owned asynchronous session with no `exec()`: a no-change open and
     close keeps displays, owners and the Visualizer; a changed setting still takes the full rebuild at close; the
     `/s` saver and CONFIG stay on the legacy route. Gates A1 (50 no-change cycles) and A9's no-change half.
+    - Operator, 5 Dec (a question, "think about it, not an order"): "You plan to keep the visualizer running while
+      live settings are open? Is this ideal? ... For when studios are open however we must pause the visualizer or
+      accept a double cost ... when we change items in live settings and come out we do not poison visualizer
+      frames, performance or memory usage." Lead's ruling, sent to the agent: kept, not running. The production
+      Visualizer is parked for the whole Settings session under the design's Settings parking reason (resources
+      and engine retained, no tick, no render, no capture lease), a Studio opened from Settings never unparks it
+      (so no double cost), and it resumes at close with rebased clocks, a fenced first frame and a fade. Gate
+      additions: its counters and GPU time are flat while the session is open; after 50 cycles the settled
+      pacing figures and memory sit within the run's own baseline; the first frame after each resume is current.
+      What a parked Visualizer shows (held frame, dimmed or not) is ruled when the agent reports.
+  - [ ] Audit, operator 5 Dec ("double check that no settings that depended on the old constant rewrite settings
+    are broken, I believe visualizer technical keys used to"): read-only, Opus Medium, agent `a9728251ffc96df32`.
+    Normalisation or stripping done only at serialise time, keys that exist only because a full dump wrote them,
+    listeners that relied on whole-root notices, cross-file derived values, and one technical-key edit traced
+    end to end (edit, write, notice, running Visualizer and worker, restart, mode switch).
     The measured half of L0 (round-trip costs, resource census, GC baseline) waits for displays. A harness that
     drives the real dialog without patching `exec` is L1's first deliverable, since none exists.
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
