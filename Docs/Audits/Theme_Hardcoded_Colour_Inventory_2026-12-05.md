@@ -18,7 +18,7 @@ Search used QColor, named colours, RGB/RGBA, hex, QML opacity/vector and alpha o
 | `ui/onboarding/selection_pages.py:463`, `:465` | `QColor(0,0,0,165)`, `QColor(245,247,250)` | Onboarding selection frame's progress badge fill and text | Fixed local painter colours; no theme role read here. |
 | `ui/tabs/widgets_tab_defaults.py:326-329` | `#7fe0a3`, `#ffbd70`, `#ff8585`, `rgba(255,255,255,175)` | Cache operation success, warning, error and information status text | Fixed trailing styles; no role read at these sites. |
 | `ui/tabs/widgets_tab_steam.py:218-221`; `ui/tabs/shared_styles.py:1700-1701` | `#72d696`, `#efad5a`, `#ed7777`, `#d0d0d0` | Steam connection status text states | Fixed shared ready/attention colours and local error/pending colours; no theme role read at these sites. |
-| `ui/settings_theme_spec.py:78-83` | Frosted white mix `0.5`, alpha floor `176`; Mica floor `216`; Smoked desaturation `0.6`, black mix `0.5`, alpha floor `168` | Native material tint derivation | `NativeBackdropStyle.tint` owns the authored input; recipe coefficients are fixed by `NativeBackdropStyle.native_tint`, not separate roles. |
+| `ui/settings_theme_spec.py:80-85` | Frosted white mix `0.5`, alpha floor `176`; Mica floor `216`; Smoked desaturation `0.6`, black mix `0.5`, alpha floor `168` | Native material tint derivation | `NativeBackdropStyle.tint` owns the authored input; recipe coefficients are fixed by `NativeBackdropStyle.native_tint`, not separate roles. |
 | `rendering/quick/qml/MediaSeekBar.qml:20-21` | `#4dffffff`, `#ffffffff` | Seek track and fill component fallback | `media.progress.track` / `media.progress.fill`, `ui/widget_visual_roles.py`; Media model applies explicit overrides first (`rendering/quick/widgets/media.py:437-445`). |
 | `rendering/quick/qml/MediaSeekBar.qml:23`, `:25` | `#00000000` | Seek shadow and glow component fallback | `media.progress.shadow` / `media.progress.glow`, same role owner; actual Media caller supplies model values. |
 | `rendering/quick/qml/MediaSeekBar.qml:59` | Fill RGB with alpha `0.18` | Hover seek preview | `media.progress.fill` supplies RGB; this alpha is fixed locally and has no independent role at this site. |
@@ -51,3 +51,16 @@ Search used QColor, named colours, RGB/RGBA, hex, QML opacity/vector and alpha o
 ## Independent surfaces identified for continued tracing
 
 Settings shell and native backdrop; Settings controls and popups; ordinary card and border; branded header; Media transport surface, volume track and filled level, mute child, seek track/fill/glow/shadow; Context Menu and submenu; fullscreen Now Playing card, bar, artwork frame and controls; edit-hover and layout controls; system audio OSD. Their existence as separate surfaces does not itself decide that each needs a new theme role. Header, transport and volume children share the existing per-display backdrop when material is active; fullscreen Now Playing uses Normal. Existing explicit family overrides must be included when deriving any future baseline.
+
+## Additional Settings paint helpers
+
+| File:line | Fixed value or expression | Element painted / scope | Existing covering role and owner |
+| --- | --- | --- | --- |
+| `ui/widgets/bucket_tree.py:127` | rail colour alpha times `0.42` | Settings bucket hierarchy connector rails | `SettingsThemeSpec.bucket_rail_color()` supplies the RGB/alpha; multiplier is fixed in the painter. |
+| `ui/widgets/theme_filter.py:26` | input ink alpha times `0.75`, floor 1 | Theme-filter clear glyph | `control.input.text` supplies base colour, `ui/settings_theme_spec.py`; alpha transform is fixed locally. |
+| `ui/widgets/theme_filter.py:77` | `setAlpha(255)` | Autocomplete popup surface | `combo.popup.surface` supplies RGB; painter replaces authored alpha with full opacity. |
+| `ui/onboarding/arrange.py:170`, `:185` | selected accent alpha `255` and drop-target wash `34` | Arrange display target outline and wash | `control.list.selected_accent` supplies RGB; painter fixes the two alphas. |
+| `ui/onboarding/arrange.py:209`, `:211` | fill alpha floor `225`; border alpha `255` selected / `225` hovered / `165` otherwise | Arrange widget tile fill and outline | `control.list.selected_surface` or `control.button.hover_surface` / `control.button.surface`, and `control.button.border`, supply RGB; state alpha is fixed. |
+| `ui/onboarding/arrange.py:226` | `control.button.text` RGB with alpha `150` | Arrange tile size annotation | Existing `control.button.text` role covers base RGB, fixed annotation alpha. |
+| `ui/onboarding/selection_pages.py:480-484` | border alpha `200`, track `190`, selected handle `235`, hovered handle `255` | Prominent onboarding scrollbar | `control.button.border`, `control.button.surface`, `control.list.selected_accent` supply RGB; each stated alpha is fixed in QSS helper. |
+
