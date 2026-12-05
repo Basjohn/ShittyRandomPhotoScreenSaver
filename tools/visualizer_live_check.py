@@ -1296,6 +1296,12 @@ def main(argv: list[str] | None = None) -> int:
     clip = None if args.clip == "none" else Path(args.clip).resolve()
     if args.gpu_units is not None and "--gpu-pass-timing" not in args.app_arg:
         args.app_arg.append("--gpu-pass-timing")
+    # Before any window, QML engine or display manager exists, in the parent AND in the hidden --runner entry (a direct
+    # runner call must not bypass the parent's gate): a visible run needs a named, non-primary screen.
+    gate = live_check_display_guard.guard_runner_entry if args.runner else live_check_display_guard.guard_visible_run
+    refused = gate(args.display, tool="tools/visualizer_live_check.py")
+    if refused:
+        return refused
     if args.runner:
         _runner(args.out, args.seconds, args.visible, clip, args.clip_start, args.mode,
                 parse_display_off(args.display_off) if args.display_off else None, args.settings_roundtrip,
@@ -1306,10 +1312,6 @@ def main(argv: list[str] | None = None) -> int:
                 gpu_units=args.gpu_units, still_frames=args.still_frames, still_gap_ms=args.still_gap_ms,
                 settings_session=args.settings_session)
         return 0
-    # Before any window, QML engine or display manager exists: a visible run needs a named, non-primary screen.
-    refused = live_check_display_guard.guard_visible_run(args.display, tool="tools/visualizer_live_check.py")
-    if refused:
-        return refused
     out = artifact_paths.checked_output(args.out) if args.out is not None else default_out(args)
     if clip is not None and not clip.exists():
         raise SystemExit(f"recording not found: {clip}")
