@@ -102,7 +102,7 @@ def _refused_key(changes, why: str) -> str | None:
 
 def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) -> None:
     from engine.settings_live_apply import (
-        PARKED_DEFERRED_GROUPS,
+        HELD_FOR_CLOSE_GROUPS,
         apply_live_appearance,
         classify_changes,
         presented_value,
@@ -132,9 +132,9 @@ def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) ->
             session.live_blocked = (blocker, frozenset(changes))
         logger.debug("[SETTINGS_SESSION] Edit not applied live serial=%s: %s", session.serial, why)
         return
-    live_plan = without_groups(plan, PARKED_DEFERRED_GROUPS)
+    live_plan = without_groups(plan, HELD_FOR_CLOSE_GROUPS)
     if live_plan is None:
-        return                             # only what the close applies after the unpark
+        return                             # only what the close applies (after the unpark, or the sources' rebuild)
     if session.widget_theme_changes():
         return                             # the families would project the new theme: the close rebuilds for it
     if live_plan.needs_no_visualizer_card and manager.has_visualizer_card():
@@ -147,7 +147,7 @@ def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) ->
                        "rebuilds", session.serial, sorted(changes)[:12], reason)
         return
     for key, (shown, current) in changes.items():
-        session.presented[key] = presented_value(key, shown, current, PARKED_DEFERRED_GROUPS)
+        session.presented[key] = presented_value(key, shown, current, HELD_FOR_CLOSE_GROUPS)
     session.live_outstanding = set(session.outstanding_changes(peek, changes))
     logger.debug("[SETTINGS_SESSION] Edit applied live serial=%s groups=%s held=%s", session.serial,
                  sorted(live_plan.groups), sorted(session.live_outstanding))

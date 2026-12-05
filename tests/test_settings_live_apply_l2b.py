@@ -113,7 +113,8 @@ def test_a_visualizer_look_leaf_comes_from_the_registry_and_other_leaves_rebuild
 
 def test_every_table_group_is_a_known_group_and_no_applier_holds_a_key_name():
     groups = {live.CHROME, live.CARD_FRAME, live.SHADOW, live.FAMILY, live.VISUALIZER_LOOK, live.VISUALIZER_MODE,
-              live.VISUALIZER_STORE_READ, live.VISUALIZER_HUD, live.HUD_INPUT, live.HUD_DIMMING}
+              live.VISUALIZER_STORE_READ, live.VISUALIZER_HUD, live.HUD_INPUT, live.HUD_DIMMING, live.SOURCES,
+              live.DIALOG_READ}
     for rules in live.APPEARANCE_TABLE.values():
         assert set(rules.values()) <= groups
     assert set(live.FLAT_APPEARANCE_KEYS.values()) <= groups
@@ -256,13 +257,20 @@ def test_a_note_outside_the_store_beside_an_appearance_change_rebuilds(live_rig)
     assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
 
 
-def test_changed_sources_beside_an_appearance_change_rebuild(live_rig):
+def test_changed_sources_beside_an_appearance_change_rebuild_when_the_sources_cannot_be_rebuilt_in_place(
+        live_rig, monkeypatch, tmp_path):
+    """L3-c: a source change is the SOURCES group of the plan; when its in-place rebuild fails, nothing else is applied
+    and the close takes the rebuild with the source change handed on (the full case is in the L3-c tests)."""
+    from engine import engine_handlers as h
     rig = live_rig
+    monkeypatch.setattr(h, "reinitialize_sources_in_place", lambda engine: rig.order.append("sources") or False)
     rig.open()
     rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    rig.manager.set("sources.folders", [str(tmp_path / "synth")])
     rig.engine._sources_changed_during_settings = True
     _close(rig)
-    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park", "sources"]
+    assert rig.engine._sources_changed_during_settings is True
 
 
 @pytest.mark.parametrize("where", ["chrome", "families", "activation", "hud"])
