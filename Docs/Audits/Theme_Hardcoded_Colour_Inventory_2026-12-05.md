@@ -89,3 +89,9 @@ Settings shell and native backdrop; Settings controls and popups; ordinary card 
 **Unverified side issue:** `widgets/spotify_visualizer/expanded_overlays.py:34-62` appears to omit `card_fill_opacity_adjust` and `bar_fill_opacity_adjust` from its projected overlay map, while `ExpandedVisualizerOverlays.qml:304` and `:923` read those keys. Verify the actual publication chain and targeted behavior before classifying this as a defect; inventory-only scope does not alter product code.
 
 
+
+| File:line | Fixed value or expression | Element painted / scope | Existing covering role and owner |
+| --- | --- | --- | --- |
+| `rendering/quick/qml/shaders/surface_material.frag:108-111`, `:215-219` | White `vec3(1.0)` haze, multiplicative smoke darkening, tint alpha interpolated between material coefficients | Shared material face and border shading | The host provides semantic face/border tint; fixed coefficients are `MaterialSurface.qml` vectors. Shader white/black treatments are renderer recipe, not authored colour roles. |
+| `rendering/quick/qml/shaders/surface_material.frag:120`, `:124`, `:126-127`, `:225` | `0.35 + 0.65 * facing`, `0.10 * sheen` | Shared material face/ring highlight | Fixed shader treatment modulated by material parameters; no separate theme role. |
+| `rendering/quick/qml/shaders/surface_material.frag:152`, `:170`, `:179` | `vec3(1.0)` | Material contrast-guard lift for dark ink | Technical contrast correction from host ink and guard calculations; not an independent authored surface colour. |
