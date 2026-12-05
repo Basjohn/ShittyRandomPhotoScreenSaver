@@ -21,6 +21,7 @@ callbacks and service leases. Legacy stays for ``/s``, CONFIG and every build th
 """
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Mapping
 from copy import deepcopy
@@ -114,6 +115,21 @@ class SettingsSession:
         # rebuild (None: none, ``live_refusal`` says why), taken from the journal before it is discarded.
         self.live_plan = None
         self.live_refusal = ""
+        # L2-c, the per-edit apply while the dialog is open (``engine.settings_live_edit``). ``presented``: per key a live
+        # apply presented, the stored value the display now shows (a key not in it shows its journal start value).
+        # ``live_outstanding``: keys whose stored value the display does not show yet (withheld or held for the close).
+        # ``live_failed``: why an apply failed part-way (the close then rebuilds); ``live_disabled``: why no further
+        # per-edit apply runs this session. The pending keys are filled by ``record`` on the writing thread.
+        self.presented: dict[str, Any] = {}
+        self.live_outstanding: set[str] = set()
+        self.live_failed = ""
+        self.live_disabled = ""
+        self.live_applies = 0
+        self.live_poster = None
+        self._live_post = None
+        self._live_lock = threading.Lock()
+        self._live_pending: set[str] = set()
+        self._live_posted = False
 
     def read_begin_state(self) -> None:
         try:
@@ -141,6 +157,88 @@ class SettingsSession:
                     self.journal[key] = previous[key]
                 if key.startswith("metadata."):
                     self.revert_blocker = self.revert_blocker or "store metadata changed"
+        self.note_live_keys(keys)
+
+    # --- L2-c: the per-edit apply's bookkeeping (the apply itself is ``engine.settings_live_edit``) -------------------
+    def attach_live_post(self, post) -> None:
+        """``post()`` asks the GUI thread for one drain (a queued signal emission: it posts, it never runs the drain)."""
+        self._live_post = post
+
+    def note_live_keys(self, keys) -> None:
+        """Observer side (writing thread, store lock held): remember the keys and post ONE drain for everything that
+        arrives before it runs. Records only: no store call, no logging; the post is a queued emission."""
+        post = self._live_post
+        if post is None or self.live_disabled:
+            return
+        with self._live_lock:
+            self._live_pending.update(str(key) for key in keys)
+            if self._live_posted:
+                return
+            self._live_posted = True
+        post()
+
+    def post_live_if_pending(self) -> None:
+        """Keys that arrived while the session was not OPEN yet (the open phase) get their drain now."""
+        post = self._live_post
+        if post is None or self.live_disabled:
+            return
+        with self._live_lock:
+            if not self._live_pending or self._live_posted:
+                return
+            self._live_posted = True
+        post()
+
+    def defer_live_keys(self) -> None:
+        """GUI side, before OPEN: keep the keys; ``post_live_if_pending`` posts their drain when the session opens."""
+        with self._live_lock:
+            self._live_posted = False
+
+    def take_live_keys(self) -> set[str]:
+        """GUI side: the keys noted since the last drain (the next note posts a new drain)."""
+        with self._live_lock:
+            keys, self._live_pending = self._live_pending, set()
+            self._live_posted = False
+        return keys
+
+    def detach_live(self) -> None:
+        self._live_post = None
+        self.live_poster = None
+        with self._live_lock:
+            self._live_pending.clear()
+            self._live_posted = False
+
+    def outstanding_changes(self, peek, keys) -> dict[str, tuple[Any, Any]]:
+        """``{key: (what the display presents, what is stored)}`` for the keys of ``keys`` with a runtime consumer whose
+        stored value the display does not show. The display shows ``presented[key]`` after a live apply, else the
+        session's start value (the journal). A key with no start value counts (``UNREADABLE``: it never classifies);
+        a key that is neither presented nor journaled (a revert restored it and the display never left it) does not."""
+        changes: dict[str, tuple[Any, Any]] = {}
+        for key in keys_needing_runtime_rebuild(keys):
+            if key in self.presented:
+                shown = self.presented[key]
+            elif key in self.journal:
+                shown = self.journal[key]
+            elif key in self.unjournaled:
+                shown = UNREADABLE
+            else:
+                continue
+            current = peek(key)
+            if shown is not UNREADABLE and current is not UNREADABLE and same_ignoring_inert_leaves(key, current, shown):
+                continue
+            changes[key] = (shown, current)
+        return changes
+
+    def display_stale_keys(self, settings_manager) -> list[str]:
+        """Presented keys whose stored value moved away from what a live apply presented (a later edit the per-edit
+        path did not apply, a revert that restored a key the display had left): the close must act on them even when
+        the journal no longer names them."""
+        peek = getattr(settings_manager, "peek_store_key", None)
+        if not self.presented:
+            return []
+        if not callable(peek):
+            return sorted(self.presented)
+        return sorted(key for key, shown in self.presented.items()
+                      if not same_ignoring_inert_leaves(key, peek(key), shown))
 
     def net_changed_keys(self, settings_manager) -> list[str]:
         """The written keys with a runtime consumer whose stored value now differs from the session's start (sorted).
@@ -175,6 +273,8 @@ class SettingsSession:
     def discard_journal(self) -> None:
         self.journal.clear()
         self.unjournaled.clear()
+        self.presented.clear()
+        self.live_outstanding.clear()
         self.begin_widget_theme = self.begin_widget_catalog = _UNREAD
 
     def end(self) -> None:
@@ -186,9 +286,11 @@ class SettingsSession:
         return set().union(*self.writes.values())
 
     def stop_observing(self) -> None:
+        """No more store records and no more per-edit applies (a drain already posted finds nothing to do)."""
         remove, self._remove_observer = self._remove_observer, None
         if remove is not None:
             remove()
+        self.detach_live()
 
 
 _serial = 0
@@ -286,6 +388,12 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
 
     session.read_begin_state()
     try:
+        from engine import settings_live_edit
+        settings_live_edit.attach(engine, session)      # L2-c: the observer's records post one GUI-thread drain
+    except Exception:
+        logger.warning("[SETTINGS_SESSION] Per-edit appearance apply unavailable serial=%s; the close decides", session.serial,
+                       exc_info=True)
+    try:
         removed = engine.settings_manager.observe_store_changes(session.record)
         session._remove_observer = removed
         session.observed = removed is not None
@@ -380,6 +488,7 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
     session.state = OPEN
     session.phase = PHASE_SESSION
     session.opened_at = time.perf_counter()
+    session.post_live_if_pending()
     logger.info("[SETTINGS_SESSION] open complete serial=%s ms=%.1f open_writes=%d", session.serial,
                 (session.opened_at - session.request_start) * 1000, len(session.writes[PHASE_OPEN]))
 
@@ -645,10 +754,17 @@ def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[b
     state changed outside the store that have no identity to compare, and the sources deferred while Settings was open."""
     session.stop_observing()
     try:
-        reasons = session.net_changed_keys(getattr(engine, "settings_manager", None))
+        settings_manager = getattr(engine, "settings_manager", None)
+        # L2-c: a key a live apply presented counts while its stored value differs from what is presented, even when it
+        # is back at its start value (a revert of a live-applied edit whose drain has not run).
+        reasons = keys_needing_runtime_rebuild(
+            set(session.net_changed_keys(settings_manager)) | set(session.display_stale_keys(settings_manager)))
         net_keys = list(reasons)
         if not session.observed:
             reasons.append("<store keeps no change record>")
+        if session.live_failed:
+            # The display may hold part of a failed apply: only the full rebuild is known to end it.
+            reasons.append(f"<a live apply failed: {session.live_failed}>")
         reasons.extend(session.widget_theme_changes())
         reasons.extend(outside_store_changes_since(session.outside_mark))
         sources_changed = bool(getattr(engine, "_sources_changed_during_settings", False))
@@ -678,10 +794,15 @@ def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reas
     if not callable(peek):
         session.live_refusal = "the store cannot be read for the current values"
         return
-    from engine.settings_live_apply import classify_changes
+    from engine.settings_live_apply import LiveApplyPlan, classify_changes
 
-    changes = {key: (session.journal.get(key, ABSENT) if key in session.journal else UNREADABLE, peek(key))
-               for key in net_keys}
+    # Each key is compared with what the display PRESENTS (L2-c: a live apply's value, else the start value), so what
+    # the per-edit path already applied is neither applied again nor missed. Nothing outstanding: the empty plan (the
+    # snapshot and the unpark only) keeps the generation.
+    changes = session.outstanding_changes(peek, net_keys)
+    if not changes:
+        session.live_plan = LiveApplyPlan(frozenset(), frozenset(), tuple(net_keys))
+        return
     session.live_plan, session.live_refusal = classify_changes(changes)
 
 

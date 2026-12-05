@@ -14,6 +14,10 @@ Two parts, one owner of each:
   the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds. Nothing
   is retained across the call.
 
+L2-c calls the same two parts per committed edit while the dialog is open (``engine.settings_live_edit``), without the
+groups that need the running Visualizer (``PARKED_DEFERRED_GROUPS``) and with a resume that does nothing; the close then
+plans only what the display does not present yet.
+
 The Widget theme is never classified here: its typography input (``WidgetThemeTypography``, a ``constant`` ``light``
 property built once per scene factory, no setter or notify) and the Visualizer card's colours (taken at construction) have no
 in-place path, so ``widget_theme.*`` keys fall to the rebuild by being absent from the table (and the session's
@@ -209,6 +213,45 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
     if not groups:
         return None, "no appearance leaf changed"
     return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes)), frozenset(visualizer_leaves)), ""
+
+
+#: L2-c: groups whose entries need the RUNNING Visualizer (the same-mode activation; the expanded overlays, whose
+#: display-style retarget starts a fade-through on the owner's transition clock, which does not run while parked). While
+#: the Settings session parks the Visualizer they are not applied per edit; their leaves stay unpresented and the close
+#: applies them through L2-b's path, after the unpark. Every other group's entry is a scene or controller setter that
+#: L2-b already calls before the unpark (chrome, frame, shadow, families) or that touches no Visualizer state (HUD).
+PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_HUD})
+
+
+def without_groups(plan: LiveApplyPlan, groups: frozenset[str]) -> LiveApplyPlan | None:
+    """``plan`` without ``groups`` (None: nothing is left to apply)."""
+    kept = plan.groups - groups
+    if not kept:
+        return None
+    return LiveApplyPlan(frozenset(kept), plan.family_ids, plan.keys,
+                         plan.visualizer_leaves if VISUALIZER_LOOK in kept else frozenset())
+
+
+def presented_value(key: str, baseline: Any, current: Any, held_groups: frozenset[str]) -> Any:
+    """The stored value of ``key`` the display presents once every group except ``held_groups`` of the change
+    ``baseline -> current`` is applied: ``current`` when nothing of the change is held, ``baseline`` for a held flat key,
+    else ``baseline`` with every changed leaf that is not held taken from ``current`` (a new map; neither input is
+    changed). Inert leaves stay as ``baseline`` has them (they are left out of every comparison)."""
+    leaves = _changed_leaves(key, baseline, current)
+    if leaves is None:
+        return baseline if FLAT_APPEARANCE_KEYS.get(key) in held_groups else current
+    held = {leaf for leaf in leaves if _group_of_leaf(key, leaf) in held_groups}
+    if not held:
+        return current
+    merged = dict(baseline)
+    for leaf in leaves:
+        if leaf in held:
+            continue
+        if leaf in current:
+            merged[leaf] = current[leaf]
+        else:
+            merged.pop(leaf, None)
+    return merged
 
 
 def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[], Any]) -> str | None:
