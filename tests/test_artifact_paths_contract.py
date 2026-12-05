@@ -56,6 +56,21 @@ NOT_EVIDENCE = {
     "tools/frozen_build_audit.py": "frozen-build audit report beside the build it audits",
     "tools/defaults_foundry_core.py": "atomic in-place writes of authored defaults",
     "tools/artifact_migration.py": "one-off move of the legacy evidence roots into the layout (reads them by name)",
+    "tools/linux_native_inventory.py": "--json is written where the caller says: .github/workflows/native-module-linux.yml "
+                                       "line 138 and the Linux Guide pass task paths outside the layout; "
+                                       "tools/github_remote_build.py imports it",
+    "tools/windows_product_native_probe.py": "--report is a build log under logs/: .github/workflows/windows-build.yml "
+                                             "line 127 and scripts/venv/build_nuitka*.ps1 pass it",
+    "tools/linux_deb_dependencies.py": "--output is a package receipt at an absolute path that tools/linux_deb_package.py "
+                                       "reads (Docs/Guides/Linux_Guide.md)",
+    "tools/linux_deb_package.py": "--output is the release .deb at an absolute path (Linux_Guide.md), consumed by the "
+                                  "Linux release steps",
+    "tools/linux_media_service_proof.py": "--output is a Linux service diagnostic folder at an absolute path "
+                                          "(Linux_Guide.md section 8), run on Linux outside the layout",
+    "tools/linux_package_stage.py": "--output is the package stage that tools/linux_deb_dependencies.py, "
+                                    "linux_deb_package.py and linux_appimage_package.py read",
+    "tools/linux_payload_inventory.py": "--output is a receipt that tools/linux_package_stage.py and tools/linux_build.py "
+                                        "consume (Linux_Guide.md)",
 }
 
 # PNG writers whose PNGs are fixtures or temporary inputs, not evidence (rule 3 only).
@@ -66,7 +81,12 @@ PNG_NOT_EVIDENCE = {
     "tools/srpss_border_core.py": "Border Studio: the operator's own image re-encoded with the SRPSS border as release "
                                   "media, in a folder the operator picks (not evidence)",
     "tools/srpss_border_studio.py": "Border Studio GUI over srpss_border_core (still format choice and file filters)",
-    "tools/live_check_stills.py": "the live check's --stills: PNGs inside the live check's own run folder "
+    "tools/linux_appimage_extract.py": "icon PNGs inside the AppImage extraction stage that tools/linux_appimage_package.py "
+                                       "verifies (product assets, Linux_Guide.md)",
+    "tools/linux_appimage_package.py": "icon PNGs staged into the AppImage payload (product assets, Linux_Guide.md)",
+    "tools/linux_package_stage.py": "icon PNGs staged into the package payload read by linux_deb_package.py and "
+                                    "linux_appimage_package.py (product assets)",
+    "tools/live_check_stills.py":"the live check's --stills: PNGs inside the live check's own run folder "
                                   "(artifact_paths.evidence_dir), written in place so a failed run keeps its stills",
 }
 
