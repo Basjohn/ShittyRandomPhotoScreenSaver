@@ -342,6 +342,11 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     dialog.reset_defaults_btn.setObjectName("resetDefaultsButton")
     dialog.reset_defaults_btn.clicked.connect(dialog._on_reset_to_defaults_clicked)
     button_row.addWidget(dialog.reset_defaults_btn)
+    revert_box = getattr(dialog, "revert_changes_box", None)
+    if revert_box is not None and getattr(dialog, "revert_control_placement", "") == "about":
+        button_row.addWidget(revert_box)     # Revert Changes beside Reset to Defaults (plan L2-d candidate)
+        dialog._revert_box_placed = True
+        revert_box.setVisible(getattr(dialog, "_revert_link", None) is not None)
 
     dialog.export_visualizers_btn = OutlinedButton("Export Visualizers", role="secondary")
     dialog.export_visualizers_btn.setObjectName("exportVisualizersButton")

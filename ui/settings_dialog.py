@@ -109,6 +109,14 @@ def _dialog_corner_radius() -> float:
 # Four invisible resize grips sit just inside the rounded border (logical px).
 SETTINGS_SIZE_GRIP_INSET = 4
 
+#: Where Revert Changes sits (plan L2-d): "sidebar" (above the pinned Quick Start button), "title_bar" (left of the
+#: window buttons) or "about" (the About tab's button row, beside Reset to Defaults). The operator picks from the mock.
+REVERT_CONTROL_PLACEMENT = "sidebar"
+
+
+def _settings_count_text(count: int) -> str:
+    return "1 setting" if count == 1 else f"{count} settings"
+
 
 def _install_settings_dialog_theme(theme: SettingsThemeSpec) -> None:
     """Install live shell colours without altering the edge geometry."""
@@ -606,7 +614,9 @@ class SettingsDialog(QDialog):
     - Dark theme
     - Sidebar tabs including Themes between Accessibility and About
     """
-    
+
+    revert_control_placement = REVERT_CONTROL_PLACEMENT
+
     def __init__(self, settings_manager: SettingsManager,
                  animation_manager: AnimationManager,
                  parent: Optional[QWidget] = None,
@@ -1137,6 +1147,14 @@ class SettingsDialog(QDialog):
             if not descriptor.pinned_bottom:
                 sidebar_layout.addWidget(self._tab_button_by_key[descriptor.key])
         sidebar_layout.addStretch()
+        self._build_revert_control()
+        if self.revert_control_placement == "sidebar":
+            sidebar_layout.addWidget(self.revert_changes_box)
+            self._revert_box_placed = True
+        elif self.revert_control_placement == "title_bar":
+            title_layout = self.title_bar.layout()
+            title_layout.insertWidget(title_layout.indexOf(self.title_bar.minimize_btn), self.revert_changes_box)
+            self._revert_box_placed = True
         sidebar_layout.addSpacing(16)
         for descriptor in self._tab_descriptors:
             if descriptor.pinned_bottom:
@@ -1862,24 +1880,7 @@ class SettingsDialog(QDialog):
             logger.debug("Failed to capture tab state on close", exc_info=True)
         
         # First let already-built tabs commit any tab-local coalesced edits.
-        # Never use _get_tab_instance here: close must not construct a dormant
-        # Settings tab merely to flush it.  Visualizers uses this boundary for
-        # slider chatter (for example Rainbow Speed) that may still be inside
-        # its short UI coalescer when the user closes Settings.
-        for key in self._tab_keys:
-            tab = self.__dict__.get(f"{key}_tab")
-            if tab is None:
-                continue
-            flush_tab = getattr(tab, "flush_pending_changes", None)
-            if not callable(flush_tab):
-                continue
-            try:
-                flush_tab()
-            except Exception:
-                logger.exception(
-                    "[SETTINGS_PERSIST] Failed to flush built tab %s on close",
-                    key,
-                )
+        self.settle_pending_tab_saves()
 
         # Settings completion is an explicit durability boundary.  Routine
         # control changes only enqueue persistence; one bounded close flush
@@ -1901,6 +1902,181 @@ class SettingsDialog(QDialog):
         except Exception:
             pass
         super().closeEvent(event)
+
+    def settle_pending_tab_saves(self, *, cancel: bool = False) -> None:
+        """Every built tab's coalesced edit still waiting for the store: written now (close, the durability boundary)
+        or dropped (``cancel``: Revert Changes, before its write-back, so a stale edit cannot land after it).
+
+        Never uses _get_tab_instance: a dormant tab is not constructed merely to settle it (it has nothing pending).
+        Visualizers uses this boundary for slider chatter (for example Rainbow Speed) that may still be inside its
+        short UI coalescer. A tab that can only flush is flushed on cancel too: that write precedes the write-back,
+        so the session's journal (first old value per key) still returns it.
+        """
+        for key in self._tab_keys:
+            tab = self.__dict__.get(f"{key}_tab")
+            if tab is None:
+                continue
+            settle = getattr(tab, "cancel_pending_changes", None) if cancel else None
+            if not callable(settle):
+                settle = getattr(tab, "flush_pending_changes", None)
+            if not callable(settle):
+                continue
+            try:
+                settle()
+            except Exception:
+                logger.exception("[SETTINGS_PERSIST] Failed to %s built tab %s", "cancel" if cancel else "flush", key)
+
+    # --- Revert Changes (plan L2-d): only on the engine-owned session route --------------------------------------
+
+    def _build_revert_control(self) -> None:
+        """The Revert Changes control: hidden until a live Settings session attaches (``attach_session_revert``).
+
+        Placed by ``REVERT_CONTROL_PLACEMENT``; the About placement is filled in when that tab is built."""
+        from ui.widgets.outlined_button import OutlinedButton
+        box = QWidget(self)          # a hidden child until its placement's layout takes it
+        box.setObjectName("revertChangesBox")
+        horizontal = self.revert_control_placement == "title_bar"
+        layout = QHBoxLayout(box) if horizontal else QVBoxLayout(box)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8 if horizontal else 4)
+        self.revert_changes_btn = OutlinedButton("Revert Changes", role="secondary")
+        self.revert_changes_btn.setObjectName("revertChangesButton")
+        self.revert_changes_btn.setEnabled(False)
+        self.revert_changes_btn.clicked.connect(self._on_revert_changes_clicked)
+        self.revert_changes_reason = QLabel()
+        self.revert_changes_reason.setObjectName("revertChangesReason")
+        self.revert_changes_reason.setWordWrap(not horizontal)
+        shared_styles.apply_shared_label_style(self.revert_changes_reason, "INFO_LABEL_STYLE")
+        self.revert_changes_reason.setVisible(False)
+        if horizontal:
+            layout.addWidget(self.revert_changes_reason)
+            layout.addWidget(self.revert_changes_btn)
+        else:
+            layout.addWidget(self.revert_changes_btn)
+            layout.addWidget(self.revert_changes_reason)
+        box.setVisible(False)
+        self.revert_changes_box = box
+        self._revert_box_placed = False
+        self._revert_link = None
+        self._revert_popup = None
+
+    def attach_session_revert(self, link) -> None:
+        """The live Settings session's link (``engine/settings_session_revert.py``): the control appears and follows it."""
+        self._revert_link = link
+        link.stateChanged.connect(self._sync_revert_control)
+        self.revert_changes_box.setVisible(self._revert_box_placed)
+        self._sync_revert_control()
+
+    def _sync_revert_control(self) -> None:
+        link = self._revert_link
+        if link is None:
+            return
+        state = link.state()
+        button, reason = self.revert_changes_btn, self.revert_changes_reason
+        busy = self._revert_popup is not None
+        button.setEnabled(state.available and not busy and not self._closing)
+        if state.blocker:
+            text = f"Revert is not available: {state.blocker}."
+            reason.setText(text[:1].upper() + text[1:])
+            reason.setVisible(True)
+            button.setToolTip(reason.text())
+        else:
+            reason.setVisible(False)
+            if not state.open:
+                button.setToolTip("Settings is closing.")
+            elif state.count:
+                button.setToolTip(
+                    f"Return the {_settings_count_text(state.count)} changed since Settings opened.")
+            else:
+                button.setToolTip("Nothing has changed since Settings opened.")
+
+    def _revert_confirmation_message(self, count: int) -> str:
+        return (
+            f"Return the {_settings_count_text(count)} changed since Settings opened to the values they had "
+            "then?<br><br>"
+            "This cannot undo saved preset and theme files, account sign-ins, cache clears or folder scans."
+        )
+
+    def build_revert_confirmation(self, count: int) -> StyledPopup:
+        """The confirmation, the dialog's own styled popup (Keep Changes is the default answer)."""
+        return StyledPopup(
+            self,
+            "Revert Changes",
+            self._revert_confirmation_message(count),
+            icon_type="warning",
+            buttons=[("Revert", "revert"), ("Keep Changes", "keep")],
+            default_button_index=1,
+        )
+
+    def _on_revert_changes_clicked(self) -> None:
+        link = self._revert_link
+        if link is None or self._revert_popup is not None or self._closing or self._guided_setup_panel is not None:
+            return
+        state = link.state()
+        if not state.available:
+            self._sync_revert_control()
+            return
+        popup = self.build_revert_confirmation(state.count)
+        popup.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        self._revert_popup = popup
+        self.revert_changes_btn.setEnabled(False)
+        # open(), not exec(): window modal over Settings, no nested event loop under the live display generation.
+        popup.finished.connect(self._on_revert_confirmation_finished)
+        popup.open()
+
+    def _on_revert_confirmation_finished(self, _result: int = 0) -> None:
+        popup, self._revert_popup = self._revert_popup, None
+        confirmed = popup is not None and popup.result_value == "revert"
+        if confirmed and not self._closing:
+            self.revert_session_changes()
+        self._sync_revert_control()
+
+    def revert_session_changes(self):
+        """Cancel the tabs' pending coalesced saves, write the session's journal back, re-read every control from the
+        store, and say plainly what did not return. Returns the session's ``RevertResult`` (None without a session)."""
+        link = self._revert_link
+        if link is None:
+            return None
+        self.settle_pending_tab_saves(cancel=True)
+        result = link.revert()
+        try:
+            self._reload_after_revert()
+        except Exception:
+            logger.exception("[SETTINGS] Controls could not be re-read after Revert Changes")
+        if not result.reverted:
+            self._show_revert_outcome(
+                "Revert Failed",
+                f"Nothing was reverted: {result.reason}." if not result.unrestored else
+                f"The revert stopped part-way ({result.reason}).<br><br>"
+                f"{_settings_count_text(len(result.unrestored)).capitalize()} kept "
+                f"{'its' if len(result.unrestored) == 1 else 'their'} changed value: "
+                f"{', '.join(result.unrestored[:8])}{' …' if len(result.unrestored) > 8 else ''}.",
+                "error")
+        elif result.unrestored:
+            self._show_revert_outcome(
+                "Revert Incomplete",
+                f"{_settings_count_text(len(result.unrestored)).capitalize()} could not be returned: "
+                f"{', '.join(result.unrestored[:8])}{' …' if len(result.unrestored) > 8 else ''}.",
+                "warning")
+        self._sync_revert_control()
+        return result
+
+    def _show_revert_outcome(self, title: str, message: str, icon: str) -> None:
+        popup = StyledPopup(self, title, message, icon_type=icon)
+        popup.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        self._revert_outcome_popup = popup
+        popup.open()
+
+    def _reload_after_revert(self) -> None:
+        """Every control follows the store again: the built tabs (themes re-derived first), Layout, Arrange and Quick
+        Start; tabs not built yet read the store when they are built."""
+        self._reload_all_tab_settings()
+        layout = self.__dict__.get("layout_tab")
+        for refresh in (getattr(layout, "refresh", None),
+                        getattr(getattr(layout, "arrange", None), "refresh", None),   # keeps an unapplied draft
+                        getattr(self.__dict__.get("quick_start_tab"), "refresh", None)):
+            if callable(refresh):
+                refresh()
 
     def _schedule_shell_shadow_refresh(self) -> None:
         return

@@ -1604,6 +1604,15 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         if getattr(self, "_save_coalesce_pending", False) and not getattr(self, "_loading", False):
             self._save_settings_now()
 
+    def cancel_pending_changes(self) -> None:
+        """Drop a coalesced edit that has not reached the store (Revert Changes, before its write-back)."""
+        handle = getattr(self, "_save_coalesce_handle", None)
+        if handle is not None:
+            handle.cancel()
+            self._save_coalesce_handle = None
+        self._save_coalesce_token = getattr(self, "_save_coalesce_token", 0) + 1
+        self._save_coalesce_pending = False
+
     def _save_settings_now(self, token: int | None = None) -> None:
         """Perform the actual settings save (called by coalesce timer)."""
         if token is not None and token != getattr(self, "_save_coalesce_token", 0):
