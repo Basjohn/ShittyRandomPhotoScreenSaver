@@ -2543,12 +2543,16 @@ Context
     Two audits and a re-check. Not proved: release on the engine-worker path (needs a worker process), the
     worker's stop-then-configure ordering, pixels. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
   - [ ] L3-a Widget family on and off (L): disable only through Edit Save, no re-admit.
-  - [ ] L3-h Audio source (M): no settings key and no backend selector yet (question in section 2).
+  - Not built: L3-h audio source. No settings key and no backend selector exist; source selection is SMP's
+    feature and is built live from the start there (decision in section 2).
   - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
     rebuild (operator, 5 Dec); it takes the labelled fallback.
 
 - [x] Seen nearby, checked with L3-c (6 Dec): `engine_lifecycle.py:811` is covered (the teardown stops the
   coordinator and timer first); the refresh timer defect was real and is fixed.
+- [ ] Defect (L3-d, decided 6 Dec): after a live mode switch, a custom Visualizer rectangle stored in the old
+  single-profile form stays with the old mode; a restart moves it to the new mode. Make the Settings switch
+  and the menu switch end where a fresh start from the same store does, with a test against the fresh start.
 - [ ] Side defects (L3-b audits, 6 Dec), none chased:
   - The `[VIS_ROUTING]` trace is emitted once per generation, so a live admission is not traced there.
   - A topology change deferred during a session can make the live unit choice differ until the replay rebuilds.
@@ -3257,17 +3261,26 @@ Context
   and Growing Pains on their groove) for a seamless wrap, not at the earlier quiet-to-hot windows. Keep the seam, or
   restore the quiet-to-hot arc?
 
-- **Question:** do you want DLSS, FSR and VRS rows in Settings before a renderer admits them (8.10c-e)?
-- **Question:** do you want the Tkinter Build Foundry ported (Foundry UX, section 1)?
-- **Question:** do you want GPU history to carry on seamlessly across a monitor move (N3.9)?
-- **Question:** who needs a live audio-source switch (L3-h)? If only the future SMP, it waits for it.
-- **Question:** do the hierarchical sub-semantics stay in the unified theme (M4, 1B.8)?
-- **Question:** which modes actually read adaptive to your ear (the learned-levels list in section 3)? Only those are
-  moved to fixed scales.
-- **Question:** after a live mode switch from Settings, should a custom Visualizer rectangle still stored in the
-  old single-profile form follow to the new mode (as a restart does) or stay with the old mode (as the menu
-  switch does today)? Only old installs are affected.
-- **Question:** does the Preset 4 tag gate (7.1) stay as a lead look only, never a test?
+Decided by the lead from the project and its architecture (6 Dec; operator: "Why do you not make these
+engineering decisions based on the project and architecture?"). The operator may overrule any of them.
+- **Decided:** no DLSS, FSR or VRS row appears before a renderer admits the method. 8.10c already says to expose
+  only admitted methods; a row with nothing behind it is a dead control.
+- **Decided:** the Build Foundry port to PySide6 stays a queued tool box at its place in section 1. It is not on
+  the path of live settings or SMP and does not go ahead of them.
+- **Decided:** N3.9 is built as its box says (a copy through the job thread, Extruded Bubble's drift first), at
+  its place in the native order. Only history whose loss is visible on the move is carried.
+- **Decided:** L3-h is not built in L3. No audio-source key or backend selector exists, and the saver and the
+  Dashboard capture the system output. Source selection is SMP's feature: when SMP adds the key it is built live
+  from the start through the shared audio source owner (`core/media/audio_shared_source.py`), never as a rebuild.
+- **Decided:** the hierarchical sub-semantics stay in the unified theme, on the condition already written in
+  their box: resolved once at theme load and on change into flat per-element values, zero recurring work.
+- **Decided:** which modes are adaptive is measured, not asked: a mode goes to fixed scales when its level
+  scaling is learned at run time and whole-song traces on the recorded music show its gain differing between
+  songs. The list in section 3 is filled from those traces.
+- **Decided:** after a live mode switch from Settings, a custom Visualizer rectangle stored in the old
+  single-profile form follows to the new mode, as a restart does: a live change must end where a fresh start
+  from the same store would. The menu switch is brought to the same rule. (defect box in 1B.8)
+- **Decided:** the Preset 4 tag gate (7.1) is a lead look only, never a test. Presets are operator-mutable.
 
 ## 3. Lead and agents: active, paused and queued work
 
