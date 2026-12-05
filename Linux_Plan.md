@@ -221,10 +221,21 @@ Use selected profile/API cases with explicit capability limits and separately at
 
 - [x] Links open directly; Windows helper never scheduled/written; Gmail desktop check; Qt folder opening.
 - [x] Theme material underlay for Glass/Acrylic; orbit Qt grab; folder spelling follows OS rules.
-- [x] Owner-only `plain::` credential files; no-plaintext tests are strict xfail off Windows.
-- [ ] **Operator decision: Linux credential encryption.** Secret Service via `secretstorage` (needs a keyring
-  daemon; GNOME/KDE have one) would let Gmail OAuth tokens and Steam persist like DPAPI. Until decided,
-  Gmail OAuth re-authorises each session and Steam stays unavailable on Linux.
+- [x] Linux credential protection source port: `core/secret_service_key.py` supplies one per-user key from
+  Secret Service; `core/windows/dpapi.py` seals `sskey::` files with AES-256-GCM. Steam save/load/availability,
+  Gmail OAuth, legacy-token migration and IMAP use the protected platform format. Linux rejects `plain::`
+  protected-file payloads; legacy OAuth JSON migration encrypts before replacement. Missing/locked/cancelled/
+  malformed keyrings fail closed; an encrypted Secret Service transport session is required before key I/O.
+  A missing default collection is refused, never implicitly created. Windows DPAPI bodies, file
+  paths/write behavior and legacy `plain::` reads remain unchanged. Dependencies are Linux-marked only.
+- [ ] **Awaiting Validation, native Linux best effort:** run the focused credential gates with the pinned
+  SecretStorage/cryptography dependencies and a test-owned unlocked Secret Service collection; verify
+  absent/locked/cancelled prompt behavior, first-use across simultaneous Dashboard/saver processes and
+  owner-only atomic files. Review synchronous unlock responsiveness (SecretStorage 3.4.1 waits for its
+  prompt; there is no timeout/cancellation addition in this slice). Windows-host source-contract proof
+  uses a fake keyring with real AES-GCM, not a daemon or native `flock`; native Linux is unavailable.
+  Keys are looked up per operation rather than cached. Deleting/replacing a key makes existing files
+  unreadable and requires reauthentication; reads never create a replacement, a later save may do so.
 - [x] Texture adoption and image-pool retention bound on Linux; app-volume live listener.
 - [ ] Optional: KWin/picom blur-behind for Glass on desktops that offer it (refines the opaque underlay).
 
@@ -357,6 +368,12 @@ resurrect a parallel long-lived branch, reset main or rewrite history.
 
 ## 7. Unrelated findings (not Linux work)
 
+- Preexisting Windows credential writer concurrency hazards remain outside this Linux-only slice:
+  `core/steam/credentials.py` uses shared fixed `.tmp` names for credential/metadata replacement;
+  `core/gmail/gmail_oauth.py::_save_credentials` and `core/windows/dpapi.py::save_encrypted` write
+  the Windows target directly. These Windows bodies were intentionally preserved. A future admitted
+  shared-storage slice should use simultaneous test-owned writers/replace failure controls to verify
+  old-or-new whole-file publication without changing protected content or Windows credential format.
 - `tests/test_visualizer_presets.py`: 3 failures on HEAD (Waveform preset JSON lacks `mode`; Sine pill disabled — Sine since retired).
 - Stale tests failing on every OS (seen in the Linux suite, not Linux work): authored preset/content drift
   (`test_visualizer_preset_completeness` 13, `test_defaults_schema_authority`, `test_onboarding_selection` missing
