@@ -716,7 +716,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         4b: the one-file load ignores the v2 file's `profile` field (a v2 file of another profile would be
         adopted). Not verified by anyone: two real processes on one profile, real power loss, an installed
         older build.
-    - [ ] Slice 4b, the callers (agent `ae0ff732f8e9d0f44`, Sonnet 5.5 Medium, dispatched 5 Dec): `tools/settings_reverse_split.py` (writes
+    - [x] Slice 4b, the callers (agent `ae0ff732f8e9d0f44`, Sonnet 5.5 Medium, landed 5 Dec): `tools/settings_reverse_split.py` (writes
       `settings_v2.json` through the retained one-file serialiser, then removes the v3 set); the installers' reset
       lines delete the v3 set (proven at the next build the operator calls); `backup_settings` deleted;
       `_write_migration_backup` through the shared atomic helper; `_ensure_widgets_defaults` normalises;
@@ -724,11 +724,55 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       readers and the tests that name the profile file; invariants I1 to I5 each proven through the public calls;
       the contract's superseded rows rewritten to the landed design; the one-file load checks the v2 file's
       `profile` field (audit, low).
+      Landed with the lead's review fixes (the reverse tool exits 1 on a refusal; the 4a audit's note test now
+      asserts the refusal). New `tools/profile_copy.py` (tools read a scratch copy through a real manager). The
+      Dashboard profile's earlier name `Screensaver_MC` is accepted by the profile check (the real Dashboard file
+      carries it). Lead's rulings: `_ensure_widgets_defaults` keeps storing as it does (normalising there breaks
+      the test that pins no migration during the default merge, and that test is the contract);
+      `_write_migration_backup` stays on the manager's thread at init (a writer-thread route would be a second
+      writer path). Not verified: the installers until the next build; the probe's `--launch` path; I1 to I5 have
+      tests in `tests/test_settings_change_set.py` but no negative controls, and whether I2 drives
+      `apply_layout_slot` itself is unchecked (both go to the slice 4 audit).
     - [ ] Slice 4 audit (fresh Opus 5.5 Medium, independent of both; operator, 5 Dec: "use Opus Medium for audits
       on strong targets going forward, this will also show us its behaviour and reliability", so the lead records
       here how the audit behaved: what it found, anything wrong or invented): the audit bar's receipts checked against the
       diff, with a mutation per crash-table row (remove C0, swap C3 and C4, skip the fsync, drop an owner from the
       union) that a test must catch.
+    - [ ] **Operator's direction for the Settings work (5 Dec, verbatim):** "Make sure settings is still moving in
+      the overall correct direction where we achieve safe live settings for eventual SMP, minimize teardowns to
+      when strictly needed (visualizer can pause or fade out and fade in), fix pointless writes of huge unrelated
+      sections and of course the root, the camera position saving stall in 3D modes without losing that
+      functionality." Mapping: live settings and teardown are L0-L7 below (its least-disruption hierarchy already
+      names park and fade); the two write items are slices 5 and 6 here. Same day: "Make the best long term
+      architectural decisions for settings, it seems like you are already thinking in good directions." So the
+      lead rules the settings architecture for the long term (L0-L7 and SMP in view), not the cheapest patch.
+    - [ ] Slice 5, writes in proportion (after the slice 4 audit): after 4a a single key still serialises the
+      whole 654 KB `main` file and callers still store whole roots (`set("widgets", ...)`, the Visualizer section
+      as one value). First an inventory with measurements (read-only): every caller that stores a root or a whole
+      section for a one-field change, what each write serialises, and which sections make `main` large. Then the
+      lead rules between narrower keys at the callers and a further owner file, by the numbers.
+      Inventory, 5 Dec (agent `a58ddfe2f0c588774`, real profile copy; the 654 KB / 171 KB figures above were the
+      padded synthetic baseline): on the real profile `main` is 113 KB (0.7 ms) and the Visualizer file is 648 KB
+      (about 6 ms per write, every mode switch, preset change, tab save and Studio commit). 536 KB of that is one
+      value stored twice, byte-equal: the Shockwave Grid terrain heightmap (`shockwave_grid_terrain`, 268 KB) in
+      the section and again in the Custom cache. Whole-root callers are not the cost: the change set already
+      names exact children, the strict gate stops unchanged repeats (0 revisions), and no widgets-root write
+      dirtied the Visualizer owner. No write at startup, Settings open, or open and close untouched. The one
+      recurring write without a real change: switching Settings tabs sets `ui.last_tab_key` and
+      `ui.last_tab_index` as separate calls outside a change set (`ui/settings_dialog.py:1690`, 10 switches made
+      16 revisions and about 1 MB of writes). Not measured: Studio open and close, saver start and exit, how often
+      Studio commits fire, whether a Studio edit also rewrites the Custom cache.
+      Lead's ruling: narrower caller keys buy nothing and splitting `main` is not worth it. The work is (1) the
+      terrain leaves the ordinary Visualizer write (its own owner file, written only when the terrain changed,
+      stored once when the section's and the cache's copies are equal), designed after the camera diagnosis so
+      both land on one writer change; (2) the tab-switch writes become one change set. The design goes through
+      the contract first, as slice 2 did.
+      Side defect from it: `get("display")` returns canonical defaults, not the stored `display.*` leaves, so a
+      caller that round-trips it would change `show_on_monitors` and `render_backend_mode` (no product caller
+      seen doing so; check when L0's impact map reaches `display`).
+    - [ ] Slice 6, the camera save stall in the 3D modes: saving the camera position (Save Camera, Keep View)
+      stalls the frame; the function stays. Diagnosis first (root cause with a measured trace: which write, which
+      thread, how long, what it serialises), then the fix inside the store's one writer.
     - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
       caller (slice 2 names the restore owner, then it goes); the Settings-tab save writes the Custom cache and the
       section as two revisions (slice 3's change set); `_ensure_widgets_defaults` stores the raw `widgets` root
@@ -1840,8 +1884,15 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       with 3 re-offers and none after; `tests/test_studio_paused_native_warmup.py`; 53 Studio tests pass on main.
     - [ ] Lead confirms on the real Studio (paused Voxel Sphere goes live without a seek), with the next real-window
       check.
-    - [ ] Side defect (agent's report, fails with and without the fix; diagnosis agent `ad6715804f0415014` dispatched 5 Dec, root cause first, read-only in
-      the main checkout because it needs the core): `tests/test_studio_exit_every_mode.py` fails 12 tests and a
+    - [x] Side defect, fixed by the lead 5 Dec (diagnosis agent `ad6715804f0415014`): a real leak and two stale
+      tests. `StudioShellHost` connected slots that reached the shell to its items' move and reparent signals
+      (30 Nov, `1d3104e08`) and never disconnected them, so Qt kept every closed session (shell, bridge,
+      controller, edit session, surface). The shell now records each connection and undoes them in `retire`, and
+      the slots no longer reach the shell. The two logging tests opened a made-up mode the native-only shell
+      refuses (29 Nov, `5a023f75b`); they run a real Spectrum session. `tests/test_studio_switch_rows_click.py`
+      imported a helper that no longer exists (could not be collected). Not checked: the visible window path on
+      a real exit (same shell code). Was:
+      `tests/test_studio_exit_every_mode.py` fails 12 tests and a
       teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
       `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
       `tests/test_studio_header_layout.py` failed on a stale `StudioShellHost` signature (repaired 5 Dec, 37 pass);
