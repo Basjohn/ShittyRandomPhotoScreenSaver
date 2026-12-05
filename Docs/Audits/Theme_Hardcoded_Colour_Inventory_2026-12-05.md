@@ -64,3 +64,20 @@ Settings shell and native backdrop; Settings controls and popups; ordinary card 
 | `ui/onboarding/arrange.py:226` | `control.button.text` RGB with alpha `150` | Arrange tile size annotation | Existing `control.button.text` role covers base RGB, fixed annotation alpha. |
 | `ui/onboarding/selection_pages.py:480-484` | border alpha `200`, track `190`, selected handle `235`, hovered handle `255` | Prominent onboarding scrollbar | `control.button.border`, `control.button.surface`, `control.list.selected_accent` supply RGB; each stated alpha is fixed in QSS helper. |
 
+
+## Edit guide and shared capsule sites
+
+| File:line | Fixed value or expression | Element painted / scope | Existing covering role and owner |
+| --- | --- | --- | --- |
+| `rendering/quick/qml/CustomLayoutGuideUnderlay.qml:30`, `:43` | `#3a555a60` every fourth line, otherwise `#1c45494e` | Vertical and horizontal edit grid | Fixed local paint; no theme role is read. |
+| `rendering/quick/qml/CustomLayoutGuideUnderlay.qml:55`, `:64` | `#7061666c` | Absolute display-centre cross, both axes | Fixed local paint; no theme role is read. |
+| `rendering/quick/qml/CustomLayoutGuideUnderlay.qml:73` | `#746a6f76` | Safe-gutter frame | Fixed local paint; transparent fill is structural. |
+| `rendering/quick/qml/CustomLayoutGuideUnderlay.qml:86`, `:99` | `#a8737981` | Vertical and horizontal centering snap guides | Fixed local paint; no theme role is read. |
+| `rendering/quick/qml/CustomLayoutOverlay.qml:22-24` | `#000000`, `#ffffff`, `#ffffff` | Edit close-button face, border, glyph properties | Fixed local paint properties; their callers include close and other editing controls. No theme role read here. |
+| `rendering/quick/qml/CustomLayoutOverlay.qml:28-31` | `#e01b1e23`, `#ee353a41`, `#c0777d86`, `#f2f4f7` | Transfer button face, hover face, border and glyph | Fixed local paint properties; no theme role read here. |
+| `rendering/quick/qml/CustomLayoutOverlay.qml:32-35` | `#d05f656d`, `#e6d7dbe0`, `#e06f757d`, `#f1d7dbe0` | Content-envelope frame, cage, pivot and pivot border | Fixed local properties; no theme role read here. |
+| `rendering/quick/qml/CustomLayoutOverlay.qml:3502-3503` | semantic anchor `#dc7a8088`, otherwise `#a85f656d` | Child role edit outline | Fixed state colours; no role read. |
+| `rendering/quick/qml/CustomLayoutOverlay.qml:3512` | `#df9ba1a9` | Child column span | Fixed local paint; no theme role read. |
+| `rendering/quick/qml/CustomLayoutOverlay.qml:3540`, `:3542`, `:3548` | `#eb252a30`, `#d08c929a`, `#e3e6e9ed` | Thin child move grip surface, border, mark | Fixed local paints; no theme role read. |
+| `rendering/quick/qml/AchievementCapsule.qml:19-20`, `:23`, `:25`, `:28` | `#26c7d5e0`, `#91c7d5e0`, `#6ec7d5e0`, `#ffffffff`, `#54000000` | Achievement capsule fill, border, shelf separator, text and text shadow fallback | Caller can replace component properties. Steam visual semantic roles include `steam.badge.surface`, `steam.badge.border` and `steam.separator` (`ui/widget_visual_roles.py`); exact caller mapping remains to be traced. |
+| `rendering/quick/qml/AchievementCapsule.qml:54`, `:119` | `#72000000` | Primary and detail capsule shell shadows | Fixed local shadow paint; no theme role read here. |
