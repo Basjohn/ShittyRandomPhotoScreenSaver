@@ -18,6 +18,7 @@ from rendering.quick.widgets.preferred_size_measurement import OrdinaryPreferred
 from ui.onboarding.arrange_model import ArrangeDisplay, ArrangeModel
 from ui.onboarding.common import Page, action, checkbox, font_with_point_delta, text_label
 from ui.styled_popup import StyledPopup
+from ui.settings_undo import store_step
 from ui.settings_theme_runtime import get_active_settings_theme, subscribe_settings_theme
 from ui.tabs.shared_styles import NoWheelSlider
 from ui.widgets import StyledComboBox
@@ -649,10 +650,20 @@ class ArrangePage(Page):
         if self.model is None: return False
         # Merge onto current Settings: other pages may have written meanwhile.
         wrote = bool(self.model.pending)
-        if wrote: self.settings.set("widgets", self.model.apply(base=self.settings.get("widgets")))
+        if wrote:
+            # One Undo step: the whole widgets write, put back as one write; Arrange then re-reads the store.
+            with store_step(self, self.settings, restored=self.reread_store):
+                self.settings.set("widgets", self.model.apply(base=self.settings.get("widgets")))
         self._pending_changed()
         if wrote: self.applied.emit()
         return True
+
+    def reread_store(self):
+        """An Undo/Redo of an Apply rewrote the stored widgets: a pending draft was built on the state just undone, so it
+        is dropped (Discard would otherwise bring that state back) and the canvas shows the store again."""
+        if self.model is not None and self.model.pending:
+            self.model.discard()
+        self.refresh()
 
     def discard(self):
         if self.model is not None: self.model.discard(); self.canvas._selected = None; self._refresh_item_choices(); self.canvas.update(); self._pending_changed()

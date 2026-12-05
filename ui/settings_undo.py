@@ -1,4 +1,4 @@
-"""Undo / redo of the edits made in one Settings session with its sliders and visual editors.
+"""Undo / redo of the edits made in one Settings session: slider and visual-editor gestures, theme clicks, Arrange Apply.
 
 One owner per Settings dialog (``SettingsUndo``) keeps a short history of user edits across every page: Ctrl+Z
 undoes the most recent, Ctrl+Y / Ctrl+Shift+Z redoes it. Memory only, for this session: nothing persists and the
@@ -9,12 +9,24 @@ a terrain stroke, a camera gesture), never values set by loading, presets or an 
 value the same way a user edit would (the page saves it, switches to Custom and so on as for any edit). Controls
 outside a Settings dialog (Guided Setup and the like) record nothing. Text fields keep their own native Ctrl+Z while
 focused.
+
+A **store step** (``store_step``: a Settings or Widget theme click, an Arrange Apply) has no control to replay, so it is
+captured from the store itself: while the click runs, the store's change observer hands over every key it writes and
+that key's value before the first write; afterwards each key's stored value is read. Undo writes the "before" values
+back (Redo the "after" values) through ``SettingsManager`` in one change set, so the session journal sees them as any
+edit, then the dialog re-reads its controls (the reset/import reload edge, which also re-derives the active themes) and
+the step's own owner follows (Arrange drops its draft and shows the store). Only keys whose value really changed are
+kept; a click that changed nothing is no step. Writes of another thread during the click are not part of it.
 """
 from __future__ import annotations
 
+import threading
 from collections import deque
+from contextlib import contextmanager
+from copy import deepcopy
 from dataclasses import dataclass
-from typing import Any, Callable
+from functools import partial
+from typing import Any, Callable, Iterator
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -43,8 +55,11 @@ def _alive(widget) -> bool:
 class SettingsUndo(QObject):
     """A Settings dialog's undo/redo of user edits (see the module doc)."""
 
-    def __init__(self, dialog: QWidget, depth: int = SETTINGS_UNDO_DEPTH) -> None:
+    def __init__(self, dialog: QWidget, depth: int = SETTINGS_UNDO_DEPTH, *, settings=None,
+                 reread: Callable[[], None] | None = None) -> None:
         super().__init__(dialog)
+        self.settings = settings     # the dialog's SettingsManager: store steps are taken on it only
+        self._reread = reread        # the dialog's re-read of its controls after a store step is put back
         self._undo: deque[_Edit] = deque(maxlen=depth)
         self._redo: deque[_Edit] = deque(maxlen=depth)
         self._applying = False
@@ -80,6 +95,19 @@ class SettingsUndo(QObject):
     def redo(self) -> bool:
         return self._step(self._redo, self._undo, "after")
 
+    @property
+    def applying(self) -> bool:
+        return self._applying
+
+    def restore_store_values(self, restored: Callable[[], None] | None, values: dict) -> None:
+        """A store step's ``apply``: write ``values`` back, then the dialog and the step's owner re-read the store."""
+        from core.settings.store_write_back import write_back_store_values
+        write_back_store_values(self.settings, values)
+        if self._reread is not None:
+            self._reread()
+        if restored is not None:
+            restored()
+
     def _step(self, source: deque, target: deque, field: str) -> bool:
         while source:
             edit = source.pop()
@@ -111,6 +139,55 @@ def record_edit(widget, before, after, apply: Callable[[Any], None]) -> None:
         owner.record(widget, before, after, apply)
 
 
+@contextmanager
+def store_step(widget, settings, *, restored: Callable[[], None] | None = None) -> Iterator[None]:
+    """Make the store writes inside the block one undoable step of ``widget`` (see the module doc).
+
+    ``restored`` runs after an Undo/Redo of the step wrote its values back and the dialog re-read them (the owner's own
+    working state follows the store). Nothing is recorded outside a Settings dialog, for any ``settings`` that is not the
+    dialog's manager (a Guided Setup draft), while an undo/redo runs, or when a written key came without its old value.
+    """
+    owner = settings_undo_for(widget)
+    observe = getattr(settings, "observe_store_changes", None)
+    if owner is None or owner.applying or settings is None or settings is not owner.settings or not callable(observe):
+        yield
+        return
+    from core.settings.session_changes import STORE_RELOADED, UNREADABLE
+    from core.settings.stored_values import same_stored_value
+    thread = threading.get_ident()
+    before: dict[str, Any] = {}
+    blocked: list[str] = []
+
+    def _observe(keys, previous=None) -> None:
+        # Runs under the store lock on the writing thread: record only (no store calls, Qt or logging).
+        if threading.get_ident() != thread:
+            return
+        for raw in keys:
+            key = str(raw)
+            if key == STORE_RELOADED or previous is None or key not in previous:
+                blocked.append(key)
+            elif key not in before:
+                before[key] = previous[key]
+
+    remove = observe(_observe)
+    if remove is None:
+        yield
+        return
+    try:
+        yield
+    finally:
+        remove()
+    if blocked or not before:
+        return
+    after = {key: settings.peek_store_key(key) for key in before}
+    if any(value is UNREADABLE for value in after.values()):
+        return
+    changed = sorted(key for key in before if not same_stored_value(before[key], after[key]))
+    if changed:
+        owner.record(widget, {key: deepcopy(before[key]) for key in changed},
+                     {key: deepcopy(after[key]) for key in changed}, partial(owner.restore_store_values, restored))
+
+
 _PRESSES = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.KeyPress)
 _RELEASES = (QEvent.Type.MouseButtonRelease, QEvent.Type.KeyRelease)
 _MODIFIER_KEYS = {Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt, Qt.Key.Key_Meta}
@@ -136,4 +213,4 @@ def gesture_event(widget, event, base_event: Callable[[QEvent], bool], state: Ca
     return handled
 
 
-__all__ = ["SETTINGS_UNDO_DEPTH", "SettingsUndo", "gesture_event", "record_edit", "settings_undo_for"]
+__all__ = ["SETTINGS_UNDO_DEPTH", "SettingsUndo", "gesture_event", "record_edit", "settings_undo_for", "store_step"]
