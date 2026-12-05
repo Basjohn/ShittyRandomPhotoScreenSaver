@@ -690,12 +690,12 @@ def test_the_overlay_style_at_a_kept_close_is_what_a_fresh_bind_publishes(real_r
     scene what `_publish_expanded_overlays` (a takeover's creation) resolves from the final store."""
     from types import SimpleNamespace
     from core.settings.fullscreen_overlays import resolve_display_style
-    from tests.test_settings_live_apply_l2b_manager import _two_modes
     from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
     rig, manager = real_rig
     heard: list = []
+    # The stand-in runs the stored mode (a kept close requires the Visualizer to settle on it: L3-d audit).
     manager._quick_visualizer_owner = SimpleNamespace(
-        is_retired=False, controller=SimpleNamespace(mode_id=_two_modes()[0]),
+        is_retired=False, controller=SimpleNamespace(mode_id=rig.manager.get("widgets.spotify_visualizer.mode")),
         set_expanded_display_style=lambda style: heard.append(style) or True,
         set_settings_session_park=lambda parked: heard.append(("park", parked)) or True)
     manager._quick_visualizer_unit = manager.displays[0]
