@@ -27,7 +27,9 @@ native QObject trees, the render host's GL accounting, threads/handles/GDI/USER,
 each Settings dialog). ``collect`` adds one ``gc.collect()`` there, with its garbage classified (``DEBUG_SAVEALL``)
 and the RSS/private drop it causes; ``tracemalloc`` starts tracemalloc at the runner's start and records the top
 allocation-site diffs between reveals; ``map`` adds the process's native memory map by category
-(``tools/win_memory_map.py``, ~10 s in process). Each level stalls the reveal it observes, so a run classifies; it does
+(``tools/win_memory_map.py``, ~10 s in process); ``referrers`` names, for the first retired generation's surviving QObject wrappers, the
+backward closure of what refers to them and its roots (``referrer_roots``: a class, a module dict, a frame, or nothing the
+collector can see). Each level stalls the reveal it observes, so a run classifies; it does
 not time. Without the option nothing here runs; with it, it runs in the runner only (``settings_roundtrip_memory.json``).
 """
 from __future__ import annotations
@@ -65,7 +67,7 @@ def process_memory() -> dict:
     return {"rss_mb": round(info.rss / 2**20, 1), "private_mb": round(getattr(info, "private", 0) / 2**20, 1)}
 
 
-MEMORY_LEVELS = ("census", "collect", "tracemalloc", "map")
+MEMORY_LEVELS = ("census", "collect", "tracemalloc", "map", "referrers")
 
 
 def parse_roundtrip_memory(text: str) -> tuple[str, ...]:
@@ -159,6 +161,49 @@ class RoundTripMemoryProbe:
             return
         self.watch_generation(label, qobjects, [manager, *python_owners])
 
+    @staticmethod
+    def referrer_roots(obj, *, cap: int = 6000) -> dict:
+        """The backward closure of ``obj`` (everything that can reach it through ``gc.get_referrers``) and its roots:
+        the objects nothing else the collector can see refers to, and the module dicts and classes where the walk
+        stops. A closure with no root but cycles is garbage the collector has not run on; a root names the owner that
+        keeps the whole closure (a module registry, a live Qt connection's callable, a running frame's local)."""
+        import gc
+        import types
+
+        objs = [obj]
+        queue = [obj]
+        mine = {id(objs), id(queue)}
+        seen = {id(obj)}
+        roots: list = []
+        frames: list = []
+        while queue and len(objs) < cap:
+            target = queue.pop()
+            accepted = 0
+            for ref in gc.get_referrers(target):
+                if id(ref) in mine:
+                    continue
+                if isinstance(ref, types.FrameType):
+                    frames.append(f"frame {ref.f_code.co_filename.rsplit(chr(92), 1)[-1]}:{ref.f_code.co_name}")
+                    continue
+                accepted += 1
+                if id(ref) in seen:
+                    continue
+                seen.add(id(ref))
+                objs.append(ref)
+                if isinstance(ref, dict) and "__name__" in ref and "__builtins__" in ref:
+                    roots.append(f"module dict {ref.get('__name__')} holding {_type_name(target)}")
+                elif isinstance(ref, type):
+                    roots.append(f"class {ref.__module__}.{ref.__qualname__} holding {_type_name(target)}")
+                else:
+                    queue.append(ref)
+            if accepted == 0:
+                roots.append(f"nothing refers (C-held or alive by count): {_type_name(target)}")
+        from collections import Counter
+
+        return {"closure": len(objs), "capped": bool(queue), "roots": dict(Counter(roots).most_common(25)),
+                "frames": dict(Counter(frames).most_common(10)),
+                "types": dict(Counter(_type_name(o) for o in objs).most_common(25))}
+
     def _survivors(self, current: str) -> dict:
         from collections import Counter
 
@@ -173,6 +218,13 @@ class RoundTripMemoryProbe:
                 report[label] = {"python_owners": dict(python), "qobject_wrappers_alive": dict(wrappers),
                                  "native_qobjects_alive": dict(native.most_common(self.TOP)),
                                  "native_total": sum(native.values())}
+                if wrappers and "referrers" in self.levels and "referrers" not in report.get("_done", {}):
+                    report[label]["referrers"] = {
+                        name: self.referrer_roots(obj)
+                        for name, ref in entry["qobject_wrappers"]
+                        if (obj := ref()) is not None}
+                    report.setdefault("_done", {})["referrers"] = True
+        report.pop("_done", None)
         return report
 
     # -- the observation -------------------------------------------------------------------------------------------
