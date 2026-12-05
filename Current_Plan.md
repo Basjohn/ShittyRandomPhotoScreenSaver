@@ -2544,6 +2544,7 @@ follow-ups with their evidence folders).
           `tools/live_check_settings_session.py` refuse to start a visible run unless `--display` names a
           screen that is not the primary one; the Settings dialog and any rebuilt display generation are
           placed by the same rule; a test proves the refusal. Until this is merged no agent runs these tools.
+          The live-run fixes below: agent `a8094c0f53f97dc90` (Sonnet, own worktree, dispatched 5 Dec after the reset).
           Agent `a2e63038da9ee4798` (Sonnet, own worktree, offscreen only, dispatched 5 Dec on the operator's
           "Dispatch now"); the lead does the first real run.
           Merged 5 Dec (`6a9229b43`): `tools/live_check_display_guard.py`; a visible run exits 8 before anything
@@ -3085,7 +3086,28 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
 
 ### 1D.9 Linux credential encryption, port from the archived branch (Opus Medium, low priority; Linux is best effort)
 
-- Held by the operator's Codex session since 5 Dec (own branch from `main`); no agent here takes it. The lead reviews what comes back before any merge; credential storage, so an audit before merge.
+- Codex delivered `origin/experimental/linux-secret-service-port` (`844387e5e`, 5 Dec). NOT MERGED. Opus 5.5 Medium
+  audit (agent `afcff8d4c68d99215`, read-only, 136k tokens, 4 min; behaviour: read only, ran nothing, marked proved
+  and suspected, said what it did not cover, e.g. the keyring library's source is not installed here): Windows is
+  byte for byte unchanged; Linux needs fixes first. Verdict: merge after named fixes. Sent back to Codex through the
+  operator (it holds the branch's context):
+  - [ ] 1. An existing Linux `plain::` IMAP file is refused on read and then left on disk in cleartext for good.
+    Re-encrypt it once the keyring works, else delete it (breaks `Persisted_Input_Compatibility.md` as it stands).
+  - [ ] 2. The 32 key bytes are stored as `text/plain`; a backend that decodes text corrupts them, the read-back
+    check fails, the item is never deleted and storage fails closed for good. Store base64 (or octet-stream) and
+    delete the item when the read-back fails.
+  - [ ] 3. Keyring calls unlock interactively with no timeout, under the module lock: the IMAP save runs on the GUI
+    thread (`ui/onboarding/setup_page.py`, `ui/tabs/widgets_tab_gmail.py`), saver workers can raise unlock prompts
+    while fullscreen, `get_storage_status` does a bus round trip on the GUI thread. Reads never unlock (locked is
+    unavailable), the IMAP save moves to the I/O worker, bus calls get a timeout.
+  - [ ] 4. `tests/test_steam_credentials.py` roundtrip and disconnect now fail on Linux (fake `dpapi::` encryptor).
+  - [ ] 5. One constant as authenticated data for every file: blobs can be swapped between files. Bind the purpose.
+  - [ ] 6. Tests the audit found hollow: the never-creates-a-collection test passes on an AttributeError; "locked"
+    and "cancelled" are the same setup; nothing covers a Linux `plain::` IMAP file or Windows refusing `sskey::`.
+- [ ] OURS, Windows, pre-existing (audit finding, not from the port): a legacy `plain::` Gmail token file is passed
+  to `pickle.loads` (`core/gmail/gmail_bootstrap.py`), so any process running as the user can plant a file that runs
+  code in the saver at Gmail bootstrap. Stop unpickling stored tokens (JSON, with a one-time read of the old DPAPI
+  form) and refuse `plain::` on that path. Sonnet builds, Opus Medium audits.
 - [ ] The Linux branch was deleted on 13 Nov and archived as tag `archive/linux-branch-2026-11-05`. Its one unported
   piece: Linux credentials through a per-user key in the Secret Service keyring (`core/secret_service_key.py`,
   the `core/windows/dpapi.py` rework, no plaintext fallback). Port it onto today's `dpapi.py` without changing
