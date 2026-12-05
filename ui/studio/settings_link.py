@@ -182,6 +182,9 @@ class VisualizerSettingsStore:
         if (not changed or not keys or not set(changed) <= set(keys) or not pose <= set(config)
                 or not callable(getattr(settings, "write_visualizer_view", None))):
             return False
+        if set(changed) & pose and not self.camera_commit_allowed():
+            # The tab save keeps the saved pose unless "Include current camera view" allows the orbit; so does this.
+            return False
         slider = self._tab._get_visualizer_preset_slider(self._mode)
         if slider is None or slider.preset_index() != slider.custom_index():
             return False

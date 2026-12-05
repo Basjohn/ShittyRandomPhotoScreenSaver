@@ -25,7 +25,9 @@ from PySide6.QtCore import QCoreApplication, QEvent
 from core.settings.default_contract import require_canonical_default
 from tests.test_studio_exit_every_mode import light_adapter
 
-MODE = "shockwave_grid"            # the operator's report; the exit path itself is mode-neutral
+pytestmark = pytest.mark.usefixtures("native_core_loaded")     # a real Studio window needs the process core: load it in a lone run
+
+MODE = "shockwave_grid"          # the operator's report; the exit path itself is mode-neutral
 
 
 class ExitRecord:

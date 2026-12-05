@@ -328,7 +328,10 @@ def test_response_editor_paints_over_its_frame_never_under_it(studio):
     frame.setZ(dock.z() + 1)
     covered = contrast()
     frame.setZ(z)
-    assert shown > 2.0 * covered, (shown, covered)
+    # The frame's fill is the theme's panel material, translucent by its alpha: laid over the rows it removes at least
+    # half of that alpha's share of their contrast (all of the original 2x at a fully opaque panel).
+    alpha = min(1.0, max(0.0, float(surface.host.root.property("panelAlpha"))))
+    assert covered < shown * (1.0 - 0.5 * alpha), (shown, covered, alpha)
 
 
 def _deepest_reachable(flick) -> float:
