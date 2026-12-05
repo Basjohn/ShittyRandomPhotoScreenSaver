@@ -72,7 +72,9 @@ from tools import live_check_display_guard
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
             "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0,
-            "census": 0, "tab_first": 0}
+            "census": 0, "tab_first": 0, "exit": 0}
+#: ``exit=1`` ends the last cycle through ``SettingsDialog._on_exit_without_sources`` (the no-sources popup's "Exit" branch,
+#: called directly: the popup itself is never shown) instead of a close; the run is then judged by ``_analyse_exit``.
 #: ``census=1`` makes cycle ``i`` visit the one Settings tab ``(tab_first + i) % tabs`` (instead of ``browse`` tabs) and
 #: records the close's decision (keep or rebuild, with ``decide_close``'s reasons) per cycle: which visits force a rebuild
 #: with nothing saved. Recorded only, never a gate.
@@ -105,7 +107,7 @@ def parse_settings_session(text: str) -> dict:
              "control": ("control", int), "grow": ("grow", int),
              "variant": ("variant", str), "maps": ("maps", int), "hold": ("hold_ms", int),
              "hold_cycle": ("hold_cycle", int), "transition": ("transition", int),
-             "census": ("census", int), "tab_first": ("tab_first", int)}
+             "census": ("census", int), "tab_first": ("tab_first", int), "exit": ("exit", int)}
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -851,7 +853,23 @@ class SettingsSessionDriver:
         if hold > 0 and index == int(self.spec.get("hold_cycle", 1)):
             dwell = hold
             record["hold_ms"] = hold
+        if int(self.spec.get("exit", 0) or 0) and index == int(self.spec["cycles"]) - 1:
+            self._later(dwell, partial(self._exit_without_sources, index))
+            return
         self._later(dwell, partial(self._close, index))
+
+    def _exit_without_sources(self, index: int) -> None:
+        """The popup's "Exit" branch on the real dialog: ``_on_exit_without_sources`` hands off to the product's session
+        exit hook (``engine.settings_session.request_terminal_exit``). The process is expected to end after this."""
+        record = self._current
+        dialog = self._dialog_ref() if self._dialog_ref is not None else None
+        if record is None or dialog is None or record["index"] != index:
+            return
+        record["exit_called"] = {"perf_ns": time.perf_counter_ns(), "wall": time.time(), "at": self._now(),
+                                 "session_exit_hook": callable(getattr(dialog, "_session_exit_hook", None))}
+        self._event("exit_without_sources_called", index=index)
+        self._flush()
+        dialog._on_exit_without_sources()
 
     def _negative_inject(self, engine, record) -> None:
         kind = self.spec["negative"]
@@ -1124,7 +1142,8 @@ def _slope(values: list[float]) -> float:
 
 
 def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int | None,
-                             trace_events: list | None = None, samples: list | None = None) -> dict:
+                             trace_events: list | None = None, samples: list | None = None,
+                             exit_evidence: dict | None = None) -> dict:
     """Per-cycle figures, gate verdicts and the run's failures (any failure fails the live check)."""
     failures: list[str] = []
     expect = spec.get("expect", "preserved")
@@ -1133,6 +1152,8 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
     if state is None:
         failures.append("the runner left no settings_session.json (it never armed the cycles)")
         return {"cycles": [], "gates": {}, "failures": failures}
+    if int(spec.get("exit", 0) or 0):
+        return _analyse_exit(state, spec, returncode, exit_evidence, failures)
     cycles = state.get("cycles", [])
     completed = [c for c in cycles if c.get("completed")]
     if len(completed) < int(spec["cycles"]):
@@ -1210,6 +1231,91 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
                    "events": [e for e in state.get("events", []) if e["event"] in
                               ("freeze", "thaw", "reveal_freeze_edge", "collect_retired_generations",
                                "collect_closed_settings_session")]}}
+
+
+#: The saver must end this long after the Exit call (the engine's terminal stop, one GUI turn later, then teardown).
+EXIT_LIMIT_S = 20.0
+CRASH_FILE_SUFFIXES = (".dmp", ".mdmp")
+
+
+def _analyse_exit(state: dict, spec: dict, returncode: int | None, evidence: dict | None, failures: list) -> dict:
+    """``exit=1``: the dialog's "Exit" without sources ended the saver through the product's terminal exit. Judged: the
+    call ran, the process ended normally (interpreter exit hooks ran) within ``EXIT_LIMIT_S`` and before its own run
+    deadline, the engine logged the exit's reason, no crash dump or native fault, no traceback, and no process of the
+    saver's tree is left. The exit code is recorded; anything but 0 fails (the product's terminal exit is a clean quit)."""
+    cycles = state.get("cycles", [])
+    called = next((c["exit_called"] for c in reversed(cycles) if "exit_called" in c), None)
+    exit_row = state.get("exit")
+    evidence = evidence or {}
+    gate = {"returncode": returncode, "called": called, "atexit_ran": exit_row is not None,
+            "completed_cycles": sum(1 for c in cycles if c.get("completed")), "evidence": evidence}
+    if called is None:
+        failures.append("the Exit call never ran (the dialog never reached the no-sources exit)")
+    else:
+        if not called.get("session_exit_hook"):
+            failures.append("the dialog had no session exit hook: Exit would have called sys.exit")
+        if exit_row is None:
+            failures.append("the saver did not end through a normal interpreter exit (its exit hook never ran)")
+        else:
+            gate["call_to_exit_s"] = round(exit_row["wall"] - called["wall"], 2)
+            if gate["call_to_exit_s"] > EXIT_LIMIT_S:
+                failures.append(f"the saver took {gate['call_to_exit_s']} s to end after Exit (limit {EXIT_LIMIT_S:g})")
+        seconds = evidence.get("seconds")
+        if seconds is not None and called["at"] > float(seconds) - 2.0:
+            failures.append(f"Exit was called at {called['at']} s, too close to the run's own end ({seconds} s) to tell them apart")
+    if evidence:
+        if not evidence.get("log_reason"):
+            failures.append("the engine's log never named reason=settings_exit_without_sources (the exit did not go through "
+                            "request_terminal_exit)")
+        if evidence.get("crash_files"):
+            failures.append(f"crash dump file(s) left: {evidence['crash_files']}")
+        if evidence.get("fault_log_extra"):
+            failures.append(f"native fault log has entries beyond enable/close: {evidence['fault_log_extra'][:3]}")
+        if evidence.get("runner_tracebacks"):
+            failures.append(f"{evidence['runner_tracebacks']} traceback or fatal-exception line(s) in the runner's output")
+        if evidence.get("orphans"):
+            failures.append(f"process(es) of the saver's tree still alive after its exit: {evidence['orphans']}")
+    else:
+        failures.append("no exit evidence was collected (logs, crash files, orphan scan)")
+    return {"cycles": [], "gates": {"exit": gate, "verdicts": {"exit": not failures}}, "failures": failures,
+            "expect": "exit"}
+
+
+def exit_evidence(out: Path, seen: dict, *, seconds: float, wait_s: float = 5.0) -> dict:
+    """Parent side, after the runner ended: the logs' exit reason, crash files, native fault log entries, tracebacks, and
+    which processes of the tree (pid -> creation time, seen while it ran) are still alive after ``wait_s``."""
+    import psutil
+
+    out = Path(out)
+    logs = out / "logs"
+    log_text = (logs / "screensaver.log").read_text(encoding="utf-8", errors="replace") if (logs / "screensaver.log").exists() else ""
+    fault = logs / "native_faults.log"
+    fault_lines = [line for line in (fault.read_text(encoding="utf-8", errors="replace").splitlines() if fault.exists() else [])
+                   if line.strip() and "native fault capture enabled" not in line and "native fault capture closed" not in line]
+    runner = out / "runner.txt"
+    runner_text = runner.read_text(encoding="utf-8", errors="replace") if runner.exists() else ""
+    procs = []
+    for pid, created in seen.items():
+        try:
+            process = psutil.Process(int(pid))
+            if abs(process.create_time() - float(created)) < 1.0:
+                procs.append(process)
+        except psutil.Error:
+            continue
+    _gone, alive = psutil.wait_procs(procs, timeout=wait_s)
+    orphans = []
+    for process in alive:
+        try:
+            orphans.append({"pid": process.pid, "name": process.name()})
+        except psutil.Error:
+            orphans.append({"pid": process.pid})
+    crash = sorted(str(p.relative_to(out)) for p in out.rglob("*")
+                   if p.is_file() and (p.suffix.lower() in CRASH_FILE_SUFFIXES or "crash" in p.name.lower())
+                   and "profile" not in p.parts)
+    return {"seconds": seconds, "log_reason": "settings_exit_without_sources" in log_text, "crash_files": crash,
+            "fault_log_extra": fault_lines, "orphans": orphans, "tree_pids_seen": len(seen),
+            "runner_tracebacks": runner_text.count("Traceback (most recent call last)")
+            + runner_text.count("Windows fatal exception")}
 
 
 def _gate_full_stop(completed, rows, a1, changed_cycles) -> None:
@@ -1634,6 +1740,11 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
 
 
 def print_settings_session(summary: dict) -> None:
+    if summary.get("expect") == "exit":
+        print(f"settings session exit: {summary['gates'].get('exit')}")
+        for failure in summary["failures"]:
+            print(f"FAIL settings session: {failure}")
+        return
     for row in summary["cycles"]:
         print(f"settings session cycle {row['index']}: identities after={row['identities_equal_after']} "
               f"open={row['identities_equal_open']}, store marker {row['store_marker'][0]} -> {row['store_marker'][1]}, "

@@ -966,6 +966,20 @@ def _process_tree(pid: int) -> set[int]:
         return {pid}
 
 
+def _tree_create_times(pid: int) -> dict[int, float]:
+    import psutil
+    found: dict[int, float] = {}
+    try:
+        for process in [psutil.Process(pid), *psutil.Process(pid).children(recursive=True)]:
+            try:
+                found[process.pid] = process.create_time()
+            except psutil.Error:
+                continue
+    except psutil.Error:
+        pass
+    return found
+
+
 def _kill_tree(pid: int) -> None:
     subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
 
@@ -1235,7 +1249,7 @@ def _session_text(spec: dict) -> str:
              "reopen": "reopen", "negative": "negative", "expect": "expect", "cycle_timeout_s": "timeout",
              "control": "control", "grow": "grow", "variant": "variant", "maps": "maps",
              "hold_ms": "hold", "hold_cycle": "hold_cycle", "transition": "transition",
-             "census": "census", "tab_first": "tab_first"}
+             "census": "census", "tab_first": "tab_first", "exit": "exit"}
     return ",".join(f"{names[key]}={value}" for key, value in spec.items())
 
 
@@ -1348,6 +1362,8 @@ def _measure(args, out: Path, clip: Path | None) -> int:
     runner = subprocess.Popen(command, cwd=ROOT, stdout=(out / "runner.txt").open("w"),
                               stderr=subprocess.STDOUT)
     violation, overdue, tree, started = None, None, None, time.monotonic()
+    exit_run = bool(args.settings_session and args.settings_session.get("exit"))
+    seen_tree: dict[int, float] = {}                  # an Exit run: every process of the tree, to find what outlives it
     deadline_s = run_deadline_s(args.seconds)
     resources = (live_check_resources.TreeResourceSampler(runner.pid, out, settle_s=args.settle)
                  if args.resource_readings else None)
@@ -1360,6 +1376,8 @@ def _measure(args, out: Path, clip: Path | None) -> int:
                 _kill_tree(runner.pid)
                 break
             conditions.append(sampler.sample())
+            if exit_run:
+                seen_tree.update(_tree_create_times(runner.pid))
             if resources is not None:
                 resources.poll(live_check_resources.recorded_edges(out))
             if gpu is not None:
@@ -1448,13 +1466,14 @@ def _measure(args, out: Path, clip: Path | None) -> int:
             print(f"FAILED: {len(still_summary['failures'])} stills failure(s); see {out / 'stills_summary.json'}")
             return 3
     if args.settings_session:
-        from tools.live_check_settings_session import read_trace_events_safe
+        from tools.live_check_settings_session import exit_evidence, read_trace_events_safe
 
         state_path, trace = out / "settings_session.json", out / "logs" / "screensaver_frame_trace.bin"
         session = analyse_settings_session(
             json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else None,
             spec=args.settings_session, returncode=runner.returncode,
-            trace_events=read_trace_events_safe(trace), samples=power_samples or None)
+            trace_events=read_trace_events_safe(trace), samples=power_samples or None,
+            exit_evidence=exit_evidence(out, seen_tree, seconds=args.seconds) if exit_run else None)
         (out / "settings_session_summary.json").write_text(json.dumps(session, indent=1, default=str), encoding="utf-8")
         # summary.json: the run's one headline record (the gates, the failures, the options), as every other run writes.
         (out / "summary.json").write_text(json.dumps({

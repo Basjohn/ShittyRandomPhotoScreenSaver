@@ -354,6 +354,57 @@ def test_parse_takes_the_census_keys():
     assert (spec["census"], spec["tab_first"]) == (1, 2)
 
 
+def _exit_run(*, returncode=0, hook=True, atexit_ran=True, call_to_exit=1.0, **evidence):
+    base = {"seconds": 70.0, "log_reason": True, "crash_files": [], "fault_log_extra": [], "orphans": [],
+            "runner_tracebacks": 0}
+    base.update(evidence)
+    cycle = {"index": 0, "exit_called": {"perf_ns": 1, "wall": 1000.0, "at": 24.0, "session_exit_hook": hook}}
+    state = {"cycles": [cycle], "events": [], "popups": [], "gc_slow_collections": []}
+    if atexit_ran:
+        state["exit"] = {"at": 25.0, "wall": 1000.0 + call_to_exit}
+    return analyse_settings_session(state, spec={**SPEC, "cycles": 1, "exit": 1}, returncode=returncode,
+                                    exit_evidence=base)
+
+
+def test_a_clean_exit_without_sources_passes_and_each_fault_fails_it():
+    assert _exit_run()["failures"] == []
+    assert any("exited with code 3" in f for f in _exit_run(returncode=3)["failures"])
+    assert any("no session exit hook" in f or "sys.exit" in f for f in _exit_run(hook=False)["failures"])
+    assert any("normal interpreter exit" in f for f in _exit_run(atexit_ran=False)["failures"])
+    assert any("to end after Exit" in f for f in _exit_run(call_to_exit=60.0)["failures"])
+    assert any("request_terminal_exit" in f for f in _exit_run(log_reason=False)["failures"])
+    assert any("crash dump" in f for f in _exit_run(crash_files=["logs/x.dmp"])["failures"])
+    assert any("native fault log" in f for f in _exit_run(fault_log_extra=["Windows fatal exception"])["failures"])
+    assert any("traceback" in f for f in _exit_run(runner_tracebacks=1)["failures"])
+    assert any("still alive" in f for f in _exit_run(orphans=[{"pid": 5}])["failures"])
+    assert any("too close" in f for f in _exit_run(seconds=25.0)["failures"])
+
+
+def test_exit_evidence_finds_crash_files_fault_entries_and_a_surviving_process(tmp_path):
+    import os
+
+    import psutil
+
+    from tools.live_check_settings_session import exit_evidence
+
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "screensaver.log").write_text("x reason=settings_exit_without_sources", encoding="utf-8")
+    (logs / "native_faults.log").write_text("native fault capture enabled\nWindows fatal exception: access violation\n"
+                                            "native fault capture closed\n", encoding="utf-8")
+    (logs / "saver.dmp").write_text("", encoding="utf-8")
+    (tmp_path / "runner.txt").write_text("Traceback (most recent call last)\n", encoding="utf-8")
+    me = os.getpid()
+    found = exit_evidence(tmp_path, {me: psutil.Process(me).create_time(), 2_000_000_000: 1.0}, seconds=70.0, wait_s=0.1)
+    assert found["log_reason"] and found["crash_files"] == [os.path.join("logs", "saver.dmp")]
+    assert found["fault_log_extra"] == ["Windows fatal exception: access violation"]
+    assert [o["pid"] for o in found["orphans"]] == [me] and found["runner_tracebacks"] == 1
+
+
+def test_parse_takes_the_exit_key():
+    assert parse_settings_session("cycles=1,exit=1")["exit"] == 1
+
+
 def test_the_transition_gate_is_off_unless_asked():
     cycles = _clean()
     result = analyse_settings_session(_state(cycles), spec=SPEC, returncode=0, trace_events=_events(cycles), samples=None)
