@@ -770,7 +770,7 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       Side defect from it: `get("display")` returns canonical defaults, not the stored `display.*` leaves, so a
       caller that round-trips it would change `show_on_monitors` and `render_backend_mode` (no product caller
       seen doing so; check when L0's impact map reaches `display`).
-    - [ ] Slice 6, the camera save stall in the 3D modes: saving the camera position (Save Camera, Keep View)
+    - [x] Slice 6, the camera save stall in the 3D modes (landed 5 Dec): saving the camera position (Save Camera, Keep View)
       stalls the frame; the function stays. Diagnosis first (root cause with a measured trace: which write, which
       thread, how long, what it serialises), then the fix inside the store's one writer.
       Diagnosis, 5 Dec (agent `a19ba82d467061b38`, real profile copy and a scratch copy of the preset files,
@@ -796,6 +796,19 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       C is also L0-L7 groundwork: a listener that copies a root per notice cannot be live. Dispatched after 4b
       merges (`ui/studio/settings_link.py` is in both). Fix agent `a77f2ac57506cb16f` (Sonnet 5.5 Medium,
       worktree, 5 Dec), one commit per part with a test seen failing on the old code, before and after numbers.
+      Landed 5 Dec: (A) `vp.replace_preset_from_saved_payload` replaces the one entry and the recorded folder
+      state for that file, with the whole-mode reload kept as the fallback when it cannot equal a reload (the one
+      pre-write load check stays and its result is reused); (B) `VisualizerSettingsStore._commit_view_only`:
+      `write_visualizer_view` in one change set, the Custom cache's lens keys patched narrowly and the eye offset
+      admitted as the tab save did, stored result equal to the old route's for orbit, lens and both;
+      (C) `core/settings/notice_keys.notice_touches`, and the dialog and Themes tab listeners read leaves (lead's
+      fix: an absent family activation leaf stays absent so the canonical default still decides).
+      GUI thread, median ms, padded synthetic profile: curated Save Camera 235 to about 71 (Shockwave Grid), 203
+      to 53 (Extruded Bubble); Keep View 45 to 7 and 40 to 5. What is left in curated Save Camera is two
+      `resolve_preset_payload_settings` calls and the preset file's `json.dumps`. A view-only commit no longer
+      re-normalises the whole section. Not verified: curated Keep View, Extruded Spectrum, the real profile and
+      drive, the real dialog's listener time (read counts only), the feel on the real Studio (lead, next
+      real-window check).
     - [ ] Slice 1 side defects, each fixed inside the slice that touches its owner: `backup_settings` has no product
       caller (slice 2 names the restore owner, then it goes); the Settings-tab save writes the Custom cache and the
       section as two revisions (slice 3's change set); `_ensure_widgets_defaults` stores the raw `widgets` root
