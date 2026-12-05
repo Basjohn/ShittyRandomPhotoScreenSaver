@@ -2558,25 +2558,44 @@ follow-ups with their evidence folders).
             `.artifacts/evidence/visualizers/bubble/live_check/20261205_l1_guard_first/`): the gate admitted
             Display 1, 5 cycles ran, identities and generation preserved every cycle (0->0), close collections
             10.9 to 18.8 ms. Exit 3 with three kinds of failure:
-            - [ ] REGRESSION from audit ruling F (lead's review miss, caught by the harness): a GC freeze now
+            - [x] REGRESSION from audit ruling F (lead's review miss, caught by the harness): a GC freeze now
               runs at every kept close (`reveal_freeze_edge` at each of the 5 closes). The retry must run only
               when the reveal's freeze was actually skipped for the session (a flag set at the early return),
               never as a blanket call; the unit test passed because it only checked that the call happens.
-            - [ ] NEW: "no display window presented a frame while any dialog was open (the photo background
+              FIXED, merged 5 Dec (`31663a936`, agent a8094c0f53f97dc90, Sonnet): the engine sets
+              `_reveal_freeze_skipped_for_session` at the early return and clears it when the freeze proceeds; the
+              kept close retries only when it is set. Final live run (`20261205_r4_final`, Display 1, 5 cycles):
+              exit 0, generation 0->0, `reveal_freeze_edge` once at startup, close collections 10.4 to 18.0 ms,
+              private slope 0.0 MB per cycle. Not exercised live: a session opened before the reveal (the one case
+              where the retry is legitimate); only the unit test covers it.
+            - [x] NEW: "no display window presented a frame while any dialog was open (the photo background
               stopped)". Earlier L1 runs did not report it; what changed is that the dialog now sits on the
               same screen as the display window (before the guard it could sit on Display 0). If a covered or
               modally-owned display window stops presenting, that is what a real user sees on one screen:
               find which (occlusion, the modal owner, the park, or the gate itself) before ruling.
+              RULED 5 Dec: the gate misread the park. With the park disabled (`20261205_r2_nopark`) the display
+              window presented 76 to 85 swaps per second with the dialog on the same screen, so neither occlusion
+              nor the modal owner stops it; a static photo with the Visualizer parked has nothing to present. The
+              gate now requires frames between the close and the settle; swaps while open are recorded only
+              (`photo_background_open_total`).
+            - [ ] STILL UNPROVEN: a photo transition (and the clock or other widgets) presenting while
+              Settings is open. The agent could not force a transition inside a cycle. Give the harness a short
+              rotation interval in its copied profile, hold one cycle open across a transition, and gate on swaps
+              during that cycle. Until then the claim that the photo keeps rotating under Settings is not proven.
             - Known: private memory +1.48 MB per cycle (the dialog's own growth, its box above).
           - Not proven until the first real run: that Windows keeps the dialog on the named screen once the
             owned native window is shown; what `os._exit(8)` inside a Qt virtual leaves behind.
-          - [ ] The hidden `--runner` entry bypasses the parent gate (the runner still refuses a dialog with
+          - [x] The hidden `--runner` entry bypasses the parent gate (the runner still refuses a dialog with
             no display). Call the gate there too.
-          - [ ] SIDE DEFECT, same rule: `tests/test_no_visible_test_windows.py` FAILS ON MAIN. Windows shown
+            Done in `448121193`: `guard_runner_entry` gates like the parent and deletes the application it
+            created so the product's bootstrap starts clean (seen across one run only).
+          - [x] SIDE DEFECT, same rule: `tests/test_no_visible_test_windows.py` FAILS ON MAIN. Windows shown
             outside `tests/_invisible_windows`: `test_control_alignment.py` (four `showPopup()`, from the 5 Dec
             hygiene merge, the lead's miss: this guard was not in the merge's test set),
             `test_qtquick_window.py` (two `show_on_screen()`), `test_settings_cast_borderless_continuity.py`
             (`parent.show()`). Fix each through the invisible pattern; add this guard to every merge's test set.
+            Fixed in `3376c11cf` (all three through `keep_off_screen`); the guard passes on main and is in
+            the lead's merge set (189 passed, 6 skipped at this merge).
           - [ ] Other tools that can show a window on a real screen with no display rule (agent's list, not
             changed): launchers `eb_live_phases.py`, `run_matrix.py`, `media_key_matrix_harness.py`,
             `perf_measure.py`, `settings_window_probe.py --launch`, `SRPSS_R80_ABC_Runner_GUI_v2.py`; direct Qt
