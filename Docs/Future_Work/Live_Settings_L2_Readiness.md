@@ -536,3 +536,49 @@ Test gaps:
 4. Gate 2 compared one resolver chain with itself. Now against `VisualizerHostBinding.construct` (stopped at the owner's
    configure), presentation kwargs included.
 5. Gate 1's snapshot assertion held regardless of the switch (the close swaps the snapshot from the store). Removed.
+
+## L3-b as built
+
+Turning the Visualizer on or off in a Settings session is applied by the close; the generation is kept.
+
+- Classification (`engine/settings_live_apply.py`, its own block): group `VISUALIZER_PRESENCE` for the section's own
+  switches (`widgets.spotify_visualizer.enabled`, `.visualizers_enabled`) and `widgets.family_activation.visualizers`.
+  When the section's switches flip, every other changed leaf of the section except the overlays (`VISUALIZER_HUD`, which
+  the scene keeps) joins the presence group: the new owner is built from the store, the retired one needs nothing.
+  `widgets.family_activation.media` is not this group (it turns the Media widget off too); it rebuilds until L3-a.
+- While the dialog is open a presence change blocks the per-edit path like a refused key
+  (`settings_live_edit._holds_presence_for_the_close`), so no snapshot swap hands the geometry resolvers or the binding an
+  owner the display does not show. The close classifies the net change again; on, off, on in one session is no change.
+- The close (`apply_live_appearance`, stage "presence", after the families, before the unpark):
+  `DisplayManager.apply_live_presence` retires the admitted owner through the Edit-disable seam
+  (`_commit_quick_visualizer_presence(False)`, i.e. `VisualizerHostBinding.retire`) and admits one from the swapped
+  snapshot with `_admit_quick_visualizer`'s gates and unit choice over the live units, then `VisualizerHostBinding.construct`.
+  The new owner starts parked (the session is parked) and the session's resume reaches it; after the unpark
+  `finish_live_presence` runs `_expanded_display_ready` as a fresh start does. A construct refusal is a fresh start's
+  refusal, so the end state is the store's either way. A refused or unconfirmed retirement raises: the logged rebuild.
+- A plan with the presence group drops the mode and look groups (the new owner carries them) and is exempt from the
+  close's kept-owner check (`_plan_replaces_the_visualizer`): nothing of the old owner is kept to ask.
+
+Still a rebuild: the Media family's activation (L3-a), a presence plan with a card-chrome change while an owner is
+admitted (the existing card check refuses first), and anything else the table does not name.
+
+Release: the retired owner is detached from its unit, its routes, Media binding, layout observer, stack obstacles and
+input admissions are cleared and the routing record dropped (`retire`, `release_routes`), so reference counting frees it
+with no collection. That matters: the generation's start-up owner is in the frozen set, which `gc.collect` skips, so a
+cycle through it would never be freed. Owners admitted live are not frozen; anything of theirs a cycle holds is the
+ordinary generational collector's, and the next close's collection, never a new collector call or timer. Proved for the
+routing and host references (four on/off cycles with the collector disabled, every retired owner gone by weakref; a unit
+that keeps the detached owner is the negative control). `release_routes` may persist a held orbit (the Edit-disable
+path's existing store write of the orbit, not of the switch).
+
+Not proved: the real owner's own retirement (the GL owner cannot be built here; the stand-in follows the host binding
+tests'), its internal reference cycles, pixels (the pixel route needs the native core this worktree lacks: a pixel gate is
+owed), and the monitor bindings a fresh start writes (`ensure_widget_monitor_bindings`), which the live admission does not
+call; it reads the bindings the store holds.
+
+Tests: `tests/test_settings_live_visualizer_presence_l3b.py` (classification and its table control; off retires and keeps
+the generation, its control a reconcile that keeps the owner; on admits exactly what `construct` configures from the
+store on the unit a fresh start chooses, its controls an admission from the session-start snapshot and a per-edit path
+without the hold that admits under the open dialog; on/off/on; the family switch; a refused retirement is the logged
+rebuild, its control a swallowed refusal that keeps the owner under a store that names none; the release count and its
+control).

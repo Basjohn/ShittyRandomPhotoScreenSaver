@@ -100,6 +100,21 @@ def _refused_key(changes, why: str) -> str | None:
     return None
 
 
+def _holds_presence_for_the_close(session: SettingsSession, plan: Any, changes: dict) -> bool:
+    """L3-b/L3-a: an owner turned on or off is admitted or retired by the close only. Until then the per-edit path
+    blocks on it as on a refused key, so no snapshot swap hands the geometry resolvers (or the Visualizer binding) an
+    owner the display does not show; the close classifies the net change again."""
+    from engine.settings_live_apply import PRESENCE_GROUPS, presence_change_key
+
+    if not plan.groups & PRESENCE_GROUPS:
+        return False
+    blocker = presence_change_key(changes) or sorted(changes)[0]
+    session.live_blocked = (blocker, frozenset(changes))
+    logger.debug("[SETTINGS_SESSION] Edit held for the close serial=%s: %s turns an owner on or off",
+                 session.serial, blocker)
+    return True
+
+
 def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) -> None:
     from engine.settings_live_apply import (
         PARKED_DEFERRED_GROUPS,
@@ -131,6 +146,8 @@ def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) ->
         if blocker is not None:
             session.live_blocked = (blocker, frozenset(changes))
         logger.debug("[SETTINGS_SESSION] Edit not applied live serial=%s: %s", session.serial, why)
+        return
+    if _holds_presence_for_the_close(session, plan, changes):
         return
     live_plan = without_groups(plan, PARKED_DEFERRED_GROUPS)
     if live_plan is None:

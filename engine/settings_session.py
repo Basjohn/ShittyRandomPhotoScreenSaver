@@ -773,6 +773,8 @@ def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, re
     plan = session.live_plan
     if plan is not None and VISUALIZER_MODE in plan.groups:
         return
+    if _plan_replaces_the_visualizer(plan):
+        return
     check = getattr(getattr(engine, "display_manager", None), "live_visualizer_store_mismatch", None)
     if not callable(check):
         return
@@ -786,6 +788,14 @@ def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, re
                    session.serial, mismatch)
     reasons.append(f"<{mismatch}>")
     session.live_plan, session.live_refusal = None, mismatch
+
+
+def _plan_replaces_the_visualizer(plan) -> bool:
+    """L3-b: a plan that turns the Visualizer on or off retires the kept owner and admits one from the store (or none),
+    so no kept owner is left to compare with the store."""
+    from engine.settings_live_apply import VISUALIZER_PRESENCE
+
+    return plan is not None and VISUALIZER_PRESENCE in plan.groups
 
 
 def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],

@@ -1862,6 +1862,75 @@ class DisplayManager(QObject):
             return f"the Visualizer settles on {settling} while the store names {stored}"
         return None
 
+    # --- L3-b/L3-a: owners turned on or off, applied by the Settings close -------------------------------------------
+    def apply_live_presence(self, plan: Any) -> tuple[str, ...]:
+        """Retire the owners ``plan`` turns off and admit the ones it turns on, from the current snapshot, while the
+        Visualizer is parked (the Settings close calls it before the unpark). Returns what was admitted, for
+        ``finish_live_presence`` after the unpark. Raises when an owner refuses its retirement (the caller rebuilds);
+        an admission the owner's own gates refuse is the fresh start's refusal, so the end state is the store's."""
+
+        from engine.settings_live_apply import VISUALIZER_PRESENCE
+
+        if self._retired:
+            raise RuntimeError("the manager is retired")
+        admitted: list[str] = []
+        if VISUALIZER_PRESENCE in plan.groups and self._reconcile_live_visualizer():
+            admitted.append(VISUALIZER_PRESENCE)
+        return tuple(admitted)
+
+    def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
+        """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
+        evaluated after the unpark (a restore issued while parked would wait on a clock that is not running)."""
+
+        from engine.settings_live_apply import VISUALIZER_PRESENCE
+
+        if VISUALIZER_PRESENCE in admitted:
+            self._expanded_display_ready()
+
+    def _reconcile_live_visualizer(self) -> bool:
+        """Retire the admitted Visualizer (the Edit-disable seam, ``VisualizerHostBinding.retire``), then admit one
+        from the snapshot as a fresh start does. Nothing of the old owner is kept: every value of the new one is the
+        store's. True when an owner was admitted."""
+
+        if self._quick_visualizer_owner is not None and not self._commit_quick_visualizer_presence(False):
+            raise RuntimeError("the Visualizer owner refused its retirement")
+        return self._admit_live_visualizer(list(self._live_quick_units()))
+
+    def _admit_live_visualizer(self, units: list[QuickDisplayUnit]) -> bool:
+        """``_admit_quick_visualizer``'s gates and choice over the live units, then ``VisualizerHostBinding.construct``
+        (which gates on the owner's own switches, starts it parked inside a Settings session, binds Media, installs the
+        authored layout and the input admissions). The expanded-display evaluation is ``finish_live_presence``'s."""
+
+        if self._quick_visualizer_owner is not None:
+            raise RuntimeError("Quick visualizer owner already admitted")
+        self._set_quick_visualizer_construct_outcome("not_attempted")
+        widgets = self._widgets_config_snapshot
+        section = widgets.get("spotify_visualizer", {})
+        chosen = None
+        reason = None
+        if not isinstance(section, dict):
+            reason = "invalid_visualizer_section"
+        elif not is_widget_family_effective(widgets, "visualizers"):
+            reason = "visualizer_capability_not_effective"
+        else:
+            from rendering.quick.visualizer_admission import resolve_quick_visualizer_owner_unit
+
+            requested = self._resolve_visualizer_requested_screen_index(widgets)
+            chosen = resolve_quick_visualizer_owner_unit(requested, units)
+            if chosen is None:
+                reason = ("requested_display_not_participating" if requested >= 0
+                          else "no_participating_quick_display")
+        admitted = chosen is not None and bool(_visualizer_host_binding(self).construct(chosen))
+        self._log_quick_visualizer_routing_trace(
+            units, chosen=chosen,
+            construct_result="admitted" if admitted else (
+                "rejected" if reason is not None else self._quick_visualizer_construct_result),
+            reject_reason=None if admitted else (reason or self._quick_visualizer_construct_reject_reason),
+        )
+        logger.info("[SETTINGS_SESSION] Live Visualizer admission: %s",
+                    "admitted" if admitted else (reason or self._quick_visualizer_construct_reject_reason))
+        return admitted
+
     def _complete_live_visualizer_reactivation(self, mode_id: str, *, expected_owner: Any, expected_mode: str) -> None:
         """A same-mode activation the Settings close asked for finished: the store already holds what it presented, so
         only the shared completion runs (no persistence)."""

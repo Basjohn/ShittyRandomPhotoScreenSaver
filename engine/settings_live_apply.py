@@ -224,8 +224,9 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
         leaves = _changed_leaves(key, start, current)
         if leaves is None:
             return None, f"{key}: not a pair of maps, so it cannot be compared leaf by leaf"
+        presence = _presence_leaf_groups(key, start, current, leaves)      # L3-b/L3-a: an owner turned on or off
         for leaf in leaves:
-            group = _group_of_leaf(key, leaf)
+            group = presence.get(leaf) or _group_of_leaf(key, leaf)
             if group is None:
                 return None, f"{key}.{leaf}: not an appearance leaf the table names"
             groups.add(group)
@@ -246,6 +247,63 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
 #: applies them through L2-b's path, after the unpark. Every other group's entry is a scene or controller setter that
 #: L2-b already calls before the unpark (chrome, frame, shadow, families) or that touches no Visualizer state (HUD).
 PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER_HUD})
+
+
+# --- L3-b: the Visualizer on and off ------------------------------------------------------------------------------------
+#: The kept generation's Visualizer is retired (``VisualizerHostBinding.retire``, the Edit-disable seam) and a new one is
+#: admitted through ``VisualizerHostBinding.construct`` on the unit a fresh start chooses, from the store's snapshot; the
+#: construct's own refusal is a fresh start's refusal, so the end state is the store's either way.
+VISUALIZER_PRESENCE = "visualizer_presence"
+_FAMILY_ACTIVATION_ROOT = "widgets.family_activation"
+#: The Visualizer section's own switches (``construct`` refuses the owner when either is off).
+VISUALIZER_PRESENCE_LEAVES = ("enabled", "visualizers_enabled")
+
+
+VISUALIZER_FAMILY_ID = "visualizers"
+
+
+APPEARANCE_TABLE[_VISUALIZER_ROOT].update({leaf: VISUALIZER_PRESENCE for leaf in VISUALIZER_PRESENCE_LEAVES})
+# The Visualizer family's own activation. The families it requires (Media) are ordinary families too, so their switch
+# is L3-a's (it retires or admits the Media widget as well); until a group names it, it rebuilds.
+APPEARANCE_TABLE.setdefault(_FAMILY_ACTIVATION_ROOT, {})[VISUALIZER_FAMILY_ID] = VISUALIZER_PRESENCE
+
+#: Groups that turn an owner on or off. Applied at the close only, before the unpark (a new owner is built parked, so
+#: the session's resume reaches it); while the dialog is open a presence change blocks the per-edit path like a refused
+#: key (``engine.settings_live_edit``), so no snapshot swap carries an admission the display does not show.
+PRESENCE_GROUPS = frozenset({VISUALIZER_PRESENCE})
+#: Groups an owner built by the presence step already carries (it is constructed from the store): not issued again.
+_CARRIED_BY_A_NEW_VISUALIZER = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE})
+
+
+def _visualizer_switched_on(section: Any) -> bool:
+    """The Visualizer section's own switches, as ``construct`` reads them (canonical default for a missing leaf)."""
+    from core.settings.default_contract import require_canonical_default
+    from core.settings.settings_manager import SettingsManager
+
+    values = section if isinstance(section, Mapping) else {}
+    return all(SettingsManager.to_bool(values.get(leaf, default), default)
+               for leaf in VISUALIZER_PRESENCE_LEAVES
+               for default in (bool(require_canonical_default(f"{_VISUALIZER_ROOT}.{leaf}")),))
+
+
+def _presence_leaf_groups(key: str, start: Any, current: Any, leaves: list[str]) -> dict[str, str]:
+    """``{leaf: presence group}`` for the changed leaves an owner turned on or off carries with it.
+
+    The Visualizer section whose own switches turn the owner on or off: every changed leaf is the new owner's (it is
+    built from the store) or the retired one's, except the overlays (``VISUALIZER_HUD``: published to the scene, which
+    outlives the owner). Anything else: nothing (the table decides leaf by leaf)."""
+    if key != _VISUALIZER_ROOT or _visualizer_switched_on(start) == _visualizer_switched_on(current):
+        return {}
+    return {leaf: VISUALIZER_PRESENCE for leaf in leaves if _group_of_leaf(key, leaf) != VISUALIZER_HUD}
+
+
+def presence_change_key(changes: Mapping[str, tuple[Any, Any]]) -> str | None:
+    """The first change key whose own classification turns an owner on or off (the per-edit path blocks on it)."""
+    for key in sorted(changes):
+        plan, _why = classify_changes({key: changes[key]})
+        if plan is not None and plan.groups & PRESENCE_GROUPS:
+            return key
+    return None
 
 
 def without_groups(plan: LiveApplyPlan, groups: frozenset[str]) -> LiveApplyPlan | None:
@@ -300,8 +358,21 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if plan.restyles_families:
             stage = "families"
             manager.apply_live_family_appearance(plan.target_family_ids)
+        admitted = None
+        if plan.groups & PRESENCE_GROUPS:
+            # L3-b/L3-a: owners turned off are retired and owners turned on admitted, from the snapshot above, while
+            # the Visualizer is still parked (a new owner is built parked; the resume below reaches it).
+            stage = "presence"
+            admitted = manager.apply_live_presence(plan)
+            if VISUALIZER_PRESENCE in plan.groups:
+                # Nothing of the old owner is kept, so the close's check (``live_visualizer_store_mismatch``) has
+                # nothing to ask; a kept owner is asked there for every other plan.
+                plan = without_groups(plan, _CARRIED_BY_A_NEW_VISUALIZER) or LiveApplyPlan(frozenset(), frozenset(), ())
         stage = "unpark"
         resume()
+        if admitted is not None:
+            stage = "presence after the unpark"
+            manager.finish_live_presence(admitted)
         if VISUALIZER_HUD in plan.groups:
             stage = "visualizer hud"
             manager.apply_live_expanded_overlays()
