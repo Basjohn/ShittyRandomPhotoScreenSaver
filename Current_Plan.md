@@ -2503,9 +2503,21 @@ follow-ups with their evidence folders).
         dicts), not levelling; close collection rises 11 ms to 65 ms (42 of 50 at 16 ms or more). A 9 s dwell
         control grew about 700 per cycle, so the growth follows Visualizer running time; the agent suspects the
         harness's in-process trace recording, unproven, and it does not explain the 98 MB.
-      - [ ] Isolation, sent to the same agent 5 Dec: a no-session control of the same wall time, then the
-        `referrers` census on the growth if the control is flat, one run with the recording off, and what kind
-        of memory the 98 MB is. The 16 ms ruling on the close collection waits for that.
+      - [x] Isolation (same agent, 5 Dec; harness only, `9a674bfd3` on its branch): the tracked-object growth
+        is the census probe's own bookkeeping (`watch_generation` in `tools/live_check_settings_roundtrip.py`
+        keeps a weakref and a `destroyed` connection per generation for the life of the process). Rule: no
+        50-cycle gate runs with `census`; census is for 3 to 5 cycles. Without it (`plain50_session`) tracked
+        counts and pacing pass. What remains is real: private memory +1.4 MB per cycle (limit 0.3; 1054 to
+        1178 MB), flat in a no-session control (0.18), and it is the native default heap (+2.2 MB per cycle on
+        the map), not Python objects, Qt objects, threads, handles or the image cache. Legacy's known residual
+        is about 4 MB per trip. Close collection still rises with the cycle count (9.6 to about 35 ms),
+        cause not named. Pacing numbers in these runs are noisy: the operator's Dashboard was topmost on
+        Display 1.
+      - [ ] Bisect, sent to the same agent 5 Dec, three 30-cycle runs and no more: dialog build and teardown
+        only; park and unpark only; legacy on the same harness. Answers wanted: each one's share of the 1.4 MB,
+        L1 against legacy per trip, and the allocating park step if park is not flat. The lead then rules:
+        growth that is the dialog's own and no worse than legacy becomes its own box and L1 goes to review;
+        growth from park is fixed before review. The 16 ms ruling on the close collection waits for this.
       - [ ] Then: lead's review of the diff (17 files, `engine/settings_session.py` 476 lines), Opus Medium
         audit, merge.
       - Untested live: the Studio opened from a session (by code reading it cannot unpark the Visualizer).
