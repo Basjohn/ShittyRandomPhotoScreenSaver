@@ -56,7 +56,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | System volume / mute / OSD, app volume slider | `pactl` probe, sink-input controller and live listener |
 | Links, Gmail setup, Open App Data | direct `QDesktopServices`; Gmail desktop check passes |
 | Held-left orbit | Qt mouse grab (no cursor confinement) |
-| Credentials | IMAP password `plain::` 0600; OAuth tokens and Steam not persisted (see §2) |
+| Credentials | Secret Service AES-GCM source port; native keyring, locking and packaged dependency validation remain in §2 |
 | `/p` preview, `.scr`, Reddit secure-desktop helper, Inno installer | Windows-only by nature |
 | Product build | Both final 5.1.5 native-capable products built; tar and actual installed DEB hidden smoke pass in Debian WSL2 |
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
@@ -368,12 +368,6 @@ resurrect a parallel long-lived branch, reset main or rewrite history.
 
 ## 7. Unrelated findings (not Linux work)
 
-- Preexisting Windows credential writer concurrency hazards remain outside this Linux-only slice:
-  `core/steam/credentials.py` uses shared fixed `.tmp` names for credential/metadata replacement;
-  `core/gmail/gmail_oauth.py::_save_credentials` and `core/windows/dpapi.py::save_encrypted` write
-  the Windows target directly. These Windows bodies were intentionally preserved. A future admitted
-  shared-storage slice should use simultaneous test-owned writers/replace failure controls to verify
-  old-or-new whole-file publication without changing protected content or Windows credential format.
 - `tests/test_visualizer_presets.py`: 3 failures on HEAD (Waveform preset JSON lacks `mode`; Sine pill disabled — Sine since retired).
 - Stale tests failing on every OS (seen in the Linux suite, not Linux work): authored preset/content drift
   (`test_visualizer_preset_completeness` 13, `test_defaults_schema_authority`, `test_onboarding_selection` missing

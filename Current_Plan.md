@@ -3035,14 +3035,6 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
 - [ ] Archive Foundry's close joins a read-only worker for up to 10 s on the GUI thread (audit low 5). Bound the join tighter,
   or detach the result safely.
 
-### 1D.9 Linux credential encryption, port from the archived branch (Opus Medium, low priority; Linux is best effort)
-
-- Held by the operator's Codex session since 5 Dec (own branch from `main`); no agent here takes it. The lead reviews what comes back before any merge; credential storage, so an audit before merge.
-- [ ] The Linux branch was deleted on 13 Nov and archived as tag `archive/linux-branch-2026-11-05`. Its one unported
-  piece: Linux credentials through a per-user key in the Secret Service keyring (`core/secret_service_key.py`,
-  the `core/windows/dpapi.py` rework, no plaintext fallback). Port it onto today's `dpapi.py` without changing
-  Windows behaviour, with its tests and the `Linux_Plan.md` row updated.
-
 ### 1D.2 Fullscreen Visualizer display styles
 
 - [ ] Watch R-192's enclosed axis. A monitor with no exterior edge on an axis whose extent is not whole at its
@@ -4381,6 +4373,11 @@ Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
 
 ## Backlog (parked; agents are not briefed on this section; the lead promotes an item back by plan box)
 
+- [ ] **Windows credential publication (preexisting; preserved by the Linux port):** reproduce concurrent
+  test-owned writes at `core/steam/credentials.py`'s fixed credential/metadata `.tmp` paths and direct target
+  writes in `GmailOAuthManager._save_credentials` / `dpapi.save_encrypted`. Establish a failing whole-file
+  publication or replace-failure control before changing Windows writers; preserve DPAPI bytes and legacy
+  read compatibility. Linux-only atomic publication is not proof of Windows concurrency safety.
 - [ ] N5.6 audit lows: per-family bank sizes (about 41 MB per arena today; needs a new
   `native/core/src/geometry_arena.h` layout); release the arena on the worker path while EB isn't the active mode;
   fade the drift out on a failed compute key instead of holding it; name `core/threading/listener_threads.py` as a
