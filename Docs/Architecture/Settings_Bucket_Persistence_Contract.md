@@ -307,7 +307,13 @@ set its Visualizer file aside).
   `owner_of` names a key equal to or under a carved path `terrain`). `split_snapshot` lifts the carved leaves out of the
   Visualizer payload into the terrain payload at the same nested path (containers on the path are copied, values are
   shared, the input is never changed, empty containers are kept so the join is the identity); `join_snapshot` puts them
-  back, the terrain payload winning where the Visualizer payload still holds a leaf. The two copies (section, Custom
+  back, the terrain payload winning where the Visualizer payload still holds a leaf. Each row says where the join may
+  place its leaf (`CarvedLeaf.join_needs_parent`): the section leaf anywhere (missing containers are made: a section
+  holding only the sculpt is a valid section, its other keys default); the Custom cache leaf only into a mode entry the
+  Visualizer payload holds as a mapping (a terrain-only cache entry is not a valid entry). A leaf the join leaves out is
+  absent from the image and `terrain` is owed, so the next flush rewrites the terrain file without it. The mirror case
+  in the carve: a cache entry that holds only the leaf keeps an empty entry in the Visualizer file (`{}`), which is what
+  lets the join put the leaf back. The two copies (section, Custom
   cache) are stored as two leaves: no reference or de-duplication encoding, which would be a second storage shape to
   keep correct for ever to save 268 KB on a write that happens only when the terrain is sculpted.
 - **Dirty rule (by value, not by key).** The writer's owner set is the store's dirty owner set. `terrain` is owed a write
@@ -330,7 +336,8 @@ set its Visualizer file aside).
 | terrain file missing | the carved leaves are absent from the image; canonical defaults apply, as for any absent leaf. Main and visualizer untouched. Nothing owed |
 | terrain unparseable, no snapshot, `owner` not `terrain` or `profile` differs | that owner only: moved to `backups/` as `*.corrupt-<utc>`, its leaves absent (defaults), load-failure flag for `terrain`, `terrain` owed. A refused terrain file needs no main reset |
 | terrain file beside no readable v3 main (main missing, or a one-file `main`) | an orphan like the Visualizer file: moved to `backups/` as `*.orphan-<utc>`, never read. Main refused as another profile's older-format file does not orphan it |
-| v3 Visualizer file that still holds carved leaves (every profile written before this slice) | read as is; `visualizer` and `terrain` are owed, so the next flush moves them in one commit. Where both files hold a leaf the terrain file wins (its leaf is the later one). Load writes nothing |
+| v3 Visualizer file that still holds carved leaves (every profile written before this slice) | read as is; `visualizer` and `terrain` are owed, so the next flush moves them in one commit. Where both files hold a leaf the terrain file wins, whichever was written later. Usually right (a pre-slice build only fills in the default heightmap); the one case it loses: a heightmap sculpted in a pre-slice build after a newer build wrote the terrain file is replaced by the terrain file's leaf at the next flush. Running an older build after a newer one is not supported; accepted as a known limit. Load writes nothing |
+| terrain file holds the Custom cache leaf but the Visualizer payload has no such mode entry (Visualizer file missing or refused, or the entry not there) | the leaf is not joined, no entry is made (the Visualizer file never gains an empty entry for it); `terrain` is owed, so the next flush writes the terrain file without it. The section leaf is still joined (a missing or refused Visualizer file gives a section holding the sculpt, every other key at defaults) |
 | one-file profile (`settings_v2.json`, or a `main` below v3) | the image holds the leaves; all three owners are owed, one cross-owner commit |
 | redo record names `terrain` | replayed per digest like any owner |
 
@@ -347,7 +354,8 @@ Test table rows (class, hostile condition, seam, expected):
 | Class | Hostile condition | Seam | Expected |
 |---|---|---|---|
 | carve | split then join of snapshots with both carved leaves, one, none, empty containers, non-mapping parents | pure functions | join(split(x)) == x, input unchanged, leaves only in the terrain payload, values shared, every key placed where `owner_of` says |
-| terrain wins | Visualizer payload and terrain payload both hold a leaf | `join_snapshot` | the terrain payload's leaf |
+| terrain wins | Visualizer payload and terrain payload both hold a leaf, the Visualizer file's written later | `join_snapshot`, files placed | the terrain payload's leaf, kept by the next flush |
+| cache leaf join | cache leaf in the terrain file; Visualizer file refused, missing, or without that mode entry | `join_snapshot`, files placed, fresh store | no cache entry made, section leaf joined, `terrain` owed, terrain file rewritten without the leaf, Visualizer file never holds an empty entry for it |
 | dirty by value | change a non-carved Visualizer key; change only a carved leaf (section, cache, both); change the Custom cache as a whole root with equal leaves | store `setValue`, writer request owners, file bytes | `{visualizer}`; `{terrain}`; `{terrain}` / `{visualizer}`; untouched owners byte-identical |
 | unchanged = zero | repeat write of an equal leaf | store revision, writes started | nothing moves |
 | three-owner commit | one change set touching main, visualizer and a carved leaf | writer metrics, files, record | one write, one cross-owner commit, record gone |

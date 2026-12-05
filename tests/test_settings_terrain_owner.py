@@ -571,6 +571,82 @@ def test_where_both_files_hold_a_leaf_the_terrain_file_wins(tmp_path):
     assert loaded.persistence_snapshot()["dirty"] is True
 
 
+def test_the_terrain_file_wins_even_over_a_visualizer_leaf_written_after_it(tmp_path):
+    """The rule, not a guess at which copy is later: a pre-slice build that sculpts after a newer build wrote the terrain
+    file puts its leaf in the Visualizer file; the terrain file's leaf still wins and the next flush drops the other
+    (the known limit of a downgrade, accepted)."""
+    store, _ = _legacy_visualizer_profile(tmp_path)
+    paths = _paths(tmp_path)
+    terrain = {"widgets": {SECTION_PATH[1]: {SECTION_LEAF[-1]: {"heights": ["terrain file"]}}}}
+    paths[TERRAIN_OWNER].write_bytes(serialize_owner(TERRAIN_OWNER, profile=PROFILE, partition=terrain))
+    visualizer = json.loads(paths[VISUALIZER_OWNER].read_text())["snapshot"]
+    visualizer["widgets"][SECTION_PATH[1]][SECTION_LEAF[-1]] = {"heights": ["sculpted later"]}
+    paths[VISUALIZER_OWNER].write_bytes(serialize_owner(VISUALIZER_OWNER, profile=PROFILE, partition=visualizer))
+    os.utime(paths[TERRAIN_OWNER], (1, 1))                                    # the terrain file is the older one
+    loaded = _store(tmp_path)
+    assert _get_path(loaded, SECTION_LEAF) == {"heights": ["terrain file"]}
+    assert loaded.sync(wait=True, timeout=5.0) is True
+    assert _get_path(_store(tmp_path), SECTION_LEAF) == {"heights": ["terrain file"]}
+    assert not carved_leaf_values(json.loads(paths[VISUALIZER_OWNER].read_text())["snapshot"])
+
+
+# ------------------------------------------------ the Custom cache leaf joins only into an existing mode entry (D1)
+def test_join_places_the_cache_leaf_only_into_an_existing_entry_and_the_section_leaf_anywhere():
+    terrain = split_snapshot({"widgets": {SECTION_PATH[1]: {SECTION_LEAF[-1]: 1}},
+                              CUSTOM: {CACHE_LEAF[1]: {CACHE_LEAF[-1]: 2}}})[TERRAIN_OWNER]
+    assert SECTION_LEAF.join_needs_parent is False and CACHE_LEAF.join_needs_parent is True
+    for visualizer in ({}, {CUSTOM: {}}, {CUSTOM: {"other_mode": {"y": 1}}}, {CUSTOM: {CACHE_LEAF[1]: [1]}}):
+        joined = join_snapshot({VISUALIZER_OWNER: visualizer, TERRAIN_OWNER: terrain})
+        assert joined["widgets"][SECTION_PATH[1]] == {SECTION_LEAF[-1]: 1}         # the section is made, as before
+        assert joined.get(CUSTOM) == visualizer.get(CUSTOM)                         # no entry made, none changed
+    joined = join_snapshot({VISUALIZER_OWNER: {CUSTOM: {CACHE_LEAF[1]: {}}}, TERRAIN_OWNER: terrain})
+    assert joined[CUSTOM] == {CACHE_LEAF[1]: {CACHE_LEAF[-1]: 2}}                  # an existing (even empty) entry
+
+
+def _entry_absent(base: Path, how: str) -> None:
+    paths = _paths(base)
+    if how == "refused":
+        paths[VISUALIZER_OWNER].write_bytes(b"{")
+    elif how == "missing":
+        paths[VISUALIZER_OWNER].unlink()
+    else:
+        visualizer = json.loads(paths[VISUALIZER_OWNER].read_text())["snapshot"]
+        del visualizer[CUSTOM][CACHE_LEAF[1]]
+        visualizer[CUSTOM]["other_mode"] = {"y": 2}
+        paths[VISUALIZER_OWNER].write_bytes(serialize_owner(VISUALIZER_OWNER, profile=PROFILE, partition=visualizer))
+
+
+@pytest.mark.parametrize("how", ["refused", "missing", "entry_absent"])
+def test_a_cache_leaf_whose_entry_is_absent_is_not_joined_and_the_terrain_file_drops_it(tmp_path, monkeypatch, how):
+    seeded = _seed(tmp_path)
+    paths = _paths(tmp_path)
+    _entry_absent(tmp_path, how)
+    visualizer_before = paths[VISUALIZER_OWNER].read_bytes() if how == "entry_absent" else None
+    main_before = paths[MAIN_OWNER].read_bytes()
+
+    store = _store(tmp_path)
+    cache = store.value(CUSTOM)
+    assert not (isinstance(cache, dict) and CACHE_LEAF[1] in cache)                # no terrain-only entry is made
+    assert _get_path(store, SECTION_LEAF) == _get_path(seeded, SECTION_LEAF)        # the section keeps the sculpt
+    assert store.persistence_snapshot()["dirty"] is True                           # the terrain file is behind
+    owners = _Owners(monkeypatch)
+    assert store.sync(wait=True, timeout=5.0) is True
+    assert TERRAIN_OWNER in owners.seen[0]
+    assert set(carved_leaf_values(json.loads(paths[TERRAIN_OWNER].read_text())["snapshot"])) == {SECTION_LEAF}
+    assert paths[MAIN_OWNER].read_bytes() == main_before
+    if visualizer_before is not None:
+        assert owners.seen == [frozenset({TERRAIN_OWNER})]
+        assert paths[VISUALIZER_OWNER].read_bytes() == visualizer_before            # the Visualizer file untouched
+    if paths[VISUALIZER_OWNER].exists():                                           # it never gains an empty entry
+        assert CACHE_LEAF[1] not in (json.loads(paths[VISUALIZER_OWNER].read_text())["snapshot"].get(CUSTOM) or {})
+    reloaded = _store(tmp_path)
+    assert _image(reloaded) == _image(store) and reloaded.persistence_snapshot()["dirty"] is False
+    store.setValue("plain.value", 99)                                              # a later write keeps it so
+    assert store.sync(wait=True, timeout=5.0) is True
+    if paths[VISUALIZER_OWNER].exists():
+        assert CACHE_LEAF[1] not in (json.loads(paths[VISUALIZER_OWNER].read_text())["snapshot"].get(CUSTOM) or {})
+
+
 def test_a_one_file_profile_with_a_heightmap_migrates_to_three_files_and_the_source_is_untouched(tmp_path):
     snapshot = _nested(_image(_seed(tmp_path / "source")))
     base = tmp_path / "profile"
