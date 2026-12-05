@@ -1,0 +1,529 @@
+"""L2-a: the store hands old values to its observers, the session keeps a revert journal, the close judges the NET change.
+
+Synthetic keys and values only (never a real preset, default or theme value); offscreen, no visible window. Every test
+names the line it guards; the audit round ran each mutation (disable the line, see the test fail, restore).
+"""
+from __future__ import annotations
+
+import dataclasses
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from core.settings import session_changes
+from core.settings.json_store import JsonSettingsStore
+from core.settings.session_changes import ABSENT, STORE_RELOADED
+from engine import settings_session as s
+from tests.test_settings_session_state_machine import _Rig
+
+
+def _store(tmp_path):
+    return JsonSettingsStore(storage_path=tmp_path / "settings.json", profile="TestL2Journal")
+
+
+def _watch(store):
+    calls = []
+    remove = store.observe_changes(lambda keys, previous: calls.append((sorted(keys), dict(previous))))
+    return calls, remove
+
+
+# --- the store hands out old values ----------------------------------------------------------------------------------
+
+def test_set_hands_out_the_old_value_and_the_absent_sentinel_for_a_new_key(tmp_path):
+    """`_record_change_locked(..., ({key: old} if present else {}) ...)` in setValue."""
+    store = _store(tmp_path)
+    calls, remove = _watch(store)
+    store.setValue("synth.alpha", 1)
+    store.setValue("synth.alpha", 2)
+    store.setValue("synth.alpha", 2)                       # unchanged: nothing handed out
+    remove()
+    assert calls == [(["synth.alpha"], {"synth.alpha": ABSENT}), (["synth.alpha"], {"synth.alpha": 1})]
+
+
+def test_an_explicit_null_is_a_value_not_an_absent_key(tmp_path):
+    store = _store(tmp_path)
+    store.setValue("synth.nullable", None)
+    calls, remove = _watch(store)
+    store.setValue("synth.nullable", 3)
+    remove()
+    assert calls[0][1] == {"synth.nullable": None} and calls[0][1]["synth.nullable"] is not ABSENT
+
+
+def test_a_whole_root_write_hands_out_the_exact_leaves_that_changed(tmp_path):
+    """`_state_leaf` resolving `root.child` against the state the write replaced."""
+    store = _store(tmp_path)
+    store.setValue("ui", {"keep": 1, "move": {"n": 1}, "drop": 5})
+    calls, remove = _watch(store)
+    store.setValue("ui", {"keep": 1, "move": {"n": 2}, "added": "x"})
+    remove()
+    (keys, previous), = calls
+    assert keys == ["ui.added", "ui.drop", "ui.move"]
+    assert previous == {"ui.added": ABSENT, "ui.drop": 5, "ui.move": {"n": 1}}
+
+
+def test_a_first_write_of_a_structured_root_hands_out_absent_for_every_child(tmp_path):
+    store = _store(tmp_path)
+    calls, remove = _watch(store)
+    store.setValue("ui", {"a": 1, "b": 2})
+    remove()
+    (keys, previous), = calls
+    assert keys == ["ui.a", "ui.b"] and previous == {"ui.a": ABSENT, "ui.b": ABSENT}
+
+
+def test_remove_hands_out_the_removed_value_flat_and_structured(tmp_path):
+    """`{key: old}` in remove."""
+    store = _store(tmp_path)
+    store.setValue("synth.beta", [1, 2])
+    store.setValue("ui", {"a": {"n": 1}, "b": 2})
+    calls, remove_observer = _watch(store)
+    store.remove("synth.beta")
+    store.remove("ui")
+    store.remove("synth.never_there")                      # nothing removed: nothing handed out
+    remove_observer()
+    assert calls == [
+        (["synth.beta"], {"synth.beta": [1, 2]}),
+        (["ui.a", "ui.b"], {"ui.a": {"n": 1}, "ui.b": 2}),
+    ]
+
+
+def test_clear_hands_out_every_old_leaf(tmp_path):
+    """`old if self._change_observers` in clear."""
+    store = _store(tmp_path)
+    store.setValue("synth.one", 1)
+    store.setValue("ui", {"x": 7})
+    calls, remove = _watch(store)
+    store.clear()
+    remove()
+    (keys, previous), = calls
+    assert {"synth.one": 1, "ui.x": 7}.items() <= previous.items() and set(keys) == set(previous)
+
+
+def test_replace_all_hands_out_old_values_and_absent_for_new_keys(tmp_path):
+    """`before, self._data = self._data, new` in replace_all."""
+    store = _store(tmp_path)
+    store.setValue("synth.same", 1)
+    store.setValue("synth.change", 1)
+    store.setValue("synth.gone", 1)
+    calls, remove = _watch(store)
+    store.replace_all({"synth.same": 1, "synth.change": 2, "synth.new": 3})
+    remove()
+    (keys, previous), = calls
+    assert keys == ["synth.change", "synth.gone", "synth.new"]
+    assert previous == {"synth.change": 1, "synth.gone": 1, "synth.new": ABSENT}
+
+
+def test_metadata_old_values_are_handed_out_under_the_metadata_prefix(tmp_path):
+    store = _store(tmp_path)
+    store.update_metadata(synth_entry="first")
+    calls, remove = _watch(store)
+    store.update_metadata(synth_entry="second", synth_new=1)
+    remove()
+    (keys, previous), = calls
+    assert keys == ["metadata.synth_entry", "metadata.synth_new"]
+    assert previous == {"metadata.synth_entry": "first", "metadata.synth_new": ABSENT}
+
+
+def test_each_write_in_an_open_change_set_hands_out_its_own_old_value(tmp_path):
+    store = _store(tmp_path)
+    store.setValue("synth.alpha", 1)
+    calls, remove = _watch(store)
+    with store.change_set():
+        store.setValue("synth.alpha", 2)
+        store.setValue("synth.alpha", 3)
+    remove()
+    assert [c[1] for c in calls] == [{"synth.alpha": 1}, {"synth.alpha": 2}]
+
+
+def test_a_load_hands_out_no_values_with_the_reload_sentinel(tmp_path):
+    """`_notify_observers_locked([STORE_RELOADED], {})` in load."""
+    store = _store(tmp_path)
+    store.setValue("synth.alpha", 1)
+    store.sync()
+    calls, remove = _watch(store)
+    store.load()
+    remove()
+    assert calls == [([STORE_RELOADED], {})]
+
+
+def test_a_handed_out_value_is_a_copy_not_the_stores_object(tmp_path):
+    """`previous[key] = deepcopy(value)` in `_previous_values`."""
+    store = _store(tmp_path)
+    store.setValue("ui", {"leaf": {"n": [1, 2]}})
+    stored_before = store.peek("ui")["leaf"]
+    seen = []
+    remove = store.observe_changes(lambda keys, previous: seen.append(previous))
+    store.setValue("ui", {"leaf": {"n": [1, 3]}})
+    remove()
+    handed = seen[0]["ui.leaf"]
+    assert handed == {"n": [1, 2]} and handed is not stored_before and handed["n"] is not stored_before["n"]
+    handed["n"].append("tampered")                          # an observer that keeps and changes what it was given
+    assert stored_before == {"n": [1, 2]}                   # the old stored object is untouched
+
+
+def test_an_idle_store_builds_no_old_values(tmp_path, monkeypatch):
+    """`if self._change_observers:` in `_record_change_locked` (and the same guard at each write site)."""
+    store = _store(tmp_path)
+    built = []
+    real = store._previous_values
+    monkeypatch.setattr(store, "_previous_values", lambda *a, **k: built.append(1) or real(*a, **k))
+    handed = []
+    real_record = store._record_change_locked
+    monkeypatch.setattr(store, "_record_change_locked",
+                        lambda keys, before_state=None, before_meta=None: handed.append((before_state, before_meta))
+                        or real_record(keys, before_state, before_meta))
+    store.setValue("synth.alpha", 1)
+    store.setValue("ui", {"a": 1})
+    store.remove("synth.alpha")
+    store.update_metadata(synth_entry=1)
+    store.replace_all({"synth.z": 1})
+    store.clear()
+    assert built == [] and handed and all(entry == (None, None) for entry in handed)   # the write sites build no state either
+    handed.clear()
+    remove = store.observe_changes(lambda keys, previous: None)
+    store.setValue("synth.alpha", 2)
+    remove()
+    assert built == [1] and handed[0][0] is not None
+
+
+def test_an_observer_that_raises_costs_the_other_observers_nothing_and_the_write_stands(tmp_path, monkeypatch):
+    """the try/except per observer in `_notify_observers_locked`, now with the old values."""
+    from core.settings import json_store
+
+    store = _store(tmp_path)
+    store.sync()
+    monkeypatch.setattr(json_store.logger, "exception", lambda *a, **k: None)
+    good = []
+
+    def bad(keys, previous):
+        raise RuntimeError("boom")
+    r1 = store.observe_changes(bad)
+    r2 = store.observe_changes(lambda keys, previous: good.append(dict(previous)))
+    store.setValue("synth.alpha", 1)
+    store.setValue("synth.alpha", 2)
+    r1()
+    r2()
+    assert good == [{"synth.alpha": ABSENT}, {"synth.alpha": 1}]
+    assert store.value("synth.alpha") == 2 and store._dirty is True
+
+
+def test_peek_state_key_names_flat_structured_and_metadata_values(tmp_path):
+    store = _store(tmp_path)
+    store.setValue("synth.alpha", 4)
+    store.setValue("ui", {"leaf": 5})
+    store.update_metadata(synth_entry=6)
+    assert store.peek_state_key("synth.alpha") == 4
+    assert store.peek_state_key("ui.leaf") == 5
+    assert store.peek_state_key("metadata.synth_entry") == 6
+    assert store.peek_state_key("synth.missing") is ABSENT
+    assert store.peek_state_key("ui.missing") is ABSENT
+
+
+# --- the session journal and the net-change close ----------------------------------------------------------------------
+
+@pytest.fixture
+def rig(monkeypatch, settings_manager):
+    rig = _Rig(monkeypatch)
+    rig.engine.settings_manager = settings_manager          # the real manager over a real store: the journal is fed by it
+    rig.manager = settings_manager
+    rig.rederived = []
+    from ui import settings_theme_selection
+    monkeypatch.setattr(settings_theme_selection, "rederive_active_themes", lambda m: rig.rederived.append(m))
+    return rig
+
+
+def _close(rig):
+    rig.dialog.finished.emit(0)
+    rig.drain()
+
+
+def test_the_journal_keeps_the_first_value_of_a_key_only(rig):
+    """`if key not in self.journal:` in `SettingsSession.record`."""
+    rig.manager.set("synth_l2.alpha", 1)
+    rig.open()
+    session = rig.engine._settings_session
+    rig.manager.set("synth_l2.alpha", 2)
+    rig.manager.set("synth_l2.alpha", 3)
+    rig.manager.set("synth_l2.fresh", "x")
+    assert session.journal == {"synth_l2.alpha": 1, "synth_l2.fresh": ABSENT}
+    rig.manager.set("synth_l2.alpha", 1)
+    assert session.journal["synth_l2.alpha"] == 1
+
+
+def test_open_phase_writes_are_journaled_like_session_writes(rig):
+    """the open phase counts as before: `record` makes no phase distinction for the journal."""
+    rig.manager.set("synth_l2.alpha", 1)
+    wrote = {}
+    rig.dialog_hook = lambda r: (r.manager.set("synth_l2.alpha", 5), wrote.setdefault("s", r.engine._settings_session))
+    rig.open()
+    assert wrote["s"].journal == {"synth_l2.alpha": 1}
+
+
+def test_a_key_written_and_returned_to_its_start_value_keeps_the_generation(rig):
+    """`same_stored_value(peek(key), start)` in `net_changed_keys`."""
+    rig.manager.set("synth_l2.alpha", {"n": 1})
+    rig.open()
+    rig.manager.set("synth_l2.alpha", {"n": 2})
+    rig.manager.set("synth_l2.alpha", {"n": 1})
+    _close(rig)
+    assert rig.stops == [] and rig.park == [True, False]
+
+
+def test_a_key_created_and_removed_again_keeps_the_generation(rig):
+    rig.open()
+    rig.manager.set("synth_l2.fresh", 1)
+    rig.manager.remove("synth_l2.fresh")
+    _close(rig)
+    assert rig.stops == [] and rig.park == [True, False]
+
+
+def test_a_key_whose_value_really_differs_still_rebuilds(rig):
+    rig.manager.set("synth_l2.alpha", 1)
+    rig.open()
+    rig.manager.set("synth_l2.alpha", 2)
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.park == [True]
+
+
+def test_a_value_back_at_the_start_with_another_type_still_rebuilds(rig):
+    """the strict `same_stored_value` rule of the store: 1 and 1.0 are different stored states."""
+    rig.manager.set("synth_l2.alpha", 1)
+    rig.open()
+    rig.manager.set("synth_l2.alpha", 1.0)
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def test_a_net_zero_key_beside_a_real_change_rebuilds_for_the_real_one_only(rig):
+    rig.manager.set("synth_l2.alpha", 1)
+    rig.manager.set("synth_l2.beta", 1)
+    rig.open()
+    session = rig.engine._settings_session
+    rig.manager.set("synth_l2.alpha", 2)
+    rig.manager.set("synth_l2.alpha", 1)
+    rig.manager.set("synth_l2.beta", 2)
+    assert session.net_changed_keys(rig.manager) == ["synth_l2.beta"]
+
+
+def test_ui_keys_never_force_a_rebuild_whatever_they_do(rig):
+    rig.open()
+    rig.manager.set("ui.synth_l2_leaf", "x")
+    _close(rig)
+    assert rig.stops == [] and rig.park == [True, False]
+
+
+def test_a_reload_forces_the_rebuild_and_blocks_the_revert(rig):
+    """`if key == STORE_RELOADED:` in `record`."""
+    rig.open()
+    session = rig.engine._settings_session
+    rig.engine.settings_manager._settings.load()
+    assert STORE_RELOADED in session.unjournaled and session.revert_blocker == "the store was reloaded"
+    result = s.revert_session(rig.engine)
+    assert result == s.RevertResult(False, "the store was reloaded")
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def test_a_write_that_came_without_its_old_value_counts_and_blocks_the_revert(rig):
+    """`previous is None or key not in previous` in `record` (the observer of an older store, or a test double)."""
+    rig.open()
+    session = rig.engine._settings_session
+    session.record(["synth_l2.alpha"])
+    assert "synth_l2.alpha" in session.net_changed_keys(rig.manager) and session.revert_blocker
+    assert s.revert_session(rig.engine).reverted is False
+
+
+def test_metadata_changes_block_the_revert(rig):
+    rig.open()
+    rig.manager._settings.update_metadata(synth_entry=1)
+    assert s.revert_session(rig.engine) == s.RevertResult(False, "store metadata changed")
+
+
+# --- outside-store state with an identity -------------------------------------------------------------------------------
+
+def _other_theme():
+    from ui.widget_theme_active import DEFAULT_DARK_WIDGET_THEME
+    return dataclasses.replace(DEFAULT_DARK_WIDGET_THEME, name="Synthetic L2 Theme")
+
+
+def test_a_theme_click_and_return_keeps_the_generation(rig):
+    """`widget_theme_changes` compares the active theme with the reading taken before the dialog was built."""
+    from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
+
+    original = get_active_widget_theme()
+    try:
+        rig.open()
+        set_active_widget_theme(_other_theme())
+        set_active_widget_theme(original)
+        _close(rig)
+    finally:
+        set_active_widget_theme(original)
+    assert rig.stops == [] and rig.park == [True, False]
+
+
+def test_a_theme_left_changed_rebuilds(rig):
+    from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
+
+    original = get_active_widget_theme()
+    try:
+        rig.open()
+        set_active_widget_theme(_other_theme())
+        _close(rig)
+    finally:
+        set_active_widget_theme(original)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def test_a_catalogue_replaced_and_restored_keeps_and_a_catalogue_left_replaced_rebuilds(rig):
+    from ui import widget_theme_catalog as cat
+
+    original = cat.get_current_widget_theme_catalog()
+    other = dataclasses.replace(original, canonical_default_path=Path("synthetic-l2"))
+    try:
+        rig.open()
+        cat.set_current_widget_theme_catalog(other)
+        cat.set_current_widget_theme_catalog(original)
+        _close(rig)
+        assert rig.stops == [] and rig.park == [True, False]
+        rig.stops.clear()
+        rig.open()
+        cat.set_current_widget_theme_catalog(other)
+        _close(rig)
+        assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+    finally:
+        cat.set_current_widget_theme_catalog(original)
+
+
+def test_the_begin_reading_is_taken_before_the_dialog_is_constructed(rig):
+    """`session.read_begin_state()` before the observer and the dialog in `open_session`: a constructor that
+    re-activates the theme is a change the close sees."""
+    from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
+
+    original = get_active_widget_theme()
+    rig.dialog_hook = lambda r: set_active_widget_theme(_other_theme())     # what the real constructor does
+    try:
+        rig.open()
+        _close(rig)
+    finally:
+        set_active_widget_theme(original)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def test_a_note_without_an_identity_still_forces_the_rebuild(rig):
+    rig.open()
+    session_changes.note_runtime_state_changed_outside_store("synthetic preset file written")
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+# --- revert -----------------------------------------------------------------------------------------------------------------
+
+def test_revert_restores_values_removes_new_keys_in_one_change_set_and_the_close_keeps(rig):
+    """`with manager.change_set():` in `revert_session`; the journal then leaves nothing for the close to count."""
+    manager = rig.manager
+    manager.set("synth_l2.alpha", {"n": 1})
+    rig.open()
+    session = rig.engine._settings_session
+    manager.set("synth_l2.alpha", {"n": 2})
+    manager.set("synth_l2.fresh", "x")
+    manager.set("ui.synth_l2_leaf", 7)
+    store = manager._settings
+    revision = store.state_revision
+    result = s.revert_session(rig.engine)
+    assert result == s.RevertResult(True, "", ())
+    assert store.state_revision == revision + 1                                 # one change set, one revision
+    assert store.last_change_set.keys == ("synth_l2.alpha", "synth_l2.fresh", "ui.synth_l2_leaf")
+    assert manager.get("synth_l2.alpha") == {"n": 1}
+    assert not manager.contains("synth_l2.fresh") and not manager.contains("ui.synth_l2_leaf")
+    assert session.journal == {}                                                # nothing left to count
+    _close(rig)
+    assert rig.stops == [] and rig.park == [True, False]
+
+
+def test_revert_re_derives_the_process_local_themes_with_the_manager(rig):
+    """`rederive_active_themes(manager)` in `revert_session`."""
+    rig.open()
+    rig.manager.set("synth_l2.alpha", 1)
+    assert s.revert_session(rig.engine).reverted
+    assert rig.rederived == [rig.manager]
+
+
+def test_revert_refuses_without_an_open_session_and_writes_nothing(rig):
+    assert s.revert_session(rig.engine) == s.RevertResult(False, "no open Settings session")
+    rig.open()
+    session = rig.engine._settings_session
+    rig.manager.set("synth_l2.alpha", 1)
+    session.state = s.CLOSING
+    revision = rig.manager._settings.state_revision
+    assert s.revert_session(rig.engine).reverted is False
+    assert rig.manager._settings.state_revision == revision and rig.rederived == []
+
+
+def test_revert_keeps_a_key_it_could_not_restore_in_the_journal(rig, monkeypatch):
+    """`unrestored` in `revert_session`: a key not exactly back still counts at the close."""
+    rig.manager.set("synth_l2.alpha", 1)
+    rig.open()
+    rig.manager.set("synth_l2.alpha", 2)
+    with monkeypatch.context() as local:
+        local.setattr(type(rig.manager), "set", lambda self, key, value, **k: None)     # a write that does not land
+        result = s.revert_session(rig.engine)
+    assert result.reverted and result.unrestored == ("synth_l2.alpha",)
+    assert rig.engine._settings_session.journal == {"synth_l2.alpha": 1}
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+# --- the journal never outlives the session ---------------------------------------------------------------------------------
+
+def test_the_journal_is_empty_after_a_kept_close_and_after_a_rebuild_close(rig):
+    """`session.discard_journal()` in the `finally` of `decide_close`."""
+    for write in (False, True):
+        rig.stops.clear()
+        rig.open()
+        session = rig.engine._settings_session
+        rig.manager.set("synth_l2.gamma", 1 if write else None)
+        rig.manager.remove("synth_l2.gamma")
+        if write:
+            rig.manager.set("synth_l2.gamma", 5)
+        _close(rig)
+        assert session.journal == {} and session.unjournaled == set()
+        assert bool(rig.stops) is write
+
+
+def test_the_journal_is_empty_after_an_abandoned_open(rig):
+    """`session.end()` in `_abandon_open`."""
+    seen = []
+
+    def boom(r):
+        session = r.engine._settings_session
+        r.manager.set("synth_l2.alpha", 1)
+        seen.append(session)
+        raise RuntimeError("constructor failed")
+    rig.dialog_hook = boom
+    rig.open()
+    assert seen and seen[0].journal == {} and rig.engine._settings_session is None
+
+
+def test_the_journal_is_empty_after_an_abort_and_the_abort_clears_the_dialog_active_flag(rig):
+    """`session.end()` and `engine._settings_dialog_active = False` in `abort_session`."""
+    rig.open()
+    session = rig.engine._settings_session
+    rig.manager.set("synth_l2.alpha", 1)
+    assert session.journal
+    assert rig.engine._settings_dialog_active is True
+    s.abort_session(rig.engine)
+    assert session.journal == {} and rig.engine._settings_dialog_active is False
+    assert rig.engine._active_settings_dialog is not None          # the exit's own close still needs it (engine_lifecycle.stop)
+    assert s.revert_session(rig.engine).reverted is False          # no session: nothing to revert
+
+
+def test_a_session_ended_for_a_replacement_that_may_not_run_discards_the_journal(rig, monkeypatch):
+    """`session.end()` in `_finish_close` when `qt_replacement_may_run` is false."""
+    rig.open()
+    session = rig.engine._settings_session
+    rig.manager.set("synth_l2.alpha", 1)
+    import engine.runtime_destruction as rd
+    monkeypatch.setattr(rd, "qt_replacement_may_run", lambda eng: False)
+    rig.dialog.finished.emit(0)
+    rig.drain()
+    assert session.journal == {} and rig.engine._settings_session is None
