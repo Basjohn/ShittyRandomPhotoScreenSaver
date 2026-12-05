@@ -8,7 +8,8 @@ Per second: the tree's GPU submissions (``DxgkSubmitCommandToHwQueue``, one a fr
 presents and their model (``Present_Info``'s flags: ``Blt | RedirectedBlt`` is the legacy blit into DWM's
 redirection surface, a 4K copy each frame outside Qt's timed command buffer; a flip model shows flip events
 instead), its signal and wait packets, and the queue packets' submit-to-done time. The trace and its CSV are deleted
-unless ``--keep``; ``present_trace.json`` goes to ``--out`` (default: the current directory).
+unless ``--keep``; ``present_trace.json`` goes to ``--out`` (an evidence folder through ``tools/artifact_paths.py``;
+default: ``performance/gpu_present_trace``).
 """
 from __future__ import annotations
 
@@ -16,12 +17,17 @@ import argparse
 import collections
 import csv
 import json
+import shutil
 import statistics
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools import artifact_paths  # noqa: E402
 
 #: DxgKrnl events read (their User Data fields, in tracerpt's CSV order).
 QUEUE_START, QUEUE_STOP, PRESENT_INFO, DDI_START = 178, 180, 184, 105
@@ -117,7 +123,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", default=None)
     parser.add_argument("--cmdline-contains", default="")
     parser.add_argument("--seconds", type=float, default=6.0)
-    parser.add_argument("--out", type=Path, default=Path.cwd())
+    parser.add_argument("--out", type=artifact_paths.evidence_arg, default=None,
+                        help="evidence folder under .artifacts/evidence (default: performance/gpu_present_trace)")
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args(argv)
     pids = set(args.pid) | (_find(args.name, args.cmdline_contains) if args.name else set())
@@ -125,18 +132,21 @@ def main(argv: list[str] | None = None) -> int:
         print("no process found", file=sys.stderr)
         return 2
     pids = _tree(pids)
-    work = Path(tempfile.mkdtemp(prefix="present_trace_", dir=args.out))
-    etl, csv_path = work / "trace.etl", work / "trace.csv"
-    record(etl, args.seconds)
-    subprocess.run(["tracerpt", str(etl), "-o", str(csv_path), "-of", "CSV", "-y"], check=True,
-                   stdout=subprocess.DEVNULL)
-    report = {"pids": sorted(pids), **read(csv_path, pids)}
-    (args.out / "present_trace.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
-    print(json.dumps(report, indent=1))
-    if not args.keep:
-        etl.unlink(missing_ok=True)
-        csv_path.unlink(missing_ok=True)
-        work.rmdir()
+    out = args.out or artifact_paths.evidence_dir("performance", "gpu_present_trace", artifact_paths.run_label("trace"))
+    out.mkdir(parents=True, exist_ok=True)
+    # The trace and its CSV live in the layout's scratch: deleted when the run succeeds (kept if it fails, for
+    # debugging); ``--keep`` copies them beside the report first.
+    with artifact_paths.scratch("gpu_present_trace") as work:
+        etl, csv_path = work / "trace.etl", work / "trace.csv"
+        record(etl, args.seconds)
+        subprocess.run(["tracerpt", str(etl), "-o", str(csv_path), "-of", "CSV", "-y"], check=True,
+                       stdout=subprocess.DEVNULL)
+        report = {"pids": sorted(pids), **read(csv_path, pids)}
+        (out / "present_trace.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+        print(json.dumps(report, indent=1))
+        if args.keep:
+            shutil.copy2(etl, out / etl.name)
+            shutil.copy2(csv_path, out / csv_path.name)
     return 0
 
 
