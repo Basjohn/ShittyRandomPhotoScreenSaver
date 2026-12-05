@@ -64,6 +64,8 @@ def set_active_widget_theme(theme: WidgetThemeSpec) -> bool:
             except Exception:
                 pass
         raise
+    from core.settings.session_changes import note_runtime_state_changed_outside_store
+    note_runtime_state_changed_outside_store("active Widget theme changed")
     return True
 
 

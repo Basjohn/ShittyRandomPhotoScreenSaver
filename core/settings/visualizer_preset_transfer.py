@@ -137,6 +137,8 @@ def _replace_curated_tree(source_root: Path, *, target_root: Path | None = None)
     root = Path(target_root) if target_root is not None else vp.get_visualizer_presets_dir()
     entries = replace_curated_visualizer_preset_tree(source_root, root)
     vp.reload_presets()
+    from core.settings.session_changes import note_runtime_state_changed_outside_store
+    note_runtime_state_changed_outside_store("visualizer preset tree replaced by an import")
     logger.info("[VIS_PRESET_TRANSFER] Replaced curated preset tree at %s from %s", root, source_root)
     return VisualizerPresetTransferResult(files=len(entries), root=root)
 

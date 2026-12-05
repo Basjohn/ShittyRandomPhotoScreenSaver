@@ -185,6 +185,7 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         thread_manager=lambda: _live()._thread_manager,
         process_supervisor=lambda: _live()._process_supervisor,
         display_power_on=lambda: _live()._display_power_on,
+        settings_session_parked=lambda: _live()._settings_session_parked,
         set_construct_outcome=lambda *args: _live()._set_quick_visualizer_construct_outcome(*args),
         committed_layout_profile_resolver=lambda target: (
             _live()._resolve_quick_visualizer_layout_profile(target)
@@ -315,6 +316,8 @@ class DisplayManager(QObject):
     # Console display power defaults (on); __init__ and set_display_power own the instance values.
     _display_power_on = True
     _display_power_generation = 0
+    # An open Settings session's Visualizer park (set_settings_session_park): new owners inherit it.
+    _settings_session_parked = False
 
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
@@ -3219,6 +3222,7 @@ class DisplayManager(QObject):
         the frame pacers and display power are untouched. Clearing it resumes only if no other reason remains.
         Returns whether the Visualizer's state changed (False: no owner, a retired manager, or no change).
         """
+        self._settings_session_parked = bool(parked)       # recorded like _display_power_on: an owner built later inherits it
         owner = self._quick_visualizer_owner
         if owner is None or self._retired:
             return False

@@ -97,22 +97,6 @@ def test_closing_settings_does_not_resume_displays_that_are_off():
         controller.stop_logical_runtime()
 
 
-def test_a_single_boolean_is_the_failing_control():
-    """The rejected design: one flag. The same sequence resumes while the displays are still off."""
-
-    class SingleBoolean:
-        parked = False
-
-        def set(self, on: bool) -> None:
-            self.parked = on
-
-    flag = SingleBoolean()
-    flag.set(True)               # Settings opens
-    flag.set(True)               # displays go off
-    flag.set(False)              # Settings closes
-    assert flag.parked is False  # it resumed although the displays are off: the defect the reason set prevents
-
-
 def test_display_power_edges_and_the_settings_reason_share_one_set():
     engine = _Engine()
     owner, controller = _owner(engine)
@@ -207,30 +191,127 @@ def test_the_session_route_needs_the_dashboard_build_and_a_live_display_manager(
     assert settings_session.use_session_route(engine()) is False        # the saver, CONFIG and Standard stay legacy
 
 
-def test_session_is_open_only_while_opening_or_open():
+def test_abort_without_a_session_is_a_no_op():
     from engine import settings_session as s
 
-    for state, expected in ((s.OPENING, True), (s.OPEN, True), (s.CLOSING, False), (s.ABORTED, False)):
-        assert s.session_is_open(SimpleNamespace(_settings_session=SimpleNamespace(state=state))) is expected
-    assert s.session_is_open(SimpleNamespace(_settings_session=None)) is False
+    s.abort_session(SimpleNamespace(_settings_session=None))        # (an abort with a session: test_settings_session_state_machine)
 
 
-def test_abort_without_a_session_is_a_no_op_and_with_one_ends_it_without_a_close_decision(monkeypatch):
-    from engine import settings_session as s
-    from engine import engine_handlers as h
-    from ui import settings_owner
+# --- the store's observer contract (audit E) ---------------------------------------------------------------------
 
-    s.abort_session(SimpleNamespace(_settings_session=None))                      # nothing to do
-    calls = []
-    monkeypatch.setattr(h, "_retire_settings_service_leases", lambda eng, gen: calls.append(("leases", gen)))
-    monkeypatch.setattr(settings_owner, "set_owner_window", lambda w: calls.append(("owner", w)))
-    barrier = SimpleNamespace(cancel_for_terminal_shutdown=lambda: calls.append("barrier"))
-    session = SimpleNamespace(state=s.OPEN, dialog=None, dialog_generation=987654, serial=1, barrier=barrier,
-                              stop_observing=lambda: calls.append("stop"))
-    eng = SimpleNamespace(_settings_session=session)
+def test_a_load_tells_observers_with_the_reload_sentinel(tmp_path):
+    from core.settings.session_changes import STORE_RELOADED
+
+    store = _store(tmp_path)
+    store.setValue("timing.interval", 5)
+    store.sync()
+    seen = []
+    remove = store.observe_changes(lambda keys: seen.append(list(keys)))
     try:
-        s.abort_session(eng)
-    except Exception as exc:     # the abort may touch more of the engine than this double; report which
-        pytest.fail(f"abort_session needs more of the engine than the double provides: {exc!r}")
-    assert session.state == s.ABORTED and eng._settings_session is None
-    assert "stop" in calls and ("owner", None) in calls and ("leases", 987654) in calls and "barrier" in calls
+        store.load()
+    finally:
+        remove()
+    assert seen == [[STORE_RELOADED]]                              # `_notify_observers_locked([STORE_RELOADED])` in load
+    assert keys_needing_runtime_rebuild(seen[0]) == [STORE_RELOADED]    # the sentinel has a runtime consumer: a rebuild
+
+
+def test_an_observer_that_raises_never_leaves_a_change_unmarked(tmp_path, monkeypatch):
+    from core.settings import json_store
+
+    store = _store(tmp_path)
+    store.sync()
+    failures = []
+    monkeypatch.setattr(json_store.logger, "exception", lambda *a, **k: failures.append(a))
+
+    def bad(_keys):
+        raise RuntimeError("observer failed")
+    remove = store.observe_changes(bad)
+    try:
+        store.setValue("timing.interval", 11)                      # does not raise
+    finally:
+        remove()
+    assert store.value("timing.interval") == 11
+    assert store._dirty is True                                    # the try/except in _notify_observers_locked
+    assert len(failures) == 1                                      # and the failure is logged
+
+
+# --- state the runtime reads that never touches the store (audit D) ----------------------------------------------
+
+def _notes_after(mark):
+    from core.settings.session_changes import outside_store_changes_since
+    return outside_store_changes_since(mark)
+
+
+def test_changing_the_active_widget_theme_is_noted_and_an_unchanged_one_is_not():
+    import dataclasses
+    from core.settings.session_changes import outside_store_change_mark
+    from ui.widget_theme_active import DEFAULT_DARK_WIDGET_THEME, get_active_widget_theme, set_active_widget_theme
+
+    original = get_active_widget_theme()
+    other = dataclasses.replace(DEFAULT_DARK_WIDGET_THEME, name="Session Test Theme")
+    try:
+        mark = outside_store_change_mark()
+        assert set_active_widget_theme(original) is False
+        assert _notes_after(mark) == []
+        assert set_active_widget_theme(other) is True
+        assert _notes_after(mark) == ["active Widget theme changed"]        # the note in set_active_widget_theme
+    finally:
+        set_active_widget_theme(original)
+
+
+def test_replacing_the_widget_theme_catalogue_is_noted_and_the_same_one_is_not():
+    import dataclasses
+    from pathlib import Path
+    from core.settings.session_changes import outside_store_change_mark
+    from ui import widget_theme_catalog as cat
+
+    original = cat.get_current_widget_theme_catalog()
+    try:
+        mark = outside_store_change_mark()
+        cat.set_current_widget_theme_catalog(original)
+        assert _notes_after(mark) == []
+        cat.set_current_widget_theme_catalog(dataclasses.replace(original, canonical_default_path=Path("session-test")))
+        assert _notes_after(mark) == ["Widget theme catalogue replaced"]    # the note in set_current_widget_theme_catalog
+    finally:
+        cat.set_current_widget_theme_catalog(original)
+
+
+def test_writing_a_new_visualizer_preset_file_is_noted(tmp_path, monkeypatch):
+    from core.settings import visualizer_preset_file as vpf
+    from core.settings.session_changes import outside_store_change_mark
+
+    monkeypatch.setattr(vpf, "check_preset_write_target", lambda *a, **k: None)
+    mark = outside_store_change_mark()
+    vpf.write_new_preset_file("bubble", tmp_path / "preset_9_session.json", {"preset_index": 9})
+    assert _notes_after(mark) == ["visualizer preset file written: preset_9_session.json"]
+
+
+def test_patching_a_curated_preset_file_is_noted_and_a_no_change_save_is_not(tmp_path, monkeypatch):
+    import json
+    from core.settings import visualizer_preset_file as vpf
+    from core.settings import visualizer_presets as vp
+    from core.settings.session_changes import outside_store_change_mark
+
+    path = tmp_path / "preset_1.json"
+    path.write_text(json.dumps({"mode": "bubble", "preset_index": 0}, indent=2) + "\n", encoding="utf-8")
+    monkeypatch.setattr(vp, "get_preset_file_path", lambda mode, index: path)
+    monkeypatch.setattr(vp, "resolve_preset_payload_settings", lambda mode, payload: {})
+    monkeypatch.setattr(vp, "replace_preset_from_saved_payload", lambda *a, **k: True)
+    monkeypatch.setattr(vpf, "check_preset_write_target", lambda *a, **k: None)
+    mark = outside_store_change_mark()
+    assert vpf.save_changes_to_preset("bubble", 0, {}).written is False
+    assert _notes_after(mark) == []
+    assert vpf.save_changes_to_preset("bubble", 0, {}, starting_view={"yaw": 1}).written is True
+    assert _notes_after(mark) == ["visualizer preset catalogue replaced: bubble 0"]     # the note in save_changes_to_preset
+
+
+def test_importing_a_visualizer_preset_tree_is_noted(tmp_path, monkeypatch):
+    from core.settings import visualizer_preset_transfer as transfer
+    from core.settings import visualizer_presets as vp
+    from core.settings.session_changes import outside_store_change_mark
+
+    monkeypatch.setattr(transfer, "replace_curated_visualizer_preset_tree", lambda source, root: {})
+    monkeypatch.setattr(vp, "reload_presets", lambda *a, **k: None)
+    mark = outside_store_change_mark()
+    transfer._replace_curated_tree(tmp_path, target_root=tmp_path)
+    assert _notes_after(mark) == ["visualizer preset tree replaced by an import"]

@@ -9,10 +9,37 @@ with the same evidence; every other key counts, so an unknown key can only cause
 """
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterable
 
 #: Top-level store keys that only dialog windows read. ``ui`` is the whole list today.
 NO_RUNTIME_CONSUMER_ROOTS = frozenset({"ui"})
+
+
+#: Reported to store observers when ``load()`` replaced the whole state: no exact keys exist, and the root has a runtime
+#: consumer, so a session that sees it rebuilds.
+STORE_RELOADED = "<store reloaded>"
+
+_outside_lock = threading.Lock()
+_outside_reasons: list[str] = []
+
+
+def note_runtime_state_changed_outside_store(reason: str) -> None:
+    """Say that state the runtime reads changed without a store write (a preset file, a theme catalogue, the active
+    Widget theme). An open Settings session treats any such note made after it opened as a rebuild."""
+    with _outside_lock:
+        _outside_reasons.append(str(reason))
+
+
+def outside_store_change_mark() -> int:
+    """A position in the notes; ``outside_store_changes_since`` returns what was noted after it."""
+    with _outside_lock:
+        return len(_outside_reasons)
+
+
+def outside_store_changes_since(mark: int) -> list[str]:
+    with _outside_lock:
+        return _outside_reasons[int(mark):]
 
 
 def has_runtime_consumer(key: str) -> bool:

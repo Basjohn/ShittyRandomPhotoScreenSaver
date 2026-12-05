@@ -31,6 +31,7 @@ from core.settings.change_set import (
     visualizer_values,
 )
 from core.settings.legacy_setting_aliases import promote_dashboard_section
+from core.settings.session_changes import STORE_RELOADED
 from core.settings.owner_files import (
     LAYOUT_VERSION,
     OWNERS,
@@ -157,6 +158,8 @@ class JsonSettingsStore:
                 if self._dirty or self._state_revision != observed_revision:
                     continue
                 self._load_from_disk_locked()
+                # A load replaces the whole state: there are no exact keys, so observers are told with the sentinel.
+                self._notify_observers_locked([STORE_RELOADED])
                 return
 
         raise SettingsDurabilityError(
@@ -411,14 +414,22 @@ class JsonSettingsStore:
         for owner in names:
             self._dirty_owners[owner] = self._state_revision
 
+    def _notify_observers_locked(self, keys: list) -> None:
+        """Observers run after ``_data`` changed and before the dirty mark: one that raises is logged and skipped, so the
+        change is never left unmarked (and the writer never loses it)."""
+        for observer in list(self._change_observers):
+            try:
+                observer(keys)
+            except Exception:
+                logger.exception("Settings change observer failed; the change is still recorded")
+
     def _record_change_locked(self, keys: Iterable[str]) -> None:
         """Record real changes: into the open set, or as a revision of their own (a set of one write)."""
         keys = list(keys)
         if not keys:
             return
         self._change_ops += 1
-        for observer in self._change_observers:
-            observer(keys)
+        self._notify_observers_locked(keys)
         if self._open_keys is not None:
             self._open_keys.update(keys)
             return

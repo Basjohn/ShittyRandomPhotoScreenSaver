@@ -24,7 +24,11 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QCoreApplication, QObject
 
 from core.logging.logger import get_logger
-from core.settings.session_changes import keys_needing_runtime_rebuild
+from core.settings.session_changes import (
+    keys_needing_runtime_rebuild,
+    outside_store_change_mark,
+    outside_store_changes_since,
+)
 from core.threading.manager import ThreadManager
 
 if TYPE_CHECKING:
@@ -61,6 +65,7 @@ class SettingsSession:
         self.phase = PHASE_OPEN
         self.observed = False
         self.finished_early = False        # the dialog finished while OPENING: the open ends the session instead
+        self.outside_mark = 0              # position in core.settings.session_changes' notes when the session opened
         self.writes: dict[str, set[str]] = {PHASE_OPEN: set(), PHASE_SESSION: set()}
         self._remove_observer = None
 
@@ -78,11 +83,6 @@ class SettingsSession:
 
 
 _serial = 0
-
-
-def session_is_open(engine: ScreensaverEngine) -> bool:
-    session = getattr(engine, "_settings_session", None)
-    return session is not None and session.state in (OPENING, OPEN)
 
 
 def use_session_route(engine: ScreensaverEngine) -> bool:
@@ -246,6 +246,8 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
         settings_owner.own_window(dialog)
     except Exception:
         logger.debug("[SETTINGS_SESSION] The dialog could not be owned by a display window", exc_info=True)
+    # "Exit" in the no-sources popup must leave through the engine's terminal exit (the tray's Exit), never sys.exit.
+    dialog._session_exit_hook = partial(request_terminal_exit, engine)
     serial = session.serial
     dialog.finished.connect(lambda _result, _engine=engine, _serial=serial: _on_dialog_finished(_engine, _serial))
     h._record_diagnostic_stage("settings_session_show", generation=dialog_generation)
@@ -254,13 +256,50 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
     dialog.activateWindow()
     if session.target.startswith("studio:") and callable(getattr(dialog, "open_initial_studio", None)):
         ThreadManager.single_shot(0, dialog.open_initial_studio)
+    if session.state == ABORTED:
+        # The process began exiting while the dialog was showing (abort_session ended this session): never revive it.
+        for name in ("close", "deleteLater"):
+            try:
+                getattr(dialog, name)()
+            except Exception:
+                logger.debug("[SETTINGS_SESSION] Dialog %s after an abort failed", name, exc_info=True)
+        return
     if session.finished_early:
         raise RuntimeError("the Settings dialog finished while it was opening")
+    session.outside_mark = outside_store_change_mark()      # notes from here on are this session's
     session.state = OPEN
     session.phase = PHASE_SESSION
     session.opened_at = time.perf_counter()
     logger.info("[SETTINGS_SESSION] open complete serial=%s ms=%.1f open_writes=%d", session.serial,
                 (session.opened_at - session.request_start) * 1000, len(session.writes[PHASE_OPEN]))
+
+
+def request_terminal_exit(engine: ScreensaverEngine) -> None:
+    """The dialog asked to exit the application (no sources, user chose Exit): the engine's terminal stop, the one the tray's
+    Exit uses, one GUI turn later so the dialog's closeEvent frame has returned. Never ``sys.exit`` with live windows."""
+    ThreadManager.single_shot(0, partial(engine.stop, reason="settings_exit_without_sources"))
+
+
+def _retire_animations(session: SettingsSession) -> None:
+    """The dialog's AnimationManager: its timer is registered under the dialog generation until this runs."""
+    from engine import engine_handlers as h
+
+    animations, session.animations = session.animations, None
+    if animations is None:
+        return
+    if isinstance(animations, QObject) and not h._qobject_wrapper_is_valid(animations):
+        return
+    try:
+        animations.cleanup()
+    except Exception:
+        logger.debug("Settings dialog AnimationManager cleanup failed", exc_info=True)
+    if not isinstance(animations, QObject) or h._qobject_wrapper_is_valid(animations):
+        delete_animations = getattr(animations, "deleteLater", None)
+        if callable(delete_animations):
+            try:
+                delete_animations()
+            except Exception:
+                logger.debug("Settings AnimationManager deleteLater failed", exc_info=True)
 
 
 def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
@@ -278,6 +317,7 @@ def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
             dialog.deleteLater()
         except Exception:
             logger.debug("[SETTINGS_SESSION] Abandoned dialog close failed", exc_info=True)
+    _retire_animations(session)
     h._retire_settings_service_leases(engine, session.dialog_generation)
     try:
         ThreadManager.cancel_scheduled_single_shots(session.dialog_generation)
@@ -317,6 +357,7 @@ def abort_session(engine: ScreensaverEngine) -> None:
     settings_owner.set_owner_window(None)
     engine._settings_session = None
     engine._deferred_monitor_count = None       # the process is exiting: no rebuild follows
+    _retire_animations(session)
     h._retire_settings_service_leases(engine, session.dialog_generation)
     try:
         ThreadManager.cancel_scheduled_single_shots(session.dialog_generation)
@@ -350,41 +391,16 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
     session = getattr(engine, "_settings_session", None)
     if session is None or session.serial != serial or session.state != CLOSING:
         return
-    session.stop_observing()
+    # The store is observed (and sources deferred) until the dialog tree is destroyed: the second closeEvent below can
+    # still flush tabs and write. The close decision is taken in _after_dialog_destroyed, at the last moment.
     exec_ms = (time.perf_counter() - session.opened_at) * 1000
-    runtime_keys = keys_needing_runtime_rebuild(session.all_written_keys())
-    if not session.observed:
-        runtime_keys = ["<store keeps no change record>"]
-    sources_changed = bool(getattr(engine, "_sources_changed_during_settings", False))
-    rebuild = bool(runtime_keys) or sources_changed
-    logger.info(
-        "[SETTINGS_SESSION] close serial=%s open_s=%.2f written=%d (open phase %d) runtime_keys=%s sources_changed=%s "
-        "-> %s written_keys=%s",
-        session.serial, exec_ms / 1000.0, len(session.all_written_keys()), len(session.writes[PHASE_OPEN]),
-        runtime_keys[:12], sources_changed, "rebuild" if rebuild else "keep",
-        sorted(session.all_written_keys())[:12],
-    )
     h._record_diagnostic_stage("settings_session_close_begin", generation=session.dialog_generation)
 
-    dialog, animations, barrier = session.dialog, session.animations, session.barrier
+    dialog, barrier = session.dialog, session.barrier
     replacement_allowed = qt_replacement_may_run(engine)
-    continuation = (
-        partial(_after_dialog_destroyed, engine, serial, rebuild, exec_ms, sources_changed)
-        if replacement_allowed else None
-    )
+    continuation = partial(_after_dialog_destroyed, engine, serial, exec_ms) if replacement_allowed else None
 
-    if animations is not None and (not isinstance(animations, QObject) or h._qobject_wrapper_is_valid(animations)):
-        try:
-            animations.cleanup()
-        except Exception:
-            logger.debug("Settings dialog AnimationManager cleanup failed", exc_info=True)
-        if not isinstance(animations, QObject) or h._qobject_wrapper_is_valid(animations):
-            delete_animations = getattr(animations, "deleteLater", None)
-            if callable(delete_animations):
-                try:
-                    delete_animations()
-                except Exception:
-                    logger.debug("Settings AnimationManager deleteLater failed", exc_info=True)
+    _retire_animations(session)
 
     if dialog is not None:
         if isinstance(dialog, QObject):
@@ -403,6 +419,7 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
         ThreadManager.cancel_scheduled_single_shots(session.dialog_generation)
     except RuntimeError:
         logger.critical("[LIFECYCLE] Settings callbacks could not be cancelled on the UI thread", exc_info=True)
+        session.stop_observing()
         if barrier is not None:
             barrier.cancel_for_terminal_shutdown()
         settings_owner.set_owner_window(None)
@@ -416,9 +433,10 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
     settings_owner.set_owner_window(None)
     engine._active_settings_dialog = None
     # Nothing of the dialog may stay reachable from here: the close collection runs while this session object lives.
-    session.dialog = session.animations = None
-    dialog = animations = None
+    session.dialog = None
+    dialog = None
     if continuation is None:
+        session.stop_observing()
         if barrier is not None:
             barrier.cancel_for_terminal_shutdown()
         engine._settings_session = None
@@ -433,8 +451,20 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
     barrier.then(continuation)
 
 
-def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, rebuild: bool, exec_ms: float,
-                            sources_changed: bool) -> None:
+def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[bool, bool, list[str]]:
+    """The close decision, taken once the dialog tree is destroyed and nothing can write any more: stop observing, then
+    ``(rebuild, sources_changed, reasons)`` from the exact store keys, a store that kept no record, state changed outside
+    the store since the session opened, and the sources deferred while Settings was open."""
+    session.stop_observing()
+    reasons = keys_needing_runtime_rebuild(session.all_written_keys())
+    if not session.observed:
+        reasons.append("<store keeps no change record>")
+    reasons.extend(outside_store_changes_since(session.outside_mark))
+    sources_changed = bool(getattr(engine, "_sources_changed_during_settings", False))
+    return bool(reasons) or sources_changed, sources_changed, reasons
+
+
+def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: float) -> None:
     """The dialog's tree is gone. Rebuild (today's route) or collect its garbage once and resume the Visualizer."""
     from engine import engine_handlers as h
     from engine.runtime_destruction import continue_after_runtime_destruction, qt_replacement_may_run
@@ -443,9 +473,18 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, rebuild: boo
     if session is None or session.serial != serial:
         return
     if not qt_replacement_may_run(engine):
+        session.stop_observing()
         engine._settings_session = None
         engine._settings_dialog_active = False
         return
+    rebuild, sources_changed, reasons = decide_close(engine, session)
+    logger.info(
+        "[SETTINGS_SESSION] close serial=%s open_s=%.2f written=%d (open phase %d) reasons=%s sources_changed=%s "
+        "-> %s written_keys=%s",
+        session.serial, exec_ms / 1000.0, len(session.all_written_keys()), len(session.writes[PHASE_OPEN]),
+        reasons[:12], sources_changed, "rebuild" if rebuild else "keep",
+        sorted(session.all_written_keys())[:12],
+    )
     h._record_diagnostic_stage("settings_retired_runtime_destroyed", generation=session.dialog_generation)
 
     if rebuild:
@@ -492,6 +531,14 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, rebuild: boo
     finally:
         engine._settings_session = None
         engine._settings_dialog_active = False
+    # A session opened before the reveal made _freeze_revealed_generation return early and nobody retried it: once, now
+    # that the session is gone and the dialog's garbage is collected (a no-op when the generation is already frozen).
+    freeze_revealed = getattr(engine, "_freeze_revealed_generation", None)
+    if callable(freeze_revealed):
+        try:
+            freeze_revealed()
+        except Exception:
+            logger.debug("[SETTINGS_SESSION] Freeze retry after a kept close failed", exc_info=True)
     replay_deferred_monitor_change(engine)
     from rendering.runtime_input import suppress_runtime_pointer_input
     suppress_runtime_pointer_input(700, reason="settings_session_close")

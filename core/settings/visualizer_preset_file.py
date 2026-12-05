@@ -308,6 +308,8 @@ def write_new_preset_file(mode: str, path: Path, payload: Mapping[str, Any]) -> 
         raise PresetFileReadOnly(path) from exc
     logger.info("[VIS_PRESETS] wrote preset file mode=%s index=%s path=%s (new or replaced)",
                 mode, payload.get("preset_index"), path)
+    from core.settings.session_changes import note_runtime_state_changed_outside_store
+    note_runtime_state_changed_outside_store(f"visualizer preset file written: {path.name}")
     return path
 
 
@@ -372,6 +374,8 @@ def save_changes_to_preset(mode: str, index: int, changes: Mapping[str, Any], *,
     # a whole-mode read is only the fallback when that cannot be exactly what a reload gives.
     if not vp.replace_preset_from_saved_payload(mode, index, path, patched, resolved):
         vp.reload_presets(mode)
+    from core.settings.session_changes import note_runtime_state_changed_outside_store
+    note_runtime_state_changed_outside_store(f"visualizer preset catalogue replaced: {mode} {index}")
     return PresetSaveResult(path, tuple(written_keys), True)
 
 
