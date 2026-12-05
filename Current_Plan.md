@@ -812,6 +812,15 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       - Gate: contract section first (load table, crash table rows for three owners, test table), then code;
         focused settings tests; a measured before and after of one ordinary Visualizer write and one terrain
         write on a profile copy carrying a real-size heightmap. Then an Opus 5.5 Medium audit (storage).
+      Built and merged 5 Dec (`6cc09c989`; agent `a1b825e91d7c489ae`, worktree retired). 404 focused settings
+      tests pass on main. Measured against the old code (`0fa67a8d2`), a profile with the default heightmap in the
+      section and the cache, 30 runs each: an ordinary Visualizer write 9.8-10.0 ms and 282,712 bytes before,
+      7.0-7.1 ms and 56,319 bytes after; a terrain write 226,607 bytes, time unchanged within noise. The durable
+      flush dominates the time, so the gain is mostly bytes. What the build added beyond the ruling: the dirty
+      decision is by value against two stored baselines in the store; when the value check leaves no owner it
+      falls back to the owners the caller named; `ChangeSet.owners` is still by key. Not verified: the installer
+      lines are not compiled. Audit: Opus 5.5 Medium, agent `af0be2c37bf26af22`, dispatched 5 Dec (mutations per new
+      contract row, under-write hunt, the GUI-thread cost of the value check, the consumers of `ChangeSet.owners`).
       Side defect from it: `get("display")` returns canonical defaults, not the stored `display.*` leaves, so a
       caller that round-trips it would change `show_on_monitors` and `render_backend_mode` (no product caller
       seen doing so; check when L0's impact map reaches `display`).
