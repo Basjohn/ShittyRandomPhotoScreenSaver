@@ -384,11 +384,16 @@ def test_settings_uses_the_same_backdrop_mapping(monkeypatch):
 
     class _Dialog:
         _apply_native_backdrop_theme = SettingsDialog._apply_native_backdrop_theme
+        _opaque_body_underlay = staticmethod(SettingsDialog._opaque_body_underlay)
         _native_backdrop_mode = None
         _backdrop_applied = False
+        _material_underlay = None
 
         def winId(self):
             return 7
+
+        def update(self):
+            pass
 
     theme = replace(DEFAULT_DARK_SETTINGS_THEME, backdrop=NativeBackdropStyle(mode="acrylic", tint=Rgba(1, 2, 3, 90)))
     assert _Dialog()._apply_native_backdrop_theme(theme) is True
