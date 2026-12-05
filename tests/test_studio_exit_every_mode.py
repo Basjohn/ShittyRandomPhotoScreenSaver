@@ -349,41 +349,33 @@ def logging_into(tmp_path, monkeypatch):
         logging.getLogger().removeHandler(handler)
 
 
-def _toy_session_through_close(qt_app):
-    from PySide6.QtWidgets import QDialog
-    from ui.studio.controller import StudioController
-    from ui.studio.presence import WindowPresence
-    from ui.studio.surface import HiddenStudioSurface
-    from tests.test_waveform_studio_second_mode import ToyAdapter, ToyStore
-    surfaces = []
-    dialog = QDialog()                                         # never shown
-
-    def factory(controller):
-        surfaces.append(HiddenStudioSurface(controller, size=(900, 600), present_on_show=False))
-        return surfaces[-1]
-    controller = StudioController(ToyAdapter(), ToyStore(), WindowPresence(dialog), factory)
-    assert controller.open()
-    surfaces[0].pump(2)
-    controller.bridge.commitValue("toy_gain", 0, 1.5)
-    _click_close(surfaces[0])
+def _session_through_close(mode_dialog):
+    """One real session of a shipped mode through Settings' own open path. The shell draws only the modes the
+    native route knows, so a made-up mode cannot open here."""
+    dialog, tab = mode_dialog(LOGGED_MODE)
+    controller, surface = _open(tab, LOGGED_MODE)
+    _commit_one_value(controller)
+    _click_close(surface)
     assert controller.state == "closed" and not controller.presence.concealed
-    dialog.deleteLater()
 
 
-LIFECYCLE = ("[STUDIO] open mode=toy_mode", "[STUDIO] presented mode=toy_mode", "[STUDIO] Settings concealed",
-             "[STUDIO] commit mode=toy_mode", "[STUDIO] close requested mode=toy_mode via close button",
+LOGGED_MODE = "spectrum"
+LIFECYCLE = (f"[STUDIO] open mode={LOGGED_MODE}", f"[STUDIO] presented mode={LOGGED_MODE}",
+             "[STUDIO] Settings concealed", f"[STUDIO] commit mode={LOGGED_MODE}",
+             f"[STUDIO] close requested mode={LOGGED_MODE} via close button",
              "[STUDIO] retire step settings", "[STUDIO] Settings revealed", "[STUDIO] retire step surface",
              "[STUDIO] retire reveal=True")
 
 
-def test_the_studio_sidecar_and_the_main_log_receive_the_whole_lifecycle(qt_app, logging_into):
+def test_the_studio_sidecar_and_the_main_log_receive_the_whole_lifecycle(qt_app, logging_into, mode_dialog,
+                                                                         no_gl_checks):
     from core.logging.logger import flush_logging, is_studio_logging_enabled, resolve_logging_bootstrap_profile
     assert resolve_logging_bootstrap_profile(("--studio",)).studio_trace is True
     assert resolve_logging_bootstrap_profile(()).studio_trace is False
     assert resolve_logging_bootstrap_profile((), diagnostic_build=True).studio_trace is True
     folder = logging_into(True)
     assert is_studio_logging_enabled()
-    _toy_session_through_close(qt_app)
+    _session_through_close(mode_dialog)
     assert flush_logging(5.0)
     sidecar = (folder / "screensaver_studio.log").read_text(encoding="utf-8")
     main = (folder / "screensaver.log").read_text(encoding="utf-8")
@@ -396,14 +388,14 @@ def test_the_studio_sidecar_and_the_main_log_receive_the_whole_lifecycle(qt_app,
 
 
 def test_without_the_flag_there_is_no_sidecar_but_the_main_log_keeps_the_lifecycle_negative_control(
-        qt_app, logging_into):
+        qt_app, logging_into, mode_dialog, no_gl_checks):
     from core.logging.logger import flush_logging
     folder = logging_into(False)
-    _toy_session_through_close(qt_app)
+    _session_through_close(mode_dialog)
     assert flush_logging(5.0)
     assert not (folder / "screensaver_studio.log").exists()
     main = (folder / "screensaver.log").read_text(encoding="utf-8")
-    assert "[STUDIO] close requested mode=toy_mode via close button" in main
+    assert f"[STUDIO] close requested mode={LOGGED_MODE} via close button" in main
 
 
 def test_the_studio_flag_is_an_accepted_launch_flag_everywhere():

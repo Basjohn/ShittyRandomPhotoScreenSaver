@@ -127,9 +127,19 @@ class StudioShellHost:
         root.setParentItem(content)
         self.root = root
         # Follow the window, not its content item: an unshown render-control window never resizes the latter.
+        # Every connection this shell makes is recorded and undone in ``retire``: Qt keeps a connected Python slot
+        # alive past its sender, where the garbage collector cannot see it, so a slot that reaches the shell kept the
+        # whole closed session (shell, bridge, controller, edit session, surface) for the life of the process.
+        links: list[tuple[QObject, str, object]] = []
+        self._links = links                 # the slots below reach this list, never the shell itself
+
+        def link(sender, signal: str, slot_function) -> None:
+            getattr(sender, signal).connect(slot_function)
+            links.append((sender, signal, slot_function))
+
         self._fit = lambda *_args: (root.setWidth(window.width()), root.setHeight(window.height()))
-        window.widthChanged.connect(self._fit)
-        window.heightChanged.connect(self._fit)
+        link(window, "widthChanged", self._fit)
+        link(window, "heightChanged", self._fit)
         self._fit()
         slot = root.findChild(QQuickItem, "viewportSlot")
         if slot is None:
@@ -158,8 +168,8 @@ class StudioShellHost:
             slot.setProperty("frameHeight", height)
 
         self._fit_viewport = fit_viewport
-        slot.widthChanged.connect(self._fit_viewport)
-        slot.heightChanged.connect(self._fit_viewport)
+        link(slot, "widthChanged", fit_viewport)
+        link(slot, "heightChanged", fit_viewport)
         # The whole-pixel position is the slot's place in the window, so it is refitted whenever the slot or any item
         # above it moves: the shell's layout moves an ancestor after the first fit (the slot from scene y 41 to 149
         # with its own y unchanged), which left the viewport snapped for a place it no longer had.
@@ -172,25 +182,31 @@ class StudioShellHost:
                 key = shiboken6.getCppPointer(item)[0]
                 if key not in watched:
                     watched.add(key)
-                    item.xChanged.connect(self._fit_viewport)
-                    item.yChanged.connect(self._fit_viewport)
-                    item.parentChanged.connect(self._watch_ancestors)
+                    link(item, "xChanged", fit_viewport)
+                    link(item, "yChanged", fit_viewport)
+                    link(item, "parentChanged", watch_ancestors)      # by its own name: never through the shell
                 item = item.parentItem()
-            self._fit_viewport()
+            fit_viewport()
 
         self._watch_ancestors = watch_ancestors
-        window.screenChanged.connect(self._fit_viewport)      # a new device pixel ratio moves the pixel grid
-        window.widthChanged.connect(self._fit_viewport)       # and so does a new size: the framebuffer's ratio
-        window.heightChanged.connect(self._fit_viewport)      # is its pixels over its logical size
-        viewport.extentChanged.connect(self._fit_viewport)
-        viewport.framebufferChanged.connect(self._fit_viewport)
-        self._watch_ancestors()                               # connects the chain and fits once
+        link(window, "screenChanged", fit_viewport)           # a new device pixel ratio moves the pixel grid
+        link(window, "widthChanged", fit_viewport)            # and so does a new size: the framebuffer's ratio
+        link(window, "heightChanged", fit_viewport)           # is its pixels over its logical size
+        link(viewport, "extentChanged", fit_viewport)
+        link(viewport, "framebufferChanged", fit_viewport)
+        watch_ancestors()                                     # connects the chain and fits once
         self.viewport = viewport
         self.slot = slot
 
     def retire(self) -> None:
         """Stop presenting frames. Call ``release_engine`` after the window's deferred deletion is queued."""
         self.viewport.detach()
+        import shiboken6
+        links = list(self._links)
+        self._links.clear()
+        for sender, signal, slot_function in links:
+            if shiboken6.isValid(sender):
+                getattr(sender, signal).disconnect(slot_function)
 
     def release_engine(self) -> None:
         """Queue the engine's destruction after the window's. The shell's ``studio`` lives until the engine is gone:

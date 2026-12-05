@@ -11,7 +11,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 
 from tests.test_waveform_studio_lifecycle import (          # noqa: F401  (fixtures and the light adapter)
-    LightAdapter, MODE, _reset_counts, _surfaces, dialog_tab, no_gl_checks, settings_manager)
+    LightAdapter, MODE, _surfaces, dialog_tab, no_gl_checks, settings_manager)
 
 
 def _walk(item):
