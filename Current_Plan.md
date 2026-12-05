@@ -2560,9 +2560,28 @@ follow-ups with their evidence folders).
         - Likely real cause of the Display 0 window: `_display_owner_window` picks the display window on the
           PRIMARY screen, so Settings opens there whatever the harness was told; the legacy dialog is not
           placed by the harness at all. Product choice stays; the harness guard box above must cover it.
-      - [ ] Opus 5.5 Medium audit (agent `a695389e7ede61b26`, read-only, dispatched 5 Dec): crash safety and
-        lifetime on every exit, routes the old full stop made impossible, missed store writes, observer under
-        the lock, hollow tests. Then merge.
+      - [x] Opus 5.5 Medium audit (agent `a695389e7ede61b26`, read-only, 5 Dec; 260k tokens, 8 min). Opus
+        behaviour: stayed inside the brief, ran nothing, marked each finding proved or suspected and named
+        what it did not trace; no invented defects on the lead's reading. No use-after-free found. Rulings
+        (all sent to the L1 agent as one batch, letters A to J):
+        - A. Monitor change while the close barrier is sealed is dropped (barrier check before session check).
+        - B. Close decision taken before the dialog's second closeEvent and before source deferral ends;
+          decide after the dialog tree is destroyed.
+        - C. `_on_exit_without_sources` calls `sys.exit(0)` in closeEvent with a live display generation;
+          must take the engine's terminal exit.
+        - D. State outside the store is unobserved (Visualizer preset files, widget-theme files, the active
+          widget theme): one "runtime state changed outside the store" call that forces the rebuild.
+        - E. `load()` tells no observer; an observer that raises leaves data changed and not marked dirty.
+        - F. A session opened before the reveal leaves the generation unfrozen for life; retry on a kept close.
+        - G. Park reason lives only on the owner; record it on the manager like display power.
+        - H. AnimationManager not cleaned up on abandon and abort.
+        - I. Exit during OPENING: the open resumes and shows the dialog.
+        - J. Hollow tests named; no test drives the sealed barrier (the fake dialog is not a QObject).
+        - Later rungs, not L1: `_on_settings_changed` acts on the live parked generation (a style fade started
+          while parked waits for publications that never come; harmless only while every `widgets.*` key
+          rebuilds, so L3 must handle it); a target request during a session only re-focuses and drops the
+          target.
+      - [ ] L1 agent applies A to J with mutation-checked tests (sent 5 Dec), lead reads the diff, merge.
       - Untested live: the Studio opened from a session (by code reading it cannot unpark the Visualizer).
         Side notes: three placeholder QWidget shells per dialog for unbuilt lazy tabs (pre-existing); about 20
         invalid `QPanGesture` wrappers per cycle, origin not traced; cycle 2's photo swaps ran at 10/s
