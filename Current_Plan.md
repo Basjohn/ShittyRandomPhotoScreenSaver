@@ -305,14 +305,35 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     (`BORDERLESS_RADIUS_SCALE` 2.0, capped at half height where a style sheet draws it), for the window, sidebar,
     panels, buttons, bucket headers, list frame and rows, popups, tooltip and the cast shadows. Bordered state
     unchanged. The scale is the one number to raise if the operator wants rounder still.
-  - "Boxes like font seem much wider": no growth. Widget and visible fill extents are equal off and on (combo
-    142x61, Font combo 325x61, stepper 149x49, filter 356x46 at 1x); nothing changed.
+  - "Boxes like font seem much wider": no growth off to on (combo 142x61, Font combo 325x61, stepper 149x49,
+    filter 356x46 at 1x). The operator meant the Font box against its neighbours (5 Dec: "we have the entire
+    matching thing being our goal, as long as we don't clip or cause artifacts"). Fixed by the lead, `edcbe2aec`:
+    a Font box is as wide as the family it shows plus the style's padding (115 px for Inter beside a 127 px
+    neighbour, was 325: the longest installed family), follows a load made with its signals blocked, and its list
+    keeps the width it had (every family whole). Two tabs pinned a 220 px floor on it (Steam, System Stats),
+    removed; the whole-dialog width guard never saw them because those pages are built lazily.
+    - [ ] The whole-dialog guard in `tests/test_control_alignment.py` builds every lazy page before it checks.
   - No material (`off`): the window body paints the shell colour opaque under everything; the shadow margin stays
     translucent (alpha 255 in the body, 1 in the margin, with a negative control).
   - Tooltip: the two Borderless tooltips are rich text and wrap (239 px). The agent could not reproduce the
     single unwrapped line offscreen, so that is fixed by construction, not shown against the fault.
   - [ ] Not yet seen on the real dialog: the new corners with real blur, the tooltip wrap, the opaque Matte
     window. With the next real-window check.
+  - [ ] Settings look, round 2 (operator, 5 Dec, three messages with screenshots). One Sonnet agent, worktree;
+    the lead judges every capture over the dark and the bright wallpaper and checks the popup on a real window.
+    - [ ] Jagged corners with Borderless Settings on ("the rounder borderless corners is fine though the corners
+      appear jagged"). Lead's zooms of Matte Graphite at 1.5x show stepped corners on the sidebar panel, the
+      navigation tabs and the window edge; the painted fields are smooth. Lead's reading, to be proved: a style
+      sheet's `border-radius` without a border clips its fill with an unsmoothed clip, and the border stroke
+      used to hide it.
+    - [ ] The cast under a field reads as a second box, not a shadow ("Why is there a double box under the
+      combobox instead of just the drop shadow? Is this a repeated issue? We need design consistency."). The
+      cast is the theme's `input.spin_combo` shadow: blur 0, offset 6/8, black at 120, the same hard-edged kind
+      as the tab, pill and bucket casts, so yes, it repeats on every control. Lead's ruling: a cast must read as
+      a shadow on every theme (soft edge, darker than what it falls on, one family of offsets), drop shadows stay.
+    - [ ] Bordered combo list (operator's Reddit Source screenshot): the list's top corners show an unstyled
+      square frame outside the rounded outline, and its outline is thinner than the field's and uneven. The
+      offscreen outline test passes, so the frame is what a real popup window adds.
 - Side defects: `test_a_latched_button_reads_clearly_inset` and
   `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) failed in the
   Borderless agent's related-files run but pass alone and after the dialog tests the triage agent tried
@@ -847,12 +868,17 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
         Lead's mistake: Git Bash turned the `/s` argument into `S:/`, so four launches opened the frozen
         Settings dialog on display 0 instead of the saver on D1 (scratch profile; nothing of the operator's
         written). A product launched from Bash with a slash switch runs with `MSYS_NO_PATHCONV=1`.
-      - [ ] Side defects, operator's screenshot from the Dashboard on D1, 5 Dec ("text comes out of the left
+      - [x] Side defects, operator's screenshot from the Dashboard on D1, 5 Dec ("text comes out of the left
         widget and the borders cut instead of wrapping in the second"): the Friend Pulse card's Unavailable
         state lets its last line ("Connect Steam in Settings to see the friend roster.") run over the card's
         bottom border; the Anime News card cuts its two story tiles off at the bottom (their lower border is
         gone) where the tiles should fit the card. One Sonnet agent, worktree. Agent `a5713610433e217be`, dispatched 5 Dec.
-      Next: the defects box under Borderless Settings, L0's measured half, L1.
+        Merged 5 Dec (lead reviewed the 1.5x captures; 90 tests pass on main): Friend Pulse's quiet states are
+        laid out inside the card body; a shortened Feed Grid tile keeps its border, the image gives up height
+        first, then the title goes to one line, then summary and meta are left out whole (a second defect found
+        on the way: the title painted over the meta line). Evidence
+        `.artifacts/evidence/widgets/card_overflow/20261205_fit/`.
+      Next: Settings look round 2, the round-trip growth below, L1.
       Design ruled by the lead, 5 Dec (replaces "stored once" above; build agent `a1b825e91d7c489ae`, Sonnet 5.5
       Medium, worktree, dispatched 5 Dec 02:25Z):
       - A third owner, `terrain`, file `settings_v3.terrain.json`, same envelope as the Visualizer file (it names
@@ -2353,6 +2379,26 @@ follow-ups with their evidence folders).
        reads it and shows otherwise.
     9. No Theme Studio check belongs to L0; they arrive with L2.
     10. Edits reach the store at once today, with no cancel or journal: the explicit session semantics are L2's.
+    - [x] L0, measured half, lead, 5 Dec (20 round trips, Extruded Bubble, D1 invisible, recorded clip; a Settings
+      look merge landed on main while the census run was starting, UI code only). Evidence
+      `.artifacts/evidence/visualizers/extruded_bubble/live_check/20261205_l0_roundtrips_timed/` and `..._census/`.
+      Cost of one round trip today: 5,960 ms median including the 1,500 ms dwell (min 5,827, first 7,994), so about
+      4.5 s of stop and rebuild to the reveal; stop 139 ms, runtime barrier 313 ms (first 2,240), dialog barrier
+      about 1,525 ms; every trip thawed and re-froze. A full collection at the reveal costs 121-178 ms over
+      215k-350k tracked objects and frees at most 135 objects and 0 MB: the cyclic collector has nothing to do
+      with the growth.
+    - [ ] **Growth: about 35 MB of RSS per round trip** (timed run 602 to 1,378 MB over 20; census median 41.5 MB,
+      private 35-38 MB), far above R-175's 2.5-6 MB record. Per trip: about 4,980 tracked Python objects (tuples
+      2,082, weakrefs 2,071, dicts 783), 3-5 handles, 4.6 main-thread events; no growth in native QObjects or in
+      GL accounting. Every retired display generation keeps a `BackgroundRenderItem` and a `QQuickItem` wrapper
+      alive, every retired dialog a `QWidget` wrapper (invalid wrappers after 20: QPanGesture 114,
+      MediaArtworkImageProvider 20, QWidget 20, BackgroundRenderItem 20, QQuickItem 20). `cpu_cache_bytes` is
+      33,177,600, one 3840x2160 RGBA image. Lead's hypothesis, unproven: one 4K image stays with each retired
+      generation. Diagnosis by one Sonnet agent (name the owner that holds it, one variable per A/B), then the
+      fix, then an Opus Medium audit (retirement and lifetime). L1 keeps the runtime alive, so it removes the
+      round trip but not the leak: every remaining restart path would still pay it.
+    - [ ] The resource gate's "exact counts not flat" (engine workers, processes, mappings) compares against a
+      reading taken before the worker starts; take the baseline after the first reveal.
     The measured half of L0 (round-trip costs, resource census, GC baseline) waits for displays. A harness that
     drives the real dialog without patching `exec` is L1's first deliverable, since none exists.
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
