@@ -66,8 +66,12 @@ class OutlinedButton(QPushButton):
 
         def trailing(radius=radius, transparent=transparent, size=size, cap=_ROLE_CORNER_CAPS[role]) -> str:
             # Rendered at every refresh, so the corner follows Borderless Settings live (no reference to self).
+            # A disabled button's text takes the disabled role paired with its disabled outline
+            # (``control.ghost_action.disabled_border``, painted below): it must not read as clickable.
             corner = shared_styles._corner(radius, cap)
-            return f"QPushButton {{ {transparent} border-radius: {corner};{size} }}" + states
+            disabled_text = shared_styles._theme_qss_color("control.ghost_action.disabled_text")
+            return (f"QPushButton {{ {transparent} border-radius: {corner};{size} }}" + states
+                    + f" QPushButton:disabled {{ color: {disabled_text}; }}")
 
         if style is None:
             # Colours, font and the corner (live) come from the root sheet's button rule: no radius here.

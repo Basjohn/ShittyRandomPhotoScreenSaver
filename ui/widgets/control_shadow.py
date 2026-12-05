@@ -948,21 +948,25 @@ def _style_one_widget(
             return
         if widget.objectName() in ("titleBarButton", "titleBarCloseButton"):
             return
-        if widget.objectName() == "tabButton":
+        nav_tab = widget.objectName() == "tabButton"
+        if nav_tab or widget.property("settingsNavCast"):
             # Never return to a whole-button graphics effect: the tab surface is
             # translucent and that treatment produces a hollow alpha-following
             # shadow. Keep only the proven outside-only body cast here.
             #
             # TabButton owns icon/text layout only. Its child text and icon are
             # discovered by this centralized pass and receive their shadows here.
+            # ``settingsNavCast``: another sidebar button (Revert Changes) casts the
+            # same shadow into the sidebar's margin; its visible body is its whole
+            # rect, rounded as its own stylesheet draws it.
             if widget.graphicsEffect() is not None:
                 widget.setGraphicsEffect(None)
             attach_cast_shadow(
                 widget,
                 NAV_TAB_SHADOW,
-                radius=_corner(6.0),
-                insets=(3.0, 3.0, 5.0, 5.0),
-            )
+                radius=_corner(6.0) if nav_tab else _body_radius(
+                    widget, float(max(widget.height(), widget.sizeHint().height()))),
+                insets=(3.0, 3.0, 5.0, 5.0) if nav_tab else (0.0, 0.0, 0.0, 0.0),            )
         else:
             attach_control_shadow(widget, PILL_BUTTON_SHADOW, replace_existing=True)
             _reserve_flow_shadow_clearance(widget, PILL_BUTTON_SHADOW)
