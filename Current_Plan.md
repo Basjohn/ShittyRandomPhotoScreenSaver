@@ -312,15 +312,22 @@ verification now (N0.6 below), with the remaining desktop validation kept at N0.
     neighbour, was 325: the longest installed family), follows a load made with its signals blocked, and its list
     keeps the width it had (every family whole). Two tabs pinned a 220 px floor on it (Steam, System Stats),
     removed; the whole-dialog width guard never saw them because those pages are built lazily.
-    - [ ] The whole-dialog guard in `tests/test_control_alignment.py` builds every lazy page before it checks.
-      Agent `a58a63251c4abc36a`, Sonnet, dispatched 5 Dec (with the `gpu_present_trace.py` artifact-paths defect).
-      Not merged yet. Built: the guard builds lazy pages and every Visualizer mode body; 23 pinned minimum
-      widths removed from the Widgets tab (7 boxes shrink to their content, 16 pins were no-ops); six tools
-      follow the artifact-paths contract. Lead rulings sent 5 Dec: the pinned-game combo (editable, fed by game
-      titles, 1333 px for a 120-character title) sizes by a bounded contents length with a list that fits every
-      title, as one StyledComboBox rule; the seven packaging tools whose outputs CI consumes go on the
-      contract's allowlist with reasons. The agent must also run each changed tool once and look at its own
-      before and after captures (it reported numbers only).
+    - [x] The whole-dialog guard in `tests/test_control_alignment.py` builds every lazy page and every
+      Visualizer mode body before it checks. Agent `a58a63251c4abc36a` (Sonnet), merged 5 Dec, retired.
+      - 23 pinned minimum widths removed from the Widgets tab: 7 boxes shrink to their content (the largest
+        change is the four Display boxes, 120 to 101 px), 16 pins were no-ops. The agent looked at each changed
+        page before and after: nothing clipped, overlapping or moved. Evidence:
+        `.artifacts/evidence/settings/control_widths/20261205_pins/`.
+      - One rule for a box fed with user data (`StyledComboBox.use_bounded_width`): a fixed character count
+        wide whatever it holds, and its list opens wide enough for the longest entry, capped at the screen
+        (`widen_popup`, shared with the Font box). The Steam pinned-game box uses it (a 120-character title
+        made it 1333 px on a 1280 px dialog). Lead's additions: 20 characters, and the list drops an old wide
+        width when the entries get shorter (test fails without it).
+        - [ ] Not viewed at 20 characters (the agent viewed 28: 384 px); the list's width for a long title was
+          measured only at the offscreen screen cap. Look on a real window when Display 1 is free.
+      - Artifact-paths contract green: six capture and probe tools publish through the layout (each run once,
+        exit 0); seven packaging tools and three icon writers whose outputs CI and the build scripts consume
+        are on the allowlist with the caller named.
   - No material (`off`): the window body paints the shell colour opaque under everything; the shadow margin stays
     translucent (alpha 255 in the body, 1 in the margin, with a negative control).
   - Tooltip: the two Borderless tooltips are rich text and wrap (239 px). The agent could not reproduce the
