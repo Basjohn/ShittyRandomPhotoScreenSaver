@@ -91,12 +91,10 @@ def test_theme_catalogue_is_released_with_the_dialog_and_the_active_theme_stays(
     active = get_active_settings_theme()
     first = _theme_objects()
 
-    # The open dialog held its own parsed catalogue (a spec per theme file beyond the built-in default) ...
-    built = while_open[0]["SettingsThemeSpec"] - before["SettingsThemeSpec"]
-    assert built >= open_entries - 1
-    # ... which left the heap with it (a catalogue an earlier test left published may be replaced by this dialog's
-    # own, so the drop is measured from the open dialog, not only against the heap before) ...
-    assert while_open[0]["SettingsThemeSpec"] - first["SettingsThemeSpec"] >= built - 1
+    # The open dialog's catalogue left the heap with it: every parsed spec but the active theme's (the built-in
+    # default is not parsed). Measured from the open dialog, so an earlier test's active theme that this dialog
+    # replaced counts on neither side ...
+    assert while_open[0]["SettingsThemeSpec"] - first["SettingsThemeSpec"] >= open_entries - 2
     # ... and only the active theme's spec outlives it (the built-in default existed before the first open).
     assert first["SettingsThemeSpec"] - before["SettingsThemeSpec"] <= 1
     # The active theme still resolves from what stays published.
