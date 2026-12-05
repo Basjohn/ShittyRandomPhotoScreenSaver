@@ -819,58 +819,60 @@ class SettingsManager(QObject):
             if schema_version >= self._VISUALIZER_SCHEMA_VERSION:
                 return
 
-            widgets = self._settings.value('widgets', {})
-            if isinstance(widgets, Mapping):
-                widgets_dict = dict(widgets)
-                vis_section = widgets_dict.get('spotify_visualizer')
-                if isinstance(vis_section, Mapping):
-                    source_vis = dict(vis_section)
-                    if schema_version < 11:
-                        from core.settings.visualizer_settings_contract import repair_schema10_extruded_owned_profile
-                        source_vis = repair_schema10_extruded_owned_profile(source_vis)
-                    if schema_version < 12:
-                        from core.settings.visualizer_settings_contract import migrate_neon_experimental_catalog_selection
-                        source_vis = migrate_neon_experimental_catalog_selection(source_vis, schema_version=schema_version)
-                    normalized_vis = normalize_visualizer_section_mapping(
-                        source_vis,
-                        apply_preset_overlay=False,
+            # The migrated data and its stamp are one change set: one revision, one admitted snapshot.
+            with self._settings.change_set():
+                widgets = self._settings.value('widgets', {})
+                if isinstance(widgets, Mapping):
+                    widgets_dict = dict(widgets)
+                    vis_section = widgets_dict.get('spotify_visualizer')
+                    if isinstance(vis_section, Mapping):
+                        source_vis = dict(vis_section)
+                        if schema_version < 11:
+                            from core.settings.visualizer_settings_contract import repair_schema10_extruded_owned_profile
+                            source_vis = repair_schema10_extruded_owned_profile(source_vis)
+                        if schema_version < 12:
+                            from core.settings.visualizer_settings_contract import migrate_neon_experimental_catalog_selection
+                            source_vis = migrate_neon_experimental_catalog_selection(source_vis, schema_version=schema_version)
+                        normalized_vis = normalize_visualizer_section_mapping(
+                            source_vis,
+                            apply_preset_overlay=False,
+                        )
+                        if dict(vis_section) != normalized_vis:
+                            widgets_dict['spotify_visualizer'] = normalized_vis
+                            self._store_widgets_root_locked(widgets_dict)
+
+                if schema_version < self._VISUALIZER_SCHEMA_VERSION:
+                    from core.settings.visualizer_presets import (
+                        normalize_visualizer_custom_snapshot_cache,
                     )
-                    if dict(vis_section) != normalized_vis:
-                        widgets_dict['spotify_visualizer'] = normalized_vis
-                        self._store_widgets_root_locked(widgets_dict)
 
-            if schema_version < self._VISUALIZER_SCHEMA_VERSION:
-                from core.settings.visualizer_presets import (
-                    normalize_visualizer_custom_snapshot_cache,
-                )
+                    raw_cache = self._settings.value('visualizer_custom_presets', None)
+                    if raw_cache is not None:
+                        cache_source = raw_cache
+                        if schema_version < 11 and isinstance(raw_cache, Mapping):
+                            from core.settings.visualizer_settings_contract import repair_schema10_extruded_owned_profile
+                            cache_source = deepcopy(dict(raw_cache))
+                            extruded_cache = cache_source.get("extruded_spectrum")
+                            if isinstance(extruded_cache, Mapping):
+                                cache_source["extruded_spectrum"] = repair_schema10_extruded_owned_profile(extruded_cache)
+                        try:
+                            normalized_cache = normalize_visualizer_custom_snapshot_cache(
+                                cache_source,
+                                raw_profile_source=vis_section if isinstance(widgets, Mapping) and isinstance(vis_section, Mapping) else None,
+                            )
+                        except (TypeError, ValueError):
+                            logger.warning(
+                                "[VIS_PRESETS] Refusing malformed Custom-cache migration",
+                                exc_info=True,
+                            )
+                            raise
+                        if dict(raw_cache) != normalized_cache:
+                            self._settings.setValue(
+                                'visualizer_custom_presets',
+                                normalized_cache,
+                            )
 
-                raw_cache = self._settings.value('visualizer_custom_presets', None)
-                if raw_cache is not None:
-                    cache_source = raw_cache
-                    if schema_version < 11 and isinstance(raw_cache, Mapping):
-                        from core.settings.visualizer_settings_contract import repair_schema10_extruded_owned_profile
-                        cache_source = deepcopy(dict(raw_cache))
-                        extruded_cache = cache_source.get("extruded_spectrum")
-                        if isinstance(extruded_cache, Mapping):
-                            cache_source["extruded_spectrum"] = repair_schema10_extruded_owned_profile(extruded_cache)
-                    try:
-                        normalized_cache = normalize_visualizer_custom_snapshot_cache(
-                            cache_source,
-                            raw_profile_source=vis_section if isinstance(widgets, Mapping) and isinstance(vis_section, Mapping) else None,
-                        )
-                    except (TypeError, ValueError):
-                        logger.warning(
-                            "[VIS_PRESETS] Refusing malformed Custom-cache migration",
-                            exc_info=True,
-                        )
-                        raise
-                    if dict(raw_cache) != normalized_cache:
-                        self._settings.setValue(
-                            'visualizer_custom_presets',
-                            normalized_cache,
-                        )
-
-            self._mark_visualizer_schema_current_locked()
+                self._mark_visualizer_schema_current_locked()
             self._settings.sync()
 
     def _ensure_transitions_defaults(self, default_transitions: Dict[str, Any]) -> None:

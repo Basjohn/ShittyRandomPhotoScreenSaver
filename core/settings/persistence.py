@@ -572,7 +572,12 @@ def _finish_foreign_record(main_path: Path) -> bool:
     record = parse_record(raw)
     if record is None:
         logger.warning("[SETTINGS_PERSIST] Setting aside an unreadable redo record %s", path)
-        _move_to_backups(path, "corrupt", sha256_hex(raw))
+        try:
+            # Best effort like every set-aside: a load never reads an unreadable record, and the next cross-owner
+            # commit's own record replaces it, so a failure here must not refuse the save.
+            _move_to_backups(path, "corrupt", sha256_hex(raw))
+        except Exception:
+            logger.warning("[SETTINGS_PERSIST] Could not set aside the unreadable redo record %s", path, exc_info=True)
         return False
     if record.pid == os.getpid():
         return True
