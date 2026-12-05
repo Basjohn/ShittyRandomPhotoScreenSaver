@@ -9,8 +9,8 @@ window is destroyed inside ``exec()``. Each case runs in its own child process (
 production ``StudioWindowSurface`` on Vulkan, kept off screen, exiting through a failing route's real exit.
 
 The window is the one the product makes (N5.8): handed to the native core before its first show, as a display window
-is. Left alive (``unwired``, the negative control) the process crashes at its exit as the display windows did (R-209);
-with the quit edge (``wired``) it is destroyed and the exit is clean. (A window kept on Qt Quick's own device, off the
+is. Left alive (``unwired``, the negative control) the window and its host outlive the loop (R-209's defect; the crash
+that once followed at interpreter exit is gone, see the control); with the quit edge (``wired``) it is destroyed and the exit is clean. (A window kept on Qt Quick's own device, off the
 core, no longer opens a Studio: its scene was the deleted Python renderer's.)
 
 Needs the built module (``release/native_module``, a GitHub build); skips without it.
@@ -53,9 +53,11 @@ def test_the_quit_edge_destroys_the_studio_window_before_the_loop_ends(tmp_path)
 
 @pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout: no release/native_module")
 def test_a_studio_window_on_the_core_left_alive_crashes_the_exit_negative_control(tmp_path):
-    """Without the quit edge the window on the native core's device is alive at the loop's end and the process
-    crashes at its exit: the check above proves something."""
+    """Without the quit edge the window on the native core's device is still alive at the loop's end and its host
+    unreleased: the check above proves something. The 0xC0000005 at interpreter exit no longer follows (measured 5 Dec,
+    six runs exit 0, as ``tests/test_quick_exit_routes.py``'s ``bare`` control): the crash was PySide's exit sweep
+    destroying the live window and running the background item's direct ``sceneGraphInvalidated`` Python slot on Qt's
+    render thread; 3b9938b5b / 8bf041325 deleted that slot (R-260). The window and host counts are the control now."""
     report, returncode = _run("unwired", tmp_path)
     assert report["api"] == "Vulkan" and report["hosts"] == 1
     assert report["studio_window_alive_at_loop_end"] is True and report["hosts_left"] == 1
-    assert returncode != 0

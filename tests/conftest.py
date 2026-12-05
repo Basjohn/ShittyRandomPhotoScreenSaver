@@ -644,6 +644,15 @@ def temp_image(tmp_path):
 def pytest_sessionfinish(session, exitstatus):
     """Every run, focused ones included, fails on a QML import the frozen build would refuse. The release build
     rejects it anyway; this catches it on the commit that adds it (QtQml.Models slipped through a focused run)."""
+    # The process's kept hidden native host (made by the Studio's snapshots and previews, never by an event loop that
+    # quits) holds a render thread that stops the interpreter's exit after the summary; the product closes it on
+    # ``aboutToQuit``, a test session closes it here (``native_core`` does the same per module).
+    bootstrap = sys.modules.get("rendering.quick.bootstrap")
+    if bootstrap is not None:
+        try:
+            bootstrap.close_native_hidden_host()
+        except Exception:  # noqa: BLE001 - a teardown that cannot close it must not hide the run's result
+            pass
     from tools.qml_import_contract import violations
     found = violations()
     if found:

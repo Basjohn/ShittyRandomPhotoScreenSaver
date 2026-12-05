@@ -153,6 +153,10 @@ def test_the_studio_sets_the_budget_and_requests_frames_until_the_replay_converg
     values = controller.evaluation_values()
     expected = SpectrumStudioEvaluator(loader=evaluator._loader)       # the same answers (process cache), unbudgeted
     expected.select(evaluator.fixture.id)
+    # The Studio evaluates at the presented card's motion span (685fd21fd: display smoothing runs at the actual
+    # presentation span); the unbudgeted reference takes the same span, or its bars differ in the eighth digit.
+    assert evaluator._display_motion_span_px is not None
+    expected.set_display_motion_span_px(evaluator._display_motion_span_px)
     assert frame_digest(expected.evaluate(controller.transport.time, values)) == frame_digest(controller.last_frame)
     expected.release()
     controller.close()
