@@ -2534,7 +2534,8 @@ follow-ups with their evidence folders).
         - [ ] L3-f Display placement (L): no single-unit retire or create; likely stays a rebuild with fade
           (L4).
       - [ ] Side defect from the inventory: the old RSS coordinator is not stopped when the source changes
-        (`engine_handlers.py:1023`). Fix with L3-c, or sooner if a slot is free.
+        (`engine_handlers.py:1023`). Agent `aede4baa3d22fc6e9`, Sonnet, dispatched 5 Dec (confirm, fix, test
+        with a negative control; display-free).
     - Slots (operator, 5 Dec: could another agent take unrelated work at the same time?): yes. While one agent
       holds Display 1 for live runs, the other two slots take work that needs no display and no timing
       (tests, tools, read-only inventories, design prework).
