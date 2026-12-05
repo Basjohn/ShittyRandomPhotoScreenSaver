@@ -53,6 +53,10 @@ for A1 on today's code). ``negative=`` injects a fake failure inside the run, an
 * ``freeze``: the GC policy thaws and freezes while the session is open;
 * ``collect``: a full collection of the whole heap while the session is open;
 * ``retain``: a strong reference to the closed dialog survives the close (a retired owner kept alive).
+
+**Edits during the session** (``edit=NAME[+NAME]``, ``expect=live|close-apply|rebuild``): the cycle makes named edits
+through the manager's normal write path after the browse, reads the session's per-edit bookkeeping after the drain,
+optionally reverts through the product, and is judged by ``tools/live_check_settings_edits.py``.
 """
 from __future__ import annotations
 
@@ -68,11 +72,15 @@ from functools import partial
 from pathlib import Path
 
 from tools import live_check_display_guard
+from tools.live_check_settings_edits import (
+    DEFAULT_DRAIN_MS, EDIT_EXPECTS, analyse_edit_session, check_edit_spec, make_edit, parse_edit_names, print_edit_session,
+    revert_edit, session_view,
+)
 
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
             "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0,
-            "census": 0, "tab_first": 0, "exit": 0}
+            "census": 0, "tab_first": 0, "exit": 0, "edit": "", "still": 1, "drain_ms": DEFAULT_DRAIN_MS}
 #: ``exit=1`` ends the last cycle through ``SettingsDialog._on_exit_without_sources`` (the no-sources popup's "Exit" branch,
 #: called directly: the popup itself is never shown) instead of a close; the run is then judged by ``_analyse_exit``.
 #: ``census=1`` makes cycle ``i`` visit the one Settings tab ``(tab_first + i) % tabs`` (instead of ``browse`` tabs) and
@@ -86,7 +94,10 @@ DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "firs
 #: today's stop-and-restart path.
 VARIANTS = ("", "dialog", "park", "legacy")
 NEGATIVES = ("", "rebuild", "freeze", "collect", "retain", "unpark")
-EXPECTS = ("preserved", "full-stop")
+#: ``edit=NAME[+NAME]`` makes named edits during the open session (``tools/live_check_settings_edits.py``) and the cycle is
+#: judged by ``expect=live|close-apply|rebuild`` instead of ``preserved``/``full-stop``. ``still=0`` takes no stills,
+#: ``drain=MS`` is how long the runner waits for the per-edit drain before reading the session.
+EXPECTS = ("preserved", "full-stop", *EDIT_EXPECTS)
 SLOW_GC_MS = 10.0
 #: Private bytes may grow by this much per cycle (a linear fit over the cycles after the warm-up) before A1's memory
 #: bound fails. The legacy route measured about 4 MB a trip on 5 Dec (R-175's known residual); this route must not.
@@ -107,7 +118,8 @@ def parse_settings_session(text: str) -> dict:
              "control": ("control", int), "grow": ("grow", int),
              "variant": ("variant", str), "maps": ("maps", int), "hold": ("hold_ms", int),
              "hold_cycle": ("hold_cycle", int), "transition": ("transition", int),
-             "census": ("census", int), "tab_first": ("tab_first", int), "exit": ("exit", int)}
+             "census": ("census", int), "tab_first": ("tab_first", int), "exit": ("exit", int),
+             "edit": ("edit", str), "still": ("still", int), "drain": ("drain_ms", int)}
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -125,6 +137,10 @@ def parse_settings_session(text: str) -> dict:
         spec["control"] = 1
     if spec["negative"] not in NEGATIVES or spec["expect"] not in EXPECTS:
         raise ValueError(f"--settings-session negative is one of {NEGATIVES[1:]}, expect one of {EXPECTS}")
+    spec["edit"] = "+".join(parse_edit_names(spec["edit"]))
+    if spec["drain_ms"] < 0:
+        raise ValueError("--settings-session drain is a number of milliseconds")
+    check_edit_spec(spec)
     return spec
 
 
@@ -380,13 +396,22 @@ class SettingsSessionDriver:
         self._photo: dict[str, list] = {"runs": [], "displayed": []}
         self._swap_hooked: set[int] = set()
         self._cycle_started = 0.0
+        #: The stills reader of ``edit=`` cycles (``tools/live_check_stills.py``'s grab, made on first use) and whether
+        #: the Visualizer owner's activation entry is observed (``install``).
+        self._stills = None
+        self._owner_hooked = False
         self._installed = False
         self._gc_started_ns = 0
 
     # -- installation ------------------------------------------------------------------------------------------------
 
     def install(self, *, engine_class=None, policy_class=None, barrier_class=None, scene_class=None,
-                manager_class=None, session_module=None) -> None:
+                manager_class=None, session_module=None, owner_class=None) -> None:
+        if owner_class is None:
+            try:
+                from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner as owner_class
+            except Exception:                                  # observation only: the cycle records that it is not observed
+                owner_class = None
         if session_module is None:
             from engine import settings_session as session_module
         if scene_class is None:
@@ -470,7 +495,35 @@ class SettingsSessionDriver:
                 pass
             return result
 
-        patches = [(session_module, "decide_close", recorded_decision),
+        park = manager_class.set_settings_session_park
+
+        def recorded_park(manager, parked, *args, **kwargs):
+            result = park(manager, parked, *args, **kwargs)
+            driver._note("park_calls", {"parked": bool(parked), "result": bool(result)})
+            return result
+
+        reactivate = manager_class.request_live_visualizer_reactivation
+
+        def recorded_reactivation(manager, changed_leaves=None, *args, **kwargs):
+            result = reactivate(manager, changed_leaves, *args, **kwargs)
+            driver._note("activation_calls", {"layer": "manager", "result": bool(result), "leaves": (
+                None if changed_leaves is None else sorted(str(leaf) for leaf in changed_leaves))})
+            return result
+
+        patches = [(manager_class, "set_settings_session_park", recorded_park),
+                   (manager_class, "request_live_visualizer_reactivation", recorded_reactivation)]
+        if owner_class is not None:
+            preset_change = owner_class.request_preset_change
+
+            def recorded_preset_change(owner, *args, **kwargs):
+                result = preset_change(owner, *args, **kwargs)
+                driver._note("activation_calls", {"layer": "owner", "result": bool(result),
+                                                  "mode": str(args[0] if args else kwargs.get("target_mode", ""))})
+                return result
+
+            patches.append((owner_class, "request_preset_change", recorded_preset_change))
+            self._owner_hooked = True
+        patches += [(session_module, "decide_close", recorded_decision),
                    (scene_class, "set_transition_run", recorded_run),
                    (manager_class, "_on_image_displayed", recorded_displayed),
                    (engine_class, "initialize", initialize_and_schedule),
@@ -502,6 +555,13 @@ class SettingsSessionDriver:
         for owner, name, value in patches:
             setattr(owner, name, value)
         gc.callbacks.append(self._gc_callback)
+
+    def _note(self, kind: str, entry: dict) -> None:
+        """One observed call of the product (park edge, activation request) in the running cycle, with the driver's phase
+        at the time (``open`` is the dialog open, ``closing`` and ``settled`` the close). Observation only."""
+        if self._current is not None:
+            self._current.setdefault(kind, []).append({**entry, "phase": self.phase, "session_open": self.session_open,
+                                                       "perf_ns": time.perf_counter_ns()})
 
     def _recorded_collect(self, name, original):
         driver = self
@@ -853,10 +913,88 @@ class SettingsSessionDriver:
         if hold > 0 and index == int(self.spec.get("hold_cycle", 1)):
             dwell = hold
             record["hold_ms"] = hold
+        names = parse_edit_names(self.spec.get("edit", ""))
+        if names:
+            self._begin_edits(index, names, dwell)
+            return
         if int(self.spec.get("exit", 0) or 0) and index == int(self.spec["cycles"]) - 1:
             self._later(dwell, partial(self._exit_without_sources, index))
             return
         self._later(dwell, partial(self._close, index))
+
+    # -- edits during the open session (tools/live_check_settings_edits.py) ---------------------------------------------
+
+    def _begin_edits(self, index: int, names: list[str], dwell: int) -> None:
+        """The cycle's edit script: every named edit written through the manager's normal path on the GUI thread (the
+        store's observer posts ONE drain for them), then, after ``drain_ms`` (``_later``: the queued drain has run by
+        then), the session's own bookkeeping is read."""
+        record, engine = self._current, self._engine()
+        if record is None or engine is None or record["index"] != index:
+            return
+        edits = {"names": list(names), "made": [], "stills": {}, "activation_observed": self._owner_hooked}
+        record["edits"] = edits
+        for name in names:
+            if name != "revert":
+                edits["made"].append(make_edit(name, engine.settings_manager))
+        self._event("edits_made", index=index, names=names)
+        self._later(int(self.spec["drain_ms"]), partial(self._edits_drained, index, dwell))
+
+    def _edits_drained(self, index: int, dwell: int) -> None:
+        record, engine = self._current, self._engine()
+        if record is None or engine is None or record["index"] != index:
+            return
+        edits = record["edits"]
+        edits["after_drain"] = session_view(engine)
+        self._still(engine, record, "open")
+        if "revert" in edits["names"]:
+            edits["revert"] = revert_edit(engine)            # the product's revert for the open session
+            self._event("edit_revert", index=index, **{k: v for k, v in edits["revert"].items() if k != "name"})
+            self._later(int(self.spec["drain_ms"]), partial(self._edits_reverted, index, dwell))
+            return
+        self._flush()
+        self._later(dwell, partial(self._close, index))
+
+    def _edits_reverted(self, index: int, dwell: int) -> None:
+        record, engine = self._current, self._engine()
+        if record is None or engine is None or record["index"] != index:
+            return
+        record["edits"]["after_revert"] = session_view(engine)
+        self._still(engine, record, "reverted")
+        self._flush()
+        self._later(dwell, partial(self._close, index))
+
+    _STILL_SLOTS = {"open": 1, "reverted": 2, "after": 3}
+
+    def _still(self, engine, record: dict, label: str) -> None:
+        """One read-back of the shown display (``tools/live_check_stills.py``'s render-thread grab, the one the live check's
+        ``--stills`` uses) taken now; saved at the runner's exit as ``stills/still_<at>s_0.png`` (``at`` = 1000 x
+        (cycle + 1) + 1 open, 2 reverted, 3 after the close). ``still=0`` takes none."""
+        if not int(self.spec.get("still", 1) or 0) or "edits" not in record:
+            return
+        at = float(1000 * (record["index"] + 1) + self._STILL_SLOTS[label])
+        entry = {"at": at, "file": f"stills/still_{at:g}s_0.png", "requested_perf_ns": time.perf_counter_ns()}
+        record["edits"]["stills"][label] = entry
+        try:
+            stills = self._stills_driver(engine)
+            window = stills._window(engine)
+            if window is None:
+                entry["error"] = "no live Quick display window to read back"
+            else:
+                stills.grab(window, at, 0)
+        except Exception as exc:
+            entry["error"] = repr(exc)
+
+    def _stills_driver(self, engine):
+        if self._stills is None:
+            from tools.live_check_stills import StillsDriver
+
+            out = self.out_dir or (self.state_path.parent if self.state_path is not None else Path("."))
+            stills = StillsDriver([], began=self.began, out_dir=out, frames=1, gap_ms=0)
+            stills._engine_ref = weakref.ref(engine)
+            stills._revealed = True
+            stills._live_defaults()
+            self._stills = stills
+        return self._stills
 
     def _exit_without_sources(self, index: int) -> None:
         """The popup's "Exit" branch on the real dialog: ``_on_exit_without_sources`` hands off to the product's session
@@ -925,6 +1063,7 @@ class SettingsSessionDriver:
         self._remove_write_observer()
         self.phase = "settled"
         record["settled_perf_ns"] = time.perf_counter_ns()
+        self._still(engine, record, "after")
         record["after"] = self._snapshot(engine, f"after{index}", dialog_generation=record.get("dialog_at_close"))
         record["after"]["dialog_ref_alive"] = bool(self._dialog_ref is not None and self._dialog_ref() is not None)
         record["after"]["dialogs_alive"] = self._dialog_instances()
@@ -1082,12 +1221,15 @@ class SettingsSessionDriver:
 
     def finish(self) -> None:
         self.exit = {"at": self._now(), "wall": time.time()}
+        if self._stills is not None:
+            self._stills.finish()               # the encodes still pending are waited for; their records are state()'s
         self._flush()
 
     def state(self) -> dict:
         return {"spec": self.spec, "cycles": self.cycles, "events": self.events, "gc_slow_collections": self.gc_collections,
                 "gc_collections_by_phase": self.gc_by_phase, "popups": self._popups, "exit": self.exit,
-                "dialogs_shown": self._dialogs_shown, "window_swaps": self._swap_log, "photo": self._photo}
+                "dialogs_shown": self._dialogs_shown, "window_swaps": self._swap_log, "photo": self._photo,
+                "stills": list(self._stills.stills) if self._stills is not None else []}
 
     def _flush(self) -> None:
         if self.state_path is not None:
@@ -1165,6 +1307,8 @@ def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int 
         failures.append(f"a popup was raised ({popup['title']!r})")
     barrier_timeouts = [e for e in state.get("events", []) if e["event"] == "barrier" and e.get("outcome") == "timeout"]
     failures += [f"barrier timeout reason={e['reason']} generation={e['retiring_generation']}" for e in barrier_timeouts]
+    if expect in EDIT_EXPECTS:
+        return analyse_edit_session(state, spec, completed, trace_events, samples, failures)
     rows, a1, a9 = [], {"failures": []}, {"failures": []}
     changed_cycles = 0
     for cycle in completed:
@@ -1740,6 +1884,9 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
 
 
 def print_settings_session(summary: dict) -> None:
+    if summary.get("expect") in EDIT_EXPECTS:
+        print_edit_session(summary)
+        return
     if summary.get("expect") == "exit":
         print(f"settings session exit: {summary['gates'].get('exit')}")
         for failure in summary["failures"]:
