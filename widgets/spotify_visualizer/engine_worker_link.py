@@ -418,7 +418,9 @@ class EngineWorkerLink:
             if supervisor.register_response_callback(worker_type, correlation, replied):
                 sent = supervisor.send_message(worker_type, message, payload, correlation_id=correlation) is not None
         except Exception as exc:
-            logger.warning("[SPOTIFY_VIS][ENGINE_WORKER] %s could not be sent: %s", message.value, exc)
+            # Text only: the exception's traceback frames would hold this link (and its owner) in the log record.
+            logger.warning("[SPOTIFY_VIS][ENGINE_WORKER] %s could not be sent: %s: %s", message.value,
+                           type(exc).__name__, str(exc))
         if not sent:
             supervisor.abandon_response(worker_type, correlation, reason="not_sent")
             self._emit("replied", token, correlation, _NOT_SENT)
