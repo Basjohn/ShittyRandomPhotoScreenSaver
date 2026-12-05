@@ -541,7 +541,7 @@ def test_sources_changed_during_settings_is_deferred(monkeypatch):
             self._image_cache = object()
             self._prefetcher = object()
             self.folder_sources = ["old"]
-            self.rss_coordinator = object()
+            self.rss_coordinator = SimpleNamespace(request_stop=lambda: None, is_stopped=False)
 
         def _is_state(self, *states):
             return False
@@ -580,7 +580,7 @@ def test_sources_changed_invalidates_prefetch_before_clearing_cache():
         _sources_changed_during_settings = False
         _running = False
         folder_sources = ["old"]
-        rss_coordinator = object()
+        rss_coordinator = SimpleNamespace(request_stop=lambda: None, is_stopped=False)
         _prefetcher = SimpleNamespace(
             clear_inflight=lambda: events.append("prefetch_invalidated")
         )

@@ -1025,9 +1025,7 @@ def on_sources_changed(engine: ScreensaverEngine) -> None:
     old_coordinator = engine.rss_coordinator
     engine.rss_coordinator = None
     if old_coordinator is not None:
-        request_stop = getattr(old_coordinator, "request_stop", None)
-        if callable(request_stop):
-            request_stop()
+        old_coordinator.request_stop()
 
     # Reinitialize sources from updated settings
     if engine._initialize_sources():
