@@ -207,6 +207,49 @@ def test_font_combo_width_is_the_shown_family_never_cut_and_never_the_longest_in
         _close(host)
 
 
+def test_bounded_combo_keeps_one_width_for_any_entry_and_its_list_shows_the_longest_whole(qt_app):
+    """A box fed with user data is a fixed character count wide whatever it holds; its list still shows every entry
+    whole. Negative control: the shared longest-item rule widens with the same entry."""
+    def fill(combo, text):
+        combo.addItem(text)
+        _pump(qt_app)
+
+    host, _layout, bounded = _row_host(qt_app, lambda p: StyledComboBox(p))
+    plain_host, _plain_layout, plain = _row_host(qt_app, lambda p: StyledComboBox(p))
+    try:
+        bounded.setEditable(True)
+        bounded.use_bounded_width(28)
+        assert bounded.has_bounded_width() and not plain.has_bounded_width()
+        _pump(qt_app)
+        empty_width = bounded.width()
+        fill(bounded, "w" * 27)
+        assert bounded.width() == empty_width
+        long_text = "W" * 120
+        fill(bounded, long_text)
+        assert bounded.width() == empty_width < host.width()
+        assert bounded.minimumWidth() == 0 and bounded.maximumWidth() == QWIDGETSIZE_MAX
+        # Control: the longest-item rule takes the long entry's width.
+        fill(plain, "w" * 27)
+        before = plain.width()
+        fill(plain, long_text)
+        assert plain.width() > before
+        # The list shows the longest entry whole, at the same width on every open, never past the screen.
+        longest = _advance(bounded, long_text)
+        widths = []
+        for _ in range(3):
+            bounded.showPopup()
+            _pump(qt_app)
+            widths.append(bounded.view().parentWidget().width())
+            bounded.hidePopup()
+            _pump(qt_app)
+        screen_width = host.screen().availableGeometry().width()
+        assert len(set(widths)) == 1 and widths[0] > bounded.width()
+        assert widths[0] >= min(longest, screen_width) or widths[0] == screen_width
+    finally:
+        _close(host)
+        _close(plain_host)
+
+
 @pytest.mark.parametrize("spin_class", (QSpinBox, QDoubleSpinBox))
 def test_spin_box_value_starts_at_the_left(qt_app, spin_class):
     host = QWidget()
@@ -223,8 +266,82 @@ def test_spin_box_value_starts_at_the_left(qt_app, spin_class):
         _close(host)
 
 
+def _page_of(widget) -> str:
+    """The Settings tab a widget sits in (its ``<key>_tab`` attribute on the dialog), for an offender's report."""
+    dialog = widget.window()
+    parent = widget
+    while parent is not None:
+        for key in getattr(dialog, "_tab_keys", ()):
+            if dialog.__dict__.get(f"{key}_tab") is parent:
+                return key
+        parent = parent.parentWidget()
+    return "?"
+
+
+def _build_every_page(dialog, app, on_mode_body=None) -> None:
+    """Visit every tab, then build every lazy page inside them by the tabs' own routes: the Widgets tab's lazy
+    sections (``ensure_all_sections_built``), each transition's page (``_ensure_transition_page``, which builds
+    only an activated transition, so each is activated first, as the operator would) and each Visualizer mode's body
+    (``_select_mode_page``, the pill's own route). A mode body can be retired when another is selected, so
+    ``on_mode_body(dialog)`` is called while each one is built."""
+    for key in dialog._tab_keys:
+        dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
+        _pump(app, 6)
+    widgets = dialog._get_tab_instance("widgets")
+    if widgets is not None:
+        widgets.ensure_all_sections_built()
+    transitions = dialog._get_tab_instance("transitions")
+    if transitions is not None:
+        for name, box in dict(getattr(transitions, "_activation_checkboxes", {})).items():
+            if not box.isChecked():
+                box.setChecked(True)
+            transitions._ensure_transition_page(name)
+    visualizers = dialog._get_tab_instance("visualizers")
+    if visualizers is not None:
+        host = visualizers._vis_body_host
+        for mode_id in sorted(host.enabled_modes):
+            if mode_id in visualizers._modes_without_renderer:
+                continue
+            visualizers._select_mode_page(mode_id)
+            _pump(app, 6)
+            if on_mode_body is not None:
+                on_mode_body(dialog)
+    _pump(app, 6)
+
+
+def _alignment_offenders(dialog) -> list[str]:
+    combos = [c for c in dialog.findChildren(QComboBox) if isinstance(c, (StyledComboBox, StyledFontComboBox))]
+    spins = dialog.findChildren(QAbstractSpinBox)
+    assert combos and spins
+    offenders = []
+    for combo in combos:
+        if isinstance(combo, StyledFontComboBox):
+            longest = _advance(combo, combo.currentText())           # a font box fits the family it shows
+        else:
+            longest = max((_advance(combo, combo.itemText(i)) for i in range(combo.count())), default=0)
+        combo.ensurePolished()
+        bounded = isinstance(combo, StyledComboBox) and combo.has_bounded_width()
+        if bounded:                      # user-fed box: a fixed character count by policy, never pinned, never longest-item
+            broken = combo.minimumContentsLength() <= 0
+        else:
+            broken = (combo.sizeAdjustPolicy() != QComboBox.SizeAdjustPolicy.AdjustToContents
+                      or combo.sizeHint().width() <= longest)
+        if (broken or combo.minimumWidth() != 0 or combo.maximumWidth() != QWIDGETSIZE_MAX
+                or combo.sizePolicy().horizontalPolicy() != QSizePolicy.Policy.Fixed
+                or not _row_keeps_left(combo)):
+            offenders.append(f"{combo.objectName() or type(combo).__name__} (page {_page_of(combo)}, "
+                             f"min {combo.minimumWidth()}, max {combo.maximumWidth()}, hint {combo.sizeHint().width()}, "
+                             f"longest {longest})")
+    for spin in spins:
+        spin.ensurePolished()
+        if spin.alignment() & Qt.AlignmentFlag.AlignHCenter:
+            offenders.append(f"{type(spin).__name__} centred (page {_page_of(spin)})")
+    return offenders
+
+
 def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_path):
-    """Whole-dialog guard: a tab that pins a combo's width or centres a spin box again fails here."""
+    """Whole-dialog guard: a tab that pins a combo's width or centres a spin box again fails here. Every lazily
+    built page is built first (Steam, System Stats and the other Widgets sections, every transition's page)."""
     from PySide6.QtWidgets import QApplication
     from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
@@ -234,30 +351,45 @@ def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_p
     manager = SettingsManager(application="control_alignment", storage_base_dir=tmp_path)
     dialog = SettingsDialog(manager, AnimationManager())
     try:
+        offenders = []
+        _build_every_page(dialog, app, on_mode_body=lambda d: offenders.extend(
+            item for item in _alignment_offenders(d) if item not in offenders))
+        offenders.extend(item for item in _alignment_offenders(dialog) if item not in offenders)
+        assert not offenders, offenders
+    finally:
+        dialog.close()
+        QCoreApplication.processEvents()
+        dialog.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        QCoreApplication.processEvents()
+        assert manager.flush(timeout=5.0)
+
+
+def test_the_whole_dialog_guard_reaches_a_lazily_built_page(tmp_path):
+    """Negative control: a combo that exists only after the lazy pages are built is seen by the guard. A minimum
+    width pinned on one of them is reported, and the unpinned dialog reports nothing for it."""
+    from PySide6.QtWidgets import QApplication
+    from core.animation import AnimationManager
+    from core.settings.settings_manager import SettingsManager
+    from ui.settings_dialog import SettingsDialog
+
+    app = QApplication.instance() or QApplication([])
+    manager = SettingsManager(application="control_alignment_negative", storage_base_dir=tmp_path)
+    dialog = SettingsDialog(manager, AnimationManager())
+    try:
         for key in dialog._tab_keys:
             dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
             _pump(app, 6)
-        combos = [c for c in dialog.findChildren(QComboBox) if isinstance(c, (StyledComboBox, StyledFontComboBox))]
-        spins = dialog.findChildren(QAbstractSpinBox)
-        assert combos and spins
-        offenders = []
-        for combo in combos:
-            if isinstance(combo, StyledFontComboBox):
-                longest = _advance(combo, combo.currentText())           # a font box fits the family it shows
-            else:
-                longest = max((_advance(combo, combo.itemText(i)) for i in range(combo.count())), default=0)
-            combo.ensurePolished()
-            if (combo.minimumWidth() != 0 or combo.maximumWidth() != QWIDGETSIZE_MAX
-                    or combo.sizePolicy().horizontalPolicy() != QSizePolicy.Policy.Fixed
-                    or combo.sizeAdjustPolicy() != QComboBox.SizeAdjustPolicy.AdjustToContents
-                    or combo.sizeHint().width() <= longest
-                    or not _row_keeps_left(combo)):
-                offenders.append(combo.objectName() or type(combo).__name__)
-        for spin in spins:
-            spin.ensurePolished()
-            if spin.alignment() & Qt.AlignmentFlag.AlignHCenter:
-                offenders.append(type(spin).__name__ + " centred")
-        assert not offenders, offenders
+        before = {id(c) for c in dialog.findChildren(QComboBox)}
+        _build_every_page(dialog, app)
+        lazy = [c for c in dialog.findChildren(QComboBox)
+                if id(c) not in before and isinstance(c, (StyledComboBox, StyledFontComboBox))]
+        assert lazy, "no combo came from a lazily built page: the guard still cannot reach one"
+        target = lazy[0]
+        baseline = _alignment_offenders(dialog)
+        target.setMinimumWidth(target.sizeHint().width() + 40)
+        reported = _alignment_offenders(dialog)
+        assert len(reported) == len(baseline) + 1, (baseline, reported)
     finally:
         dialog.close()
         QCoreApplication.processEvents()

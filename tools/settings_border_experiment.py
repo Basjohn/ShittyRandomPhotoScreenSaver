@@ -166,7 +166,7 @@ def run_controls(args, root) -> int:
     capture per page at the scale given by ``--dpr``, plus a measurement table taken from the LIVE widgets
     (every visible combo box and spin box: left edge, width, longest item, value alignment). Same real
     ``SettingsDialog``, same offscreen platform; run once before and once after a control change."""
-    from tools import artifact_paths
+    from tools import artifact_paths, evidence_media
     os.environ["QT_SCALE_FACTOR"] = f"{args.dpr:g}"      # this lab process only; set before QApplication exists
     import numpy  # noqa: F401  (kept importable like the rest of the tool)
     from PySide6.QtCore import QCoreApplication, Qt
@@ -184,6 +184,10 @@ def run_controls(args, root) -> int:
 
     out = artifact_paths.evidence_arg(args.out) if args.out else artifact_paths.evidence_dir(
         "settings", "control_alignment", args.label)
+    out.mkdir(parents=True, exist_ok=True)
+    published = out
+    args.out = out
+    out = evidence_media.redirect_output(args, "out", "settings_control_alignment_out")   # published by finish()
     out.mkdir(parents=True, exist_ok=True)
     work = artifact_paths.run_scratch("settings_control_alignment", args.label)
 
@@ -300,7 +304,7 @@ def run_controls(args, root) -> int:
                          f"{c.get('longest_text', '')} | {c.get('slack', '')} | {c.get('value_alignment', '')} |")
     (out / f"controls_{args.dpr:g}x.md").write_text("\n".join(lines), encoding="utf-8")
     shutil.rmtree(work, ignore_errors=True)
-    print(json.dumps({"out": str(out), "pages": len(results),
+    print(json.dumps({"out": str(published), "pages": len(results),
                       "controls": sum(len(e["controls"]) for e in results)}))
     return 0
 
@@ -319,7 +323,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     sys.path.insert(0, os.path.abspath(args.repo))
-    from tools import artifact_paths
+    from tools import artifact_paths, evidence_media
     root = artifact_paths.repository_root(args.repo)
     os.environ["QT_QPA_PLATFORM"] = "offscreen"          # never a real screen
     os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
@@ -347,6 +351,10 @@ def main(argv=None) -> int:
     themes_dir = Path(args.themes_dir) if args.themes_dir else root / "themes"
     out = artifact_paths.evidence_arg(args.out) if args.out else artifact_paths.evidence_dir(
         "settings", "border_experiment", args.label)
+    out.mkdir(parents=True, exist_ok=True)
+    published = out
+    args.out = out
+    out = evidence_media.redirect_output(args, "out", "settings_border_experiment_out")   # published by finish()
     out.mkdir(parents=True, exist_ok=True)
     work = artifact_paths.run_scratch("settings_border_experiment", args.label)
 
@@ -664,7 +672,7 @@ def main(argv=None) -> int:
     (out / "README.md").write_text("\n".join(lines), encoding="utf-8")
     shutil.rmtree(work, ignore_errors=True)
     print(json.dumps({
-        "out": str(out),
+        "out": str(published),
         "themes": [(t["name"], t["theme_id"], t["tone"], t["material"]) for t in report["themes"]],
         "outside_footprint": {t["name"]: {m: t["variants"][m]["changed_px_outside_footprint"]
                                           for m in ("no_borders", "subtle")} for t in report["themes"]},
@@ -676,4 +684,6 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    exit_code = main()
+    from tools import evidence_media            # importable: main() put the checkout on sys.path
+    raise SystemExit(evidence_media.finish(exit_code))

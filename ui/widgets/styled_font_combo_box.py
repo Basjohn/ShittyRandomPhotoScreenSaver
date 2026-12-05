@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QComboBox, QFontComboBox, QStyle, QStyleOptionComb
 from ui.tabs import shared_styles
 from ui.widgets.combo_knob_overlay import ComboKnobController
 from ui.widgets.control_shadow import attach_control_shadow
-from ui.widgets.styled_combo_box import SizeVariant, follow_model_width, style_combo_popup
+from ui.widgets.styled_combo_box import SizeVariant, follow_model_width, style_combo_popup, widen_popup
 
 
 class StyledFontComboBox(QFontComboBox):
@@ -76,22 +76,7 @@ class StyledFontComboBox(QFontComboBox):
     def _widen_popup_to_longest_family(self) -> None:
         """Qt sizes the list from the field; the field now fits one name, the list must fit them all. It gets the
         width it had while the field held the longest family."""
-        container = self.view().parentWidget()
-        if container is None:
-            return
-        wanted = QComboBox.sizeHint(self).width()
-        if wanted <= self.width():
-            return
-        screen = container.screen()
-        if screen is not None:
-            wanted = min(wanted, screen.availableGeometry().width())
-        # An absolute width, never "the current width plus the difference": a fixed width outlives the popup, so
-        # an increment grew the list on every open (418, 648, 878 px ... in the real dialog, 5 Dec).
-        container.setFixedWidth(wanted)
-        if screen is not None:
-            available = screen.availableGeometry()
-            left = min(container.x(), available.right() + 1 - container.width())
-            container.move(max(left, available.left()), container.y())
+        widen_popup(self, QComboBox.sizeHint(self).width())
 
     # ------------------------------------------------------------------
     # Internal helpers

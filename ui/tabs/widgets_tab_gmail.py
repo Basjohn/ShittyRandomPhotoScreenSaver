@@ -800,7 +800,6 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_position.addItems(list(get_widget_position_option_labels("gmail")))
     tab.gmail_position.currentTextChanged.connect(tab._save_settings)
     tab.gmail_position.currentTextChanged.connect(tab._update_stack_status)
-    tab.gmail_position.setMinimumWidth(150)
     pos_row.addWidget(tab.gmail_position)
     tab._set_combo_text(tab.gmail_position, tab._default_str('gmail', 'position'))
     tab.gmail_stack_status = QLabel("")
@@ -961,7 +960,6 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_date_display_mode = StyledComboBox(size_variant="compact")
     tab.gmail_date_display_mode.addItems(["Relative", "Numerical", "Words"])
     tab.gmail_date_display_mode.currentTextChanged.connect(tab._save_settings)
-    tab.gmail_date_display_mode.setMinimumWidth(130)
     tab.gmail_date_display_mode.setEnabled(tab.gmail_show_timestamp.isChecked())
     tab.gmail_show_timestamp.stateChanged.connect(
         lambda state: tab.gmail_date_display_mode.setEnabled(bool(state))

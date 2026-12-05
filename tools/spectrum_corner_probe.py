@@ -18,6 +18,7 @@ import traceback
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'native/core/python'))
+_WORK = None        # the scratch folder this run writes into (see ``_run``)
 
 
 def read_uniform_block(block, members):
@@ -78,6 +79,13 @@ def _run(argv=None):
     parser.add_argument('--api', choices=('vulkan', 'opengl'), default='vulkan')
     parser.add_argument('--expect', choices=('defect', 'fixed'), required=True)
     args = parser.parse_args(argv)
+    if args.output.exists():
+        raise FileExistsError(f'the output folder already exists: {args.output}')
+    global _WORK
+    from tools import evidence_media
+    destination = args.output
+    # Written in scratch, published to --output when the run succeeds (kept, path printed, when it fails).
+    _WORK = evidence_media.redirect_output(args, 'output', 'spectrum_corner_probe')
     args.output.mkdir(parents=True, exist_ok=False)
     from tools import regen_qrc
     pack_path = args.output / 'spectrum.frag.qsb'
@@ -206,7 +214,7 @@ def _run(argv=None):
     (args.output / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({'pass': report['pass'], 'expect': args.expect, 'api': args.api,
                       'cases': {row['case']: row['pass'] for row in results},
-                      'report': str(args.output / 'report.json')}), flush=True)
+                      'report': str(destination / 'report.json')}), flush=True)
     return 0 if report['pass'] else 1
 
 
@@ -216,8 +224,8 @@ def main(argv=None):
         return _run(arguments)
     except Exception:
         failure = {'pass': False, 'arguments': arguments, 'fixture_failure': traceback.format_exc()}
-        if '--output' in arguments:
-            output = Path(arguments[arguments.index('--output') + 1])
+        if _WORK is not None or '--output' in arguments:
+            output = _WORK or Path(arguments[arguments.index('--output') + 1])
             if output.is_dir():
                 report = output / 'report.json'
                 if not report.exists():
@@ -227,4 +235,5 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    from tools import evidence_media
+    raise SystemExit(evidence_media.finish(main()))

@@ -360,7 +360,6 @@ def build_media_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.media_position.addItems(list(get_widget_position_option_labels("media")))
     tab.media_position.currentTextChanged.connect(tab._save_settings)
     tab.media_position.currentTextChanged.connect(tab._update_stack_status)
-    tab.media_position.setMinimumWidth(150)
     media_pos_row.addWidget(tab.media_position)
     tab._set_combo_text(tab.media_position, tab._default_str('media', 'position'))
     tab.media_stack_status = QLabel("")

@@ -4,7 +4,7 @@ The shell's QML is loaded as the host loads it, without the native viewport (the
 QQuickWindow on the software backend, over the operator's wallpapers (a dark and a bright one by default,
 ``--wallpapers`` names others), and grabbed. Never shows a window. Run it with the repository's own interpreter:
 
-    python tools/studio_material_capture.py --out <folder> --label before [--scale 1.5] [--mode spectrum]
+    python tools/studio_material_capture.py --out <evidence folder, tools/artifact_paths.py> --label before [--scale 1.5] [--mode spectrum]
 
 It renders the first light and the first dark translucent shipped Settings theme (picked by property, never by name).
 ``--theme-module`` points at an alternative ui/studio/theme.py (a ``git show`` of an older revision) to capture a
@@ -17,6 +17,11 @@ import importlib.util
 import os
 import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools import artifact_paths, evidence_media  # noqa: E402
 
 # Operator, 5 Dec: a varied background for a material check is one of the operator's own wallpapers, a dark and a
 # bright one (the same rule as the display runs and the recording tool), never a synthetic pattern.
@@ -31,7 +36,7 @@ Image { asynchronous: false; cache: false; fillMode: Image.PreserveAspectCrop; s
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo", default=".")
-    parser.add_argument("--out", required=True)
+    parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--label", default="after")
     parser.add_argument("--scale", type=float, default=1.0)
     parser.add_argument("--mode", default="spectrum")
@@ -41,6 +46,7 @@ def main() -> int:
     missing = [str(path) for path in args.wallpapers if not path.is_file()]
     if missing:
         parser.error("wallpaper not found: " + ", ".join(missing))
+    evidence_media.redirect_output(args, "out", "studio_material_capture")   # written in scratch, published on success
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     os.environ.setdefault("QT_QUICK_BACKEND", "software")
     os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
@@ -116,4 +122,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(evidence_media.finish(main()))

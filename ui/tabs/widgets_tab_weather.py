@@ -181,7 +181,6 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_position.addItems(list(get_widget_position_option_labels("weather")))
     tab.weather_position.currentTextChanged.connect(tab._save_settings)
     tab.weather_position.currentTextChanged.connect(tab._update_stack_status)
-    tab.weather_position.setMinimumWidth(150)
     weather_pos_row.addWidget(tab.weather_position)
     tab._set_combo_text(tab.weather_position, tab._default_str('weather', 'position'))
     tab.weather_stack_status = QLabel("")
@@ -280,7 +279,6 @@ def build_weather_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.weather_icon_alignment.addItems(["LEFT", "RIGHT"])
     tab._set_combo_text(tab.weather_icon_alignment, tab._default_str('weather', 'icon_alignment'))
     tab.weather_icon_alignment.currentTextChanged.connect(tab._save_settings)
-    tab.weather_icon_alignment.setMinimumWidth(120)
     icon_align_row.addWidget(tab.weather_icon_alignment)
     icon_align_row.addStretch()
 

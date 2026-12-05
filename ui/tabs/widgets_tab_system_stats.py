@@ -137,7 +137,6 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab._set_combo_text(
         tab.system_stats_position, tab._default_str("system_stats", "position")
     )
-    tab.system_stats_position.setMinimumWidth(150)
     tab.system_stats_position.currentTextChanged.connect(tab._save_settings)
     tab.system_stats_position.currentTextChanged.connect(tab._update_stack_status)
     position_row.addWidget(tab.system_stats_position)

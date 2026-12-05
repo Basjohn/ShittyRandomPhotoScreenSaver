@@ -74,7 +74,7 @@ def main(argv=None) -> int:
         parser.error("wallpaper not found: " + ", ".join(missing))
 
     sys.path.insert(0, os.path.abspath(args.repo))
-    from tools import artifact_paths
+    from tools import artifact_paths, evidence_media
     root = artifact_paths.repository_root(args.repo)
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
@@ -97,6 +97,10 @@ def main(argv=None) -> int:
 
     out = artifact_paths.evidence_arg(args.out) if args.out else artifact_paths.evidence_dir(
         "settings", "borderless_settings", args.label)
+    out.mkdir(parents=True, exist_ok=True)
+    published = out
+    args.out = out
+    out = evidence_media.redirect_output(args, "out", "settings_borderless_capture_out")   # published by finish()
     out.mkdir(parents=True, exist_ok=True)
     work = artifact_paths.run_scratch("settings_borderless_capture", args.label)
 
@@ -302,9 +306,12 @@ def main(argv=None) -> int:
             settings.flush(timeout=5.0)
     (out / f"report_{args.dpr:g}x.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     artifact_paths.discard_run_scratch("settings_borderless_capture")
-    print(json.dumps({"out": str(out), "themes": len(report["themes"])}))
+    print(json.dumps({"out": str(published), "themes": len(report["themes"])}))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    exit_code = main()
+    sys.path.append(str(Path(__file__).resolve().parents[1]))   # fallback for --compare, which sets no path
+    from tools import evidence_media
+    raise SystemExit(evidence_media.finish(exit_code))
