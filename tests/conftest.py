@@ -411,31 +411,6 @@ def _forget_active_widget_theme():
         module.reset_active_widget_theme()
 
 
-@pytest.fixture(autouse=True)
-def _retired_quick_windows_are_deleted_with_their_test():
-    """A display runtime that finished retiring has queued its window's ``deleteLater``; Qt runs a deferred delete only
-    when an event loop (or an explicit ``DeferredDelete`` flush) reaches it, and ``processEvents()`` outside a loop never
-    does. Tests that build and close a runtime (the family binder files) therefore left their windows "alive, delete
-    queued" for the rest of the process, and ``test_engine_lifecycle`` found them ("Releasing N live Quick window(s)").
-    The windows are not leaked by the product (its exit path owns a bounded release); the test's own queued deletes are
-    run when the test ends, for only the windows that have one pending."""
-    yield
-    module = sys.modules.get("rendering.quick.window")
-    window_class = getattr(module, "QuickDisplayWindow", None)
-    if window_class is None:
-        return
-    from PySide6.QtCore import QEvent
-    from PySide6.QtGui import QGuiApplication
-    from shiboken6 import isValid
-
-    app = QGuiApplication.instance()
-    if app is None:
-        return
-    app.processEvents()
-    for window in [w for w in QGuiApplication.allWindows() if isinstance(w, window_class) and isValid(w)]:
-        app.sendPostedEvents(window, QEvent.Type.DeferredDelete)
-
-
 @pytest.fixture(autouse=True, scope="module")
 def _no_studio_worker_outlives_its_module():
     """A module that started a Studio clip worker (``ClipLoadJob``) leaves none running: every job is cancelled or

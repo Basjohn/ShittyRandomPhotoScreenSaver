@@ -312,3 +312,12 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
   entries (feeds, steam, system stats, pulse families, abandonment, OSD); `widget_theme.*` (`WidgetThemeTypography.light` is
   constant and the Visualizer card takes its colours at construction); `card_border_width_px`, `borderless` and shadows while a
   Visualizer card is admitted; `accessibility.pixel_shift.*`; other `widgets.global` and Visualizer common keys; custom presets.
+- After the audit: a base section's edit reaches the instances that inherit it (the inverse of `STYLE_SECTION`: clock2 and
+  clock3 from `widgets.clock`, reddit2 from `widgets.reddit`). The family apply builds its target from the LIVE config with only the
+  fields the change moved replaced (old and new projections compared); a committed CUSTOM font size (the Clock's) stays, and any
+  other live field that differs from the bound snapshot refuses. `fullscreen_overlays` goes through `_publish_expanded_overlays`
+  (every option, not the style alone). A failure after the unpark parks again before the fallback rebuild. A dimming change
+  refreshes the context menus. The same-mode activation shares the ordinary completion (`_finish_quick_visualizer_activation`,
+  menus, edit envelope, takeover announcement and `mode_activated`) and is issued only when a changed look leaf is the current
+  mode's. A failing plan is no plan. Known limit: any bound family without a live entry (the System Audio OSD is bound by default)
+  makes a global chrome, border or shadow change refuse, so those keys still rebuild for a default profile.
