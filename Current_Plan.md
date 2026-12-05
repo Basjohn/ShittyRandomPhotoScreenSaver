@@ -3061,9 +3061,10 @@ Context
 - Final native checks use both operator wallpapers under `C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET`; Studio
   renders have no DWM proof.
 
-- [~] Lead review of side-by-side renders (the supplied widget material screenshots beside current cards, both
-  operator wallpapers): especially the good Glass/Frosted volume surfaces, Glass inset/distortion, and Studio
-  panels/tabs/headers/wells.
+- [~] Lead review of side-by-side renders (the supplied widget material screenshots beside current cards, both operator
+  wallpapers): especially the good Glass/Frosted volume surfaces, Glass inset/distortion, and Studio
+  panels/tabs/headers/wells; and, in the running app on D1, the inner rim, transport, mute and volume, dark and light
+  palettes, and the linked material choice.
 - [~] D1 run (1B.14 harness), lead review of grabbed frames: exercise Settings Opacity Adjust and Widget Opacity
   Adjust in Style Overrides (-1..1, neutral 0).
 - [~] Studio run on D1 (1B.14 harness): live Studio material switching, snap and resize, driven by messages.
@@ -3315,17 +3316,13 @@ Context
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
 
-#### Slow startup (operator, 6 Nov; awaiting the lead's cold start)
+#### Slow startup (operator, 6 Nov)
 
 **Context**
 
 - The held-lock rule is in `Docs/Guardrails/Performance_Optimization_Contract.md` section 5, the optional-worker start
   in its appendix.
 
-- [~] D1 run (1B.14 harness): cold start with `--usage`, then the lead reads the log:
-  - [ ] No `UI_CALLBACK` / `FEED_GUI_DELIVERY` line exceeds a frame (the 166-240 ms lines of 6 Nov were not
-    reproduced offline: 0.1-15 ms per source; treated as post-block backlog on a 97-100% CPU machine).
-  - [ ] The first `collect_ms` is small.
 - [ ] Side defect: a prefetch batch asked for before the optional image_prefetch child is ready fails as "not
   running" (a logged `[PREFETCH]` error); that batch is not retried.
 
@@ -3338,45 +3335,6 @@ Context
 
 - [~] Lead review on the rendered before/after WebPs (loud end and a quiet passage, P1/P6): the second cut reads
   more alive while keeping the flow.
-- [ ] Open: the strongest preset's bass stays ~18% below pre-work main's loud RMS (a smooth wave cannot
-  match a slope-limited triangle at the same slope).
-- [ ] Open: the quiet-passage evidence is one recording's cold start (9 kicks).
-- [ ] Open: a capped layer shows the swell less (it lives inside the body's share).
-
-#### Waveform logical tick starves the render thread under game load (quiet-machine game60, 6 Nov)
-
-**Context**
-
-- This is the Graphics Backend Decision's "optimise the logical tick first" step before trigger 2 can be judged.
-- Evidence `.artifacts/evidence/performance/live_check/20261106_quiet/`.
-- Baseline to beat (main, game60): Waveform P1/P4 tick median 8.5/8.3 ms (p90 14.4/14.0), GIL held 73-75%, render-mode
-  16-17 ms, 41-44 fps; same session P1/P4/P7 43.5/42.7/37.6 fps, tick 8.5-8.7 ms (p90 14-16), GIL 0.75, P7 64% late
-  frames; under the same load Neon Lake runs 89 fps, Spectrum 90, Bubble 63, Extruded Bubble 5.9 ms / GIL 0.53 / 55 fps.
-
-- [ ] Profile the LIVE logical tick (offline the Waveform dynamics are ~1.3 ms and the whole tick replays in ~1.5 ms;
-  the live cost is elsewhere: capture, packet build, field/strand/spark work). Offline ticks above ~16 ms are gen2
-  GC (86-161 ms, about one per 5,500 ticks), not Waveform work.
-- [ ] Record the logical thread's own CPU time (`time.thread_time`) beside the tick's wall time in the live check,
-  so the wait share is a number (a no-load P4 run measured a 7.49 ms tick median; about 6 ms of each live tick is
-  likely spent waiting for the GIL held by the render/GUI threads). Switch-interval tuning stays banned by the
-  Performance Optimization Contract.
-- [ ] Cut what the profile names, with byte-identical output (Preset 4 bit-exact with tag
-  `waveform-baseline-2026-11-05`).
-- On the default path the tick runs in the engine worker (P2; measured there in item 7). The boxes above matter for
-  `--viz-in-process` only; the lead decides whether they still pay.
-
-#### Widget/Settings material appearance: Awaiting Validation
-
-**Context**
-
-- Active work: section 1A, items 1.7/1.9.
-- Owners: `Docs/Architecture/Card_Surface_Materials.md`, `Docs/Architecture/Settings_Theme_Architecture.md`.
-
-- [~] D1 run (1B.14 harness), lead review of grabbed frames, in the running app:
-  - [ ] The inner rim.
-  - [ ] Transport, mute and volume.
-  - [ ] Dark and light palettes.
-  - [ ] Linked material choice.
 
 #### Widget theme legibility (open)
 
@@ -3413,7 +3371,8 @@ Context
   a Qt lifetime fix. Reopen only with a repeat and receiver/lifetime evidence. Receipts and boundaries are in
   `Docs/Future_Work/Linux_Native_Core_Investigation.md`, product-route proof admission correction.
 
-- Live checklist: every box is an observation or a fix owed on evidence; delete an item when its evidence closes it.
+- Every entry is an observation or a fix owed on evidence; delete an item when its evidence closes it. The frozen
+  release gate is the only box here.
 
 #### Freeform fullscreen shell composition (Sphere / Extruded Spectrum)
 
@@ -3442,7 +3401,7 @@ Context
 
 #### Extruded Bubble response during sustained playback (operator, 23 Nov)
 
-- [ ] Reopen if a failing take reproduces a persistent relative delay against a good take with the same profile.
+- Reopen if a failing take reproduces a persistent relative delay against a good take with the same profile.
   The supplied `logs/evidence_chest/logs077d6cc043.zip` has frame delivery but no independent audio-output clock.
   Matched recorded PCM, actual D1 worker snapshots, 4K shell pixels and the Realtek loopback comparison found no
   sustained fullscreen-start phase shift. The controls detected deliberate late PCM and late shell motion with fresh
@@ -3467,7 +3426,7 @@ Context
   step 8.5/255 against ~1.3; replay parameters and presentation identical across the two frames, Terrain Reaction bands
   smooth).
 
-- [ ] Find the owner (camera floor / reaction normalisation) with `tools/neon_lake_capture.py --clip ... --start 41.9
+- Find the owner (camera floor / reaction normalisation) with `tools/neon_lake_capture.py --clip ... --start 41.9
   --duration 0.3 --fps 90 --all-frames`.
 
 #### Neon render tests load-sensitive under parallel runs (5-6 Nov)
@@ -3478,7 +3437,7 @@ Context
   under parallel load and passed alone; the re-run overwrote each log, so the failing test is unknown (most likely a QSG
   clip probe timing out).
 
-- [ ] Next time it fails, read `logs/pytest_isolated/<file>.under_load.log` (the isolated runner now keeps the
+- Next time it fails, read `logs/pytest_isolated/<file>.under_load.log` (the isolated runner now keeps the
   parallel-run failure) and fix the probe's timeout or synchronisation rather than rerunning.
 
 #### 4x MSAA repeat-render noise (driver, 5 Nov)
@@ -3488,18 +3447,18 @@ Context
 - Mechanism and the shared comparison helper `tests/_msaa_render_noise.py`: `Docs/TestSuite.md` ("4x MSAA repeat-render
   noise").
 
-- [ ] Reopen if a driver update or another GPU shows the noise gone or larger.
+- Reopen if a driver update or another GPU shows the noise gone or larger.
 - Parity gates judge single-sampled targets and report product sampling beside the path's own repeat; the noise
   is attributed only as far as "the mode's own passes".
 
 #### Display Settings capacity (physical hotplug)
 
-- [ ] On a real monitor disconnect/return or explicit reauthoring, Settings' current-screen rows and
+- On a real monitor disconnect/return or explicit reauthoring, Settings' current-screen rows and
   selections/bindings stay coherent.
 
 #### R38 hover display-transfer glyphs (physical topology)
 
-- [ ] Watch glyph hit/tooltip/fade and transfer on unequal-DPI screens and monitor unplug/return (equal-DPR pair
+- Watch glyph hit/tooltip/fade and transfer on unequal-DPI screens and monitor unplug/return (equal-DPR pair
   passes).
 
 #### Steam Games You Follow images
@@ -3509,26 +3468,26 @@ Context
 - Many update entries lack images.
 - A generic game cover existing is not proof an image is missing.
 
-- [ ] On a report of missing images: audit URLs, redirects/statuses, cache keys, game IDs, fallbacks, dedupe and
+- On a report of missing images: audit URLs, redirects/statuses, cache keys, game IDs, fallbacks, dedupe and
   selection order (including artwork fetched but rejected downstream).
-- [ ] Then prefer image-bearing updates without suppressing legitimate no-image entries.
-- [ ] Instrument attrition and compare natively with Feeds (the lead's own comparison; no operator step).
+- Then prefer image-bearing updates without suppressing legitimate no-image entries.
+- Instrument attrition and compare natively with Feeds (the lead's own comparison; no operator step).
 
 #### Steam artwork 404
 
-- [ ] Asset hash `9b4a68b51c5f` (23 Oct MC run, `logs/run_matrix/2026-10-23_idle_hint_shaft/`) and earlier
+- Asset hash `9b4a68b51c5f` (23 Oct MC run, `logs/run_matrix/2026-10-23_idle_hint_shaft/`) and earlier
   `4b349d51e996` / `3f5b734df3c5`: decide stale metadata vs genuinely missing CDN asset before changing lookup.
 
 #### Monitor power/wake
 
-- [ ] Exercise: display off, > 30 s off, rapid off/on, reordered return, both selected displays absent; widgets keep
+- Exercise: display off, > 30 s off, rapid off/on, reordered return, both selected displays absent; widgets keep
   physical assignments and CUSTOM geometry.
-- [ ] On recurrence record timestamps, remaining screen, flavour, Interaction Mode and wake/exit input (history:
+- On recurrence record timestamps, remaining screen, flavour, Interaction Mode and wake/exit input (history:
   R-79).
 
 #### Refresh contention
 
-- [ ] Correlate FEEDS/Gmail/Reddit queue/claim/publish/retire with transition delays in a natural dual-display trace
+- Correlate FEEDS/Gmail/Reddit queue/claim/publish/retire with transition delays in a natural dual-display trace
   (fairness, no post-transition stampede, retained last-good content).
 
 #### 15 s usage-sample hitch (unexplained, not reproduced)
@@ -3540,19 +3499,19 @@ Context
   unidentified.
 - The next MC run and an invisible live check were normal.
 
-- [ ] On recurrence read the sampler's `[USAGE] topology added ... name= parent= threads=` lines (one per process
+- On recurrence read the sampler's `[USAGE] topology added ... name= parent= threads=` lines (one per process
   entering the tree), identify the extra processes, then decide whether the sampler must exclude/outsource them.
-- [ ] Seen again 8 Nov with a normal tree (design doc step 6 "Gate 3 record"): every sample stalled the render
+- Seen again 8 Nov with a normal tree (design doc step 6 "Gate 3 record"): every sample stalled the render
   thread 71-106 ms; `collect_ms` ~13 ms per process walked at 87% system CPU (23 ms for 4 on an idle machine).
   Main-side on both paths; the engine worker adds one process to the walk.
 
 #### Cross-display Media shortcuts
 
-- [ ] Delivered once on the other display, when exercised.
+- Delivered once on the other display, when exercised.
 
 #### Music recorder
 
-- [ ] 60-second clip, signal/history, cancel and mixed-DPR UI, when recording is needed.
+- 60-second clip, signal/history, cancel and mixed-DPR UI, when recording is needed.
 
 #### Helper breadcrumb diagnostics unavailable
 
@@ -3561,7 +3520,7 @@ Context
 - Current native MC evidence logs no access to `C:\ProgramData\SRPSS\logs\scr_helper.log`.
 - Separate from Waveform rendering.
 
-- [ ] Inspect the helper/log-path authority before relying on that diagnostic route; do not hide it behind a silent
+- Inspect the helper/log-path authority before relying on that diagnostic route; do not hide it behind a silent
   local fallback.
 
 #### GitHub Remote builds
@@ -3572,11 +3531,7 @@ Context
 - Installing a remote-built product on an ordinary user account is the "Installed builds" entry below; the frozen run of
   1B.14 covers the artifact.
 
-- [ ] Retire superseded native run43937313108 (`e15efeda1`, token20261116_211445_549725) when GitHub permits:
-  REST reports queued/no jobs, while cancellation returns409 "not been queued yet" and token discovery cannot
-  identify it. No local publisher is running. Do not redispatch that token or publish its older artifact over the
-  validated c53e3fe27 module. This service-state cleanup is non-blocking.
-- [ ] The tab's Linux job runs beside the Windows runs on its own process owner (never holding their retrieval) and
+- The tab's Linux job runs beside the Windows runs on its own process owner (never holding their retrieval) and
   a stop cancels its run even before it was followed; tested with fakes only, so the next Remote run with Linux
   selected is its first real one: read its log and fix what it shows.
 
@@ -3588,7 +3543,7 @@ Context
   Nov report was our own load (97-100% system CPU).
 - Heavy load runs are the lead's only.
 
-- [ ] On a new report, read the log's system CPU first: a load-driven reading is not a product defect; otherwise
+- On a new report, read the log's system CPU first: a load-driven reading is not a product defect; otherwise
   reproduce on the quiet machine against those numbers.
 
 #### Displays off -> presentation pauses entirely, resumes clean (needs the machine's own screen timeout)
@@ -3597,19 +3552,12 @@ Context
 
 - Contract: `Docs/Architecture/Compositor_Architecture.md` -> Display power.
 
-- [ ] When a heavy preset (Waveform Ribbon (`waveform_ribbon`) Preset 1 or Neon Lake (`shockwave_grid`)) is left
+- When a heavy preset (Waveform Ribbon (`waveform_ribbon`) Preset 1 or Neon Lake (`shockwave_grid`)) is left
   overnight and Windows' screen timeout turns both displays off (not the panels' own buttons: an HDMI panel that
   stays enumerated gives no signal and the TV rejects DDC/CI queries; operator decision 6 Nov: no Screens Off
   command, the burden stays off the user; they enabled the power plan's display timeout), notice the saver's CPU/GPU
   in Task Manager while dark, whether wake input reaches the saver, and the first seconds after wake (a stale frame,
   a jump or a hitch). Run with `--frame-trace --usage`; when something shows, read that trace and reopen here.
-
-#### Load runs the 11 Nov session did not cover (reopen only on evidence)
-
-- [ ] The 600 s Waveform Preset 4 and Bubble GC runs with `--frame-trace` (gen1/gen2 pauses per hour) and a long
-  run with several Settings round trips (one 85 s run with one round trip was clean: re-frozen, no barrier
-  timeout).
-- [ ] The two-monitor canonical game60 outlier (48.6 fps once, 7 Nov, never repeated).
 
 #### Installed builds as an ordinary Windows user (no such account or fresh install exists to test on)
 
@@ -3621,7 +3569,7 @@ Context
 - Source-level file/Qt checks do not establish installed ACLs; the frozen run of 1B.14 covers the artifact, not an
   installed ProgramData tree.
 
-- [ ] On a freshly installed Screensaver or Dashboard build as an ordinary Windows user (when one is available): the
+- On a freshly installed Screensaver or Dashboard build as an ordinary Windows user (when one is available): the
   installer grants Modify on the shared ProgramData Visualizer preset tree **and its existing files**; Save and Save
   Camera over a shipped preset work; Save As and reopen work; Save As New Preset's file dialog lands in the right
   folder in an installed build (ProgramData's shared preset tree). If one fails, fix the installer's ACL grant
@@ -3637,12 +3585,9 @@ Context
 
 #### Conditional evidence only
 
-- [ ] Original Bubble tiny-radius judder (R-105) needs a new reproduction.
-- [ ] Dual-display reboot recovery (R-134–R-145) needs a new reproduction.
-- [ ] The 90 Hz versus 60 Hz investigation stays off limits.
-- [ ] Extruded Bubble stream-speed trace (28 Nov): p9 matches the 22 Nov archive; p1 tracks the music less (newborn
-  correlation 0.91 -> 0.73, older 0.81 -> 0.71), likely the authored stream-speed range (`76babf089`). Not chased
-  unless the operator sees it.
+- Original Bubble tiny-radius judder (R-105) needs a new reproduction.
+- Dual-display reboot recovery (R-134–R-145) needs a new reproduction.
+- The 90 Hz versus 60 Hz investigation stays off limits.
 
 ## 6. Shared 3D architecture: now inside section 1, item 8b
 
