@@ -20,7 +20,7 @@ pytestmark = pytest.mark.qt
 _PROBE = r"""
 import json, sys
 from pathlib import Path
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 app = QApplication(["combo-popup-probe"]); app.setStyle("windows11")
 assert app.platformName() == "offscreen"
@@ -56,6 +56,12 @@ def measure(combo):
         "outside": len(outside),
         "opaque_corners": sum(1 for p in corners if alpha(p) > 0),
         "row": row,
+        # The popup window must not get the native Windows drop shadow (a square frame beside the rounded list),
+        # and the outline is one painted overlay over the view.
+        "no_native_shadow": bool(container.windowFlags() & Qt.WindowType.NoDropShadowWindowHint),
+        "outlines": [c.metaObject().className() for c in view.children()].count("ComboPopupOutline"),
+        "outline_covers_view": all(c.geometry() == view.rect() for c in view.children()
+                                   if c.metaObject().className() == "ComboPopupOutline"),
     }
     combo.hidePopup(); pump()
     return result
@@ -106,3 +112,53 @@ def test_custom_combo_popups_draw_one_rounded_outline(tmp_path):
         row = popup["row"]
         first = next(i for i, a in enumerate(row) if a > 0)
         assert all(a == 0 for a in row[:first]), (name, popup)
+        # No native drop shadow around the rounded list; the outline is one painted overlay filling the view.
+        assert popup["no_native_shadow"], (name, popup)
+        assert popup["outlines"] == 1 and popup["outline_covers_view"], (name, popup)
+
+
+def test_the_popup_view_style_sheet_draws_no_border_colour_of_its_own():
+    """The style sheet only reserves the border width (transparent); the outline is painted once, over the view.
+    A coloured style-sheet border (what it was) is drawn as segments: thinner and uneven at the corners."""
+    import re
+    from ui.tabs import shared_styles
+
+    view = shared_styles._build_combobox_popup_view_style()
+    rule = next(block for block in view.split("}") if "QListView[customComboPopup='true']," in block)
+    match = re.search(r"border:\s*(\d+(?:\.\d+)?)px\s+solid\s+([^;]+);", rule)
+    assert match is not None, rule
+    assert match.group(2).strip() == "transparent"
+    field = shared_styles._build_combobox_style()
+    field_widths = {float(w) for w in re.findall(r"\bborder:\s*(\d+(?:\.\d+)?)px\s+solid", field)}
+    # The reserved width, the painted width and the field's own border width are one number.
+    assert field_widths == {float(match.group(1))} == {float(shared_styles.COMBOBOX_BORDER_PX)}
+
+
+def test_the_outline_is_one_stroke_of_the_field_width_all_the_way_round():
+    """Painted alone, the overlay covers exactly the area of a ring ``COMBOBOX_BORDER_PX`` wide: straight edges and
+    corner arcs alike (a segmented border is thinner at the corners, so its coverage falls short)."""
+    import math
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QApplication, QWidget
+    from core.settings.surface_borders import settings_corner_radius
+    from ui.tabs import shared_styles
+    from ui.widgets.styled_combo_box import ComboPopupOutline
+
+    QApplication.instance() or QApplication([])
+    view = QWidget()
+    view.resize(220, 140)
+    outline = ComboPopupOutline(view)
+    image = QImage(view.size(), QImage.Format.Format_ARGB32)
+    image.fill(0)
+    outline.render(image)
+    colour_alpha = max(1, max(image.pixelColor(x, y).alpha() for y in range(image.height())
+                              for x in range(image.width())))
+    coverage = sum(image.pixelColor(x, y).alpha() for y in range(image.height()) for x in range(image.width())) / colour_alpha
+
+    def area(w, h, r):
+        return w * h - (4.0 - math.pi) * r * r
+
+    b = float(shared_styles.COMBOBOX_BORDER_PX)
+    r = min(settings_corner_radius(ComboPopupOutline.BASE_RADIUS), 70.0)
+    expected = area(220, 140, r) - area(220 - 2 * b, 140 - 2 * b, max(0.0, r - b))
+    assert abs(coverage - expected) / expected < 0.03, (coverage, expected)

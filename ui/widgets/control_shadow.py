@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QStyle,
+    QStyleOptionComboBox,
     QToolButton,
     QWidget,
 )
@@ -158,6 +159,60 @@ _RADIUS_RE = re.compile(r"border-radius\s*:\s*([0-9]+(?:\.[0-9]+)?)px", re.IGNOR
 _SHADOW_PAD = 2.0
 
 
+def fill_band(widget: QWidget) -> float:
+    """How far a style-sheet fill sits inside its widget's rectangle, in logical px (0 while bordered).
+
+    A style sheet fills only to the middle of a border whose colour is not opaque, and Borderless Settings projects
+    every decorative border to transparent: the fill then ends half the (whole-pixel) border width inside the
+    widget's rectangle, on a radius smaller by the same amount, and that band is left unpainted. A cast that falls
+    from the full rectangle then parts from the fill by a ring of bare backdrop, and the cast reads as a second box
+    beside the control. Bordered, the painted stroke covers the band and the cast touches the control."""
+    from core.settings.surface_borders import settings_borderless
+    if not settings_borderless():
+        return 0.0
+    try:
+        width = widget.style().pixelMetric(QStyle.PixelMetric.PM_DefaultFrameWidth, None, widget)
+    except RuntimeError:
+        return 0.0
+    return min(4.0, max(0.0, width / 2.0))
+
+
+def visible_body(widget: QWidget) -> QRectF:
+    """The rectangle the widget's visible fill occupies: its rect less the style sheet's own margins.
+
+    A combo's style sheet keeps a margin (1 to 2 px above, 10 to 12 px below) round its frame, so the widget is taller
+    than the pill that is drawn. A cast taken from the widget's rect then fell from a pill that is not there: it began
+    that margin below the visible body, a bare gap and a second box. The cast falls from what is visible."""
+    rect = QRectF(widget.rect())
+    if isinstance(widget, QComboBox):
+        option = QStyleOptionComboBox()
+        option.initFrom(widget)
+        option.rect = widget.rect()
+        frame = widget.style().subControlRect(
+            QStyle.ComplexControl.CC_ComboBox, option, QStyle.SubControl.SC_ComboBoxFrame, widget)
+        if frame.isValid() and not frame.isEmpty():
+            return QRectF(frame)
+    return rect
+
+
+def fitted_cast_path(base_rect: QRectF, radius: float, offset: QPointF, band: float = 0.0) -> QPainterPath:
+    """The exposed part of a hard cast shadow, the same cast bordered or borderless.
+
+    The shadow is always the full rectangle's outline moved by ``offset`` (so its offset, size and far edge are the
+    same in both modes); what it is cut by is the control's *visible* body, which is ``band`` in from the rectangle
+    while borderless (see ``fill_band``). The cast then runs right up to the fill with no bare ring between."""
+    if band <= 0.0:
+        return cast_shadow_path(base_rect, radius, offset)
+    inner = base_rect.adjusted(band, band, -band, -band)
+    if inner.width() <= 0.0 or inner.height() <= 0.0:
+        return cast_shadow_path(base_rect, radius, offset)
+    shadow = QPainterPath()
+    shadow.addRoundedRect(QRectF(base_rect).translated(offset), radius, radius)
+    body = QPainterPath()
+    body.addRoundedRect(inner, max(0.0, radius - band), max(0.0, radius - band))
+    return shadow.subtracted(body)
+
+
 def _corner(radius: float) -> float:
     """A cast shadow's body radius: rounder while Borderless Settings is on (the one source in surface_borders)."""
     from core.settings.surface_borders import settings_corner_radius
@@ -216,9 +271,9 @@ class _BodyShadowEffect(QGraphicsEffect):
     def draw(self, painter: QPainter) -> None:
         widget = self._widget_ref()
         if widget is not None and self._color.alpha() > 0:
-            height = float(widget.height())
-            base = QRectF(widget.rect())
-            radius = _body_radius(widget, height)
+            base = visible_body(widget)
+            radius = _body_radius(widget, base.height())
+            band = fill_band(widget)
             painter.save()
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             steps = max(1, min(6, int(math.ceil(self._blur / 2.0))))
@@ -226,9 +281,10 @@ class _BodyShadowEffect(QGraphicsEffect):
                 grow = self._blur * step / steps if self._blur > 0 else 0.0
                 color = QColor(self._color)
                 color.setAlpha(max(1, int(round(self._color.alpha() / steps))))
-                cast = cast_shadow_path(base.adjusted(-grow, -grow, grow, grow), radius + grow, self._offset)
+                cast = fitted_cast_path(base.adjusted(-grow, -grow, grow, grow), radius + grow, self._offset, band)
                 body = QPainterPath()
-                body.addRoundedRect(base, radius, radius)
+                body.addRoundedRect(base.adjusted(band, band, -band, -band), max(0.0, radius - band),
+                                    max(0.0, radius - band))
                 painter.fillPath(cast.subtracted(body), color)
             painter.restore()
         self.drawSource(painter)
@@ -546,7 +602,7 @@ class _CastShadowOverlay(QWidget):
             return
 
         config = helper.config
-        cast_path = cast_shadow_path(base_rect, helper.radius, config.offset)
+        cast_path = fitted_cast_path(base_rect, helper.radius, config.offset, fill_band(owner))
 
         color = QColor(config.color)
         if not owner.isEnabled():

@@ -1086,12 +1086,19 @@ def _settings_scrollbar_qss(owner: str, theme: SettingsThemeSpec | None = None, 
     return _theme_qss("".join(parts), theme=theme)
 
 
+# The combo field's border width (the ``border: Npx`` of the combo styles above) and the width its popup's outline
+# is painted at (``ComboPopupOutline``, which strokes ``combo.popup.border`` over the view's transparent style-sheet
+# border of the same width). One number, so the list outline is as thick as the field's; the field style sheets
+# and the popup view's are checked against it in ``tests/test_combo_popup_single_outline.py``.
+COMBOBOX_BORDER_PX = 2
+
+
 def _build_combobox_popup_view_style(theme: SettingsThemeSpec | None = None) -> str:
     return _settings_scrollbar_qss("QListView[customComboPopup='true']", theme, end_inset=10) + _theme_qss("""
     QListView[customComboPopup='true'],
     QListWidget[customComboPopup='true'] {
         background-color: @@rgba:combo.popup.surface@@;
-        border: 2px solid @@color:combo.popup.border@@;
+        border: 2px solid transparent;
         border-radius: @@radius:14@@;
         padding: 8px 8px 12px 8px;
         outline: none;
