@@ -297,3 +297,28 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
 2. The runtime reads appearance at bind (once per generation) and has no settings-driven re-apply call, except five families'
    `apply_config`, the scene material and menu entries, and the Visualizer same-mode activation, all uncalled for edits (sec. 2).
 3. Close treats any `widgets.*` key and any outside-store note as a rebuild, even a net-zero or Settings-only change (D1, D3).
+
+## L2-d as built
+
+- **Control.** One `Revert Changes` button (`ui/settings_dialog.py`, `_build_revert_control`), default placement the title
+  bar left of the window buttons (`REVERT_CONTROL_PLACEMENT`; `"sidebar"` and `"about"` are the one-word alternatives).
+  Instant apply, Escape and close are unchanged. Disabled until the journal holds a net change; the count is changed leaves,
+  without the dialog's own `ui.*` view state and without a derived key whose source changed too
+  (`engine/settings_session_revert.py`, `changed_setting_count`).
+- **Route.** Present only on the Dashboard's session route: `_build_and_show` attaches a `SessionRevertLink`. The `/s` legacy
+  route and CONFIG never get a link, so the control is absent there (hidden, like `_session_exit_hook`).
+- **State.** Follows `SettingsManager.settings_changed`: each notice posts one queued re-read (bursts coalesce); no timer, no poll.
+  A `'*'` notice (Reset to Defaults, Import Settings, clear) stores `WHOLE_STORE_BLOCKER` on `session.revert_blocker`; the
+  control shows the session's reason and stays disabled.
+- **Revert.** A `StyledPopup` opened with `open()` + `finished` (window-modal, no nested `exec()`) states the count and what it
+  cannot undo. Confirming runs `settle_pending_tab_saves(cancel=True)`, `revert_session`, then `_reload_all_tab_settings` and the
+  Layout, Arrange and Quick Start refreshes. A failed or partial result opens a plain popup; the control follows the journal.
+- **One settle method.** `SettingsDialog.settle_pending_tab_saves(cancel=False)` flushes (close) or cancels (revert) every built
+  tab's coalesced save; `closeEvent` uses it; Widgets and Visualizers gained `cancel_pending_changes`.
+- **Proved** (`tests/test_settings_session_l2d_revert.py`, real dialog never shown, real manager on a temp profile): controls
+  re-read after revert; root-map write-back for `transitions`, `widget_theme`, `visualizer_custom_presets`, `widgets`; a
+  `display.*` leaf that started absent is removed beside a section write-back; a background write racing the revert lands after
+  it and re-enables the control.
+- **Not proved.** No live run over a real display generation (L2-b's live apply is not merged, so the display is not visibly
+  returned); writes with `emit_change=False` publish no notice, so the control can lag until the next one; the revert also
+  writes the journaled `ui.*` view-state keys back.

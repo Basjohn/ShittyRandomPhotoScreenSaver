@@ -110,8 +110,9 @@ def _dialog_corner_radius() -> float:
 SETTINGS_SIZE_GRIP_INSET = 4
 
 #: Where Revert Changes sits (plan L2-d): "sidebar" (above the pinned Quick Start button), "title_bar" (left of the
-#: window buttons) or "about" (the About tab's button row, beside Reset to Defaults). The operator picks from the mock.
-REVERT_CONTROL_PLACEMENT = "sidebar"
+#: window buttons) or "about" (the About tab's button row, beside Reset to Defaults). The operator picks from the mock;
+#: the title bar is the default: seen from every tab, one line, and it does not squeeze the sidebar's tab buttons.
+REVERT_CONTROL_PLACEMENT = "title_bar"
 
 
 def _settings_count_text(count: int) -> str:
