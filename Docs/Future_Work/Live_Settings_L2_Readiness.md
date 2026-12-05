@@ -548,3 +548,61 @@ Test gaps:
 - **Side defect (not chased).** Without a session, `ScreensaverEngine._on_settings_changed` hands the owner only the display
   style on a `fullscreen_overlays` change; the other options reach the scene only at the next publish (a takeover's creation,
   a re-admission, a transfer, a Fullscreen Edit Save).
+
+## L3-c as built
+
+- **Design choice beyond the ruling: the net keys, not the deferral flag, decide a source change.** The engine's source
+  route sets `_sources_changed_during_settings` on any `sources` write while Settings is open. With a change record the close
+  now decides from the NET changed keys (`settings_session._image_sources_changed`): a reverted folder edit or a dialog-only
+  key settles the flag and rebuilds nothing, because the running sources are already what the store names. Without a record
+  the flag still decides (the rebuild, as before).
+- **Sources were not live: now they are.** Before, any source write made the close a full rebuild. Every `sources` key the
+  engine's initialisation reads (`folders`, `local_ratio`, `rss_feeds`, `rss_background_cap`, `rss_refresh_minutes`,
+  `rss_rotating_cache_size`, `rss_save_directory`, `rss_save_to_disk`, `rss_stale_minutes`, the pool leaves and the whole
+  pool map) is the `SOURCES` group; `sources.mode` and `sources.guided_setup_silenced` are `DIALOG_READ` (no runtime reader).
+  `SOURCES` is held while open (`HELD_FOR_CLOSE_GROUPS`, the per-edit drain's hold), and the kept close runs ONE in-place
+  rebuild (`engine_handlers.reinitialize_sources_in_place`) while the Visualizer is still parked, before the snapshot and the
+  unpark. Its steps are a fresh start's (`_initialize_image_sources` with a change pending, then
+  `_start_rss_background_refresh_if_needed`); the engine's no-session source route uses the same function.
+- **Released owners** (reference counting only): the prefetcher's in-flight work is invalidated (`clear_inflight`), the cache
+  cleared, the prefetcher replaced and the old one dropped; the old RSS coordinator stopped through `request_stop` (late
+  results rejected by identity) and dropped; the refresh timer stopped and deleted through `stop_qtimer_safe`, the teardown's
+  route. All of this runs before anything is rebuilt, so it holds on success and on failure.
+- **The refresh timer defect: real, fixed.** The source route neither stopped nor re-armed `_rss_refresh_timer`: a removed RSS
+  source kept a timer, an added one got none, and a changed `rss_refresh_minutes` never reached it
+  (`start_rss_background_refresh_if_needed` returns early while a timer exists). It is now stopped, then re-armed from the
+  new coordinator and the stored interval, or not armed when no RSS source remains.
+- **Side defect found and fixed: the prefetcher was never replaced.** `if engine._image_cache` tested a cache the route had
+  just cleared; `ImageCache` has `__len__`, so it was falsy and the new prefetcher was skipped every time (the same test
+  skipped clearing an already-empty cache). Identity checks now.
+- **`engine_lifecycle.py:811` (the coordinator cleared without a stop): not a defect.** `teardown_display_runtime` has already
+  stopped it (`request_stop`) and its timer before that line clears the field.
+- **The `cache.max_concurrent` concern: withdrawn.** `build_image_prefetcher` reads it with the fresh start's clamp.
+- **Media provider: now reaches `set_provider` from Settings.** `widgets.media.provider` is a family leaf of the Media
+  instance (`FAMILY_RUNTIME_LEAVES`). The binder moves it, then the model's `apply_config` hands it to its Media and
+  app-volume leases (`set_provider_runtime`): with a running owner, `set_provider(..., persist=False)`, which retires the
+  old controller; without one, the configured provider. The store is never written by it. Media is not parked, so the
+  change applies per edit while open, and at the close for anything outstanding.
+- **Still a rebuild:** a failed in-place source rebuild (no valid source, or no queue from the stored sources), logged
+  "Sources not reinitialized in place ...; full rebuild", with the source change handed on to the fresh start; an unknown
+  `sources` key or a whole-`sources` write (not classified); a store with no change record; any close with another
+  unclassified reason. A cache budget change (`cache.*`) is not a source key and still rebuilds.
+- **Proved** (`tests/test_settings_live_sources_provider_l3c.py`, 15 tests):
+  - Every stored `sources` key classifies.
+  - The close: a source edit keeps the generation, with the rebuild once, parked, before the snapshot. It does so beside an
+    appearance edit too. A failed rebuild is the labelled rebuild with the change handed on. A dialog-only key or a
+    reverted edit settles the flag and rebuilds nothing.
+  - The engine: with the REAL engine methods, the in-place rebuild equals a fresh start from the same store. That covers
+    folders, queue contents, ratio, coordinator settings, prefetcher, and the refresh timer's state and interval.
+  - The engine, releases: the old timer is stopped and deleted, and the old coordinator is stopped once. The prefetcher is
+    replaced. With no source left, the rebuild fails.
+  - The provider: on the real two-display manager, a session's provider edit leaves every display's Media model and both
+    services on the provider a fresh bind reads from the store. The generation is kept and the store is not rewritten.
+  - Negative controls: the table without `sources.folders`, then without `provider` (each rebuilds); the flag deciding
+    alone (a reverted edit rebuilds); the old timer left in place (a refresh with no feed); a model that does not hand the
+    provider on (the services stay behind the store).
+  - Product mutations watched failing, then restored: the timer stop removed, and the close's source rebuild skipped.
+- **Not proved:**
+  - A real RSS coordinator or network: the coordinator is a double.
+  - A provider switch against a live GSMTC owner: no owner runs in the tests, so the configured-provider branch ran.
+  - The next rotation drawing from the new queue on a real display.
