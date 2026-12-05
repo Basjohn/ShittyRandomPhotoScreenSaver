@@ -783,7 +783,8 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       Full build, 5 Dec 02:12Z: both products built on GitHub from `4a3d28cab` (5.1.5), receipts in
       `build_evidenceuild_runner_{dashboard,screensaver}_20261205_033020_721837.log`. Not run yet (displays
       off). It does not prove the installers' v3 reset lines: no installer is compiled on GitHub.
-      Design ruled by the lead, 5 Dec (replaces "stored once" above; agent id below when dispatched):
+      Design ruled by the lead, 5 Dec (replaces "stored once" above; build agent `a1b825e91d7c489ae`, Sonnet 5.5
+      Medium, worktree, dispatched 5 Dec 02:25Z):
       - A third owner, `terrain`, file `settings_v3.terrain.json`, same envelope as the Visualizer file (it names
         its owner). `LAYOUT_VERSION` stays 3: a bump would make every v3 `main` read as a one-file profile and
         set its Visualizer file aside.
@@ -1984,7 +1985,8 @@ meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K bu
       `test_studio_exit_vulkan` negative control no longer crashes at exit;
       `test_spectrum_studio_replay_budget::test_the_studio_sets_the_budget...` frame digest differs; three Studio
       test files print their result and the Python process never exits; the whole Studio set has not been re-run
-      since the repairs. Was:
+      since the repairs. Agent `ac8de74e1db55aeb9` (Sonnet 5.5 Medium, worktree, 5 Dec) diagnoses these three
+      to a root cause. Was:
       `tests/test_studio_exit_every_mode.py` fails 12 tests and a
       teardown error: the live-counts test reports leaked session objects, the toy-mode tests fail on
       `controller.open()`, and teardown logs `_content_kind('toy_mode')` raising `ValueError` from `window_pixels`.
@@ -2204,6 +2206,11 @@ follow-ups with their evidence folders).
   Live Settings removes that moment (plan section 4A, gate A9). **One complete technical plan:**
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
+  - [ ] L0, static half (agent `a5dc11bb921e2fb96`, Sonnet 5.5 Medium, worktree, read-only, 5 Dec; displays
+    off, so no measurements): what Settings open and close do today per profile, the impact map (section,
+    consumer, how it reads, which rung it could take), the change listeners, whether each named harness
+    exercises a live path. Lands as `Docs/Future_Work/Live_Settings_L0_Impact_Map.md`. The measured half of
+    L0 (round-trip costs, resource census, GC baseline) waits for displays.
   - [ ] **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
     zombie QObject/GL/QRhi resource, unmanaged callback, leak, duplicate Visualizer/beat engine,
     orphaned provider/capture/COM subscriber, duplicated GUI owner, hidden timer or new Settings render
