@@ -2747,6 +2747,22 @@ follow-ups with their evidence folders).
           identity from before the dialog is built (readiness D3, D4); `widgets.global.settings_opacity_adjust`
           joins the no-runtime-consumer keys (D1); `abort_session` clears the dialog pointers (D7); one
           `revert_session()` entry with no UI caller. A store reload makes the journal not revertible.
+          Built 5 Dec, NOT merged yet. The agent's finding accepted: the store's change key is `widgets.global`,
+          not the leaf, so the Settings Opacity leaf is left out inside the net comparison (`INERT_LEAVES`).
+          Lead's miss: dispatched before the readiness document was committed; the agent worked without it.
+          Opus 5.5 Medium audit (agent `af52951f7094b14cc`, read-only, 176k tokens, 7 min; behaviour: ran
+          nothing, followed the branch tip when it moved, proved or marked suspected, named what it did not
+          trace; no invented defect on the lead's reading): no wrong keep on the close path, old values right
+          at every write site. Rulings, all sent back to the builder to fix now:
+          1. Abort cleared `_settings_dialog_active` before `stop` closed the dialog (a flushed sources save
+             could reinitialise sources during exit): clear it after the close, in `engine_lifecycle.stop`.
+          2. Revert order lost authored monitor bindings: write one root map per structured root.
+          3. Revert's check and journal pop ran outside the store lock: under the manager's operation lock.
+          4. Theme re-derive in a `finally`. 5. Old values copied lazily, once per key. 6. A distinct "cannot
+             say" sentinel from `peek_store_key`. 7. Revert flushes the dialog's pending tab saves first,
+             through the close's own method. 8. The hollow and missing tests it named.
+          Same agent also repaired two more stale tests red on main (a profile fixture under the wrong
+          profile after `0b2cd2886`; a recorder stub with the old `SettingsManager` signature after `3dec63ea9`).
         - [ ] L2-d, "Revert Changes" control (operator, 5 Dec: "Go with your suggestion including the
           complement"). After L2-b, so a revert visibly returns the display. Decided:
           - Instant apply stays the model: no Save and Cancel pair, no draft copy of the settings.
@@ -3211,6 +3227,28 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
   or detach the result safely.
 
 ### 1D.9 Linux credential encryption, port from the archived branch (Opus Medium, low priority; Linux is best effort)
+
+- SECOND ROUND, 5 Dec. Codex delivered `origin/experimental/linux-credential-audit-fixes` (`025682d4f`), which
+  claims the six fixes below and now also changes code Windows runs (the IMAP save moved to an I/O worker).
+  NOT MERGED. Opus 5.5 Medium audit (agent `a8776ddd01d5855c3`, read-only, 135k tokens, 5 min; behaviour: ran
+  nothing, checked the code not the branch's own document, said what it could not trace, e.g. secretstorage's
+  source and that the Linux-fixture tests skip in this venv). Result: Windows DPAPI bytes, prefixes, legacy
+  reads and downgrade are unchanged; Linux-only packages are imported lazily. Operator, 5 Dec: "see what you
+  want to do and clean up after it if needed". Lead's ruling: finish it in house (agent `a698efc3b88d8d662`,
+  Sonnet, own worktree, starts from Codex's branch), then the lead reads the delta and merges:
+  - [ ] 1. MUST: a Linux legacy `plain::` IMAP file is deleted on any migration failure, including a locked
+    keyring or a busy lock. Never delete for unavailability; replace only by a verified encrypted write.
+  - [ ] 2. A cancel after the worker wrote leaves disk and the running backend disagreeing.
+  - [ ] 3. Settings Save stays disabled with a stale status after a cancelled or refused request.
+  - [ ] 4. Non-blocking locks make ordinary concurrency read as "credentials unavailable": bounded waits.
+  - [ ] 5. A failed rollback deletes the replacement and leaves no credential (Windows too): temp sibling and
+    replace at the commit point.
+  - [ ] 6. OURS, pre-existing: a `plain::` OAuth token reaches `pickle.loads` on Windows. Lead's ruling (the
+    earlier question to the operator is withdrawn): refuse a `plain::` OAuth token on every platform, file left
+    untouched; OAuth is dormant, so nobody loses a working sign-in.
+  - [ ] 7. Hollow tests and the missing Windows cases the audit named.
+  - Unproven whatever happens here: a real Linux keyring. Native Linux acceptance stays best effort.
+  - After the merge: delete Codex's superseded remote branches only with the operator's yes.
 
 - Codex delivered `origin/experimental/linux-secret-service-port` (`844387e5e`, 5 Dec). NOT MERGED. Opus 5.5 Medium
   audit (agent `afcff8d4c68d99215`, read-only, 136k tokens, 4 min; behaviour: read only, ran nothing, marked proved
