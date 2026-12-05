@@ -2578,7 +2578,7 @@ follow-ups with their evidence folders).
               nor the modal owner stops it; a static photo with the Visualizer parked has nothing to present. The
               gate now requires frames between the close and the settle; swaps while open are recorded only
               (`photo_background_open_total`).
-            - [ ] STILL UNPROVEN: a photo transition (and the clock or other widgets) presenting while
+            - [x] STILL UNPROVEN: a photo transition (and the clock or other widgets) presenting while
               Settings is open. The agent could not force a transition inside a cycle. Give the harness a short
               rotation interval in its copied profile, hold one cycle open across a transition, and gate on swaps
               during that cycle. Until then the claim that the photo keeps rotating under Settings is not proven.
@@ -2691,10 +2691,33 @@ follow-ups with their evidence folders).
       holds Display 1 for live runs, the other two slots take work that needs no display and no timing
       (tests, tools, read-only inventories, design prework).
     - Dispatched 5 Dec, second window (operator: "L1 and beyond"; Codex holds the Linux credential fixes):
-      - [ ] L1 live proof remainder, agent `abeaa663fd3df4f72` (Sonnet, own worktree, holds Display 1): a photo
+      - [x] L1 live proof remainder, agent `abeaa663fd3df4f72` (Sonnet, own worktree, holds Display 1): a photo
         transition under open Settings (short rotation in the copied profile, one held-open cycle, a gate with
         a not-proven result when no transition occurs), the browse census of keep or rebuild reasons, Exit
         without sources in a real window if no product hook is needed. Harness and tests only.
+        Merged 5 Dec (harness and tests only, 85 passed; lead read the summaries), agent retired. Evidence
+        `.artifacts/evidence/settings/live_settings/20261205_l1_proof/`. New session keys: `hold`, `hold_cycle`,
+        `transition=1`, `census=1`, `tab_first`, `exit=1`.
+        - PROVEN, photo under Settings (`r1_transition`, `timing.interval` 5 s, dialog held open 20.3 s): two
+          crossfades started under the open dialog, one finished inside it (1147 swaps), the image changed
+          twice, the display window made 2572 swaps; Visualizer parked throughout (0 publishes, renders,
+          swaps), current 80 and 121 ms after close. Control `r2_no_rotation_control` reports NOT PROVEN.
+        - PROVEN, Exit without sources (`r5_exit_without_sources`): exit code 0, process gone 0.72 s after
+          the call, `reason=settings_exit_without_sources`, no crash files, no orphan of 6 processes seen.
+          The popup itself was not shown (the Exit branch was called directly).
+        - Census (`r3_census_a`, `r4_census_b`): all 11 tabs visited, every close kept, no reasons. The Themes
+          tab's `persist=False` activation does not force a rebuild by itself. Not covered: pages inside a
+          tab, and clicking a theme card (L2-a's net-change rule covers the click-and-return).
+        - [ ] Not proven: the clock and other widgets updating under an open dialog (no cheap observation).
+        - [ ] `r1` fails the private-memory gate (1052 to 1119 MB, allowance 40): cycle 0 pays the first open
+          (+96 MB), cycle 1 falls 29 MB. Same fault as the resource gate's baseline box: take the baseline
+          after the first cycle. Until then a 2-cycle run cannot pass that gate.
+        - [ ] With `first=15` cycle 0 fails identities on `child_processes` (the engine worker had not started);
+          the harness should wait for the worker, not for a time. `first=20` avoids it.
+        - Noted: the sources tab writes `ui.dialog_geometry` at close (kept; a key with no runtime consumer).
+        - Workflow: a fresh worktree has no native module and no `assets.rcc`, so the first run drew the
+          degraded display. Briefs for live runs say: copy `release/native_module` and
+          `ui/resources/assets.rcc` from the main checkout first, and check the run is not degraded.
       - [x] L2 readiness inventory, agent `a7ebf2e3673de2584` (Sonnet, read-only, no display): today's dialog
         semantics (when an edit reaches the store, Save, Cancel, `SettingsUndo`), the appearance keys and which
         already have an owner-scoped live entry, what a revert journal needs from the store, the Studios'
