@@ -2740,29 +2740,23 @@ follow-ups with their evidence folders).
         once per generation, and the live entries that exist (five families' `apply_config`, the scene's
         menu and material entries, the Visualizer's same-mode activation) have no settings-driven caller.
         L2 is cut in three:
-        - [ ] L2-a, revert journal and net-change close (agent `a7f3e1045d2441f95`, Sonnet, own worktree;
-          Opus Medium audit after: persistence). The store hands observers each key's old value; the session
-          keeps only the first old value per key (not a settings model, gone at every exit); close counts a
-          key only if its value differs from the start; active Widget theme and catalogue compared by
-          identity from before the dialog is built (readiness D3, D4); `widgets.global.settings_opacity_adjust`
-          joins the no-runtime-consumer keys (D1); `abort_session` clears the dialog pointers (D7); one
-          `revert_session()` entry with no UI caller. A store reload makes the journal not revertible.
-          Built 5 Dec, NOT merged yet. The agent's finding accepted: the store's change key is `widgets.global`,
-          not the leaf, so the Settings Opacity leaf is left out inside the net comparison (`INERT_LEAVES`).
-          Lead's miss: dispatched before the readiness document was committed; the agent worked without it.
-          Opus 5.5 Medium audit (agent `af52951f7094b14cc`, read-only, 176k tokens, 7 min; behaviour: ran
-          nothing, followed the branch tip when it moved, proved or marked suspected, named what it did not
-          trace; no invented defect on the lead's reading): no wrong keep on the close path, old values right
-          at every write site. Rulings, all sent back to the builder to fix now:
-          1. Abort cleared `_settings_dialog_active` before `stop` closed the dialog (a flushed sources save
-             could reinitialise sources during exit): clear it after the close, in `engine_lifecycle.stop`.
-          2. Revert order lost authored monitor bindings: write one root map per structured root.
-          3. Revert's check and journal pop ran outside the store lock: under the manager's operation lock.
-          4. Theme re-derive in a `finally`. 5. Old values copied lazily, once per key. 6. A distinct "cannot
-             say" sentinel from `peek_store_key`. 7. Revert flushes the dialog's pending tab saves first,
-             through the close's own method. 8. The hollow and missing tests it named.
-          Same agent also repaired two more stale tests red on main (a profile fixture under the wrong
-          profile after `0b2cd2886`; a recorder stub with the old `SettingsManager` signature after `3dec63ea9`).
+        - L2-a, revert journal and net-change close: MERGED 5 Dec (`7c3520538`; Opus 5.5 Medium audit found
+          no wrong keep on the close path; seven of its eight rulings applied). What later rungs build on:
+          the store hands observers `(keys, previous)`; the session journal keeps the first old value per
+          key; close decides on net change; `revert_session(engine)` has no UI caller yet and returns
+          `RevertResult(reverted, reason, unrestored)`; a store reload, import or reset makes the journal
+          not revertible; `INERT_LEAVES` leaves Settings Opacity out of the net comparison.
+          - [ ] Ruling 7, owed by L2-d: the dialog's `closeEvent` flushes pending tab saves with an inline
+            loop over the tabs' `flush_pending_changes()`. Extract it into one dialog method used by the
+            close and by revert (flush or cancel pending coalesced saves before the write-back, re-read the
+            controls after).
+          - [ ] Unproven, prove inside L2-d's work: a revert against a real dialog; `manager.set(root, map)`
+            for structured roots other than `ui` and `widgets.global`; a revert of `display.*` leaves that
+            started absent (they go through the flat path, not the one section write); a real background
+            write racing the revert.
+        - [ ] Side defect (5 Dec): `tests/test_extruded_bubble_studio.py::test_evaluator_frames_equal_the_production_runtime[transient]`
+          reaches the real `QCoreApplication.exit`. Give it the suite's exit guard; Sonnet, with the next
+          test-touching agent.
         - [ ] L2-d, "Revert Changes" control (operator, 5 Dec: "Go with your suggestion including the
           complement"). After L2-b, so a revert visibly returns the display. Decided:
           - Instant apply stays the model: no Save and Cancel pair, no draft copy of the settings.
@@ -3228,57 +3222,25 @@ Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list st
 
 ### 1D.9 Linux credential encryption, port from the archived branch (Opus Medium, low priority; Linux is best effort)
 
-- SECOND ROUND, 5 Dec. Codex delivered `origin/experimental/linux-credential-audit-fixes` (`025682d4f`), which
-  claims the six fixes below and now also changes code Windows runs (the IMAP save moved to an I/O worker).
-  NOT MERGED. Opus 5.5 Medium audit (agent `a8776ddd01d5855c3`, read-only, 135k tokens, 5 min; behaviour: ran
-  nothing, checked the code not the branch's own document, said what it could not trace, e.g. secretstorage's
-  source and that the Linux-fixture tests skip in this venv). Result: Windows DPAPI bytes, prefixes, legacy
-  reads and downgrade are unchanged; Linux-only packages are imported lazily. Operator, 5 Dec: "see what you
-  want to do and clean up after it if needed". Lead's ruling: finish it in house (agent `a698efc3b88d8d662`,
-  Sonnet, own worktree, starts from Codex's branch), then the lead reads the delta and merges:
-  - [ ] 1. MUST: a Linux legacy `plain::` IMAP file is deleted on any migration failure, including a locked
-    keyring or a busy lock. Never delete for unavailability; replace only by a verified encrypted write.
-  - [ ] 2. A cancel after the worker wrote leaves disk and the running backend disagreeing.
-  - [ ] 3. Settings Save stays disabled with a stale status after a cancelled or refused request.
-  - [ ] 4. Non-blocking locks make ordinary concurrency read as "credentials unavailable": bounded waits.
-  - [ ] 5. A failed rollback deletes the replacement and leaves no credential (Windows too): temp sibling and
-    replace at the commit point.
-  - [ ] 6. OURS, pre-existing: a `plain::` OAuth token reaches `pickle.loads` on Windows. Lead's ruling (the
-    earlier question to the operator is withdrawn): refuse a `plain::` OAuth token on every platform, file left
-    untouched; OAuth is dormant, so nobody loses a working sign-in.
-  - [ ] 7. Hollow tests and the missing Windows cases the audit named.
-  - Unproven whatever happens here: a real Linux keyring. Native Linux acceptance stays best effort.
-  - Cleanup (operator, 5 Dec: "Don't leave codexes branches if you've gotten what you need"): the four merged
-    or superseded Codex branches, their local branches and their worktrees under `.codex\worktrees` were
-    removed 5 Dec (two junctions unlinked first, targets intact). `experimental/linux-credential-audit-fixes`
-    and its worktree go the moment the in-house branch built on it is merged.
+Ported and MERGED 5 Dec (`e8167ed6a`): Linux credentials are protected by a per-user Secret Service key with
+purpose-bound authenticated data and no plaintext fallback; Windows DPAPI bytes, prefixes and legacy reads are
+unchanged (proven both ways against main's reader). The IMAP save commits at one point (temp sibling, then
+`os.replace`); a `plain::` OAuth token file is refused before any unpickle on every platform and left untouched.
+Record: `Docs/Audits/Linux_Credential_Audit_Corrections_2026-12-05.md`. Every Codex branch and worktree is removed.
 
-- Codex delivered `origin/experimental/linux-secret-service-port` (`844387e5e`, 5 Dec). NOT MERGED. Opus 5.5 Medium
-  audit (agent `afcff8d4c68d99215`, read-only, 136k tokens, 4 min; behaviour: read only, ran nothing, marked proved
-  and suspected, said what it did not cover, e.g. the keyring library's source is not installed here): Windows is
-  byte for byte unchanged; Linux needs fixes first. Verdict: merge after named fixes. Sent back to Codex through the
-  operator (it holds the branch's context):
-  - [ ] 1. An existing Linux `plain::` IMAP file is refused on read and then left on disk in cleartext for good.
-    Re-encrypt it once the keyring works, else delete it (breaks `Persisted_Input_Compatibility.md` as it stands).
-  - [ ] 2. The 32 key bytes are stored as `text/plain`; a backend that decodes text corrupts them, the read-back
-    check fails, the item is never deleted and storage fails closed for good. Store base64 (or octet-stream) and
-    delete the item when the read-back fails.
-  - [ ] 3. Keyring calls unlock interactively with no timeout, under the module lock: the IMAP save runs on the GUI
-    thread (`ui/onboarding/setup_page.py`, `ui/tabs/widgets_tab_gmail.py`), saver workers can raise unlock prompts
-    while fullscreen, `get_storage_status` does a bus round trip on the GUI thread. Reads never unlock (locked is
-    unavailable), the IMAP save moves to the I/O worker, bus calls get a timeout.
-  - [ ] 4. `tests/test_steam_credentials.py` roundtrip and disconnect now fail on Linux (fake `dpapi::` encryptor).
-  - [ ] 5. One constant as authenticated data for every file: blobs can be swapped between files. Bind the purpose.
-  - [ ] 6. Tests the audit found hollow: the never-creates-a-collection test passes on an AttributeError; "locked"
-    and "cancelled" are the same setup; nothing covers a Linux `plain::` IMAP file or Windows refusing `sskey::`.
-- [ ] OURS, Windows, pre-existing (audit finding, not from the port): a legacy `plain::` Gmail token file is passed
-  to `pickle.loads` (`core/gmail/gmail_bootstrap.py`), so any process running as the user can plant a file that runs
-  code in the saver at Gmail bootstrap. Stop unpickling stored tokens (JSON, with a one-time read of the old DPAPI
-  form) and refuse `plain::` on that path. Sonnet builds, Opus Medium audits.
-- [ ] The Linux branch was deleted on 13 Nov and archived as tag `archive/linux-branch-2026-11-05`. Its one unported
-  piece: Linux credentials through a per-user key in the Secret Service keyring (`core/secret_service_key.py`,
-  the `core/windows/dpapi.py` rework, no plaintext fallback). Port it onto today's `dpapi.py` without changing
-  Windows behaviour, with its tests and the `Linux_Plan.md` row updated.
+- [ ] Windows credential publication: Steam credentials and the direct OAuth token write still use a fixed
+  `.tmp` path. Move both to the IMAP save's temp-sibling-and-replace commit point. Sonnet builds, Opus Medium
+  audits (persistence).
+- [ ] `load_encrypted` in `core/windows/dpapi.py` still returns `plain::` bytes to its other callers. List the
+  callers; refuse where no legacy reader needs them.
+- [ ] Settings shows the login-failure popup after a cancelled IMAP save. No popup for a cancel.
+- [ ] Sign Out that fails on a busy lock while a save is in flight: the save then publishes. Sign Out must win
+  (retry inside the bounded wait, or mark the save revoked before taking the lock).
+- [ ] Unproven on Windows: `os.replace` of the temp sibling over a credential file another process holds open,
+  and a stray temp sibling left by a crash mid-write (sweep it at the next save).
+- [ ] Unproven, best effort, with the next native Linux session (`Linux_Plan.md`): a real keyring (locked,
+  unlocked, absent) and the cross-process `flock`.
+
 
 ### 1D.2 Fullscreen Visualizer display styles
 
