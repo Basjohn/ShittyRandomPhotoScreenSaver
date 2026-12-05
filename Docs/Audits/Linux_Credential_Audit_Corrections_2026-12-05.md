@@ -19,8 +19,10 @@ compatibility documentation is `dda1edad7`. The original port branch is retained
 The independent review also corrected two follow-on issues: saved Linux Steam credentials now retain an
 explicit **unchecked** state through the controller/onboarding instead of appearing absent, and terminal IMAP
 requests release their secret fields and references. Destruction callbacks use weak references and detach after
-completion. A cancelled publication restores prior bytes while locked. If restoration fails, the worker logs
-the exception type and tries to remove only its own new ciphertext; cleanup failure gets a critical diagnostic.
+completion. A save writes its replacement to a temp sibling and `os.replace`s it only at one commit point, so a
+cancel before it leaves the previous file untouched and nothing is ever restored or deleted. A save committed
+before a cancel (destroyed tab, retired page, superseding request) is published to the backend regardless of any
+widget, so disk and memory agree; only a newer publication or a Sign Out that removed the file refuses it.
 
 Signout cancels pending saves and tries the credential file lock without waiting. It reports completion only
 after deletion succeeds; a busy lock or unlink failure retains the prior GUI authentication state and reports
