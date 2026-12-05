@@ -583,6 +583,9 @@ def test_stills_must_be_read_back_and_saved_or_are_not_proven_and_still_zero_ski
     assert _statuses(_analyse(errored, "live", edit="family+dimming"))["stills"] == "fail"
     unsaved = [{**s, "saved": False, "error": "TimeoutError()"} for s in _stills(cycles)]
     assert _statuses(_analyse(cycles, "live", edit="family+dimming", stills=unsaved))["stills"] == "not_proven"
+    saved = _analyse(cycles, "live", edit="family+dimming")
+    claims = [row["detail"] for row in saved["gates"]["verdicts"]["stills"]["evidence"]]
+    assert claims and all("saved" in c and "Visualizer scene only" in c and "no widgets or dimming" in c for c in claims)
     skipped = _analyse(cycles, "live", edit="family+dimming", stills=[], still=0)
     assert "stills" not in _statuses(skipped) and skipped["failures"] == []
 
