@@ -8,9 +8,11 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 **Current roster (operator, 5 Dec 2026, revised the same day after a builder trial; overrides the table below while
 it stands):** Opus 5.5 Medium builds the design-heavy work, where a wrong decision costs an audit round (live-settings
-rungs from L3 on, persistence, lifecycle, anything with an owner or ordering question), and audits strong targets
-(persistence, crash safety, migration, security, live-settings rungs). Sonnet builds bounded mechanical work, tests,
-tools, harnesses, docs and inventories. The lead slices, rules design and judges visuals. A builder never audits its
+rungs from L3 on, persistence, lifecycle, anything with an owner or ordering question). Sonnet builds bounded
+mechanical work, tests, tools, harnesses, docs and inventories. Audits (operator, 5 Dec, after a paired test on L3-d
+where a Sonnet and an Opus Medium audit of the same branch found the same defect class and each one thing the other
+missed): Sonnet audits every rung; an Opus Medium audit is added only where a missed defect loses data (persistence,
+crash safety, migration, security) or where the owner and lifecycle code itself is what changed. The lead slices, rules design and judges visuals. A builder never audits its
 own rung. At most three agents at once, not counting one that only runs, captures, drives a harness or records; from
 75 % of the 5-hour window, one working agent; at 90 % it hands off for a successor. An agent idle for 30 minutes gets
 a fresh successor briefed from its branch and report. Codex delegation is paused.
