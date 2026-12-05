@@ -18,6 +18,8 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QPushButton, QSpinBox, QWidget
 
+from tests._invisible_windows import keep_off_screen
+
 pytestmark = pytest.mark.qt
 
 _BACKDROP = 0x808080
@@ -79,6 +81,7 @@ class _Shot:
     """The scene as the widget grabs itself, sampled in device pixels (the machine's scale factor is not assumed)."""
 
     def __init__(self, parent: QWidget, control: QWidget) -> None:
+        keep_off_screen(parent)
         parent.show()
         QApplication.processEvents()
         self.image = parent.grab().toImage().convertToFormat(QImage.Format.Format_RGB32)
