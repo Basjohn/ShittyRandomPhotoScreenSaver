@@ -16,6 +16,22 @@ from collections.abc import Iterable
 #: Top-level store keys that only dialog windows read. ``ui`` is the whole list today.
 NO_RUNTIME_CONSUMER_ROOTS = frozenset({"ui"})
 
+#: Leaves inside a structured change key that nothing outside the Settings window reads: ``{change key: leaf names}``.
+#: The store names a structured root one level down (``widgets.global``), so the leaf is judged inside the net
+#: comparison (``same_ignoring_inert_leaves``). ``widgets`` itself is not loosened; an unknown leaf still counts.
+#: ``settings_opacity_adjust``: read only by the Settings theme and dialog (Live_Settings_L2_Readiness sec. 8, D1).
+INERT_LEAVES = {"widgets.global": frozenset({"settings_opacity_adjust"})}
+
+
+def same_ignoring_inert_leaves(key: str, a, b) -> bool:
+    """Whether two stored values of ``key`` are the same once its inert leaves are left out (strict equality)."""
+    from core.settings.stored_values import same_stored_value
+    inert = INERT_LEAVES.get(key)
+    if inert and type(a) is dict and type(b) is dict:
+        a = {name: value for name, value in a.items() if name not in inert}
+        b = {name: value for name, value in b.items() if name not in inert}
+    return same_stored_value(a, b)
+
 
 #: Reported to store observers when ``load()`` replaced the whole state: no exact keys exist, and the root has a runtime
 #: consumer, so a session that sees it rebuilds.

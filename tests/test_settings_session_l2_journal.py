@@ -527,3 +527,30 @@ def test_a_session_ended_for_a_replacement_that_may_not_run_discards_the_journal
     rig.dialog.finished.emit(0)
     rig.drain()
     assert session.journal == {} and rig.engine._settings_session is None
+
+
+# --- inert leaves inside a structured change key ------------------------------------------------------------------------
+
+def test_only_the_settings_opacity_leaf_moved_keeps_the_generation(rig):
+    """`INERT_LEAVES` / `same_ignoring_inert_leaves` in the net comparison."""
+    rig.open()
+    rig.manager.set("widgets.global.settings_opacity_adjust", 0.5)
+    assert "widgets.global" in rig.engine._settings_session.journal
+    _close(rig)
+    assert rig.stops == [] and rig.park == [True, False]
+
+
+def test_the_settings_opacity_leaf_with_a_sibling_leaf_rebuilds(rig):
+    rig.open()
+    rig.manager.set("widgets.global.settings_opacity_adjust", 0.5)
+    rig.manager.set("widgets.global.synth_l2_sibling", 1)
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+
+
+def test_an_unknown_leaf_of_the_global_map_still_counts_and_the_table_names_only_that_leaf(rig):
+    assert session_changes.INERT_LEAVES == {"widgets.global": frozenset({"settings_opacity_adjust"})}
+    rig.open()
+    rig.manager.set("widgets.global.synth_l2_sibling", 1)
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}]

@@ -36,6 +36,7 @@ from core.settings.session_changes import (
     keys_needing_runtime_rebuild,
     outside_store_change_mark,
     outside_store_changes_since,
+    same_ignoring_inert_leaves,
 )
 from core.settings.stored_values import same_stored_value
 from core.threading.manager import ThreadManager
@@ -138,7 +139,7 @@ class SettingsSession:
         for key, start in self.journal.items():
             if not has_runtime_consumer(key):
                 continue
-            if not callable(peek) or not same_stored_value(peek(key), start):
+            if not callable(peek) or not same_ignoring_inert_leaves(key, peek(key), start):
                 changed.add(key)
         return keys_needing_runtime_rebuild(changed)
 
