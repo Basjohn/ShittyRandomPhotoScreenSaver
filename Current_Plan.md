@@ -2530,7 +2530,7 @@ Context
 - [ ] L2 resume check (lead, Display 1, recorded music; the one live question for live settings, operator 5 Dec):
   after kept sessions the Visualizer is as it was. Measure a stretch of music, run several sessions with kept
   edits, measure the same stretch again; gate frame time, tick-to-publish latency, revisions per second and
-  private bytes relative to the first stretch. Short run before L3 builds on the keep path; the soak is L6's.
+  private bytes relative to the first stretch. One short run before L3 builds on the keep path.
   Everything else about live settings is proven offscreen, not on a display.
 - [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
   rebuild in the real engine.
@@ -2714,33 +2714,31 @@ Context
   off and sleep (odd case 5). Park reasons compose; no extra shield or blackout window on an untouched monitor.
 - [ ] L5-l Compiled build check (lead, S): the promoted profiles in a GitHub-built frozen build, once, at the end of
   L5.
-- [ ] L5-m SMP named as a future consumer only (S, doc): its M8 adds player-specific transactions on this base; no
-  SMP code starts here.
+- Note: SMP is a future consumer only (its M8 adds player-specific transactions on this base); no SMP code
+  starts here.
 
-#### Live settings L6: soaks and resource accounting
+#### Live settings L6: resource and resume checks
 
 - Source: design doc section 6 (L6), gates A1, A6, A7, A9. Synthetic test-owned settings only; nothing reads an
-  operator-authored preset. Soaks run on Display 1 with recorded music where a Visualizer is involved.
-- [ ] L6-a The cycle harness (M): one tool that drives N sessions of a named kind (no-change, appearance edit,
-  capability on and off, mode or provider switch, Edit, mixed, forced fallback) and writes a machine-readable record
-  per cycle. Extends `tools/live_check_settings_roundtrip.py`; no second harness.
-- [ ] L6-b The resource census per cycle (M): GPU VRAM, native heap and private bytes, Python and QObject counts, QML
-  components, graphics handles, threads, timers, subscriptions, COM connections, source workers, capture and beat
-  engine instances, display roots. One census owner; the L0 baseline numbers are its reference.
-- [ ] L6-c A1 run (S): 50 no-change sessions keep every display, window, render and capture owner identity and the
-  store revision. Negative control: a forced rebuild or publication fails it.
-- [ ] L6-d A6 run (M): 50 Settings, 50 Edit and 50 mixed cycles with no load. Pass: no linear growth beyond bounded,
-  explained caches; a parked Visualizer does no work; one capture and one beat engine.
-- [ ] L6-e A9 run (M): frozen heap and GC over 50 no-change and 50 mixed cycles: no collection of 10 ms or more at
-  frame time beyond the baseline, the unfrozen count back at baseline after each close, no freeze during a session,
-  the frozen count not growing with retired owners. Depends on the GC policy redesign (plan section 4A).
-- [ ] L6-f A7 run (M): first authoritative frame across every mode family after a live change, a re-admission and a
-  fallback: no stale frame, bar or geometry.
-- [ ] L6-g Settled performance against the same-profile original runtime (M): p50, p90, p99 of delivery before and
-  after, under load as the performance rules require; no regression in settled performance or dormancy.
-- [ ] L6-h Long soak (S to run, long): hours with sessions, device and display changes; includes a session left open
-  for hours (odd case 5, the generation stays unfrozen).
-- [ ] L6-i Failure reporting (S): every failed live apply, refused step and fallback names its owner and reason in
+  operator-authored preset. Scope (operator, 5 Dec): "accurate and careful but within reason". No long soaks, no
+  cycle counts beyond what shows a trend, each run done once; a count below is a ceiling, not a target.
+- [ ] L6-a Cycle driver (S): the existing Settings-session live check drives N sessions of a named kind (no-change,
+  appearance edit, capability on and off, mode switch, Edit, forced fallback) with one record per cycle. No second
+  harness.
+- [ ] L6-b Census per cycle (S): private bytes, GPU memory, thread and QObject counts, capture and beat engine
+  instances, display roots. Only counters that already exist or cost a line to read.
+- [ ] L6-c One mixed run (M, gates A1, A6, A9): about 10 cycles of each kind in one run. Pass: a no-change session
+  keeps every owner identity and the store revision; no growth per cycle beyond a bounded, explained cache; a parked
+  Visualizer does no work; one capture and one beat engine; no collection of 10 ms or more at frame time beyond the
+  baseline, the unfrozen count back at baseline after each close. Negative control: a forced rebuild fails the
+  identity gate. The GC part depends on the GC policy redesign (plan section 4A).
+- [ ] L6-d First frame after a change (S, gate A7): one mode per renderer family after a live change, a
+  re-admission and a fallback: no stale frame, bar or geometry.
+- [ ] L6-e Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under
+  load as the performance rules require: delivery p50, p90, p99 and dormancy against the same-profile original.
+- [ ] L6-f A session left open (S, offscreen): the generation stays unfrozen and nothing accumulates while Settings
+  is open; proved by state after simulated idle turns, not by waiting.
+- [ ] L6-g Failure reporting (S): every failed live apply, refused step and fallback names its owner and reason in
   the log; nothing is swallowed and continued.
 
 #### Live settings L7: evidence gate, promotion and clean-up
