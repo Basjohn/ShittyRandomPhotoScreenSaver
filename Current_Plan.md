@@ -2439,6 +2439,23 @@ follow-ups with their evidence folders).
       is a good idea if it can be clean."). Sent to the agent: drawn by the existing presenter on the held frame,
       no work once the fade has settled, no seam at the card's edge, resume ends on a current frame; if it cannot
       be clean inside L1, the plain held frame and a named follow-up.
+    - Harness delivered 5 Dec (commit `4a0374d9a` on the agent's branch, merged with L1):
+      `tools/visualizer_live_check.py --settings-session cycles=N,...` drives the real Dashboard Settings path with
+      nothing patched (invisible dialog), three identity and resource snapshots per cycle, the GC record, and the
+      Visualizer's counters while open; `negative=` injects faults a gate must catch; 19 analyser tests. On
+      today's code (gate A1's negative control, 2 cycles): windows, manager and worker replaced, generations
+      0, 1, 2, a cycle 9.6 s and 8.7 s, a 67 ms collection per close.
+    - Findings and the lead's rulings (sent): the only park today is display power, a single boolean that also
+      suspends the display's pacer, so the owner gains a composable parking-reason set (Settings, display power,
+      covered) and the pacer stays tied to display power alone, untouched; Dashboard displays are topmost, so the
+      dialog becomes an owned window of its display (topmost for the session only as the fallback; the displays'
+      native state is never lowered); "revisions unchanged" ignores dialog-state keys with no runtime consumer
+      (from the L0 map, listed), and a plain open and close must write nothing; one collection per close while
+      still parked, measured, the lead rules if 16 ms or more; L1 shows the plain held frame.
+      - [ ] Follow-up: the dimmed held frame (operator's yes, 5 Dec), which needs a draw path the park does not
+        have today.
+      - [ ] The lead's 20-trip run of 5 Dec passed its wallpaper overrides with `--set`, which is Visualizer
+        only; the sources were the copied profile's. The memory result stands; use `--setting=KEY=JSON`.
   - [ ] Audit, operator 5 Dec ("double check that no settings that depended on the old constant rewrite settings
     are broken, I believe visualizer technical keys used to"): read-only, Opus Medium, agent `a9728251ffc96df32`.
     Normalisation or stripping done only at serialise time, keys that exist only because a full dump wrote them,
