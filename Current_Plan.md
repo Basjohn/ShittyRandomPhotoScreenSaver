@@ -2838,15 +2838,11 @@ Every `[~]` box in this plan that says "D1 run", "Studio run on D1" or "Frozen r
 
 ### 1B.16 Tooling (Docs/Reference/Tooling.md)
 
-- Held by the operator's Codex session since 5 Dec (own branch from `main`); no agent here takes it. The lead reviews what comes back before any merge; Codex reports on the two retire candidates, the lead deletes.
-- [ ] Candidates to retire (Tooling.md's table; the operator keeps useful tools, so the lead judges each and deletes
-  only what is dead and superseded, recording the reason): high confidence `verify_compile.py` (repo root) and
-  `.github/tools/linux_smoke_dist.py` (a stale copy no workflow runs); the medium and low rows stay unless a caller
-  check proves them dead.
-- [ ] Workflow supply chain (12 Nov evening audit, low): `.github/workflows/native-module.yml` pins its actions by major
-  tag (`actions/checkout@v4`, `setup-python@v5`, `cache@v4`, `upload-artifact@v4`); pin each by commit SHA with the tag
-  in a comment. `tools/native_sdk_fetch.py` says Vulkan-Headers 1.4.341 is "the release it is built with" for Qt 6.12
-  with no source: cite Qt's own build record, or say it is the loader's version on this machine.
+- [ ] **Operator deletion decision:** `verify_compile.py` (repo root) and `.github/tools/linux_smoke_dist.py`
+  have no found repository caller; the canonical `tools/linux_smoke_dist.py` is live. Inspect the scoped
+  [caller evidence](Docs/Audits/Workflow_Pins_And_Dead_Tools_2026-12-05.md) and delete either candidate only if
+  desired; external/manual use cannot be established from the repository. The medium and low Tooling.md rows
+  stay unless a caller check proves them dead.
 
 ### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
 
