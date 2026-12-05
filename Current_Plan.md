@@ -780,6 +780,37 @@ Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Vis
       stored once when the section's and the cache's copies are equal), designed after the camera diagnosis so
       both land on one writer change; (2) the tab-switch writes become one change set. The design goes through
       the contract first, as slice 2 did.
+      Full build, 5 Dec 02:12Z: both products built on GitHub from `4a3d28cab` (5.1.5), receipts in
+      `build_evidenceuild_runner_{dashboard,screensaver}_20261205_033020_721837.log`. Not run yet (displays
+      off). It does not prove the installers' v3 reset lines: no installer is compiled on GitHub.
+      Design ruled by the lead, 5 Dec (replaces "stored once" above; agent id below when dispatched):
+      - A third owner, `terrain`, file `settings_v3.terrain.json`, same envelope as the Visualizer file (it names
+        its owner). `LAYOUT_VERSION` stays 3: a bump would make every v3 `main` read as a one-file profile and
+        set its Visualizer file aside.
+      - What it owns is one table of exact leaf paths (carved leaves), in the module that owns `owner_of`: the
+        Shockwave Grid terrain heightmap in the Visualizer section and the same leaf in that mode's Custom cache
+        entry. Nothing else moves. Another large leaf later is one more row, not a new mechanism.
+      - `split_snapshot` lifts the carved leaves out of the Visualizer payload; `join_snapshot` puts them back.
+        The store's image, every reader and every notice key are unchanged: this is storage only.
+      - Dirty rule: `terrain` is owed a write only when a carved leaf's stored value changed
+        (`same_stored_value`), whatever key the caller named (the Custom cache is written as a whole root). A
+        Visualizer write that leaves the carved leaves alone never touches the terrain file, and the reverse.
+      - No reference or de-duplication encoding: the two copies are stored as two leaves. Reason: a reference
+        form is a second storage shape to keep correct for ever, to save 268 KB on a write that happens only
+        when the terrain is sculpted, on the writer thread.
+      - Commit: the existing record discipline with up to three owners, order `main`, `visualizer`, `terrain`;
+        one owner changed is the single-owner path. C0 before every commit, as now.
+      - Load: terrain file missing = those leaves absent (defaults apply, as any absent leaf). Unparseable,
+        wrong owner or wrong profile = that owner refused and at defaults, file queued for `backups/`. A terrain
+        file beside no readable v3 `main` is an orphan like the Visualizer file. A v3 Visualizer file that still
+        holds carved leaves (every profile written before this slice) is read as is and `visualizer` plus
+        `terrain` are owed, so the next flush moves them in one commit; if both files hold a leaf the terrain
+        file wins. A one-file profile is owed all three.
+      - The reverse tool, the profile copy tool and the installers' reset lines learn the third file.
+      - Second part, same slice: the tab-switch writes (`ui/settings_dialog.py:1698`) become one change set.
+      - Gate: contract section first (load table, crash table rows for three owners, test table), then code;
+        focused settings tests; a measured before and after of one ordinary Visualizer write and one terrain
+        write on a profile copy carrying a real-size heightmap. Then an Opus 5.5 Medium audit (storage).
       Side defect from it: `get("display")` returns canonical defaults, not the stored `display.*` leaves, so a
       caller that round-trips it would change `show_on_monitors` and `render_backend_mode` (no product caller
       seen doing so; check when L0's impact map reaches `display`).
