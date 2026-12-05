@@ -2542,12 +2542,34 @@ follow-ups with their evidence folders).
         displays). The agent never passed `--display 1`; the harness default is every display the profile
         selects. The lead's brief said "Display 1 only" but did not name the flag or forbid the legacy route.
         Runs stopped, no process left.
-        - [ ] Before any further live run: `tools/visualizer_live_check.py` and
+        - [x] Before any further live run: `tools/visualizer_live_check.py` and
           `tools/live_check_settings_session.py` refuse to start a visible run unless `--display` names a
           screen that is not the primary one; the Settings dialog and any rebuilt display generation are
           placed by the same rule; a test proves the refusal. Until this is merged no agent runs these tools.
           Agent `a2e63038da9ee4798` (Sonnet, own worktree, offscreen only, dispatched 5 Dec on the operator's
           "Dispatch now"); the lead does the first real run.
+          Merged 5 Dec (`6a9229b43`): `tools/live_check_display_guard.py`; a visible run exits 8 before anything
+          exists unless `--display` names a non-primary screen (primary asked of Qt); rebuilt generations stay
+          on it through the saver's process-wide `--only-display`; the Settings dialog is centred on the named
+          screen before its first show in both routes (the constructor restores `ui.dialog_geometry`, which a
+          profile copy can hold on Display 0, and the legacy dialog otherwise centres on the primary: the two
+          real causes of the breach); a Studio window is refused. 14 tests, each mutation-checked by the agent.
+          - Not proven until the first real run: that Windows keeps the dialog on the named screen once the
+            owned native window is shown; what `os._exit(8)` inside a Qt virtual leaves behind.
+          - [ ] The hidden `--runner` entry bypasses the parent gate (the runner still refuses a dialog with
+            no display). Call the gate there too.
+          - [ ] SIDE DEFECT, same rule: `tests/test_no_visible_test_windows.py` FAILS ON MAIN. Windows shown
+            outside `tests/_invisible_windows`: `test_control_alignment.py` (four `showPopup()`, from the 5 Dec
+            hygiene merge, the lead's miss: this guard was not in the merge's test set),
+            `test_qtquick_window.py` (two `show_on_screen()`), `test_settings_cast_borderless_continuity.py`
+            (`parent.show()`). Fix each through the invisible pattern; add this guard to every merge's test set.
+          - [ ] Other tools that can show a window on a real screen with no display rule (agent's list, not
+            changed): launchers `eb_live_phases.py`, `run_matrix.py`, `media_key_matrix_harness.py`,
+            `perf_measure.py`, `settings_window_probe.py --launch`, `SRPSS_R80_ABC_Runner_GUI_v2.py`; direct Qt
+            windows `cursor_exit_native_harness.py`, `flicker_test.py`, `qtquick_*_smoke.py`,
+            `visualizer_capture_studio.py`, `studio_material_capture.py`, `settings_native_corners.py`,
+            `ordinary_widget_resize_capture.py`. Each adopts the shared gate or the offscreen platform before an
+            agent is next briefed to run it; operator-facing GUIs (foundries, editors, recorder) are exempt.
         - Rule for every brief: name the exact flag (`--display 1`), and prefer offscreen capture; a live
           window is used only when the thing measured needs a real swap chain.
       - [x] Lead's review of the diff, 5 Dec. Park path accepted. Five lifecycle points went back and were
