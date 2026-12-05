@@ -235,10 +235,12 @@ def _page_of(widget) -> str:
     return "?"
 
 
-def _build_every_page(dialog, app) -> None:
+def _build_every_page(dialog, app, on_mode_body=None) -> None:
     """Visit every tab, then build every lazy page inside them by the tabs' own routes: the Widgets tab's lazy
-    sections (``ensure_all_sections_built``) and each transition's page (``_ensure_transition_page``, which builds
-    only an activated transition, so each is activated first, as the operator would)."""
+    sections (``ensure_all_sections_built``), each transition's page (``_ensure_transition_page``, which builds
+    only an activated transition, so each is activated first, as the operator would) and each Visualizer mode's body
+    (``_select_mode_page``, the pill's own route). A mode body can be retired when another is selected, so
+    ``on_mode_body(dialog)`` is called while each one is built."""
     for key in dialog._tab_keys:
         dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
         _pump(app, 6)
@@ -251,6 +253,16 @@ def _build_every_page(dialog, app) -> None:
             if not box.isChecked():
                 box.setChecked(True)
             transitions._ensure_transition_page(name)
+    visualizers = dialog._get_tab_instance("visualizers")
+    if visualizers is not None:
+        host = visualizers._vis_body_host
+        for mode_id in sorted(host.enabled_modes):
+            if mode_id in visualizers._modes_without_renderer:
+                continue
+            visualizers._select_mode_page(mode_id)
+            _pump(app, 6)
+            if on_mode_body is not None:
+                on_mode_body(dialog)
     _pump(app, 6)
 
 
@@ -292,8 +304,10 @@ def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_p
     manager = SettingsManager(application="control_alignment", storage_base_dir=tmp_path)
     dialog = SettingsDialog(manager, AnimationManager())
     try:
-        _build_every_page(dialog, app)
-        offenders = _alignment_offenders(dialog)
+        offenders = []
+        _build_every_page(dialog, app, on_mode_body=lambda d: offenders.extend(
+            item for item in _alignment_offenders(d) if item not in offenders))
+        offenders.extend(item for item in _alignment_offenders(dialog) if item not in offenders)
         assert not offenders, offenders
     finally:
         dialog.close()
