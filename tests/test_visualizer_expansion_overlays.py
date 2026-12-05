@@ -1014,5 +1014,8 @@ def test_the_owner_flips_the_overlays_at_the_fade_through_midpoint(qt_app):
     assert [drawn for drawn, _rect_, _fade in edges] == [True, False]
     (_on, entered_rect, entered_fade), (_off, left_rect, left_fade) = edges
     assert entered_rect[2] > width * 0.9 and entered_rect[3] > height * 0.9      # the display-wide card...
-    assert left_rect[2] < width * 0.5                                            # ...and the ordinary one
+    # ...and the ordinary one: not display-wide (its authored size is a fixed card, so its share of the screen
+    # depends on the screen the run has; the offscreen screen is only 800 wide), and smaller than the expanded one.
+    assert left_rect[2] < width * 0.9 and left_rect[3] < height * 0.9
+    assert left_rect[2] < entered_rect[2] and left_rect[3] < entered_rect[3]
     assert entered_fade < 0.5 and left_fade < 0.5                               # both at the fade's bottom
