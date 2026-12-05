@@ -37,6 +37,8 @@ import weakref
 from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
+from PySide6.QtCore import QObject
+
 from core.logging.logger import get_logger
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
@@ -1864,14 +1866,19 @@ class _WindowEdge:
 
 def _edge_receiver(fire: Callable[[], None]) -> Any:
     """A GUI-thread QObject whose plain method takes the queued signal (a QML-free C++ signal: no @Slot with a result,
-    memory note on PySide's slot crash)."""
-    from PySide6.QtCore import QObject
+    memory note on PySide's slot crash). One class for every edge, the callback on the instance: a class made per edge
+    (the callback in its closure) is a Shiboken type the process keeps for good, and it kept the edge and the display
+    generation behind its callback (about 35 MB of RSS per Settings round trip)."""
+    return _EdgeReceiver(fire)
 
-    class _Receiver(QObject):
-        def fired(self) -> None:
-            fire()
 
-    return _Receiver()
+class _EdgeReceiver(QObject):
+    def __init__(self, fire: Callable[[], None]) -> None:
+        super().__init__()
+        self._fire = fire
+
+    def fired(self) -> None:
+        self._fire()
 
 
 class _FrameFailure(Exception):
