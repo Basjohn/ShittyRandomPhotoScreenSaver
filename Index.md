@@ -8,8 +8,11 @@
   [Current Plan](Current_Plan.md) owns remaining work; accepted Settings-window, connector and Visualizer checks live in source control.
 
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;
+  `core/gmail/imap_credentials.py` owns IMAP worker persistence and Linux plaintext adoption/removal.
   [input compatibility](Docs/Architecture/Persisted_Input_Compatibility.md) owns legacy-token admission,
   and [Linux Plan](Linux_Plan.md) records remaining native keyring validation.
+  [Credential audit corrections](Docs/Audits/Linux_Credential_Audit_Corrections_2026-12-05.md) records the six fixes,
+  focused proof, independent review and Linux evidence limits.
 
 - **Names:** [Naming Reference](Docs/Reference/Naming.md) (generated, `tools/naming_reference.py --write`) maps every product name to its persisted id and every other spelling in code, with the grep hazards. Read it before searching for a mode, transition or widget by name: Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`.
 
