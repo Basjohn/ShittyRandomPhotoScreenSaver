@@ -472,9 +472,11 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
     mode; otherwise it raises, which is the owner's completion failure (same route), and nothing is written.
   - While a later Settings session is open the engine ignores that reconstruction request, so the close checks before it
     keeps a generation (`live_visualizer_store_mismatch`, `_refuse_a_kept_visualizer_off_the_store`): an owner held failed,
-    or one that settles on a mode other than the stored one as a fresh start resolves it, is a rebuild reason, logged
-    ("Visualizer off the stored mode at close"). A plan that switches the mode itself is exempt (its request completes or
-    is refused into the rebuild).
+    or one whose `expected_stored_mode` differs from the stored mode as a fresh start resolves it, is a rebuild reason,
+    logged ("Visualizer off the stored mode at close"). The expected mode is a Settings request's target while in flight,
+    the outgoing mode while a menu request is in flight (the menu writes the store at its completion, so a kept close
+    during a menu switch keeps it), else the running mode. A plan that switches the mode itself is exempt (its request
+    completes or is refused into the rebuild).
 - **Proved** (`tests/test_settings_live_mode_switch_l3d.py`, real manager on two offscreen displays, real session and store).
   The owner-decided paths run the REAL owner class (built as the owner tests build it; only route, present, park body and
   runtime start stubbed): the backend gate, the fade-out deadline (after the close, and inside the next session), the

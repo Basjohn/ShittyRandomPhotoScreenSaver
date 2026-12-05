@@ -76,10 +76,13 @@ class _Owner:
         return self._admit("preset", target, kwargs)
 
     @property
-    def settling_mode(self):
+    def expected_stored_mode(self):
+        """The real owner's rule: a Settings request's target in flight, the outgoing mode under a menu request."""
         if self.failed:
             return None
-        return self.pending[0] if self.pending is not None else self.controller.mode_id
+        if self.pending is not None and self.pending[1].get("rebuild_if_abandoned"):
+            return self.pending[0]
+        return self.controller.mode_id
 
     def commit(self):
         """The fading-in completion: a raising ``on_complete`` is ``_signal_transition_failure("completion_failed")``."""
@@ -285,7 +288,7 @@ def _held_to_the_ruling(m) -> bool:
     """Completed (the store's mode runs) or the labelled rebuild (a close's full stop, or the reconstruction request
     the owner's failure route sends)."""
     owner = m.manager._quick_visualizer_owner
-    running = getattr(owner, "settling_mode", None) if owner is not None else None
+    running = getattr(owner, "expected_stored_mode", None) if owner is not None else None
     return (running is not None and running == m.rig.manager.get(_MODE)) or bool(m.rig.stops) or bool(m.reloads)
 
 
@@ -579,7 +582,7 @@ def test_negative_control_with_a_renderer_the_real_owner_admits_the_switch(mrig)
     _mode_only_close(m)
     assert m.rig.stops == [] and owner._mode_transition_phase == "fading_out"
     assert owner._pending_mode_activation["rebuild_if_abandoned"] is True
-    assert owner.settling_mode == m.target == m.rig.manager.get(_MODE)
+    assert owner.expected_stored_mode == m.target == m.rig.manager.get(_MODE)
 
 
 # --- A: the deadline abandons the fade (the real owner) -------------------------------------------------------------------
@@ -606,7 +609,7 @@ def test_negative_control_a_without_the_escalation_the_old_mode_runs_silently(mr
     monkeypatch.setattr(owner, "_escalate_abandoned_request", lambda *_args: None)
     _mode_only_close(m)
     _fire_deadline(owner)
-    assert m.reloads == [] and owner.settling_mode == m.running != m.rig.manager.get(_MODE)
+    assert m.reloads == [] and owner.expected_stored_mode == m.running != m.rig.manager.get(_MODE)
     assert not _held_to_the_ruling(m)
 
 
@@ -671,10 +674,38 @@ def test_b_a_menu_switch_keeps_its_quiet_restore(mrig):
     assert m.manager._request_quick_visualizer_mode(m.target)
     _refused_preflight(owner)
     assert m.reloads == [] and owner._mode_transition_phase == "idle"
-    assert owner.settling_mode == m.running == m.rig.manager.get(_MODE)
+    assert owner.expected_stored_mode == m.running == m.rig.manager.get(_MODE)
 
 
-# --- C: the hidden activation fails and recover() restores the outgoing mode (the real owner) ----------------------------
+def _menu_switch_in_flight_across_an_empty_session(m):
+    owner = _use_real_owner(m)
+    assert m.manager._request_quick_visualizer_mode(m.target)
+    assert owner._mode_transition_phase == "fading_out" and m.rig.manager.get(_MODE) == m.running
+    _open(m)
+    _close(m.rig)                                             # the session changed nothing
+    return owner
+
+
+def test_a_menu_switch_in_flight_at_a_kept_close_is_not_off_the_store(mrig):
+    """The menu writes the store at its completion: while it is in flight the store still names the outgoing mode,
+    which is what the owner expects, so the close keeps the generation."""
+    m = mrig
+    owner = _menu_switch_in_flight_across_an_empty_session(m)
+    assert m.rig.stops == [] and m.reloads == [] and owner._pending_mode_activation is not None
+    assert owner.expected_stored_mode == m.running == m.rig.manager.get(_MODE)
+
+
+def test_negative_control_counting_a_menu_target_as_expected_rebuilds_the_kept_close(mrig, monkeypatch):
+    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+
+    monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "expected_stored_mode",
+                        property(lambda self: str(self._pending_mode_activation["mode"])))
+    m = mrig
+    _menu_switch_in_flight_across_an_empty_session(m)
+    assert m.rig.stops == REBUILD
+
+
+# --- C:the hidden activation fails and recover() restores the outgoing mode (the real owner) ----------------------------
 
 def _failing_commit(monkeypatch):
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
@@ -724,7 +755,7 @@ def test_c_the_engine_worker_abandoning_the_commit_asks_for_the_reconstruction(m
     plain._worker_commit = dict(owner._worker_commit or {"outgoing": m.running, "edit_profile_switched": False,
                                                           "profile_changed": False, "outgoing_motion_span_px": 0.0})
     plain._abandon_worker_commit()
-    assert m.reloads == [] and plain.settling_mode == m.running == m.rig.manager.get(_MODE)
+    assert m.reloads == [] and plain.expected_stored_mode == m.running == m.rig.manager.get(_MODE)
 
 
 # --- D: an expanded view defers the request behind its collapse -----------------------------------------------------------
@@ -787,7 +818,7 @@ def test_e_a_completion_after_the_store_moved_persists_nothing_and_asks_for_the_
     m.rig.manager.set(_MODE, m.running)                   # a later write names another mode before the completion
     m.owner.commit()
     assert m.rig.manager.get(_MODE) == m.running
-    assert m.reloads == ["visualizer_activation_failed"] and m.owner.settling_mode is None
+    assert m.reloads == ["visualizer_activation_failed"] and m.owner.expected_stored_mode is None
     assert _held_to_the_ruling(m)
 
 
@@ -886,5 +917,5 @@ def test_an_abandoned_real_request_holds_no_activation_inputs(mrig):
     owner = _use_real_owner(m)
     _mode_only_close(m)
     _fire_deadline(owner)
-    assert owner._pending_mode_activation is None and owner.settling_mode is None
+    assert owner._pending_mode_activation is None and owner.expected_stored_mode is None
     assert m.rig.engine._settings_session is None

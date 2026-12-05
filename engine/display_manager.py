@@ -1826,14 +1826,15 @@ class DisplayManager(QObject):
 
         The Settings close asks before it keeps the generation: an owner holding a failed activation (a failure while
         the session was open, whose reconstruction request the engine ignores while Settings owns recreation), or one
-        that settles on a mode other than the stored one as a fresh start resolves it (the in-flight target, else the
-        running mode). None with no owner admitted.
+        whose expected stored mode differs from the stored one as a fresh start resolves it (a Settings request's target
+        while in flight, the outgoing mode while a menu request is in flight since the menu writes the store at its
+        completion, else the running mode). None with no owner admitted.
         """
         owner = self._quick_visualizer_owner
         settings = self.settings_manager
         if owner is None or owner.is_retired or settings is None:
             return None
-        settling = getattr(owner, "settling_mode", getattr(getattr(owner, "controller", None), "mode_id", None))
+        settling = getattr(owner, "expected_stored_mode", getattr(getattr(owner, "controller", None), "mode_id", None))
         if settling is None:
             return "the Visualizer owner holds a failed activation"
         from core.settings.visualizer_mode_registry import resolve_backend_mode, resolve_effective_visualizer_section

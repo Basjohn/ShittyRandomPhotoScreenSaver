@@ -1741,14 +1741,15 @@ class QuickDisplayVisualizerOwner:
             self._signal_transition_failure(f"abandoned:{path}:{pending.get('mode')}")
 
     @property
-    def settling_mode(self) -> str | None:
-        """The mode this owner settles on: an admitted mode request's target while it is in flight, else the running
-        mode; None while an activation is held failed (only the reconstruction ends that)."""
+    def expected_stored_mode(self) -> str | None:
+        """The mode the store should name now: a Settings request's target while it is in flight (Settings wrote it
+        first), else the running mode (a menu request writes the store at its completion); None while an activation
+        is held failed (only the reconstruction ends that)."""
         if self._mode_transition_phase == "failed":
             return None
         pending = self._pending_mode_activation
         if isinstance(pending, dict) and pending.get("kind") == "mode":
-            return str(pending.get("mode"))
+            return str(pending.get("mode") if pending.get("rebuild_if_abandoned") else pending.get("outgoing"))
         return str(self._controller.mode_id)
 
     @property
@@ -2147,6 +2148,7 @@ class QuickDisplayVisualizerOwner:
             "presentation_kwargs": dict(presentation_kwargs),
             "on_complete": on_complete,
             "rebuild_if_abandoned": bool(rebuild_if_abandoned),
+            "outgoing": str(current),
         }
         # The fade-out starts from the fade drawn now (1.0 in process, and after every completed engine-worker
         # recovery since audit 8's A8-M2; kept so a request can never flash a hidden frame back in).
