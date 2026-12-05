@@ -71,7 +71,10 @@ from tools import live_check_display_guard
 
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
-            "variant": "", "maps": 0}
+            "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0}
+#: ``hold`` (ms) is the dwell of cycle ``hold_cycle`` only (a photo transition needs a dwell of two or more image
+#: intervals, ``--setting=timing.interval=N``); ``transition=1`` makes the run judge that a photo transition presented
+#: inside that held-open dialog (``_gate_photo_transition``) and report "no transition occurred" as not proven.
 #: Memory-split variants (harness only; the product code is untouched): ``dialog`` never parks the Visualizer,
 #: ``park`` parks and unparks for the dwell with no dialog (a control cycle), ``legacy`` routes every request through
 #: today's stop-and-restart path.
@@ -96,7 +99,8 @@ def parse_settings_session(text: str) -> dict:
              "browse": ("browse", int), "first": ("first_s", float), "reopen": ("reopen", int),
              "negative": ("negative", str), "expect": ("expect", str), "timeout": ("cycle_timeout_s", float),
              "control": ("control", int), "grow": ("grow", int),
-             "variant": ("variant", str), "maps": ("maps", int)}
+             "variant": ("variant", str), "maps": ("maps", int), "hold": ("hold_ms", int),
+             "hold_cycle": ("hold_cycle", int), "transition": ("transition", int)}
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -365,6 +369,8 @@ class SettingsSessionDriver:
         self._popups: list[dict] = []
         self._retained: list = []
         self._swap_log: dict[int, list[int]] = {}
+        #: Photo transitions the scenes were handed (start/end) and images the display manager reported fully displayed.
+        self._photo: dict[str, list] = {"runs": [], "displayed": []}
         self._swap_hooked: set[int] = set()
         self._cycle_started = 0.0
         self._installed = False
@@ -372,7 +378,12 @@ class SettingsSessionDriver:
 
     # -- installation ------------------------------------------------------------------------------------------------
 
-    def install(self, *, engine_class=None, policy_class=None, barrier_class=None) -> None:
+    def install(self, *, engine_class=None, policy_class=None, barrier_class=None, scene_class=None,
+                manager_class=None) -> None:
+        if scene_class is None:
+            from rendering.quick.scene_controller import QuickSceneController as scene_class
+        if manager_class is None:
+            from engine.display_manager import DisplayManager as manager_class
         if engine_class is None:
             from engine.screensaver_engine import ScreensaverEngine as engine_class
         if policy_class is None:
@@ -412,7 +423,33 @@ class SettingsSessionDriver:
             driver._event("thaw", result=bool(result), session_open=driver.session_open, phase=driver.phase)
             return result
 
-        patches = [(engine_class, "initialize", initialize_and_schedule),
+        set_run = scene_class.set_transition_run
+
+        def recorded_run(scene, run, *args, **kwargs):
+            result = set_run(scene, run, *args, **kwargs)
+            try:
+                if result:
+                    request = getattr(run, "request", None)
+                    driver._photo["runs"].append(
+                        {"perf_ns": time.perf_counter_ns(), "event": "start" if run is not None else "end",
+                         "run_id": int(getattr(run, "run_id", -1)) if run is not None else None,
+                         "transition_id": str(getattr(request, "transition_id", "")) if run is not None else None,
+                         "duration_ms": int(getattr(request, "duration_ms", 0)) if run is not None else None,
+                         "session_open": driver.session_open})
+            except Exception:                                  # observation only
+                pass
+            return result
+
+        displayed = manager_class._on_image_displayed
+
+        def recorded_displayed(manager, screen_index, image_path, *args, **kwargs):
+            driver._photo["displayed"].append({"perf_ns": time.perf_counter_ns(), "screen": int(screen_index),
+                                               "path": str(image_path), "session_open": driver.session_open})
+            return displayed(manager, screen_index, image_path, *args, **kwargs)
+
+        patches = [(scene_class, "set_transition_run", recorded_run),
+                   (manager_class, "_on_image_displayed", recorded_displayed),
+                   (engine_class, "initialize", initialize_and_schedule),
                    (engine_class, "_freeze_revealed_generation", recorded_reveal),
                    (policy_class, "freeze_stable_generation", recorded_freeze),
                    (policy_class, "thaw_for_runtime_retirement", recorded_thaw)]
@@ -781,7 +818,12 @@ class SettingsSessionDriver:
         if record is None or engine is None or record["index"] != index:
             return
         self._negative_inject(engine, record)
-        self._later(int(self.spec["dwell_ms"]), partial(self._close, index))
+        dwell = int(self.spec["dwell_ms"])
+        hold = int(self.spec.get("hold_ms", 0) or 0)
+        if hold > 0 and index == int(self.spec.get("hold_cycle", 1)):
+            dwell = hold
+            record["hold_ms"] = hold
+        self._later(dwell, partial(self._close, index))
 
     def _negative_inject(self, engine, record) -> None:
         kind = self.spec["negative"]
@@ -999,7 +1041,7 @@ class SettingsSessionDriver:
     def state(self) -> dict:
         return {"spec": self.spec, "cycles": self.cycles, "events": self.events, "gc_slow_collections": self.gc_collections,
                 "gc_collections_by_phase": self.gc_by_phase, "popups": self._popups, "exit": self.exit,
-                "dialogs_shown": self._dialogs_shown, "window_swaps": self._swap_log}
+                "dialogs_shown": self._dialogs_shown, "window_swaps": self._swap_log, "photo": self._photo}
 
     def _flush(self) -> None:
         if self.state_path is not None:
@@ -1372,6 +1414,66 @@ def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
                  f"{PRIVATE_BASELINE_ALLOWANCE_MB:g} MB")
 
 
+#: Swaps (frameSwapped of a display window) a transition run must present inside the open dialog to count as drawn.
+TRANSITION_MIN_SWAPS = 3
+
+
+def _gate_photo_transition(completed, state, gates, fail) -> None:
+    """A photo transition presents while Settings is open (``transition=1``): in the held-open cycle's window (after the
+    park settles, before the close) a transition run starts and ends, the display window swaps frames inside the run, and
+    the displayed image changes. No run in the window is NOT PROVEN (a distinct result, also a failed run): the dialog
+    was not open across a rotation, so nothing was shown either way."""
+    photo = state.get("photo") or {}
+    runs, displayed = photo.get("runs", []), photo.get("displayed", [])
+    swaps = [ts for stamps in (state.get("window_swaps") or {}).values() for ts in stamps]
+    held = [c for c in completed if c.get("hold_ms") and "open_perf_ns" in c and "close_perf_ns" in c]
+    result = {"status": "not_proven", "cycle": None}
+    gates["A1"]["photo_transition"] = result
+    if not held:
+        result["reason"] = "no cycle was held open"
+        fail("NOT PROVEN: no cycle was held open for a photo transition (hold=MS, hold_cycle=N)")
+        return
+    cycle = held[0]
+    start, stop = cycle["open_perf_ns"] + int(PARK_SETTLE_MS * 1e6), cycle["close_perf_ns"]
+    in_window = [r for r in runs if r["event"] == "start" and start <= r["perf_ns"] < stop]
+    result.update(cycle=cycle["index"], open_seconds=round((stop - start) / 1e9, 2), runs_started=len(in_window),
+                  hold_ms=cycle.get("hold_ms"))
+    if not in_window:
+        result["reason"] = "no transition occurred"
+        fail("NOT PROVEN: no transition occurred while the dialog was held open (the rotation interval was not "
+             "shorter than the dwell, or the engine does not rotate under Settings)")
+        return
+    rows = []
+    for run in in_window:
+        end = next((e["perf_ns"] for e in runs if e["event"] == "end" and e["perf_ns"] >= run["perf_ns"]), None)
+        until = stop if end is None else min(end, stop)
+        rows.append({"run_id": run["run_id"], "transition_id": run["transition_id"], "duration_ms": run["duration_ms"],
+                     "ended_inside_window": end is not None and end < stop,
+                     "swaps_in_run": sum(1 for ts in swaps if run["perf_ns"] <= ts < until)})
+    changes, last = [], {}
+    for item in sorted(displayed, key=lambda e: e["perf_ns"]):
+        if item["perf_ns"] >= stop:
+            break
+        previous = last.get(item["screen"])
+        if item["perf_ns"] >= start and previous is not None and item["path"] != previous:
+            changes.append({"screen": item["screen"], "path": item["path"],
+                            "after_open_ms": round((item["perf_ns"] - cycle["open_perf_ns"]) / 1e6, 1)})
+        last[item["screen"]] = item["path"]
+    result.update(runs=rows, image_changes=changes, swaps_in_open_window=sum(1 for ts in swaps if start <= ts < stop))
+    ok = True
+    if not any(r["swaps_in_run"] >= TRANSITION_MIN_SWAPS for r in rows):
+        ok = False
+        fail(f"a photo transition started while the dialog was open but the display window presented fewer than "
+             f"{TRANSITION_MIN_SWAPS} frames in any run ({[r['swaps_in_run'] for r in rows]})")
+    if not any(r["ended_inside_window"] for r in rows):
+        ok = False
+        fail("a photo transition started while the dialog was open and never ended before the close")
+    if not changes:
+        ok = False
+        fail("a photo transition ran while the dialog was open but the displayed image did not change")
+    result["status"] = "pass" if ok else "fail"
+
+
 def _runtime_writes(writes: dict) -> list[str]:
     from core.settings.session_changes import keys_needing_runtime_rebuild
 
@@ -1457,6 +1559,8 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
     else:
         _gate_visualizer_park(completed, trace_events, samples, gates, fail)
         _gate_background_and_z(completed, state, rows, gates, fail)
+        if int(spec.get("transition", 0) or 0):
+            _gate_photo_transition(completed, state, gates, fail)
         _gate_resume_and_pacing(completed, trace_events, rows, gates, fail)
     # A9: the no-change half.
     opened_events = [e for e in state.get("events", []) if e["event"] in ("freeze", "reveal_freeze_edge")
