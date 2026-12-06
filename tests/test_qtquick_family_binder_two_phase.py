@@ -93,6 +93,9 @@ class _Adapter:
     def enabled_instance_ids(self, _config: Any) -> tuple[str, ...]:
         return self._instance_ids
 
+    def presentation_component(self, widget_id: str):
+        return self._family_id if widget_id in self._instance_ids else None
+
     def build(self, *, widget_id: str, **_kwargs: Any) -> _Retained | None:
         # The core invariant: no presentation may activate while any family is
         # still being constructed.
@@ -245,3 +248,37 @@ def test_activation_is_skipped_without_a_thread_manager() -> None:
     assert built == ("a", "b")
     # Builds still happen and are owned; activation is simply not driven.
     assert log == [("build", "a"), ("build", "b")]
+
+
+@pytest.mark.parametrize("failure", ["build_refused", "build_raised", "activation_raised"])
+def test_live_batch_failure_keeps_every_built_presentation_owned_for_teardown(monkeypatch, failure):
+    from rendering.quick.widgets.family_binder import LiveApplyUnavailable
+
+    log = []
+    behavior = {"b": "none" if failure == "build_refused" else "raise"} if failure.startswith("build") else {}
+    adapter = _Adapter("fam", ("a", "b"), log, behavior=behavior)
+    manager = _RuntimeManager(set())
+    binder = _binder((adapter,), manager, log)
+    assert binder.bind({}) == ()
+    manager._effective.add("fam")
+    activate = _Retained.activate
+
+    def failing_activate(retained, thread_manager):
+        activate(retained, thread_manager)
+        if retained.widget_id == "b":
+            raise RuntimeError("activation fault")
+
+    if failure == "activation_raised":
+        monkeypatch.setattr(_Retained, "activate", failing_activate)
+    expected_error = RuntimeError if failure == "build_raised" else LiveApplyUnavailable
+    geometry = OverlayWidgetGeometry(120.0, 90.0, 300.0, 160.0)
+    with pytest.raises(expected_error):
+        binder.admit_live_widgets((("a", geometry), ("b", geometry)), {}, {})
+    assert binder.bound_widget_ids == tuple(adapter.built)
+    assert list(adapter.built) == (["a", "b"] if failure == "activation_raised" else ["a"])
+    if failure.startswith("build"):
+        assert not any(action == "activate" for action, _widget_id in log)
+    else:
+        assert log == [("build", "a"), ("build", "b"), ("activate", "a"), ("activate", "b")]
+    binder.retire_all()
+    assert all(retained.retire_calls == 1 for retained in adapter.built.values())

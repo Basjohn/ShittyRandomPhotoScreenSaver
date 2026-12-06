@@ -1891,8 +1891,8 @@ class DisplayManager(QObject):
 
     def _reconcile_live_families(self, plan: Any) -> None:
         """L3-a: on every live display, retire the plan's instances the snapshot no longer admits there and admit the
-        ones it now admits, through the presenter's Edit-disable route and its one-widget bind
-        (``admit_live_family_widget``), then hydrate the admitted ones' committed payloads as a fresh bind does.
+        ones it now admits, through the presenter's Edit-disable route and per-display two-phase batch
+        (``admit_live_family_widgets``), then hydrate the admitted ones' committed payloads as a fresh bind does.
 
         Scoped to the plan's families and instances. The presenter supplies its geometry-bound instance set, and
         a fresh bind's admitted set is computed from the same snapshot (``admitted_widget_ids``). Retirements run before
@@ -1922,8 +1922,9 @@ class DisplayManager(QObject):
                 logger.info("[SETTINGS_SESSION] Live family retirement widget=%s screen=%s", widget_id,
                             unit.screen_index)
             admitted = [widget_id for widget_id in wanted if widget_id not in bound]
+            if admitted:
+                presenter.admit_live_family_widgets(admitted, snapshot, shadows)
             for widget_id in admitted:
-                presenter.admit_live_family_widget(widget_id, snapshot, shadows)
                 changed = True
                 logger.info("[SETTINGS_SESSION] Live family admission widget=%s screen=%s", widget_id,
                             unit.screen_index)

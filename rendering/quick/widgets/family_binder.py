@@ -342,20 +342,44 @@ class OrdinaryFamilyPresentationBinder:
                                               display_identity=self._display_identity))
         return tuple(admitted)
 
-    def admit_live_widget(
+    def admit_live_widgets(
+        self,
+        widget_geometries: Sequence[tuple[str, OverlayWidgetGeometry]],
+        widgets_config: Mapping[str, object] | None,
+        shadow_values: Mapping[str, object],
+    ) -> tuple[BoundFamilyPresentation, ...]:
+        """Build and own all newly admitted cards before any activation, as a fresh bind does.
+
+        A failed build or activation leaves every built presentation owned for
+        the caller's runtime reconstruction; nothing is silently kept inactive.
+        """
+        retained = tuple(self._build_live_widget(widget_id, widgets_config, shadow_values, geometry)
+                         for widget_id, geometry in widget_geometries)
+        if self._thread_manager is not None:
+            for (widget_id, _geometry), presentation in zip(widget_geometries, retained):
+                activate = getattr(presentation, "activate", None)
+                if callable(activate):
+                    try:
+                        activate(self._thread_manager)
+                    except Exception as exc:
+                        raise LiveApplyUnavailable(
+                            f"{widget_id}: activation failed: {type(exc).__name__}: {exc}") from None
+        return retained
+
+    def _build_live_widget(
         self,
         widget_id: str,
         widgets_config: Mapping[str, object] | None,
         shadow_values: Mapping[str, object],
         geometry: OverlayWidgetGeometry,
     ) -> BoundFamilyPresentation:
-        """L3-a: build ONE instance a fresh bind of ``widgets_config`` admits here, after this generation's ``bind``.
+        """Build and own one batch member without starting its provider or cadence.
 
         The same adapter ``build`` a bind runs (same snapshot, display context, shadow values, runtime manager and
-        generation), held in the bind's build order and activated as a bind activates it. What it was built from is
+        generation), held in the bind's build order. What it was built from is
         recorded as this instance's presented inputs, so a later live appearance apply compares with it. Raises
-        ``LiveApplyUnavailable`` when a fresh bind would not admit it here, it is already bound, or the build or the
-        activation fails (the caller rebuilds; anything built is owned first, so the rebuild's ``retire_all`` covers it).
+        ``LiveApplyUnavailable`` when a fresh bind would not admit it here, it is already bound, or the build refuses
+        (the caller rebuilds; anything built is owned first, so the rebuild's ``retire_all`` covers it).
         """
 
         identity = str(widget_id or "").strip()
@@ -389,12 +413,6 @@ class OrdinaryFamilyPresentationBinder:
         self._bound.insert(index, retained)
         self._bound_widget_ids.insert(index, identity)
         self._presented_inputs[identity] = (config, shadows)
-        activate = getattr(retained, "activate", None)
-        if self._thread_manager is not None and callable(activate):
-            try:
-                activate(self._thread_manager)
-            except Exception as exc:
-                raise LiveApplyUnavailable(f"{identity}: activation failed: {type(exc).__name__}: {exc}") from None
         return retained
 
     def apply_live_appearance(

@@ -51,6 +51,16 @@ GC collection, worker or retirement bypass. Native and engine-worker failure acc
 
 ## Changelog disposition
 
+6 Dec live-assembly milestone: two real hidden displays and real Clock activation reproduced interleaved
+build/activation on family re-enable. The sole production single-admit chain is replaced by a per-display batch:
+build and own every new presentation, then activate in fresh-bind order. Partial builds and failed activations stay
+owned for the existing reconstruction/retirement path. Geometry, committed payloads, retained paint/input ordering
+and retirement-before-admission remain covered by the L3-a gate. A second-display build refusal after first-display
+activation reaches the logged rebuild and completes actual manager cleanup. The live-family/two-phase gate passed
+**36 tests**. Terra found no must-fix in the product change; receipt:
+`.artifacts/evidence/settings/history_audit/20261206_milestone7_terra.md`. No new provider, cadence, thread, registry
+or compatibility API. These tests establish ordering/ownership, not native QML deadlock reproduction or acceptance.
+
 6 Dec mode-cycle refusal milestone: the real manager gesture now reports a false ordinary/takeover cycle admission
 once at INFO. The Visualizer continues consuming its owned semantic hit, so a refused mode request cannot become
 wallpaper Next. Two refusal cases failed before repair; ordinary/expanded success/refusal routing now passes.

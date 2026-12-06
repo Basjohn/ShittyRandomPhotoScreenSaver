@@ -322,7 +322,7 @@ APPEARANCE_TABLE.setdefault(_FAMILY_ACTIVATION_ROOT, {})[VISUALIZER_FAMILY_ID] =
 # --- L3-a: an ordinary widget family or instance on and off ------------------------------------------------------------
 #: Each display's family binder retires the instances the store no longer admits there (the Edit-disable route,
 #: ``QuickDisplayPresenter.retire_live_custom_layout_item``) and admits the ones it now admits through the same build,
-#: committed resolvers, geometry binding, payloads and stack order a fresh bind uses (``admit_live_family_widget``).
+#: committed resolvers, geometry binding, payloads and stack order a fresh bind uses (``admit_live_family_widgets``).
 FAMILY_PRESENCE = "family_presence"
 #: Families an ordinary binder presents (every catalog family but the Visualizer's, whose switch is
 #: ``VISUALIZER_PRESENCE``). Plain data; ``tests/test_settings_live_family_presence_l3a.py`` holds it to the catalog.

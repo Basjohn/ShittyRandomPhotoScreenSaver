@@ -816,9 +816,9 @@ generation is kept.
   (`OrdinaryFamilyPresentationBinder.admitted_widget_ids`: family effective, instance enabled, monitor route). The ones
   bound but no longer admitted are retired first, through the Edit-disable route (`retire_live_family_widget` →
   `retire_live_custom_layout_item` → `retire_widget`), then one reflow. The ones admitted but not bound go through
-  `QuickDisplayPresenter.admit_live_family_widget`: the committed resolvers `bind_families` keeps for the generation, the
-  same initial geometry and policy (`_initial_geometry`), the binder's one-widget build (`admit_live_widget`: the same
-  adapter `build` arguments, inserted at the bind's build order, activated as a bind activates), the bind's own per-widget
+  `QuickDisplayPresenter.admit_live_family_widgets`: the committed resolvers `bind_families` keeps for the generation, the
+  same initial geometry and policy (`_initial_geometry`), the binder's per-display batch (`admit_live_widgets`: the same
+  adapter `build` arguments, inserted at the bind's build order), the bind's own per-widget
   wiring (`_bind_built_widget`, shared with `bind_families`: geometry binding, variant seeds, commit handler,
   preferred-size connection, stack order by build order), then one reflow; then the committed CUSTOM payloads for the
   admitted ones only (`apply_quick_committed_payloads(widget_ids=...)`) and the context menus. With a Media flip the
@@ -826,6 +826,14 @@ generation is kept.
   Media model and its admission reads Media's new presence.
 - Any refusal (a build the family refuses, an activation that raises, a retirement the presenter does not confirm)
   raises: the logged rebuild. The store is never written.
+
+6 Dec assembly correction: live family re-enable previously interleaved each new card's build and activation,
+reintroducing the construction/worker overlap that fresh bind's two phases avoid. The batch now builds and records
+every newly admitted presentation before activating any of them in fresh-bind order. A build failure starts no new
+activation on that display; an activation failure leaves all built presentations owned for teardown. Existing live
+families remain unchanged. Real hidden two-display Clock admissions with a real ThreadManager prove ordering;
+a second-display partial build failure reaches the logged rebuild and completes actual manager cleanup. This is
+ordering/ownership proof, not a claim to reproduce or certify the historical native QML hang.
 
 6 Dec correction: layout bookkeeping alone did not preserve paint order. A live-admitted card and its external
 shadow were last siblings, and the host's semantic-input list retained creation order. The presenter now projects

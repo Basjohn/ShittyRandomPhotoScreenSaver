@@ -144,6 +144,74 @@ def _bound(m, widget_id):
     return [unit.presenter.presentation_for_widget_id(widget_id) for unit in m.manager.displays]
 
 
+def test_live_multi_admission_builds_every_new_card_before_activating_any(frig, thread_manager):
+    from rendering.quick.widgets.family_binder import ClockFamilyAdapter
+    from rendering.quick.widgets.clock import RetainedClockPresentation
+
+    m = frig
+    _session(m, _FAMILY, False)
+    _close(m.rig)
+    for unit in m.manager.displays:
+        m.monkeypatch.setattr(unit.presenter._binder, "_thread_manager", thread_manager)
+    events, hosts = {}, {}
+    build, activate = ClockFamilyAdapter.build, RetainedClockPresentation.activate
+
+    def recording_build(adapter, **kwargs):
+        host = id(kwargs["host"])
+        retained = build(adapter, **kwargs)
+        events.setdefault(host, []).append(("build", kwargs["widget_id"]))
+        hosts[id(retained)] = (host, kwargs["widget_id"])
+        return retained
+
+    def recording_activate(retained, thread_manager):
+        host, widget_id = hosts[id(retained)]
+        events[host].append(("activate", widget_id))
+        return activate(retained, thread_manager)
+
+    m.monkeypatch.setattr(ClockFamilyAdapter, "build", recording_build)
+    m.monkeypatch.setattr(RetainedClockPresentation, "activate", recording_activate)
+    _session(m, _FAMILY, True)
+    _close(m.rig)
+    assert m.rig.stops == []
+    assert len(events) == len(m.manager.displays)
+    for ordered in events.values():
+        built = [widget_id for action, widget_id in ordered if action == "build"]
+        assert len(built) >= 2
+        assert ordered == [("build", widget_id) for widget_id in built] + [
+            ("activate", widget_id) for widget_id in built]
+
+
+def test_second_display_batch_build_failure_rebuilds_and_retires_partial_owners(frig, thread_manager, qtbot, caplog):
+    from rendering.quick.widgets.family_binder import ClockFamilyAdapter
+
+    m = frig
+    _session(m, _FAMILY, False)
+    _close(m.rig)
+    for unit in m.manager.displays:
+        m.monkeypatch.setattr(unit.presenter._binder, "_thread_manager", thread_manager)
+    first, second = m.manager.displays
+    host = second.runtime.scene_controller.ordinary_widget_host
+    build = ClockFamilyAdapter.build
+
+    def fail_second_batch(adapter, **kwargs):
+        if kwargs["host"] is host and kwargs["widget_id"] == "clock2":
+            return None
+        return build(adapter, **kwargs)
+
+    m.monkeypatch.setattr(ClockFamilyAdapter, "build", fail_second_batch)
+    _session(m, _FAMILY, True)
+    _close(m.rig)
+    assert m.rig.stops == REBUILD
+    assert "refused the build" in caplog.text
+    assert first.presenter.presentation_for_widget_id("clock2").model.is_active
+    partial = second.presenter._binder.presentation_for_widget_id("clock")
+    assert partial is not None and not partial.model.is_active
+    m.manager.cleanup()
+    qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
+    assert not partial.model.is_active
+    assert m.manager.displays == []
+
+
 # --- classification ------------------------------------------------------------------------------------------------------
 
 def test_family_and_instance_switches_classify_as_presence(real_rig):  # noqa: F811
@@ -228,7 +296,7 @@ def test_negative_control_an_admission_out_of_the_bind_order_differs_from_a_fres
 
     m = frig
     _start_without_the_instance(m)
-    real = OrdinaryFamilyPresentationBinder.admit_live_widget
+    real = OrdinaryFamilyPresentationBinder._build_live_widget
 
     def _first(self, widget_id, *args):
         retained = real(self, widget_id, *args)
@@ -237,7 +305,7 @@ def test_negative_control_an_admission_out_of_the_bind_order_differs_from_a_fres
         self._bound.insert(0, self._bound.pop(index))
         return retained
 
-    m.monkeypatch.setattr(OrdinaryFamilyPresentationBinder, "admit_live_widget", _first)
+    m.monkeypatch.setattr(OrdinaryFamilyPresentationBinder, "_build_live_widget", _first)
     _session(m, _SWITCH, True)
     _close(m.rig)
     with pytest.raises(AssertionError):
@@ -349,15 +417,15 @@ def test_mixed_retire_and_admit_removes_old_inputs_before_building_the_replaceme
     m.manager.apply_live_family_appearance(widget_ids=("clock2",))
     assert all("clock2" in unit.presenter._binder._presented_inputs for unit in m.manager.displays)
     admitted = []
-    real = QuickDisplayPresenter.admit_live_family_widget
+    real = QuickDisplayPresenter.admit_live_family_widgets
 
-    def check_retirement(presenter, widget_id, *args):
+    def check_retirement(presenter, widget_ids, *args):
         assert presenter.presentation_for_widget_id("clock2") is None
         assert "clock2" not in presenter._binder._presented_inputs
-        admitted.append((presenter, widget_id))
-        return real(presenter, widget_id, *args)
+        admitted.extend((presenter, widget_id) for widget_id in widget_ids)
+        return real(presenter, widget_ids, *args)
 
-    m.monkeypatch.setattr(QuickDisplayPresenter, "admit_live_family_widget", check_retirement)
+    m.monkeypatch.setattr(QuickDisplayPresenter, "admit_live_family_widgets", check_retirement)
     m.rig.open()
     m.rig.manager.set("widgets.clock2.enabled", False)
     m.rig.manager.set(_SWITCH, True)

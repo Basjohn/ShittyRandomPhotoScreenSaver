@@ -388,15 +388,15 @@ class QuickDisplayPresenter:
         connect_overlay_preferred_size(overlay.item, binding)
         return True
 
-    def admit_live_family_widget(
+    def admit_live_family_widgets(
         self,
-        widget_id: str,
+        widget_ids: Sequence[str],
         widgets_config: Mapping[str, object] | None,
         shadow_values: Mapping[str, object],
     ) -> bool:
-        """L3-a: admit ONE instance a fresh bind of ``widgets_config`` admits on this display, into this generation.
+        """Admit a per-display batch, constructing all new cards before activating any.
 
-        The bind's own steps for one widget: the committed resolvers kept from ``bind_families`` (they read the
+        The bind's own steps: the committed resolvers kept from ``bind_families`` (they read the
         manager's current snapshot), the initial geometry and policy, the binder's build and activation in the bind's
         build order, then the geometry binding, variant seeds, commit handler and preferred-size connection, in the
         bind's stack order, and one reflow. Raises ``LiveApplyUnavailable`` when it cannot (the caller rebuilds)."""
@@ -406,12 +406,13 @@ class QuickDisplayPresenter:
         if self._retired or self._binder is None or not self._bound_once or self._display_bounds is None:
             raise LiveApplyUnavailable("the display presenter has no live family binder")
         config: Mapping[str, object] = widgets_config if isinstance(widgets_config, Mapping) else {}
-        identity = str(widget_id or "").strip()
         policies: dict = {}
-        geometry = self._initial_geometry(identity, config, policies)
-        self._binder.admit_live_widget(identity, config, shadow_values, geometry)
-        if not self._bind_built_widget(identity, config, policies):
-            raise LiveApplyUnavailable(f"{identity}: built with no retained overlay to bind")
+        geometries = tuple((str(widget_id), self._initial_geometry(str(widget_id), config, policies))
+                           for widget_id in widget_ids)
+        self._binder.admit_live_widgets(geometries, config, shadow_values)
+        for identity, _geometry in geometries:
+            if not self._bind_built_widget(identity, config, policies):
+                raise LiveApplyUnavailable(f"{identity}: built with no retained overlay to bind")
         self._runtime.scene_controller.ordinary_widget_host.set_widget_stack_order(self._binder.bound_widget_ids)
         self._last_stack_inputs = None
         self._last_stack_result = None

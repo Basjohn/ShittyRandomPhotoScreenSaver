@@ -2100,8 +2100,7 @@ Context
 - Persistence, L1/L2 and L3-a/b/c/d/e/g are implemented. Their old inventory paragraphs describe the pre-change
   baseline, not missing implementation. Tests and implementation do not imply acceptance of native pixels/motion,
   worker ordering, release or interrupted-session recovery.
-- **L3 next (open boxes below):** verify whether per-widget activation instead of the fresh bind's two-phase
-  admission causes a real failure, and check deferred-delete/GC concerns before broadening admission.
+- **L3 next (open boxes below):** check deferred-delete/GC concerns before broadening admission.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
@@ -2273,15 +2272,6 @@ Context
 - Remaining admission checks (verify reachability and failure before extending code):
   - [ ] L3-a and L3-g audit findings, open (6 Dec; no must-fix; source reconciliation in
     `Docs/Audits/Settings_Foundations_2026-12-06.md`):
-    - [ ] Several admits in one close build and activate one at a time; a fresh bind builds all, then
-      activates all. Trace `display_presenter.admit_live_family_widget` -> `family_binder.admit_live_widget`
-      against the prior QML-construction/worker-overlap hazard documented in
-      `tests/test_qtquick_family_binder_two_phase.py`. Reproduce on the live multi-admit route with test-owned
-      settings before introducing a batch API; assert actual build/activation order and ownership on failure.
-      Reproduced 6 Dec on two real hidden displays with real Clock presentations and a ThreadManager: family
-      re-enable builds/activates Clock before constructing Clock2. Replace the sole production single-admit chain
-      with one per-display batch: build/own every new presentation, then activate in fresh-bind order. Preserve
-      retirement-before-admission, committed payloads, geometry, paint/input order and logged rebuild on failure.
     - [ ] The freeze retry at the end of a kept close can freeze retired widgets before their deferred
       deletes are delivered.
     - [ ] Not proved: a Media flip with a running Visualizer, network families, two displays failing
