@@ -829,3 +829,50 @@ def test_a_short_single_shot_in_flight_at_a_census_is_not_qtimer_growth():
     assert _lasting_qtimers({"qtimer_owners": {**base, "QTimer[2500ms single active] < QApplication": 1}}) == 2
     assert _lasting_qtimers({"qtimer_owners": {**base, "QTimer[840807ms single active] < QApplication": 1}}) == 3
     assert _lasting_qtimers({"children_by_class": {"QTimer": 7}}) == 7          # a census without owner chains
+
+
+def _with_frozen_after(cycles, frozen_after):
+    for cycle, frozen in zip(cycles, frozen_after):
+        cycle["after"]["gc"]["frozen"] = frozen
+    return cycles
+
+
+def test_the_reveal_refreeze_moving_the_frozen_count_is_not_a_failure():
+    """The close thaws at the renewal and the exit reveal refreezes at its end: the frozen count rises at every close by
+    design (the retired per-cycle "frozen count moved" gate failed every kept close on it)."""
+    summary = _run(_with_frozen_after(_clean(), [900_400, 900_300, 900_500]))
+    assert not [f for f in summary["gates"]["A9"]["failures"] if "frozen" in f or "heap" in f]
+    assert [size for _index, size in summary["gates"]["A9"]["heap_after_close"]] == [1_000_400, 1_000_300, 1_000_500]
+
+
+def test_the_collectors_heap_growing_across_warm_exits_fails_a9():
+    from tools.live_check_settings_session import TRACKED_RETURN_TOLERANCE
+
+    summary = _run(_with_frozen_after(_clean(), [900_000, 900_000, 900_001 + TRACKED_RETURN_TOLERANCE]))
+    assert any("heap after a close" in f for f in summary["gates"]["A9"]["failures"])
+
+
+def _with_products(cycles, *series):
+    for cycle, counts in zip(cycles, series):
+        cycle["census"]["product_instances"] = counts
+    return cycles
+
+
+def _four():
+    return [_cycle(i, 20_000 * MS + i * 8_000 * MS) for i in range(4)]
+
+
+def test_a_product_class_gaining_the_same_instances_at_every_warm_exit_fails_a1():
+    name = "core.visualizer_engine.extruded_bubble_native_schema.DriftRecordProjector"
+    cycles = _with_products(_four(), {name: 1}, {name: 2}, {name: 3}, {name: 4})
+    summary = _run(cycles, spec={**SPEC, "cycles": 4})
+    assert any(f"1 more {name} instance(s) at every warm exit (2 exits)" in f for f in summary["failures"])
+
+
+def test_an_uneven_rise_is_recorded_not_failed_and_a_fluctuating_count_is_ignored():
+    filling, fluctuating = "core.feeds.models.FeedItem", "widgets.example.Row"
+    cycles = _with_products(_four(), {filling: 40, fluctuating: 5}, {filling: 80, fluctuating: 5},
+                            {filling: 100, fluctuating: 7}, {filling: 130, fluctuating: 6})
+    summary = _run(cycles, spec={**SPEC, "cycles": 4})
+    assert summary["gates"]["A1"]["product_instances_rising_every_warm_exit"] == {"exact": {}, "steady": {filling: [20, 30]}}
+    assert not [f for f in summary["failures"] if "at every warm exit" in f]

@@ -94,6 +94,38 @@ def _type_name(obj) -> str:
     return f"{getattr(kind, '__module__', '?')}.{kind.__qualname__}"
 
 
+#: The product's own top-level packages: the census counts every instance of their classes.
+PRODUCT_PACKAGES = frozenset({"core", "engine", "rendering", "widgets", "ui", "utils", "sources", "weather", "helpers"})
+
+
+def product_instances() -> dict[str, int]:
+    """Instances of the product's own classes by type, the frozen heap included. ``gc.get_objects`` walks only the
+    collector's generations, and the exit reveal freezes everything alive, so an owner kept across exits is invisible to
+    the type census once frozen. The count unfreezes and refreezes with the collector disabled (no collection runs in
+    between); objects tracked since the product's last freeze are frozen with the rest, as its next freeze would. Nothing
+    is unfrozen when nothing was frozen (tests)."""
+    import gc
+
+    frozen = gc.get_freeze_count() > 0
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        if frozen:
+            gc.unfreeze()
+        counts: Counter = Counter()
+        for obj in gc.get_objects():
+            kind = type(obj)
+            module = getattr(kind, "__module__", None) or ""
+            if module.partition(".")[0] in PRODUCT_PACKAGES:
+                counts[f"{module}.{kind.__qualname__}"] += 1
+        return dict(counts)
+    finally:
+        if frozen:
+            gc.freeze()
+        if enabled:
+            gc.enable()
+
+
 #: Set by ``start_tracing`` (the live runner only).
 _RUNNER_TRACING = {"single_shots": False}
 
@@ -276,8 +308,14 @@ class RoundTripMemoryProbe:
         for label, entry in self._generations.items():
             if label == current:
                 continue
-            python = Counter(name for name, ref in entry["python"] if ref() is not None)
-            wrappers = Counter(name for name, ref in entry["qobject_wrappers"] if ref() is not None)
+            # A dead weakref is dropped, never kept: it is CPython's one shared weakref of its object, allocated where
+            # the product made the first one (the dialog barrier's ``watch_qobject``), so the probe's own retention was
+            # charged to that product line (census6: +207 at runtime_destruction.py and +47 at weak_widget_slot.py a
+            # Settings exit, R-274).
+            entry["python"][:] = [(name, ref) for name, ref in entry["python"] if ref() is not None]
+            entry["qobject_wrappers"][:] = [(name, ref) for name, ref in entry["qobject_wrappers"] if ref() is not None]
+            python = Counter(name for name, _ref in entry["python"])
+            wrappers = Counter(name for name, _ref in entry["qobject_wrappers"])
             native = Counter(entry["native"].values())
             if python or wrappers or native:
                 report[label] = {"python_owners": dict(python), "qobject_wrappers_alive": dict(wrappers),
@@ -317,6 +355,7 @@ class RoundTripMemoryProbe:
         row["gl"] = self._gl_accounting(engine)
         row["os"] = self._os_counts()
         row["retired_survivors"] = self._survivors(current)
+        row["product_instances"] = product_instances()
         if self.collect:
             row["collect"] = self._collect(memory)
         if self.tracemalloc:

@@ -1948,6 +1948,22 @@ def _lasting_qtimers(native: dict) -> int:
     return count
 
 
+def _product_growth(censuses) -> dict:
+    """Product classes whose instance count (the census's ``product_instances``, frozen ones included) rises at every
+    warm exit, from three warm censuses on: the same rise each time is a per-exit leak (``exact``, fails); an uneven
+    steady rise is recorded (``steady``) for the lead to judge (a cache still filling to its bound looks the same)."""
+    series = [census.get("product_instances") for census in censuses]
+    if len(series) < 3 or any(counts is None for counts in series):
+        return {"exact": {}, "steady": {}}
+    exact, steady = {}, {}
+    for name in sorted(set().union(*series)):
+        counts = [counts.get(name, 0) for counts in series]
+        steps = [b - a for a, b in zip(counts, counts[1:])]
+        if all(step > 0 for step in steps):
+            (exact if len(set(steps)) == 1 else steady)[name] = steps
+    return {"exact": exact, "steady": steady}
+
+
 def _collection_behind_closed_gates(event: dict, cycles) -> bool:
     """The kept close's collection ran after its exit fade-out ended and before its exit reveal started (``resume`` in
     ``engine/settings_session.py``, then ``finish_live_presence``), so a GUI pause there shows nothing. False without
@@ -2270,6 +2286,10 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
         for key in ("top_level_widgets", "all_widgets", "windows"):
             if gates["A1"]["native_qt_delta_first_to_last_warm"][key] > 0:
                 fail(f"{key} grew by {gates['A1']['native_qt_delta_first_to_last_warm'][key]} over the warm cycles")
+        growth = _product_growth([c["census"] for c in warm])
+        gates["A1"]["product_instances_rising_every_warm_exit"] = growth
+        for name, steps in growth["exact"].items():
+            fail(f"{steps[0]} more {name} instance(s) at every warm exit ({len(steps)} exits)")
     del census
     if trace_events is None:
         fail("no frame trace: the parked Visualizer, the resume and the pacing could not be judged")
@@ -2321,11 +2341,11 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
     for item in slow_open:
         a9["failures"].append(f"a {item['ms']} ms collection (gen {item['generation']}, phase {item['phase']}) ran "
                               f"while a Settings session was open")
-    returns = []
+    returns, heap = [], []
     for cycle, row in zip(completed, rows):
         if mixed and cycle.get("recipe", {}).get("expect") == "rebuild":
             # Replacement deliberately changes frozen/tracked generations; its own edit gate judges the rebuild.
-            # The raw counts remain in the mixed trend. Per-close return and no-freeze gates apply to kept sessions.
+            # The raw counts remain in the mixed trend. Per-close return and heap gates apply to kept sessions.
             continue
         extra = row["tracked"][1] - row["tracked"][0]
         returns.append(extra)
@@ -2334,10 +2354,16 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
         if extra > TRACKED_RETURN_TOLERANCE and cycle["index"] >= WARMUP_CYCLES:
             a9["failures"].append(f"cycle {cycle['index']}: the unfrozen tracked count is {extra} above its pre-open "
                                   f"level after the close (tolerance {TRACKED_RETURN_TOLERANCE})")
-        # A freeze would RAISE the frozen count; objects of the frozen set freed by reference counting (a cache
-        # replaced, a first-open import's temporaries) lower it and are not a freeze.
-        if row["frozen"][1] > row["frozen"][0]:
-            a9["failures"].append(f"cycle {cycle['index']}: the frozen count moved {row['frozen'][0]} -> {row['frozen'][1]}")
+        # The close thaws at the renewal and the exit reveal refreezes at its end (the design), so the frozen count
+        # moves at every close; a freeze while the dialog can be alive is judged by the freeze events above. What must
+        # not grow across warm exits is the heap the collector holds after one: tracked plus frozen.
+        heap.append((cycle["index"], row["tracked"][1] + row["frozen"][1]))
+    warm_heap = [(index, size) for index, size in heap if index >= WARMUP_CYCLES]
+    if len(warm_heap) >= 2 and warm_heap[-1][1] - warm_heap[0][1] > TRACKED_RETURN_TOLERANCE:
+        a9["failures"].append(f"the collector's heap after a close (tracked + frozen) grew "
+                              f"{warm_heap[-1][1] - warm_heap[0][1]} objects from cycle {warm_heap[0][0]} to cycle "
+                              f"{warm_heap[-1][0]} (tolerance {TRACKED_RETURN_TOLERANCE})")
+    gates["A9"]["heap_after_close"] = heap
     gates["A9"].update({"tracked_after_minus_before": returns, "slow_collections": len(state.get("gc_slow_collections", [])),
                         "slow_collections_while_open": len(slow_open),
                         "close_collections_ms": [e["ms"] for e in state.get("events", [])

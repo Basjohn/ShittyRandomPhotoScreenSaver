@@ -409,3 +409,40 @@ def test_a_tests_probe_never_patches_single_shot(tmp_path):
     before = ThreadManager.__dict__["single_shot"]
     roundtrip.RoundTripMemoryProbe(("census",), out_dir=tmp_path)
     assert ThreadManager.__dict__["single_shot"] is before
+
+
+def test_the_probe_drops_a_dead_generation_weakref_it_shares_with_the_product(qt_app, tmp_path):
+    """CPython hands every plain ``weakref.ref`` of an object the one it already has: the probe's is the product's (the
+    dialog barrier made it first). Kept dead, tracemalloc charged the probe's retention to that product line (R-274)."""
+    import weakref
+
+    probe = roundtrip.RoundTripMemoryProbe(("census",), out_dir=tmp_path)
+    obj = QObject()
+    product_ref = weakref.ref(obj)
+    probe.watch_generation("dialog:g1", [obj], [])
+    entry = probe._generations["dialog:g1"]
+    assert entry["qobject_wrappers"][0][1] is product_ref
+    del obj, product_ref
+    assert len(entry["qobject_wrappers"]) == 1 and entry["qobject_wrappers"][0][1]() is None   # control: kept dead
+    assert probe._survivors("display:0") == {}
+    assert entry["qobject_wrappers"] == [] and entry["native"] == {}
+
+
+def test_product_instances_count_the_frozen_heap_and_leave_it_frozen():
+    import gc
+
+    from core.visualizer_engine.extruded_bubble_native_schema import DriftStream
+
+    name = f"{DriftStream.__module__}.{DriftStream.__qualname__}"
+    before = roundtrip.product_instances().get(name, 0)
+    kept = [DriftStream() for _ in range(3)]
+    enabled = gc.isenabled()
+    gc.freeze()
+    try:
+        assert not [obj for obj in gc.get_objects() if type(obj) is DriftStream]     # control: frozen, unseen by the walk
+        frozen = gc.get_freeze_count()
+        assert roundtrip.product_instances().get(name, 0) == before + 3
+        assert gc.get_freeze_count() >= frozen and gc.isenabled() == enabled
+    finally:
+        gc.unfreeze()
+    del kept
